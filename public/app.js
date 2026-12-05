@@ -326,6 +326,7 @@ function prefSet(k, v) { try { localStorage.setItem('vagro.pref.' + k, v); } cat
 function applyTextScale() { document.documentElement.style.setProperty('--ui-scale', prefGet('text', '1')); document.documentElement.style.fontSize = (Number(prefGet('text', '1')) * 100) + '%'; }
 function renderSettings() {
   const q = prefGet('quality', 'auto'), t = prefGet('text', '1'), ds = prefGet('dragspeed', '1');
+  { const on = prefGet('clippreview', '0') === '1'; const b = $('st-clippreview'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const cs = prefGet('clipstyle', 'cine'); document.querySelectorAll('#panel-settings [data-cs]').forEach(b => b.classList.toggle('is-on', b.dataset.cs === cs)); }
   { const cl = prefGet('cliplen', '30'); document.querySelectorAll('#panel-settings [data-cl]').forEach(b => b.classList.toggle('is-on', b.dataset.cl === cl)); }
   document.querySelectorAll('#panel-settings [data-ds]').forEach(b => b.classList.toggle('is-on', b.dataset.ds === ds));
@@ -3413,6 +3414,7 @@ function boot() {
   $('st-hints').onclick = () => { prefSet('hints', prefGet('hints', 'off') === 'on' ? 'off' : 'on'); renderSettings(); };
   $('st-help').onclick = () => setPanel('help');
   document.querySelectorAll('#panel-settings [data-q]').forEach(b => b.onclick = () => { prefSet('quality', b.dataset.q); sizeRenderer(); renderSettings(); });
+  { const b = $('st-clippreview'); if (b) b.onclick = () => { prefSet('clippreview', prefGet('clippreview', '0') === '1' ? '0' : '1'); renderSettings(); }; }
   document.querySelectorAll('#panel-settings [data-cs]').forEach(b => b.onclick = () => { prefSet('clipstyle', b.dataset.cs); renderSettings(); });
   document.querySelectorAll('#panel-settings [data-cl]').forEach(b => b.onclick = () => { prefSet('cliplen', b.dataset.cl); renderSettings(); });
   document.querySelectorAll('#panel-settings [data-ds]').forEach(b => b.onclick = () => { prefSet('dragspeed', b.dataset.ds); renderSettings(); });
@@ -3519,15 +3521,27 @@ gamesWire();
       pushToast('Photo saved to your device', 'photo', true); }; };
   }
   { const clipRec = createClipRecorder({ canvas: $('canvas'), cam, toast: pushToast }); let clipTicker = 0;
+    /* #38 clip preview: optional (Settings, off by default) review step with Save / Discard */
+    const showClipPreview = (file, blob) => {
+      const url = URL.createObjectURL(blob), box = document.createElement('div'); box.className = 'lk-clipprev'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Clip preview');
+      const v = document.createElement('video'); v.src = url; v.controls = true; v.loop = true; v.muted = true; v.playsInline = true; v.autoplay = true;
+      const row = document.createElement('div'), save = document.createElement('button'), drop = document.createElement('button');
+      save.type = drop.type = 'button'; save.className = 'lk-btn lk-btn-gold'; drop.className = 'lk-btn lk-btn-ghost'; save.textContent = 'Save'; drop.textContent = 'Discard';
+      const close = () => { box.remove(); URL.revokeObjectURL(url); };
+      save.onclick = async () => { save.disabled = true; const how = await clipRec.deliver(file, blob); close(); if (how === 'saved') pushToast('Clip saved to your device', 'clip', true); else if (how === 'shared') pushToast('Clip shared', 'clip', true); };
+      drop.onclick = close; row.append(save, drop); box.append(v, row); document.body.appendChild(box);
+    };
+
     if (!pickClipMime()) $('btn-clip').hidden = true;
     { let hornT = 0; const honk = () => { const t = Date.now(); if (t - hornT < 350 || !player || !player.vkind || FLYK.has(player.vkind)) return; hornT = t; chime(player.vkind === 'bike' ? [1760, 1760] : [349, 440], .32, 'square'); };
       $('btn-horn').addEventListener('pointerdown', e => { e.preventDefault(); honk(); });
       addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && !e.repeat && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) honk(); }); }
     $('btn-clip').onclick = () => {
       if (!clipRec.recording) {
-        const clipLen = Number(prefGet('cliplen', '30')) || 30; const ok = clipRec.start(how => { clearInterval(clipTicker); $('btn-clip').classList.remove('lk-on'); document.body.classList.remove('lk-recording'); $('btn-clip').textContent = 'Clip';
+        const clipLen = Number(prefGet('cliplen', '30')) || 30; const ok = clipRec.start((how, pfile, pblob) => { clearInterval(clipTicker); $('btn-clip').classList.remove('lk-on'); document.body.classList.remove('lk-recording'); $('btn-clip').textContent = 'Clip';
+          if (how === 'preview') { showClipPreview(pfile, pblob); return; }
           if (how === 'saved') pushToast('Clip saved to your device', 'clip', true);
-          else if (how === 'shared') pushToast('Clip shared', 'clip', true); }, clipLen * 1000, prefGet('clipstyle', 'cine'));
+          else if (how === 'shared') pushToast('Clip shared', 'clip', true); }, clipLen * 1000, prefGet('clipstyle', 'cine'), prefGet('clippreview', '0') === '1');
         if (ok) { $('btn-clip').classList.add('lk-on'); document.body.classList.add('lk-recording');
           const ct0 = Date.now();
           clipTicker = setInterval(() => { const left = clipLen - Math.floor((Date.now() - ct0) / 1000); $('btn-clip').textContent = left > 0 ? left + 's' : 'Clip'; if (left <= 0) clearInterval(clipTicker); }, 500);

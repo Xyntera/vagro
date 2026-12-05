@@ -20,7 +20,7 @@ export function pickClipMime() {
 export function clipShotAt(ms) { return SHOTS[Math.floor(ms / SHOT_MS) % SHOTS.length]; } /* cycles, so 60s clips keep changing shots */
 
 export function createClipRecorder({ canvas, cam, toast }) {
-  let rec = null, chunks = [], mime = '', t0 = -1, raf = 0, saved = null, done = null, watchdog = 0, clipMs = CLIP_MS, style = 'cine';
+  let rec = null, chunks = [], mime = '', t0 = -1, raf = 0, saved = null, done = null, watchdog = 0, clipMs = CLIP_MS, style = 'cine', wantPreview = false;
   function restore() { if (saved) { cam.yaw = saved.yaw; cam.pitch = saved.pitch; cam.dist = saved.dist; saved = null; } }
   function direct(ts) {
     if (!rec) return;
@@ -37,6 +37,10 @@ export function createClipRecorder({ canvas, cam, toast }) {
   async function finish() {
     const blob = new Blob(chunks, { type: mime }); chunks = [];
     const file = new File([blob], 'vagro-clip.' + (mime.includes('mp4') ? 'mp4' : 'webm'), { type: mime });
+    if (wantPreview) return { how: 'preview', file, blob }; /* the caller shows a preview and calls deliver() on Save */
+    return deliver(file, blob);
+  }
+  async function deliver(file, blob) {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: 'Vagro gameplay clip' }); return 'shared'; }
       catch (e) { if (e && e.name === 'AbortError') return 'canceled'; }
@@ -50,12 +54,13 @@ export function createClipRecorder({ canvas, cam, toast }) {
     if (!rec) return;
     cancelAnimationFrame(raf); clearTimeout(watchdog);
     const r = rec; rec = null; restore();
-    r.onstop = async () => { const how = await finish(); if (done) done(how); };
+    r.onstop = async () => { const res = await finish(); if (done) typeof res === 'string' ? done(res) : done(res.how, res.file, res.blob); };
     r.stop();
   }
   return {
     get recording() { return !!rec; },
-    start(onDone, lenMs, clipStyle) {
+    start(onDone, lenMs, clipStyle, preview) {
+      wantPreview = !!preview;
       if (rec) return false;
       style = ['cine', 'orbit', 'steady'].includes(clipStyle) ? clipStyle : 'cine';
       clipMs = [15000, 30000, 60000].includes(lenMs) ? lenMs : CLIP_MS;
@@ -70,6 +75,6 @@ export function createClipRecorder({ canvas, cam, toast }) {
       watchdog = setTimeout(stop, clipMs + 1000); // wall-clock backstop: rAF pauses on throttled tabs, the clip must still end on time
       return true;
     },
-    stop,
+    stop, deliver,
   };
 }
