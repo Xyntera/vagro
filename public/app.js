@@ -323,9 +323,11 @@ function initThree() {
 }
 function prefGet(k, d) { try { return localStorage.getItem('vagro.pref.' + k) || d; } catch { return d; } }
 function prefSet(k, v) { try { localStorage.setItem('vagro.pref.' + k, v); } catch { /* private mode: setting lasts this session only */ } }
-function applyTextScale() { document.documentElement.style.setProperty('--ui-scale', prefGet('text', '1')); document.documentElement.style.fontSize = (Number(prefGet('text', '1')) * 100) + '%'; }
+function applySpeedo() { document.body.dataset.speedo = prefGet('speedo', 'dark'); }
+function applyTextScale() { applySpeedo(); document.documentElement.style.setProperty('--ui-scale', prefGet('text', '1')); document.documentElement.style.fontSize = (Number(prefGet('text', '1')) * 100) + '%'; }
 function renderSettings() {
   const q = prefGet('quality', 'auto'), t = prefGet('text', '1'), ds = prefGet('dragspeed', '1');
+  { const sp = prefGet('speedo', 'dark'); document.querySelectorAll('#panel-settings [data-sp]').forEach(b => b.classList.toggle('is-on', b.dataset.sp === sp)); }
   { const on = prefGet('clippreview', '0') === '1'; const b = $('st-clippreview'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const cs = prefGet('clipstyle', 'cine'); document.querySelectorAll('#panel-settings [data-cs]').forEach(b => b.classList.toggle('is-on', b.dataset.cs === cs)); }
   { const cl = prefGet('cliplen', '30'); document.querySelectorAll('#panel-settings [data-cl]').forEach(b => b.classList.toggle('is-on', b.dataset.cl === cl)); }
@@ -3417,6 +3419,7 @@ function boot() {
   $('st-help').onclick = () => setPanel('help');
   document.querySelectorAll('#panel-settings [data-q]').forEach(b => b.onclick = () => { prefSet('quality', b.dataset.q); sizeRenderer(); renderSettings(); });
   { const b = $('st-clippreview'); if (b) b.onclick = () => { prefSet('clippreview', prefGet('clippreview', '0') === '1' ? '0' : '1'); renderSettings(); }; }
+  document.querySelectorAll('#panel-settings [data-sp]').forEach(b => b.onclick = () => { prefSet('speedo', b.dataset.sp); applySpeedo(); renderSettings(); });
   document.querySelectorAll('#panel-settings [data-cs]').forEach(b => b.onclick = () => { prefSet('clipstyle', b.dataset.cs); renderSettings(); });
   document.querySelectorAll('#panel-settings [data-cl]').forEach(b => b.onclick = () => { prefSet('cliplen', b.dataset.cl); renderSettings(); });
   document.querySelectorAll('#panel-settings [data-ds]').forEach(b => b.onclick = () => { prefSet('dragspeed', b.dataset.ds); renderSettings(); });
