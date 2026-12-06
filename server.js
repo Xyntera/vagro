@@ -1664,6 +1664,12 @@ async function handleApi(req, res, url, parts) {
       exploringTogether: Object.values(counts).reduce((a, b) => a + b, 0) });
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/events/board') { /* #82 one list of live and upcoming shows across all stage cities; same fields the per-city list already exposes publicly */
+    const now = Date.now(), pres = await eventPresence(now), out = [];
+    for (const city of Events.STAGE_CITIES) for (const e of Events.list(eventsDb, now, city, null, pres)) if (e && (e.status === 'live' || e.status === 'upcoming')) out.push(e);
+    out.sort((x, y) => (x.status === 'live' ? 0 : 1) - (y.status === 'live' ? 0 : 1) || Date.parse(x.startsAt || x.starts_at) - Date.parse(y.startsAt || y.starts_at));
+    return send(res, 200, { now: new Date(now).toISOString(), events: out.slice(0, 20) });
+  }
   if (req.method === 'GET' && url.pathname === '/api/events') {
     const city = url.searchParams.get('city') || 'kerala';
     if (!CITIES.some(c => c[0] === city)) return send(res, 400, { error: 'unknown city' });
