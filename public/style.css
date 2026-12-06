@@ -1161,3 +1161,9 @@ body.lk-riding.lk-bike #btn-jump { display: inline-flex; align-items: center; ju
 body[data-speedo="orange"] #speedo { background: linear-gradient(160deg, #ff9a3c, #e8560c); border-color: rgba(255,255,255,.35); color: #1a0e05; }
 body[data-speedo="orange"] #speedo .lk-spu { color: rgba(26,14,5,.75); }
 body[data-speedo="min"] #speedo { background: none; border-color: transparent; box-shadow: none; backdrop-filter: none; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+
+/* #49 landscape pass: side panels use less width and keep the close button reachable while scrolling */
+@media (max-height: 500px) and (orientation: landscape) {
+  .lk-side { width: min(420px, 58%); padding: 14px 18px; }
+  .lk-side .lk-close { position: sticky; top: 4px; right: auto; float: right; margin: 0 0 6px 10px; z-index: 5; }
+}
