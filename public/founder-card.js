@@ -25,6 +25,12 @@ export function founderCard(canvas, name, number) {
   ctx.fillStyle = '#ff9a45';
   ctx.font = '24px sans-serif';
   ctx.fillText('vagro.xyz', 42, height - 40);
+  /* #81 refresh: accent rule under the name, tagline bottom right, soft base glow */
+  const rule = ctx.createLinearGradient(42, 0, width * .6, 0);
+  rule.addColorStop(0, '#ff9a45'); rule.addColorStop(1, 'rgba(255,154,69,0)');
+  ctx.fillStyle = rule; ctx.fillRect(42, 244, width * .6 - 42, 3);
+  ctx.fillStyle = 'rgba(255,210,173,.8)'; ctx.font = '20px sans-serif'; ctx.textAlign = 'right';
+  ctx.fillText('37 cities, one world', width - 42, height - 40); ctx.textAlign = 'left';
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
     if (blob) resolve(new File([blob], 'vagro-founder-' + number + '.png', { type: 'image/png' }));
     else reject(new Error('Card unavailable'));
