@@ -1,4 +1,4 @@
-time: Sun Dec  6 22:23:04 IST 2026
-current item: #60 shipped
-next step: #18, #32 (b), saved-data, social
-last main commit: 66b54f9 #60 car models meshopt-compressed (1.6 MB to 0.23 MB), decoder vendored
+time: Sun Dec  6 22:55:10 IST 2026
+current item: #18 shipped
+next step: #32 (b), saved-data, social
+last main commit: fa7c4c0 #18 seeded drive replay check (dev/drive-replay.mjs, golden file) and updatePlayer/keys exposed on the debug handle

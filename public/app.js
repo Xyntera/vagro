@@ -3354,11 +3354,15 @@ function renderPassport() {
     const n = Object.keys(got).length, tot = Math.max(1, ids.length), C = 2 * Math.PI * 34;
     ring.innerHTML = '<svg viewBox="0 0 80 80" role="img" aria-label="' + n + ' of ' + tot + ' landmark stamps"><circle cx="40" cy="40" r="34" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="7"/><circle cx="40" cy="40" r="34" fill="none" stroke="#ff8a2a" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (C * Math.min(1, n / tot)).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 40 40)"/></svg><b>' + n + '<small>/' + tot + '</small></b>';
   }
+  if (account?.playerId && Date.now() - (state._visitsT || 0) > 20000) { /* #75 visit counts from the server, refreshed when the passport opens */
+    state._visitsT = Date.now();
+    boundedRead('/visits?id=' + encodeURIComponent(account.playerId)).then(r => { state._visits = (r && r.visits) || {}; if (state.panel === 'passport') renderPassport?.(); }).catch(() => {});
+  }
   const list = $('passport-list'); list.innerHTML = '';
   ids.map(id => ({ id, name: (CITY_DEFS[id] || {}).name || id, lm: LANDMARK_NAMES[id] })).sort((a, b) => a.name.localeCompare(b.name)).forEach(c => {
     const li = document.createElement('li'), d = document.createElement('div');
     d.className = 'lk-stamp' + (got[c.id] ? ' is-got' : '');
-    d.innerHTML = '<strong>' + esc(c.name) + '</strong><span class="lk-mark' + (got[c.id] ? '' : ' is-no') + '">' + (got[c.id] ? '★' : '☆') + '</span><em>' + esc(c.lm) + '</em>' + (state._travFound && state._travFound[c.id] ? '<em>☺ little traveler met</em>' : '');
+    d.innerHTML = '<strong>' + esc(c.name) + '</strong><span class="lk-mark' + (got[c.id] ? '' : ' is-no') + '">' + (got[c.id] ? '★' : '☆') + '</span><em>' + esc(c.lm) + '</em>' + (state._travFound && state._travFound[c.id] ? '<em>☺ little traveler met</em>' : '') + ((state._visits && state._visits[c.id]) ? '<em>Visited ' + state._visits[c.id] + (state._visits[c.id] === 1 ? ' time' : ' times') + '</em>' : '');
     li.appendChild(d); list.appendChild(li);
   });
 }

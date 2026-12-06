@@ -83,6 +83,7 @@ function scheduleEventReconcile() {
 }
 const emotes = new Map(); // playerId -> { e, t }
 const ITEMS = { flower: 5, mango: 10, jackfruit: 15, umbrella: 25, banana: 100 };
+const lmInside = new Map(); /* #75 playerId -> city whose landmark disc the player is currently inside */
 const POINT_CAP = 2000000000; // players.points and districts.points are Postgres integers
 const SEASON_END_ISO = '2027-01-01T00:00:00Z';
 const SEASON_END = Date.parse(SEASON_END_ISO);
@@ -1398,6 +1399,15 @@ async function handleApi(req, res, url, parts) {
         { const d = dropOfDay(); if (pcity === d.city && Math.hypot(+body.x - d.x, +body.z - d.z) <= d.radius && body.moving !== undefined && !state_transit_guard(body)) {
             if (await store.awardDrop(d.day, player.id, d.reward)) dropGot = d.reward;
         } }
+        /* #75 landmark visits: the server counts a visit when a ping puts the player inside the landmark disc (0,-26) of their city, once per approach (they must walk out past 18 m to count again). Counts live in players.facts.visits, one number per city. */
+        { const lx = +body.x, lz = +body.z; if (pcity && pcity !== 'kerala' && Number.isFinite(lx) && Number.isFinite(lz) && !state_transit_guard(body)) {
+            const dd = Math.hypot(lx, lz + 26), was = lmInside.get(player.id);
+            if (dd > 18) { if (was) lmInside.delete(player.id); }
+            else if (dd <= 10 && was !== pcity) {
+              lmInside.set(player.id, pcity);
+              const vis = Object.assign({}, (player.facts && player.facts.visits) || {}); vis[pcity] = Math.min(9999, (Number(vis[pcity]) || 0) + 1);
+              player.facts = Object.assign({}, player.facts || {}, { visits: vis }); store.setPlayerFact(player.id, 'visits', vis).catch(() => {});
+            } } }
         // parked-vehicle claim: one holder per vehicle per city, in memory (single dyno); stale claims expire
         let pv = typeof body.pv === 'string' && /^[a-z]{2,12}(:[0-8]|:air:[0-3]:(plane|heli))$/.test(body.pv) ? body.pv : null, pvDenied = false; // Dec 3: airport apron bays (city:air:<apron>:plane|heli) join the canonical street-bay id set - aircraft were unclaimable ("That vehicle is taken") while the regex only knew street bays
         if(pv && pv.split(':')[0] !== pcity){pv=null;pvDenied=true;} // Canonical 0..8 IDs only: client builds at most nine sequential shared bays. This does not prove a particular bay spawned.
@@ -1669,6 +1679,7 @@ async function handleApi(req, res, url, parts) {
     });
   }
   if (req.method === 'GET' && url.pathname === '/api/drop') { const d = dropOfDay(); return send(res, 200, { drop: d, claimed: await store.dropClaimCount(d.day), now: Date.now() }); }
+  if (req.method === 'GET' && url.pathname === '/api/visits') { const p = await store.getPlayer(String(url.searchParams.get('id') || '')); return send(res, 200, { visits: (p && p.facts && p.facts.visits) || {} }); } /* #75 counts per city only */
   if (req.method === 'GET' && url.pathname === '/api/founder') { const n = (await founderMap()).get(String(url.searchParams.get('id') || '')) || null; return send(res, 200, { founder: n, cap: FOUNDER_CAP }); }
   if (url.pathname.startsWith('/api/privy/')) { /* Privy email sign-in: init (send code) / verify (link or recover) */
     if (!PRIVY_ON) return send(res, 503, { error: 'email sign-in is not configured' });
