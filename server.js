@@ -906,6 +906,10 @@ function serveStatic(req, res, pathname) {
       res.writeHead(206, Object.assign({}, headers, { 'Content-Range': 'bytes ' + a + '-' + z + '/' + total, 'Content-Length': z - a + 1, 'Accept-Ranges': 'bytes' })); res.end(entry.buf.subarray(a, z + 1)); return;
     }
     if (ext === '.mp4' || ext === '.webm') headers['Accept-Ranges'] = 'bytes';
+    if (entry.gz && /\bbr\b/.test(String(req.headers['accept-encoding'] || ''))) { /* #61 brotli, built on first request per file version */
+      if (!entry.br) { try { entry.br = zlib.brotliCompressSync(entry.buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }); } catch { entry.br = false; } }
+      if (entry.br) { headers['Content-Encoding'] = 'br'; headers['Content-Length'] = entry.br.length; res.writeHead(200, headers); res.end(entry.br); return; }
+    }
     if (entry.gz && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) { headers['Content-Encoding'] = 'gzip'; headers['Content-Length'] = entry.gz.length; res.writeHead(200, headers); res.end(entry.gz); return; }
     headers['Content-Length'] = entry.buf.length;
     res.writeHead(200, headers); res.end(entry.buf);
