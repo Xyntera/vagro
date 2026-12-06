@@ -84,6 +84,7 @@ function scheduleEventReconcile() {
 const emotes = new Map(); // playerId -> { e, t }
 const ITEMS = { flower: 5, mango: 10, jackfruit: 15, umbrella: 25, banana: 100 };
 function weekKey(t = Date.now()) { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); } /* Monday (UTC) of the week */
+const reportSeen = new Map(); /* #79 reporter>target -> last report time */
 const lmInside = new Map(); /* #75 playerId -> city whose landmark disc the player is currently inside */
 const POINT_CAP = 2000000000; // players.points and districts.points are Postgres integers
 const SEASON_END_ISO = '2027-01-01T00:00:00Z';
@@ -1075,6 +1076,7 @@ async function handleApi(req, res, url, parts) {
         const body = await readBody(req); const t = await other(body.target);
         if (!t) return send(res, 404, { error: 'person not found' });
         const category = REPORT_CATEGORIES.includes(body.category) ? body.category : 'other';
+        { const rk = player.id + '>' + t.id, nw = Date.now(); if (nw - (reportSeen.get(rk) || 0) < 600000) return send(res, 200, { ok: true, duplicate: true }); /* #79 same person reported twice within 10 min is stored once */ reportSeen.set(rk, nw); if (reportSeen.size > 5000) for (const [k, v] of reportSeen) if (nw - v > 600000) reportSeen.delete(k); }
         await store.addSocialReport({ reporter: player.id, target: t.id, category, reason: String(body.reason || '').slice(0, 200) });
         return send(res, 200, { ok: true });
       }
