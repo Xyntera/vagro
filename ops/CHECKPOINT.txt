@@ -1,4 +1,4 @@
-time: Sun Dec  6 23:50:04 IST 2026
-current item: #77 shipped
-next step: #32, #74, #82, #83, social
-last main commit: 9bde9ef #77 voice: per-player volume (100/65/35 percent) next to Mute, remembered on this device
+time: Mon Dec  7 00:56:08 IST 2026
+current item: #32 shipped
+next step: #74, #82, #83
+last main commit: eba15d1 #32 taxi: fare in separate ride credits shown on arrival (free, no season points), tally kept on device
