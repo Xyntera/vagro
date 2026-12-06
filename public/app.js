@@ -321,12 +321,14 @@ function initThree() {
   window.addEventListener('resize', sizeRenderer);
   sizeRenderer();
 }
+/* #52 low-memory default: phones that report 3 GB or less start on Battery saver graphics (render scale 1, slower LED screens); an explicit choice in Settings always wins */
+function defQuality() { try { const m = navigator.deviceMemory; return (m && m <= 3) ? 'saver' : 'auto'; } catch { return 'auto'; } }
 function prefGet(k, d) { try { return localStorage.getItem('vagro.pref.' + k) || d; } catch { return d; } }
 function prefSet(k, v) { try { localStorage.setItem('vagro.pref.' + k, v); } catch { /* private mode: setting lasts this session only */ } }
 function applySpeedo() { document.body.dataset.speedo = prefGet('speedo', 'dark'); }
 function applyTextScale() { applySpeedo(); document.documentElement.style.setProperty('--ui-scale', prefGet('text', '1')); document.documentElement.style.fontSize = (Number(prefGet('text', '1')) * 100) + '%'; }
 function renderSettings() {
-  const q = prefGet('quality', 'auto'), t = prefGet('text', '1'), ds = prefGet('dragspeed', '1');
+  const q = prefGet('quality', defQuality()), t = prefGet('text', '1'), ds = prefGet('dragspeed', '1');
   { const sp = prefGet('speedo', 'dark'); document.querySelectorAll('#panel-settings [data-sp]').forEach(b => b.classList.toggle('is-on', b.dataset.sp === sp)); }
   { const on = prefGet('clippreview', '0') === '1'; const b = $('st-clippreview'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const cs = prefGet('clipstyle', 'cine'); document.querySelectorAll('#panel-settings [data-cs]').forEach(b => b.classList.toggle('is-on', b.dataset.cs === cs)); }
@@ -361,7 +363,7 @@ function renderGoals() {
 function sizeRenderer() {
   const w = $('stage').clientWidth || innerWidth, h = $('stage').clientHeight || innerHeight;
   const compact=w<=640||h<=500;
-  const q=prefGet('quality','auto'),ratio=q==='saver'?1:q==='high'?Math.min(window.devicePixelRatio||1,2.5):Math.min(window.devicePixelRatio||1,compact?1.5:2,q==='auto'&&state._autoCap?state._autoCap:9);
+  const q=prefGet('quality', defQuality()),ratio=q==='saver'?1:q==='high'?Math.min(window.devicePixelRatio||1,2.5):Math.min(window.devicePixelRatio||1,compact?1.5:2,q==='auto'&&state._autoCap?state._autoCap:9);
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -2209,7 +2211,7 @@ function autoQuality(t) { /* auto quality: if 3 straight 2s windows run under 30
   aqAcc += t - aqLast; aqLast = t; aqN++;
   if (aqAcc < 2000) return;
   const fps = aqN / aqAcc * 1000; aqAcc = 0; aqN = 0;
-  if (prefGet('quality', 'auto') !== 'auto') { aqSlow = 0; return; }
+  if (prefGet('quality', defQuality()) !== 'auto') { aqSlow = 0; return; }
   aqSlow = fps < 30 ? aqSlow + 1 : 0;
   if (aqSlow >= 3) { aqSlow = 0; const cur = renderer.getPixelRatio(); if (cur > 1.01) { state._autoCap = Math.max(1, +(cur - .25).toFixed(2)); sizeRenderer(); } }
 }
@@ -3410,8 +3412,8 @@ function boot() {
       const leds = worldData && worldData.group && worldData.group.userData && worldData.group.userData.leds; if (!leds) return;
       const now = performance.now();
       // lite mode: Saver graphics or reduced motion = one refresh per 1.5 s; Auto also drops to that pace if the facades prove slow on this device (average draw over 22 ms)
-      const lite = prefGet('quality', 'auto') === 'saver' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || state._ledSlow;
-      for (const l of leds) { const p = l.pos; if (p && Math.hypot(p[0] - player.x, p[1] - player.z) > 100) continue; if (lite && now - (l._last || 0) < 1500) continue; l._last = now; const t0 = performance.now(); l.render(now); const dt = performance.now() - t0; state._ledAvg = (state._ledAvg || dt) * .8 + dt * .2; if (state._ledAvg > 22 && !state._ledSlow && prefGet('quality', 'auto') !== 'high') state._ledSlow = true; }
+      const lite = prefGet('quality', defQuality()) === 'saver' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || state._ledSlow;
+      for (const l of leds) { const p = l.pos; if (p && Math.hypot(p[0] - player.x, p[1] - player.z) > 100) continue; if (lite && now - (l._last || 0) < 1500) continue; l._last = now; const t0 = performance.now(); l.render(now); const dt = performance.now() - t0; state._ledAvg = (state._ledAvg || dt) * .8 + dt * .2; if (state._ledAvg > 22 && !state._ledSlow && prefGet('quality', defQuality()) !== 'high') state._ledSlow = true; }
     }, 200);
   }
   $('st-sound').onclick = () => { $('btn-mute').onclick(); prefSet('muted', state.muted ? '1' : '0'); renderSettings(); };
