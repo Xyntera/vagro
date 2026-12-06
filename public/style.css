@@ -1167,3 +1167,8 @@ body[data-speedo="min"] #speedo { background: none; border-color: transparent; b
   .lk-side { width: min(420px, 58%); padding: 14px 18px; }
   .lk-side .lk-close { position: sticky; top: 4px; right: auto; float: right; margin: 0 0 6px 10px; z-index: 5; }
 }
+
+/* #46 left-handed layout: ride buttons move to the left edge; the stick zone moves to the right half */
+body[data-lefty="1"] #ride-bar{right:auto;left:12px;justify-content:flex-start;align-items:center}
+body[data-lefty="1"].lk-flying #ride-bar{right:auto;left:8px;align-items:flex-start}
+body[data-lefty="1"] .lk-ride{align-items:flex-start}
