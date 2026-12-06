@@ -1153,3 +1153,6 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
 .lk-clipprev video { max-width: 100%; max-height: 72vh; border-radius: 14px; background: #000; }
 .lk-clipprev > div { display: flex; gap: 10px; }
 .lk-clipprev .lk-btn { min-height: 46px; min-width: 110px; }
+
+/* #29 Wheelie button: Jump is relabelled and shown while on a motorbike */
+body.lk-riding.lk-bike #btn-jump { display: inline-flex; align-items: center; justify-content: center; }
