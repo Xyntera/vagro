@@ -122,6 +122,15 @@ function chime(freqs, dur, type) {
     o.start(ac.currentTime + i * .07); o.stop(ac.currentTime + i * .07 + (dur || .3) + .05);
   });
 }
+let stepBuf = null;
+function footstep(hard, run) { /* #85 short filtered noise tick: bright on asphalt and pavement, soft on ground */
+  if (state.muted) return; const ac = audio(); if (!ac || ac.state !== 'running') { if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); return; }
+  if (!stepBuf) { stepBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * .09), ac.sampleRate); const d = stepBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = stepBuf;
+  f.type = hard ? 'bandpass' : 'lowpass'; f.frequency.value = (hard ? 1700 : 520) * (.9 + Math.random() * .2); f.Q.value = hard ? 1.2 : .7;
+  g.gain.value = (hard ? .06 : .09) * (run ? 1.25 : 1);
+  src.connect(f).connect(g).connect(ac.destination); src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); }; src.start();
+}
 let transitNode = null;
 function transitSound(on, kind) { // 150i: crossing engine/ambience - air: low hum; sea: water noise. Follows the rainSound pattern; gain follows the crossing's own pacing (set in updatePlayer)
   const ac = audio(); if (!ac) return;
@@ -330,6 +339,7 @@ function applyTextScale() { applySpeedo(); document.documentElement.style.setPro
 function renderSettings() {
   const q = prefGet('quality', defQuality()), t = prefGet('text', '1'), ds = prefGet('dragspeed', '1');
   { const sp = prefGet('speedo', 'dark'); document.querySelectorAll('#panel-settings [data-sp]').forEach(b => b.classList.toggle('is-on', b.dataset.sp === sp)); }
+  { const on = prefGet('steps', '1') === '1'; const b = $('st-steps'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('lefty', '0') === '1'; const b = $('st-lefty'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('clippreview', '0') === '1'; const b = $('st-clippreview'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const cs = prefGet('clipstyle', 'cine'); document.querySelectorAll('#panel-settings [data-cs]').forEach(b => b.classList.toggle('is-on', b.dataset.cs === cs)); }
@@ -1679,6 +1689,13 @@ function updatePlayer(dt) {
   player.group.rotation.y = player.dir;
   if(player.group.visible)animateAvatar(player.group, dt, player.moving && !player.vkind, (keys['shift'] || state.runTouch) ? 1.4 : 1, swimming, player.vkind ? null : myEmote);
   splashStep(dt, player.x, player.z, swimming && player.moving);
+  { /* #85 footsteps by surface: one tick per stride on foot */
+    const sx = player._sx !== undefined ? Math.hypot(player.x - player._sx, player.z - player._sz) : 0; player._sx = player.x; player._sz = player.z;
+    if (!player.vkind && !swimming && player.moving && state.stage === 'play' && !state.transit && prefGet('steps', '1') === '1' && sx < 3) {
+      const run = !!(keys['shift'] || state.runTouch); player._stAcc = (player._stAcc || 0) + sx;
+      if (player._stAcc >= (run ? 1.9 : 1.3)) { player._stAcc = 0; footstep(!!(worldData.roadAsphalt && worldData.roadAsphalt(player.x, player.z, 0)), run); }
+    } else player._stAcc = 0;
+  }
   syncVehicle(player);
   if (player.headlight) player.headlight.intensity = player.veh ? 30 : 0; // lit whenever the ride is out; dusk grade is the baseline look
   { const spRaw = player._px !== undefined ? Math.hypot(player.x - player._px, player.z - player._pz) / Math.max(dt, 1e-4) : 0; // u/s actually travelled
@@ -3421,6 +3438,7 @@ function boot() {
   $('st-hints').onclick = () => { prefSet('hints', prefGet('hints', 'off') === 'on' ? 'off' : 'on'); renderSettings(); };
   $('st-help').onclick = () => setPanel('help');
   document.querySelectorAll('#panel-settings [data-q]').forEach(b => b.onclick = () => { prefSet('quality', b.dataset.q); sizeRenderer(); renderSettings(); });
+  { const b = $('st-steps'); if (b) b.onclick = () => { prefSet('steps', prefGet('steps', '1') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-lefty'); if (b) b.onclick = () => { prefSet('lefty', prefGet('lefty', '0') === '1' ? '0' : '1'); applySpeedo(); renderSettings(); }; }
   { const b = $('st-clippreview'); if (b) b.onclick = () => { prefSet('clippreview', prefGet('clippreview', '0') === '1' ? '0' : '1'); renderSettings(); }; }
   document.querySelectorAll('#panel-settings [data-sp]').forEach(b => b.onclick = () => { prefSet('speedo', b.dataset.sp); applySpeedo(); renderSettings(); });
