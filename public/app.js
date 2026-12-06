@@ -158,6 +158,32 @@ function footstep(hard, run) { /* #85 short filtered noise tick: bright on aspha
   src.connect(f).connect(g).connect(ac.destination); src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); }; src.start();
 }
 /* #86 engine hum: pitch follows speed, base pitch per vehicle; built on first use, silent when muted, stopped, on a bike/aircraft or with the setting off */
+/* #87 city music: a very quiet synth pad plus a slow note loop; scale and tempo depend on the city. Original, Web Audio only. */
+const MUSIC_MODES = [[0,2,4,7,9],[0,3,5,7,10],[0,2,3,7,8],[0,2,5,7,9],[0,1,5,7,8],[0,2,4,6,9]];
+let musicNode = null;
+function musicTick(on, city) {
+  const ac = audio(); if (!ac) return;
+  if (!on || !city) { if (musicNode) { const n = musicNode; musicNode = null; clearInterval(n.iv); try { n.g.gain.setTargetAtTime(0, ac.currentTime, .6); n.o1.stop(ac.currentTime + 2.5); n.o2.stop(ac.currentTime + 2.5); } catch {} } return; }
+  if (musicNode && musicNode.city === city) return;
+  if (musicNode) musicTick(false, null);
+  let h = 7; for (const c of String(city)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const mode = MUSIC_MODES[h % MUSIC_MODES.length], root = 110 * Math.pow(2, ((h >> 3) % 7) / 12), beat = 1400 + (h % 5) * 250;
+  const g = ac.createGain(); g.gain.value = 0; g.connect(ac.destination);
+  const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.connect(g);
+  const o1 = ac.createOscillator(), o2 = ac.createOscillator(); o1.type = 'sine'; o2.type = 'triangle';
+  o1.frequency.value = root; o2.frequency.value = root * 1.5; o2.detune.value = 6; o1.connect(f); o2.connect(f); o1.start(); o2.start();
+  g.gain.setTargetAtTime(.022, ac.currentTime, 1.5);
+  let step = h % mode.length;
+  const iv = setInterval(() => {
+    if (ac.state !== 'running') return;
+    step = (step + 1 + (Math.random() < .35 ? 1 : 0)) % mode.length;
+    const t = ac.currentTime, fr = root * 2 * Math.pow(2, mode[step] / 12);
+    const o = ac.createOscillator(), e = ac.createGain(); o.type = 'sine'; o.frequency.value = fr;
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.03, t + .05); e.gain.exponentialRampToValueAtTime(.0001, t + 1.6);
+    o.connect(e); e.connect(f); o.start(t); o.stop(t + 1.7);
+  }, beat);
+  musicNode = { city, g, o1, o2, iv };
+}
 const ENGINE_BASE = { scooter: 95, bike: 70, taxi: 52, car: 50, suv: 44, pickup: 42, van: 40, roadster: 60, supercar: 66, boat: 46, flyster: 0 };
 let engineNode = null;
 function engineSound(kind, kmh, on) {
@@ -379,6 +405,7 @@ function renderSettings() {
   const q = prefGet('quality', defQuality()), t = prefGet('text', '1'), ds = prefGet('dragspeed', '1');
   { const sp = prefGet('speedo', 'dark'); document.querySelectorAll('#panel-settings [data-sp]').forEach(b => b.classList.toggle('is-on', b.dataset.sp === sp)); }
   { const on = prefGet('shake', '1') === '1'; const b = $('st-shake'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
+  { const on = prefGet('music', '1') === '1'; const b = $('st-music'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('engine', '1') === '1'; const b = $('st-engine'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('steps', '1') === '1'; const b = $('st-steps'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('lefty', '0') === '1'; const b = $('st-lefty'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
@@ -1749,6 +1776,7 @@ function updatePlayer(dt) {
   if(player.group.visible)animateAvatar(player.group, dt, player.moving && !player.vkind, (keys['shift'] || state.runTouch) ? 1.4 : 1, swimming, player.vkind ? null : myEmote);
   splashStep(dt, player.x, player.z, swimming && player.moving);
   if (blobShadow) { const show = blobShadow._on && !player.vkind && !swimming && player.group.visible && !(player.alt > .05); blobShadow.visible = show; if (show) blobShadow.position.set(player.x, worldData.groundY(player.x, player.z) + .04, player.z); } /* #90 */
+  musicTick(state.stage === 'play' && !state.transit && !state.muted && prefGet('music', '1') === '1' && document.visibilityState === 'visible', state.city);
   engineSound(player.vkind, player._kmh || 0, !!player.vkind && state.stage === 'play' && !state.transit && !state.muted && prefGet('engine', '1') === '1' && document.visibilityState === 'visible');
   { /* #85 footsteps by surface: one tick per stride on foot */
     const sx = player._sx !== undefined ? Math.hypot(player.x - player._sx, player.z - player._sz) : 0; player._sx = player.x; player._sz = player.z;
@@ -3501,6 +3529,7 @@ function boot() {
   $('st-help').onclick = () => setPanel('help');
   document.querySelectorAll('#panel-settings [data-q]').forEach(b => b.onclick = () => { prefSet('quality', b.dataset.q); sizeRenderer(); renderSettings(); });
   { const b = $('st-shake'); if (b) b.onclick = () => { prefSet('shake', prefGet('shake', '1') === '1' ? '0' : '1'); renderSettings(); }; }
+  { const b = $('st-music'); if (b) b.onclick = () => { prefSet('music', prefGet('music', '1') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-engine'); if (b) b.onclick = () => { prefSet('engine', prefGet('engine', '1') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-steps'); if (b) b.onclick = () => { prefSet('steps', prefGet('steps', '1') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-lefty'); if (b) b.onclick = () => { prefSet('lefty', prefGet('lefty', '0') === '1' ? '0' : '1'); applySpeedo(); renderSettings(); }; }
