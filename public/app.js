@@ -41,8 +41,8 @@ const COUNTRIES_FALLBACK = ['Argentina', 'Australia', 'Brazil', 'Canada', 'China
   .map(n => ({ id: n.toLowerCase().replace(/[^a-z0-9]+/g, ''), name: n }));
 let COUNTRIES = COUNTRIES_FALLBACK;
 const countryName = id => { const c = COUNTRIES.find(c => c.id === id); return c ? c.name : ''; };
-const EMO = { wave: 'waves', laugh: 'laughs', dance: 'dances', party: 'parties', heart: 'sends love', clap: 'claps', bow: 'bows', bhangra: 'does bhangra', disco: 'goes disco', robot: 'does the robot', spin: 'spins', moonwalk: 'moonwalks', garba: 'does garba', kathak: 'dances kathak', salsa: 'dances salsa', breakdance: 'breakdances', ballet: 'dances ballet', hula: 'dances hula', jump: 'jumps', sit: 'sits' };
-const DANCES = ['dance', 'party', 'bhangra', 'disco', 'robot', 'spin', 'moonwalk', 'garba', 'kathak', 'salsa', 'breakdance', 'ballet', 'hula', 'jump'];
+const EMO = { wave: 'waves', laugh: 'laughs', dance: 'dances', party: 'parties', heart: 'sends love', clap: 'claps', bow: 'bows', bhangra: 'does bhangra', disco: 'goes disco', robot: 'does the robot', spin: 'spins', moonwalk: 'moonwalks', garba: 'does garba', kathak: 'dances kathak', salsa: 'dances salsa', breakdance: 'breakdances', ballet: 'dances ballet', twist: 'does the twist', shuffle: 'shuffles', hula: 'dances hula', jump: 'jumps', sit: 'sits' };
+const DANCES = ['dance', 'party', 'bhangra', 'disco', 'robot', 'spin', 'moonwalk', 'garba', 'kathak', 'salsa', 'breakdance', 'ballet', 'hula', 'twist', 'shuffle', 'jump'];
 const LS_KEY = 'lk.account.v1';
 const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
