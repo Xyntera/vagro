@@ -2723,6 +2723,17 @@ const PLAZA_NOTCH = {
       colliders.push({ x, z, r: 5.2, h: 1 }); places.push({ name: 'X Layer Harbour (X Layer Hub)', x, z: z + 8.5, r: 9 }); }
   }
   const clothingVenue=buildClothingVenue(world,colliders,places,id);
+  /* #73 group photo spot: POST-PASS, visual only (no collider, no places entry, no RNG draw, nothing existing touched). First clear site from a fixed ring around the landmark; skipped if none is clear. */
+  { const okSite = (x, z) => Math.abs(x) < lim - 12 && Math.abs(z) < lim - 12 && !roadAsphalt(x, z, 6) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 4 + c.hw + 1.5 && Math.abs(z - c.z) < 4 + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < 5 + c.r + 1.5);
+    let site = null; for (const rad of [18, 24, 30, 38]) { for (let k = 0; k < 8 && !site; k++) { const ang = k * Math.PI / 4 + Math.PI / 8, sx = Math.sin(ang) * rad, sz = -26 + Math.cos(ang) * rad; if (okSite(sx, sz)) site = [sx, sz]; } if (site) break; }
+    if (site) { const [px, pz] = site, ph = new THREE.Group(); ph.position.set(px, 0, pz); world.add(ph); world.userData.photoSpot = site;
+      put(ph, cyl(4.2, 4.2, .06, 40, '#1b1612'), 0, .65, 0).castShadow = false;
+      put(ph, cyl(3.8, 3.8, .08, 40, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .55 }), 0, .68, 0).castShadow = false;
+      put(ph, cyl(3.3, 3.3, .1, 40, '#1b1612'), 0, .7, 0).castShadow = false;
+      for (const sx of [-3.4, 3.4]) put(ph, box(.25, 4.2, .25, '#3a2a22'), sx, 2.75, -2.2).castShadow = false;
+      put(ph, box(7.1, .25, .25, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .8 }), 0, 4.9, -2.2).castShadow = false;
+      put(ph, box(1.6, 1.0, .3, '#14110e'), 0, 5.6, -2.2).castShadow = false;
+      put(ph, cyl(.38, .38, .34, 20, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .6 }), 0, 5.6, -2.0).rotation.x = Math.PI / 2; } }
   // Road gate (Main 10:40 corridor slice, Hub <-> Mumbai first link): POST-PASS addition - hand-probed
   // clear sites (/tmp/rec/gateprobe.js: no collider within margin, no asphalt, no water), no RNG draws,
   // no existing placement, road or collider touched. Decor gantry sign only (no collider of its own).
