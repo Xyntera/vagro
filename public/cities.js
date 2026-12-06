@@ -2713,6 +2713,13 @@ const PLAZA_NOTCH = {
       put(world, cyl(5.4, 5.4, .1, 40, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .6 }), x, .66, z).castShadow = false;
       put(world, cyl(4.8, 4.8, .14, 40, '#1d5fa8', { emissive: '#14407a', emissiveIntensity: .5 }), x, .7, z).castShadow = false;
       for (let k = 0; k < 3; k++) put(world, cyl(1 + k, 1 + k, .03, 32, '#7fd6ff', { emissive: '#5fb8ff', emissiveIntensity: .35 }), x, .79 + k * .01, z).castShadow = false;
+      /* #24 harbour bridge: an arched footbridge over the lagoon, visual only (no collider, no RNG draw): twelve deck segments on a parabola, glowing rails, two stone abutments */
+      { const br = new THREE.Group(); br.position.set(x, 0, z); world.add(br); const N = 12, L = 6.4, H = 2.4;
+        for (let k = 0; k < N; k++) { const t0 = -1 + 2 * k / N, t1 = -1 + 2 * (k + 1) / N, xa = t0 * L, xb = t1 * L, ya = .8 + H * (1 - t0 * t0), yb = .8 + H * (1 - t1 * t1), len = Math.hypot(xb - xa, yb - ya) + .06;
+          const seg = new THREE.Group(); seg.position.set((xa + xb) / 2, (ya + yb) / 2, 0); seg.rotation.z = Math.atan2(yb - ya, xb - xa); br.add(seg);
+          put(seg, box(len, .16, 1.7, '#3a2a22'), 0, 0, 0).castShadow = false;
+          for (const sz of [-.8, .8]) { put(seg, box(len, .07, .07, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .8 }), 0, .55, sz).castShadow = false; put(seg, box(.06, .5, .06, '#5a4a40'), 0, .3, sz).castShadow = false; } }
+        for (const sx of [-1, 1]) put(br, box(1.2, 1.2, 2.2, '#6a6e7c'), sx * (L + .3), .6, 0).castShadow = false; }
       colliders.push({ x, z, r: 5.2, h: 1 }); places.push({ name: 'Elysium Harbour (Elysium Hub)', x, z: z + 8.5, r: 9 }); }
   }
   const clothingVenue=buildClothingVenue(world,colliders,places,id);

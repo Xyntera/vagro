@@ -1,4 +1,4 @@
-time: Sun Dec  6 18:54:09 IST 2026
-current item: #67 birds shipped
-next step: #66 street furniture, #65, #68, #23/#24
-last main commit: cd9f480 #67 birds: six birds circle above the player, wings flap (hidden in rain)
+time: Sun Dec  6 19:23:35 IST 2026
+current item: #71 shipped, #66 closed
+next step: #65, #68, #23/#24, social
+last main commit: 5102981 #71 two new dances: Twist and Shuffle (emote list, server whitelist, stage picker)
