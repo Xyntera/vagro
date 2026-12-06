@@ -1,4 +1,4 @@
-time: Sun Dec  6 23:21:43 IST 2026
-current item: #75 shipped
-next step: #32 (b), #74, #82, #83, social
-last main commit: b562d8c #75 landmark visit counts: server counts visits from pings inside the landmark disc, shown on the passport
+time: Sun Dec  6 23:50:04 IST 2026
+current item: #77 shipped
+next step: #32, #74, #82, #83, social
+last main commit: 9bde9ef #77 voice: per-player volume (100/65/35 percent) next to Mute, remembered on this device

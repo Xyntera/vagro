@@ -686,7 +686,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 /* ---------- vehicles ---------- */
 const FLY = { minStart: .12, minThrust: .35, taperBelow: .4, climbDrain: .045, hoverDrain: .012, fall: 3.5, refill: .06, reserve: .02 };
-const VEH = { car: { speed: 15, label: 'Car', hide: true }, scooter: { speed: 10.5, label: 'Scooter', hide: false }, roadster: { speed: 20, label: 'Roadster-style car', hide: true }, supercar: { speed: 21, label: 'Wedge supercar', hide: true }, suv: { speed: 14, label: 'SUV', hide: true }, pickup: { speed: 13, label: 'Pickup truck', hide: true }, van: { speed: 12, label: 'Van', hide: true }, taxi: { speed: 13, label: 'Taxi (in-game, no fares)', hide: true, color: '#f2c21b' }, bike: { speed: 17, label: 'Sport bike', hide: false }, bicycle: { speed: 8, label: 'Bicycle', hide: false }, boat: { speed: 9, label: 'Boat', hide: false }, flyster: { speed: 20, label: 'Sky Roadster-style (fictional)', hide: true, fly: true, color: '#22d3c5' }, plane: { speed: 24, label: 'Prop plane', hide: true, fly: true, color: '#e84a3a' }, heli: { speed: 18, label: 'Helicopter', hide: true, fly: true, color: '#f2a13a' } };
+const VEH = { car: { speed: 15, label: 'Car', hide: true }, scooter: { speed: 10.5, label: 'Scooter', hide: false }, roadster: { speed: 20, label: 'Roadster-style car', hide: true }, supercar: { speed: 21, label: 'Wedge supercar', hide: true }, suv: { speed: 14, label: 'SUV', hide: true }, pickup: { speed: 13, label: 'Pickup truck', hide: true }, van: { speed: 12, label: 'Van', hide: true }, taxi: { speed: 13, label: 'Taxi (ride credits, no real money)', hide: true, color: '#f2c21b' }, bike: { speed: 17, label: 'Sport bike', hide: false }, bicycle: { speed: 8, label: 'Bicycle', hide: false }, boat: { speed: 9, label: 'Boat', hide: false }, flyster: { speed: 20, label: 'Sky Roadster-style (fictional)', hide: true, fly: true, color: '#22d3c5' }, plane: { speed: 24, label: 'Prop plane', hide: true, fly: true, color: '#e84a3a' }, heli: { speed: 18, label: 'Helicopter', hide: true, fly: true, color: '#f2a13a' } };
 const VPHYS = { // Dec 4 arcade-car tuning (fictional): accel/brake in u/s2, drag while driving and coast drag after release in 1/s
   car: { accel: 9, brake: 16, drag: .35, coast: .8 }, suv: { accel: 8, brake: 15, drag: .35, coast: .8 },
   pickup: { accel: 8, brake: 15, drag: .35, coast: .8 }, van: { accel: 7.5, brake: 14, drag: .35, coast: .8 },
@@ -1033,6 +1033,7 @@ function openTaxiPanel() {
   openRideSheet('taxi-panel');renderStops();
 }
 function startTaxi(p) {
+  state._taxiFrom={x:player.x,z:player.z}; /* #32 fare distance */
   const bay = taxiPickupBay(); // the cab only uses the road network - pickup happens at a legal roadside bay
   if (!bay) { pushToast('No clear roadside pickup here. Step closer to a road and try again.', 'taxi', true); return; }
   const drop = taxiDropoff(p.x, p.z, p.r || 0, bay.x, bay.z); // reachability is bay->curb: the player walks to the bay, the cab drives the roads
@@ -1090,6 +1091,7 @@ function finishTaxiRide(msg,arrival=false){
  if(!exit){t.finish={msg,arrival};t.phase='stopped';state._resetInput?.();taxiControl();taxiStatus();pushToast('Taxi stopped. No clear place to get out here.','taxi',true);return false;}
  cancelTaxi(msg);player.x=exit.x;player.z=exit.z;state._resetInput?.();
  if(arrival&&t.drop?.walk>6)localMap.chooseTaxiArrival(state.city,t.target);
+ if(arrival&&state._taxiFrom){const fare=Math.max(1,Math.round(Math.hypot(player.x-state._taxiFrom.x,player.z-state._taxiFrom.z)/40));let tot=0;try{tot=(+localStorage.getItem('lk.ride.credits')||0)+fare;localStorage.setItem('lk.ride.credits',String(tot));}catch{}pushToast('Fare: '+fare+' ride credit'+(fare===1?'':'s')+' (free, separate from season points). Rides so far: '+tot,'taxi');}
  return true;
 }
 function endTaxiRide(){const f=state.taxi?.finish;return finishTaxiRide(f?.msg||'Taxi ride ended here.',!!f?.arrival);}
