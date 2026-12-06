@@ -223,6 +223,17 @@ async function initPostgres(databaseUrl) {
     async setWallet(id, address, verified) { await pool.query('UPDATE players SET wallet=$2, wallet_verified=$3 WHERE id=$1', [id, address, !!verified]); },
     async founderOrder() { const r = await pool.query('SELECT id FROM players ORDER BY joined_at, id LIMIT 1000'); return r.rows.map(x => x.id); },
     async playerCount() { const r = await pool.query('SELECT count(*)::int AS n FROM players'); return r.rows[0].n; },
+    /* #20 integrity check: read-only counts of rows that should never exist; never changes data */
+    async integrityReport() {
+      const r = await pool.query(`SELECT count(*)::int AS players,
+        count(*) FILTER (WHERE points < 0)::int AS negative_points,
+        count(*) FILTER (WHERE token IS NULL OR token = '')::int AS missing_token,
+        count(*) FILTER (WHERE name IS NULL OR name = '')::int AS missing_name,
+        count(*) FILTER (WHERE wallet_verified AND (wallet IS NULL OR wallet = ''))::int AS verified_without_wallet,
+        count(*) FILTER (WHERE points >= ${POINT_CAP})::int AS at_point_cap FROM players`);
+      const d = await pool.query('SELECT coalesce(sum(players),0)::int AS dp FROM districts');
+      return { ...r.rows[0], district_player_sum: d.rows[0].dp };
+    },
     async awardDrop(day, pid, reward) {
       const result = await pool.query(`WITH claim AS (
         INSERT INTO drop_claims (day, player_id) SELECT $1, id FROM players WHERE id=$2
@@ -1774,6 +1785,10 @@ async function presenceCount() {
 async function main() {
   Events.setBootAt(Date.now());
   store = process.env.DATABASE_URL ? await initPostgres(process.env.DATABASE_URL) : initJson(DATA_FILE);
+  if (store.integrityReport) { /* #20 nightly integrity log: one line, counts only (no names, ids or tokens) */
+    const runIntegrity = async () => { try { const r = await store.integrityReport(); const bad = r.negative_points + r.missing_token + r.missing_name + r.verified_without_wallet; console.log('[integrity] ' + (bad ? 'ATTENTION ' : 'ok ') + JSON.stringify(r)); } catch (e) { console.log('[integrity] check failed: ' + String(e && e.message || e).slice(0, 120)); } };
+    setTimeout(runIntegrity, 60 * 1000).unref(); setInterval(runIntegrity, 24 * 60 * 60 * 1000).unref();
+  }
   Events.setChangeSink(ch => {
     eventWrite(async () => {
       for (const e of ch.cancelled) await store.saveShow(e);
