@@ -120,7 +120,21 @@ const loadAccount = () => { try { return JSON.parse(localStorage.getItem(LS_KEY)
 
 /* ---------- audio ---------- */
 let AC = null;
-function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } return AC; }
+function audio() {
+  if (!AC) {
+    try {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      /* #99 master bus: every game sound connects to ac.destination, which is now a gain node feeding the real output, so a clip can tap the same sound */
+      const bus = AC.createGain(); bus.connect(AC.destination); Object.defineProperty(AC, 'destination', { value: bus, configurable: true }); AC._bus = bus;
+    } catch { /* no audio: the game stays silent */ }
+  }
+  return AC;
+}
+function clipAudioTrack() { /* #99 one live track carrying the game sound, made on first clip */
+  const ac = audio(); if (!ac || !ac._bus || !ac.createMediaStreamDestination) return null;
+  if (!ac._clipDest) { ac._clipDest = ac.createMediaStreamDestination(); ac._bus.connect(ac._clipDest); }
+  return ac._clipDest.stream.getAudioTracks()[0] || null;
+}
 function chime(freqs, dur, type) {
   if (state.muted) return; const ac = audio(); if (!ac) return;
   freqs.forEach((f, i) => {
@@ -3600,7 +3614,7 @@ gamesWire();
       const url = URL.createObjectURL(blob), l = document.createElement('a'); l.href = url; l.download = file.name; l.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
       pushToast('Photo saved to your device', 'photo', true); }; };
   }
-  { const clipRec = createClipRecorder({ canvas: $('canvas'), cam, toast: pushToast }); let clipTicker = 0;
+  { const clipRec = createClipRecorder({ canvas: $('canvas'), cam, toast: pushToast, audioTrack: clipAudioTrack }); let clipTicker = 0;
     /* #38 clip preview: optional (Settings, off by default) review step with Save / Discard */
     const showClipPreview = (file, blob) => {
       const url = URL.createObjectURL(blob), box = document.createElement('div'); box.className = 'lk-clipprev'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Clip preview');
