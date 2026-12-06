@@ -3414,7 +3414,7 @@ function boot() {
       const now = performance.now();
       // lite mode: Saver graphics or reduced motion = one refresh per 1.5 s; Auto also drops to that pace if the facades prove slow on this device (average draw over 22 ms)
       const lite = prefGet('quality', defQuality()) === 'saver' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || state._ledSlow;
-      for (const l of leds) { const p = l.pos; if (p && Math.hypot(p[0] - player.x, p[1] - player.z) > 100) continue; if (lite && now - (l._last || 0) < 1500) continue; l._last = now; const t0 = performance.now(); l.render(now); const dt = performance.now() - t0; state._ledAvg = (state._ledAvg || dt) * .8 + dt * .2; if (state._ledAvg > 22 && !state._ledSlow && prefGet('quality', defQuality()) !== 'high') state._ledSlow = true; }
+      for (const l of leds) { const p = l.pos; const dd = p ? Math.hypot(p[0] - player.x, p[1] - player.z) : 0; if (dd > 100) continue; /* #63 rate by distance: 60-100 m every 0.6 s, closer every tick */ const gap = lite ? 1500 : dd > 60 ? 600 : 0; if (gap && now - (l._last || 0) < gap) continue; l._last = now; const t0 = performance.now(); l.render(now); const dt = performance.now() - t0; state._ledAvg = (state._ledAvg || dt) * .8 + dt * .2; if (state._ledAvg > 22 && !state._ledSlow && prefGet('quality', defQuality()) !== 'high') state._ledSlow = true; }
     }, 200);
   }
   $('st-sound').onclick = () => { $('btn-mute').onclick(); prefSet('muted', state.muted ? '1' : '0'); renderSettings(); };
