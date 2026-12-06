@@ -1,0 +1,4 @@
+time: Sun Dec  6 18:39:42 IST 2026
+current item: #27 wind shipped, #94 held
+next step: #65-#68, #23/#24, social
+last main commit: 009727e #27 wind: monsoon rain drifts with gusts, direction and strength per city, wind in the rain sound
