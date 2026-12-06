@@ -106,6 +106,18 @@ async function boundedRead(path){
 const saveAccount = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(state.account)); } catch {} };
 const loadAccount = () => { try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch { return null; } };
 
+/* ---------- #21 crash reporter: error text and page path only, no account data ---------- */
+{ let sent = 0; const seen = new Set();
+  const report = (kind, msg, src, line, col) => {
+    try {
+      if (sent >= 5) return; const m = String(msg || '').slice(0, 300); if (!m || seen.has(m)) return; seen.add(m); sent++;
+      fetch('/api/client-error', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify({ kind, msg: m, src: String(src || '').replace(/^https?:\/\/[^/]+/, ''), line, col, page: location.pathname }) }).catch(() => {});
+    } catch { /* reporting must never throw */ }
+  };
+  window.addEventListener('error', e => { if (e && e.message && !/ResizeObserver|Script error/.test(e.message)) report('error', e.message, e.filename, e.lineno, e.colno); });
+  window.addEventListener('unhandledrejection', e => { const r = e && e.reason; report('promise', (r && (r.message || r)) || 'rejection', '', 0, 0); });
+}
+
 /* ---------- audio ---------- */
 let AC = null;
 function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } return AC; }
