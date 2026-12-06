@@ -2379,8 +2379,13 @@ function loop(t) {
   }
   if (rainPts && rainPts.visible) {
     const arr = rainPts.geometry.attributes.position.array;
+    /* #27 wind: rain drifts with a slow gust; direction and strength come from the city name */
+    let wh = 5; for (const c of String(state.city)) wh = (wh * 31 + c.charCodeAt(0)) >>> 0;
+    const wt = performance.now() / 1000, gust = .6 + .4 * Math.sin(wt * .35) * Math.sin(wt * .13 + 1), wa = (wh % 628) / 100, ws = (3 + (wh >> 5) % 6) * gust;
+    const wx = Math.cos(wa) * ws, wz = Math.sin(wa) * ws;
+    if (rainNode) rainNode.f.frequency.value = 1100 + 500 * gust;
     for (let i = 0; i < arr.length; i += 3) {
-      arr[i + 1] -= dt * 26;
+      arr[i + 1] -= dt * 26; arr[i] += wx * dt; arr[i + 2] += wz * dt;
       if (arr[i + 1] < 0) { arr[i] = camera.position.x + rand(-40, 40); arr[i + 1] = 38; arr[i + 2] = camera.position.z + rand(-40, 40); }
     }
     rainPts.geometry.attributes.position.needsUpdate = true;
