@@ -364,6 +364,7 @@ function applyTextScale() { applySpeedo(); document.documentElement.style.setPro
 function renderSettings() {
   const q = prefGet('quality', defQuality()), t = prefGet('text', '1'), ds = prefGet('dragspeed', '1');
   { const sp = prefGet('speedo', 'dark'); document.querySelectorAll('#panel-settings [data-sp]').forEach(b => b.classList.toggle('is-on', b.dataset.sp === sp)); }
+  { const on = prefGet('shake', '1') === '1'; const b = $('st-shake'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('engine', '1') === '1'; const b = $('st-engine'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('steps', '1') === '1'; const b = $('st-steps'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('lefty', '0') === '1'; const b = $('st-lefty'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
@@ -1669,7 +1670,7 @@ function updatePlayer(dt) {
     if (!up && !dn && was > 0 && was < .6) alt = 0;
     const safeHere = parkSpotClearLand(player.x, player.z);
     if (alt <= .05) { // landing: only on clear ground (never pool or water); otherwise hover
-      if (safeHere) alt = 0; else { alt = Math.max(alt, 2.2); if ((was > 2.3 || dn) && Date.now() >= (state.landingToastAt || 0)) { state.landingToastAt=Date.now()+4000;pushToast('No safe place to land here (pool, water or buildings). Hovering.', 'fly'); } }
+      if (safeHere) { alt = 0; if (was > .05) { const vd = -(player._vvel || 0); if (vd > 5 && prefGet('shake', '1') === '1' && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) cam._shake = Math.min(.12, vd * .012); } } else { alt = Math.max(alt, 2.2); if ((was > 2.3 || dn) && Date.now() >= (state.landingToastAt || 0)) { state.landingToastAt=Date.now()+4000;pushToast('No safe place to land here (pool, water or buildings). Hovering.', 'fly'); } }
     }
     player._vvel = dt > 0 ? (Math.min(40, Math.max(0, alt)) - was) / dt : 0;
     if (!state._flewToast && alt >= 10 && (player.vkind === 'plane' || player.vkind === 'heli')) { state._flewToast = true; let seen = false; try { seen = localStorage.getItem('vagroPilot') === '1'; if (!seen) localStorage.setItem('vagroPilot', '1'); } catch (e) {} if (!seen) pushToast('Pilot badge earned - your flight was logged.', 'fly'); }
@@ -1986,6 +1987,7 @@ function updateCamera(dt) {
     }
     if (cam._visibleOccBlocked) { occXrayOn(player.veh); if(player.group.visible)occXrayOn(player.group); cam._occX = .35; }
   } else { cam._visibleOccBlocked = false; cam._visibleOccWorld = null; cam._visibleOccWait = 0; }
+  if (cam._shake > .002) { camera.position.y += Math.sin(performance.now() * .06) * cam._shake; cam._shake *= Math.exp(-dt * 7); } else cam._shake = 0; /* #88 landing jolt decays in about half a second */
   worldData.clothingVenue?.cameraCutaway(camera,player,!fpMode&&!vk,dt);
   sun.position.set(cam.target.x - 68, 64, cam.target.z - 36);
   sun.target.position.copy(cam.target);
@@ -3470,6 +3472,7 @@ function boot() {
   $('st-hints').onclick = () => { prefSet('hints', prefGet('hints', 'off') === 'on' ? 'off' : 'on'); renderSettings(); };
   $('st-help').onclick = () => setPanel('help');
   document.querySelectorAll('#panel-settings [data-q]').forEach(b => b.onclick = () => { prefSet('quality', b.dataset.q); sizeRenderer(); renderSettings(); });
+  { const b = $('st-shake'); if (b) b.onclick = () => { prefSet('shake', prefGet('shake', '1') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-engine'); if (b) b.onclick = () => { prefSet('engine', prefGet('engine', '1') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-steps'); if (b) b.onclick = () => { prefSet('steps', prefGet('steps', '1') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-lefty'); if (b) b.onclick = () => { prefSet('lefty', prefGet('lefty', '0') === '1' ? '0' : '1'); applySpeedo(); renderSettings(); }; }
