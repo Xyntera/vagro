@@ -2140,6 +2140,8 @@ function updateLabels() {
   if(player?.nameTag){const fpNow=cam.fp&&!player.vkind;if(fpNow){player.nameTag.screen=null;player.nameTag.el.style.display='none';}else{const swm=!player.vkind&&worldData.inSwim&&worldData.inSwim(player.x,player.z);placeNameTag(player.nameTag,swm?player.x+Math.sin(player.dir)*.8:player.x,player.group.position.y+(swm?1.7:3.25),swm?player.z+Math.cos(player.dir)*.8:player.z,occupied);}}
   const ordered=[...remotes.entries()].sort((a,b)=>{const d=r=>r.group.position.distanceToSquared(camera.position);return d(a[1])-d(b[1])||String(a[0]).localeCompare(String(b[0]));});
   for(const[,R]of ordered){const sw=!R.vkind&&worldData.inSwim&&worldData.inSwim(R.group.position.x,R.group.position.z);placeNameTag(R.tag,sw?R.group.position.x+Math.sin(R.dir)*.8:R.group.position.x,R.group.position.y+(sw?1.7:3.25),sw?R.group.position.z+Math.cos(R.dir)*.8:R.group.position.z,occupied);}
+  /* #78 speech bubbles: a nearby player's new chat line shows over their head for 6 s (display only) */
+  for(const[,R]of remotes){if(!R.bub)continue;if(Date.now()>R.sayT||(player&&Math.hypot(R.group.position.x-player.x,R.group.position.z-player.z)>30)){R.bub.el.remove();R.bub=null;continue;}placeLabel(R.bub,R.group.position.x,R.group.position.y+3.95,R.group.position.z,.82,occupied);}
   // pickup labels: only the 3 nearest within 28 units, and never clipped at the screen edge (they used to pile up and overflow on phones)
   const near = [];
   for (const p of pickups) {
@@ -4417,6 +4419,7 @@ function chatAppend(list) {
     if (!(m.id > CHAT.seen)) continue;
     CHAT.seen = m.id;
     const mine = !!(state.account && m.sender === state.account.playerId);
+    { const RR = !mine && remotes.get(m.sender); const age = m.at ? Date.now() - new Date(m.at).getTime() : 0; if (RR && age < 15000 && typeof m.body === 'string' && m.body) { if (RR.bub) RR.bub.el.remove(); RR.bub = makeLabel('lk-say', esc(m.body.length > 60 ? m.body.slice(0, 57) + '...' : m.body)); RR.sayT = Date.now() + 6000; } }
     const li = document.createElement('li');
     li.className = 'lk-chat-msg' + (mine ? ' is-mine' : '');
     const head = document.createElement('div'); head.className = 'lk-chat-head';

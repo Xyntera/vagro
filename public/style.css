@@ -1182,3 +1182,6 @@ body[data-lefty="1"] .lk-ride{align-items:flex-start}
 .lk-ride, .lk-hints, .lk-emotes, .lk-district-tag { margin-bottom: env(safe-area-inset-bottom, 0px); }
 .lk-ride { margin-right: env(safe-area-inset-right, 0px); }
 .lk-hud { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+
+/* #78 speech bubble over a nearby player */
+.lk-label3d.lk-say{background:rgba(255,255,255,.94);color:#14110e;font-weight:600;max-width:200px;white-space:normal;text-align:center;border-radius:14px;padding:6px 12px;font-size:13px;pointer-events:none}

@@ -1,4 +1,4 @@
-time: Mon Dec  7 03:19:14 IST 2026
-current item: #79 shipped
-next step: #81, #73, #78, #23, #65
-last main commit: 868e12c #79 report flow: same person reported twice in 10 min is stored once (flag-gated social code)
+time: Mon Dec  7 03:49:52 IST 2026
+current item: #81 shipped
+next step: #73, #78, #23, #65
+last main commit: a742b48 #81 founder card refresh: accent rule and 37 cities tagline
