@@ -1172,3 +1172,8 @@ body[data-speedo="min"] #speedo { background: none; border-color: transparent; b
 body[data-lefty="1"] #ride-bar{right:auto;left:12px;justify-content:flex-start;align-items:center}
 body[data-lefty="1"].lk-flying #ride-bar{right:auto;left:8px;align-items:flex-start}
 body[data-lefty="1"] .lk-ride{align-items:flex-start}
+
+/* #95 passport opens like a page turning in; off for reduced motion */
+@keyframes lk-pgflip { from { transform: perspective(1100px) rotateY(-62deg); opacity: 0; } to { transform: perspective(1100px) rotateY(0); opacity: 1; } }
+#panel-passport:not([hidden]) { transform-origin: left center; animation: lk-pgflip .45s ease-out; }
+@media (prefers-reduced-motion: reduce) { #panel-passport:not([hidden]) { animation: none; } }
