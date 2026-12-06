@@ -1469,7 +1469,12 @@ async function onCollect(p) {
       state._ct.at = now;
       pushToast('+' + state._ct.sum + ' points · ' + itemLabel(p.type), 'collect'); }
   }
-  chime(p.type.points >= 100 ? [523, 659, 784, 1047] : p.type.points >= 25 ? [523, 659, 784] : [523, 659], .32);
+  { /* #93 pickup sound: pitch climbs a step with each pickup inside 2.5 s (pentatonic, max 5 steps), valuable items get a sparkle on top */
+    const now = Date.now(), st = state._pkStreak && now - state._pkStreak.at < 2500 ? Math.min(4, state._pkStreak.n + 1) : 0; state._pkStreak = { at: now, n: st };
+    const k = Math.pow(2, [0, 2, 4, 7, 9][st] / 12);
+    chime((p.type.points >= 100 ? [523, 659, 784, 1047] : p.type.points >= 25 ? [523, 659, 784] : [523, 659]).map(f => f * k), .32);
+    if (p.type.points >= 25) setTimeout(() => chime([2093 * k, 2637 * k], .12, 'sine'), 140);
+  }
   if (!state.account) return;
   try {
     const r = await api('/players/' + account.playerId + '/collect', { method: 'POST', body: JSON.stringify(p.slot === null ? { item: p.type.name, city: cty } : { slot: p.slot, city: cty, x: +player.x.toFixed(2), z: +player.z.toFixed(2) }) });
