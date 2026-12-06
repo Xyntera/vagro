@@ -1156,3 +1156,8 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
 
 /* #29 Wheelie button: Jump is relabelled and shown while on a motorbike */
 body.lk-riding.lk-bike #btn-jump { display: inline-flex; align-items: center; justify-content: center; }
+
+/* #47 speedometer styles (Dark is the original look) */
+body[data-speedo="orange"] #speedo { background: linear-gradient(160deg, #ff9a3c, #e8560c); border-color: rgba(255,255,255,.35); color: #1a0e05; }
+body[data-speedo="orange"] #speedo .lk-spu { color: rgba(26,14,5,.75); }
+body[data-speedo="min"] #speedo { background: none; border-color: transparent; box-shadow: none; backdrop-filter: none; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
