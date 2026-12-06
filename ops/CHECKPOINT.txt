@@ -1,4 +1,4 @@
-time: Sun Dec  6 22:55:10 IST 2026
-current item: #18 shipped
-next step: #32 (b), saved-data, social
-last main commit: fa7c4c0 #18 seeded drive replay check (dev/drive-replay.mjs, golden file) and updatePlayer/keys exposed on the debug handle
+time: Sun Dec  6 23:21:43 IST 2026
+current item: #75 shipped
+next step: #32 (b), #74, #82, #83, social
+last main commit: b562d8c #75 landmark visit counts: server counts visits from pings inside the landmark disc, shown on the passport
