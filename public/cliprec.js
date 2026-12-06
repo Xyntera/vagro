@@ -19,7 +19,7 @@ export function pickClipMime() {
 }
 export function clipShotAt(ms) { return SHOTS[Math.floor(ms / SHOT_MS) % SHOTS.length]; } /* cycles, so 60s clips keep changing shots */
 
-export function createClipRecorder({ canvas, cam, toast }) {
+export function createClipRecorder({ canvas, cam, toast, audioTrack }) {
   let rec = null, chunks = [], mime = '', t0 = -1, raf = 0, saved = null, done = null, watchdog = 0, clipMs = CLIP_MS, style = 'cine', wantPreview = false;
   function restore() { if (saved) { cam.yaw = saved.yaw; cam.pitch = saved.pitch; cam.dist = saved.dist; saved = null; } }
   function direct(ts) {
@@ -68,7 +68,9 @@ export function createClipRecorder({ canvas, cam, toast }) {
       if (!mime || !canvas.captureStream) { if (toast) toast('Clip recording is not supported on this browser', 'clip'); return false; }
       done = onDone; chunks = [];
       saved = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
-      rec = new MediaRecorder(canvas.captureStream(30), { mimeType: mime, videoBitsPerSecond: 5000000 });
+      const stream = canvas.captureStream(30);
+      try { const at = audioTrack && audioTrack(); if (at) stream.addTrack(at); } catch (e) { /* #99 no game sound: the clip stays video-only */ }
+      rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 });
       rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
       rec.start(500); t0 = -1;
       raf = requestAnimationFrame(direct);
