@@ -3719,6 +3719,9 @@ const ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }]; // fallback until /api/
 const V = { on: false, stream: null, peers: new Map(), muted: false, blocked: new Set(), timer: null, members: [], listenOnly: false, hearSet: new Set(), inSet: new Set(), ac: null, pan: new Map(), lisT: null, ice: null, hearMax: 12, resumeHook: false, transport: null, lk: null, lkAudio: new Map(), scope: 'global', room: null }; /* transport: 'livekit' = media via LiveKit Cloud SFU (Dec 1), 'p2p' = WebRTC mesh fallback; our server stays source of truth for membership/mute/block/report. scope: 'global' (world room) or 'area' (same-city room, Dec 1) */
 try { const s = localStorage.getItem('lk.voice.scope'); if (s === 'area' || s === 'global') V.scope = s; } catch {}
 try { JSON.parse(localStorage.getItem('lk.voice.blocked') || '[]').forEach(x => V.blocked.add(x)); } catch {}
+/* #77 per-player volume: 100, 65 or 35 percent, remembered on this device */
+V.vol = new Map(); try { Object.entries(JSON.parse(localStorage.getItem('lk.voice.vol') || '{}')).forEach(([k, v]) => { if ([.35, .65].includes(v)) V.vol.set(k, v); }); } catch {}
+const voiceVol = id => V.vol.get(String(id)) || 1;
 const vApi = (p, body) => api('/players/' + state.account.playerId + '/voice' + p + '?tab=' + encodeURIComponent(TAB_ID), body === undefined ? undefined : { method: 'POST', body: JSON.stringify(body) });
 function voiceWire() {
   fetch('/api/voice-ice').then(r => r.ok ? r.json() : null).then(c => { if (c && Array.isArray(c.iceServers) && c.iceServers.length) V.ice = c.iceServers; if (c && c.transport) V.transport = c.transport; }).catch(() => {});
@@ -3824,7 +3827,7 @@ async function voiceLiveKitJoin(session, listenOnly) { /* LiveKit SFU media path
     if (track.kind !== 'audio') return;
     const id = String(participant.identity);
     const old = V.lkAudio.get(id); if (old) { try { old.el.remove(); } catch {} V.lkAudio.delete(id); }
-    const el = track.attach(); el.autoplay = true; el.setAttribute('playsinline', ''); el.muted = V.blocked.has(id);
+    const el = track.attach(); el.autoplay = true; el.setAttribute('playsinline', ''); el.muted = V.blocked.has(id); el.volume = voiceVol(id);
     document.body.appendChild(el);
     V.lkAudio.set(id, { el, track });
     el.play().catch(() => {}); /* a failed autoplay is revived by the tap-resume hook and voiceTap */
@@ -3877,7 +3880,7 @@ let voiceGenSeq = 0;
 function voiceAttach(id, p, stream) { /* global voice (Dec 1): every audible peer plays at full level. Playback is a plain <audio> element: Web Audio MediaStreamSource->destination is silent on iOS Safari and some mobile browsers even with a running AudioContext, which was the Dec 1 silent-voice bug (ICE connected, rx flowed, nothing heard). */
   if(!V.on||V.peers.get(id)!==p)return;
   if (!p.audio) { p.audio = document.createElement('audio'); p.audio.autoplay = true; p.audio.setAttribute('playsinline', ''); document.body.appendChild(p.audio); }
-  p.audio.srcObject = stream; p.audio.muted = V.blocked.has(id); p.attachPath = 'el';
+  p.audio.srcObject = stream; p.audio.muted = V.blocked.has(id); p.audio.volume = voiceVol(id); p.attachPath = 'el';
   p.audio.play().then(() => { if(!V.on||V.peers.get(id)!==p)return;p.needTap = false; voiceRender(); }).catch(() => { if(!V.on||V.peers.get(id)!==p)return;p.needTap = true; voiceRender(); });
 }
 function voiceDetach(id) { const n = V.pan.get(id); if (n) { try { n.src.disconnect(); if (n.pan) n.pan.disconnect(); n.g.disconnect(); } catch {} V.pan.delete(id); } }
@@ -4064,7 +4067,7 @@ function voiceRender() {
   $('voice-tap').hidden = !voiceSoundNeedsTap();
   $('voice-mute').hidden = V.listenOnly; $('voice-mute').textContent = V.muted ? 'Unmute mic' : 'Mute mic';
   micBtnRender();
-  const ul = $('voice-list'),listKey=JSON.stringify([voiceSession,state.account.playerId,V.speaking,V.members.map(m=>[m.id,m.name,m.listenOnly,V.hearSet.has(m.id),V.blocked.has(m.id),V.peers.get(m.id)?.gen,V.peers.has(m.id)?voicePeerLabel(V.peers.get(m.id)):null])]);
+  const ul = $('voice-list'),listKey=JSON.stringify([voiceSession,state.account.playerId,V.speaking,V.members.map(m=>[m.id,m.name,m.listenOnly,V.hearSet.has(m.id),V.blocked.has(m.id),voiceVol(m.id),V.peers.get(m.id)?.gen,V.peers.has(m.id)?voicePeerLabel(V.peers.get(m.id)):null])]);
   if(ul.dataset.content===listKey)return;ul.dataset.content=listKey;ul.innerHTML = '';
   for (const m of V.members) {
     const li = document.createElement('li'); const me = m.id === state.account.playerId; const p = V.peers.get(m.id);
@@ -4073,9 +4076,11 @@ function voiceRender() {
     if (!me) {
       const mb = document.createElement('button'); mb.className = 'lk-mini'; mb.textContent = V.blocked.has(m.id) ? 'Unmute' : 'Mute'; mb.setAttribute('aria-label', (V.blocked.has(m.id) ? 'Unmute ' : 'Mute ') + m.name);
       mb.onclick = () => { if (V.blocked.has(m.id)) V.blocked.delete(m.id); else V.blocked.add(m.id); try { localStorage.setItem('lk.voice.blocked', JSON.stringify([...V.blocked])); } catch {} if (p && p.audio) p.audio.muted = V.blocked.has(m.id); const la = V.lkAudio.get(m.id); if (la) la.el.muted = V.blocked.has(m.id); const n = V.pan.get(m.id); if (n) n.g.gain.value = V.blocked.has(m.id) ? 0 : 1; voiceRender(); };
+      const vb = document.createElement('button'); vb.className = 'lk-mini'; vb.textContent = 'Vol ' + Math.round(voiceVol(m.id) * 100) + '%'; vb.setAttribute('aria-label', 'Volume for ' + m.name);
+      vb.onclick = () => { const cur = voiceVol(m.id), nx = cur === 1 ? .65 : cur === .65 ? .35 : 1; if (nx === 1) V.vol.delete(String(m.id)); else V.vol.set(String(m.id), nx); try { localStorage.setItem('lk.voice.vol', JSON.stringify(Object.fromEntries(V.vol))); } catch {} if (p && p.audio) p.audio.volume = nx; const la = V.lkAudio.get(m.id); if (la) la.el.volume = nx; voiceRender(); };
       const rb = document.createElement('button'); rb.className = 'lk-mini'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report ' + m.name);
       rb.onclick = async () => { const why = prompt('What happened? (short note, saved for the site owner)'); if (why === null) return; try { await vApi('/report', { target: m.id, reason: why }); V.blocked.add(m.id); if (p && p.audio) p.audio.muted = true; const lar = V.lkAudio.get(m.id); if (lar) lar.el.muted = true; const n = V.pan.get(m.id); if (n) n.g.gain.value = 0; pushToast('Reported and muted ' + m.name); voiceRender(); } catch { pushToast('Could not send report'); } };
-      li.appendChild(mb); li.appendChild(rb);
+      li.appendChild(mb); li.appendChild(vb); li.appendChild(rb);
       if (SOCIAL_ON) { const dmb = document.createElement('button'); dmb.className = 'lk-mini'; dmb.textContent = 'Message'; dmb.setAttribute('aria-label', 'Message ' + m.name); dmb.onclick = () => { DM.mode='thread';DM.peer = { id: m.id, name: m.name }; if (state.panel === 'dm') state.panel = 'none'; setPanel('dm'); }; li.appendChild(dmb); }
     }
     ul.appendChild(li);
