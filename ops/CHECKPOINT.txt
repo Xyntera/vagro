@@ -1,4 +1,4 @@
-time: Mon Dec  7 01:49:17 IST 2026
-current item: #82 shipped
-next step: #83, #23, #65
-last main commit: a6dd6ee #82 event board: /api/events/board lists live and upcoming shows across stage cities (server only)
+time: Mon Dec  7 02:49:30 IST 2026
+current item: #83 shipped
+next step: #23, #65
+last main commit: 7b1be48 #83 mini race: practice run time and personal best kept on device (additive, no points)
