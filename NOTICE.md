@@ -23,3 +23,5 @@ An earlier GSHHG 2.3.7 (NOAA / University of Hawaii, LGPL) derived version was r
 - Natural Earth 10m physical data: public domain (courtesy citation).
 - three.js: MIT (c) Three.js authors - public/vendor/LICENSE.three.txt.
 - All city layouts are stylized gameplay arrangements, not surveyed maps.
+
+- Car models are compressed with gltfpack (meshopt, lossless to visuals); the decoder in public/vendor/meshopt_decoder.js is from meshoptimizer 1.3 (MIT, Arseny Kapoulkine).
