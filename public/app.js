@@ -1311,7 +1311,7 @@ async function pollWorld() {
   const _ps=++worldPollSeq, _pg = state._cityGen, _pc = state.city; // 150f: lifecycle pin - see guard after the await
   try {
     const _t0 = Date.now(); const r = await api('/world?city=' + state.city + '&near=' + encodeURIComponent(state.account.playerId),{signal:abort.signal}); if (state.transit || state._protoPrague || _pg !== state._cityGen || _pc !== state.city) { window.__lkStalePoll = (window.__lkStalePoll || 0) + 1; return; } // 150e+f/170: a poll from an earlier scene/mode (pre-transit, pre-abort, pre-arrival, pre-travel, pre-preview) must never repaint the current one - no origin remotes, no stale presence count
-    if(_ps<worldPollApplied)return;worldPollApplied=_ps;const recoveringBalls=worldSnapshotStale;worldConnectionStatus(false); // only successful snapshots advance applied order; a newer failed request does not discard useful recovery
+    if(_ps<worldPollApplied)return;worldPollApplied=_ps;const recoveringBalls=worldSnapshotStale;worldConnectionStatus(false);{const nb=document.getElementById('net-banner');if(nb&&!nb.hidden)nb.hidden=true;} /* #11 a successful snapshot proves we are online: clear an offline banner whose online event never fired */ // only successful snapshots advance applied order; a newer failed request does not discard useful recovery
     if (r.now) syncBeat(r.now, _t0, Date.now());
     const seen = new Set();
     for (const rp of r.players) {
