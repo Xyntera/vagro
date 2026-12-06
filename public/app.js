@@ -3434,6 +3434,8 @@ function boot() {
   const refreshJoinBtn = () => { $('ob-join').disabled = joining || !($('ob-adult').checked && $('ob-name').value.trim()); };
   sel.onchange = refreshJoinBtn; $('ob-adult').onchange = refreshJoinBtn;
   $('ob-name').oninput = refreshJoinBtn;
+  /* #45 three taps: skip intro, tick 18+, tap Play. The name box starts with a friendly default the player can overwrite. */
+  if (!$('ob-name').value.trim()) { $('ob-name').value = 'Explorer' + String(1000 + Math.floor(Math.random() * 9000)); refreshJoinBtn(); }
   $('ob-join').onclick = async () => {
     if (joining || !$('ob-adult').checked || !$('ob-name').value.trim()) return;
     joining = true;

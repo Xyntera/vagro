@@ -1,4 +1,4 @@
-time: Sun Dec  6 21:00:25 IST 2026
-current item: #20 shipped
-next step: #32 taxi fares in points, #18, #45, #50, #60, saved-data, social
-last main commit: b15ddd2 #20 nightly read-only integrity check of the players table (counts only, logged)
+time: Sun Dec  6 21:20:35 IST 2026
+current item: #50 shipped
+next step: #32, #18, #45, #60
+last main commit: c6a7fa8 #50 safe-area insets: viewport-fit=cover, bottom controls and HUD edges respect notch and home bar
