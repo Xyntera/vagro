@@ -4631,15 +4631,16 @@ async function chainClaimed(contract, seasonContract, wallet) {
     const call = async (to, data) => {
       const r = await fetch('/ely-rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to, data }, 'latest'] }) });
       const j = await r.json();
-      return j && typeof j.result === 'string' && /^0x[0-9a-fA-F]{64}$/.test(j.result) ? BigInt(j.result) : 0n;
+      if (!(j && typeof j.result === 'string' && /^0x[0-9a-fA-F]{64}$/.test(j.result))) throw new Error('rpc read failed'); /* #12 a failed read is unknown, not zero */
+      return BigInt(j.result);
     };
     const SEL_TOB = '0xca9e306c', SEL_PTS = '0x4c4bd4c6', SEL_HAS = '0x28d3faed'; /* tokenOfBadge(address,uint256), pointsOf(uint256,address), hasRecord(uint256,address) */
     const SEASON1 = ''.padStart(63, '0') + '1';
     const claimed = {};
-    const ids = await Promise.all([1, 2, 3, 4, 5].map(id => call(contract, SEL_TOB + addr + String(id).padStart(64, '0')).catch(() => 0n)));
+    const ids = await Promise.all([1, 2, 3, 4, 5].map(id => call(contract, SEL_TOB + addr + String(id).padStart(64, '0'))));
     ids.forEach((t, i) => { if (t > 0n) claimed[i + 1] = t; });
     let season = null;
-    if (seasonContract) { const [p, h] = await Promise.all([call(seasonContract, SEL_PTS + SEASON1 + addr).catch(() => 0n), call(seasonContract, SEL_HAS + SEASON1 + addr).catch(() => 0n)]); season = { points: Number(p), has: h > 0n }; }
+    if (seasonContract) { const [p, h] = await Promise.all([call(seasonContract, SEL_PTS + SEASON1 + addr), call(seasonContract, SEL_HAS + SEASON1 + addr)]); season = { points: Number(p), has: h > 0n }; }
     const data = { claimed, season };
     chainReadCache = { wallet: key, at: Date.now(), data };
     return data;
@@ -4710,6 +4711,9 @@ async function renderBadges() {
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'lk-btn lk-mintcard-mintbtn';
     if (done) { btn.textContent = 'Published \u2713'; btn.disabled = true; }
+    else if (chain === null && state.walletVerified && /^0x[0-9a-fA-F]{40}$/.test((me && me.wallet) || state.wallet || '')) { /* #12 chain read failed: do not offer Publish on a guess */
+      btn.textContent = 'Retry'; btn.disabled = false; msg.textContent = 'Could not check your published record. Retry.'; btn.onclick = () => { chainReadCache = { wallet: '', at: 0, data: null }; renderBadges(); };
+    }
     else {
       btn.textContent = !state.walletVerified ? 'Verify wallet' : (current ? 'Publish update' : 'Publish record'); btn.disabled = false;
       if (!state.walletVerified) btn.onclick = async () => { await walletConnect(); renderBadges(); };
