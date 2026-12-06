@@ -1177,3 +1177,8 @@ body[data-lefty="1"] .lk-ride{align-items:flex-start}
 @keyframes lk-pgflip { from { transform: perspective(1100px) rotateY(-62deg); opacity: 0; } to { transform: perspective(1100px) rotateY(0); opacity: 1; } }
 #panel-passport:not([hidden]) { transform-origin: left center; animation: lk-pgflip .45s ease-out; }
 @media (prefers-reduced-motion: reduce) { #panel-passport:not([hidden]) { animation: none; } }
+
+/* #50 safe-area insets: with viewport-fit=cover the page reaches the notch and home bar, so bottom controls and the HUD edges step in by the inset (0 on phones without one) */
+.lk-ride, .lk-hints, .lk-emotes, .lk-district-tag { margin-bottom: env(safe-area-inset-bottom, 0px); }
+.lk-ride { margin-right: env(safe-area-inset-right, 0px); }
+.lk-hud { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }

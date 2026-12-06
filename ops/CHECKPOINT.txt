@@ -1,4 +1,4 @@
-time: Sun Dec  6 20:53:50 IST 2026
-current item: #24 shipped (visual)
-next step: #23 side streets, #65 visual landmarks
-last main commit: 4dead77 #24 Hub harbour bridge: arched footbridge over the X Layer Harbour lagoon (visual only)
+time: Sun Dec  6 21:00:25 IST 2026
+current item: #20 shipped
+next step: #32 taxi fares in points, #18, #45, #50, #60, saved-data, social
+last main commit: b15ddd2 #20 nightly read-only integrity check of the players table (counts only, logged)
