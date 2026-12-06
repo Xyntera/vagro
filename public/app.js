@@ -3672,6 +3672,9 @@ async function voiceJoin(listenOnly) {
   } finally { if(session===voiceSession){V.busy=false;V.joining=null;voiceJoinUi();} }
 }
 async function voiceLiveKitJoin(session, listenOnly) { /* LiveKit SFU media path (Dec 1): one global room; membership, block and report stay on our server; playback through the same proven <audio> element path */
+  if (!window.LivekitClient) { /* #59 loaded on first use instead of at page start (saves 139 KB br on first load) */
+    await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/vendor/livekit-client.umd.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('LiveKit client not loaded')); document.head.appendChild(sc); });
+  }
   if (!window.LivekitClient) throw new Error('LiveKit client not loaded');
   const tk = await vApi('/livekit-token', { listenOnly: !!listenOnly });
   if (session !== voiceSession || !tk || !tk.token) throw new Error('no LiveKit token');
