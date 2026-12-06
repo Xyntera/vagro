@@ -143,6 +143,19 @@ function footstep(hard, run) { /* #85 short filtered noise tick: bright on aspha
   g.gain.value = (hard ? .06 : .09) * (run ? 1.25 : 1);
   src.connect(f).connect(g).connect(ac.destination); src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); }; src.start();
 }
+/* #86 engine hum: pitch follows speed, base pitch per vehicle; built on first use, silent when muted, stopped, on a bike/aircraft or with the setting off */
+const ENGINE_BASE = { scooter: 95, bike: 70, taxi: 52, car: 50, suv: 44, pickup: 42, van: 40, roadster: 60, supercar: 66, boat: 46, flyster: 0 };
+let engineNode = null;
+function engineSound(kind, kmh, on) {
+  const ac = audio(); if (!ac) return;
+  if (!on || !ENGINE_BASE[kind]) { if (engineNode) { const n = engineNode; engineNode = null; try { n.g.gain.setTargetAtTime(0, ac.currentTime, .08); n.o.stop(ac.currentTime + .4); } catch {} setTimeout(() => { try { n.o.disconnect(); n.f.disconnect(); n.g.disconnect(); } catch {} }, 600); } return; }
+  if (ac.state !== 'running') { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; }
+  if (!engineNode) { const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 300; g.gain.value = 0; o.connect(f).connect(g).connect(ac.destination); o.start(); engineNode = { o, f, g }; }
+  const v = Math.min(kmh, 140) / 140, t = ac.currentTime;
+  engineNode.o.frequency.setTargetAtTime(ENGINE_BASE[kind] * (1 + v * 1.8), t, .1);
+  engineNode.f.frequency.setTargetAtTime(260 + v * 520, t, .1);
+  engineNode.g.gain.setTargetAtTime(.012 + v * .03, t, .1);
+}
 let transitNode = null;
 function transitSound(on, kind) { // 150i: crossing engine/ambience - air: low hum; sea: water noise. Follows the rainSound pattern; gain follows the crossing's own pacing (set in updatePlayer)
   const ac = audio(); if (!ac) return;
@@ -351,6 +364,7 @@ function applyTextScale() { applySpeedo(); document.documentElement.style.setPro
 function renderSettings() {
   const q = prefGet('quality', defQuality()), t = prefGet('text', '1'), ds = prefGet('dragspeed', '1');
   { const sp = prefGet('speedo', 'dark'); document.querySelectorAll('#panel-settings [data-sp]').forEach(b => b.classList.toggle('is-on', b.dataset.sp === sp)); }
+  { const on = prefGet('engine', '1') === '1'; const b = $('st-engine'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('steps', '1') === '1'; const b = $('st-steps'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('lefty', '0') === '1'; const b = $('st-lefty'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('clippreview', '0') === '1'; const b = $('st-clippreview'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
@@ -1701,6 +1715,7 @@ function updatePlayer(dt) {
   player.group.rotation.y = player.dir;
   if(player.group.visible)animateAvatar(player.group, dt, player.moving && !player.vkind, (keys['shift'] || state.runTouch) ? 1.4 : 1, swimming, player.vkind ? null : myEmote);
   splashStep(dt, player.x, player.z, swimming && player.moving);
+  engineSound(player.vkind, player._kmh || 0, !!player.vkind && state.stage === 'play' && !state.transit && !state.muted && prefGet('engine', '1') === '1' && document.visibilityState === 'visible');
   { /* #85 footsteps by surface: one tick per stride on foot */
     const sx = player._sx !== undefined ? Math.hypot(player.x - player._sx, player.z - player._sz) : 0; player._sx = player.x; player._sz = player.z;
     if (!player.vkind && !swimming && player.moving && state.stage === 'play' && !state.transit && prefGet('steps', '1') === '1' && sx < 3) {
@@ -3450,6 +3465,7 @@ function boot() {
   $('st-hints').onclick = () => { prefSet('hints', prefGet('hints', 'off') === 'on' ? 'off' : 'on'); renderSettings(); };
   $('st-help').onclick = () => setPanel('help');
   document.querySelectorAll('#panel-settings [data-q]').forEach(b => b.onclick = () => { prefSet('quality', b.dataset.q); sizeRenderer(); renderSettings(); });
+  { const b = $('st-engine'); if (b) b.onclick = () => { prefSet('engine', prefGet('engine', '1') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-steps'); if (b) b.onclick = () => { prefSet('steps', prefGet('steps', '1') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-lefty'); if (b) b.onclick = () => { prefSet('lefty', prefGet('lefty', '0') === '1' ? '0' : '1'); applySpeedo(); renderSettings(); }; }
   { const b = $('st-clippreview'); if (b) b.onclick = () => { prefSet('clippreview', prefGet('clippreview', '0') === '1' ? '0' : '1'); renderSettings(); }; }
