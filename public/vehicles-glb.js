@@ -3,10 +3,11 @@
 // Only free-licensed assets are used; nothing is copied from commercial games (Main 11:18).
 import * as THREE from '/vendor/three.module.js';
 import { GLTFLoader } from '/vendor/GLTFLoader.js';
+import { MeshoptDecoder } from '/vendor/meshopt_decoder.js'; /* #60 the car files are meshopt-compressed (1.6 MB to 0.23 MB) */
 
 // game kind -> kit model. Bikes/scooter/bicycle have no model in the kit: they keep the procedural build.
 const FILES = { car: 'sedan', taxi: 'taxi', suv: 'suv', pickup: 'truck-flat', van: 'van', roadster: 'hatchback-sports', supercar: 'race' };
-const loader = new GLTFLoader();
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 export const GLB_VEH = FILES;
 

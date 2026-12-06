@@ -1,4 +1,4 @@
-time: Sun Dec  6 21:20:35 IST 2026
-current item: #50 shipped
-next step: #32, #18, #45, #60
-last main commit: c6a7fa8 #50 safe-area insets: viewport-fit=cover, bottom controls and HUD edges respect notch and home bar
+time: Sun Dec  6 21:50:22 IST 2026
+current item: #45 shipped
+next step: #32, #18, #60
+last main commit: f55e5a5 #45 onboarding in 3 taps: name box starts with a friendly default
