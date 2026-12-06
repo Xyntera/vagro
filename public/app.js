@@ -837,6 +837,7 @@ function syncVehicle(holder) {
   holder.veh.rotation.y = g.rotation.y;
   const lean = holder._lean || 0; holder.veh.rotation.z = lean; g.rotation.z = lean; // bank rider and vehicle together into turns
   if (FLYK.has(holder.vkind)) { const alt = holder.alt || 0; g.position.y += alt; holder.veh.position.y = g.position.y; holder.veh.rotation.z = lean + Math.sin(performance.now() / 500) * .03 * (alt > .3 ? 1 : 0); const vv = holder._vvel || 0; holder.veh.rotation.x = Math.max(-.3, Math.min(.3, vv * .035)); } else if (holder.veh) holder.veh.rotation.x = 0; // nose follows the climb/dive, capped
+  { const wt = holder._wheelAt ? (performance.now() - holder._wheelAt) / 900 : 2; const wp = (wt >= 0 && wt < 1 && holder.vkind === 'bike') ? Math.sin(wt * Math.PI) * -.5 : 0; if (holder.vkind === 'bike' && holder._wheelAt) { holder.veh.rotation.x = wp; g.rotation.x = wp; } } /* #29 wheelie pitch: nose up, back to level */
   if (holder.vkind === 'plane') { const pm = holder.veh.getObjectByName('prop'); if (pm) pm.rotation.z = performance.now() / ((holder.alt || 0) > .3 || holder.moving ? 18 : 90); const gr = holder.veh.getObjectByName('gear'); if (gr) gr.visible = (holder.alt || 0) < 2; } // prop: fast in flight, idle tick-over on the ground; gear tucks away above 2 u
   if (holder.vkind === 'heli') { const fast = (holder.alt || 0) > .3 || holder.moving; const rm = holder.veh.getObjectByName('rotor'); if (rm) rm.rotation.y = performance.now() / (fast ? 55 : 220); const tm = holder.veh.getObjectByName('trotor'); if (tm) tm.rotation.x = performance.now() / (fast ? 30 : 130); } // rotors: fast in flight, lazy idle on the ground
   if (holder.vkind === 'scooter' || holder.vkind === 'bike') g.position.y += .45;
@@ -2768,7 +2769,7 @@ function updateParked() {
     const busy = parkedBusy(p); p.mesh.visible = !busy; if(p.col.off!==busy){p.col.off=busy;invalidateTaxiNavigation();}
   }
   if (player.pk) for (const [id, R] of remotes) if (R.pv === player.pk.id && me && id < me) { loseParkedClaim('Someone else got in first.'); break; }
-  { const fl = FLYK.has(player.vkind); document.body.classList.toggle('lk-flying', fl); document.body.classList.toggle('lk-riding', !!player.vkind); { const g = $('gas'); if (g) { g.style.display = fl ? '' : 'none'; if (fl) { const v = Math.round((player.gas == null ? 1 : player.gas) * 100), a = Math.round(player.alt || 0); g.firstElementChild.style.width = v + '%'; const t = v + '% · ' + a + ' m'; if (g.lastElementChild.textContent !== t) g.lastElementChild.textContent = t; g.setAttribute('aria-label', 'Thrust gas ' + v + ' percent, altitude ' + a + ' meters'); g.classList.toggle('low', v < 20); } } } for (const id of ['btn-fup', 'btn-fdown']) { const e = $(id); if (e) e.style.display = fl ? '' : 'none'; } }
+  { const fl = FLYK.has(player.vkind); document.body.classList.toggle('lk-flying', fl); document.body.classList.toggle('lk-riding', !!player.vkind); document.body.classList.toggle('lk-bike', player.vkind === 'bike'); { const jb = $('btn-jump'); if (jb) jb.textContent = player.vkind === 'bike' ? 'Wheelie' : 'Jump'; } { const g = $('gas'); if (g) { g.style.display = fl ? '' : 'none'; if (fl) { const v = Math.round((player.gas == null ? 1 : player.gas) * 100), a = Math.round(player.alt || 0); g.firstElementChild.style.width = v + '%'; const t = v + '% · ' + a + ' m'; if (g.lastElementChild.textContent !== t) g.lastElementChild.textContent = t; g.setAttribute('aria-label', 'Thrust gas ' + v + ' percent, altitude ' + a + ' meters'); g.classList.toggle('low', v < 20); } } } for (const id of ['btn-fup', 'btn-fdown']) { const e = $(id); if (e) e.style.display = fl ? '' : 'none'; } }
   const b = $('btn-enter'); if (!b) return;
   const swim = !player.vkind && worldData.inSwim && worldData.inSwim(player.x, player.z); // 118t: pool OR sea swim band
   if (player.pk||player.veh&&player.vkind!=='boat'&&!state.taxi) { markParked(null); b.style.display = ''; b.textContent = 'Get out'; }
@@ -3491,7 +3492,10 @@ gamesWire();
   if (mmenuQ.addEventListener) mmenuQ.addEventListener('change', applyMenuMode);
   applyMenuMode();
 { const rb = $('btn-run'); if (rb) { let runPointer=null; rb.addEventListener('pointerdown', ev => { ev.preventDefault(); if(worldInputOwned()||state.runTouch)return; runPointer=ev.pointerId;state.runTouch = true; }); for (const t of ['pointerup', 'pointerleave', 'pointercancel']) rb.addEventListener(t, ev => { if(ev.pointerId===runPointer){runPointer=null;state.runTouch = false;} }); }
-  const jb = $('btn-jump'); if (jb) jb.onclick = () => sendEmote('jump');
+  /* #29 bike stunt: Jump (or B) while riding a motorbike pops a wheelie, then settles; needs some speed, only the rider sees the pitch */
+  const wheelie = () => { if (!player || player.vkind !== 'bike' || !player.moving) return false; const t = performance.now(); if (t - (player._wheelAt || -9e3) < 1500) return true; player._wheelAt = t; chime([262, 392], .2, 'square'); return true; };
+  const jb = $('btn-jump'); if (jb) jb.onclick = () => { if (!wheelie()) sendEmote('jump'); };
+  addEventListener('keydown', e => { if ((e.key === 'b' || e.key === 'B') && !e.repeat && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) wheelie(); });
   const sb = $('btn-sit'); if (sb) sb.onclick = () => sendEmote('sit'); }
   $('collect-retry').onclick=()=>recoverCollecting();
   $('btn-endtaxi').onclick=()=>{if(['drive','stopped'].includes(state.taxi?.phase))endTaxiRide();else if(state.taxi)cancelTaxi('Taxi cancelled.');};
