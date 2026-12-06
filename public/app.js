@@ -405,6 +405,19 @@ function sizeRenderer() {
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  applyShadowMode(q === 'saver');
+}
+/* #90 Battery saver: the sun shadow pass is switched off and a soft blob under the avatar replaces it */
+let blobShadow = null;
+function applyShadowMode(saver) {
+  try {
+    if (sun && sun.castShadow === saver) sun.castShadow = !saver;
+    if (saver && !blobShadow && scene) {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c); blobShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })); blobShadow.rotation.x = -Math.PI / 2; blobShadow.renderOrder = 1; blobShadow.visible = false; scene.add(blobShadow);
+    }
+    if (blobShadow) blobShadow._on = saver;
+  } catch { /* shadow mode is cosmetic: never break rendering */ }
 }
 
 /* ---------- pickups ---------- */
@@ -1721,6 +1734,7 @@ function updatePlayer(dt) {
   player.group.rotation.y = player.dir;
   if(player.group.visible)animateAvatar(player.group, dt, player.moving && !player.vkind, (keys['shift'] || state.runTouch) ? 1.4 : 1, swimming, player.vkind ? null : myEmote);
   splashStep(dt, player.x, player.z, swimming && player.moving);
+  if (blobShadow) { const show = blobShadow._on && !player.vkind && !swimming && player.group.visible && !(player.alt > .05); blobShadow.visible = show; if (show) blobShadow.position.set(player.x, worldData.groundY(player.x, player.z) + .04, player.z); } /* #90 */
   engineSound(player.vkind, player._kmh || 0, !!player.vkind && state.stage === 'play' && !state.transit && !state.muted && prefGet('engine', '1') === '1' && document.visibilityState === 'visible');
   { /* #85 footsteps by surface: one tick per stride on foot */
     const sx = player._sx !== undefined ? Math.hypot(player.x - player._sx, player.z - player._sz) : 0; player._sx = player.x; player._sz = player.z;
