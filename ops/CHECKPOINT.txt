@@ -1,4 +1,4 @@
-time: Mon Dec  7 00:56:08 IST 2026
-current item: #32 shipped
-next step: #74, #82, #83
-last main commit: eba15d1 #32 taxi: fare in separate ride credits shown on arrival (free, no season points), tally kept on device
+time: Mon Dec  7 01:20:59 IST 2026
+current item: #74 shipped
+next step: #82, #83
+last main commit: 84753b0 #74 weekly city board: city_weekly table, /api/cities/weekly, resets each Monday UTC (server only)
