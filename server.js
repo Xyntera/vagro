@@ -554,6 +554,7 @@ function livekitAccessToken(identity, name, room, canPublish) { /* LiveKit acces
 
 // ---- abuse limits (in-memory, per dyno; generous for real play) ----
 const collectRate = new Map(), joinRate = new Map();
+const clientErrRate = new Map(), clientErrors = []; /* #21 */
 // ping write-amplification protection: every allowed ping is a store read + write, so bound them.
 // Two layers: pre-auth per-IP (bounds total ping traffic incl. invalid tokens, no ID lookup so no
 // auth oracle), post-auth per-player (a caller must hold the player's token to touch that bucket,
@@ -920,6 +921,17 @@ function serveStatic(req, res, pathname) {
 
 async function handleApi(req, res, url, parts) {
   if (req.method === 'OPTIONS') return send(res, 204, {});
+
+  if (req.method === 'POST' && url.pathname === '/api/client-error') { /* #21 crash reporter: error text and page path only. No IP, token, name, wallet or query string is kept. */
+    if (!hit(clientErrRate, clientIp(req), Date.now(), 600000, 20) || !hit(clientErrRate, '*all', Date.now(), 3600000, 300)) return send(res, 429, { error: 'slow down' });
+    const body = await readBody(req);
+    const clean = (v, n) => String(v == null ? '' : v).replace(/0x[0-9a-fA-F]{40,}/g, '0x[hex]').replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]').replace(/\b(p|tok|token)_[A-Za-z0-9_-]{8,}/g, '[id]').replace(/[A-Fa-f0-9]{32,}/g, '[hex]').replace(/[?#][^\s)'"]*/g, '').replace(/[\u0000-\u001F\u007F]/g, ' ').slice(0, n);
+    const row = { at: new Date().toISOString(), kind: clean(body.kind, 16) === 'promise' ? 'promise' : 'error', msg: clean(body.msg, 300), src: clean(body.src, 120), line: Number(body.line) | 0, col: Number(body.col) | 0, page: clean(body.page, 60) };
+    if (!row.msg) return send(res, 400, { error: 'msg required' });
+    clientErrors.push(row); if (clientErrors.length > 100) clientErrors.shift();
+    console.log('[client-error] ' + JSON.stringify(row));
+    return send(res, 200, { ok: true });
+  }
 
   if (req.method === 'POST' && url.pathname === '/api/join') {
     if (!hit(joinRate, clientIp(req), Date.now(), 3600000, 60)) return send(res, 429, { error: 'too many new players from this network, try again later' });
