@@ -324,7 +324,7 @@ const keys = {};
 const remotes = new Map();
 const pickups = [];
 const labelPool = [];
-let rainPts = null;
+let rainPts = null, birdsGrp = null;
 
 const labelMeasure = document.createElement('canvas').getContext('2d');
 function makeLabel(cls, html) {
@@ -2377,6 +2377,24 @@ function loop(t) {
     b.position.z += Math.cos(b.userData.t * .5) * dt * 1.2;
     b.position.y = 2.2 + Math.sin(b.userData.t * 1.7) * .5;
   }
+  /* #67 birds: six small dark birds circle slowly above the player; wings flap, no assets, no effect on collisions */
+  if (!birdsGrp) {
+    birdsGrp = new THREE.Group(); birdsGrp.name = 'birds'; birdsGrp.userData.birds = [];
+    const bm = new THREE.MeshBasicMaterial({ color: '#f2efe6', side: THREE.DoubleSide }), wg = new THREE.PlaneGeometry(.9, .32);
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(.22, .16, .5), bm);
+      const l = new THREE.Mesh(wg, bm), r = new THREE.Mesh(wg, bm); l.position.x = -.5; r.position.x = .5; g.add(body, l, r);
+      birdsGrp.add(g); birdsGrp.userData.birds.push({ g, l, r, a: i * 1.05, rad: 22 + i * 3, h: 11 + (i % 3) * 2, sp: (.16 + i * .015) * (i % 2 ? 1 : -1), ph: i });
+    }
+    scene.add(birdsGrp);
+  }
+  { const px = player ? player.x : camera.position.x, pz = player ? player.z : camera.position.z, tt = performance.now() / 1000;
+    birdsGrp.visible = state.stage === 'play' && !state.monsoon;
+    if (birdsGrp.visible) for (const b of birdsGrp.userData.birds) {
+      b.a += b.sp * dt; const x = px + Math.cos(b.a) * b.rad, z = pz + Math.sin(b.a) * b.rad;
+      b.g.position.set(x, b.h + Math.sin(tt * .6 + b.ph) * 1.2, z); b.g.rotation.y = -b.a + (b.sp > 0 ? 0 : Math.PI);
+      const fl = Math.sin(tt * 7 + b.ph * 2) * .6; b.l.rotation.z = fl; b.r.rotation.z = -fl;
+    } }
   if (rainPts && rainPts.visible) {
     const arr = rainPts.geometry.attributes.position.array;
     /* #27 wind: rain drifts with a slow gust; direction and strength come from the city name */
