@@ -83,6 +83,7 @@ function scheduleEventReconcile() {
 }
 const emotes = new Map(); // playerId -> { e, t }
 const ITEMS = { flower: 5, mango: 10, jackfruit: 15, umbrella: 25, banana: 100 };
+function weekKey(t = Date.now()) { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); } /* Monday (UTC) of the week */
 const lmInside = new Map(); /* #75 playerId -> city whose landmark disc the player is currently inside */
 const POINT_CAP = 2000000000; // players.points and districts.points are Postgres integers
 const SEASON_END_ISO = '2027-01-01T00:00:00Z';
@@ -155,6 +156,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`CREATE TABLE IF NOT EXISTS privy_links (privy_id text primary key, player_id text not null, email text not null default '', at timestamptz not null default now())`);
   await pool.query(`CREATE TABLE IF NOT EXISTS drop_claims (day text not null, player_id text not null, at timestamptz not null default now(), primary key (day, player_id))`);
   await pool.query(`CREATE TABLE IF NOT EXISTS city_stats (id text primary key, points bigint not null default 0)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS city_weekly (week text not null, city text not null, points bigint not null default 0, PRIMARY KEY (week, city))`); /* #74 weekly city board: resets by week key, history kept */
   await pool.query(`CREATE TABLE IF NOT EXISTS ludo_games (id text primary key, data jsonb not null, updated_at bigint not null)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS voice_reports (id serial primary key, reporter text not null, target text not null, room text not null, reason text not null, at bigint not null)`);
   if (SOCIAL) { // default OFF: no social DDL on boot unless SOCIAL=1 (schema change is an unapproved user choice)
@@ -296,6 +298,8 @@ async function initPostgres(databaseUrl) {
       const r = await pool.query('SELECT id, city, pos, last_seen AS "lastSeen" FROM players WHERE id = ANY($1::text[])', [ids]);
       return r.rows;
     },
+    async bumpCityWeek(week, id, delta) { await pool.query(`INSERT INTO city_weekly (week, city, points) VALUES ($1,$2,$3) ON CONFLICT (week, city) DO UPDATE SET points = city_weekly.points + $3`, [week, id, delta]); },
+    async cityWeekRows(week) { const r = await pool.query('SELECT city AS id, points FROM city_weekly WHERE week=$1 ORDER BY points DESC', [week]); return r.rows.map(x => ({ id: x.id, points: Number(x.points) })); },
     async bumpCity(id, delta) {
       await pool.query(`INSERT INTO city_stats (id, points) VALUES ($1,$2) ON CONFLICT (id) DO UPDATE SET points = city_stats.points + $2`, [id, delta]);
     },
@@ -444,6 +448,8 @@ function initJson(file) {
       return rows.slice(0, limit || 60);
     },
     async activePlayersByIds(ids) { const set = new Set(ids); return Object.values(data.players).filter(p => set.has(p.id)); },
+    async bumpCityWeek(week, id, delta) { data.cityWeekly = data.cityWeekly || {}; const w = data.cityWeekly[week] = data.cityWeekly[week] || {}; w[id] = (w[id] || 0) + delta; save(); },
+    async cityWeekRows(week) { return Object.entries((data.cityWeekly || {})[week] || {}).map(([id, points]) => ({ id, points })).sort((a, b) => b.points - a.points); },
     async bumpCity(id, delta) { data.cities = data.cities || {}; data.cities[id] = (data.cities[id] || 0) + delta; save(); },
     async payLudo(g, playerId, value, district, city) {
       const p = data.players[playerId]; if (!p) return false;
@@ -1540,6 +1546,7 @@ async function handleApi(req, res, url, parts) {
       await store.putPlayer(player); // no longer touches points
       if (player.district !== 'none') await store.bumpDistrict(player.district, 0, value);
       await store.bumpCity(cityId, value);
+      await store.bumpCityWeek(weekKey(), cityId, value).catch(() => {});
       return send(res, 200, Object.assign({ player: publicPlayer(player), gained: value }, slotInfo || {}));
     }
     if (req.method === 'POST' && action === 'badges' && parts[4] === 'attest') { /* short-lived signed permission to claim a badge with the verified wallet; no gas, no funds */
@@ -1618,6 +1625,7 @@ async function handleApi(req, res, url, parts) {
     })).sort((a, b) => b.points - a.points || b.online - a.online || String(a.name).localeCompare(String(b.name)));
     return send(res, 200, { players, districts, cities, exploringTogether: await presenceCount() });
   }
+  if (req.method === 'GET' && url.pathname === '/api/cities/weekly') { const wk = weekKey(); const rows = (await store.cityWeekRows(wk)).filter(r => CITIES.some(c => c[0] === r.id)).slice(0, 10); return send(res, 200, { week: wk, resetsAt: new Date(Date.parse(wk) + 7 * 864e5).toISOString(), rows }); }
   if (req.method === 'GET' && url.pathname === '/api/cities') {
     const cityRows = await store.cityRows();
     const nowC = Date.now();
