@@ -1,4 +1,4 @@
-time: Mon Dec  7 06:50:38 IST 2026
-current item: #76 shipped
-next step: #23, #70, #72, #84
-last main commit: f1e06fd #76 invite link: ?join=<id> lands a new player next to the inviter (city and spot, if seen in last 5 min)
+time: Mon Dec  7 07:50:09 IST 2026
+current item: #70 shipped
+next step: #72, #84, #23
+last main commit: 1c1b606 #70 friends list: star players in the voice list, Friends section with online dot and city (device-local, uses /api/near)

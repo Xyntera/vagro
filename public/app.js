@@ -670,6 +670,17 @@ function respawnPickup(p) {
 }
 
 /* ---------- player ---------- */
+function specStop() {
+  state._spec = null; $('spec-chip')?.remove();
+}
+function specStart(id, name) {
+  if (!remotes.get(id)) { pushToast('They are not in this city right now.', 'spec', true); return; }
+  specStop(); state._spec = id; closeRideSheets?.(); state.panel = 'none'; setPanel('none');
+  const c = document.createElement('div'); c.id = 'spec-chip'; c.setAttribute('role', 'status');
+  const t = document.createElement('span'); t.textContent = 'Watching ' + name;
+  const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Stop'; bt.onclick = specStop;
+  c.append(t, bt); document.body.appendChild(c);
+}
 /* #70 friends: a list kept on this device (id -> name). Online dot and city come from /api/near (seen in the last 5 minutes). No server storage. */
 function friendsGet() { try { return JSON.parse(localStorage.getItem('lk.friends') || '{}') || {}; } catch { return {}; } }
 function friendsSet(o) { try { localStorage.setItem('lk.friends', JSON.stringify(o)); } catch {} }
@@ -689,7 +700,8 @@ async function friendsRender(force) {
     const nm = document.createElement('span'); nm.textContent = f[id] + (r ? ' \u00B7 ' + (CITY_DEFS[r.city]?.name || r.city) : ' \u00B7 offline');
     const rm = document.createElement('button'); rm.className = 'lk-mini'; rm.textContent = 'Remove'; rm.setAttribute('aria-label', 'Remove ' + f[id]);
     rm.onclick = () => { const o = friendsGet(); delete o[id]; friendsSet(o); friendsRender(true); };
-    li.append(dot, nm, rm); ul.appendChild(li);
+    const wb = document.createElement('button'); wb.className = 'lk-mini'; wb.textContent = 'Watch'; wb.setAttribute('aria-label', 'Watch ' + f[id]); wb.hidden = !remotes.get(id); wb.onclick = () => specStart(id, f[id]);
+    li.append(dot, nm, wb, rm); ul.appendChild(li);
   }
   box.replaceChildren(head, ul);
 }
@@ -1902,7 +1914,10 @@ function updateCamera(dt) {
     cam._spd = (cam._spd || 0) + (tgt - (cam._spd || 0)) * Math.min(1, dt * 3); }
   const vk = player.vkind, big = vk && vk !== 'scooter' && vk !== 'bicycle', vm = (vk === "plane" || vk === "heli" ? 2.1 : big ? 1.3 : 1), dd = cam.dist * (cam._vm = cam._vm == null ? vm : cam._vm + (vm - cam._vm) * Math.min(1, dt * 3.5)) * (1 + .18 * (cam._spd || 0)); /* #89 the vehicle distance multiplier eases over about 0.7 s instead of jumping */ // pull back slightly with speed
   const swimNow = !vk && worldData.inSwim && worldData.inSwim(player.x, player.z); // 118t // avatar rides .45 lower while swimming; keep the eye with it
-  cam.target.lerp(_v.set(player.x, worldData.groundY(player.x, player.z) + (FLYK.has(player.vkind) ? 1.7 : big ? 2.4 : 1.55) + (player.alt || 0) - (swimNow ? .45 : 0), player.z), 1 - Math.exp(-dt * 6));
+  const specR = state._spec && remotes.get(state._spec); /* #84 spectate: the camera follows a nearby friend until you move, press Stop or they leave */
+  if (state._spec && (!specR || player.moving)) specStop();
+  else if (specR) { cam.target.lerp(_v.set(specR.group.position.x, specR.group.position.y + 1.7, specR.group.position.z), 1 - Math.exp(-dt * 6)); }
+  if (!state._spec)   cam.target.lerp(_v.set(player.x, worldData.groundY(player.x, player.z) + (FLYK.has(player.vkind) ? 1.7 : big ? 2.4 : 1.55) + (player.alt || 0) - (swimNow ? .45 : 0), player.z), 1 - Math.exp(-dt * 6));
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   // first person applies on foot only; any vehicle temporarily renders third person and FP resumes on exit
   { // 201b: enclosed-space auto-FP (Prague nave): save the user's fp preference on entry, restore on exit; fires only on transitions, so a manual toggle while inside sticks until the next crossing
