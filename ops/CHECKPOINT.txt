@@ -1,4 +1,4 @@
-time: Mon Dec  7 20:43:00 IST 2026
-current item: Football step 3 tuned, #100/#101/#111/#112 merged, #103/#107 shipped
-next step: Celebration in all football modes (onCelebrate), boarding Dubai/NY/Sydney needs Vesper coords, check PRs #92 Jason, #108/#109 Helixer
-last main commit: d2db04c Football bot tuning: slower bot, 2s kick cooldown, fair kickoffs
+time: Mon Dec  7 21:54:41 IST 2026
+current item: Shipped #72 celebration, #114/#115 merged, #117 #118 #119, #116 not reproduced
+next step: Lima landmark re-shot, boarding coords from Vesper, real-input pass
+last main commit: 37b2fd8 Help: football, boats and vehicles lines (#119)
