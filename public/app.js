@@ -251,7 +251,50 @@ function setStage(s) {
   $('onboard').hidden = s !== 'onboard';
   $('district-tag').hidden = !(s === 'play');
 }
+let panelOpener = null;
+function isShown(el) {
+  if (!el || !el.isConnected) return false;
+  for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
+    if (n.hidden) return false;
+    const s = getComputedStyle(n);
+    if (s.display === 'none' || s.visibility === 'hidden') return false;
+  }
+  return true;
+}
+function focusableIn(root) {
+  const out = [];
+  for (const el of root.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')) {
+    if (el.disabled || el.tabIndex < 0 || (el.tagName === 'INPUT' && el.type === 'hidden')) continue;
+    if (el.closest('[hidden]')) continue;
+    if (!isShown(el)) continue;
+    out.push(el);
+  }
+  return out;
+}
+function openDialog() {
+  if (state.panel && state.panel !== 'none') {
+    const el = $('panel-' + state.panel);
+    if (el && !el.hidden) return el;
+  }
+  const gate = $('panel-gate');
+  if (gate && !gate.hidden) return gate;
+  return null;
+}
+function focusDialog(el) {
+  const items = focusableIn(el);
+  (items[0] || el).focus({ preventScroll: true });
+}
+function restorePanelFocus() {
+  const back = panelOpener;
+  panelOpener = null;
+  const ae = document.activeElement;
+  if (ae && ae !== document.body && ae !== document.documentElement && isShown(ae) && !ae.closest('.lk-panel')) return;
+  const candidate = isShown(back) ? back : $('btn-menu');
+  if (isShown(candidate)) candidate.focus({ preventScroll: true });
+}
 function setPanel(p) {
+  const prev = state.panel;
+  const opener = document.activeElement && document.activeElement.closest ? document.activeElement.closest('button, a, [role="button"]') : null;
   closeGate();
   state.panel = state.panel === p ? 'none' : p;
   document.body.classList.toggle('lk-panel-open',state.panel!=='none');
@@ -301,6 +344,18 @@ function setPanel(p) {
   if (state.panel === 'travel') renderTravel();
   if (state.panel === 'board') renderBoard(); else boardClock.stop();
   if (state.panel === 'look') renderLook();
+  // #37: move focus into the open panel, and back to the control that opened it.
+  if (state.panel !== 'none' && state.panel !== prev) {
+    panelOpener = opener;
+    const panel = $('panel-' + state.panel);
+    queueMicrotask(() => {
+      if (state.panel === 'none' || !panel || panel.hidden) return;
+      if (panel.contains(document.activeElement)) return;
+      focusDialog(panel);
+    });
+  } else if (state.panel === 'none' && prev && prev !== 'none') {
+    queueMicrotask(() => { if (state.panel === 'none') restorePanelFocus(); });
+  }
 }
 function setPoints(n) {
   state.points = n;
@@ -1677,8 +1732,19 @@ function worldInputOwned(){return !!state.graphicsDown||state.stage!=='play'||(s
 function bindInput() {
   const canvas = $('canvas');
   addEventListener('keydown', e => {
-    if(e.key==='Escape'&&!$('panel-gate').hidden){closeGate();$('btn-gate').focus();e.preventDefault();return;}
-    if(e.key==='Escape'&&document.body.classList.contains('lk-ride-open')){closeRideSheets();$('btn-ride').focus();e.preventDefault();return;}
+    if(e.key==='Escape'&&!$('panel-gate').hidden){closeGate();$('btn-gate').focus({preventScroll:true});e.preventDefault();return;}
+    if(e.key==='Escape'&&document.body.classList.contains('lk-ride-open')){closeRideSheets();$('btn-ride').focus({preventScroll:true});e.preventDefault();return;}
+    if(e.key==='Escape'&&state.panel&&state.panel!=='none'){setPanel('none');e.preventDefault();e.stopImmediatePropagation();return;}
+    if(e.key==='Tab'){
+      const dialog=openDialog();
+      if(dialog){
+        const items=focusableIn(dialog);
+        if(!items.length){e.preventDefault();dialog.focus({preventScroll:true});return;}
+        const first=items[0],last=items[items.length-1],active=document.activeElement;
+        if(e.shiftKey&&(active===first||!dialog.contains(active))){e.preventDefault();last.focus({preventScroll:true});}
+        else if(!e.shiftKey&&(active===last||!dialog.contains(active))){e.preventDefault();first.focus({preventScroll:true});}
+      }
+    }
     if(worldInputOwned())return;
     if (e.target && e.target.closest && e.target.closest('input,select,textarea,button,a,[role="button"],[contenteditable]:not([contenteditable="false"])')) return; // interactive UI owns its keyboard activation, not world shortcuts
     keys[e.key.toLowerCase()] = true;
@@ -3265,6 +3331,7 @@ function openGate(kind) {
   const filterStops=()=>{const query=filter.value.trim().toLocaleLowerCase(),stops=[...list.children].filter(li=>li.querySelector('button'));let shown=0;for(const li of stops){const match=!query||li.textContent.toLocaleLowerCase().includes(query);li.hidden=!match;if(match)shown++;}results.textContent=shown?'Showing '+shown+' of '+stops.length+' destinations.':'No destinations match. Try another name'+(kind==='air'?' or airport code':'')+'.';};
   filter.oninput=filterStops;filterStops();
   $('panel-gate').hidden = false;document.body.classList.add('lk-gate-open');
+  queueMicrotask(() => { if (!$('panel-gate').hidden && !$('panel-gate').contains(document.activeElement)) focusDialog($('panel-gate')); });
   if (state.account && state.account.token) api('/players/' + state.account.playerId + '/events').then(d => {
     if(!current())return;const mine = d.mine || [];
     if (mine.length) { const w = document.createElement('li'); w.className = 'lk-sub'; w.textContent = 'You are hosting a show in ' + placeName(mine[0].city) + '. If you are away from that city for more than 3 minutes it ends.'; list.prepend(w); }
@@ -3734,7 +3801,7 @@ function boot() {
   applyTextScale();
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && state.transit) { ev.preventDefault(); abortTransit(); } }); // escape hatch: Esc always turns a crossing back
   $('btn-gate').onclick = () => { if (state.transit) { abortTransit(); return; } const k = nearGate(); if (k) openGate(k); }; // 150: during a crossing the button turns the player back
-  $('gate-close').onclick = closeGate;
+  $('gate-close').onclick = () => { closeGate(); const b = $('btn-gate'); if (b && b.style.display !== 'none') b.focus({ preventScroll: true }); };
   $('btn-games').onclick = () => setPanel('games');
   $('btn-voice').onclick = () => { setPanel('voice'); friendsRender(true); };
   $('btn-chat').onclick = () => setPanel('chat');
