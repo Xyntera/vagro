@@ -4,7 +4,9 @@ const LEET = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 
 const WORDS = new Set(['fuck', 'fucker', 'fucking', 'shit', 'bitch', 'cunt', 'asshole', 'whore', 'slut', 'porn', 'nigger', 'nigga', 'faggot', 'retard', 'rapist', 'nazi', 'hitler']);
 function tokens(s) {
   const t = String(s || '').normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g, '').replace(/[0134557@$!]/g, c => LEET[c] || c);
-  return t.split(/[^a-z]+/).filter(Boolean);
+  const raw = t.split(/[^a-z]+/).filter(Boolean), out = []; /* runs of single letters ("f u c k") are joined into one word */
+  for (const w of raw) { if (w.length === 1 && out.length && out[out.length - 1].run) { out[out.length - 1].w += w; } else out.push({ w, run: w.length === 1 }); }
+  return out.map(x => x.w);
 }
 function squashed(s) { return tokens(s).join(''); }
 function badWords(s) {
