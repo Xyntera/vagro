@@ -1,4 +1,4 @@
-time: Mon Dec  7 21:54:41 IST 2026
-current item: Shipped #72 celebration, #114/#115 merged, #117 #118 #119, #116 not reproduced
-next step: Lima landmark re-shot, boarding coords from Vesper, real-input pass
-last main commit: 37b2fd8 Help: football, boats and vehicles lines (#119)
+time: Mon Dec  7 23:23:58 IST 2026
+current item: Friend invites shipped (Option A), area voice hint, #117-#119 #72 #124, economy proposal
+next step: Kerala black void needs Vesper device info (#127), file robustness issues, Lima visibility via #123
+last main commit: e46a96e Invite card box-sizing so it clears the icon column

@@ -37,7 +37,7 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const DISTRICTS = ['Argentina', 'Australia', 'Brazil', 'Canada', 'China', 'Colombia', 'Egypt', 'France', 'Germany', 'Greece', 'Hong Kong', 'India', 'Indonesia', 'Italy', 'Japan', 'Kenya', 'Malaysia', 'Mexico', 'Morocco', 'Netherlands', 'New Zealand', 'Nigeria', 'Peru', 'Portugal', 'Russia', 'Singapore', 'South Africa', 'South Korea', 'Spain', 'Sweden', 'Thailand', 'Turkey', 'UAE', 'UK', 'USA']
   .map(n => [n.toLowerCase().replace(/[^a-z0-9]+/g, ''), n, '']);
 const CITIES = [
-  ['kerala', 'Little Kerala', 'Little Kerala', 'India'], ['mumbai', 'Mumbai', 'मुंबई', 'India'], ['delhi', 'Delhi', 'दिल्ली', 'India'],
+  ['kerala', 'Kerala', 'കേരളം', 'India'], ['mumbai', 'Mumbai', 'मुंबई', 'India'], ['delhi', 'Delhi', 'दिल्ली', 'India'],
   ['dubai', 'Dubai', 'دبي', 'UAE'], ['london', 'London', 'London', 'UK'], ['paris', 'Paris', 'Paris', 'France'],
   ['newyork', 'New York', 'New York', 'USA'], ['tokyo', 'Tokyo', '東京', 'Japan'], ['sydney', 'Sydney', 'Sydney', 'Australia'],
   ['rio', 'Rio de Janeiro', 'Rio', 'Brazil'], ['cairo', 'Cairo', 'القاهرة', 'Egypt'], ['capetown', 'Cape Town', 'Kaapstad', 'South Africa'],
