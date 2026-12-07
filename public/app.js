@@ -366,7 +366,7 @@ function setPoints(n) {
   $('points-num').textContent = n;
   $('points-pill')?.setAttribute('aria-label', n + ' points. Open leaderboards');
   $('board-points').textContent = n;
-  if (state.account) $('board-you-note').textContent = state.account.name + ' · lifetime points';
+  if (state.account) { $('board-you-note').textContent = state.account.name + ' · lifetime points'; state.account.points = n; saveAccount(); }
 }
 
 /* ================= 3D ================= */
@@ -1932,6 +1932,19 @@ async function resyncPoints() { // applies only if it is still the latest resync
   const account=state.account;
   try { const me = await boundedRead('/players/' + account.playerId); if(account!==state.account||sq!==state._ptsSeq)return false;setPoints(me.player.points);return true; } catch {return false;}
 }
+// #134: the boot resync is the only thing that lifts the pill off its hardcoded
+// 15-point default, and it used to run exactly once — a cold free host (10s abort)
+// left the pill at 15 for the whole session while the board showed the true total.
+// Retry with backoff until one lands, and never let a stale retry clobber a newer score.
+async function resyncPointsRetry(attempts = 5, delay = 2000) {
+  const account = state.account;
+  for (let i = 0; i < attempts; i++) {
+    if (await resyncPoints()) return true;
+    if (account !== state.account) return false;
+    if (i < attempts - 1) { await new Promise(r => setTimeout(r, delay)); delay *= 2; }
+  }
+  return false;
+}
 async function onCollect(p) {
   const account=state.account;
   const collectSeq=state._collectSeq=(state._collectSeq||0)+1;
@@ -2988,6 +3001,7 @@ document.addEventListener('visibilitychange', () => {
 });
 async function renderBoard() {
   const seq=++boardSeq,tab=boardTab;
+  resyncPoints(); // #134: the header shares the pill's value — refresh it when the board opens so it can never sit at the boot default while the tabs show the true total
   document.querySelectorAll('[data-board]').forEach(b=>b.classList.toggle('is-on',b.dataset.board===tab));
   $('board-list').innerHTML='<li class="lk-sub">Loading scores...</li>';
   boardClock.stop();
@@ -4075,7 +4089,7 @@ function boot() {
       if (typeof acc.district === 'number') { acc.district = 'none'; saveAccount(); }
       window.LW_PLAYER_NAME = acc.name || window.LW_PLAYER_NAME;
       setPoints(acc.points || 15);
-      if (acc.playerId) resyncPoints();
+      if (acc.playerId) resyncPointsRetry();
       state.districtIdx = -1;
       const { zc } = districtZone(3); // Dec 1: country pick no longer moves the spawn
       spawnPlayer(-20, zc + 8);
