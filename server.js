@@ -711,6 +711,10 @@ async function blockedSet(pid, ids) { // ids in `ids` that are blocked either wa
   if (now - blockCache.t > 5000) { const rows = await store.blockPairs(); blockCache = { t: now, pairs: new Set(rows.map(r => r.blocker + '|' + r.blocked)) }; }
   return new Set(ids.filter(o => blockCache.pairs.has(pid + '|' + o) || blockCache.pairs.has(o + '|' + pid)));
 }
+/* Friend invite (session only): a one-time code that lives 10 minutes in memory. Nothing is saved. A code is the only way in, so there is no stranger-to-stranger invite. */
+const MEET_INVITES = new Map(), MEET_TTL = 600000, meetHits = new Map(), meetMakeHits = new Map();
+function meetSweep(now) { for (const [c, v] of MEET_INVITES) if (v.exp <= now) MEET_INVITES.delete(c); }
+function meetCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c = ''; const b = crypto.randomBytes(6); for (let i = 0; i < 6; i++) c += A[b[i] % A.length]; return c; }
 function voiceView(room, pid, hide) {
   hide = hide || new Set();
   const m = voiceRooms.get(room) || new Map();
@@ -1176,6 +1180,15 @@ async function handleApi(req, res, url, parts) {
       return send(res,404,{error:'not found'});
     }
 
+    if (action === 'meet-invite' && req.method === 'POST') {
+      const now = Date.now(); meetSweep(now);
+      if (!hit(meetMakeHits, player.id, now, 60000, 6)) return send(res, 429, { error: 'too many invites, wait a minute' });
+      for (const [c, v] of MEET_INVITES) if (v.pid === player.id) MEET_INVITES.delete(c);
+      if (MEET_INVITES.size >= 5000) return send(res, 503, { error: 'try again later' });
+      let code = meetCode(); while (MEET_INVITES.has(code)) code = meetCode();
+      MEET_INVITES.set(code, { pid: player.id, exp: now + MEET_TTL });
+      return send(res, 200, { code, expiresAt: now + MEET_TTL }, { 'Cache-Control': 'no-store' });
+    }
     if (action === 'voice') {
       if (!VOICE_ENABLED) return send(res, 404, { error: 'voice is not enabled' });
       const sub = parts[4] || '', now = Date.now();
@@ -1740,6 +1753,19 @@ async function handleApi(req, res, url, parts) {
   if (req.method === 'GET' && url.pathname === '/api/near') { /* #76 where an inviter is right now (city and spot), only if seen in the last 5 minutes; nothing else about them */
     const p = await store.getPlayer(String(url.searchParams.get('id') || '')), ok = p && p.pos && Date.now() - (Date.parse(p.lastSeen) || +p.lastSeen || 0) < 300000 && CITIES.some(c => c[0] === p.city) && Number.isFinite(+p.pos.x) && Number.isFinite(+p.pos.z);
     return send(res, 200, ok ? { city: p.city, x: Math.round(p.pos.x * 10) / 10, z: Math.round(p.pos.z * 10) / 10 } : {}, { 'Cache-Control': 'no-store' });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/meet-invite') { /* peek = who invited (name only); accept=1 = where they are, and the code is used up */
+    const now = Date.now(); meetSweep(now);
+    if (!hit(meetHits, clientIp(req), now, 60000, 30)) return send(res, 429, { error: 'too many tries' });
+    const code = String(url.searchParams.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8), inv = MEET_INVITES.get(code);
+    if (!inv || inv.exp <= now) return send(res, 404, { error: 'This invite has expired.' }, { 'Cache-Control': 'no-store' });
+    const p = await store.getPlayer(inv.pid);
+    if (!p) return send(res, 404, { error: 'This invite has expired.' }, { 'Cache-Control': 'no-store' });
+    if (url.searchParams.get('accept') !== '1') return send(res, 200, { name: String(p.name || 'A friend'), expiresAt: inv.exp }, { 'Cache-Control': 'no-store' });
+    const seen = p.pos && now - (Date.parse(p.lastSeen) || +p.lastSeen || 0) < 300000 && CITIES.some(c => c[0] === p.city) && Number.isFinite(+p.pos.x) && Number.isFinite(+p.pos.z);
+    if (!seen) return send(res, 409, { error: 'Your friend is not online right now.' }, { 'Cache-Control': 'no-store' });
+    MEET_INVITES.delete(code);
+    return send(res, 200, { name: String(p.name || 'A friend'), city: p.city, x: Math.round(p.pos.x * 10) / 10, z: Math.round(p.pos.z * 10) / 10 }, { 'Cache-Control': 'no-store' });
   }
   if (req.method === 'GET' && url.pathname === '/api/visits') { const p = await store.getPlayer(String(url.searchParams.get('id') || '')); return send(res, 200, { visits: (p && p.facts && p.facts.visits) || {} }); } /* #75 counts per city only */
   if (req.method === 'GET' && url.pathname === '/api/founder') { const n = (await founderMap()).get(String(url.searchParams.get('id') || '')) || null; return send(res, 200, { founder: n, cap: FOUNDER_CAP }); }
