@@ -2877,6 +2877,23 @@ const PLAZA_NOTCH = {
       put(ag, box(.5, .5, .5, '#e8b83c'), 0, 16.6, 0);
       for (const sx of [-1, 1]) { const w = put(ag, box(1.9, .3, .4, '#e8b83c'), sx * 1.1, 15.8, 0); w.rotation.z = sx * .45; w.castShadow = false; }
       places.push({ name: 'Angel of Independence-inspired column', x: as[0], z: as[1] + 7, r: 9 }); } }
+  /* #7 Seoul: one more original landmark, a Gwanghwamun-inspired palace gate: a stone base with three arched openings and a two-tier tiled roof with upturned eaves. POST-PASS, no RNG draw and no collider change: walk-through scenery with a map place, like the Mexico City column. First clear site on a fixed ring; skipped if none is clear. Original low-poly model from boxes (stylised, not surveyed). */
+  if (id === 'seoul') {
+    const okG = (x, z) => Math.abs(x) < lim - 16 && Math.abs(z) < lim - 16 && !roadAsphalt(x, z, 10) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 10 + c.hw && Math.abs(z - c.z) < 10 + c.hd : Math.hypot(x - c.x, z - c.z) < 10 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 14) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 18);
+    let gs = null; for (const rad of [32, 40, 48, 56, 64, 72, 80, 88]) { for (let k = 0; k < 24 && !gs; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, gx = Math.sin(ang) * rad, gz = -26 + Math.cos(ang) * rad; if (okG(gx, gz)) gs = [gx, gz]; } if (gs) break; }
+    if (gs) { const gg = new THREE.Group(); gg.position.set(gs[0], 0, gs[1]); world.add(gg); world.userData.gwanghwamunGate = gs;
+      put(gg, box(14, .5, 6, '#8a8f9c'), 0, .87, 0).castShadow = false;
+      put(gg, box(12, 3.2, 4.6, '#c9c4b8'), 0, 2.7, 0);
+      for (const dx of [-3.6, 0, 3.6]) put(gg, box(2.2, 2.4, 4.8, '#2a2a30'), dx, 2.1, 0).castShadow = false;
+      put(gg, box(12.8, .5, 5.4, '#3a4a5a'), 0, 4.55, 0);
+      put(gg, box(9.6, 2.2, 3.6, '#b8402f'), 0, 5.9, 0);
+      for (const dx of [-4.4, -1.5, 1.5, 4.4]) put(gg, box(.5, 2.2, .5, '#8a2f22'), dx, 5.9, 1.9);
+      put(gg, box(13.6, .6, 6.2, '#3a4a5a'), 0, 7.3, 0);
+      for (const sx of [-1, 1]) { const e = put(gg, box(1.6, .4, 6.2, '#3a4a5a'), sx * 7.4, 7.55, 0); e.rotation.z = sx * -.4; e.castShadow = false; }
+      put(gg, box(8, 1.2, 2.8, '#b8402f'), 0, 8.2, 0);
+      put(gg, box(9.4, .5, 4, '#3a4a5a'), 0, 9.05, 0);
+      put(gg, box(4, .4, 3, '#2f3e4e'), 0, 9.5, 0);
+      places.push({ name: 'Gwanghwamun-inspired palace gate', x: gs[0], z: gs[1] + 7, r: 10 }); } }
   /* list item 4 (Dec 5): aircraft treat a collider with no recorded height as a 26 m roof. A measured pass (unmerged meshes inside each footprint, all 37 cities, 1871 unlabeled colliders) found exactly five that stand taller than that, so planes could fly through them. Their measured tops (+1 m margin) are pinned here. Post-pass: no RNG, no placement or footprint change, only the blocking top of these five. The other ~1860 stay at the legacy 26 m line (1301 of them are really under 8 m: planes are kept higher than strictly needed, the safe direction). */
   for (const [fx, fz, fh] of (TALL_COLLIDER_TOPS[id] || [])) for (const c of colliders) if (c.h == null && Math.abs(c.x - fx) < .15 && Math.abs(c.z - fz) < .15) c.h = fh;
   /* issue #2 (option b): scenery-only side streets, post-pass, no RNG, no colliders; only in the cities with free ground */
