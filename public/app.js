@@ -5,8 +5,6 @@ import { founderCard, shareFounderCard } from '/founder-card.js';
 import { cameraFootprintFraction } from '/camera-footprint.js';
 import { createClipRecorder, pickClipMime } from '/cliprec.js';
 import { clearVehicleExit } from '/vehicle-exit.js';
-import { createDrivePractice } from '/drive-practice.js';
-import { createFootball } from '/football.js';
 import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
@@ -16,7 +14,6 @@ import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE 
 import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES } from '/cities.js';
 import { buildTransit, roadX, roadPhase } from '/transit.js';
 import { loadGlbVehicle, GLB_VEH } from '/vehicles-glb.js';
-import { LAND_PATH } from '/worldmap.js';
 import { createDiscovery } from '/discovery.js';
 import { createOuting } from '/city-outing.js';
 import { createFootballVisit } from '/football-visit.js';
@@ -2701,7 +2698,7 @@ async function pollLiveShow() {
   try { const d = await boundedRead('/events?city=' + encodeURIComponent(city || 'kerala')); if(seq!==liveShowSeq||city!==state.city||gen!==state._cityGen||state.transit||state._protoPrague)return;liveShow = d.stage ? (d.events.find(e => e.status === 'live') || null) : null; } catch { if(seq===liveShowSeq&&city===state.city&&gen===state._cityGen)liveShow = null; }finally{liveShowPending=false;}
 }
 
-let drivePractice=null;function drivePracticeTick(dt){if(!drivePractice)drivePractice=createDrivePractice({onMap:()=>setPanel('localmap'),getWorld:()=>worldData,getPlayer:()=>player,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!state._protoPrague,blocked:taxiBlockedAt,segmentClear:taxiClearLine,scene:()=>scene});drivePractice.tick(dt);
+let drivePractice=null,drivePracticeLoad=null;function drivePracticeTick(dt){if(!drivePractice){if(!drivePracticeLoad)drivePracticeLoad=import('/drive-practice.js').then(m=>{drivePractice=m.createDrivePractice({onMap:()=>setPanel('localmap'),getWorld:()=>worldData,getPlayer:()=>player,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!state._protoPrague,blocked:taxiBlockedAt,segmentClear:taxiClearLine,scene:()=>scene});}).catch(()=>{drivePracticeLoad=null;});return;}drivePractice.tick(dt);
  /* #83 best time: when a practice run finishes, keep the fastest run on this device (no points, no server) */
  {const sn=drivePractice.snapshot;if(sn.done&&!state._dpDone){state._dpDone=true;const t=Math.round(sn.elapsed*10)/10;let best=0;try{best=+localStorage.getItem('lk.dp.best.'+sn.kind)||0;}catch{}if(t>0){const nb=!best||t<best;if(nb)try{localStorage.setItem('lk.dp.best.'+sn.kind,String(t));}catch{}pushToast('Run time '+t+' s'+(nb?' - new best!':' (best '+best+' s)'),'dprace');}}else if(!sn.done)state._dpDone=false;}
 }
@@ -2709,7 +2706,7 @@ const clothingAction=document.createElement('button');clothingAction.id='btn-ven
 function nearClothingVenue(){const q=worldData?.clothingVenue;return q&&player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!state._protoPrague&&!player.vkind&&(player.alt||0)<.3&&Math.hypot(player.x-q.x,player.z-q.z)<5;}
 clothingAction.onclick=()=>{if(nearClothingVenue()&&!worldInputOwned()){setPanel('look');outing.record('fitting');}};
 function clothingVenueTick(){clothingAction.hidden=!nearClothingVenue()||worldInputOwned();}
-let football=null;function footballTick(dt){if(!football)football=createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state._protoPrague,scene:()=>scene,onGoal:field=>{footballVisit.recordGoal(field);goalBurstAtEnd(field);},onCelebrate:(field,sg)=>goalBurstEnd(field,sg),onMessage:t=>pushToast(t,'football')});football.tick(dt);}
+let football=null,footballLoad=null;function footballTick(dt){if(!football){if(!footballLoad)footballLoad=import('/football.js').then(m=>{football=m.createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state._protoPrague,scene:()=>scene,onGoal:field=>{footballVisit.recordGoal(field);goalBurstAtEnd(field);},onCelebrate:(field,sg)=>goalBurstEnd(field,sg),onMessage:t=>pushToast(t,'football')});}).catch(()=>{footballLoad=null;});return;}football.tick(dt);}
 
 /* ---------- main loop ---------- */
 let lastT = 0,discoveryCollectionView=false;
@@ -3801,6 +3798,8 @@ async function renderTravel() {
   const NS = 'http://www.w3.org/2000/svg', svg = $('world-map'); svg.innerHTML = '';
   const mk = (t, a, par) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (par || svg).appendChild(e); return e; };
   mk('rect', { x: 0, y: 0, width: 360, height: 180, fill: '#12394a' });
+  const { LAND_PATH } = await import('/worldmap.js'); // #64 lazy: land outlines load on first map open, not at startup
+  if(seq!==travelSeq||state.panel!=='travel')return;
   mk('path', { d: LAND_PATH, fill: '#3b6b55', stroke: 'none' });
   for (const c of rows) {
     const ll = PLACE_LL[c.id]; if (!ll) continue;
