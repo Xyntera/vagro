@@ -70,7 +70,8 @@ const join = (j, n) => j('/api/join', { method: 'POST', headers: H, body: JSON.s
   r = await j(ub + '/block', A(b.token, { target: b.player.id })); ok(r.s === 404, 'block self 404');
   // report
   r = await j(ub + '/report', A(b.token, { target: a.player.id, category: 'spam', reason: 'r'.repeat(500) })); ok(r.s === 200, 'report ok');
-  r = await j(ub + '/report', A(b.token, { target: a.player.id, category: 'bogus' })); ok(r.s === 200, 'unknown category stored as other');
+  r = await j(ub + '/report', A(b.token, { target: a.player.id, category: 'spam' })); ok(r.s === 200 && r.b.duplicate === true, '#79 same target twice in 10 min is stored once');
+  r = await j(ub + '/report', A(b.token, { target: c.player.id, category: 'bogus' })); ok(r.s === 200, 'unknown category stored as other');
   r = await j(ub + '/report', A(b.token, { target: 'p_nope' })); ok(r.s === 404, 'report unknown 404');
   await new Promise(r => setTimeout(r, 400));
   let reps;
