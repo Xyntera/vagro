@@ -1381,4 +1381,52 @@ body.lk-photo #photo-bar button { pointer-events: auto; }
 }
 @media (max-width: 640px) {
   body[data-lefty="1"] #photo-bar { right: auto; left: max(8px, env(safe-area-inset-left, 0px)); }
+/* #91 World panel: dark/orange skeleton cards while the place list loads. Inside the list only, so the bottom-left stick stays clear. */
+#panel-travel #travel-list > li.lk-city-skel {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: 8px;
+  align-content: center;
+  min-height: 72px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  pointer-events: none;
+  background: #161311 !important;
+  border: 1px solid rgba(255, 166, 92, .32) !important;
+  border-radius: 16px !important;
+}
+#panel-travel #travel-list > li.lk-city-skel:hover {
+  background: #161311 !important;
+  border-color: rgba(255, 166, 92, .32) !important;
+}
+#panel-travel #travel-list > li.lk-city-skel > span {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .08);
+}
+#panel-travel #travel-list > li.lk-city-skel > span:nth-child(1) {
+  width: 62%;
+  height: 14px;
+  background: rgba(255, 166, 92, .28);
+}
+#panel-travel #travel-list > li.lk-city-skel > span:nth-child(2) { width: 38%; }
+#panel-travel #travel-list > li.lk-city-skel > span:nth-child(3) { width: 74%; }
+#panel-travel #travel-list > li.lk-city-skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 28%, rgba(255, 166, 92, .42) 50%, transparent 72%);
+  transform: translateX(-100%);
+  animation: lk-city-shimmer 1.35s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes lk-city-shimmer { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  #panel-travel #travel-list > li.lk-city-skel::after {
+    animation: none !important;
+    transform: none;
+    background: linear-gradient(105deg, transparent 18%, rgba(255, 166, 92, .2) 50%, transparent 82%);
+  }
 }
