@@ -766,7 +766,7 @@ const GB_N = 16, GB_LIFE = 1.5; let gbPool = null;
 function goalBurst(x, z) {
   if (dustSuppressed()) return;
   if (!gbPool) {
-    const geo = new THREE.PlaneGeometry(.22, .22), cols = ['#ffa65c', '#ff7a1f', '#fff1d6', '#ffd27a'];
+    const geo = new THREE.PlaneGeometry(.35, .35), cols = ['#ffa65c', '#ff7a1f', '#fff1d6', '#ffd27a'];
     gbPool = [];
     for (let i = 0; i < GB_N; i++) {
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: cols[i % 4], transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
@@ -789,6 +789,7 @@ function updateGoalBurst(dt) {
     q.m.quaternion.copy(camera.quaternion); q.m.material.opacity = Math.max(0, 1 - q.age / GB_LIFE);
   }
 }
+function goalBurstEnd(f, sg) { if (!f || !sg) return; goalBurst(f.along === 'x' ? f.x + sg * f.half : f.x, f.along === 'x' ? f.z : f.z + sg * f.half); } // #72: celebration for keeper and match goals, sign of the end crossed
 function goalBurstAtEnd(f) { // the goal end the ball just crossed, read from the football snapshot (ball still at the line)
   const sn = football && football.snapshot; if (!sn || !f) return;
   const sg = f.along === 'x' ? Math.sign(sn.x - f.x) || 1 : Math.sign(sn.z - f.z) || 1;
@@ -2675,7 +2676,7 @@ const clothingAction=document.createElement('button');clothingAction.id='btn-ven
 function nearClothingVenue(){const q=worldData?.clothingVenue;return q&&player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!state._protoPrague&&!player.vkind&&(player.alt||0)<.3&&Math.hypot(player.x-q.x,player.z-q.z)<5;}
 clothingAction.onclick=()=>{if(nearClothingVenue()&&!worldInputOwned()){setPanel('look');outing.record('fitting');}};
 function clothingVenueTick(){clothingAction.hidden=!nearClothingVenue()||worldInputOwned();}
-let football=null;function footballTick(dt){if(!football)football=createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state._protoPrague,scene:()=>scene,onGoal:field=>{footballVisit.recordGoal(field);goalBurstAtEnd(field);},onMessage:t=>pushToast(t,'football')});football.tick(dt);}
+let football=null;function footballTick(dt){if(!football)football=createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state._protoPrague,scene:()=>scene,onGoal:field=>{footballVisit.recordGoal(field);goalBurstAtEnd(field);},onCelebrate:(field,sg)=>goalBurstEnd(field,sg),onMessage:t=>pushToast(t,'football')});football.tick(dt);}
 
 /* ---------- main loop ---------- */
 let lastT = 0,discoveryCollectionView=false;
