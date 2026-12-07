@@ -1,4 +1,4 @@
-time: Mon Dec  7 12:04:28 IST 2026
-current item: PR8 merged
-next step: idle
-last main commit: fabf1cb Deploy PR #8 side streets; fix social-api test for #79 dedupe
+time: Mon Dec  7 12:28:57 IST 2026
+current item: voice status shipped
+next step: next: pick from ideas
+last main commit: 96c7a52 Voice status line describes LiveKit audio (hearing N, sound blocked hint)
