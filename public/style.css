@@ -1349,3 +1349,6 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 /* #65 local time on city cards: plain text beside the name, inside the card. No pop-up, and nothing added to the bottom-left stick zone. */
 .lk-city .lk-city-time { margin-left: 6px; color: #ffb35c; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0; opacity: 1; text-align: left; white-space: nowrap; }
 #panel-travel .lk-city, #panel-gate .lk-city { min-height: 44px; box-sizing: border-box; }
+
+/* #76 running dust puffs are pooled world sprites, so this feature adds no control. The bottom-left stick stays clear. */
+@media (prefers-reduced-motion: reduce) { #joy, #joy-knob { animation: none; transition: none; } }
