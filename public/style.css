@@ -1231,3 +1231,12 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 #panel-settings{overflow-x:hidden}
 #panel-settings .st-row>div:first-child{min-width:0}
 @media(max-width:380px){#panel-settings .st-seg{flex:0 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end}#panel-settings .st-seg button{padding:0 9px}}
+
+/* QA #40: voice pills, voice help link and Look style chips reach 44px; Look content clears its sticky footer */
+#panel-voice #voice-scope-glob,#panel-voice #voice-scope-area,#panel-voice #voice-join,#panel-voice #voice-listen{min-height:44px}
+#panel-voice summary,#panel-voice details>summary{min-height:44px;display:flex;align-items:center}
+#panel-look .lk-chip{min-height:44px}
+#panel-look{scroll-padding-bottom:110px}
+#panel-look>*:last-child{margin-bottom:96px}
+#panel-look .lk-actions-row .lk-btn,#panel-look #look-save{min-height:44px}
+#panel-passport button{min-height:44px}

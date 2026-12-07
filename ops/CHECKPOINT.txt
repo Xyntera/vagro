@@ -1,4 +1,4 @@
-time: Mon Dec  7 15:25:10 IST 2026
-current item: #43 #46 merged
+time: Mon Dec  7 15:30:12 IST 2026
+current item: QA40 batch1
 next step: next
-last main commit: b745b04 Give HUD icon buttons and panels accessible names. (#43)
+last main commit: 6f0d04f QA #40: vehicle list 44px rows + close, settings fit 360px, points pill label
