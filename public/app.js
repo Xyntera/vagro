@@ -4114,11 +4114,23 @@ gamesWire();
     const shut = document.createElement('button'); shut.id = 'btn-shutter'; shut.type = 'button'; shut.setAttribute('aria-label', 'Take photo');
     const done = document.createElement('button'); done.id = 'btn-photo-exit'; done.type = 'button'; done.textContent = 'Done';
     bar.append(shut, done); $('stage').append(bar);
-    const setPhoto = on => { document.body.classList.toggle('lk-photo', on); if (on) { try { setPanel('none'); } catch { /* no panel open */ } const m = $('mmenu'); if (m) m.hidden = true; } };
+    /* #59 rule-of-thirds guide: a screen overlay only. Default off, not saved, and never drawn into the canvas the shutter reads. */
+    const grid = document.createElement('div'); grid.id = 'photo-grid'; grid.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 4; i++) grid.appendChild(document.createElement('span'));
+    $('stage').append(grid);
+    const gridBtn = document.createElement('button'); gridBtn.id = 'btn-photo-grid'; gridBtn.type = 'button'; gridBtn.textContent = 'Grid';
+    gridBtn.setAttribute('aria-pressed', 'false'); gridBtn.setAttribute('aria-label', 'Show rule of thirds grid');
+    const setGrid = on => { grid.classList.toggle('is-on', on); gridBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); gridBtn.setAttribute('aria-label', on ? 'Hide rule of thirds grid' : 'Show rule of thirds grid'); };
+    gridBtn.onclick = () => setGrid(gridBtn.getAttribute('aria-pressed') !== 'true');
+    const setPhoto = on => {
+      document.body.classList.toggle('lk-photo', on);
+      if (!on) setGrid(false);
+      if (on) { try { setPanel('none'); } catch { /* no panel open */ } const m = $('mmenu'); if (m) m.hidden = true; }
+    };
     $('btn-photo').onclick = () => setPhoto(true);
     done.onclick = () => setPhoto(false);
     const post = document.createElement('button'); post.id = 'btn-postcard'; post.type = 'button'; post.textContent = 'Postcard'; post.setAttribute('aria-label', 'Save a postcard with the city name');
-    bar.insertBefore(post, done);
+    bar.insertBefore(post, done); bar.insertBefore(gridBtn, done);
     /* #86: the picture is read on the next frame, so a slow loop looks like a dead tap. Show Saving... immediately. The read itself is unchanged. */
     let snapToken = 0, snapTimer = 0;
     const beginSave = active => {
