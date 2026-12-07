@@ -23,6 +23,7 @@ import { createFootballVisit } from '/football-visit.js';
 import { resetLocalSettings } from '/reset-prefs.js';
 import { makePostcard } from '/postcard.js';
 import { buildIcs, icsFileName } from '/ics.js';
+import { formatCityTime } from '/city-time.js';
 import { cameraLineClear } from '/camera-clearance.js';
 import { createLocalMap, drawExploreMap } from '/localmap.js';
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
@@ -3398,15 +3399,18 @@ function openGate(kind) {
   if (kind === 'road' && !dests.length) { list.innerHTML = '<li class="lk-sub">No road link from here yet.</li>'; }
   for (const [id, ai, label, sub] of dests) {
     const li = document.createElement('li'), b = document.createElement('button'); b.className = 'lk-city';
-    b.innerHTML = '<strong>' + esc(label) + '</strong><span>' + esc(sub) + '</span>';
+    const when = cityTimeMarkup(id);
+    b.innerHTML = '<strong>' + esc(label) + (when ? ' ' + when : '') + '</strong><span>' + esc(sub) + '</span>';
+    li.dataset.search = (label + ' ' + sub).toLocaleLowerCase();
     b.onclick = () => { if(!current())return;const pi = $('gate-pilot'); if (pi && pi.checked) startCrossing(kind, id, ai, label); else startJourney(kind, id, ai, label); }; li.appendChild(b); list.appendChild(li); // 150: pilot-it-myself toggle
   }
   let filter=$('gate-search'),results=$('gate-results');
   if(!filter){filter=document.createElement('input');filter.id='gate-search';filter.type='search';filter.className='lk-taxisearch';filter.setAttribute('aria-label','Search flight or ferry destinations');results=document.createElement('p');results.id='gate-results';results.className='lk-sub';results.setAttribute('role','status');list.before(filter,results);}
   filter.placeholder=kind==='air'?'Search destination or airport code':kind==='road'?'Search road destination':'Search ferry destination';filter.value='';
-  const filterStops=()=>{const query=filter.value.trim().toLocaleLowerCase(),stops=[...list.children].filter(li=>li.querySelector('button'));let shown=0;for(const li of stops){const match=!query||li.textContent.toLocaleLowerCase().includes(query);li.hidden=!match;if(match)shown++;}results.textContent=shown?'Showing '+shown+' of '+stops.length+' destinations.':'No destinations match. Try another name'+(kind==='air'?' or airport code':'')+'.';};
+  const filterStops=()=>{const query=filter.value.trim().toLocaleLowerCase(),stops=[...list.children].filter(li=>li.querySelector('button'));let shown=0;for(const li of stops){const hay=(li.dataset.search||li.textContent).toLocaleLowerCase();const match=!query||hay.includes(query);li.hidden=!match;if(match)shown++;}results.textContent=shown?'Showing '+shown+' of '+stops.length+' destinations.':'No destinations match. Try another name'+(kind==='air'?' or airport code':'')+'.';};
   filter.oninput=filterStops;filterStops();
   $('panel-gate').hidden = false;document.body.classList.add('lk-gate-open');
+  startCityTimes();
   queueMicrotask(() => { if (!$('panel-gate').hidden && !$('panel-gate').contains(document.activeElement)) focusDialog($('panel-gate')); });
   if (state.account && state.account.token) api('/players/' + state.account.playerId + '/events').then(d => {
     if(!current())return;const mine = d.mine || [];
@@ -3566,6 +3570,28 @@ async function renderEvents() {
   evPoll = setTimeout(renderEvents, 10000);
 }
 let travelSeq=0;
+function cityTimeMarkup(id) {
+  const text = formatCityTime(id);
+  if (!text) return '';
+  return '<span class="lk-city-time" data-city="' + esc(id) + '">' + esc(text) + '</span>';
+}
+let cityTimeTimer = 0;
+function paintCityTimes() {
+  const roots = [];
+  const travel = $('panel-travel'), gate = $('panel-gate');
+  if (travel && !travel.hidden) roots.push(travel);
+  if (gate && !gate.hidden) roots.push(gate);
+  if (!roots.length) { clearInterval(cityTimeTimer); cityTimeTimer = 0; return; }
+  const now = new Date();
+  for (const root of roots) root.querySelectorAll('.lk-city-time').forEach(el => {
+    const next = formatCityTime(el.dataset.city, now);
+    if (next && el.textContent !== next) el.textContent = next;
+  });
+}
+function startCityTimes() {
+  paintCityTimes();
+  if (!cityTimeTimer) cityTimeTimer = setInterval(paintCityTimes, 1000);
+}
 async function renderTravel() {
   const seq=++travelSeq;let liveStats=true;$('travel-retry')?.remove();$('travel-results').textContent='Loading places and live stats...';
   const list = $('travel-list'); list.innerHTML = '<li class="lk-sub">Loading places…</li>';
@@ -3594,7 +3620,8 @@ async function renderTravel() {
     const lm = LANDMARK_NAMES[c.id];
     const st = (STAGE_THEMES[c.id] || {}).name || 'City stage';
     const live = (liveStats?(c.live || []):[]).map(k => (EVENT_KINDS || {})[k] || k);
-    b.innerHTML = '<strong>' + esc(c.name) + '</strong><span>' + esc(c.parent ? ('District of ' + (((rows.find(r => r.id === c.parent) || {}).name) || c.parent) + (c.note ? ' - ' + c.note : '')) : (c.country || '')) + '</span><em>' + (lm ? esc(lm) + ' stand-in' : '') + ((state._passport && state._passport[c.id]) ? ' ★' : '') + ((state._travFound && state._travFound[c.id]) ? ' · ☺' : '') + '</em><em>' + esc(st) + (liveStats?' · ' + (c.online || 0) + ' online · ' + (c.points || 0) + ' pts':' · Live stats unavailable') + '</em>' + (live.length ? '<em class="lk-live">Live now: ' + esc(live.join(' + ')) + '</em>' : '');
+    const when = cityTimeMarkup(c.id);
+    b.innerHTML = '<strong>' + esc(c.name) + (when ? ' ' + when : '') + '</strong><span>' + esc(c.parent ? ('District of ' + (((rows.find(r => r.id === c.parent) || {}).name) || c.parent) + (c.note ? ' - ' + c.note : '')) : (c.country || '')) + '</span><em>' + (lm ? esc(lm) + ' stand-in' : '') + ((state._passport && state._passport[c.id]) ? ' ★' : '') + ((state._travFound && state._travFound[c.id]) ? ' · ☺' : '') + '</em><em>' + esc(st) + (liveStats?' · ' + (c.online || 0) + ' online · ' + (c.points || 0) + ' pts':' · Live stats unavailable') + '</em>' + (live.length ? '<em class="lk-live">Live now: ' + esc(live.join(' + ')) + '</em>' : '');
     b.onclick = () => enterPlace(c.id, c.name);
     li.appendChild(b); list.appendChild(li);
   }
@@ -3615,6 +3642,7 @@ async function renderTravel() {
   };
   search.oninput = applySearch; applySearch();
   if(!liveStats){const retry=document.createElement('button');retry.id='travel-retry';retry.type='button';retry.className='lk-btn lk-btn-ghost';retry.textContent='Retry live stats';retry.onclick=()=>{if(seq===travelSeq&&state.panel==='travel')renderTravel();};status.after(retry);}
+  if (seq === travelSeq && state.panel === 'travel') startCityTimes();
 }
 function renderTrails() {
   const list = $('trail-list');
