@@ -5,7 +5,7 @@ import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import path from 'path'; import fs from 'fs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 8990, B = 'http://localhost:' + PORT;
+const PORT = 20000 + (process.pid % 20000), B = 'http://localhost:' + PORT;
 const DATA = '/tmp/lk-freeze-test-' + process.pid + '.json';
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, stdio: 'ignore',
   env: Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false',
