@@ -3330,9 +3330,17 @@ async function evAllRender(current) {
   for (const e of evs) {
     const li = document.createElement('li'); const nm = (CITY_DEFS[e.city] && CITY_DEFS[e.city].name) || e.city;
     const when = e.status === 'live' ? 'LIVE now' : fmt.format(new Date(e.startsAt || e.starts_at));
-    li.textContent = nm + ' · ' + (e.title || e.kind || 'Show') + ' · ' + when + (e.host && e.host.name ? ' · ' + e.host.name : '');
-    ul.appendChild(li);
+    const text = nm + ' · ' + (e.title || e.kind || 'Show') + ' · ' + when + (e.host && e.host.name ? ' · ' + e.host.name : '');
+    /* #14: a row is a button. Current city: open the find-stage bearing. Other city: name it and hint to travel, no auto travel. */
+    const row = document.createElement('button'); row.type = 'button'; row.className = 'lk-evrow'; row.textContent = text;
+    row.onclick = () => {
+      if (current && !current()) return;
+      if (e.city === state.city) { localMap.chooseStage(state.city); return; }
+      hint.textContent = nm + ' is in another city. Travel there to find this stage.';
+    };
+    li.appendChild(row); ul.appendChild(li);
   }
+  const hint = document.createElement('p'); hint.className = 'lk-sub'; hint.setAttribute('role', 'status'); box.appendChild(hint);
 }
 async function renderEvents() {
   clearTimeout(evPoll);

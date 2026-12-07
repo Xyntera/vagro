@@ -1214,3 +1214,9 @@ body[data-lefty="1"] .lk-ride{align-items:flex-start}
 body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#st-chip){visibility:hidden;pointer-events:none}
 
 #graphics-failed{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:#14110e;color:#fff;font:600 16px/1.4 system-ui}#graphics-failed p{margin:0;max-width:300px;font-weight:400;color:#d9d2c8}#graphics-failed button{min-height:44px;padding:0 22px;border:0;border-radius:999px;background:#ff8a2a;color:#14110e;font-weight:700}
+
+/* #14: tappable rows in the Stage events ALL CITIES list */
+#events-all .lk-list{list-style:none;padding:0;margin:0}
+#events-all .lk-list li{margin:0 0 8px}
+.lk-evrow{display:block;width:100%;min-height:44px;padding:10px 12px;text-align:left;font:inherit;font-size:.95rem;line-height:1.35;color:inherit;background:transparent;border:1px solid rgba(255,138,42,.35);border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lk-evrow:hover,.lk-evrow:focus-visible{border-color:#ff8a2a;outline:2px solid #ff8a2a;outline-offset:1px}
