@@ -3919,6 +3919,10 @@ async function voiceLiveKitJoin(session, listenOnly) { /* LiveKit SFU media path
     if (a) { try { track.detach(a.el); a.el.remove(); } catch {} V.lkAudio.delete(id); }
     voiceRender();
   });
+  /* voice-fix: iOS/Safari can block playback; room.startAudio() on the next tap unlocks it, and a watchdog replays any paused remote element */
+  room.on(LivekitClient.RoomEvent.AudioPlaybackStatusChanged, () => { if (!room.canPlaybackAudio) pushToast('Tap anywhere to hear voice'); });
+  if (!V.lkWatch) V.lkWatch = setInterval(() => { if (!V.on || !V.lk) return; for (const x of V.lkAudio.values()) { if (x.el.paused) x.el.play().catch(() => {}); } if (!V.lk.canPlaybackAudio) { /* needs a gesture */ } }, 2500);
+  { const unlock = () => { try { if (V.lk === room && !room.canPlaybackAudio) room.startAudio().catch(() => {}); } catch {} }; document.addEventListener('touchend', unlock, { passive: true }); document.addEventListener('click', unlock); }
   room.on(LivekitClient.RoomEvent.Disconnected, () => { if (V.lk === room && V.on) pushToast('Voice connection dropped. Leave and rejoin voice.'); });
   await room.connect(tk.url, tk.token);
   if (session !== voiceSession) { try { room.disconnect(); } catch {} if (V.lk === room) V.lk = null; throw new Error('stale session'); }

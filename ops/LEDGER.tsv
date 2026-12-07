@@ -1,0 +1,30 @@
+item	status	commit	note
+#18	shipped	fa7c4c0	drive replay golden test
+#20	shipped	b15ddd2	integrity report
+#23	not shipped	-	cities too dense, probed and reverted
+#24	shipped	4dead77	Hub footbridge visual
+#32	shipped	eba15d1	ride credits, device-only
+#45	shipped	f55e5a5	default name
+#50	shipped	c6a7fa8	safe-area
+#60	shipped	66b54f9	GLB compress
+#65	shipped	46adbc1	7 monuments, visual
+#67	partial	cd9f480	birds
+#69	off by default	-	SOCIAL flag OFF
+#70	shipped	1c1b606	device-local friends
+#71	shipped	5102981	dances
+#72	shipped	3f04b2c	ride along v1
+#73	shipped	61efad5	photo spots 35/37
+#74	shipped	84753b0	weekly city board, server only
+#75	shipped	b562d8c	visit counts
+#76	shipped	f1e06fd	invite join
+#77	shipped	9bde9ef	per-player volume
+#78	shipped	3826256	speech bubbles
+#79	shipped	868e12c	report dedupe
+#80	shipped	c1be85c	name and chat safety
+#81	shipped	a742b48	founder card
+#82	shipped	a6dd6ee	event board endpoint
+#83	shipped	7b1be48	practice best time
+#84	shipped	5a586f7	spectate friend
+#87	shipped	ee05a90	city music
+#94	left as is	-	awaiting decision
+(earlier ships are in git log)
