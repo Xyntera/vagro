@@ -669,6 +669,53 @@ function updateWaves(dt) {
     w.geo.attributes.position.needsUpdate = true;
   }
 }
+/* ---------- #16: boat wake — pooled foam puffs behind a moving boat ---------- */
+const WAKE_N = 18, WAKE_LIFE = 1.4, WAKE_GAP = 1.2; // 18 puffs, 1.4s fade, a pair per 1.2u sailed
+let wakePool = null, wakeNext = 0, wakeLX = null, wakeLZ = null;
+function buildBoatWake() { // pool once: shared geometry, one material per puff (own opacity); nothing allocated per frame after this
+  if (wakePool) return;
+  wakePool = [];
+  const geo = new THREE.CircleGeometry(.55, 12);
+  for (let i = 0; i < WAKE_N; i++) {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#e8fbff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.visible = false; scene.add(m);
+    wakePool.push({ m, age: WAKE_LIFE });
+  }
+}
+function resetBoatWake() { if (!wakePool) return; for (const p of wakePool) { p.age = WAKE_LIFE; p.m.visible = false; } wakeNext = 0; wakeLX = null; wakeLZ = null; }
+function updateBoatWake(dt) {
+  if (!wakePool) buildBoatWake();
+  const onBoat = !!(player && player.vkind === 'boat' && !state.graphicsDown);
+  const sp = onBoat ? Math.hypot(player._vx || 0, player._vz || 0) : 0; // physics velocity; coasting still counts, stopped does not
+  if (onBoat && !reducedMotion() && sp > .8) {
+    if (wakeLX === null) { wakeLX = player.x; wakeLZ = player.z; }
+    else if (Math.hypot(player.x - wakeLX, player.z - wakeLZ) >= WAKE_GAP) { // distance-based: even spacing at any speed, no pile-up when slow
+      wakeLX = player.x; wakeLZ = player.z;
+      const fx = Math.sin(player.dir), fz = Math.cos(player.dir), px = -fz, pz = fx; // forward, then port/starboard axis
+      const wy = 1.03 + ((worldData && worldData.boat && worldData.boat.dy) || 0); // sea 1.03, river 0.66 (dy -.37)
+      for (let s = 0; s < 2; s++) {
+        const side = s === 0 ? 1 : -1;
+        const sx = player.x - fx * 2.6 + px * side * .95, sz = player.z - fz * 2.6 + pz * side * .95;
+        const sf = worldData.surf; // foam only over water, never on sand: past the DRAWN waterline (inSeaOpen caps at 18u, boats sail to 60u)
+        const wet = sf ? (sf.ori === 's' ? sz > sf.at(sx) : sf.ori === 'e' ? sx > sf.at(sz) : sf.ori === 'w' ? sx < sf.at(sz) : sz < sf.at(sx))
+          : (worldData.inRiver ? worldData.inRiver(sx, sz) : false);
+        if (!wet) continue;
+        const p = wakePool[wakeNext]; wakeNext = (wakeNext + 1) % WAKE_N;
+        p.age = 0;
+        p.m.position.set(sx, wy, sz);
+        p.m.visible = true;
+      }
+    }
+  }
+  for (const p of wakePool) {
+    if (!p.m.visible) continue;
+    p.age += dt;
+    const k = p.age / WAKE_LIFE;
+    if (k >= 1) { p.m.visible = false; continue; }
+    p.m.scale.setScalar(.7 + k * 1.1); // grows .39 -> .99 radius as it fades
+    p.m.material.opacity = .5 * (1 - k);
+  }
+}
 function spawnPickup(spot, forcedType, slot) {
   const total = ITEM_TYPES.reduce((s, t) => s + t.w, 0);
   let r = Math.random() * total, type = ITEM_TYPES[0];
@@ -2534,6 +2581,7 @@ function loop(t) {
   updateRemotes(dt);
   updateBalls(dt); // 118v
   updateWaves(dt); // 118x
+  updateBoatWake(dt); // #16
   if (t - localMapLast > 250) { localMap.tick(state.city, cam.yaw);discovery.tick();outing.render();if(state.panel==='explore'){drawExploreMap($('explore-map-preview'),worldData,player);outing.render();footballVisit.render();} localMapLast = t; }
   { const lh = $('landmark-hint'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city]; if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; const t = 'Prague (proto) · local dev preview · schematic geography · no stamps or points in preview'; if (lh.textContent !== t) lh.textContent = t; } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; if (lh.textContent !== t) lh.textContent = t; } else if (nm && player && state.stage === 'play') { lh.hidden = false; const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · ☺ little traveler met' : ' · ☺ find the little traveler') : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★' : '')); if (lh.textContent !== t) lh.textContent = t;
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
@@ -3254,6 +3302,7 @@ function loadCity(id) {
     spawnPlayer(worldData.spawn.x, worldData.spawn.z); seedPickups(null, null, 40, 0); buildParked(); buildBalls(); buildWaves(); /* 118v, 118x */
   }
   state._cityGen = (state._cityGen || 0) + 1; state._pickupsReady = false; // generation guard: responses from before this load must not touch this city
+  resetBoatWake(); // #16: no stale foam at the old city's water
   state._pingAckGen = (state.account && state.account.token) ? -1 : state._cityGen; // logged-in: collects gate on the arrival ping ack; logged-out: nothing to ack
   state._collectHoldUntil = Date.now() + 1500; // UX-only: no instant auto-collect at the spawn point after travel
   syncPickups();
@@ -4639,7 +4688,7 @@ function ludoRender() {
 }
 document.addEventListener('DOMContentLoaded', boot);
 { const cl = document.getElementById('credits-link'); if (cl) cl.onclick = e => { e.preventDefault(); setPanel('help'); }; }
-window.__lk = { toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
+window.__lk = { toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
 
 /* ---- social DMs / server block / report (SOCIAL flag; every path below is unreachable when SOCIAL_ON is false) ---- */
 var SOCIAL_ON = false, PAIR_UI_ON=false;
