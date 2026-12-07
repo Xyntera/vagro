@@ -1272,3 +1272,6 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 #panel-settings #st-reset-row .st-seg { flex-wrap: wrap; justify-content: flex-end; }
 #panel-settings #st-reset-row button { min-height: 44px; min-width: 44px; box-sizing: border-box; }
 #panel-settings #st-reset-row button[hidden] { display: none; }
+
+/* #52 Low data: the optional intro illustration is skipped, so keep a dark placeholder of the same height */
+.lk-intro-hero img:not([src]) { background: #1b1612; }
