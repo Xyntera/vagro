@@ -20,6 +20,7 @@ import { LAND_PATH } from '/worldmap.js';
 import { createDiscovery } from '/discovery.js';
 import { createOuting } from '/city-outing.js';
 import { createFootballVisit } from '/football-visit.js';
+import { makePostcard } from '/postcard.js';
 import { cameraLineClear } from '/camera-clearance.js';
 import { createLocalMap, drawExploreMap } from '/localmap.js';
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
@@ -3915,12 +3916,16 @@ gamesWire();
     const setPhoto = on => { document.body.classList.toggle('lk-photo', on); if (on) { try { setPanel('none'); } catch { /* no panel open */ } const m = $('mmenu'); if (m) m.hidden = true; } };
     $('btn-photo').onclick = () => setPhoto(true);
     done.onclick = () => setPhoto(false);
-    shut.onclick = () => { state._snapCb = async blob => {
-      if (!blob) { pushToast('Could not take the photo', 'photo', true); return; }
-      const file = new File([blob], 'vagro-photo.png', { type: 'image/png' });
+    const post = document.createElement('button'); post.id = 'btn-postcard'; post.type = 'button'; post.textContent = 'Postcard'; post.setAttribute('aria-label', 'Save a postcard with the city name');
+    bar.insertBefore(post, done);
+    const snap = postcard => { state._snapCb = async raw => {
+      if (!raw) { pushToast('Could not take the photo', 'photo', true); return; }
+      let blob = raw; if (postcard) { try { blob = await makePostcard(raw, placeName(state.city)) || raw; } catch { blob = raw; } }
+      const file = new File([blob], postcard ? 'vagro-postcard.png' : 'vagro-photo.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Vagro' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
       const url = URL.createObjectURL(blob), l = document.createElement('a'); l.href = url; l.download = file.name; l.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-      pushToast('Photo saved to your device', 'photo', true); }; };
+      pushToast(postcard ? 'Postcard saved to your device' : 'Photo saved to your device', 'photo', true); }; };
+    shut.onclick = () => snap(false); post.onclick = () => snap(true);
   }
   { const clipRec = createClipRecorder({ canvas: $('canvas'), cam, toast: pushToast, audioTrack: clipAudioTrack }); let clipTicker = 0;
     /* #38 clip preview: optional (Settings, off by default) review step with Save / Discard */
