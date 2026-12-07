@@ -2639,6 +2639,7 @@ async function renderBoard() {
   $('board-list').innerHTML='<li class="lk-sub">Loading scores...</li>';
   boardClock.stop();
   $('board-season').hidden = true;
+  if (state.account) $('board-you-note').textContent = state.account.name + (tab === 'weekly' ? ' · lifetime points (not this week)' : ' · lifetime points');
   const account = state.account;
   let data, personal;
   try {
@@ -2663,7 +2664,8 @@ async function renderBoard() {
     rows = data.top.map(p => ({ name: p.name, sub: p.founder ? 'Founder #' + p.founder : 'Explorer',
       points: p.points, you: p.rank === standing?.rank }));
   } else if (boardTab === 'weekly') { /* #3 weekly city board */
-    $('board-season').hidden = false; $('board-rank').textContent = '';
+    $('board-season').hidden = false;
+    { const wr = data.rows || [], mi = wr.findIndex(r => r.id === state.city); $('board-rank').textContent = 'Cities ranked by points earned this week' + (mi >= 0 ? ' · ' + ((CITY_DEFS[state.city] && CITY_DEFS[state.city].name) || state.city) + ' is #' + (mi + 1) : ''); }
     $('board-clock').textContent = data.resetsAt ? 'Resets ' + new Date(data.resetsAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
     rows = (data.rows || []).map(r => ({ name: (CITY_DEFS[r.id] && CITY_DEFS[r.id].name) || r.id, sub: (CITY_DEFS[r.id] && CITY_DEFS[r.id].country) || '', points: r.points, you: r.id === state.city }));
   } else if (boardTab === 'districts') {

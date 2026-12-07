@@ -1,4 +1,4 @@
-time: Mon Dec  7 12:28:57 IST 2026
-current item: voice status shipped
-next step: next: pick from ideas
-last main commit: 96c7a52 Voice status line describes LiveKit audio (hearing N, sound blocked hint)
+time: Mon Dec  7 13:04:17 IST 2026
+current item: #9 clock board merged 0f32ec8
+next step: next issue batch
+last main commit: 0f32ec8 Clock tower name board per city (#9) (#25)
