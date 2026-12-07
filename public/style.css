@@ -1453,3 +1453,10 @@ html body button:focus-visible, html body [role="button"]:focus-visible, html bo
 #panel-settings button { min-width: 44px; min-height: 44px; }
 #panel-help #btn-events { min-height: 44px; }
 #panel-help a[href] { display: inline-block; min-height: 24px; line-height: 24px; }
+
+/* #117: camera distance slider with a 44px touch target; the visible knob stays small */
+#camera-distance { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: transparent; margin: 0; touch-action: pan-y; }
+#camera-distance::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(255,255,255,.28); }
+#camera-distance::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255,255,255,.28); }
+#camera-distance::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 44px; height: 44px; margin-top: -20px; border-radius: 50%; border: 14px solid transparent; background: #ff7a1f; background-clip: padding-box; box-sizing: border-box; }
+#camera-distance::-moz-range-thumb { width: 44px; height: 44px; border-radius: 50%; border: 14px solid transparent; background: #ff7a1f; background-clip: padding-box; box-sizing: border-box; }
