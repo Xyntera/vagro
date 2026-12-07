@@ -27,6 +27,7 @@ import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, S
 import { OUTFITS } from '/outfits.js';
 import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_BOARD_EMPTY, EVENTS_BOARD_ERROR } from '/events-states.js';
 import { parseMeetLink, meetLinkUrl, MEET_SPOT } from '/meet-link.js'; // #49 meet at the landmark: deep link + copy button
+import { pruneSmallShadowCasters } from '/shadow-gate.js'; // #130 perf: tiny props stop paying the sun shadow pass
 
 const HAIR_STYLES = ['Short', 'Plait', 'Bun', 'Mullappoo', 'Curly', 'Ponytail', 'Long', 'Spiky'];
 const ITEM_TYPES = [
@@ -442,6 +443,7 @@ function initThree() {
   scene.add(sun); scene.add(sun.target);
 
   worldData = applyDuskGrade(buildWorld(scene));
+  pruneSmallShadowCasters(scene); // #130: tiny props stop paying the sun shadow pass
 
   // rain (hidden until monsoon)
   const rainGeo = new THREE.BufferGeometry();
@@ -529,6 +531,7 @@ function applyShadowMode(saver) {
   } catch { /* shadow mode is cosmetic: never break rendering */ }
 }
 
+
 /* ---------- pickups ---------- */
 function pickupModel(type) {
   const g = new THREE.Group();
@@ -573,6 +576,7 @@ function pickupModel(type) {
     const m = new THREE.Mesh(new THREE.TorusGeometry(.42, .15, 7, 10, 2.4), std('#ffd23f', { emissive: '#e8b23d', emissiveIntensity: .4 })); m.rotation.z = -.6; g.add(m);
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  pruneSmallShadowCasters(g); // #130: the jackfruit spikes etc. are far below the shadow threshold
   return g;
 }
 function buildBalls() {
@@ -3536,7 +3540,7 @@ function loadCity(id) {
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
   const _kids = new Set(scene.children);
-  try { worldData = applyDuskGrade(id === 'kerala' ? buildWorld(scene) : buildCity(scene, id)); }
+  try { worldData = applyDuskGrade(id === 'kerala' ? buildWorld(scene) : buildCity(scene, id)); pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */ }
   catch (err) { /* fault containment: a broken city builder must not leave an empty scene. Drop whatever it half-added, then fall back to the Hub (or rethrow if the Hub itself fails) */
     console.error('city build failed', id, err);
     for (const c of [...scene.children]) if (!_kids.has(c)) { scene.remove(c); disposeVehicleModel(c); }
