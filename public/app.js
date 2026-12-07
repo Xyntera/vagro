@@ -3873,6 +3873,16 @@ function voiceWire() {
   fetch('/api/health').then(r => r.json()).then(h => { $('btn-voice').hidden = !h.voice; $('btn-mic').hidden = !h.voice; SOCIAL_ON = h.social === true;PAIR_UI_ON=h.pairVoice===true&&h.voice===true;$('btn-messages').hidden=!SOCIAL_ON;if(SOCIAL_ON&&h.dmRetentionDays)$('dm-retention').textContent='Messages are stored as readable text on the server and expire after '+h.dmRetentionDays+' days. Backups may keep copies longer.'; { const vb = document.getElementById('voice-blocked'); if (vb) vb.hidden = !SOCIAL_ON; } if (h.voiceMax) $('voice-max-n').textContent = h.voiceMax; }).catch(() => {});
   $('voice-scope-area').onclick = () => voiceSetScope('area');
   $('voice-scope-global').onclick = () => voiceSetScope('global');
+  /* voice-test: a short two-note beep from this tap, which also unlocks blocked playback (iOS) */
+  $('voice-test').onclick = () => { try {
+    if (V.lk && V.lk.startAudio) V.lk.startAudio().catch(() => {});
+    for (const a of V.lkAudio.values()) a.el.play().catch(() => {});
+    const AC = window.AudioContext || window.webkitAudioContext, ac = new AC(); ac.resume().catch(() => {});
+    [[523, 0], [784, .22]].forEach(([f, t]) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.0001, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(.2, ac.currentTime + t + .03); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + t + .2); o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + .22); });
+    setTimeout(() => { try { ac.close(); } catch {} }, 900);
+    pushToast('Did you hear two beeps? If not, turn up your phone volume and check the silent switch.', 'voice', true);
+    const tb = $('voice-test'); tb.textContent = 'Two beeps? If not, turn up volume and check the silent switch. Tap to test again.'; clearTimeout(tb._t); tb._t = setTimeout(() => { tb.textContent = 'Test my sound'; }, 8000);
+  } catch { pushToast('This browser could not play a test sound.', 'voice', true); } };
   $('voice-join').onclick = () => voiceJoin(false);
   $('voice-listen').onclick = () => voiceJoin(true);
   $('voice-cancel').onclick = () => voiceLeave();
