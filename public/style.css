@@ -1434,3 +1434,9 @@ body.lk-photo #photo-bar button { pointer-events: auto; }
 /* #60 remembered map zoom: readout stays in the map panel with the existing controls, clear of the bottom-left stick */
 #panel-localmap .map-view-controls button { min-width: 44px; min-height: 44px; }
 #panel-localmap .map-view-controls [data-map-zoom] { min-height: 44px; display: inline-flex; align-items: center; padding: 0 8px; color: #ffb25e; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* #90 one clear orange keyboard focus ring on every HUD and menu control. Outline only, so nothing shifts. */
+html body button:focus-visible, html body [role="button"]:focus-visible, html body [role="tab"]:focus-visible, html body a[href]:focus-visible, html body select:focus-visible, html body input:focus-visible, html body summary:focus-visible, html body [tabindex]:focus-visible {
+  outline: 3px solid #ff8a2a !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 5px rgba(10, 14, 18, .85) !important;
+}
