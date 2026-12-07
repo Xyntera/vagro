@@ -25,7 +25,8 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
     <div class="lk-intro-card">
       <div class="lk-intro-head"><span>Welcome to Vagro</span></div>
       <div class="lk-intro-hero">
-        <img src="/hero.jpg" alt="Illustration (not a game screenshot): city islands joined by a road, with stylized landmark towers, a houseboat, a car, a scooter and a waving boy" />
+        <img data-src="/hero.jpg" alt="Illustration (not a game screenshot): city islands joined by a road, with stylized landmark towers, a houseboat, a car, a scooter and a waving boy" />
+        <script>try{if(localStorage.getItem('vagro.pref.lowdata')!=='1'){var h=document.currentScript.previousElementSibling;h.src=h.dataset.src;}}catch(e){var h=document.currentScript.previousElementSibling;h.src=h.dataset.src;}</script>
         <div class="lk-intro-logo">Vagro</div>
       </div>
       <p class="lk-intro-caption">Illustration, not gameplay. The game is simpler low-poly 3D.</p>
@@ -239,6 +240,7 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
     <p class="lk-sub">Saved on this device only.</p>
     <div class="st-row"><div><b>Sound</b><span>Rain and transit ambience</span></div><div class="st-seg"><button id="st-sound" aria-pressed="true" aria-label="Sound">On</button></div></div>
     <div class="st-row"><div><b>Graphics</b><span>Battery saver draws fewer pixels. High is sharper.</span></div><div class="st-seg" role="group" aria-label="Graphics quality"><button data-q="saver">Saver</button><button data-q="auto">Auto</button><button data-q="high">High</button></div></div>
+    <div class="st-row"><div><b>Low data</b><span>Fewer downloads and slower background updates</span></div><div class="st-seg"><button id="st-lowdata" aria-pressed="false" aria-label="Low data">Off</button></div></div>
     <div class="st-row"><div><b>Text size</b><span>Panels and menus</span></div><div class="st-seg" role="group" aria-label="Text size"><button data-t="1">Normal</button><button data-t="1.12">Large</button><button data-t="1.25">Larger</button></div></div>
     <div class="st-row"><div><b>Camera drag</b><span>How fast dragging turns the camera</span></div><div class="st-seg" role="group" aria-label="Camera drag speed"><button data-ds="0.7">Slow</button><button data-ds="1">Normal</button><button data-ds="1.4">Fast</button></div></div>
     <div class="st-row"><div><b>Speedometer</b><span>Look while riding</span></div><div class="st-seg" role="group" aria-label="Speedometer style"><button data-sp="dark">Dark</button><button data-sp="orange">Orange</button><button data-sp="min">Minimal</button></div></div>
