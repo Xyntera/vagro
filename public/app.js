@@ -1033,7 +1033,7 @@ function inviteErr(e, fallback) { if (typeof navigator !== 'undefined' && naviga
 let _inviteBusy = false;
 function inviteBusy(on) { _inviteBusy = on; for (const id of ['invite-accept', 'invite-go']) { const b = $(id); if (b) b.disabled = on; } }
 async function inviteOpen() {
-  const panel = $('invite-panel'); if (!panel) return; panel.hidden = false; inviteSet('invite-code', '...'); inviteSet('invite-msg', '');
+  const panel = $('invite-panel'); if (!panel) return; panel.hidden = false; inviteSet('invite-code', '...'); inviteSet('invite-msg', ''); try { $('invite-close').focus({ preventScroll: true }); } catch {}
   if (!state.account?.playerId) { inviteSet('invite-code', 'Join first'); return; }
   try { const r = await api('/players/' + state.account.playerId + '/meet-invite', { method: 'POST', body: '{}' }); inviteSet('invite-code', r.code); _inviteLink = 'https://www.vagro.xyz/?invite=' + encodeURIComponent(r.code); }
   catch (e) { inviteSet('invite-code', '-'); inviteSet('invite-msg', inviteErr(e, 'Could not make a code. Tap Invite to retry.')); }
@@ -1055,8 +1055,10 @@ async function inviteAccept() {
   catch (e) { inviteSet('invite-in-msg', inviteErr(e, 'This invite has expired.')); }
   finally { inviteBusy(false); }
 }
+function inviteCloseFocus() { const p = $('invite-panel'); if (p) p.hidden = true; const t = $('btn-menu'); if (t && t.offsetParent !== null) t.focus({ preventScroll: true }); } /* #126 keyboard: Escape closes the invite card and focus goes back to the Menu button */
 function inviteWire() {
-  $('invite-close').onclick = () => { $('invite-panel').hidden = true; };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('invite-panel') && !$('invite-panel').hidden) { inviteCloseFocus(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  $('invite-close').onclick = inviteCloseFocus;
   $('invite-decline').onclick = () => { $('invite-incoming').hidden = true; _inviteCode = ''; };
   $('invite-accept').onclick = inviteAccept;
   $('invite-go').onclick = async () => { const v = $('invite-enter').value; inviteSet('invite-msg', ''); if (_inviteBusy) return; inviteBusy(true); const okp = await invitePeek(v); inviteBusy(false); if (!okp) { if (!$('invite-msg').textContent) inviteSet('invite-msg', 'Enter the 6 letter code.'); } else $('invite-enter').value = ''; };
