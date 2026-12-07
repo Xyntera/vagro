@@ -663,6 +663,10 @@ const REPORT_CATEGORIES = ['harassment', 'spam', 'hate', 'sexual', 'cheating', '
    DM_RATE = Math.max(1, Number(process.env.DM_RATE_MAX) || 20); // proposal values, not policy (DM_RATE_MAX lets tests send 51+)
 const privateCalls=require('./private-calls').createCalls();
 const voiceRooms = new Map(), voiceOf = new Map(), voiceRate = new Map();
+/* #5 shared taxi: player-to-player ride requests, in memory only (single dyno), OFF unless SHARED_TAXI=1. A rider on foot asks, a driver in a taxi in the same city accepts, then the rider joins with Ride along (#72). Nothing is stored or paid. */
+const SHARED_TAXI = process.env.SHARED_TAXI === '1';
+const taxiReqs = new Map(), taxiRate = new Map();
+const TAXI_OPEN_MS = 180000, TAXI_LIVE_MS = 600000;
 function voiceSweep(now) {
   privateCalls.sweep(now);
   //290 expired transient diagnostics/rate windows must not grow across departed players.
@@ -1496,6 +1500,41 @@ async function handleApi(req, res, url, parts) {
         else if (sub === 'cancel') await eventWrite(async () => { await store.saveShow(r.event); });
       } catch (err) { /* already logged by the chain's onError; the in-memory show continues */ }
       return send(res, 200, { event: Events.view(r.event, now, player.id, pres) });
+    }
+    if (action === 'taxi') { /* #5 */
+      if (!SHARED_TAXI) return send(res, 404, { error: 'not found' });
+      const now = Date.now();
+      for (const [k, r] of taxiReqs) if (now - r.t > (r.driver ? TAXI_LIVE_MS : TAXI_OPEN_MS)) taxiReqs.delete(k);
+      const seen = p => p && p.pos && now - (Date.parse(p.lastSeen) || +p.lastSeen || 0) < 30000 && CITIES.some(c => c[0] === p.city) && Number.isFinite(+p.pos.x) && Number.isFinite(+p.pos.z);
+      if (req.method === 'GET') {
+        const mine = taxiReqs.get(player.id) || null, asDriver = [...taxiReqs.values()].find(r => r.driver === player.id) || null;
+        const drv = seen(player) && player.pos.veh === 'taxi';
+        const open = drv ? [...taxiReqs.values()].filter(r => !r.driver && r.city === player.city && r.id !== player.id && Math.hypot(r.x - player.pos.x, r.z - player.pos.z) < 150).slice(0, 5).map(r => ({ rider: r.id, name: r.name, x: Math.round(r.x), z: Math.round(r.z), m: Math.round(Math.hypot(r.x - player.pos.x, r.z - player.pos.z)) })) : [];
+        return send(res, 200, { on: true, mine: mine && { driver: mine.driver || null, driverName: mine.driverName || null }, assigned: asDriver && { rider: asDriver.id, name: asDriver.name }, open }, { 'Cache-Control': 'no-store' });
+      }
+      if (req.method !== 'POST') return send(res, 405, { error: 'method not allowed' });
+      if (!hit(taxiRate, player.id, now, 60000, 12)) return send(res, 429, { error: 'slow down' });
+      const body = await readBody(req), op = String(body.op || '');
+      if (op === 'request') {
+        if (!seen(player)) return send(res, 409, { error: 'move around first so the game knows where you are' });
+        if (player.pos.veh) return send(res, 409, { error: 'get out of your vehicle first' });
+        taxiReqs.set(player.id, { id: player.id, name: String(player.name || 'Player').slice(0, 24), city: player.city, x: +player.pos.x, z: +player.pos.z, t: now, driver: null, driverName: null });
+        return send(res, 200, { ok: true });
+      }
+      if (op === 'cancel' || op === 'done') {
+        taxiReqs.delete(player.id);
+        for (const [k, r] of taxiReqs) if (r.driver === player.id) taxiReqs.delete(k);
+        return send(res, 200, { ok: true });
+      }
+      if (op === 'accept') {
+        const r = taxiReqs.get(String(body.rider || ''));
+        if (!r || r.driver) return send(res, 409, { error: 'that request is gone' });
+        if (!seen(player) || player.pos.veh !== 'taxi' || player.city !== r.city) return send(res, 409, { error: 'you need to be driving a taxi in the same city' });
+        if ([...taxiReqs.values()].some(x => x.driver === player.id)) return send(res, 409, { error: 'finish your current pickup first' });
+        r.driver = player.id; r.driverName = String(player.name || 'Driver').slice(0, 24); r.t = now;
+        return send(res, 200, { ok: true });
+      }
+      return send(res, 400, { error: 'unknown op' });
     }
     if (req.method === 'POST' && action === 'emote') {
       const body = await readBody(req);

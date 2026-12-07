@@ -670,8 +670,47 @@ function respawnPickup(p) {
 }
 
 /* ---------- player ---------- */
+/* #5 shared taxi (server flag SHARED_TAXI, off unless set): rider calls a driver, a player driving a taxi in the same city accepts, rider joins with Ride along. Free, nothing stored. */
+var ST = { on: null, req: false, drvId: null, drvName: null, last: null, busy: false };
+async function stApi(body) { const id = state.account.playerId; return body === undefined ? api('/players/' + id + '/taxi') : api('/players/' + id + '/taxi', { method: 'POST', body: JSON.stringify(body) }); }
+async function stProbe() { if (ST.on !== null) return ST.on; if (!state.account) return false; try { await stApi(); ST.on = true; } catch { ST.on = false; } return ST.on; }
+function stChip(text, btns) {
+  let c = $('st-chip'); if (!text) { c?.remove(); return; }
+  const key = text + '|' + btns.map(b => b[0]).join(',');
+  if (c && c.dataset.k === key) return;
+  c?.remove(); c = document.createElement('div'); c.id = 'st-chip'; c.dataset.k = key; c.setAttribute('role', 'status');
+  const t = document.createElement('span'); t.textContent = text; c.appendChild(t);
+  for (const [label, fn] of btns) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; c.appendChild(b); }
+  document.body.appendChild(c);
+}
+async function stDone() { ST.req = false; ST.drvId = null; ST.drvName = null; stChip(null); try { await stApi({ op: 'cancel' }); } catch {} }
+async function stCall() {
+  if (!state.account) { pushToast('Join first to call a driver.', 'taxi', true); return; }
+  if (!(await stProbe())) { pushToast('Player taxis are not switched on yet.', 'taxi', true); return; }
+  try { await stApi({ op: 'request' }); } catch (e) { pushToast('Could not call a driver. Move a little and try again.', 'taxi', true); return; }
+  ST.req = true; closeRideSheets(); pushToast('Calling a driver. Wait where you are.', 'taxi', true); stTick();
+}
+async function stTick() {
+  if (ST.busy || !state.account || ST.on === false || !player) return;
+  const drv = player.vkind === 'taxi';
+  if (!ST.req && !drv && !ST.last) { stChip(null); return; }
+  if (ST.on === null && !(await stProbe())) return;
+  ST.busy = true;
+  try {
+    const d = await stApi();
+    if (ST.req) {
+      if (!d.mine) { ST.req = false; ST.drvId = null; stChip(null); pushToast('No driver came. Try again.', 'taxi', true); }
+      else if (d.mine.driver) { ST.drvId = d.mine.driver; ST.drvName = d.mine.driverName || 'Driver'; stChip(ST.drvName + ' is coming', [['Get in', () => { stChip(null); rideStart(ST.drvId, ST.drvName); }], ['Cancel', stDone]]); }
+      else stChip('Waiting for a driver', [['Cancel', stDone]]);
+    } else if (drv && d.assigned) { ST.last = d.assigned.rider; stChip('Pick up ' + d.assigned.name, [['Done', async () => { ST.last = null; stChip(null); try { await stApi({ op: 'done' }); } catch {} }]]); }
+    else if (drv && d.open && d.open.length) { const o = d.open[0]; stChip(o.name + ' wants a ride · ' + o.m + ' m', [['Accept', async () => { try { await stApi({ op: 'accept', rider: o.rider }); ST.last = o.rider; } catch { pushToast('That ride is gone.', 'taxi', true); } stTick(); }]]); }
+    else { if (!d.assigned) ST.last = null; stChip(null); }
+  } catch {} finally { ST.busy = false; }
+}
+setInterval(stTick, 4000);
 function rideStop() {
-  if (!state._ride) return; state._ride = null; $('ride-chip')?.remove();
+  if (!state._ride) return;
+  if (ST.req && ST.drvId) stDone(); state._ride = null; $('ride-chip')?.remove();
   if (player) { player.group.visible = true; if (player.nameTag) player.nameTag.el.style.display = ''; }
 }
 function rideStart(id, name) {
@@ -1063,6 +1102,7 @@ function openTaxiPanel() {
   if (!ps.length) { pushToast('No taxi stops here yet.', 'taxi'); return; }
   const box = $('taxi-panel'),sourceWorld=worldData;box.replaceChildren();
   const title=document.createElement('div');title.className='lk-sub';title.textContent='Free taxi to...';
+  stProbe().then(on=>{ if (on && box.isConnected && title.isConnected && !$('st-call')) { const sb=document.createElement('button'); sb.type='button'; sb.id='st-call'; sb.className='lk-ridebtn'; sb.textContent='Call a player driver'; sb.onclick=stCall; title.after(sb); } });
   const search=document.createElement('input');search.type='search';search.placeholder='Search all destinations';search.setAttribute('aria-label','Search taxi destinations');search.className='lk-taxisearch';
   const status=document.createElement('div');status.className='lk-sub';status.setAttribute('aria-live','polite');
   const list=document.createElement('div');list.className='lk-taxidestinations';
