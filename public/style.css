@@ -1275,3 +1275,9 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 
 /* #52 Low data: the optional intro illustration is skipped, so keep a dark placeholder of the same height */
 .lk-intro-hero img:not([src]) { background: #1b1612; }
+
+/* #63 short phones: keep the quick-move bar, Run, Jump and the optional mic/gate/enter buttons off each other and out of the bottom-left stick zone. CSS only; sizes at normal phone heights are unchanged. */
+@media (max-width: 640px) { #ride-bar { max-width: calc(100vw - 172px); } }
+@media (max-width: 640px) and (max-height: 700px) { .lk-emotes { top: 100px; gap: 6px; } .lk-emotes button { width: 40px; min-width: 40px; height: 40px; font-size: 18px; } }
+@media (max-height: 480px) and (orientation: landscape) { .lk-emotes { top: 62px; bottom: auto; } }
+@media (max-height: 480px) and (orientation: landscape) { body.lk-flying #ride-bar { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; align-items: center; max-width: 330px; bottom: 48px; right: 12px; } }
