@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch, clockText, fullTimeText, MATCH_SECONDS } from '../public/football-match.js';
+import { createMatch, clockText, fullTimeText, botFullTimeText, MATCH_SECONDS } from '../public/football-match.js';
 test('clock counts down and ends once', () => {
   const m = createMatch(); assert.equal(m.state.running, false); m.start();
   assert.equal(m.state.left, MATCH_SECONDS); assert.equal(m.tick(60), false); assert.equal(clockText(m.state.left), '1:00');
@@ -21,4 +21,7 @@ test('clock text and result text', () => {
 test('module has no DOM, network or storage', async () => {
   const fs = await import('node:fs'); const src = fs.readFileSync(new URL('../public/football-match.js', import.meta.url), 'utf8');
   assert.ok(!/document|window|fetch|localStorage|XMLHttp|WebSocket/.test(src.replace(/\/\/.*$/gm, '')));
+});
+test('bot result text', () => {
+  assert.match(botFullTimeText(3, 1), /You win/); assert.match(botFullTimeText(0, 2), /bot wins/); assert.match(botFullTimeText(2, 2), /draw/);
 });
