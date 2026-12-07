@@ -4047,14 +4047,45 @@ gamesWire();
     done.onclick = () => setPhoto(false);
     const post = document.createElement('button'); post.id = 'btn-postcard'; post.type = 'button'; post.textContent = 'Postcard'; post.setAttribute('aria-label', 'Save a postcard with the city name');
     bar.insertBefore(post, done);
-    const snap = postcard => { state._snapCb = async raw => {
-      if (!raw) { pushToast('Could not take the photo', 'photo', true); return; }
-      let blob = raw; if (postcard) { try { blob = await makePostcard(raw, placeName(state.city)) || raw; } catch { blob = raw; } }
-      const file = new File([blob], postcard ? 'vagro-postcard.png' : 'vagro-photo.png', { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Vagro' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-      const url = URL.createObjectURL(blob), l = document.createElement('a'); l.href = url; l.download = file.name; l.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-      pushToast(postcard ? 'Postcard saved to your device' : 'Photo saved to your device', 'photo', true); }; };
-    shut.onclick = () => snap(false); post.onclick = () => snap(true);
+    /* #86: the picture is read on the next frame, so a slow loop looks like a dead tap. Show Saving... immediately. The read itself is unchanged. */
+    let snapToken = 0, snapTimer = 0;
+    const beginSave = active => {
+      const other = active === shut ? post : shut;
+      const token = ++snapToken;
+      clearTimeout(snapTimer);
+      const text = active.textContent, shutName = shut.getAttribute('aria-label'), postName = post.getAttribute('aria-label');
+      active.textContent = 'Saving...';
+      active.setAttribute('aria-label', 'Saving...');
+      active.classList.add('is-saving');
+      active.disabled = true;
+      other.disabled = true;
+      let settled = false;
+      const restore = () => {
+        if (settled || token !== snapToken) return;
+        settled = true;
+        clearTimeout(snapTimer);
+        active.textContent = text;
+        active.classList.remove('is-saving');
+        shut.setAttribute('aria-label', shutName);
+        post.setAttribute('aria-label', postName);
+        shut.disabled = false;
+        post.disabled = false;
+      };
+      snapTimer = setTimeout(restore, 8000);
+      return restore;
+    };
+    const snap = (postcard, restore) => { state._snapCb = async raw => {
+      try {
+        if (!raw) { pushToast('Could not take the photo', 'photo', true); return; }
+        let blob = raw; if (postcard) { try { blob = await makePostcard(raw, placeName(state.city)) || raw; } catch { blob = raw; } }
+        const file = new File([blob], postcard ? 'vagro-postcard.png' : 'vagro-photo.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Vagro' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+        const url = URL.createObjectURL(blob), l = document.createElement('a'); l.href = url; l.download = file.name; l.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+        pushToast(postcard ? 'Postcard saved to your device' : 'Photo saved to your device', 'photo', true);
+      } finally { restore(); }
+    }; };
+    shut.onclick = () => { if (shut.disabled || post.disabled) return; snap(false, beginSave(shut)); };
+    post.onclick = () => { if (shut.disabled || post.disabled) return; snap(true, beginSave(post)); };
   }
   { const clipRec = createClipRecorder({ canvas: $('canvas'), cam, toast: pushToast, audioTrack: clipAudioTrack }); let clipTicker = 0;
     /* #38 clip preview: optional (Settings, off by default) review step with Save / Discard */

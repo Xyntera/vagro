@@ -1349,3 +1349,9 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 /* #65 local time on city cards: plain text beside the name, inside the card. No pop-up, and nothing added to the bottom-left stick zone. */
 .lk-city .lk-city-time { margin-left: 6px; color: #ffb35c; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0; opacity: 1; text-align: left; white-space: nowrap; }
 #panel-travel .lk-city, #panel-gate .lk-city { min-height: 44px; box-sizing: border-box; }
+
+/* #86 photo tap: Saving... is drawn on the tapped button. The shutter stays a 68px circle in the centred bar, clear of the bottom-left stick zone. */
+#btn-shutter { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0 6px; color: #1a1008; font: 700 11px/1.1 system-ui, sans-serif; text-align: center; }
+#btn-shutter.is-saving { min-width: 68px; min-height: 68px; }
+#btn-postcard.is-saving { color: #ff8a2a; }
+#photo-bar button:disabled { opacity: .85; }
