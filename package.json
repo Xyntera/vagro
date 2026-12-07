@@ -6,6 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "check": "node dev/check.mjs",
     "drive-replay": "node dev/drive-replay.mjs"
   },
   "engines": {
