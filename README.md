@@ -55,6 +55,8 @@ Run the syntax check on any other client file you touched the same way. Client c
 
 ## Contributing rules
 
+See `CONTRIBUTING.md` for the PR checklist.
+
 - Original work and free-licensed assets only (CC0 or Kenney). No copied code or art.
 - Style: dark and orange, premium, phone-first (test at 390x844), minimal text, pop-ups off by default.
 - Keep the bottom-left joystick area clear.
