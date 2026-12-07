@@ -2775,6 +2775,17 @@ const PLAZA_NOTCH = {
       put(ph, box(7.1, .25, .25, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .8 }), 0, 4.9, -2.2).castShadow = false;
       put(ph, box(1.6, 1.0, .3, '#14110e'), 0, 5.6, -2.2).castShadow = false;
       put(ph, cyl(.38, .38, .34, 20, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .6 }), 0, 5.6, -2.0).rotation.x = Math.PI / 2; } }
+  /* #66 Lima: one more original landmark, a Huaca Pucllana-inspired stepped adobe pyramid (Miraflores). POST-PASS, no RNG draw and no collider change: the pyramid is walk-through scenery with a map place, like the other post-pass monuments. First clear site on a fixed ring; skipped if none is clear. Original low-poly model from boxes (stylised, not surveyed). */
+  if (id === 'lima') {
+    const okH = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
+    let hs = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !hs; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, hx = Math.sin(ang) * rad, hz = -26 + Math.cos(ang) * rad; if (okH(hx, hz)) hs = [hx, hz]; } if (hs) break; }
+    if (hs) { const hg = new THREE.Group(); hg.position.set(hs[0], 0, hs[1]); world.add(hg); world.userData.huacaPucllana = hs;
+      for (const [w, d, y] of [[13, 9, .62], [11.2, 7.6, 2.12], [9.4, 6.2, 3.62], [7.6, 4.8, 5.12]]) { put(hg, box(w, 1.5, d, '#e0b27a'), 0, y + .75, 0); put(hg, box(w + .3, .16, d + .3, '#5a3a22'), 0, y + 1.58, 0).castShadow = false; }
+      for (let k = -2; k <= 2; k++) put(hg, box(.9, 1.2, .3, '#a8743f'), k * 2.4, 1.2, 4.6).castShadow = false;
+      put(hg, box(4.4, .5, 2.6, '#c9a066'), 0, 6.1, 0);
+      put(hg, cyl(.22, .26, 1.6, 8, '#3a2a22'), 0, 7.1, 0).castShadow = false;
+      put(hg, cyl(.42, .22, .5, 8, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .8 }), 0, 8.1, 0).castShadow = false;
+      places.push({ name: 'Huaca Pucllana-inspired pyramid', x: hs[0], z: hs[1] + 8, r: 9 }); } }
   // Road gate (Main 10:40 corridor slice, Hub <-> Mumbai first link): POST-PASS addition - hand-probed
   // clear sites (/tmp/rec/gateprobe.js: no collider within margin, no asphalt, no water), no RNG draws,
   // no existing placement, road or collider touched. Decor gantry sign only (no collider of its own).
