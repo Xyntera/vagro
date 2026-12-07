@@ -26,6 +26,7 @@ import { createLocalMap, drawExploreMap } from '/localmap.js';
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
 import { OUTFITS } from '/outfits.js';
 import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_BOARD_EMPTY, EVENTS_BOARD_ERROR } from '/events-states.js';
+import { parseMeetLink, meetLinkUrl, MEET_SPOT } from '/meet-link.js'; // #49 meet at the landmark: deep link + copy button
 
 const HAIR_STYLES = ['Short', 'Plait', 'Bun', 'Mullappoo', 'Curly', 'Ponytail', 'Long', 'Spiky'];
 const ITEM_TYPES = [
@@ -882,6 +883,21 @@ async function inviteJoin() {
     player.x = r.x + 2.5; player.z = r.z + 2; cam.target.set(player.x, 1.6, player.z);
     pushToast('You joined your friend here.', 'invite', true);
   } catch {}
+}
+/* #49 meet link: /play?city=<id>&at=<slug> travels to that city and points the map
+   bearing at its landmark. Runs once per page load; a bad link is ignored whole
+   and the game starts normally. */
+const MEET_LANDMARKS = {}; for (const id in CITY_DEFS) if (CITY_DEFS[id].landmark && LANDMARK_NAMES[id]) MEET_LANDMARKS[id] = CITY_DEFS[id].landmark;
+let _meetDone = false;
+function meetJoin() {
+  if (_meetDone) return; _meetDone = true;
+  const link = parseMeetLink(location.search, MEET_LANDMARKS);
+  if (!link) return;
+  if (link.city !== state.city) enterPlace(link.city, placeName(link.city));
+  if (link.at) {
+    localMap.chooseTarget(link.city, MEET_SPOT); // landmark square (0,-26) is a map place: direct bearing + arrow
+    pushToast('Meet at ' + LANDMARK_NAMES[link.city].replace(/ \([^)]*\)\s*$/, '') + ' — follow the bearing.', 'meet', true);
+  }
 }
 function spawnPlayer(x, z) {
   if (player) { scene.remove(player.group); disposeModel(player.group); if (player.nameTag) player.nameTag.el.remove(); }
@@ -2583,12 +2599,12 @@ function loop(t) {
   updateWaves(dt); // 118x
   updateBoatWake(dt); // #16
   if (t - localMapLast > 250) { localMap.tick(state.city, cam.yaw);discovery.tick();outing.render();if(state.panel==='explore'){drawExploreMap($('explore-map-preview'),worldData,player);outing.render();footballVisit.render();} localMapLast = t; }
-  { const lh = $('landmark-hint'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city]; if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; const t = 'Prague (proto) · local dev preview · schematic geography · no stamps or points in preview'; if (lh.textContent !== t) lh.textContent = t; } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; if (lh.textContent !== t) lh.textContent = t; } else if (nm && player && state.stage === 'play') { lh.hidden = false; const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · ☺ little traveler met' : ' · ☺ find the little traveler') : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★' : '')); if (lh.textContent !== t) lh.textContent = t;
+  { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city]; if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; if (mb) mb.hidden = true; const t = 'Prague (proto) · local dev preview · schematic geography · no stamps or points in preview'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; if (mb) mb.hidden = true; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (nm && player && state.stage === 'play') { lh.hidden = false; if (mb) mb.hidden = false; const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · ☺ little traveler met' : ' · ☺ find the little traveler') : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★' : '')); if (lht && lht.textContent !== t) lht.textContent = t;
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); }
       if (!state._lmR) { let r = 0; for (const c of (worldData.colliders || [])) if (c.x === 0 && c.z === -26 && !c.off && c.r > r) r = c.r; state._lmR = r || 8; }
       if (!state._lmArrived && dist <= state._lmR + 1.5) { state._lmArrived = true; showArrival(nm); fireSparkles(player.x, 1.1, player.z); } // disc edge + small margin: fires at the walkable boundary for solid landmarks, at the structure base for walk-through towers
-    } else lh.hidden = true; } }
+    } else { lh.hidden = true; if (mb) mb.hidden = true; } } }
   const time = t / 1000;
   if (state._trav && player && state.stage === 'play') { const tv = state._trav;
     tv.group.position.y = tv.y + Math.sin(time * 2) * .06; // idle bob
@@ -2984,7 +3000,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   setStage('play');
   startPresence();
   pushToast('Welcome! +15 points', null, true);
-  state.panel = 'none'; setPanel('none'); loadCity('elysiumhub'); inviteJoin(); // new players start at the Elysium Hub, the map is one tap away in the menu
+  state.panel = 'none'; setPanel('none'); loadCity('elysiumhub'); inviteJoin(); meetJoin(); // new players start at the Elysium Hub, the map is one tap away in the menu
   chime([392, 523, 659], .4);
 }
 
@@ -3796,9 +3812,19 @@ function boot() {
       setStage('play');
       startPresence();
       enterWorld();
+      meetJoin();
     } else setStage('onboard');
   };
   $('intro-copy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); pushToast('Link copied'); } catch {} };
+  /* #49: copy a meet link for this city's landmark — clipboard only, inline text feedback, no pop-up */
+  $('meet-link-btn').onclick = async () => {
+    const b = $('meet-link-btn'), slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark;
+    if (!b || !slug || !LANDMARK_NAMES[state.city]) return;
+    const prev = b.textContent;
+    try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); b.textContent = 'Link copied'; }
+    catch { b.textContent = 'Copy failed'; }
+    clearTimeout(b._meetT); b._meetT = setTimeout(() => { b.textContent = prev; }, 2000);
+  };
   $('intro-wa').href = 'https://wa.me/?text=' + encodeURIComponent('Come explore: walk, ride and collect across ' + Object.keys(CITY_DEFS).length + ' cities and Kerala in the browser. ' + location.href);
 
   $('points-pill').onclick = () => setPanel('board');
