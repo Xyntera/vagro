@@ -2775,6 +2775,19 @@ const PLAZA_NOTCH = {
       put(ph, box(7.1, .25, .25, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .8 }), 0, 4.9, -2.2).castShadow = false;
       put(ph, box(1.6, 1.0, .3, '#14110e'), 0, 5.6, -2.2).castShadow = false;
       put(ph, cyl(.38, .38, .34, 20, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .6 }), 0, 5.6, -2.0).rotation.x = Math.PI / 2; } }
+  /* #68 Jakarta: one more original landmark, a Selamat Datang (Welcome) Monument-inspired statue pair on a tall pedestal over a round fountain basin (Bundaran HI). POST-PASS, no RNG draw and no collider change: walk-through scenery with a map place, like the other post-pass monuments. First clear site on a fixed ring; skipped if none is clear. Original low-poly model from boxes and cylinders (stylised, not surveyed). */
+  if (id === 'jakarta') {
+    const okW = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
+    let ws = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !ws; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, wx = Math.sin(ang) * rad, wz = -26 + Math.cos(ang) * rad; if (okW(wx, wz)) ws = [wx, wz]; } if (ws) break; }
+    if (ws) { const wg = new THREE.Group(); wg.position.set(ws[0], 0, ws[1]); world.add(wg); world.userData.welcomeMonument = ws;
+      put(wg, cyl(5.2, 5.6, .6, 28, '#8a8f9c'), 0, .92, 0).castShadow = false;
+      put(wg, cyl(4.5, 4.5, .12, 28, '#1d5fa8', { emissive: '#14407a', emissiveIntensity: .5 }), 0, 1.28, 0).castShadow = false;
+      put(wg, cyl(5.3, 5.3, .08, 28, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .6 }), 0, 1.24, 0).castShadow = false;
+      put(wg, box(2.6, .8, 2.6, '#c9c2b0'), 0, 1.7, 0);
+      put(wg, box(1.6, 5.4, 1.6, '#d8d2c0'), 0, 4.8, 0);
+      put(wg, box(2.2, .5, 2.2, '#b8b0a0'), 0, 7.7, 0);
+      for (const sx of [-.55, .55]) { put(wg, box(.6, 1.5, .4, sx < 0 ? '#2f6aa8' : '#d94a38'), sx, 8.7, 0); put(wg, box(.45, .45, .45, '#e8c8a0'), sx, 9.7, 0); put(wg, box(.2, 1.2, .2, sx < 0 ? '#2f6aa8' : '#d94a38'), sx * 1.9, 9.2, 0).rotation.z = sx < 0 ? .5 : -.5; }
+      places.push({ name: 'Welcome Monument-inspired statue pair', x: ws[0], z: ws[1] + 7, r: 9 }); } }
   // Road gate (Main 10:40 corridor slice, Hub <-> Mumbai first link): POST-PASS addition - hand-probed
   // clear sites (/tmp/rec/gateprobe.js: no collider within margin, no asphalt, no water), no RNG draws,
   // no existing placement, road or collider touched. Decor gantry sign only (no collider of its own).
