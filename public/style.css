@@ -1189,3 +1189,7 @@ body[data-lefty="1"] .lk-ride{align-items:flex-start}
 /* #84 spectate chip */
 #spec-chip{position:fixed;top:calc(env(safe-area-inset-top,0px) + 178px);left:12px;white-space:nowrap;z-index:30;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 14px;border-radius:999px;background:rgba(14,12,10,.85);border:1px solid rgba(255,138,42,.6);color:#fff;font:600 13px system-ui,sans-serif}
 #spec-chip button{min-height:32px;padding:0 14px;border-radius:999px;border:0;background:#ff8a2a;color:#14110e;font-weight:700}
+
+/* #72 ride-along chip (same look as the spectate chip) */
+#ride-chip{position:fixed;top:calc(env(safe-area-inset-top,0px) + 178px);left:12px;white-space:nowrap;z-index:30;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 14px;border-radius:999px;background:rgba(14,12,10,.85);border:1px solid rgba(255,138,42,.6);color:#fff;font:600 13px system-ui,sans-serif}
+#ride-chip button{min-height:32px;padding:0 14px;border-radius:999px;border:0;background:#ff8a2a;color:#14110e;font-weight:700}
