@@ -772,6 +772,23 @@ export function buildWorld(scene) {
       put(world, box(6.4, .12, .12, '#f4f1e6'), fx, .66 + 2.4, gz);
       colliders.push({ x: fx, z: gz, r: 1.2 });
     }
+    // #100 extra markings and goal nets: fixed geometry, no RNG, no colliders. Flat decals sit at y .672 under the centre ring fill (.675).
+    for (const pz of [fz - 16, fz + 16]) {
+      const inward = pz < fz ? 1 : -1;
+      line(6, .25, fx, pz + inward * 2);                                               // six-yard box front
+      line(.25, 2, fx - 3, pz + inward * 1); line(.25, 2, fx + 3, pz + inward * 1);   // six-yard box sides
+      put(world, cyl(.18, .18, .1, 10, '#f4f1e6'), fx, .672, pz + inward * 3.6).castShadow = false; // penalty spot
+      // net: back and side panels as a thin line grid, 1.6 m behind the goal line
+      const nz = pz - inward * 1.6, pts = [];
+      for (let i = 0; i <= 12; i++) { const x = fx - 3 + i * .5; pts.push(x, .66, nz, x, .66 + 2.4, nz); }          // back verticals
+      for (let j = 0; j <= 6; j++) { const y = .66 + j * .4; pts.push(fx - 3, y, nz, fx + 3, y, nz); }              // back horizontals
+      for (const sx2 of [-3, 3]) for (let k = 0; k <= 4; k++) { const zz = pz - inward * k * .4; pts.push(fx + sx2, .66 + 2.4, pz, fx + sx2, .66 + 2.4, nz); pts.push(fx + sx2, .66, zz, fx + sx2, .66 + 2.4, zz); } // side panels
+      for (let i = 0; i <= 12; i++) { const x = fx - 3 + i * .5; pts.push(x, .66 + 2.4, pz, x, .66 + 2.4, nz); }       // roof
+      const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const net = new THREE.LineSegments(ng, new THREE.LineBasicMaterial({ color: '#f4f1e6', transparent: true, opacity: .5 }));
+      net.name = 'goal-net'; world.add(net);
+    }
+    put(world, cyl(.18, .18, .1, 10, '#f4f1e6'), fx, .69, fz).castShadow = false;       // centre spot
     places.push({ name: 'EMS-inspired football ground (Kozhikode)', x: fx, z: fz, r: 14 });
 
     // Stadium (Kochi): stands ring + floodlights around the Ernakulam turf
