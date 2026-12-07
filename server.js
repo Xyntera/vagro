@@ -1698,6 +1698,10 @@ async function handleApi(req, res, url, parts) {
     });
   }
   if (req.method === 'GET' && url.pathname === '/api/drop') { const d = dropOfDay(); return send(res, 200, { drop: d, claimed: await store.dropClaimCount(d.day), now: Date.now() }); }
+  if (req.method === 'GET' && url.pathname === '/api/near') { /* #76 where an inviter is right now (city and spot), only if seen in the last 5 minutes; nothing else about them */
+    const p = await store.getPlayer(String(url.searchParams.get('id') || '')), ok = p && p.pos && Date.now() - (Date.parse(p.lastSeen) || +p.lastSeen || 0) < 300000 && CITIES.some(c => c[0] === p.city) && Number.isFinite(+p.pos.x) && Number.isFinite(+p.pos.z);
+    return send(res, 200, ok ? { city: p.city, x: Math.round(p.pos.x * 10) / 10, z: Math.round(p.pos.z * 10) / 10 } : {}, { 'Cache-Control': 'no-store' });
+  }
   if (req.method === 'GET' && url.pathname === '/api/visits') { const p = await store.getPlayer(String(url.searchParams.get('id') || '')); return send(res, 200, { visits: (p && p.facts && p.facts.visits) || {} }); } /* #75 counts per city only */
   if (req.method === 'GET' && url.pathname === '/api/founder') { const n = (await founderMap()).get(String(url.searchParams.get('id') || '')) || null; return send(res, 200, { founder: n, cap: FOUNDER_CAP }); }
   if (url.pathname.startsWith('/api/privy/')) { /* Privy email sign-in: init (send code) / verify (link or recover) */
