@@ -43,6 +43,24 @@ test('scale counts: a tiny geometry scaled up keeps its shadow', () => {
   assert.equal(scaled.castShadow, true);
 });
 
+test('ancestor scale counts: a 0.6 m mesh under a 0.5x parent is pruned', () => {
+  // Codex P2 on PR #139: buildCity scales landmark groups to fit a height
+  // cap, so local scale alone understates how small a mesh really is.
+  const parent = { scale: { x: 0.5, y: 0.5, z: 0.5 } };
+  const child = mesh(0.6); // 0.3 m world radius under the parent
+  child.parent = parent;
+  assert.equal(pruneSmallShadowCasters(group(child)), 1);
+  assert.equal(child.castShadow, false);
+  const kept = mesh(0.6);
+  kept.parent = { scale: { x: 1, y: 1, z: 1 } };
+  assert.equal(pruneSmallShadowCasters(group(kept)), 0);
+  assert.equal(kept.castShadow, true);
+  const tinyScaled = mesh(0.1, true, 5); // 0.5 m local, 0.25 m under 0.5x parent
+  tinyScaled.parent = parent;
+  assert.equal(pruneSmallShadowCasters(group(tinyScaled)), 1);
+  assert.equal(tinyScaled.castShadow, false);
+});
+
 test('geometry that cannot be measured keeps its shadow', () => {
   const noGeo = { isMesh: true, castShadow: true, geometry: null, scale: { x: 1, y: 1, z: 1 } };
   assert.equal(pruneSmallShadowCasters(group(noGeo)), 0);
