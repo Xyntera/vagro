@@ -1254,3 +1254,9 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 
 /* Postcard button in photo mode (#50) */
 #btn-postcard { min-height: 44px; min-width: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid #ff8a2a; background: rgba(13,11,10,.78); color: #ff8a2a; font-weight: 600; }
+
+/* Meet at the landmark (#49): copy-link button inside the landmark hint chip */
+.lk-landmark:not([hidden]) { display: flex; align-items: center; gap: 8px; }
+#meet-link-btn { flex: none; min-height: 28px; padding: 3px 10px; border-radius: 999px; border: 1px solid #ff8a2a; background: rgba(13,11,10,.78); color: #ff8a2a; font: 600 11px system-ui, sans-serif; cursor: pointer; pointer-events: auto; white-space: nowrap; }
+#meet-link-btn:focus-visible { outline: 2px solid #ffa65c; outline-offset: 2px; }
+@media (max-width: 640px) { #meet-link-btn { min-height: 28px; font-size: 10px; padding: 3px 8px; } }
