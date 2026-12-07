@@ -670,6 +670,21 @@ function respawnPickup(p) {
 }
 
 /* ---------- player ---------- */
+function rideStop() {
+  if (!state._ride) return; state._ride = null; $('ride-chip')?.remove();
+  if (player) { player.group.visible = true; if (player.nameTag) player.nameTag.el.style.display = ''; }
+}
+function rideStart(id, name) {
+  const rr = remotes.get(id);
+  if (!rr || !rr.veh || FLYK.has(rr.vkind) || rr.vkind === 'boat') { pushToast('They are not in a car right now.', 'ride', true); return; }
+  if (player.vkind) { pushToast('Park your own vehicle first.', 'ride', true); return; }
+  if (Math.hypot(rr.group.position.x - player.x, rr.group.position.z - player.z) > 14) { pushToast('Walk closer to their car first.', 'ride', true); return; }
+  specStop(); rideStop(); state._ride = id; state.panel = 'none'; setPanel('none');
+  const c = document.createElement('div'); c.id = 'ride-chip'; c.className = 'lk-chip-live'; c.setAttribute('role', 'status');
+  const t = document.createElement('span'); t.textContent = 'Riding with ' + name;
+  const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Get out'; bt.onclick = rideStop;
+  c.append(t, bt); document.body.appendChild(c);
+}
 function specStop() {
   state._spec = null; $('spec-chip')?.remove();
 }
@@ -701,7 +716,8 @@ async function friendsRender(force) {
     const rm = document.createElement('button'); rm.className = 'lk-mini'; rm.textContent = 'Remove'; rm.setAttribute('aria-label', 'Remove ' + f[id]);
     rm.onclick = () => { const o = friendsGet(); delete o[id]; friendsSet(o); friendsRender(true); };
     const wb = document.createElement('button'); wb.className = 'lk-mini'; wb.textContent = 'Watch'; wb.setAttribute('aria-label', 'Watch ' + f[id]); wb.hidden = !remotes.get(id); wb.onclick = () => specStart(id, f[id]);
-    li.append(dot, nm, wb, rm); ul.appendChild(li);
+    const rdb = document.createElement('button'); rdb.className = 'lk-mini'; rdb.textContent = 'Ride'; rdb.setAttribute('aria-label', 'Ride along with ' + f[id]); rdb.hidden = !(remotes.get(id)?.veh); rdb.onclick = () => rideStart(id, f[id]);
+    li.append(dot, nm, wb, rdb, rm); ul.appendChild(li);
   }
   box.replaceChildren(head, ul);
 }
@@ -1914,6 +1930,11 @@ function updateCamera(dt) {
     cam._spd = (cam._spd || 0) + (tgt - (cam._spd || 0)) * Math.min(1, dt * 3); }
   const vk = player.vkind, big = vk && vk !== 'scooter' && vk !== 'bicycle', vm = (vk === "plane" || vk === "heli" ? 2.1 : big ? 1.3 : 1), dd = cam.dist * (cam._vm = cam._vm == null ? vm : cam._vm + (vm - cam._vm) * Math.min(1, dt * 3.5)) * (1 + .18 * (cam._spd || 0)); /* #89 the vehicle distance multiplier eases over about 0.7 s instead of jumping */ // pull back slightly with speed
   const swimNow = !vk && worldData.inSwim && worldData.inSwim(player.x, player.z); // 118t // avatar rides .45 lower while swimming; keep the eye with it
+  if (state._ride) { /* #72 ride along: your avatar sits in a friend's ground vehicle and goes where it goes */
+    const rr = remotes.get(state._ride);
+    if (!rr || !rr.veh || FLYK.has(rr.vkind) || rr.vkind === 'boat' || state.transit || state.taxi || player.vkind) rideStop();
+    else { player.x = rr.group.position.x + Math.sin(rr.dir + 1.5708) * .5; player.z = rr.group.position.z + Math.cos(rr.dir + 1.5708) * .5; player.dir = rr.dir; player.moving = false; player.group.visible = false; if (player.nameTag) player.nameTag.el.style.display = 'none'; }
+  }
   const specR = state._spec && remotes.get(state._spec); /* #84 spectate: the camera follows a nearby friend until you move, press Stop or they leave */
   if (state._spec && (!specR || player.moving)) specStop();
   else if (specR) { cam.target.lerp(_v.set(specR.group.position.x, specR.group.position.y + 1.7, specR.group.position.z), 1 - Math.exp(-dt * 6)); }

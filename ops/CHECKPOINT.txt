@@ -1,4 +1,4 @@
-time: Mon Dec  7 07:50:09 IST 2026
-current item: #70 shipped
-next step: #72, #84, #23
-last main commit: 1c1b606 #70 friends list: star players in the voice list, Friends section with online dot and city (device-local, uses /api/near)
+time: Mon Dec  7 08:20:45 IST 2026
+current item: #84 shipped
+next step: #72, #23
+last main commit: 5a586f7 #84 spectate: Watch button on an online friend in your city, camera follows them until you move or press Stop
