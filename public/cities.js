@@ -2759,7 +2759,11 @@ const PLAZA_NOTCH = {
       put(tg, box(2, 6.4, 2, '#c9c2b0'), 0, 4.3, 0);
       put(tg, box(2.5, 2.4, 2.5, '#b8b0a0'), 0, 8.7, 0);
       for (const [fx, fz, rot] of [[0, 1.27, [Math.PI / 2, 0, 0]], [0, -1.27, [Math.PI / 2, 0, 0]], [1.27, 0, [0, 0, Math.PI / 2]], [-1.27, 0, [0, 0, Math.PI / 2]]]) put(tg, cyl(.8, .8, .08, 20, '#ffd9a0', { emissive: '#ff8a2a', emissiveIntensity: .6 }), fx, 8.7, fz).rotation.set(rot[0], rot[1], rot[2]);
-      put(tg, cyl(0, 1.9, 1.8, 4, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .35 }), 0, 11.1, 0).rotation.y = Math.PI / 4; } }
+      put(tg, cyl(0, 1.9, 1.8, 4, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .35 }), 0, 11.1, 0).rotation.y = Math.PI / 4;
+      /* #9 clock tower name board (visual only, same rules as #7: post-pass, no collider, no places entry, no RNG): a small original sign at the tower base facing the plaza, 'Clock Square' + the city name. Board extent (~2.7) stays inside the tower site's collider/road clearance. */
+      const bg = new THREE.Group(); bg.rotation.y = Math.atan2(0 - ts[0], -26 - ts[1]); tg.add(bg);
+      for (const px of [-1.5, 1.5]) put(bg, box(.18, 1.7, .18, '#3a2a22'), px, 1.47, 1.95).castShadow = false;
+      put(bg, textBoard(['Clock Square', def.name], 3.8, 1.9, '#123f37', '#ffe9a8', '#ffffff'), 0, 2.6, 1.95); } }
   /* #73 group photo spot: POST-PASS, visual only (no collider, no places entry, no RNG draw, nothing existing touched). First clear site from a fixed ring around the landmark; skipped if none is clear. */
   { const okSite = (x, z) => Math.abs(x) < lim - 12 && Math.abs(z) < lim - 12 && !roadAsphalt(x, z, 6) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 4 + c.hw + 1.5 && Math.abs(z - c.z) < 4 + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < 5 + c.r + 1.5);
     let site = null; for (const rad of [18, 24, 30, 38]) { for (let k = 0; k < 8 && !site; k++) { const ang = k * Math.PI / 4 + Math.PI / 8, sx = Math.sin(ang) * rad, sz = -26 + Math.cos(ang) * rad; if (okSite(sx, sz)) site = [sx, sz]; } if (site) break; }
