@@ -4,14 +4,14 @@ A small 3D world game. One Node server serves the game from `public/` and the JS
 
 ## Run it locally
 
-Needs Node 18 or newer.
+Needs Node 18 or newer (the steps below were run on Node 22).
 
 ```
-npm install
+npm ci
 node server.js
 ```
 
-Open http://localhost:8787/play. The landing page is at `/`.
+Open http://localhost:8787/play. The landing page is at `/`. A quick check that the server is up: http://localhost:8787/api/health returns `{"ok":true,...}`. With no `DATABASE_URL` it stores data in a local `data.json` (git-ignored) and prints a "development only" note. That is expected.
 
 | Variable | What it does | Default |
 | --- | --- | --- |
@@ -41,6 +41,13 @@ node --test
 ```
 
 Run the syntax check on any other client file you touched the same way. Client code in `public/` is ES modules. Test files are in `tests/`; `tests/support/local-server.mjs` starts a server on a free port for API tests.
+
+## Dev tools (optional)
+
+`dev/` has scripts that drive the game in headless Chrome. They are not needed to run the game or `npm run check`. They need Chrome (set `CHROME`, or it uses `/usr/bin/google-chrome`) and `puppeteer-core`, which is not in `package.json`: install it once with `npm i --no-save puppeteer-core`.
+
+- `npm run drive-replay` - runs the same drive twice (must match) and compares it with `dev/drive-replay.golden.json`.
+- `node dev/city-budget.mjs [--only a,b] [--out file.md]` - triangle, mesh and load-time table per city.
 
 ## Project layout
 
