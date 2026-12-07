@@ -1264,7 +1264,7 @@ function toggleRide(kind) {
   if(next&&next!=='boat'&&parked.filter(p=>p.localDrop).length>=12){pushToast('There are 12 vehicles parked on this page. Get into one nearby instead.','park',true);return;}
   const B = worldData.boat;
   if (next === 'boat') {
-    if (!B) { pushToast('Boats are in coastal and river cities. Try New York, London or Paris.'); return; }
+    if (!B) { pushToast('Boats are in coastal, river and canal cities. Try New York, London, Amsterdam or Paris.'); return; }
     if (!B.nearShore(player.x, player.z)) { pushToast('Walk to the water to board a boat.'); return; }
     [player.x, player.z] = B.toWater(player.x, player.z);
   } else if (player.vkind === 'boat') {

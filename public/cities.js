@@ -1930,6 +1930,24 @@ const PLAZA_NOTCH = {
     clamp(x, z) { const n = rvNear(x, z); if (!n || n.d <= 2.6) return [x, z]; const f = 2.6 / n.d; return [n.px + (x - n.px) * f, n.pz + (z - n.pz) * f]; },
     colliders: [],
   };
+  /* #107 canal boat: Amsterdam's concentric canal ring has no sea or river, so it gets a boat that stays in the canal band (post-pass, no RNG, no collider changes; boats pass under the bridges like the river boat) */
+  const canalBoat = CRING && (() => {
+    const rr = (CRING.r0 + CRING.r1) / 2, half = (CRING.r1 - CRING.r0) / 2, lim = Math.max(.6, half - 1);
+    const dOf = (x, z) => Math.hypot(x, z);
+    const free = q => !colliders.some(k => Math.hypot(k.x - q[0], k.z - q[1]) < (k.r || 1) + 1.2);
+    return {
+      dy: -.42,
+      nearShore(x, z) { return Math.abs(dOf(x, z) - rr) < 20; },
+      toWater(x, z) { const d = dOf(x, z); return d < .01 ? [rr, 0] : [x / d * rr, z / d * rr]; },
+      toLand(x, z) {
+        const d = dOf(x, z) || 1, ux = x / d, uz = z / d, outFirst = d >= rr; let first = null;
+        for (const sg of outFirst ? [1, -1] : [-1, 1]) for (const r of [half + 3, half + 4.5, half + 6.5]) { const rad = rr + sg * r, q = [ux * rad, uz * rad]; if (!first) first = q; if (free(q)) return q; }
+        return first;
+      },
+      clamp(x, z) { const d = dOf(x, z); if (d < .01) return [rr, 0]; const off = d - rr; if (Math.abs(off) <= lim) return [x, z]; const t = rr + Math.sign(off) * lim; return [x / d * t, z / d * t]; },
+      colliders: [],
+    };
+  })();
   let shore = null, hp = null;
   if (def.water) {
     const sg = (def.water === 'west' || def.water === 'north') ? -1 : 1, ax = (def.water === 'west' || def.water === 'east') ? 'x' : 'z';
@@ -2923,6 +2941,6 @@ const PLAZA_NOTCH = {
         return shore.ax === 'x' ? [a, l] : [l, a];
       },
       colliders: boatColliders,
-    } : riverBoat,
+    } : (riverBoat || canalBoat),
   };
 }
