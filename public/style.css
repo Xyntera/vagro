@@ -1240,3 +1240,7 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 #panel-look>*:last-child{margin-bottom:96px}
 #panel-look .lk-actions-row .lk-btn,#panel-look #look-save{min-height:44px}
 #panel-passport button{min-height:44px}
+
+/* Tap target sweep (#40): launchpad fields, travel search and chat quick replies reach 44px */
+#lp-kind, #lp-name, #lp-symbol, #lp-desc, #travel-search { min-height: 44px; box-sizing: border-box; }
+#panel-chat .lk-mini { min-height: 44px; min-width: 44px; }
