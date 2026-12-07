@@ -1258,7 +1258,7 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 .lk-invite-row button { font-weight: 700; }
 .lk-invite-row button:first-child, #invite-go, #invite-accept { background: #ff7a1f; border-color: #ff7a1f; color: #1a0f05; }
 .lk-invite-row input { text-transform: uppercase; letter-spacing: .15em; min-width: 0; }
-.lk-invite-in { width: calc(100vw - 92px); max-width: 290px; }
+.lk-invite-in { width: calc(100vw - 92px); max-width: 290px; box-sizing: border-box; }
 
 /* #41 Stage events: short empty copy, and a 44px Retry when a list cannot load. Stays in the panel flow. */
 #panel-events .lk-events-state{list-style:none;margin:4px 0 12px;padding:0}
