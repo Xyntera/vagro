@@ -3995,7 +3995,8 @@ function startPresence() {
     set(navigator.onLine === false);
   }
   /* #52 Low data: the world poll skips while the tab is hidden (the visibility handler above refreshes at once on return) and both loops slow to 2.5x while the player stands still and nothing rides */
-  const loop = (fn, slow, fast, skip) => { const t = () => { const riding = (player && player.vkind) || [...remotes.values()].some(R => R.vkind); const still = lowData() && player && !player.moving && !riding; setTimeout(async () => { try{ if (!(skip && lowData() && document.hidden)) await fn(); }finally{t();} }, riding ? fast : still ? Math.round(slow * 2.5) : slow); }; t(); };
+  let _offTick = false; /* #129: the world poll skips while the tab is hidden (any setting; the visibility handler refreshes at once on return) and runs every other tick while the browser reports offline */
+  const loop = (fn, slow, fast, skip) => { const t = () => { const riding = (player && player.vkind) || [...remotes.values()].some(R => R.vkind); const still = lowData() && player && !player.moving && !riding; setTimeout(async () => { try{ if (!(skip && document.hidden) && !(navigator.onLine === false && skip && (_offTick = !_offTick))) await fn(); }finally{t();} }, riding ? fast : still ? Math.round(slow * 2.5) : slow); }; t(); };
   loop(pollWorld, 3500, 1200, true);
   loop(ping, 4000, 1000);
 }
