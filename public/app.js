@@ -24,6 +24,7 @@ import { cameraLineClear } from '/camera-clearance.js';
 import { createLocalMap, drawExploreMap } from '/localmap.js';
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
 import { OUTFITS } from '/outfits.js';
+import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_BOARD_EMPTY, EVENTS_BOARD_ERROR } from '/events-states.js';
 
 const HAIR_STYLES = ['Short', 'Plait', 'Bun', 'Mullappoo', 'Curly', 'Ponytail', 'Long', 'Spiky'];
 const ITEM_TYPES = [
@@ -3389,14 +3390,25 @@ const EV_STARTS = [['Now', 0], ['In 15 min', 15], ['In 1 hour', 60]];
 /* #4 all-cities events board: live and upcoming shows everywhere, below the local list */
 async function evAllRender(current) {
   let box = $('events-all'); if (!box) { box = document.createElement('div'); box.id = 'events-all'; $('events-list').after(box); }
-  let d; try { d = await boundedRead('/events/board'); } catch { return; }
+  const showBoardNote = (node) => {
+    if (current && !current()) return;
+    box.replaceChildren();
+    const h2 = document.createElement('h2'); h2.className = 'lk-h2'; h2.textContent = 'ALL CITIES'; box.appendChild(h2);
+    const ul = document.createElement('ul'); ul.className = 'lk-list'; ul.appendChild(node); box.appendChild(ul);
+  };
+  let d;
+  try { d = await boundedRead('/events/board'); }
+  catch {
+    showBoardNote(eventsStatus(document, { message: EVENTS_BOARD_ERROR, onRetry: () => { if (!current || current()) renderEvents(); } }));
+    return;
+  }
   if (current && !current()) return;
   const fmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   box.replaceChildren();
   const h2 = document.createElement('h2'); h2.className = 'lk-h2'; h2.textContent = 'ALL CITIES'; box.appendChild(h2);
   const ul = document.createElement('ul'); ul.className = 'lk-list'; box.appendChild(ul);
   const evs = (d && d.events) || [];
-  if (!evs.length) { const li = document.createElement('li'); li.className = 'lk-sub'; li.textContent = 'No shows live or coming up.'; ul.appendChild(li); return; }
+  if (!evs.length) { ul.appendChild(eventsStatus(document, { message: EVENTS_BOARD_EMPTY })); return; }
   for (const e of evs) {
     const li = document.createElement('li'); const nm = (CITY_DEFS[e.city] && CITY_DEFS[e.city].name) || e.city;
     const when = e.status === 'live' ? 'LIVE now' : fmt.format(new Date(e.startsAt || e.starts_at));
@@ -3422,13 +3434,18 @@ async function renderEvents() {
   let data;
   host.querySelectorAll('button,select,input').forEach(b=>b.disabled=true);list.querySelectorAll('button').forEach(b=>b.disabled=true);
   try { data = await boundedRead(state.account?'/players/'+state.account.playerId+'/events?city='+encodeURIComponent(city||'kerala'):'/events?city='+encodeURIComponent(city||'kerala')); }
-  catch {if(current()){host.replaceChildren();list.replaceChildren();const li=document.createElement('li');li.className='lk-sub';li.textContent='Shows could not update. The old list is unavailable until you reconnect.';const retry=document.createElement('button');retry.type='button';retry.className='lk-btn lk-btn-ghost';retry.textContent='Retry shows';retry.onclick=()=>{if(current())renderEvents();};li.append(document.createElement('br'),retry);list.append(li);}return;}
+  catch {
+    if (!current()) return;
+    host.replaceChildren(); list.replaceChildren(); $('events-all')?.replaceChildren(); $('events-feedback')?.remove();
+    list.appendChild(eventsStatus(document, { message: EVENTS_LOAD_ERROR, onRetry: () => { if (current()) renderEvents(); } }));
+    return;
+  }
 
   if(!current()||evActionPending)return;
   if($('events-feedback')?.dataset.city!==state.city)eventFeedback('');
   const fmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   list.innerHTML = '';
-  if (!data.stage) { host.innerHTML = ''; list.innerHTML = '<li class="lk-sub">No stage in this city yet.</li>'; evAllRender(current); return; }
+  if (!data.stage) { host.replaceChildren(); list.replaceChildren(); list.appendChild(eventsStatus(document, { message: EVENTS_NO_STAGE })); evAllRender(current); return; }
   evAllRender(current);
   host.innerHTML = '';
   const findStage=document.createElement('button');findStage.type='button';findStage.className='lk-btn lk-btn-ghost';findStage.textContent='Find stage · direct bearing';findStage.style.minHeight='44px';findStage.onclick=()=>{if(!current())return;localMap.chooseStage(state.city);};host.append(findStage);
@@ -3446,7 +3463,7 @@ async function renderEvents() {
   };
   host.appendChild(go);
   const hl = document.createElement('h2'); hl.className = 'lk-h2'; hl.textContent = 'ON THE STAGE'; host.appendChild(hl);
-  if (!data.events.length) { const li = document.createElement('li'); li.className = 'lk-sub'; li.textContent = 'No shows yet. Nobody has put one on - be the first.'; list.appendChild(li); }
+  if (!data.events.length) list.appendChild(eventsStatus(document, { message: EVENTS_EMPTY }));
   for (const e of data.events) {
     const li = document.createElement('li'); li.className = 'lk-ev' + (e.status === 'live' ? ' is-live' : '');
     const t = document.createElement('strong'); t.textContent = e.title + (e.status === 'live' ? ' - on now' : '');
