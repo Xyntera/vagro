@@ -2858,7 +2858,7 @@ const PLAZA_NOTCH = {
     waterDepth: 0,
     // boats: only in coastal cities. t = distance out to sea from the coastline.
     boat: shore ? {
-      nearShore(x, z) { if (ESH) return Math.abs(x - shoreX(z)) < 16; if (SHORE_ON) return Math.abs(z - shoreAt(x)) < 16; const v = shore.ax === 'x' ? x : z; return Math.abs(v - shore.line) < 16; },
+      nearShore(x, z) { if (ESH) return Math.abs(x - shoreX(z)) < 26; if (SHORE_ON) return Math.abs(z - shoreAt(x)) < 26; const v = shore.ax === 'x' ? x : z; return Math.abs(v - shore.line) < 26; },
       toWater(x, z) { if (ESH) return [shoreX(z) + 2.5, z]; if (SHORE_ON) return [x, shoreAt(x) + 2.5]; const v = shore.ax === 'x' ? x : z; const nv = shore.line + shore.sg * 2.5; return shore.ax === 'x' ? [nv, z] : [x, nv]; },
       toLand(x, z) { if (ESH) return [shoreX(z) - 1.5, z]; if (SHORE_ON) return [x, shoreAt(x) - 1.5]; const v = shore.ax === 'x' ? x : z; const nv = shore.line - shore.sg * 1.5; return shore.ax === 'x' ? [nv, z] : [x, nv]; },
       clamp(x, z) {
