@@ -360,6 +360,7 @@ function setPanel(p) {
 function setPoints(n) {
   state.points = n;
   $('points-num').textContent = n;
+  $('points-pill')?.setAttribute('aria-label', n + ' points. Open leaderboards');
   $('board-points').textContent = n;
   if (state.account) $('board-you-note').textContent = state.account.name + ' · lifetime points';
 }
@@ -3801,6 +3802,7 @@ function boot() {
   document.querySelectorAll('#panel-settings [data-t]').forEach(b => b.onclick = () => { prefSet('text', b.dataset.t); applyTextScale(); renderSettings(); });
   applyTextScale();
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && state.transit) { ev.preventDefault(); abortTransit(); } }); // escape hatch: Esc always turns a crossing back
+  $('ride-close').onclick = () => { closeRideSheets(); $('btn-ride').focus({ preventScroll: true }); }; /* QA #40: a visible way to close the vehicle list */
   $('btn-gate').onclick = () => { if (state.transit) { abortTransit(); return; } const k = nearGate(); if (k) openGate(k); }; // 150: during a crossing the button turns the player back
   $('gate-close').onclick = () => { closeGate(); const b = $('btn-gate'); if (b && b.style.display !== 'none') b.focus({ preventScroll: true }); };
   $('btn-games').onclick = () => setPanel('games');

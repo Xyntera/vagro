@@ -1224,3 +1224,10 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 /* Football practice goalkeeper toggle (#35) */
 #football-practice>button[aria-pressed]{min-height:44px;min-width:44px;background:#1c1c22;color:#ff9a3c;border:1px solid #ff9a3c}
 #football-practice>button[aria-pressed="true"]{background:#ff9a3c;color:#1c1c22}
+
+/* QA #40 (360x640): vehicle list rows 44px with a sticky close row; settings segmented rows fit narrow screens */
+#ride-menu .lk-ridebtn{min-height:44px}
+#ride-menu #ride-close{position:sticky;top:0;z-index:1;background:#0b2d26;border:1px solid rgba(255,138,42,.5);color:#ffd9a0;flex:none}
+#panel-settings{overflow-x:hidden}
+#panel-settings .st-row>div:first-child{min-width:0}
+@media(max-width:380px){#panel-settings .st-seg{flex:0 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end}#panel-settings .st-seg button{padding:0 9px}}
