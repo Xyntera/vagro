@@ -1008,11 +1008,15 @@ async function friendsRender(force) {
 /* Friend invite (session only, Option A): a code made on the server lives 10 minutes in memory. Peek shows only the inviter's name; Accept moves you next to them and uses the code up. Nothing is stored on either side. */
 let _inviteLink = '';
 function inviteSet(id, t) { const e = $(id); if (e) e.textContent = t; }
+/* short, human error text for every invite failure path (offline, network, expired, server) */
+function inviteErr(e, fallback) { if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'You are offline.'; const m = e && e.message ? String(e.message) : ''; if (!m || /failed to fetch|networkerror|load failed|abort|timeout|timed out|HTTP \d|^\d{3}/i.test(m)) return fallback || 'Network problem. Try again.'; return m.length > 80 ? (fallback || 'Something went wrong. Try again.') : m; }
+let _inviteBusy = false;
+function inviteBusy(on) { _inviteBusy = on; for (const id of ['invite-accept', 'invite-go']) { const b = $(id); if (b) b.disabled = on; } }
 async function inviteOpen() {
   const panel = $('invite-panel'); if (!panel) return; panel.hidden = false; inviteSet('invite-code', '...'); inviteSet('invite-msg', '');
   if (!state.account?.playerId) { inviteSet('invite-code', 'Join first'); return; }
   try { const r = await api('/players/' + state.account.playerId + '/meet-invite', { method: 'POST', body: '{}' }); inviteSet('invite-code', r.code); _inviteLink = 'https://www.vagro.xyz/?invite=' + encodeURIComponent(r.code); }
-  catch (e) { inviteSet('invite-code', '-'); inviteSet('invite-msg', e && e.message ? e.message : 'Could not make a code.'); }
+  catch (e) { inviteSet('invite-code', '-'); inviteSet('invite-msg', inviteErr(e, 'Could not make a code. Tap Invite to retry.')); }
 }
 async function inviteTeleport(r) {
   if (r.city !== state.city) { loadCity(r.city); for (let i = 0; i < 40 && (state.city !== r.city || state.transit); i++) await new Promise(f => setTimeout(f, 250)); if (state.city !== r.city) return false; }
@@ -1023,21 +1027,23 @@ let _inviteCode = '';
 async function invitePeek(code) {
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length < 4) return false;
   try { const r = await boundedRead('/meet-invite?code=' + encodeURIComponent(code)); _inviteCode = code; inviteSet('invite-in-t', r.name + ' invited you'); inviteSet('invite-in-msg', ''); $('invite-incoming').hidden = false; return true; }
-  catch (e) { inviteSet('invite-msg', e && e.message ? e.message : 'This invite has expired.'); return false; }
+  catch (e) { const m = inviteErr(e, 'This invite has expired.'); inviteSet('invite-msg', m); inviteSet('invite-in-msg', m); return false; }
 }
 async function inviteAccept() {
+  if (_inviteBusy) return; if (!_inviteCode) { inviteSet('invite-in-msg', 'This invite has expired.'); return; } inviteBusy(true); inviteSet('invite-in-msg', 'Joining...');
   try { const r = await boundedRead('/meet-invite?accept=1&code=' + encodeURIComponent(_inviteCode)); const ok = await inviteTeleport(r); if (ok) { $('invite-incoming').hidden = true; $('invite-panel').hidden = true; inviteSet('invite-msg', ''); pushToast('You joined ' + r.name + '.', 'invite', true); } else inviteSet('invite-in-msg', 'Could not reach them. Try again.'); }
-  catch (e) { inviteSet('invite-in-msg', e && e.message ? e.message : 'This invite has expired.'); }
+  catch (e) { inviteSet('invite-in-msg', inviteErr(e, 'This invite has expired.')); }
+  finally { inviteBusy(false); }
 }
 function inviteWire() {
   $('invite-close').onclick = () => { $('invite-panel').hidden = true; };
   $('invite-decline').onclick = () => { $('invite-incoming').hidden = true; _inviteCode = ''; };
   $('invite-accept').onclick = inviteAccept;
-  $('invite-go').onclick = async () => { const v = $('invite-enter').value; inviteSet('invite-msg', ''); if (!(await invitePeek(v))) { if (!$('invite-msg').textContent) inviteSet('invite-msg', 'Enter the 6 letter code.'); } else $('invite-enter').value = ''; };
+  $('invite-go').onclick = async () => { const v = $('invite-enter').value; inviteSet('invite-msg', ''); if (_inviteBusy) return; inviteBusy(true); const okp = await invitePeek(v); inviteBusy(false); if (!okp) { if (!$('invite-msg').textContent) inviteSet('invite-msg', 'Enter the 6 letter code.'); } else $('invite-enter').value = ''; };
   $('invite-copy').onclick = async () => { if (!_inviteLink) return; try { await navigator.clipboard.writeText(_inviteLink); inviteSet('invite-msg', 'Link copied.'); } catch { inviteSet('invite-msg', _inviteLink); } };
   $('invite-share').onclick = async () => { if (!_inviteLink) return; if (navigator.share) { try { await navigator.share({ title: 'Vagro', text: 'Join me in Vagro. This invite lasts 10 minutes.', url: _inviteLink }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(_inviteLink); inviteSet('invite-msg', 'Link copied.'); } catch { inviteSet('invite-msg', _inviteLink); } };
 }
-async function inviteFromUrl() { let c = ''; try { c = new URLSearchParams(location.search).get('invite') || ''; } catch {} if (c) await invitePeek(c); }
+async function inviteFromUrl() { let c = ''; try { c = new URLSearchParams(location.search).get('invite') || ''; } catch {} if (c) { const ok = await invitePeek(c); if (!ok) { const pn = $('invite-panel'); if (pn) pn.hidden = false; } } }
 /* #76 invite link: vagro.xyz/?join=<inviter id> puts you next to the inviter if they were seen in the last 5 minutes. Runs once per page load; any failure leaves the normal spawn. */
 let _inviteDone = false;
 async function inviteJoin() {
