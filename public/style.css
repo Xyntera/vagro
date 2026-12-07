@@ -1142,6 +1142,10 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
 .lk-recent { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px; }
 .lk-recent button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,138,76,.55); background: rgba(255,138,76,.12); color: #ffd9c2; font: 600 14px system-ui, sans-serif; cursor: pointer; }
 
+/* #135 map list taps: no double-tap delay on rows or pins, so the first tap after a scroll registers */
+.lk-city-list, .lk-city, #world-map g { touch-action: manipulation; }
+.lk-city { min-height: 44px; }
+@media (max-width: 600px) { .lk-city-list { max-height: none; overflow: visible; } } /* #135: one scroller on phones. The list used to scroll inside the panel and run past the screen bottom, so a swipe on a lower row scrolled the wrong box and the first tap was lost */
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
