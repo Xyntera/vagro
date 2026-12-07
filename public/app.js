@@ -313,8 +313,8 @@ function setPanel(p) {
   if(state.panel==='explore'){drawExploreMap($('explore-map-preview'),worldData,player);outing.render();footballVisit.render();}
   if(state.panel==='explore'){
     const panel=$('panel-explore');
-    panel.querySelectorAll('[data-srcset]').forEach(el=>{el.srcset=el.dataset.srcset;delete el.dataset.srcset;});
-    panel.querySelectorAll('[data-src]').forEach(el=>{el.src=el.dataset.src;delete el.dataset.src;});
+    if(!lowData()){panel.querySelectorAll('[data-srcset]').forEach(el=>{el.srcset=el.dataset.srcset;delete el.dataset.srcset;});
+    panel.querySelectorAll('[data-src]').forEach(el=>{el.src=el.dataset.src;delete el.dataset.src;});} /* #52 Low data skips the optional illustration */
   }
   $('panel-board').hidden = state.panel !== 'board';
   $('panel-look').hidden = state.panel !== 'look';
@@ -457,6 +457,9 @@ function initThree() {
   sizeRenderer();
 }
 /* #52 low-memory default: phones that report 3 GB or less start on Battery saver graphics (render scale 1, slower LED screens); an explicit choice in Settings always wins */
+/* #52 Low data: one saved switch (vagro.pref.lowdata, default off). On: world poll pauses while the tab is hidden and slows when you stand still, optional images are skipped, graphics use the Saver path. Voice never starts by itself (it only joins from the Voice panel). */
+function lowData() { return prefGet('lowdata', '0') === '1'; }
+function effQuality() { return lowData() ? 'saver' : prefGet('quality', defQuality()); }
 function defQuality() { try { const m = navigator.deviceMemory; return (m && m <= 3) ? 'saver' : 'auto'; } catch { return 'auto'; } }
 function prefGet(k, d) { try { return localStorage.getItem('vagro.pref.' + k) || d; } catch { return d; } }
 function prefSet(k, v) { try { localStorage.setItem('vagro.pref.' + k, v); } catch { /* private mode: setting lasts this session only */ } }
@@ -478,6 +481,7 @@ function renderSettings() {
   document.querySelectorAll('#panel-settings [data-ds]').forEach(b => b.classList.toggle('is-on', b.dataset.ds === ds));
   document.querySelectorAll('#panel-settings [data-q]').forEach(b => b.classList.toggle('is-on', b.dataset.q === q));
   document.querySelectorAll('#panel-settings [data-t]').forEach(b => b.classList.toggle('is-on', b.dataset.t === t));
+  { const on = lowData(); const b = $('st-lowdata'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; b.classList.toggle('is-on', on); } }
   const hb = $('st-hints'); if (hb) { const on = prefGet('hints', 'off') === 'on'; hb.textContent = on ? 'On' : 'Off'; hb.setAttribute('aria-pressed', String(on)); hb.classList.toggle('is-on', on); }
   const s = $('st-sound'); s.textContent = state.muted ? 'Off' : 'On'; s.setAttribute('aria-pressed', String(!state.muted)); s.classList.toggle('is-on', !state.muted);
 }
@@ -505,7 +509,7 @@ function renderGoals() {
 function sizeRenderer() {
   const w = $('stage').clientWidth || innerWidth, h = $('stage').clientHeight || innerHeight;
   const compact=w<=640||h<=500;
-  const q=prefGet('quality', defQuality()),ratio=q==='saver'?1:q==='high'?Math.min(window.devicePixelRatio||1,2.5):Math.min(window.devicePixelRatio||1,compact?1.5:2,q==='auto'&&state._autoCap?state._autoCap:9);
+  const q=effQuality(),ratio=q==='saver'?1:q==='high'?Math.min(window.devicePixelRatio||1,2.5):Math.min(window.devicePixelRatio||1,compact?1.5:2,q==='auto'&&state._autoCap?state._autoCap:9);
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -2577,7 +2581,7 @@ function autoQuality(t) { /* auto quality: if 3 straight 2s windows run under 30
   aqAcc += t - aqLast; aqLast = t; aqN++;
   if (aqAcc < 2000) return;
   const fps = aqN / aqAcc * 1000; aqAcc = 0; aqN = 0;
-  if (prefGet('quality', defQuality()) !== 'auto') { aqSlow = 0; return; }
+  if (effQuality() !== 'auto') { aqSlow = 0; return; }
   aqSlow = fps < 30 ? aqSlow + 1 : 0;
   if (aqSlow >= 3) { aqSlow = 0; const cur = renderer.getPixelRatio(); if (cur > 1.01) { state._autoCap = Math.max(1, +(cur - .25).toFixed(2)); sizeRenderer(); } }
 }
@@ -3739,8 +3743,9 @@ function startPresence() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { set(navigator.onLine === false); pollWorld(); } });
     set(navigator.onLine === false);
   }
-  const loop = (fn, slow, fast) => { const t = () => { const riding = (player && player.vkind) || [...remotes.values()].some(R => R.vkind); setTimeout(async () => { try{await fn();}finally{t();} }, riding ? fast : slow); }; t(); };
-  loop(pollWorld, 3500, 1200);
+  /* #52 Low data: the world poll skips while the tab is hidden (the visibility handler above refreshes at once on return) and both loops slow to 2.5x while the player stands still and nothing rides */
+  const loop = (fn, slow, fast, skip) => { const t = () => { const riding = (player && player.vkind) || [...remotes.values()].some(R => R.vkind); const still = lowData() && player && !player.moving && !riding; setTimeout(async () => { try{ if (!(skip && lowData() && document.hidden)) await fn(); }finally{t();} }, riding ? fast : still ? Math.round(slow * 2.5) : slow); }; t(); };
+  loop(pollWorld, 3500, 1200, true);
   loop(ping, 4000, 1000);
 }
 
@@ -3888,7 +3893,7 @@ function boot() {
       const leds = worldData && worldData.group && worldData.group.userData && worldData.group.userData.leds; if (!leds) return;
       const now = performance.now();
       // lite mode: Saver graphics or reduced motion = one refresh per 1.5 s; Auto also drops to that pace if the facades prove slow on this device (average draw over 22 ms)
-      const lite = prefGet('quality', defQuality()) === 'saver' || reducedMotion() || state._ledSlow;
+      const lite = effQuality() === 'saver' || reducedMotion() || state._ledSlow;
       for (const l of leds) { const p = l.pos; const dd = p ? Math.hypot(p[0] - player.x, p[1] - player.z) : 0; if (dd > 100) continue; /* #63 rate by distance: 60-100 m every 0.6 s, closer every tick */ const gap = lite ? 1500 : dd > 60 ? 600 : 0; if (gap && now - (l._last || 0) < gap) continue; l._last = now; const t0 = performance.now(); l.render(now); const dt = performance.now() - t0; state._ledAvg = (state._ledAvg || dt) * .8 + dt * .2; if (state._ledAvg > 22 && !state._ledSlow && prefGet('quality', defQuality()) !== 'high') state._ledSlow = true; }
     }, 200);
   }
@@ -3898,6 +3903,7 @@ function boot() {
     $('st-reset-yes').onclick = () => { try { resetLocalSettings(localStorage); } catch { /* storage blocked */ } location.reload(); };
   }
   $('st-sound').onclick = () => { $('btn-mute').onclick(); prefSet('muted', state.muted ? '1' : '0'); renderSettings(); };
+  $('st-lowdata').onclick = () => { prefSet('lowdata', lowData() ? '0' : '1'); sizeRenderer(); renderSettings(); };
   $('st-hints').onclick = () => { prefSet('hints', prefGet('hints', 'off') === 'on' ? 'off' : 'on'); renderSettings(); };
   $('st-help').onclick = () => setPanel('help');
   document.querySelectorAll('#panel-settings [data-q]').forEach(b => b.onclick = () => { prefSet('quality', b.dataset.q); sizeRenderer(); renderSettings(); });
