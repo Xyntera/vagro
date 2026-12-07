@@ -915,6 +915,7 @@ export function buildWorld(scene) {
       z = Math.max(WORLD.north + 3, Math.min(WORLD.south - 3, z));
       return [x, z];
     },
+    inWater, // #76: lakes and rivers for the dust check. Movement and clamps are unchanged.
   };
 }
 

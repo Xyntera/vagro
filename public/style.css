@@ -1287,3 +1287,6 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 
 /* #58 follow-up: on phones the landmark chip stops short of the emoji rail (long names wrap, the Copy button stays visible) */
 @media (max-width: 640px) { .lk-landmark { max-width: calc(100vw - 84px); } #landmark-hint-text { min-width: 0; flex: 1 1 auto; } }
+
+/* #76 running dust puffs are pooled world sprites, so this feature adds no control. The bottom-left stick stays clear. */
+@media (prefers-reduced-motion: reduce) { #joy, #joy-knob { animation: none; transition: none; } }
