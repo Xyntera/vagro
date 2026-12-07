@@ -1196,3 +1196,16 @@ body[data-lefty="1"] .lk-ride{align-items:flex-start}
 
 #st-chip{position:fixed;top:calc(env(safe-area-inset-top,0px) + 222px);left:12px;max-width:calc(100vw - 24px);z-index:30;display:flex;gap:10px;align-items:center;padding:6px 8px 6px 14px;border-radius:999px;background:rgba(20,17,14,.88);color:#fff;font-size:14px;border:1px solid rgba(255,138,42,.5)}
 #st-chip button{min-height:32px;padding:0 14px;border-radius:999px;border:0;background:#ff8a2a;color:#14110e;font-weight:700}
+
+/* #10 accessibility pass for the chips and the voice-test button (390x844 and 360x640) */
+#spec-chip, #ride-chip { max-width: calc(100vw - 24px); box-sizing: border-box; }
+#st-chip { box-sizing: border-box; } /* max-width caps the content box only; without this the padding pushed the chip to the viewport edge at 360px */
+#spec-chip span, #ride-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#ride-chip { top: calc(env(safe-area-inset-top, 0px) + 238px); } /* was 178px: same slot as #spec-chip, the two overlapped exactly when both showed; 178 + 59 chip height + 1px clear */
+#st-chip { top: calc(env(safe-area-inset-top, 0px) + 298px); } /* was 222px: stays clear of the taller 44px chips above (238 + 59 + 1px clear) */
+#st-chip span { min-width: 0; overflow-wrap: anywhere; }
+#spec-chip, #ride-chip, #st-chip { background: rgba(14,12,10,.93); } /* opaque enough that white text keeps contrast over a bright scene */
+#spec-chip button, #ride-chip button, #st-chip button { min-height: 44px; min-width: 44px; padding: 0 16px; } /* was 32px: 44px tap target */
+#spec-chip button:focus-visible, #ride-chip button:focus-visible, #st-chip button:focus-visible { outline: 3px solid #ffe8ad; outline-offset: 2px; }
+#voice-test { min-height: 44px; } /* moved here from an inline style in index.html */
+#voice-test:focus-visible { outline: 3px solid #ffe8ad !important; outline-offset: 2px; }
