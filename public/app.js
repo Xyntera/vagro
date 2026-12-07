@@ -760,8 +760,26 @@ function resetDustPuffs() {
 }
 /* #101 goal celebration: fixed pool of 16 small sprites, 1.5 s, no RNG (fixed spread table), nothing stored or sent; off for reduced motion, Low data and saver */
 const GB_N = 16, GB_LIFE = 1.5; let gbPool = null;
+/* #121 net ripple: the goal net nearest the goal burst sways back and forth for 0.6 s then settles to its exact rest pose. Visual only: moves the existing net lines, no new assets, nothing stored. Skipped with the burst (reduced motion, Low data, saver). */
+const NR_LIFE = .6; let nrNet = null, nrAge = NR_LIFE, nrBase = null, nrAxis = 'z';
+function netRipple(x, z) {
+  let best = null, bd = 1e9;
+  scene.traverse(o => { if (o.name !== 'goal-net' || !o.geometry) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2, d = Math.hypot(cx - x, cz - z); if (d < bd) { bd = d; best = o; } });
+  if (!best || bd > 6) return;
+  if (nrNet && nrNet !== best && nrBase) nrNet.position.copy(nrBase);
+  nrNet = best; nrBase = best.position.clone(); nrAge = 0;
+  const bb = best.geometry.boundingBox; nrAxis = (bb.max.x - bb.min.x) > (bb.max.z - bb.min.z) ? 'z' : 'x'; // sway runs away from the goal mouth
+}
+function updateNetRipple(dt) {
+  if (!nrNet || nrAge >= NR_LIFE) return;
+  nrAge += dt;
+  if (nrAge >= NR_LIFE || dustSuppressed()) { nrAge = NR_LIFE; nrNet.position.copy(nrBase); return; }
+  const k = nrAge / NR_LIFE, a = Math.sin(k * Math.PI * 4) * (1 - k) * .3;
+  nrNet.position.copy(nrBase); nrNet.position[nrAxis] += a;
+}
 function goalBurst(x, z) {
   if (dustSuppressed()) return;
+  netRipple(x, z);
   if (!gbPool) {
     const geo = new THREE.PlaneGeometry(.35, .35), cols = ['#ffa65c', '#ff7a1f', '#fff1d6', '#ffd27a'];
     gbPool = [];
@@ -818,7 +836,7 @@ function updateFireflies(dt) {
   }
 }
 function updateDustPuffs(dt) {
-  updateGoalBurst(dt);
+  updateGoalBurst(dt); updateNetRipple(dt);
   updateFireflies(dt);
   if (dustSuppressed()) {
     if (dustPool) { for (let i = 0; i < DUST_N; i++) { const p = dustPool[i]; p.m.visible = false; p.age = DUST_LIFE; } }
