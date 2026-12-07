@@ -1,4 +1,4 @@
-time: Mon Dec  7 04:51:00 IST 2026
-current item: #73 shipped
-next step: #65, #23
-last main commit: 61efad5 #73 group photo spot: glowing pad and camera arch near each city landmark, first clear site, visual only (35 of 37 cities)
+time: Mon Dec  7 05:20:24 IST 2026
+current item: #65 shipped
+next step: #23, #70, #72, #76, #80, #84, #94
+last main commit: 46adbc1 #65 seven extra monuments (obelisk over a glowing basin) in Lima, Nairobi, Jakarta, Lagos, Madrid, Auckland, Lisbon, visual only

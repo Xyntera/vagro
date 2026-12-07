@@ -21,6 +21,7 @@ const Ludo = require('./ludo');
 const Echo = require('./echo');
 const Freeze = require('./freeze');
 const Events = require('./events');
+const Safety = require('./safety');
 
 const SOCIAL = process.env.SOCIAL === '1';
 const PAIR_VOICE = SOCIAL && process.env.SOCIAL_PAIR_VOICE === '1'; // 1:1 voice rooms are a separate switch: text DMs/blocks/reports (SOCIAL=1) never open them // blocks/reports/DMs: default OFF, endpoints 404 and no DDL when off
@@ -958,6 +959,7 @@ async function handleApi(req, res, url, parts) {
     const name = String(body.name || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 24);
     const district = body.district === 'none' ? 'none' : districtKey(String(body.district || ''));
     if (!name) return send(res, 400, { error: 'name is required' });
+    if (Safety.badWords(name) || Safety.contactInfo(name)) return send(res, 400, { error: 'please pick a friendly name without bad words, links or contact details' });
     if (!district) return send(res, 400, { error: 'unknown district' });
     if (body.adult !== true) return send(res, 400, { error: 'adult confirmation required' });
     const rawToken = crypto.randomBytes(24).toString('hex');
@@ -1125,6 +1127,7 @@ async function handleApi(req, res, url, parts) {
         if (!CHAT_ROOM_RE.test(room)) return send(res, 400, { error: 'unknown chat room' });
         const text = String(body.body || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, CHAT_MAX_LEN);
         if (!text) return send(res, 400, { error: 'message is empty' });
+        if (Safety.badWords(text) || Safety.contactInfo(text)) return send(res, 422, { error: 'keep it friendly: no bad words, links or phone numbers' });
         const m = { id: ++chatSeq, at: new Date(now).toISOString(), sender: player.id, name: player.name, body: text };
         const r = chatRoom(room); r.msgs.push(m); if (r.msgs.length > CHAT_KEEP) r.msgs.splice(0, r.msgs.length - CHAT_KEEP);
         return send(res, 201, { message: m });
