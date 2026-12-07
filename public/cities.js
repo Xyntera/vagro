@@ -4,6 +4,7 @@ import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard } from '/world.
 import { buildClothingVenue } from '/clothingvenue.js';
 import { mergeStatic } from '/merge.js';
 import { riverReaches, bandOutline } from '/riverband.js';
+import { buildSideStreets } from '/side-streets.js';
 import { buildAirport, buildFerry, AIRPORT_HALF, AIRPORT_COLLIDERS } from '/transport.js';
 
 export const CITY_SIZE = 110; // half-width of the playable square
@@ -2787,8 +2788,10 @@ const PLAZA_NOTCH = {
   }
   /* list item 4 (Dec 5): aircraft treat a collider with no recorded height as a 26 m roof. A measured pass (unmerged meshes inside each footprint, all 37 cities, 1871 unlabeled colliders) found exactly five that stand taller than that, so planes could fly through them. Their measured tops (+1 m margin) are pinned here. Post-pass: no RNG, no placement or footprint change, only the blocking top of these five. The other ~1860 stay at the legacy 26 m line (1301 of them are really under 8 m: planes are kept higher than strictly needed, the safe direction). */
   for (const [fx, fz, fh] of (TALL_COLLIDER_TOPS[id] || [])) for (const c of colliders) if (c.h == null && Math.abs(c.x - fx) < .15 && Math.abs(c.z - fz) < .15) c.h = fh;
+  /* issue #2 (option b): scenery-only side streets, post-pass, no RNG, no colliders; only in the cities with free ground */
+  const sideStreets = buildSideStreets(world, id, { ground: (x, z) => inLand(x, z) && !inRiver(x, z, 3) && z < shoreAt(x) - 3 && !(ESH && x > shoreX(z) - 3), roadAsphalt, colliders, places, itemSpots });
   return {
-    clothingVenue, roadGate,
+    sideStreets, clothingVenue, roadGate,
     parkRectGuard: RCUTS.length > 0, noPark: CIRC ? ((x, z) => circD(x, z) < CIRC.r1 + 2) : null, /* the roundabout island is ground, not road: keep generated parked vehicles off it */ group: world, places, colliders, itemSpots, clouds, butterflies, sky: def.sky, fog: def.fog, sun: def.sun, stage, onRoad, roadAsphalt, plaza: { x: 0, z: -26, r: 20 },
     roads: [{ ax: 'z', c: 0, from: -S, to: S }, { ax: 'x', c: 0, from: -S, to: S }, { ax: 'z', c: 40, from: -S, to: S }, { ax: 'x', c: -40, from: -S, to: S },
       { ax: 'z', c: RING, from: -RING, to: RING }, { ax: 'z', c: -RING, from: -RING, to: RING }, { ax: 'x', c: RING, from: -RING, to: RING }, { ax: 'x', c: -RING, from: -RING, to: RING }].filter(r => !(r.ax === 'z' && r.c > shoreMax)),
