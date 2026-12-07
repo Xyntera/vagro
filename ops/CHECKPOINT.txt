@@ -1,4 +1,4 @@
-time: Mon Dec  7 13:22:48 IST 2026
-current item: weekly tab relabel
+time: Mon Dec  7 13:56:19 IST 2026
+current item: #10 chips merged
 next step: next
-last main commit: e1ad6d4 Leaderboard: rename This week to Cities this week, explain the tab, rank line
+last main commit: c132493 Merge PR #27: chip tap targets

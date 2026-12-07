@@ -1209,3 +1209,6 @@ body[data-lefty="1"] .lk-ride{align-items:flex-start}
 #spec-chip button:focus-visible, #ride-chip button:focus-visible, #st-chip button:focus-visible { outline: 3px solid #ffe8ad; outline-offset: 2px; }
 #voice-test { min-height: 44px; } /* moved here from an inline style in index.html */
 #voice-test:focus-visible { outline: 3px solid #ffe8ad !important; outline-offset: 2px; }
+
+/* chips hide behind any open panel, menu or gate (same rule as #taxi-status) */
+body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#st-chip){visibility:hidden;pointer-events:none}
