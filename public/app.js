@@ -4210,6 +4210,11 @@ function voiceRender() {
   else if (!linked.length) msg = 'No voice connections yet. ' + others.length + (others.length === 1 ? ' person is' : ' people are') + ' in the world voice room.';
   else if (!conn.length) msg = 'Connecting to ' + linked.length + (linked.length === 1 ? ' voice' : ' voices') + '. Nobody can hear anyone yet.';
   else msg = 'Connected to ' + conn.length + ' of ' + linked.length + '. Audio arriving from ' + flow.length + '.' + (others.length > linked.length ? ' ' + others.length + ' total in the room - you hear up to ' + V.hearMax + '.' : '') + (V.listenOnly ? '' : (V.muted ? ' Your mic is muted.' : ' Your mic is sent to connected people.'));
+  if (V.lk) { /* LiveKit transport: there are no direct peers, so describe what the room is actually delivering */
+    const n = V.lkAudio.size;
+    msg = !others.length ? 'You are in the room. Waiting for someone else to join.' : (n ? 'Hearing ' + n + (n === 1 ? ' person' : ' people') + ' (' + others.length + ' in the room).' : 'Connected. Waiting for audio from ' + others.length + (others.length === 1 ? ' person.' : ' people.')) + (V.listenOnly ? '' : (V.muted ? ' Your mic is muted.' : ' Your mic is on.'));
+    if (V.lk.canPlaybackAudio === false) msg += ' Sound is blocked by this browser. Tap anywhere to turn it on.';
+  }
   if(V.pollStale)msg='Voice room updates are delayed. Nearby people and connections may be out of date. Existing audio may continue. Retrying...';
   if (voiceSoundNeedsTap()) msg += ' Sound playback is paused in this browser. Tap "Turn on sound".';
   $('voice-status').textContent = voiceScopeLabel() + ' room. ' + msg;
