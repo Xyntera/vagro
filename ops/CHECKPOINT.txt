@@ -1,4 +1,4 @@
-time: Mon Dec  7 08:50:16 IST 2026
-current item: #72 shipped
-next step: #23
-last main commit: 3f04b2c #72 ride along: Ride button on an in-car friend within 14 m, your avatar follows their car until Get out
+time: Mon Dec  7 10:22:01 IST 2026
+current item: voice fix
+next step: startAudio unlock + watchdog de5548c
+last main commit: de5548c Voice receive: startAudio unlock on tap, playback watchdog

@@ -2607,7 +2607,8 @@ async function renderBoard() {
         boundedRead('/season'),
         account?.token ? boundedRead('/season/me?id=' + encodeURIComponent(account.playerId)).catch(() => null) : null
       ]);
-    } else data = await boundedRead('/leaderboards');
+    } else if (tab === 'weekly') data = await boundedRead('/cities/weekly');
+    else data = await boundedRead('/leaderboards');
   } catch { data = null; }
   if(seq!==boardSeq||tab!==boardTab||state.panel!=='board'||account!==state.account)return;
   if(!data){$('board-list').innerHTML='<li class="lk-sub">Scores are unavailable right now. This does not reset your points.</li>';const retry=document.createElement('button');retry.id='board-retry';retry.type='button';retry.className='lk-btn';retry.textContent='Retry scores';retry.onclick=renderBoard;const li=document.createElement('li');li.append(retry);$('board-list').append(li);return;}
@@ -2621,6 +2622,10 @@ async function renderBoard() {
       : personal?.joinedAfterSeason ? 'You joined after Season 1.' : account?.token ? 'Your rank is unavailable.' : '';
     rows = data.top.map(p => ({ name: p.name, sub: p.founder ? 'Founder #' + p.founder : 'Explorer',
       points: p.points, you: p.rank === standing?.rank }));
+  } else if (boardTab === 'weekly') { /* #3 weekly city board */
+    $('board-season').hidden = false; $('board-rank').textContent = '';
+    $('board-clock').textContent = data.resetsAt ? 'Resets ' + new Date(data.resetsAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+    rows = (data.rows || []).map(r => ({ name: (CITY_DEFS[r.id] && CITY_DEFS[r.id].name) || r.id, sub: (CITY_DEFS[r.id] && CITY_DEFS[r.id].country) || '', points: r.points, you: r.id === state.city }));
   } else if (boardTab === 'districts') {
     const ds = data.districts;
     const myId = state.account ? state.account.district : null; // Dec 1: country id directly
@@ -3267,6 +3272,24 @@ async function eventAction(path,body,message,city,gen,me){
 
 let evPoll = 0, evKind = 'open-stage', evStart = 0;
 const EV_STARTS = [['Now', 0], ['In 15 min', 15], ['In 1 hour', 60]];
+/* #4 all-cities events board: live and upcoming shows everywhere, below the local list */
+async function evAllRender(current) {
+  let box = $('events-all'); if (!box) { box = document.createElement('div'); box.id = 'events-all'; $('events-list').after(box); }
+  let d; try { d = await boundedRead('/events/board'); } catch { return; }
+  if (current && !current()) return;
+  const fmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  box.replaceChildren();
+  const h2 = document.createElement('h2'); h2.className = 'lk-h2'; h2.textContent = 'ALL CITIES'; box.appendChild(h2);
+  const ul = document.createElement('ul'); ul.className = 'lk-list'; box.appendChild(ul);
+  const evs = (d && d.events) || [];
+  if (!evs.length) { const li = document.createElement('li'); li.className = 'lk-sub'; li.textContent = 'No shows live or coming up.'; ul.appendChild(li); return; }
+  for (const e of evs) {
+    const li = document.createElement('li'); const nm = (CITY_DEFS[e.city] && CITY_DEFS[e.city].name) || e.city;
+    const when = e.status === 'live' ? 'LIVE now' : fmt.format(new Date(e.startsAt || e.starts_at));
+    li.textContent = nm + ' · ' + (e.title || e.kind || 'Show') + ' · ' + when + (e.host && e.host.name ? ' · ' + e.host.name : '');
+    ul.appendChild(li);
+  }
+}
 async function renderEvents() {
   clearTimeout(evPoll);
   if (state.panel !== 'events') return;
@@ -3283,7 +3306,8 @@ async function renderEvents() {
   if($('events-feedback')?.dataset.city!==state.city)eventFeedback('');
   const fmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   list.innerHTML = '';
-  if (!data.stage) { host.innerHTML = ''; list.innerHTML = '<li class="lk-sub">No stage in this city yet.</li>'; return; }
+  if (!data.stage) { host.innerHTML = ''; list.innerHTML = '<li class="lk-sub">No stage in this city yet.</li>'; evAllRender(current); return; }
+  evAllRender(current);
   host.innerHTML = '';
   const findStage=document.createElement('button');findStage.type='button';findStage.className='lk-btn lk-btn-ghost';findStage.textContent='Find stage · direct bearing';findStage.style.minHeight='44px';findStage.onclick=()=>{if(!current())return;localMap.chooseStage(state.city);};host.append(findStage);
   const kinds = Object.entries(data.kinds);
