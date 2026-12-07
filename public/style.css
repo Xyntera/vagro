@@ -1260,3 +1260,7 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 #meet-link-btn { flex: none; min-height: 28px; padding: 3px 10px; border-radius: 999px; border: 1px solid #ff8a2a; background: rgba(13,11,10,.78); color: #ff8a2a; font: 600 11px system-ui, sans-serif; cursor: pointer; pointer-events: auto; white-space: nowrap; }
 #meet-link-btn:focus-visible { outline: 2px solid #ffa65c; outline-offset: 2px; }
 @media (max-width: 640px) { #meet-link-btn { min-height: 28px; font-size: 10px; padding: 3px 8px; } }
+
+/* #49 follow-up: the meet-link button keeps its small look but gets a 44px hit area */
+#meet-link-btn { position: relative; }
+#meet-link-btn::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); }
