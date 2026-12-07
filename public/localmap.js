@@ -17,23 +17,34 @@ export function mapCoast(w) {
   const outer=sign>0?Math.max(...edge.map(p=>p[eastWest?0:1]))+18:Math.min(...edge.map(p=>p[eastWest?0:1]))-18;
   const ring=[...edge,eastWest?[outer,sf.lim]:[sf.lim,outer],eastWest?[outer,-sf.lim]:[-sf.lim,outer]];coastCache.set(w,ring);return ring;
 }
-export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkName, getDiscovery, getVehicles, getVehiclesPaused, getTaxiPickup, getTaxiCab, getTaxiRoute, getTaxiDestination, getPractice, onChoose, onTaxi }) {
+/* #60 one zoom number for this device. The + / - buttons use 1 through 8. */
+export const MAP_ZOOM_MIN = 1, MAP_ZOOM_MAX = 8, MAP_ZOOM_DEFAULT = 1;
+export function mapZoomFromStored(raw) {
+  const text = raw == null ? '' : String(raw).trim();
+  if (!text) return MAP_ZOOM_DEFAULT;
+  const n = Number(text);
+  if (!Number.isFinite(n) || n < MAP_ZOOM_MIN || n > MAP_ZOOM_MAX) return MAP_ZOOM_DEFAULT;
+  return n;
+}
+export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkName, getDiscovery, getVehicles, getVehiclesPaused, getTaxiPickup, getTaxiCab, getTaxiRoute, getTaxiDestination, getPractice, onChoose, onTaxi, readMapZoom, writeMapZoom }) {
   const canvas = document.getElementById('local-map'), ctx = canvas.getContext('2d');
   const taxiButton=document.createElement('button');taxiButton.type='button';taxiButton.className='lk-btn';taxiButton.textContent='Free game taxi to this stop';taxiButton.hidden=true;document.getElementById('localmap-clear').after(taxiButton);
   taxiButton.onclick=()=>{if(selected&&mapWorld===getWorld())onTaxi?.(selected);};
   let selected = null, cityKey = null, bounds = null, mapWorld=null;
-  let zoom = 1, center = null, drag = null, showGuide=false, vehicleKey='';
+  const readZoom = () => mapZoomFromStored(typeof readMapZoom === 'function' ? readMapZoom() : '');
+  const writeZoom = n => { if (typeof writeMapZoom === 'function') writeMapZoom(String(n)); };
+  let zoom = readZoom(), center = null, drag = null, showGuide=false, vehicleKey='';
   const controls = document.createElement('div'); controls.className = 'map-view-controls';
   controls.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0';
   const button = (text, label, action) => { const b=document.createElement('button');b.type='button';b.textContent=text;b.setAttribute('aria-label',label);b.onclick=action;controls.append(b);return b; };
-  const setZoom = n => { zoom=Math.max(1,Math.min(8,n));if(!center){const p=getPlayer();center=p?{x:p.x,z:p.z}:null;}boundCenter();draw(); };
+  const setZoom = n => { const next=Math.max(MAP_ZOOM_MIN,Math.min(MAP_ZOOM_MAX,Number(n))); if(!Number.isFinite(next))return; zoom=next; writeZoom(zoom); if(!center){const p=getPlayer();center=p?{x:p.x,z:p.z}:null;} boundCenter(); draw(); };
   const minus=button('-', 'Zoom map out',()=>setZoom(zoom/2));
   const plus=button('+', 'Zoom map in',()=>setZoom(zoom*2));
   button('Find me','Center map on your position',()=>{const p=getPlayer();if(p)center={x:p.x,z:p.z};boundCenter();draw();});
-  button('Whole map','Reset to whole map',()=>{zoom=1;center=null;showGuide=false;draw();});
+  button('Whole map','Reset to whole map',()=>{zoom=MAP_ZOOM_DEFAULT;writeZoom(zoom);center=null;showGuide=false;draw();});
   const guideButton=button('Game walk','Show local game walking guide',()=>{showGuide=!showGuide;draw();});
   const guideNote=document.createElement('p');guideNote.className='lk-sub';guideNote.hidden=true;canvas.after(guideNote);
-  const zoomLabel=document.createElement('span');zoomLabel.setAttribute('aria-live','polite');controls.append(zoomLabel);canvas.before(controls);
+  const zoomLabel=document.createElement('span');zoomLabel.dataset.mapZoom='';zoomLabel.setAttribute('aria-live','polite');controls.append(zoomLabel);canvas.before(controls);
   const trailNote=document.createElement('p');trailNote.className='lk-sub';trailNote.id='map-discovery-note';trailNote.hidden=true;canvas.after(trailNote);
   const routeNote=document.createElement('p');routeNote.className='lk-sub';routeNote.hidden=true;routeNote.textContent='Orange dashed: taxi plan, may change or stop early. Final walk not routed.';canvas.after(routeNote);
   const practiceNote=document.createElement('p');practiceNote.className='lk-sub';practiceNote.hidden=true;canvas.after(practiceNote);
@@ -68,7 +79,8 @@ export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkNa
   const clear = () => { selected = null;taxiButton.hidden=true; document.getElementById('map-marker').hidden = true; };
   function refresh(key) {
     const w = getWorld(); if (!w) return;
-    if(cityKey!==key||mapWorld!==w){clear();cityKey=key;mapWorld=w;zoom=1;center=null;showGuide=false;drag=null;}
+    if(cityKey!==key||mapWorld!==w){clear();cityKey=key;mapWorld=w;center=null;showGuide=false;drag=null;}
+    zoom=readZoom();if(zoom>1&&!center){const p=getPlayer();if(p)center={x:p.x,z:p.z};}
     document.getElementById('localmap-title').textContent = getCityName() + ' map';
     canvas.setAttribute('aria-label',w.mapPlaces?'Partial mapped geography with water, landmarks and your position':'Generated city layout with your position and named stops. Tap a named stop pin for a bearing; use the destination list for overlapping pins.');
     const desc=document.querySelector('#panel-localmap .lk-sub');if(desc){if(!desc.dataset.original)desc.dataset.original=desc.textContent;desc.textContent=w.mapPlaces?'White: you. Cream: mapped ways and landmarks. Blue: water. Choose a landmark for a bearing, not a routed path. Gray: game buildings. Dashed pink: original outlines where widened. Drag to look around. Partial local preview; no access guarantee.':desc.dataset.original+' Tap a stop pin, or use the list for overlapping pins. Purple square: stage. Light-blue rectangles: available free vehicle bays.'+(mapCoast(w)?' Blue: schematic water edge, not swimming depth.':'')+(w.mapRivers?.length?' Blue bands: game rivers. Road overlaps are schematic, not checked crossings.':'');}
@@ -91,7 +103,7 @@ export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkNa
     const cx=center?center.x:(x0+x1)/2,cz=center?center.z:(z0+z1)/2;
     const X = x => 200+(x-cx)*scale, Z = z => 200+(z-cz)*scale;
     guideButton.hidden=!w.mapGuide;guideButton.setAttribute('aria-pressed',String(showGuide));guideButton.textContent=showGuide?'Hide game walk':'Game walk';guideNote.hidden=!(showGuide&&w.mapGuide);guideNote.textContent='Gold: checked local game walk, not public directions. Dashed start: short unmapped connector. No auto-travel.';
-    zoomLabel.textContent=zoom+'x';minus.disabled=zoom===1;plus.disabled=zoom===8;
+    zoomLabel.textContent=zoom+'x';zoomLabel.dataset.mapZoom=String(zoom);minus.disabled=zoom===1;plus.disabled=zoom===8;
     ctx.fillStyle='#12394a';ctx.fillRect(0,0,400,400);
     ctx.fillStyle='#53745a';ctx.fillRect(X(x0),Z(z0),(x1-x0)*scale,(z1-z0)*scale);
     ctx.save();ctx.beginPath();ctx.rect(24,24,352,328);ctx.clip();ctx.beginPath();ctx.rect(X(x0),Z(z0),(x1-x0)*scale,(z1-z0)*scale);ctx.clip();
@@ -147,7 +159,7 @@ export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkNa
     if(selected){ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.fillText(selected.name,14,369);}
   }
   function tick(key, yaw) {
-    if(cityKey!==key||mapWorld!==getWorld()){clear();cityKey=key;mapWorld=getWorld();bounds=null;zoom=1;center=null;showGuide=false;drag=null;if(!document.getElementById('panel-localmap').hidden)refresh(key);}
+    if(cityKey!==key||mapWorld!==getWorld()){clear();cityKey=key;mapWorld=getWorld();bounds=null;zoom=readZoom();center=null;showGuide=false;drag=null;if(!document.getElementById('panel-localmap').hidden)refresh(key);}
     if(!document.getElementById('panel-localmap').hidden&&vehicleKey!==JSON.stringify(vehicles()))refresh(key);
     if(selected?.vehicle&&!vehicles().some(q=>q.vehicleId===selected.vehicleId&&q.x===selected.x&&q.z===selected.z))clear();
     if(selected?.discovery&&!(getDiscovery?getDiscovery():[]).some(q=>q.number===selected.number&&q.x===selected.x&&q.z===selected.z))clear();
