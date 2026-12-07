@@ -1,4 +1,4 @@
-time: Mon Dec  7 06:22:15 IST 2026
-current item: #80 shipped
-next step: #23, #70, #72, #76, #84
-last main commit: c1be85c #80 safety: spaced-out letters (f u c k) are caught too
+time: Mon Dec  7 06:50:38 IST 2026
+current item: #76 shipped
+next step: #23, #70, #72, #84
+last main commit: f1e06fd #76 invite link: ?join=<id> lands a new player next to the inviter (city and spot, if seen in last 5 min)

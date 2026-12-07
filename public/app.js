@@ -670,6 +670,29 @@ function respawnPickup(p) {
 }
 
 /* ---------- player ---------- */
+/* #70 friends: a list kept on this device (id -> name). Online dot and city come from /api/near (seen in the last 5 minutes). No server storage. */
+function friendsGet() { try { return JSON.parse(localStorage.getItem('lk.friends') || '{}') || {}; } catch { return {}; } }
+function friendsSet(o) { try { localStorage.setItem('lk.friends', JSON.stringify(o)); } catch {} }
+let _friendsT = 0;
+async function friendsRender(force) {
+  const box = $('friends-box'); if (!box) return;
+  const f = friendsGet(), ids = Object.keys(f);
+  box.hidden = !ids.length; if (!ids.length) { box.replaceChildren(); return; }
+  if (!force && Date.now() - _friendsT < 15000 && box.childElementCount) return; _friendsT = Date.now();
+  const head = document.createElement('p'); head.className = 'lk-sub'; head.textContent = 'Friends';
+  const ul = document.createElement('ul'); ul.className = 'lk-voice-list';
+  const rows = await Promise.all(ids.slice(0, 30).map(async id => { let r = null; try { r = await boundedRead('/near?id=' + encodeURIComponent(id)); } catch {} return [id, r && r.city ? r : null]; }));
+  rows.sort((x, y) => (y[1] ? 1 : 0) - (x[1] ? 1 : 0));
+  for (const [id, r] of rows) {
+    const li = document.createElement('li'); li.className = 'lk-vm';
+    const dot = document.createElement('i'); dot.className = 'lk-av'; dot.textContent = '\u25CF'; dot.style.color = r ? '#3ddc84' : '#6b7077'; dot.setAttribute('aria-label', r ? 'online' : 'offline');
+    const nm = document.createElement('span'); nm.textContent = f[id] + (r ? ' \u00B7 ' + (CITY_DEFS[r.city]?.name || r.city) : ' \u00B7 offline');
+    const rm = document.createElement('button'); rm.className = 'lk-mini'; rm.textContent = 'Remove'; rm.setAttribute('aria-label', 'Remove ' + f[id]);
+    rm.onclick = () => { const o = friendsGet(); delete o[id]; friendsSet(o); friendsRender(true); };
+    li.append(dot, nm, rm); ul.appendChild(li);
+  }
+  box.replaceChildren(head, ul);
+}
 /* #76 invite link: vagro.xyz/?join=<inviter id> puts you next to the inviter if they were seen in the last 5 minutes. Runs once per page load; any failure leaves the normal spawn. */
 let _inviteDone = false;
 async function inviteJoin() {
@@ -3595,7 +3618,7 @@ function boot() {
   $('btn-gate').onclick = () => { if (state.transit) { abortTransit(); return; } const k = nearGate(); if (k) openGate(k); }; // 150: during a crossing the button turns the player back
   $('gate-close').onclick = closeGate;
   $('btn-games').onclick = () => setPanel('games');
-  $('btn-voice').onclick = () => setPanel('voice');
+  $('btn-voice').onclick = () => { setPanel('voice'); friendsRender(true); };
   $('btn-chat').onclick = () => setPanel('chat');
   $('btn-account').onclick = () => setPanel('account');
   $('btn-account').hidden = true; fetch('/api/privy/status').then(r => r.ok ? r.json() : null).then(j => { if (j && j.enabled) $('btn-account').hidden = false; }).catch(() => {});
@@ -4102,7 +4125,9 @@ function voiceRender() {
       vb.onclick = () => { const cur = voiceVol(m.id), nx = cur === 1 ? .65 : cur === .65 ? .35 : 1; if (nx === 1) V.vol.delete(String(m.id)); else V.vol.set(String(m.id), nx); try { localStorage.setItem('lk.voice.vol', JSON.stringify(Object.fromEntries(V.vol))); } catch {} if (p && p.audio) p.audio.volume = nx; const la = V.lkAudio.get(m.id); if (la) la.el.volume = nx; voiceRender(); };
       const rb = document.createElement('button'); rb.className = 'lk-mini'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report ' + m.name);
       rb.onclick = async () => { const why = prompt('What happened? (short note, saved for the site owner)'); if (why === null) return; try { await vApi('/report', { target: m.id, reason: why }); V.blocked.add(m.id); if (p && p.audio) p.audio.muted = true; const lar = V.lkAudio.get(m.id); if (lar) lar.el.muted = true; const n = V.pan.get(m.id); if (n) n.g.gain.value = 0; pushToast('Reported and muted ' + m.name); voiceRender(); } catch { pushToast('Could not send report'); } };
-      li.appendChild(mb); li.appendChild(vb); li.appendChild(rb);
+      const fb = document.createElement('button'); fb.className = 'lk-mini'; const isF = !!friendsGet()[m.id]; fb.textContent = isF ? '\u2605 Friend' : '\u2606 Friend'; fb.setAttribute('aria-label', (isF ? 'Remove friend ' : 'Add friend ') + m.name);
+      fb.onclick = () => { const o = friendsGet(); if (o[m.id]) delete o[m.id]; else o[m.id] = String(m.name || 'Player').slice(0, 24); friendsSet(o); fb.textContent = o[m.id] ? '\u2605 Friend' : '\u2606 Friend'; friendsRender(true); };
+      li.appendChild(mb); li.appendChild(vb); li.appendChild(fb); li.appendChild(rb);
       if (SOCIAL_ON) { const dmb = document.createElement('button'); dmb.className = 'lk-mini'; dmb.textContent = 'Message'; dmb.setAttribute('aria-label', 'Message ' + m.name); dmb.onclick = () => { DM.mode='thread';DM.peer = { id: m.id, name: m.name }; if (state.panel === 'dm') state.panel = 'none'; setPanel('dm'); }; li.appendChild(dmb); }
     }
     ul.appendChild(li);
