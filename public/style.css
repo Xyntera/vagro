@@ -1352,3 +1352,8 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 
 /* #76 running dust puffs are pooled world sprites, so this feature adds no control. The bottom-left stick stays clear. */
 @media (prefers-reduced-motion: reduce) { #joy, #joy-knob { animation: none; transition: none; } }
+/* #86 photo tap: Saving... is drawn on the tapped button. The shutter stays a 68px circle in the centred bar, clear of the bottom-left stick zone. */
+#btn-shutter { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0 6px; color: #1a1008; font: 700 11px/1.1 system-ui, sans-serif; text-align: center; }
+#btn-shutter.is-saving { min-width: 68px; min-height: 68px; }
+#btn-postcard.is-saving { color: #ff8a2a; }
+#photo-bar button:disabled { opacity: .85; }
