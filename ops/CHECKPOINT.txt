@@ -1,4 +1,4 @@
-time: Mon Dec  7 15:30:12 IST 2026
-current item: QA40 batch1
-next step: next
-last main commit: 6f0d04f QA #40: vehicle list 44px rows + close, settings fit 360px, points pill label
+time: Mon Dec  7 20:43:00 IST 2026
+current item: Football step 3 tuned, #100/#101/#111/#112 merged, #103/#107 shipped
+next step: Celebration in all football modes (onCelebrate), boarding Dubai/NY/Sydney needs Vesper coords, check PRs #92 Jason, #108/#109 Helixer
+last main commit: d2db04c Football bot tuning: slower bot, 2s kick cooldown, fair kickoffs
