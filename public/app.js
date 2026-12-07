@@ -255,6 +255,7 @@ function setStage(s) {
   $('play').hidden = s === 'intro';
   $('onboard').hidden = s !== 'onboard';
   $('district-tag').hidden = !(s === 'play');
+  try { if (s === 'play' && sessionStorage.getItem('vagro.resetdone') === '1') { sessionStorage.removeItem('vagro.resetdone'); pushToast('Settings reset', 'reset'); } } catch { /* storage blocked: skip the toast */ } /* #61 follow-up: one short confirmation after the reload that Reset local settings triggers */
 }
 let panelOpener = null;
 function isShown(el) {
@@ -3900,7 +3901,7 @@ function boot() {
   { /* #61 reset local settings: inline confirm, then clear only the UI preference keys and reload */
     const ask = on => { $('st-reset').hidden = on; $('st-reset-yes').hidden = !on; $('st-reset-no').hidden = !on; $('st-reset-note').textContent = on ? 'Reset this device\'s settings? Your account and points stay.' : 'Back to defaults on this device. Your account and points stay.'; (on ? $('st-reset-no') : $('st-reset')).focus(); };
     $('st-reset').onclick = () => ask(true); $('st-reset-no').onclick = () => ask(false);
-    $('st-reset-yes').onclick = () => { try { resetLocalSettings(localStorage); } catch { /* storage blocked */ } location.reload(); };
+    $('st-reset-yes').onclick = () => { try { resetLocalSettings(localStorage); try { sessionStorage.setItem('vagro.resetdone', '1'); } catch { /* no toast if storage is blocked */ } } catch { /* storage blocked */ } location.reload(); };
   }
   $('st-sound').onclick = () => { $('btn-mute').onclick(); prefSet('muted', state.muted ? '1' : '0'); renderSettings(); };
   $('st-lowdata').onclick = () => { prefSet('lowdata', lowData() ? '0' : '1'); sizeRenderer(); renderSettings(); };
