@@ -1284,3 +1284,7 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 
 /* #63 follow-up: emote buttons keep a 44px tap size on short phones (column still ends well above Run and Jump) */
 @media (max-width: 640px) and (max-height: 700px) { .lk-emotes { gap: 4px; } .lk-emotes button { width: 44px; min-width: 44px; height: 44px; } }
+
+/* #65 local time on city cards: plain text beside the name, inside the card. No pop-up, and nothing added to the bottom-left stick zone. */
+.lk-city .lk-city-time { margin-left: 6px; color: #ffb35c; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0; opacity: 1; text-align: left; white-space: nowrap; }
+#panel-travel .lk-city, #panel-gate .lk-city { min-height: 44px; box-sizing: border-box; }
