@@ -1891,7 +1891,7 @@ function bindInput() {
       }
     }
     if(worldInputOwned())return;
-    if (e.target && e.target.closest && e.target.closest('input,select,textarea,button,a,[role="button"],[contenteditable]:not([contenteditable="false"])')) return; // interactive UI owns its keyboard activation, not world shortcuts
+    if (e.target && e.target.closest && e.target.closest('input,select,textarea,button,a,[role="button"],[contenteditable]:not([contenteditable="false"])')) { /* QA #20: after using a menu button, focus stays on it. Walking keys must still reach the world; Space and Enter stay with the button, and fields keep every key. */ const mv = /^(w|a|s|d|shift)$/.test(e.key.toLowerCase()) && !e.target.closest('input,select,textarea,[contenteditable]:not([contenteditable="false"])'); if (mv) keys[e.key.toLowerCase()] = true; return; } // interactive UI owns its keyboard activation, not world shortcuts
     keys[e.key.toLowerCase()] = true;
     if (!e.repeat && state.stage === 'play' && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) { if (e.key.toLowerCase() === 'e') useParkedButton(); else if (e.key.toLowerCase() === 'f') toggleFP(); else if (e.key.toLowerCase() === 'c') toggleRide('car'); else if (e.key.toLowerCase() === 'x') toggleRide('scooter'); else if (e.key.toLowerCase() === 'v') toggleRide('roadster'); else if (e.key.toLowerCase() === 'b') toggleRide('boat'); else if (e.key.toLowerCase() === 'n') toggleRide('suv'); else if (e.key.toLowerCase() === 'm') toggleRide('supercar'); }
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
