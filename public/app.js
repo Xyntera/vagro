@@ -2018,6 +2018,15 @@ function bindInput() {
 }
 
 /* ---------- movement ---------- */
+// #108: speedometer from one frame's real displacement. A parked vehicle must read 0:
+// _px only refreshed while driving, so a collision push-out while parked left a stale
+// reference and every frame divided that stale gap by one frame's dt (500+ km/h).
+// Frames with no drive input contribute no speed; a jump over 8 m is a teleport
+// (boarding a boat, travel) and holds the last speed instead of spiking.
+function speedoKmh(prevKmh, jumpD, dt, hasV) {
+  const spRaw = jumpD >= 8 ? prevKmh / 3.6 : (hasV ? jumpD / Math.max(dt, 1e-4) : 0);
+  return prevKmh + (spRaw * 3.6 - prevKmh) * Math.min(1, dt * 8);
+}
 function updatePlayer(dt) {
   if (!player || state.graphicsDown) return;
   if (state.transit) state.transit.tEl = (state.transit.tEl || 0) + dt; // 150h: crossing clock advances whether or not the vehicle is moving (landing beat must complete even at a stop)
@@ -2169,8 +2178,9 @@ function updatePlayer(dt) {
   }
   syncVehicle(player);
   if (player.headlight) player.headlight.intensity = player.veh ? 30 : 0; // lit whenever the ride is out; dusk grade is the baseline look
-  { const jumpD = player._px !== undefined ? Math.hypot(player.x - player._px, player.z - player._pz) : 0; const spRaw = player._px !== undefined && jumpD < 8 ? jumpD / Math.max(dt, 1e-4) : (player._kmh || 0) / 3.6; // u/s actually travelled; a jump over 8 m in one frame (boarding a boat, travel) is a teleport, not speed
-    player._kmh = (player._kmh || 0) + (spRaw * 3.6 - (player._kmh || 0)) * Math.min(1, dt * 8); // 1 u = 1 m: u/s * 3.6 = km/h (fictional game scale)
+  { const jumpD = player._px !== undefined ? Math.hypot(player.x - player._px, player.z - player._pz) : 0; // u/s actually travelled; a jump over 8 m in one frame (boarding a boat, travel) is a teleport, not speed
+    player._kmh = speedoKmh(player._kmh || 0, jumpD, dt, hasV); // #108: parked frames read 0, no stale-reference spike
+    player._px = player.x; player._pz = player.z; // #108: reference must track the final position every frame, or a parked push-out reads as speed
     const showSp = !!player.vkind && !FLYK.has(player.vkind) && state.stage === 'play' && !state.transit;
     if (showSp !== !!state._spOn) { state._spOn = showSp; $('speedo').style.display = showSp ? 'block' : 'none'; }
     if (showSp) { const v = Math.round(player._kmh); if (v !== state._spV) { state._spV = v; $('speedo-num').textContent = v; } } }
