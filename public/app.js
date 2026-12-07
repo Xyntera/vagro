@@ -4306,7 +4306,7 @@ function voiceWire() {
     [[523, 0], [784, .22]].forEach(([f, t]) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.0001, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(.2, ac.currentTime + t + .03); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + t + .2); o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + .22); });
     setTimeout(() => { try { ac.close(); } catch {} }, 900);
     pushToast('Did you hear two beeps? If not, turn up your phone volume and check the silent switch.', 'voice', true);
-    const tb = $('voice-test'); tb.textContent = 'Two beeps? If not, turn up volume and check the silent switch. Tap to test again.'; clearTimeout(tb._t); tb._t = setTimeout(() => { tb.textContent = 'Test my sound'; }, 8000);
+    const tb = $('voice-test'); tb.textContent = 'Two beeps? If not, turn up volume and check the silent switch.' + (state.muted ? ' Game sound is Off, but this voice test still plays.' : '') + ' Tap to test again.'; clearTimeout(tb._t); tb._t = setTimeout(() => { tb.textContent = 'Test my sound'; }, 8000);
   } catch { pushToast('This browser could not play a test sound.', 'voice', true); } };
   $('voice-join').onclick = () => voiceJoin(false);
   $('voice-listen').onclick = () => voiceJoin(true);
