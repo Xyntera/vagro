@@ -2815,6 +2815,19 @@ const PLAZA_NOTCH = {
       put(wg, box(2.2, .5, 2.2, '#b8b0a0'), 0, 7.7, 0);
       for (const sx of [-.55, .55]) { put(wg, box(.6, 1.5, .4, sx < 0 ? '#2f6aa8' : '#d94a38'), sx, 8.7, 0); put(wg, box(.45, .45, .45, '#e8c8a0'), sx, 9.7, 0); put(wg, box(.2, 1.2, .2, sx < 0 ? '#2f6aa8' : '#d94a38'), sx * 1.9, 9.2, 0).rotation.z = sx < 0 ? .5 : -.5; }
       places.push({ name: 'Welcome Monument-inspired statue pair', x: ws[0], z: ws[1] + 7, r: 9 }); } }
+  /* #69 Lagos: one more original landmark, a National Theatre-inspired round hall with a wide saucer roof (Iganmu). POST-PASS, no RNG draw and no collider change: walk-through scenery with a map place, like the other post-pass monuments. First clear site on a fixed ring; skipped if none is clear. Original low-poly model from boxes and cylinders (stylised, not surveyed). */
+  if (id === 'lagos') {
+    const okT2 = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
+    let ns = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !ns; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, nx = Math.sin(ang) * rad, nz = -26 + Math.cos(ang) * rad; if (okT2(nx, nz)) ns = [nx, nz]; } if (ns) break; }
+    if (ns) { const ng = new THREE.Group(); ng.position.set(ns[0], 0, ns[1]); world.add(ng); world.userData.nationalTheatre = ns;
+      put(ng, cyl(6.4, 6.8, .6, 32, '#8a8f9c'), 0, .92, 0).castShadow = false;
+      put(ng, cyl(4.6, 4.8, 3.6, 24, '#d8d2c0'), 0, 3.0, 0);
+      put(ng, cyl(7.2, 5.6, 1.4, 32, '#c9c2b0'), 0, 5.5, 0);
+      put(ng, cyl(7.4, 7.4, .18, 32, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .7 }), 0, 4.75, 0).castShadow = false;
+      put(ng, cyl(2.4, 3.6, .9, 24, '#b8b0a0'), 0, 6.65, 0);
+      for (const sx of [-1, 1]) { put(ng, box(2.4, 2.6, 5, '#d0c8b4'), sx * 6.6, 2.2, 0); put(ng, box(2.8, .3, 5.4, '#6a6e7c'), sx * 6.6, 3.65, 0); }
+      for (let k = 0; k < 8; k++) { const a2 = k * Math.PI / 4; put(ng, box(.6, 2.4, .6, '#e8e2d0'), Math.sin(a2) * 4.9, 2.9, Math.cos(a2) * 4.9).castShadow = false; }
+      places.push({ name: 'National Theatre-inspired round hall', x: ns[0], z: ns[1] + 9, r: 10 }); } }
   // Road gate (Main 10:40 corridor slice, Hub <-> Mumbai first link): POST-PASS addition - hand-probed
   // clear sites (/tmp/rec/gateprobe.js: no collider within margin, no asphalt, no water), no RNG draws,
   // no existing placement, road or collider touched. Decor gantry sign only (no collider of its own).
