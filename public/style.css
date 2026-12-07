@@ -1264,3 +1264,7 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 /* #49 follow-up: the meet-link button keeps its small look but gets a 44px hit area */
 #meet-link-btn { position: relative; }
 #meet-link-btn::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); }
+
+/* Stage events: Add to calendar (#51). Same 44px size as the other row buttons */
+#panel-events .lk-ev-cal { min-height: 44px; box-sizing: border-box; }
+#events-all li > .lk-ev-cal { margin-top: 6px; }
