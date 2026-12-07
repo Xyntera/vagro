@@ -1,4 +1,4 @@
-time: Mon Dec  7 10:46:03 IST 2026
-current item: #3 #4 shipped
-next step: next #6 boats
-last main commit: 0b33abe #3 #4: This week tab on leaderboards, All cities shows on events panel
+time: Mon Dec  7 10:53:16 IST 2026
+current item: #6 shipped
+next step: next #7 landmarks
+last main commit: cdc17f1 #6: river boats in river cities (stay in band, board and land)
