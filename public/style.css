@@ -1448,3 +1448,8 @@ html body button:focus-visible, html body [role="button"]:focus-visible, html bo
     transition: none !important;
   }
 }
+
+/* #103 Help and Settings: every button is at least 44 x 44, credit links at least 24px tall. Measured at 360 x 740: Settings toggles were 38 to 40 wide, Stage events 38 tall. */
+#panel-settings button { min-width: 44px; min-height: 44px; }
+#panel-help #btn-events { min-height: 44px; }
+#panel-help a[href] { display: inline-block; min-height: 24px; line-height: 24px; }
