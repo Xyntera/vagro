@@ -21,6 +21,7 @@ import { createDiscovery } from '/discovery.js';
 import { createOuting } from '/city-outing.js';
 import { createFootballVisit } from '/football-visit.js';
 import { makePostcard } from '/postcard.js';
+import { buildIcs, icsFileName } from '/ics.js';
 import { cameraLineClear } from '/camera-clearance.js';
 import { createLocalMap, drawExploreMap } from '/localmap.js';
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
@@ -3453,6 +3454,17 @@ async function eventAction(path,body,message,city,gen,me){
 
 let evPoll = 0, evKind = 'open-stage', evStart = 0;
 const EV_STARTS = [['Now', 0], ['In 15 min', 15], ['In 1 hour', 60]];
+/* #51 add to calendar: build the .ics in the browser and download it. No network. */
+function addShowToCalendar(e, cityId) {
+  try {
+    const name = placeName(cityId), title = e.title || e.kind || 'Show';
+    const text = buildIcs({ id: e.id, title: 'Vagro: ' + title, city: name, startsAt: e.startsAt || e.starts_at, endsAt: e.endsAt || e.ends_at });
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' })), l = document.createElement('a');
+    l.href = url; l.download = icsFileName(name, title); l.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    pushToast('Calendar file saved to your device', 'events', true);
+  } catch { pushToast('Could not make the calendar file', 'events', true); }
+}
+const calButton = (e, cityId) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-btn lk-btn-ghost lk-ev-cal'; b.textContent = 'Add to calendar'; b.onclick = () => addShowToCalendar(e, cityId); return b; };
 /* #4 all-cities events board: live and upcoming shows everywhere, below the local list */
 async function evAllRender(current) {
   let box = $('events-all'); if (!box) { box = document.createElement('div'); box.id = 'events-all'; $('events-list').after(box); }
@@ -3486,7 +3498,7 @@ async function evAllRender(current) {
       if (e.city === state.city) { localMap.chooseStage(state.city); return; }
       hint.textContent = nm + ' is in another city. Travel there to find this stage.';
     };
-    li.appendChild(row); ul.appendChild(li);
+    li.appendChild(row); if (e.status !== 'live') li.appendChild(calButton(e, e.city)); ul.appendChild(li);
   }
   const hint = document.createElement('p'); hint.className = 'lk-sub'; hint.setAttribute('role', 'status'); box.appendChild(hint);
 }
@@ -3541,6 +3553,7 @@ async function renderEvents() {
       if (e.you === 'host') act('Cancel show', 'cancel');
       else { if (e.you !== 'dancer') act('Dance in it', 'join', { role: 'dancer' }, 'You are on the list. Walk onto the stage and dance.'); if (e.you !== 'audience') act('Watch', 'join', { role: 'audience' }); if (e.you) act('Leave', 'leave'); }
     }
+    if (e.status !== 'live') row.appendChild(calButton(e, city));
     if (row.children.length) li.appendChild(row);
     list.appendChild(li);
   }
