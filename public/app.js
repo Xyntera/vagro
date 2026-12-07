@@ -2027,6 +2027,16 @@ function speedoKmh(prevKmh, jumpD, dt, hasV) {
   const spRaw = jumpD >= 8 ? prevKmh / 3.6 : (hasV ? jumpD / Math.max(dt, 1e-4) : 0);
   return prevKmh + (spRaw * 3.6 - prevKmh) * Math.min(1, dt * 8);
 }
+// #109: one swim stroke covers a minimum distance. Taps restart the on-foot start
+// ramp at 0.35x, so a short tap while swimming moved ~0.05 m and the pool took
+// ~85 taps to exit. A stroke fires once per press (first moving frame after idle);
+// held swimming is unchanged, and inSwim / exit rules are untouched.
+const SWIM_STROKE = 0.4; // metres per stroke, on top of the frame's normal swim movement
+function swimStroke(vx, vz, dt, strokeStart) {
+  if (!strokeStart) return [vx, vz];
+  const m = Math.hypot(vx, vz) || 1, st = SWIM_STROKE / Math.max(dt, 1e-4);
+  return [vx + (vx / m) * st, vz + (vz / m) * st];
+}
 function updatePlayer(dt) {
   if (!player || state.graphicsDown) return;
   if (state.transit) state.transit.tEl = (state.transit.tEl || 0) + dt; // 150h: crossing clock advances whether or not the vehicle is moving (landing beat must complete even at a stop)
@@ -2072,6 +2082,7 @@ function updatePlayer(dt) {
   } else if (player.moving) {
     ix /= Math.max(1, mag); iz /= Math.max(1, mag);
     const swim = !player.vkind && worldData.inSwim && worldData.inSwim(player.x, player.z); // 118t: pool OR sea swim band
+    const strokeStart = swim && (player._sp == null || player._sp <= .35); // #109: first moving frame after idle — a new stroke
     let run = player.vkind ? VEH[player.vkind].speed : swim ? 2.8 : ((keys['shift'] || state.runTouch) ? 8.4 : 5.4);
     if (state.transit) { // 150h: crossing pacing beats (simulated clock, so stepped probes see the same values as real play)
       const t = state.transit;
@@ -2083,6 +2094,7 @@ function updatePlayer(dt) {
     // on-foot start ramp (~0.18 s) so walking eases in; top speeds are unchanged
     if (!player.vkind) { player._sp = Math.min(1, (player._sp == null ? .35 : player._sp) + dt / .18); run *= player._sp; }
     vx = (sinM * iz - cosM * ix) * run; vz = (cosM * iz + sinM * ix) * run;
+    [vx, vz] = swimStroke(vx, vz, dt, strokeStart); // #109: minimum distance per stroke
     hasV = true;
   }
   if (hasV) {
