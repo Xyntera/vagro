@@ -670,6 +670,21 @@ function respawnPickup(p) {
 }
 
 /* ---------- player ---------- */
+/* #76 invite link: vagro.xyz/?join=<inviter id> puts you next to the inviter if they were seen in the last 5 minutes. Runs once per page load; any failure leaves the normal spawn. */
+let _inviteDone = false;
+async function inviteJoin() {
+  if (_inviteDone) return; _inviteDone = true;
+  let id = ''; try { id = new URLSearchParams(location.search).get('join') || ''; } catch {}
+  if (!/^p_[a-z0-9]{6,40}$/i.test(id) || id === state.account?.playerId) return;
+  try {
+    const r = await boundedRead('/near?id=' + encodeURIComponent(id));
+    if (!r || !r.city || !Number.isFinite(r.x) || !Number.isFinite(r.z)) return;
+    if (r.city !== state.city) { loadCity(r.city); for (let i = 0; i < 40 && (state.city !== r.city || state.transit); i++) await new Promise(f => setTimeout(f, 250)); if (state.city !== r.city) return; }
+    if (!player) return;
+    player.x = r.x + 2.5; player.z = r.z + 2; cam.target.set(player.x, 1.6, player.z);
+    pushToast('You joined your friend here.', 'invite', true);
+  } catch {}
+}
 function spawnPlayer(x, z) {
   if (player) { scene.remove(player.group); disposeModel(player.group); if (player.nameTag) player.nameTag.el.remove(); }
   const group = buildAvatar(state.account ? state.account.look : null);
@@ -2742,7 +2757,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   setStage('play');
   startPresence();
   pushToast('Welcome! +15 points', null, true);
-  state.panel = 'none'; setPanel('none'); loadCity('elysiumhub'); // new players start at the Elysium Hub, the map is one tap away in the menu
+  state.panel = 'none'; setPanel('none'); loadCity('elysiumhub'); inviteJoin(); // new players start at the Elysium Hub, the map is one tap away in the menu
   chime([392, 523, 659], .4);
 }
 
@@ -3586,7 +3601,7 @@ function boot() {
   $('btn-account').hidden = true; fetch('/api/privy/status').then(r => r.ok ? r.json() : null).then(j => { if (j && j.enabled) $('btn-account').hidden = false; }).catch(() => {});
   $('acct-tab-link').onclick = () => acctSet('link'); $('acct-tab-recover').onclick = () => acctSet('recover'); $('acct-form').onsubmit = acctSubmit;
   $('btn-invite').onclick = async () => {
-    const link = 'https://www.vagro.xyz/';
+    const link = 'https://www.vagro.xyz/' + (state.account?.playerId ? '?join=' + encodeURIComponent(state.account.playerId) : ''); /* #76 lands the friend next to you */
     const text = 'Come explore Vagro with me - a free multiplayer world on the Elysium chain.';
     if (navigator.share) { try { await navigator.share({ title: 'Vagro', text, url: link }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(link); pushToast('Invite link copied: vagro.xyz', 'invite', true); }
