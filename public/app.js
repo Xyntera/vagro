@@ -4452,6 +4452,7 @@ async function voiceLiveKitJoin(session, listenOnly) { /* LiveKit SFU media path
   if (!listenOnly && V.stream) { const mt = V.stream.getAudioTracks()[0]; if (mt) await room.localParticipant.publishTrack(mt, { source: LivekitClient.Track.Source.Microphone }); }
   fetch('/api/voice-diag', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ s: 'lk-connected', pan: 'el', ael: listenOnly ? 'listen' : 'pub' }) }).catch(() => {});
 }
+function voiceAloneText() { return V.scope === 'area' ? 'You are in the Area room for ' + String(state.city || '').replace(/-/g, ' ') + '. Nobody else is here yet. Friends must pick Area too and be in the same city. Global is the shared room.' : 'You are in the room. Waiting for someone else to join.'; }
 function voiceScopeLabel() { return V.scope === 'area' ? 'Area (' + String(state.city || '').replace(/-/g, ' ') + ')' : 'Global'; }
 function voiceScopeRender() { /* Area/Global switch (Dec 1): gold marks the active scope */
   const a = $('voice-scope-area'), g = $('voice-scope-global'); if (!a || !g) return;
@@ -4665,13 +4666,13 @@ function voiceRender() {
   const conn = linked.filter(m => { const p = V.peers.get(m.id); return p && p.pc.connectionState === 'connected'; });
   const flow = conn.filter(m => V.peers.get(m.id).flowing && V.hearSet.has(m.id));
   let msg;
-  if (!others.length) msg = 'You are in the room. Waiting for someone else to join.';
+  if (!others.length) msg = voiceAloneText();
   else if (!linked.length) msg = 'No voice connections yet. ' + others.length + (others.length === 1 ? ' person is' : ' people are') + ' in the world voice room.';
   else if (!conn.length) msg = 'Connecting to ' + linked.length + (linked.length === 1 ? ' voice' : ' voices') + '. Nobody can hear anyone yet.';
   else msg = 'Connected to ' + conn.length + ' of ' + linked.length + '. Audio arriving from ' + flow.length + '.' + (others.length > linked.length ? ' ' + others.length + ' total in the room - you hear up to ' + V.hearMax + '.' : '') + (V.listenOnly ? '' : (V.muted ? ' Your mic is muted.' : ' Your mic is sent to connected people.'));
   if (V.lk) { /* LiveKit transport: there are no direct peers, so describe what the room is actually delivering */
     const n = V.lkAudio.size;
-    msg = !others.length ? 'You are in the room. Waiting for someone else to join.' : (n ? 'Hearing ' + n + (n === 1 ? ' person' : ' people') + ' (' + others.length + ' in the room).' : 'Connected. Waiting for audio from ' + others.length + (others.length === 1 ? ' person.' : ' people.')) + (V.listenOnly ? '' : (V.muted ? ' Your mic is muted.' : ' Your mic is on.'));
+    msg = !others.length ? voiceAloneText() : (n ? 'Hearing ' + n + (n === 1 ? ' person' : ' people') + ' (' + others.length + ' in the room).' : 'Connected. Waiting for audio from ' + others.length + (others.length === 1 ? ' person.' : ' people.')) + (V.listenOnly ? '' : (V.muted ? ' Your mic is muted.' : ' Your mic is on.'));
     if (V.lk.canPlaybackAudio === false) msg += ' Sound is blocked by this browser. Tap anywhere to turn it on.';
   }
   if(V.pollStale)msg='Voice room updates are delayed. Nearby people and connections may be out of date. Existing audio may continue. Retrying...';
