@@ -27,7 +27,13 @@ To look at the game on a phone-sized screen, open `/play` in a browser and use t
 
 ## Run the tests
 
-Before a PR, run both:
+Before a PR, run:
+
+```
+npm run check
+```
+
+It syntax-checks every `public/*.js` file as an ES module, then runs `node --test`, and exits non-zero if anything fails. The same thing by hand:
 
 ```
 node --input-type=module --check < public/app.js
