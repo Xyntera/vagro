@@ -1440,3 +1440,11 @@ html body button:focus-visible, html body [role="button"]:focus-visible, html bo
   outline-offset: 2px !important;
   box-shadow: 0 0 0 5px rgba(10, 14, 18, .85) !important;
 }
+
+/* #93 reduced motion: panels, toasts, chips and cards get no transition or keyframe animation at all (the older catch-all above only shortened them to 0.01ms) */
+@media (prefers-reduced-motion: reduce) {
+  .lk-panel, .lk-side, .lk-toast, .lk-chip, .lk-gamecard, .lk-panel .lk-close, .lk-panel .lk-city-list > *, #stage-chip, #stage-chip *, #outing-handoff, #outing-handoff *, #discovery-hud, #discovery-hud *, #goal-bar, .lk-arrival, .lk-popup {
+    animation: none !important;
+    transition: none !important;
+  }
+}
