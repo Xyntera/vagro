@@ -4347,7 +4347,12 @@ gamesWire();
     };
     window.__lkClip = clipRec; }
   if (prefGet('muted', '0') === '1' && !state.muted) $('btn-mute').onclick();
-  $('btn-full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
+  /* Full screen: iPhone Safari has no element fullscreen, so the button hides there instead of doing nothing. Uses the webkit prefix where it exists; label follows the state. */
+  { const de = document.documentElement, fb = $('btn-full'), reqF = de.requestFullscreen || de.webkitRequestFullscreen, exF = document.exitFullscreen || document.webkitExitFullscreen, isF = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (fb) { if (!reqF) { fb.hidden = true; fb.style.display = 'none'; } else {
+      fb.onclick = () => { try { const r = isF() ? exF.call(document) : reqF.call(de); if (r && r.catch) r.catch(() => { fb.textContent = 'Not allowed'; setTimeout(() => { fb.textContent = isF() ? 'Exit' : 'Full'; }, 1800); }); } catch { /* not allowed here */ } };
+      const sync = () => { fb.textContent = isF() ? 'Exit' : 'Full'; fb.setAttribute('aria-label', isF() ? 'Exit full screen' : 'Full screen'); };
+      document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync); } } }
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => setPanel('none'));
   $('look-save').onclick = saveLook;
   $('look-filter').onclick=()=>{lookPlaceOnly=!lookPlaceOnly;renderWardrobe();};
