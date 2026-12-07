@@ -724,6 +724,76 @@ function updateBoatWake(dt) {
     p.m.material.opacity = .5 * (1 - k);
   }
 }
+/* ---------- #76: dust puffs — 10 flat sprites behind a runner on dry land ---------- */
+const DUST_N = 10, DUST_LIFE = .6, DUST_GAP = .9; // fixed pool, 0.6s fade, about one puff per footfall
+let dustPool = null, dustNext = 0, dustLX = null, dustLZ = null, dustFoot = 1;
+function dustSuppressed() { // off for reduced motion, the Low data switch, and Battery saver (low data already forces saver)
+  return reducedMotion() || lowData() || effQuality() === 'saver';
+}
+function dustDry(x, z) { // land only: sea, pool, river, Kerala lakes. Missing predicates are not water.
+  const w = worldData;
+  if (!w) return false;
+  if (w.inSwim && w.inSwim(x, z)) return false;
+  if (w.inRiver && w.inRiver(x, z)) return false;
+  if (w.inWater && w.inWater(x, z)) return false;
+  if (w.inSea && w.inSea(x, z)) return false;
+  if (w.inPool && w.inPool(x, z)) return false;
+  if (w.inSeaOpen && w.inSeaOpen(x, z)) return false;
+  return true;
+}
+function buildDustPuffs() { // once: one shared quad and one soft disc; each puff keeps its own material for opacity
+  if (dustPool) return;
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 15);
+  gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.5, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+  const map = new THREE.CanvasTexture(c), geo = new THREE.PlaneGeometry(1, 1), pool = [];
+  for (let i = 0; i < DUST_N; i++) {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color: '#d4894a', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.frustumCulled = false; m.visible = false; scene.add(m);
+    pool.push({ m, age: DUST_LIFE });
+  }
+  dustPool = pool;
+}
+function resetDustPuffs() {
+  if (!dustPool) return;
+  for (let i = 0; i < DUST_N; i++) { const p = dustPool[i]; p.age = DUST_LIFE; p.m.visible = false; }
+  dustNext = 0; dustLX = null; dustLZ = null;
+}
+function updateDustPuffs(dt) {
+  if (dustSuppressed()) {
+    if (dustPool) { for (let i = 0; i < DUST_N; i++) { const p = dustPool[i]; p.m.visible = false; p.age = DUST_LIFE; } }
+    dustLX = null; dustLZ = null;
+    return;
+  }
+  if (!dustPool) buildDustPuffs();
+  const running = !!(player && !player.vkind && !state._ride && !state.transit && !state.journey && state.stage === 'play' && player.moving && (keys['shift'] || state.runTouch) && !(player.alt > .05) && !state._swim && dustDry(player.x, player.z));
+  if (running) {
+    const traveled = dustLX === null ? DUST_GAP : Math.hypot(player.x - dustLX, player.z - dustLZ);
+    if (traveled >= DUST_GAP) {
+      dustLX = player.x; dustLZ = player.z;
+      const fx = Math.sin(player.dir), fz = Math.cos(player.dir);
+      dustFoot = -dustFoot;
+      const sx = player.x - fx * .46 - fz * dustFoot * .18, sz = player.z - fz * .46 + fx * dustFoot * .18;
+      if (dustDry(sx, sz)) {
+        const p = dustPool[dustNext]; dustNext = (dustNext + 1) % DUST_N;
+        p.age = 0;
+        p.m.position.set(sx, worldData.groundY(sx, sz) + .07, sz);
+        p.m.rotation.z = dustNext * .9;
+        p.m.visible = true;
+      }
+    }
+  } else { dustLX = null; dustLZ = null; }
+  for (let i = 0; i < DUST_N; i++) {
+    const p = dustPool[i];
+    if (!p.m.visible) continue;
+    p.age += dt;
+    const k = p.age / DUST_LIFE;
+    if (k >= 1) { p.m.visible = false; continue; }
+    p.m.scale.setScalar(.42 + k * .36);
+    p.m.material.opacity = .5 * (1 - k);
+  }
+}
 function spawnPickup(spot, forcedType, slot) {
   const total = ITEM_TYPES.reduce((s, t) => s + t.w, 0);
   let r = Math.random() * total, type = ITEM_TYPES[0];
@@ -2605,6 +2675,7 @@ function loop(t) {
   updateBalls(dt); // 118v
   updateWaves(dt); // 118x
   updateBoatWake(dt); // #16
+  updateDustPuffs(dt); // #76
   if (t - localMapLast > 250) { localMap.tick(state.city, cam.yaw);discovery.tick();outing.render();if(state.panel==='explore'){drawExploreMap($('explore-map-preview'),worldData,player);outing.render();footballVisit.render();} localMapLast = t; }
   { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city]; if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; if (mb) mb.hidden = true; const t = 'Prague (proto) · local dev preview · schematic geography · no stamps or points in preview'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; if (mb) mb.hidden = true; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (nm && player && state.stage === 'play') { lh.hidden = false; if (mb) mb.hidden = false; const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · ☺ little traveler met' : ' · ☺ find the little traveler') : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★' : '')); if (lht && lht.textContent !== t) lht.textContent = t;
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
@@ -3326,6 +3397,7 @@ function loadCity(id) {
   }
   state._cityGen = (state._cityGen || 0) + 1; state._pickupsReady = false; // generation guard: responses from before this load must not touch this city
   resetBoatWake(); // #16: no stale foam at the old city's water
+  resetDustPuffs(); // #76: no dust left at the previous city's ground
   state._pingAckGen = (state.account && state.account.token) ? -1 : state._cityGen; // logged-in: collects gate on the arrival ping ack; logged-out: nothing to ack
   state._collectHoldUntil = Date.now() + 1500; // UX-only: no instant auto-collect at the spawn point after travel
   syncPickups();
@@ -4740,7 +4812,7 @@ function ludoRender() {
 }
 document.addEventListener('DOMContentLoaded', boot);
 { const cl = document.getElementById('credits-link'); if (cl) cl.onclick = e => { e.preventDefault(); setPanel('help'); }; }
-window.__lk = { toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
+window.__lk = { toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateDustPuffs(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get dust() { return dustPool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
 
 /* ---- social DMs / server block / report (SOCIAL flag; every path below is unreachable when SOCIAL_ON is false) ---- */
 var SOCIAL_ON = false, PAIR_UI_ON=false;
