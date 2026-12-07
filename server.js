@@ -1669,7 +1669,7 @@ async function handleApi(req, res, url, parts) {
     })).sort((a, b) => b.points - a.points || b.online - a.online || String(a.name).localeCompare(String(b.name)));
     return send(res, 200, { players, districts, cities, exploringTogether: await presenceCount() });
   }
-  if (req.method === 'GET' && url.pathname === '/api/cities/weekly') { const wk = weekKey(); const rows = (await store.cityWeekRows(wk)).filter(r => CITIES.some(c => c[0] === r.id)).slice(0, 10); return send(res, 200, { week: wk, resetsAt: new Date(Date.parse(wk) + 7 * 864e5).toISOString(), rows }); }
+  if (req.method === 'GET' && url.pathname === '/api/cities/weekly') { const wk = weekKey(); const all = (await store.cityWeekRows(wk)).filter(r => CITIES.some(c => c[0] === r.id)); const rows = all.slice(0, 10); const out = { week: wk, resetsAt: new Date(Date.parse(wk) + 7 * 864e5).toISOString(), rows }; const city = url.searchParams.get('city'); if (city && CITIES.some(c => c[0] === city)) { const i = all.findIndex(r => r.id === city); if (i >= 10) out.you = { rank: i + 1, points: all[i].points }; } return send(res, 200, out); }
   if (req.method === 'GET' && url.pathname === '/api/cities') {
     const cityRows = await store.cityRows();
     const nowC = Date.now();
