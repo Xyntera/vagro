@@ -2749,6 +2749,16 @@ const PLAZA_NOTCH = {
       put(mg, box(1.1, .6, 1.1, '#7a7f8c'), 0, 1.4, 0);
       put(mg, box(.7, 5.2, .7, '#c9c2b0'), 0, 4.3, 0);
       put(mg, cyl(0, .55, 1.0, 4, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .7 }), 0, 7.4, 0).rotation.y = Math.PI / 4; } }
+  /* #7 clock tower (visual only, same rules as #65/#73: post-pass, no collider, no places entry, no stamp, no RNG): a small stone tower with four lit clock faces in every city that has no #65 obelisk. First clear site on a wide fixed ring; skipped if none is clear. */
+  if (!['lima', 'nairobi', 'jakarta', 'lagos', 'madrid', 'auckland', 'lisbon', 'elysiumhub'].includes(id)) {
+    const okT = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 6) && !inSwim(x, z) && !(inRiver && inRiver(x, z, 3)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 3 + c.hw + 1.5 && Math.abs(z - c.z) < 3 + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < 3 + (c.r || 1) + 1.5);
+    let ts = null; for (const rad of [42, 50, 58, 66]) { for (let k = 0; k < 8 && !ts; k++) { const ang = k * Math.PI / 4 + Math.PI / 3, tx = Math.sin(ang) * rad, tz = -26 + Math.cos(ang) * rad; if (okT(tx, tz)) ts = [tx, tz]; } if (ts) break; }
+    if (ts) { const tg = new THREE.Group(); tg.position.set(ts[0], 0, ts[1]); world.add(tg); world.userData.clockTower = ts;
+      put(tg, box(3.2, .5, 3.2, '#8a8f9c'), 0, .87, 0);
+      put(tg, box(2, 6.4, 2, '#c9c2b0'), 0, 4.3, 0);
+      put(tg, box(2.5, 2.4, 2.5, '#b8b0a0'), 0, 8.7, 0);
+      for (const [fx, fz, rot] of [[0, 1.27, [Math.PI / 2, 0, 0]], [0, -1.27, [Math.PI / 2, 0, 0]], [1.27, 0, [0, 0, Math.PI / 2]], [-1.27, 0, [0, 0, Math.PI / 2]]]) put(tg, cyl(.8, .8, .08, 20, '#ffd9a0', { emissive: '#ff8a2a', emissiveIntensity: .6 }), fx, 8.7, fz).rotation.set(rot[0], rot[1], rot[2]);
+      put(tg, cyl(0, 1.9, 1.8, 4, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .35 }), 0, 11.1, 0).rotation.y = Math.PI / 4; } }
   /* #73 group photo spot: POST-PASS, visual only (no collider, no places entry, no RNG draw, nothing existing touched). First clear site from a fixed ring around the landmark; skipped if none is clear. */
   { const okSite = (x, z) => Math.abs(x) < lim - 12 && Math.abs(z) < lim - 12 && !roadAsphalt(x, z, 6) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 4 + c.hw + 1.5 && Math.abs(z - c.z) < 4 + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < 5 + c.r + 1.5);
     let site = null; for (const rad of [18, 24, 30, 38]) { for (let k = 0; k < 8 && !site; k++) { const ang = k * Math.PI / 4 + Math.PI / 8, sx = Math.sin(ang) * rad, sz = -26 + Math.cos(ang) * rad; if (okSite(sx, sz)) site = [sx, sz]; } if (site) break; }
