@@ -464,10 +464,12 @@ function prefGet(k, d) { try { return localStorage.getItem('vagro.pref.' + k) ||
 function prefSet(k, v) { try { localStorage.setItem('vagro.pref.' + k, v); } catch { /* private mode: setting lasts this session only */ } }
 /* #11 one short helper for reduced motion (was three scattered matchMedia checks) */
 function reducedMotion() { try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; } }
-function applySpeedo() { document.body.dataset.speedo = prefGet('speedo', 'dark'); document.body.dataset.lefty = prefGet('lefty', '0'); }
+function speedUnit() { return prefGet('speedunit', 'kmh') === 'mph' ? 'mph' : 'kmh'; } /* #125 display only: the speedometer converts km/h, gameplay speeds are untouched */
+function applySpeedo() { const u = document.querySelector('#speedo .lk-spu'); if (u) u.textContent = speedUnit() === 'mph' ? 'mph' : 'km/h'; state._spV = undefined; document.body.dataset.speedo = prefGet('speedo', 'dark'); document.body.dataset.lefty = prefGet('lefty', '0'); }
 function applyTextScale() { applySpeedo(); document.documentElement.style.setProperty('--ui-scale', prefGet('text', '1')); document.documentElement.style.fontSize = (Number(prefGet('text', '1')) * 100) + '%'; }
 function renderSettings() {
   const q = prefGet('quality', defQuality()), t = prefGet('text', '1'), ds = prefGet('dragspeed', '1');
+  { const su = speedUnit(); document.querySelectorAll('#panel-settings [data-su]').forEach(b => b.classList.toggle('is-on', b.dataset.su === su)); }
   { const sp = prefGet('speedo', 'dark'); document.querySelectorAll('#panel-settings [data-sp]').forEach(b => b.classList.toggle('is-on', b.dataset.sp === sp)); }
   { const on = prefGet('shake', '1') === '1'; const b = $('st-shake'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('music', '1') === '1'; const b = $('st-music'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
@@ -2250,7 +2252,7 @@ function updatePlayer(dt) {
     player._px = player.x; player._pz = player.z; // #108: reference must track the final position every frame, or a parked push-out reads as speed
     const showSp = !!player.vkind && !FLYK.has(player.vkind) && state.stage === 'play' && !state.transit;
     if (showSp !== !!state._spOn) { state._spOn = showSp; $('speedo').style.display = showSp ? 'block' : 'none'; }
-    if (showSp) { const v = Math.round(player._kmh); if (v !== state._spV) { state._spV = v; $('speedo-num').textContent = v; } } }
+    if (showSp) { const v = Math.round(player._kmh * (speedUnit() === 'mph' ? .621371 : 1)); if (v !== state._spV) { state._spV = v; $('speedo-num').textContent = v; } } }
   updateParked(); updateGate();
   if (transitNode) { const t = state.transit, lvl = (!t || state.muted) ? 0 : (player.moving ? .04 + .08 * (t._spd == null ? 1 : t._spd) : .03); const ac2 = audio(); if (ac2) transitNode.g.gain.setTargetAtTime(lvl, ac2.currentTime, .15); } // 150i: engine/ambience swells with the crossing's own pacing, idles low, respects mute
   if (state.transit) { const bc = worldData.transit && worldData.transit.beacon; // 150: reaching the beacon completes the crossing; 150h: as a short landing beat, not an instant cut
@@ -4165,6 +4167,7 @@ function boot() {
   { const b = $('st-steps'); if (b) b.onclick = () => { prefSet('steps', prefGet('steps', '1') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-lefty'); if (b) b.onclick = () => { prefSet('lefty', prefGet('lefty', '0') === '1' ? '0' : '1'); applySpeedo(); renderSettings(); }; }
   { const b = $('st-clippreview'); if (b) b.onclick = () => { prefSet('clippreview', prefGet('clippreview', '0') === '1' ? '0' : '1'); renderSettings(); }; }
+  document.querySelectorAll('#panel-settings [data-su]').forEach(b => b.onclick = () => { prefSet('speedunit', b.dataset.su); applySpeedo(); renderSettings(); });
   document.querySelectorAll('#panel-settings [data-sp]').forEach(b => b.onclick = () => { prefSet('speedo', b.dataset.sp); applySpeedo(); renderSettings(); });
   document.querySelectorAll('#panel-settings [data-cs]').forEach(b => b.onclick = () => { prefSet('clipstyle', b.dataset.cs); renderSettings(); });
   document.querySelectorAll('#panel-settings [data-cl]').forEach(b => b.onclick = () => { prefSet('cliplen', b.dataset.cl); renderSettings(); });
