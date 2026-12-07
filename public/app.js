@@ -20,6 +20,7 @@ import { LAND_PATH } from '/worldmap.js';
 import { createDiscovery } from '/discovery.js';
 import { createOuting } from '/city-outing.js';
 import { createFootballVisit } from '/football-visit.js';
+import { resetLocalSettings } from '/reset-prefs.js';
 import { makePostcard } from '/postcard.js';
 import { buildIcs, icsFileName } from '/ics.js';
 import { cameraLineClear } from '/camera-clearance.js';
@@ -3890,6 +3891,11 @@ function boot() {
       const lite = prefGet('quality', defQuality()) === 'saver' || reducedMotion() || state._ledSlow;
       for (const l of leds) { const p = l.pos; const dd = p ? Math.hypot(p[0] - player.x, p[1] - player.z) : 0; if (dd > 100) continue; /* #63 rate by distance: 60-100 m every 0.6 s, closer every tick */ const gap = lite ? 1500 : dd > 60 ? 600 : 0; if (gap && now - (l._last || 0) < gap) continue; l._last = now; const t0 = performance.now(); l.render(now); const dt = performance.now() - t0; state._ledAvg = (state._ledAvg || dt) * .8 + dt * .2; if (state._ledAvg > 22 && !state._ledSlow && prefGet('quality', defQuality()) !== 'high') state._ledSlow = true; }
     }, 200);
+  }
+  { /* #61 reset local settings: inline confirm, then clear only the UI preference keys and reload */
+    const ask = on => { $('st-reset').hidden = on; $('st-reset-yes').hidden = !on; $('st-reset-no').hidden = !on; $('st-reset-note').textContent = on ? 'Reset this device\'s settings? Your account and points stay.' : 'Back to defaults on this device. Your account and points stay.'; (on ? $('st-reset-no') : $('st-reset')).focus(); };
+    $('st-reset').onclick = () => ask(true); $('st-reset-no').onclick = () => ask(false);
+    $('st-reset-yes').onclick = () => { try { resetLocalSettings(localStorage); } catch { /* storage blocked */ } location.reload(); };
   }
   $('st-sound').onclick = () => { $('btn-mute').onclick(); prefSet('muted', state.muted ? '1' : '0'); renderSettings(); };
   $('st-hints').onclick = () => { prefSet('hints', prefGet('hints', 'off') === 'on' ? 'off' : 'on'); renderSettings(); };

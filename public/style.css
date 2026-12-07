@@ -1268,3 +1268,7 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 /* Stage events: Add to calendar (#51). Same 44px size as the other row buttons */
 #panel-events .lk-ev-cal { min-height: 44px; box-sizing: border-box; }
 #events-all li > .lk-ev-cal { margin-top: 6px; }
+/* Settings: Reset local settings (#61), last row, 44px buttons */
+#panel-settings #st-reset-row .st-seg { flex-wrap: wrap; justify-content: flex-end; }
+#panel-settings #st-reset-row button { min-height: 44px; min-width: 44px; box-sizing: border-box; }
+#panel-settings #st-reset-row button[hidden] { display: none; }
