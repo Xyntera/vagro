@@ -10,6 +10,7 @@ import { createFootball } from '/football.js';
 import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
+import { sharedTaxiApplyPoll, sharedTaxiBoard, sharedTaxiCancel, sharedTaxiRideChip } from '/shared-taxi-chip.js';
 /* Little World - independent 3D game inspired by Little Kerala. Three.js client wired to this app's own /api. */
 import * as THREE from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt } from '/world.js';
@@ -672,10 +673,14 @@ function respawnPickup(p) {
 }
 
 /* ---------- player ---------- */
-/* #5 shared taxi (server flag SHARED_TAXI, off unless set): rider calls a driver, a player driving a taxi in the same city accepts, rider joins with Ride along. Free, nothing stored. */
-var ST = { on: null, req: false, drvId: null, drvName: null, last: null, busy: false };
+/* #5 shared taxi (server flag SHARED_TAXI, off unless set): rider calls a driver, a player driving a taxi in the same city accepts, rider joins with Ride along. Free, nothing stored.
+   While the rider is in that car, the only chip is "Riding with <driver>" (#24). Get out, Cancel and Done clear the chips for the trip that ended. */
+var ST = { on: null, req: false, drvId: null, drvName: null, last: null, busy: false, aboard: false, gen: 0, again: false };
 async function stApi(body) { const id = state.account.playerId; return body === undefined ? api('/players/' + id + '/taxi') : api('/players/' + id + '/taxi', { method: 'POST', body: JSON.stringify(body) }); }
 async function stProbe() { if (ST.on !== null) return ST.on; if (!state.account) return false; try { await stApi(); ST.on = true; } catch { ST.on = false; } return ST.on; }
+function stBump() { ST.gen++; }
+function stLocal() { return { req: ST.req, drvId: ST.drvId, drvName: ST.drvName, aboard: ST.aboard, last: ST.last, rideId: state._ride || null, drivingTaxi: !!(player && player.vkind === 'taxi') }; }
+function stApply(p) { ST.req = p.req; ST.drvId = p.drvId; ST.drvName = p.drvName; ST.aboard = p.aboard; ST.last = p.last; }
 function stChip(text, btns) {
   let c = $('st-chip'); if (!text) { c?.remove(); return; }
   const key = text + '|' + btns.map(b => b[0]).join(',');
@@ -685,12 +690,44 @@ function stChip(text, btns) {
   for (const [label, fn] of btns) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; c.appendChild(b); }
   document.body.appendChild(c);
 }
-async function stDone() { ST.req = false; ST.drvId = null; ST.drvName = null; stChip(null); try { await stApi({ op: 'cancel' }); } catch {} }
+function stHandlers(buttons) {
+  return buttons.map(b => [b.label, b.label === 'Accept' ? () => stAccept(b.rider) : b.label === 'Get in' ? stBoard : b.label === 'Done' ? stDriverDone : stDone]);
+}
+function stShow(status) { if (!status) { stChip(null); return; } stChip(status.text, stHandlers(status.buttons)); }
+function stClearRide() {
+  state._ride = null; $('ride-chip')?.remove();
+  if (player) { player.group.visible = true; if (player.nameTag) player.nameTag.el.style.display = ''; }
+}
+function stKick() { if (ST.busy) { ST.again = true; return; } stTick(); }
+async function stDone() {
+  const act = sharedTaxiCancel(stLocal());
+  stBump(); stApply(act.local); stChip(null);
+  if (act.endRide) stClearRide();
+  try { await stApi({ op: 'cancel' }); } catch {}
+}
+function stBoard() { if (ST.drvId) rideStart(ST.drvId, ST.drvName || 'Driver'); }
+function stMarkAboard(id) {
+  const b = sharedTaxiBoard(stLocal());
+  if (!b.aboard || b.drvId !== id) return;
+  if (ST.aboard) { stChip(null); return; }
+  ST.aboard = true; stBump(); stChip(null);
+}
+async function stDriverDone() {
+  stBump(); ST.last = null; stChip(null);
+  try { await stApi({ op: 'done' }); } catch {}
+  stKick();
+}
+async function stAccept(rider) {
+  stBump();
+  try { await stApi({ op: 'accept', rider }); ST.last = rider; }
+  catch { ST.last = null; pushToast('That ride is gone.', 'taxi', true); }
+  stKick();
+}
 async function stCall() {
   if (!state.account) { pushToast('Join first to call a driver.', 'taxi', true); return; }
   if (!(await stProbe())) { pushToast('Player taxis are not switched on yet.', 'taxi', true); return; }
   try { await stApi({ op: 'request' }); } catch (e) { pushToast('Could not call a driver. Move a little and try again.', 'taxi', true); return; }
-  ST.req = true; closeRideSheets(); pushToast('Calling a driver. Wait where you are.', 'taxi', true); stTick();
+  ST.req = true; closeRideSheets(); pushToast('Calling a driver. Wait where you are.', 'taxi', true); stKick();
 }
 async function stTick() {
   if (ST.busy || !state.account || ST.on === false || !player) return;
@@ -698,33 +735,39 @@ async function stTick() {
   if (!ST.req && !drv && !ST.last) { stChip(null); return; }
   if (ST.on === null && !(await stProbe())) return;
   ST.busy = true;
+  const gen = ST.gen;
   try {
     const d = await stApi();
-    if (ST.req) {
-      if (!d.mine) { ST.req = false; ST.drvId = null; stChip(null); pushToast('No driver came. Try again.', 'taxi', true); }
-      else if (d.mine.driver) { ST.drvId = d.mine.driver; ST.drvName = d.mine.driverName || 'Driver'; stChip(ST.drvName + ' is coming', [['Get in', () => { stChip(null); rideStart(ST.drvId, ST.drvName); }], ['Cancel', stDone]]); }
-      else stChip('Waiting for a driver', [['Cancel', stDone]]);
-    } else if (drv && d.assigned) { ST.last = d.assigned.rider; stChip('Pick up ' + d.assigned.name, [['Done', async () => { ST.last = null; stChip(null); try { await stApi({ op: 'done' }); } catch {} }]]); }
-    else if (drv && d.open && d.open.length) { const o = d.open[0]; stChip(o.name + ' wants a ride · ' + o.m + ' m', [['Accept', async () => { try { await stApi({ op: 'accept', rider: o.rider }); ST.last = o.rider; } catch { pushToast('That ride is gone.', 'taxi', true); } stTick(); }]]); }
-    else { if (!d.assigned) ST.last = null; stChip(null); }
-  } catch {} finally { ST.busy = false; }
+    const step = sharedTaxiApplyPoll(stLocal(), d, gen, ST.gen);
+    if (step.ignore) return;
+    stApply(step.local); stShow(step.status);
+    if (step.endRide) rideStop();
+    if (step.toast) pushToast(step.toast, 'taxi', true);
+  } catch {} finally {
+    ST.busy = false;
+    if (ST.again) { ST.again = false; stTick(); }
+  }
 }
 setInterval(stTick, 4000);
 function rideStop() {
   if (!state._ride) return;
-  if (ST.req && ST.drvId) stDone(); state._ride = null; $('ride-chip')?.remove();
-  if (player) { player.group.visible = true; if (player.nameTag) player.nameTag.el.style.display = ''; }
+  if (sharedTaxiCancel(stLocal()).endRide) { stDone(); return; }
+  stClearRide();
 }
 function rideStart(id, name) {
   const rr = remotes.get(id);
-  if (!rr || !rr.veh || FLYK.has(rr.vkind) || rr.vkind === 'boat') { pushToast('They are not in a car right now.', 'ride', true); return; }
-  if (player.vkind) { pushToast('Park your own vehicle first.', 'ride', true); return; }
-  if (Math.hypot(rr.group.position.x - player.x, rr.group.position.z - player.z) > 14) { pushToast('Walk closer to their car first.', 'ride', true); return; }
+  if (!rr || !rr.veh || FLYK.has(rr.vkind) || rr.vkind === 'boat') { pushToast('They are not in a car right now.', 'ride', true); return false; }
+  if (state._ride === id) { stMarkAboard(id); return true; }
+  if (player.vkind) { pushToast('Park your own vehicle first.', 'ride', true); return false; }
+  if (Math.hypot(rr.group.position.x - player.x, rr.group.position.z - player.z) > 14) { pushToast('Walk closer to their car first.', 'ride', true); return false; }
   specStop(); rideStop(); state._ride = id; state.panel = 'none'; setPanel('none');
+  const ride = sharedTaxiRideChip(name);
   const c = document.createElement('div'); c.id = 'ride-chip'; c.className = 'lk-chip-live'; c.setAttribute('role', 'status');
-  const t = document.createElement('span'); t.textContent = 'Riding with ' + name;
-  const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Get out'; bt.onclick = rideStop;
+  const t = document.createElement('span'); t.textContent = ride.text;
+  const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = ride.buttons[0].label; bt.onclick = rideStop;
   c.append(t, bt); document.body.appendChild(c);
+  stMarkAboard(id);
+  return true;
 }
 function specStop() {
   state._spec = null; $('spec-chip')?.remove();
