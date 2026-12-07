@@ -9,6 +9,28 @@
    sub-0.4 m decoration. */
 export const SHADOW_MIN_RADIUS = 0.4;
 
+/* World scale of a mesh: the largest scale component anywhere on its
+   ancestor chain. Multiplying the per-level maxima can only overestimate
+   the true world radius (never underestimate it), so the gate stays
+   conservative: a mesh is pruned only when even the overestimate is
+   under the threshold. Using the chain directly keeps the gate correct
+   before the first render, when matrixWorld may not be updated yet. */
+function worldScaleMax(o) {
+  let m = 1;
+  let cur = o;
+  while (cur) {
+    const s = cur.scale;
+    if (s) {
+      const sx = typeof s.x === 'number' ? Math.abs(s.x) : 1;
+      const sy = typeof s.y === 'number' ? Math.abs(s.y) : 1;
+      const sz = typeof s.z === 'number' ? Math.abs(s.z) : 1;
+      m *= Math.max(sx, sy, sz);
+    }
+    cur = cur.parent;
+  }
+  return m;
+}
+
 /* Walk a THREE group/scene and clear castShadow on meshes below the
    threshold. Only ever removes casters, never adds them, so meshes the
    builder deliberately excluded stay excluded; any geometry that fails to
@@ -23,8 +45,7 @@ export function pruneSmallShadowCasters(root, minRadius) {
       const g = o.geometry;
       if (g && !g.boundingSphere) g.computeBoundingSphere();
       if (!g || !g.boundingSphere) return;
-      const s = o.scale || { x: 1, y: 1, z: 1 };
-      const r = g.boundingSphere.radius * Math.max(s.x, s.y, s.z);
+      const r = g.boundingSphere.radius * worldScaleMax(o);
       if (r < min) { o.castShadow = false; pruned++; }
     } catch { /* keep the caster on any measurement failure */ }
   });
