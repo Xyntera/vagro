@@ -2182,7 +2182,7 @@ function updateCamera(dt) {
   if(cam._sideOffset){camera.position.sub(cam._sideOffset);cam._sideOffset.set(0,0,0);}
   { const tgt = player.moving ? Math.min(1, ((player.vkind && VEH[player.vkind] ? VEH[player.vkind].speed : (keys['shift'] || state.runTouch) ? 8.4 : 5.4)) / 21) : 0; // speed-feel signal: normalized to fastest vehicle so on-foot stays subtle
     cam._spd = (cam._spd || 0) + (tgt - (cam._spd || 0)) * Math.min(1, dt * 3); }
-  const vk = player.vkind, big = vk && vk !== 'scooter' && vk !== 'bicycle', vm = (vk === "plane" || vk === "heli" ? 2.1 : big ? 1.3 : 1), dd = cam.dist * (cam._vm = cam._vm == null ? vm : cam._vm + (vm - cam._vm) * Math.min(1, dt * 3.5)) * (1 + .18 * (cam._spd || 0)); /* #89 the vehicle distance multiplier eases over about 0.7 s instead of jumping */ // pull back slightly with speed
+  const vk = player.vkind, big = vk && vk !== 'scooter' && vk !== 'bicycle', vm = (vk === "plane" || vk === "heli" ? 2.1 : big ? 1.3 : 1), dd = cam.dist * (cam._vm = cam._vm == null ? vm : cam._vm + (vm - cam._vm) * Math.min(1, dt * 3.5)) * (1 + (reducedMotion() ? 0 : (vk && !FLYK.has(vk) ? .12 : .18)) * (cam._spd || 0)); /* #77 ground vehicles pull back at most 12% with speed, none under reduced motion; first person ignores dd */ /* #89 the vehicle distance multiplier eases over about 0.7 s instead of jumping */ // pull back slightly with speed
   const swimNow = !vk && worldData.inSwim && worldData.inSwim(player.x, player.z); // 118t // avatar rides .45 lower while swimming; keep the eye with it
   if (state._ride) { /* #72 ride along: your avatar sits in a friend's ground vehicle and goes where it goes */
     const rr = remotes.get(state._ride);
