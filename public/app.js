@@ -2026,7 +2026,8 @@ function updatePlayer(dt) {
     player.dir += d * Math.min(1, dt * (player.vkind ? 5 : 12));
     // banking: lean the vehicle (and rider) into turns, proportional to the turn being made; two-wheelers lean most
     { const leanK = ({ scooter: .3, bike: .3, bicycle: .25, boat: .12, plane: .22, heli: .18 })[player.vkind] || (player.vkind ? .08 : 0);
-      const lt = Math.max(-1, Math.min(1, d)) * leanK;
+      /* #75 boats: roll 3 to 8 degrees (about 0.115 rad at most) as soon as a real turn starts, 0 when straight, none under reduced motion; same exponential easing as every other vehicle */
+      const lt = player.vkind === 'boat' ? (reducedMotion() ? 0 : Math.max(-1, Math.min(1, d * 10)) * .115) : Math.max(-1, Math.min(1, d)) * leanK;
       player._lean = (player._lean || 0) + (lt - (player._lean || 0)) * Math.min(1, dt * 7); }
   }
   if (!player.moving || !player.vkind) player._lean = (player._lean || 0) * Math.max(0, 1 - dt * 7);
