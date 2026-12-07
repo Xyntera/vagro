@@ -17,3 +17,7 @@ export function fullTimeText(goals, saves) {
   const tail = goals > saves ? 'You win.' : goals < saves ? 'The keeper wins.' : 'A draw.';
   return 'Full time. You ' + goals + ', keeper saves ' + saves + '. ' + tail;
 }
+export function botFullTimeText(goals, bot) {
+  const tail = goals > bot ? 'You win.' : goals < bot ? 'The bot wins.' : 'A draw.';
+  return 'Full time. You ' + goals + ', bot ' + bot + '. ' + tail;
+}
