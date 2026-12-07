@@ -3046,6 +3046,7 @@ function walletBadgeRender() {
   badge.hidden = false;
   badge.textContent = (state.walletVerified ? '\u2b21 Elysium \u00b7 ' : '\u2b21 ') + walletShort(state.wallet) + (state.walletVerified ? ' \u2713' : ' \u00b7 tap to verify');
   badge.classList.toggle('lk-wallet-verified', Boolean(state.walletVerified));
+  badge.setAttribute('aria-label', state.walletVerified ? 'Wallet verified. ' + walletShort(state.wallet) : 'Wallet ' + walletShort(state.wallet) + ', tap to verify');
 }
 
 async function walletLink() {
