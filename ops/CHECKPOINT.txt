@@ -1,4 +1,4 @@
-time: Mon Dec  7 10:57:28 IST 2026
-current item: #7 shipped
-next step: idle: PR review loop
-last main commit: 16e5260 #7: clock tower landmark in 32 more cities (visual only)
+time: Mon Dec  7 12:04:28 IST 2026
+current item: PR8 merged
+next step: idle
+last main commit: fabf1cb Deploy PR #8 side streets; fix social-api test for #79 dedupe
