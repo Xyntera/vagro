@@ -2786,6 +2786,22 @@ const PLAZA_NOTCH = {
       put(hg, cyl(.22, .26, 1.6, 8, '#3a2a22'), 0, 7.1, 0).castShadow = false;
       put(hg, cyl(.42, .22, .5, 8, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .8 }), 0, 8.1, 0).castShadow = false;
       places.push({ name: 'Huaca Pucllana-inspired pyramid', x: hs[0], z: hs[1] + 8, r: 9 }); } }
+  /* #67 Nairobi: one more original landmark, a Giraffe Centre-inspired giraffe statue on a viewing platform (Langata). POST-PASS, no RNG draw and no collider change: walk-through scenery with a map place, like the other post-pass monuments. First clear site on a fixed ring; skipped if none is clear. Original low-poly model from boxes and cylinders (stylised, not surveyed). */
+  if (id === 'nairobi') {
+    const okG = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
+    let gs = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !gs; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, gx = Math.sin(ang) * rad, gz = -26 + Math.cos(ang) * rad; if (okG(gx, gz)) gs = [gx, gz]; } if (gs) break; }
+    if (gs) { const gg = new THREE.Group(); gg.position.set(gs[0], 0, gs[1]); world.add(gg); world.userData.giraffeStatue = gs;
+      put(gg, cyl(4.4, 4.8, .5, 24, '#8a8f9c'), 0, .87, 0).castShadow = false;
+      put(gg, cyl(3.6, 3.6, .1, 24, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .55 }), 0, 1.17, 0).castShadow = false;
+      put(gg, box(3.4, 1.7, 1.5, '#e0a64a'), 0, 2.2, 0);
+      for (const [dx, dz] of [[-1.3, -.5], [-1.3, .5], [1.3, -.5], [1.3, .5]]) put(gg, box(.4, 1.4, .4, '#d8984a'), dx, 1.7, dz);
+      put(gg, box(.7, 4.6, .7, '#e0a64a'), 1.6, 5.2, 0).rotation.z = -.12;
+      put(gg, box(1.5, .8, .9, '#d8984a'), 2.1, 7.7, 0);
+      for (const sz of [-.3, .3]) put(gg, cyl(0, .16, .6, 5, '#5a3a22'), 1.9, 8.3, sz).castShadow = false;
+      for (const [px, py, pz] of [[-1, 2.7, .78], [.4, 2.9, .78], [1.6, 4.4, .38], [1.5, 6.2, .38], [-.4, 2.5, -.78], [.9, 2.8, -.78]]) put(gg, box(.7, .6, .1, '#8a5a2a'), px, py, pz).castShadow = false;
+      put(gg, cyl(.14, .18, 1.2, 8, '#3a2a22'), -3.6, 1.9, -3).castShadow = false;
+      put(gg, cyl(.34, .2, .4, 8, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .8 }), -3.6, 2.7, -3).castShadow = false;
+      places.push({ name: 'Giraffe Centre-inspired giraffe statue', x: gs[0], z: gs[1] + 7, r: 9 }); } }
   // Road gate (Main 10:40 corridor slice, Hub <-> Mumbai first link): POST-PASS addition - hand-probed
   // clear sites (/tmp/rec/gateprobe.js: no collider within margin, no asphalt, no water), no RNG draws,
   // no existing placement, road or collider touched. Decor gantry sign only (no collider of its own).
