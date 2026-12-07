@@ -1967,7 +1967,7 @@ function updatePlayer(dt) {
   }
   syncVehicle(player);
   if (player.headlight) player.headlight.intensity = player.veh ? 30 : 0; // lit whenever the ride is out; dusk grade is the baseline look
-  { const spRaw = player._px !== undefined ? Math.hypot(player.x - player._px, player.z - player._pz) / Math.max(dt, 1e-4) : 0; // u/s actually travelled
+  { const jumpD = player._px !== undefined ? Math.hypot(player.x - player._px, player.z - player._pz) : 0; const spRaw = player._px !== undefined && jumpD < 8 ? jumpD / Math.max(dt, 1e-4) : (player._kmh || 0) / 3.6; // u/s actually travelled; a jump over 8 m in one frame (boarding a boat, travel) is a teleport, not speed
     player._kmh = (player._kmh || 0) + (spRaw * 3.6 - (player._kmh || 0)) * Math.min(1, dt * 8); // 1 u = 1 m: u/s * 3.6 = km/h (fictional game scale)
     const showSp = !!player.vkind && !FLYK.has(player.vkind) && state.stage === 'play' && !state.transit;
     if (showSp !== !!state._spOn) { state._spOn = showSp; $('speedo').style.display = showSp ? 'block' : 'none'; }
