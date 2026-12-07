@@ -399,6 +399,8 @@ function initThree() {
 function defQuality() { try { const m = navigator.deviceMemory; return (m && m <= 3) ? 'saver' : 'auto'; } catch { return 'auto'; } }
 function prefGet(k, d) { try { return localStorage.getItem('vagro.pref.' + k) || d; } catch { return d; } }
 function prefSet(k, v) { try { localStorage.setItem('vagro.pref.' + k, v); } catch { /* private mode: setting lasts this session only */ } }
+/* #11 one short helper for reduced motion (was three scattered matchMedia checks) */
+function reducedMotion() { try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; } }
 function applySpeedo() { document.body.dataset.speedo = prefGet('speedo', 'dark'); document.body.dataset.lefty = prefGet('lefty', '0'); }
 function applyTextScale() { applySpeedo(); document.documentElement.style.setProperty('--ui-scale', prefGet('text', '1')); document.documentElement.style.fontSize = (Number(prefGet('text', '1')) * 100) + '%'; }
 function renderSettings() {
@@ -1043,7 +1045,7 @@ function syncVehicle(holder) {
   if (holder.vkind === 'heli') { const fast = (holder.alt || 0) > .3 || holder.moving; const rm = holder.veh.getObjectByName('rotor'); if (rm) rm.rotation.y = performance.now() / (fast ? 55 : 220); const tm = holder.veh.getObjectByName('trotor'); if (tm) tm.rotation.x = performance.now() / (fast ? 30 : 130); } // rotors: fast in flight, lazy idle on the ground
   if (holder.vkind === 'scooter' || holder.vkind === 'bike') g.position.y += .45;
   if (holder.vkind === 'bicycle') g.position.y += .5;
-  if (holder.vkind === 'boat') { const bob = Math.sin(performance.now() / 600) * .06, dy = (holder === player && worldData.boat && worldData.boat.dy) || 0; holder.veh.position.y = .85 + dy + bob; g.position.y = 1.15 + dy + bob; }
+  if (holder.vkind === 'boat') { const bob = reducedMotion() ? 0 : Math.sin(performance.now() / 600) * .06, dy = (holder === player && worldData.boat && worldData.boat.dy) || 0; holder.veh.position.y = .85 + dy + bob; g.position.y = 1.15 + dy + bob; } /* #11 no boat bobbing under reduced motion; the boat sits at still-water level */
   if (holder.vkind === 'scooter' || holder.vkind === 'bike' || holder.vkind === 'bicycle') { // riding pose; bicycle pedals by distance
     const dx = g.position.x - (holder._ppx === undefined ? g.position.x : holder._ppx), dz = g.position.z - (holder._ppz === undefined ? g.position.z : holder._ppz);
     holder._ppx = g.position.x; holder._ppz = g.position.z;
@@ -1832,7 +1834,7 @@ function updatePlayer(dt) {
     if (!up && !dn && was > 0 && was < .6) alt = 0;
     const safeHere = parkSpotClearLand(player.x, player.z);
     if (alt <= .05) { // landing: only on clear ground (never pool or water); otherwise hover
-      if (safeHere) { alt = 0; if (was > .05) { const vd = -(player._vvel || 0); if (vd > 5 && prefGet('shake', '1') === '1' && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) cam._shake = Math.min(.12, vd * .012); } } else { alt = Math.max(alt, 2.2); if ((was > 2.3 || dn) && Date.now() >= (state.landingToastAt || 0)) { state.landingToastAt=Date.now()+4000;pushToast('No safe place to land here (pool, water or buildings). Hovering.', 'fly'); } }
+      if (safeHere) { alt = 0; if (was > .05) { const vd = -(player._vvel || 0); if (vd > 5 && prefGet('shake', '1') === '1' && !reducedMotion()) cam._shake = Math.min(.12, vd * .012); } } else { alt = Math.max(alt, 2.2); if ((was > 2.3 || dn) && Date.now() >= (state.landingToastAt || 0)) { state.landingToastAt=Date.now()+4000;pushToast('No safe place to land here (pool, water or buildings). Hovering.', 'fly'); } }
     }
     player._vvel = dt > 0 ? (Math.min(40, Math.max(0, alt)) - was) / dt : 0;
     if (!state._flewToast && alt >= 10 && (player.vkind === 'plane' || player.vkind === 'heli')) { state._flewToast = true; let seen = false; try { seen = localStorage.getItem('vagroPilot') === '1'; if (!seen) localStorage.setItem('vagroPilot', '1'); } catch (e) {} if (!seen) pushToast('Pilot badge earned - your flight was logged.', 'fly'); }
@@ -2001,7 +2003,7 @@ function updateCamera(dt) {
     camera.position.lerp(_v.set(cam.target.x + fx * .18, cam.target.y + .12, cam.target.z + fz * .18), 1 - Math.exp(-dt * 12));
     { // gentle head bob while moving on foot on the ground; envelope eases in/out, frozen airborne or swimming
       const grounded = !(player.alt > .05) && !swimNow;
-      const bobT = grounded && player.moving ? (keys['shift'] || state.runTouch ? 1 : .62) : 0;
+      const bobT = reducedMotion() ? 0 : (grounded && player.moving ? (keys['shift'] || state.runTouch ? 1 : .62) : 0); /* #11 no head bob (camera sway) under reduced motion */
       cam._bobA = (cam._bobA || 0) + (bobT - (cam._bobA || 0)) * Math.min(1, dt * 4);
       cam._bob = (cam._bob || 0) + dt * 8.5 * cam._bobA;
       camera.position.y += Math.sin(cam._bob * 2) * .045 * cam._bobA;
@@ -2624,7 +2626,7 @@ function setMonsoon(on) {
 let boardTab = 'players', boardSeq=0;
 const boardClock = seasonClock($('board-clock'), renderBoard);
 /* list item 43: a tiny haptic tick on HUD and ride buttons (Android; iPhone Safari has no vibrate and ignores it). Skipped for reduced-motion users and when sound-off is not relevant: it is only 8ms. */
-addEventListener('pointerdown', e => { try { if (!navigator.vibrate || !e.isTrusted || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return; const t = e.target && e.target.closest && e.target.closest('button.lk-icon, button.lk-ridebtn, #btn-enter, #btn-shutter'); if (t && !t.disabled) navigator.vibrate(8); } catch { /* haptics are optional */ } }, { passive: true });
+addEventListener('pointerdown', e => { try { if (!navigator.vibrate || !e.isTrusted || reducedMotion()) return; const t = e.target && e.target.closest && e.target.closest('button.lk-icon, button.lk-ridebtn, #btn-enter, #btn-shutter'); if (t && !t.disabled) navigator.vibrate(8); } catch { /* haptics are optional */ } }, { passive: true });
 /* list item 54: keep the screen awake while playing. Needs a user gesture; re-requested after the tab returns (the browser drops the lock when hidden). Silent no-op where unsupported or refused. */
 let wakeLock = null;
 async function keepAwake() { try { if (!navigator.wakeLock || document.hidden || wakeLock) return; wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch { wakeLock = null; } }
@@ -3701,7 +3703,7 @@ function boot() {
       const leds = worldData && worldData.group && worldData.group.userData && worldData.group.userData.leds; if (!leds) return;
       const now = performance.now();
       // lite mode: Saver graphics or reduced motion = one refresh per 1.5 s; Auto also drops to that pace if the facades prove slow on this device (average draw over 22 ms)
-      const lite = prefGet('quality', defQuality()) === 'saver' || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || state._ledSlow;
+      const lite = prefGet('quality', defQuality()) === 'saver' || reducedMotion() || state._ledSlow;
       for (const l of leds) { const p = l.pos; const dd = p ? Math.hypot(p[0] - player.x, p[1] - player.z) : 0; if (dd > 100) continue; /* #63 rate by distance: 60-100 m every 0.6 s, closer every tick */ const gap = lite ? 1500 : dd > 60 ? 600 : 0; if (gap && now - (l._last || 0) < gap) continue; l._last = now; const t0 = performance.now(); l.render(now); const dt = performance.now() - t0; state._ledAvg = (state._ledAvg || dt) * .8 + dt * .2; if (state._ledAvg > 22 && !state._ledSlow && prefGet('quality', defQuality()) !== 'high') state._ledSlow = true; }
     }, 200);
   }
