@@ -12,7 +12,7 @@ import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
 /* Little World - independent 3D game inspired by Little Kerala. Three.js client wired to this app's own /api. */
 import * as THREE from '/vendor/three.module.js';
-import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt } from '/world.js';
+import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE } from '/world.js';
 import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES } from '/cities.js';
 import { buildTransit, roadX, roadPhase } from '/transit.js';
 import { loadGlbVehicle, GLB_VEH } from '/vehicles-glb.js';
@@ -794,8 +794,34 @@ function goalBurstAtEnd(f) { // the goal end the ball just crossed, read from th
   const sg = f.along === 'x' ? Math.sign(sn.x - f.x) || 1 : Math.sign(sn.z - f.z) || 1;
   goalBurst(f.along === 'x' ? f.x + sg * f.half : f.x, f.along === 'x' ? f.z : f.z + sg * f.half);
 }
+/* #92 Kerala dusk fireflies: fixed pool of 12 tiny emissive sprites on fixed anchors along the Vembanad east bank (no RNG, no colliders, nothing stored). Kerala only, hidden in monsoon rain, and off for reduced motion, Low data and Battery saver. Each shows only within 70 m of the player. */
+const FF_N = 12; let ffPool = null, ffT = 0;
+function updateFireflies(dt) {
+  const on = state.city === 'kerala' && state.stage === 'play' && !state.monsoon && !dustSuppressed() && worldData && worldData.groundY && player;
+  if (!on) { if (ffPool) for (let i = 0; i < FF_N; i++) ffPool[i].m.visible = false; return; }
+  if (!ffPool) {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 15);
+    gr.addColorStop(0, 'rgba(255,250,200,1)'); gr.addColorStop(.3, 'rgba(255,196,60,.95)'); gr.addColorStop(1, 'rgba(255,140,20,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+    const map = new THREE.CanvasTexture(c), geo = new THREE.PlaneGeometry(.6, .6); ffPool = [];
+    for (let i = 0; i < FF_N; i++) {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+      m.renderOrder = 3; m.frustumCulled = false; m.visible = false; scene.add(m);
+      const z = 50 + i * (200 / 11); ffPool.push({ m, ax: shoreXAt(z) + LAKE.w1 - 1, az: z });
+    }
+  }
+  ffT += dt;
+  for (let i = 0; i < FF_N; i++) {
+    const q = ffPool[i], x = q.ax + Math.sin(ffT * .5 + i * 1.7) * 2.2, z = q.az + Math.cos(ffT * .37 + i * 2.3) * 2.2;
+    const near = Math.hypot(x - player.x, z - player.z) < 70; q.m.visible = near; if (!near) continue;
+    q.m.position.set(x, Math.max(.9, worldData.groundY(x, z)) + .9 + Math.sin(ffT * .9 + i) * .45, z);
+    q.m.quaternion.copy(camera.quaternion); q.m.material.opacity = .35 + .65 * (.5 + .5 * Math.sin(ffT * 1.6 + i * 1.3));
+  }
+}
 function updateDustPuffs(dt) {
   updateGoalBurst(dt);
+  updateFireflies(dt);
   if (dustSuppressed()) {
     if (dustPool) { for (let i = 0; i < DUST_N; i++) { const p = dustPool[i]; p.m.visible = false; p.age = DUST_LIFE; } }
     dustLX = null; dustLZ = null;
