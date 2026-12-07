@@ -1251,3 +1251,6 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 #panel-events .lk-events-retry:active{transform:scale(.97)}
 #panel-events .lk-events-retry:focus-visible{outline:2px solid #ffa65c;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){#panel-events .lk-events-retry:active{transform:none}}
+
+/* Postcard button in photo mode (#50) */
+#btn-postcard { min-height: 44px; min-width: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid #ff8a2a; background: rgba(13,11,10,.78); color: #ff8a2a; font-weight: 600; }
