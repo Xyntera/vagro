@@ -1149,6 +1149,8 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
 /* #122 camera distance Reset: small orange text button with a 44px tap target, sits under the label row */
 .lk-mmenu .lk-cam-reset { min-height: 44px; min-width: 64px; margin: 4px 0; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(255,138,76,.55); background: rgba(255,138,76,.12); color: #ffb27a; font: inherit; font-weight: 700; cursor: pointer; touch-action: manipulation; }
 .lk-mmenu .lk-cam-reset:disabled { opacity: .45; cursor: default; }
+/* #120 football match status line: 15px bold sans so the score reads over the 3D scene at 390px */
+#football-practice > span { font: 700 15px/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #fff; letter-spacing: .2px; }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
