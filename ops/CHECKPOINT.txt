@@ -1,4 +1,4 @@
-time: Mon Dec  7 10:53:16 IST 2026
-current item: #6 shipped
-next step: next #7 landmarks
-last main commit: cdc17f1 #6: river boats in river cities (stay in band, board and land)
+time: Mon Dec  7 10:57:28 IST 2026
+current item: #7 shipped
+next step: idle: PR review loop
+last main commit: 16e5260 #7: clock tower landmark in 32 more cities (visual only)
