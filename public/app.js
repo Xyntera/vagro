@@ -1004,7 +1004,7 @@ function syncVehicle(holder) {
   if (holder.vkind === 'heli') { const fast = (holder.alt || 0) > .3 || holder.moving; const rm = holder.veh.getObjectByName('rotor'); if (rm) rm.rotation.y = performance.now() / (fast ? 55 : 220); const tm = holder.veh.getObjectByName('trotor'); if (tm) tm.rotation.x = performance.now() / (fast ? 30 : 130); } // rotors: fast in flight, lazy idle on the ground
   if (holder.vkind === 'scooter' || holder.vkind === 'bike') g.position.y += .45;
   if (holder.vkind === 'bicycle') g.position.y += .5;
-  if (holder.vkind === 'boat') { const bob = Math.sin(performance.now() / 600) * .06; holder.veh.position.y = .85 + bob; g.position.y = 1.15 + bob; }
+  if (holder.vkind === 'boat') { const bob = Math.sin(performance.now() / 600) * .06, dy = (holder === player && worldData.boat && worldData.boat.dy) || 0; holder.veh.position.y = .85 + dy + bob; g.position.y = 1.15 + dy + bob; }
   if (holder.vkind === 'scooter' || holder.vkind === 'bike' || holder.vkind === 'bicycle') { // riding pose; bicycle pedals by distance
     const dx = g.position.x - (holder._ppx === undefined ? g.position.x : holder._ppx), dz = g.position.z - (holder._ppz === undefined ? g.position.z : holder._ppz);
     holder._ppx = g.position.x; holder._ppz = g.position.z;
@@ -1023,7 +1023,7 @@ function toggleRide(kind) {
   if(next&&next!=='boat'&&parked.filter(p=>p.localDrop).length>=12){pushToast('There are 12 vehicles parked on this page. Get into one nearby instead.','park',true);return;}
   const B = worldData.boat;
   if (next === 'boat') {
-    if (!B) { pushToast('Boats are in coastal cities with a harbour. Try New York, Sydney or Dubai.'); return; }
+    if (!B) { pushToast('Boats are in coastal and river cities. Try New York, London or Paris.'); return; }
     if (!B.nearShore(player.x, player.z)) { pushToast('Walk to the water to board a boat.'); return; }
     [player.x, player.z] = B.toWater(player.x, player.z);
   } else if (player.vkind === 'boat') {
@@ -4474,7 +4474,7 @@ function ludoRender() {
 }
 document.addEventListener('DOMContentLoaded', boot);
 { const cl = document.getElementById('credits-link'); if (cl) cl.onclick = e => { e.preventDefault(); setPanel('help'); }; }
-window.__lk = { updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
+window.__lk = { toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
 
 /* ---- social DMs / server block / report (SOCIAL flag; every path below is unreachable when SOCIAL_ON is false) ---- */
 var SOCIAL_ON = false, PAIR_UI_ON=false;

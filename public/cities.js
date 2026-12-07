@@ -1913,6 +1913,22 @@ const PLAZA_NOTCH = {
     return false;
   };
   const boatColliders = [];
+  /* #6 river boats: cities with a river but no sea shore get a boat that stays inside the river band (post-pass, no RNG, no collider changes) */
+  const rvNear = (x, z) => { let best = null; if (!RIVERW) return null; for (const [x0, z0, x1, z1] of RIVERW) { const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz; let t = L2 ? ((x - x0) * dx + (z - z0) * dz) / L2 : 0; t = Math.max(0, Math.min(1, t)); const px = x0 + t * dx, pz = z0 + t * dz, d = Math.hypot(x - px, z - pz); if (!best || d < best.d) best = { d, px, pz, dx, dz }; } return best; };
+  const riverBoat = RIVERW && {
+    dy: -.37,
+    nearShore(x, z) { const n = rvNear(x, z); return !!n && n.d < 20; },
+    toWater(x, z) { const n = rvNear(x, z); return [n.px, n.pz]; },
+    toLand(x, z) {
+      const n = rvNear(x, z); let nx = x - n.px, nz = z - n.pz, d = Math.hypot(nx, nz);
+      if (d < .01) { const L = Math.hypot(n.dx, n.dz) || 1; nx = -n.dz / L; nz = n.dx / L; d = 1; }
+      nx /= d; nz /= d; let first = null;
+      for (const sg of [1, -1]) for (const r of [6.4, 8, 10]) { const q = [n.px + nx * sg * r, n.pz + nz * sg * r]; if (!first) first = q; if (!inRiver(q[0], q[1], .5) && !colliders.some(k => Math.hypot(k.x - q[0], k.z - q[1]) < (k.r || 1) + 1.2)) return q; }
+      return first;
+    },
+    clamp(x, z) { const n = rvNear(x, z); if (!n || n.d <= 2.6) return [x, z]; const f = 2.6 / n.d; return [n.px + (x - n.px) * f, n.pz + (z - n.pz) * f]; },
+    colliders: [],
+  };
   let shore = null, hp = null;
   if (def.water) {
     const sg = (def.water === 'west' || def.water === 'north') ? -1 : 1, ax = (def.water === 'west' || def.water === 'east') ? 'x' : 'z';
@@ -2824,7 +2840,7 @@ const PLAZA_NOTCH = {
     inPool, inSwim, inSea, inSeaOpen, inRiver, pool: hasPool ? POOL : null, harbour: shore,
     waterDepth: 0,
     // boats: only in coastal cities. t = distance out to sea from the coastline.
-    boat: shore && {
+    boat: shore ? {
       nearShore(x, z) { if (ESH) return Math.abs(x - shoreX(z)) < 16; if (SHORE_ON) return Math.abs(z - shoreAt(x)) < 16; const v = shore.ax === 'x' ? x : z; return Math.abs(v - shore.line) < 16; },
       toWater(x, z) { if (ESH) return [shoreX(z) + 2.5, z]; if (SHORE_ON) return [x, shoreAt(x) + 2.5]; const v = shore.ax === 'x' ? x : z; const nv = shore.line + shore.sg * 2.5; return shore.ax === 'x' ? [nv, z] : [x, nv]; },
       toLand(x, z) { if (ESH) return [shoreX(z) - 1.5, z]; if (SHORE_ON) return [x, shoreAt(x) - 1.5]; const v = shore.ax === 'x' ? x : z; const nv = shore.line - shore.sg * 1.5; return shore.ax === 'x' ? [nv, z] : [x, nv]; },
@@ -2837,6 +2853,6 @@ const PLAZA_NOTCH = {
         return shore.ax === 'x' ? [a, l] : [l, a];
       },
       colliders: boatColliders,
-    },
+    } : riverBoat,
   };
 }

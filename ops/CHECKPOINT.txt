@@ -1,4 +1,4 @@
-time: Mon Dec  7 10:22:01 IST 2026
-current item: voice fix
-next step: startAudio unlock + watchdog de5548c
-last main commit: de5548c Voice receive: startAudio unlock on tap, playback watchdog
+time: Mon Dec  7 10:46:03 IST 2026
+current item: #3 #4 shipped
+next step: next #6 boats
+last main commit: 0b33abe #3 #4: This week tab on leaderboards, All cities shows on events panel
