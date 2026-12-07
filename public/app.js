@@ -2650,7 +2650,7 @@ async function renderBoard() {
         boundedRead('/season'),
         account?.token ? boundedRead('/season/me?id=' + encodeURIComponent(account.playerId)).catch(() => null) : null
       ]);
-    } else if (tab === 'weekly') data = await boundedRead('/cities/weekly');
+    } else if (tab === 'weekly') data = await boundedRead('/cities/weekly?city=' + encodeURIComponent(state.city));
     else data = await boundedRead('/leaderboards');
   } catch { data = null; }
   if(seq!==boardSeq||tab!==boardTab||state.panel!=='board'||account!==state.account)return;
@@ -2667,9 +2667,10 @@ async function renderBoard() {
       points: p.points, you: p.rank === standing?.rank }));
   } else if (boardTab === 'weekly') { /* #3 weekly city board */
     $('board-season').hidden = false;
-    { const wr = data.rows || [], mi = wr.findIndex(r => r.id === state.city); $('board-rank').textContent = 'Cities ranked by points earned this week' + (mi >= 0 ? ' · ' + ((CITY_DEFS[state.city] && CITY_DEFS[state.city].name) || state.city) + ' is #' + (mi + 1) : ''); }
+    { const wr = data.rows || [], mi = wr.findIndex(r => r.id === state.city), rank = mi >= 0 ? mi + 1 : (data.you ? data.you.rank : 0); $('board-rank').textContent = 'Cities ranked by points earned this week' + (rank ? ' · ' + ((CITY_DEFS[state.city] && CITY_DEFS[state.city].name) || state.city) + ' is #' + rank : ''); }
     $('board-clock').textContent = data.resetsAt ? 'Resets ' + new Date(data.resetsAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
     rows = (data.rows || []).map(r => ({ name: (CITY_DEFS[r.id] && CITY_DEFS[r.id].name) || r.id, sub: (CITY_DEFS[r.id] && CITY_DEFS[r.id].country) || '', points: r.points, you: r.id === state.city }));
+    if (data.you) rows.push({ name: (CITY_DEFS[state.city] && CITY_DEFS[state.city].name) || state.city, sub: (CITY_DEFS[state.city] && CITY_DEFS[state.city].country) || '', points: data.you.points, you: true, rank: data.you.rank });
   } else if (boardTab === 'districts') {
     const ds = data.districts;
     const myId = state.account ? state.account.district : null; // Dec 1: country id directly
@@ -2682,7 +2683,7 @@ async function renderBoard() {
     rows = (data ? data.cities : []).map(c => ({ name: c.name, sub: c.country + ' · ' + c.online + ' online', points: c.points, you: c.id === state.city }));
   }
   $('board-list').innerHTML = rows.length ? rows.map((d, i) =>
-    '<li class="lk-board-row' + (d.you ? ' is-you' : '') + '"><span class="lk-rank">' + (i + 1) + '</span>' +
+    '<li class="lk-board-row' + (d.you ? ' is-you' : '') + '"><span class="lk-rank">' + (d.rank || (i + 1)) + '</span>' +
     '<span class="lk-board-name"><strong>' + esc(d.name) + '</strong><span class="lk-ml">' + esc(d.sub || '') + '</span></span>' +
     '<span class="lk-score">' + d.points + '</span></li>').join('') : '<li class="lk-sub">No scores yet.</li>';
 }
