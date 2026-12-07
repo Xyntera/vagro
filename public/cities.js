@@ -2861,6 +2861,22 @@ const PLAZA_NOTCH = {
     put(world, box(.9, .9, .4, '#ffffff', { emissive: '#ffffff', emissiveIntensity: .35 }), gx + 2.3, .62 + 4.4, gz + .05).rotation.z = Math.PI / 4;
     places.push({ name: 'Highway gate', x: gx, z: gz, r: 9 });
   }
+  /* #7 Mexico City: one more original landmark, an Angel of Independence-inspired column (Paseo de la Reforma): a tall shaft on a stepped stone base with a gold winged figure on top. POST-PASS, no RNG draw and no collider change: walk-through scenery with a map place, like the other post-pass monuments. First clear site on a fixed ring; skipped if none is clear. Original low-poly model from boxes and cylinders (stylised, not surveyed). */
+  if (id === 'mexicocity') {
+    const okA = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
+    let as = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !as; k++) { const ang = k * Math.PI / 12 + Math.PI / 5, ax = Math.sin(ang) * rad, az = -26 + Math.cos(ang) * rad; if (okA(ax, az)) as = [ax, az]; } if (as) break; }
+    if (as) { const ag = new THREE.Group(); ag.position.set(as[0], 0, as[1]); world.add(ag); world.userData.angelColumn = as;
+      put(ag, cyl(5.2, 5.6, .5, 24, '#8a8f9c'), 0, .87, 0).castShadow = false;
+      put(ag, cyl(4.2, 4.2, .1, 24, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .55 }), 0, 1.17, 0).castShadow = false;
+      put(ag, box(4.4, .8, 4.4, '#d9d2c3'), 0, 1.6, 0);
+      put(ag, box(3.4, .8, 3.4, '#cfc7b6'), 0, 2.4, 0);
+      put(ag, box(2.6, 1.2, 2.6, '#c4bba8'), 0, 3.4, 0);
+      put(ag, box(1.2, 10, 1.2, '#e6dfd0'), 0, 9, 0);
+      put(ag, box(1.8, .5, 1.8, '#c4bba8'), 0, 14.2, 0);
+      put(ag, box(.7, 1.9, .5, '#e8b83c'), 0, 15.4, 0);
+      put(ag, box(.5, .5, .5, '#e8b83c'), 0, 16.6, 0);
+      for (const sx of [-1, 1]) { const w = put(ag, box(1.9, .3, .4, '#e8b83c'), sx * 1.1, 15.8, 0); w.rotation.z = sx * .45; w.castShadow = false; }
+      places.push({ name: 'Angel of Independence-inspired column', x: as[0], z: as[1] + 7, r: 9 }); } }
   /* list item 4 (Dec 5): aircraft treat a collider with no recorded height as a 26 m roof. A measured pass (unmerged meshes inside each footprint, all 37 cities, 1871 unlabeled colliders) found exactly five that stand taller than that, so planes could fly through them. Their measured tops (+1 m margin) are pinned here. Post-pass: no RNG, no placement or footprint change, only the blocking top of these five. The other ~1860 stay at the legacy 26 m line (1301 of them are really under 8 m: planes are kept higher than strictly needed, the safe direction). */
   for (const [fx, fz, fh] of (TALL_COLLIDER_TOPS[id] || [])) for (const c of colliders) if (c.h == null && Math.abs(c.x - fx) < .15 && Math.abs(c.z - fz) < .15) c.h = fh;
   /* issue #2 (option b): scenery-only side streets, post-pass, no RNG, no colliders; only in the cities with free ground */
