@@ -4233,7 +4233,7 @@ gamesWire();
   //617 One-pointer and keyboard alternative to a two-finger pinch. No saved preference or mode.
   function syncCameraDistance(){
     const range=$('camera-distance'),firstPerson=cam.fp&&!(player&&player.vkind);
-    range.value=String(cam.dist);range.disabled=firstPerson;
+    range.value=String(cam.dist);range.disabled=firstPerson;{const rb=$('camera-distance-reset');if(rb)rb.disabled=firstPerson;}
     $('camera-distance-value').textContent=cam.dist.toFixed(1);
     range.setAttribute('aria-valuetext',cam.dist.toFixed(1)+' camera distance');
     $('camera-distance-help').textContent=firstPerson?'First person on foot does not use distance. Use View above to return to third person.':'Third-person view only. Use one finger or focus the slider and use arrow keys.';
@@ -4243,6 +4243,7 @@ gamesWire();
     const value=Number($('camera-distance').value);if(Number.isFinite(value))cam.dist=clamp(value,4.5,Number($('camera-distance').max));
     syncCameraDistance();
   });
+  $('camera-distance-reset').addEventListener('click',e=>{e.stopPropagation();/* keep the menu open so the slider is seen moving */if($('mmenu').hidden||state.stage!=='play'||state.graphicsDown||(cam.fp&&!(player&&player.vkind)))return;cam.dist=12;syncCameraDistance();}); /* #122 back to the default distance (12) */
   $('menu-close').onclick=()=>{setMobileMenu(false);$('btn-menu').focus();};
   $('btn-menu').onclick = () => setMobileMenu($('mmenu').hidden);
   $('mmenu').addEventListener('click', e => { if (e.target.closest('button')) setMobileMenu(false); });
