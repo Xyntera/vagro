@@ -3666,7 +3666,15 @@ function startCityTimes() {
 }
 async function renderTravel() {
   const seq=++travelSeq;let liveStats=true;$('travel-retry')?.remove();$('travel-results').textContent='Loading places and live stats...';
-  const list = $('travel-list'); list.innerHTML = '<li class="lk-sub">Loading places…</li>';
+  const list = $('travel-list');
+  list.setAttribute('aria-busy', 'true');
+  list.replaceChildren(...[1, 2, 3, 4].map(() => { /* #91 dark/orange card placeholders until the place list arrives */
+    const sk = document.createElement('li');
+    sk.className = 'lk-city-skel';
+    sk.setAttribute('aria-hidden', 'true');
+    for (let n = 0; n < 3; n++) sk.appendChild(document.createElement('span'));
+    return sk;
+  }));
   let rows;
   try { rows = (await boundedRead('/cities')).cities; } catch { liveStats=false;rows = Object.keys(CITY_DEFS).map(id => ({ id, name: CITY_DEFS[id].name, country: '', online: 0, points: 0 })); rows.unshift({ id: 'kerala', name: 'Kerala', country: 'India', online: 0, points: 0 }); }
   if(seq!==travelSeq||state.panel!=='travel')return;
@@ -3684,6 +3692,7 @@ async function renderTravel() {
     const go = () => enterPlace(c.id, c.name); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(); };
     const t = mk('title', {}, g); t.textContent = c.name + (c.parent ? ' (district of ' + (((rows.find(r => r.id === c.parent) || {}).name) || c.parent) + ')' : '');
   }
+  list.removeAttribute('aria-busy');
   list.innerHTML = '';
   for (const c of rows) {
     const li = document.createElement('li'); li.dataset.placeId = c.id;
