@@ -761,7 +761,41 @@ function resetDustPuffs() {
   for (let i = 0; i < DUST_N; i++) { const p = dustPool[i]; p.age = DUST_LIFE; p.m.visible = false; }
   dustNext = 0; dustLX = null; dustLZ = null;
 }
+/* #101 goal celebration: fixed pool of 16 small sprites, 1.5 s, no RNG (fixed spread table), nothing stored or sent; off for reduced motion, Low data and saver */
+const GB_N = 16, GB_LIFE = 1.5; let gbPool = null;
+function goalBurst(x, z) {
+  if (dustSuppressed()) return;
+  if (!gbPool) {
+    const geo = new THREE.PlaneGeometry(.22, .22), cols = ['#ffa65c', '#ff7a1f', '#fff1d6', '#ffd27a'];
+    gbPool = [];
+    for (let i = 0; i < GB_N; i++) {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: cols[i % 4], transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+      m.renderOrder = 3; m.frustumCulled = false; m.visible = false; scene.add(m); gbPool.push({ m, age: GB_LIFE, vx: 0, vy: 0, vz: 0 });
+    }
+  }
+  for (let i = 0; i < GB_N; i++) {
+    const a = i * 2.39996, r = 1 + (i % 4) * .45, q = gbPool[i]; // golden-angle spread, fixed
+    q.vx = Math.cos(a) * r; q.vz = Math.sin(a) * r; q.vy = 3 + (i % 3) * .7; q.age = 0;
+    q.m.position.set(x, worldData.groundY(x, z) + 2.4, z); q.m.visible = true;
+  }
+}
+function updateGoalBurst(dt) {
+  if (!gbPool) return;
+  const off = dustSuppressed();
+  for (let i = 0; i < GB_N; i++) {
+    const q = gbPool[i]; if (q.age >= GB_LIFE) { q.m.visible = false; continue; }
+    if (off) { q.age = GB_LIFE; q.m.visible = false; continue; }
+    q.age += dt; q.vy -= 6 * dt; q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt;
+    q.m.quaternion.copy(camera.quaternion); q.m.material.opacity = Math.max(0, 1 - q.age / GB_LIFE);
+  }
+}
+function goalBurstAtEnd(f) { // the goal end the ball just crossed, read from the football snapshot (ball still at the line)
+  const sn = football && football.snapshot; if (!sn || !f) return;
+  const sg = f.along === 'x' ? Math.sign(sn.x - f.x) || 1 : Math.sign(sn.z - f.z) || 1;
+  goalBurst(f.along === 'x' ? f.x + sg * f.half : f.x, f.along === 'x' ? f.z : f.z + sg * f.half);
+}
 function updateDustPuffs(dt) {
+  updateGoalBurst(dt);
   if (dustSuppressed()) {
     if (dustPool) { for (let i = 0; i < DUST_N; i++) { const p = dustPool[i]; p.m.visible = false; p.age = DUST_LIFE; } }
     dustLX = null; dustLZ = null;
@@ -2593,7 +2627,7 @@ const clothingAction=document.createElement('button');clothingAction.id='btn-ven
 function nearClothingVenue(){const q=worldData?.clothingVenue;return q&&player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!state._protoPrague&&!player.vkind&&(player.alt||0)<.3&&Math.hypot(player.x-q.x,player.z-q.z)<5;}
 clothingAction.onclick=()=>{if(nearClothingVenue()&&!worldInputOwned()){setPanel('look');outing.record('fitting');}};
 function clothingVenueTick(){clothingAction.hidden=!nearClothingVenue()||worldInputOwned();}
-let football=null;function footballTick(dt){if(!football)football=createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state._protoPrague,scene:()=>scene,onGoal:field=>footballVisit.recordGoal(field),onMessage:t=>pushToast(t,'football')});football.tick(dt);}
+let football=null;function footballTick(dt){if(!football)football=createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state._protoPrague,scene:()=>scene,onGoal:field=>{footballVisit.recordGoal(field);goalBurstAtEnd(field);},onMessage:t=>pushToast(t,'football')});football.tick(dt);}
 
 /* ---------- main loop ---------- */
 let lastT = 0,discoveryCollectionView=false;
@@ -4894,7 +4928,7 @@ function ludoRender() {
 }
 document.addEventListener('DOMContentLoaded', boot);
 { const cl = document.getElementById('credits-link'); if (cl) cl.onclick = e => { e.preventDefault(); setPanel('help'); }; }
-window.__lk = { toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateDustPuffs(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get dust() { return dustPool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
+window.__lk = { goalBurst, toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateDustPuffs(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get dust() { return dustPool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
 
 /* ---- social DMs / server block / report (SOCIAL flag; every path below is unreachable when SOCIAL_ON is false) ---- */
 var SOCIAL_ON = false, PAIR_UI_ON=false;
