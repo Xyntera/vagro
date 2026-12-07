@@ -1284,3 +1284,63 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 
 /* #63 follow-up: emote buttons keep a 44px tap size on short phones (column still ends well above Run and Jump) */
 @media (max-width: 640px) and (max-height: 700px) { .lk-emotes { gap: 4px; } .lk-emotes button { width: 44px; min-width: 44px; height: 44px; } }
+
+/* #62 How to play card: closed by default so the rest of Help stays put. Text and CSS only. */
+#panel-help { overflow-x: hidden; }
+#panel-help > .lk-close { z-index: 3; }
+#panel-help .lk-howto {
+  margin: 0 40px 14px 0;
+  border: 1px solid rgba(255, 138, 42, .45);
+  border-radius: 16px;
+  background: rgba(20, 14, 10, .72);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+#panel-help .lk-howto summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  cursor: pointer;
+  list-style: none;
+  font: 700 15px/1.3 system-ui, sans-serif;
+  color: #ffe8d2;
+  overflow-wrap: anywhere;
+}
+#panel-help .lk-howto summary::-webkit-details-marker { display: none; }
+#panel-help .lk-howto summary::marker { content: ""; }
+#panel-help .lk-howto summary::after {
+  content: "";
+  margin-left: auto;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #ff8a2a;
+  border-bottom: 2px solid #ff8a2a;
+  transform: translateY(-2px) rotate(45deg);
+}
+#panel-help .lk-howto[open] summary::after { transform: translateY(2px) rotate(-135deg); }
+#panel-help .lk-howto summary:focus-visible {
+  outline: 2px solid #ffe8ad;
+  outline-offset: -3px;
+  border-radius: 14px;
+}
+#panel-help .lk-howto ol {
+  list-style: none;
+  margin: 0;
+  padding: 0 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#panel-help .lk-howto li {
+  margin: 0;
+  min-width: 0;
+  font: 400 14px/1.45 system-ui, sans-serif;
+  color: rgba(238, 242, 244, .88);
+  overflow-wrap: anywhere;
+}
+#panel-help .lk-howto li strong { color: #ffb070; font-weight: 700; }
+#panel-help .lk-howto li span { white-space: nowrap; }
