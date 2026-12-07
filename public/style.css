@@ -1244,3 +1244,10 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 /* Tap target sweep (#40): launchpad fields, travel search and chat quick replies reach 44px */
 #lp-kind, #lp-name, #lp-symbol, #lp-desc, #travel-search { min-height: 44px; box-sizing: border-box; }
 #panel-chat .lk-mini { min-height: 44px; min-width: 44px; }
+/* #41 Stage events: short empty copy, and a 44px Retry when a list cannot load. Stays in the panel flow. */
+#panel-events .lk-events-state{list-style:none;margin:4px 0 12px;padding:0}
+#panel-events .lk-events-state .lk-sub{margin:0 0 8px}
+#panel-events .lk-events-retry{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:44px;min-height:44px;min-width:44px;padding:0 18px;border:0;border-radius:999px;background:linear-gradient(180deg,#ffa65c,#ff7a1f);color:#1d0b00;font:800 15px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 10px 28px -8px rgba(255,122,31,.55),inset 0 1px 0 rgba(255,255,255,.4)}
+#panel-events .lk-events-retry:active{transform:scale(.97)}
+#panel-events .lk-events-retry:focus-visible{outline:2px solid #ffa65c;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){#panel-events .lk-events-retry:active{transform:none}}
