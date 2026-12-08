@@ -1938,7 +1938,11 @@ const PLAZA_NOTCH = {
     return {
       dy: -.42,
       nearShore(x, z) { return Math.abs(dOf(x, z) - rr) < 20; },
-      toWater(x, z) { const d = dOf(x, z); return d < .01 ? [rr, 0] : [x / d * rr, z / d * rr]; },
+      toWater(x, z) { /* bridge decks sit over the water: board beside them, not on the asphalt (the boat model rendered on the road at the arm crossings) */
+        const d = dOf(x, z); if (d < .01) return [rr + 0, 0];
+        let a = Math.atan2(z, x); const BG = [0, Math.PI / 2, Math.PI, -Math.PI / 2, 2.448, -2.448], PAD = .17, TAU = 2 * Math.PI;
+        for (const c of BG) { const df = ((a - c) % TAU + 3 * Math.PI) % TAU - Math.PI; if (Math.abs(df) < PAD) { a = c + (df >= 0 ? PAD : -PAD); break; } }
+        return [Math.cos(a) * rr, Math.sin(a) * rr]; },
       toLand(x, z) {
         const d = dOf(x, z) || 1, ux = x / d, uz = z / d, outFirst = d >= rr; let first = null;
         for (const sg of outFirst ? [1, -1] : [-1, 1]) for (const r of [half + 3, half + 4.5, half + 6.5]) { const rad = rr + sg * r, q = [ux * rad, uz * rad]; if (!first) first = q; if (free(q)) return q; }
