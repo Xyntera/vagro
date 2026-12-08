@@ -1,4 +1,4 @@
-time: Tue Dec  8 12:54:21 IST 2026
-current item: #141 ride menu, main menu, tap sizes
+time: Tue Dec  8 13:00:46 IST 2026
+current item: #132 chat chips wrap
 next step: #123 landmark pass, next #7 monument
-last main commit: 47c5682 Main Menu: sticky header, Reset beside help text, 44px Points pill and Meet link (#141)
+last main commit: d98d984 Chat quick reactions wrap instead of clipping the last chip (#132)
