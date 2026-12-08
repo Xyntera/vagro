@@ -628,7 +628,7 @@ function updateBalls(dt) {
       const cl = worldData.clampBall ? worldData.clampBall(b.x, b.z) : worldData.clampSwim(b.x, b.z); b.x = cl[0]; b.z = cl[1]; // 148: balls soak past the swim band into the BALL_OUT zone (was: never past the swim band)
       if (b.owner === 'me' && Date.now() - b.claimT > 4000 && !b.vx && !b.vz) b.owner = null; // release a resting ball
     }
-    const inW = worldData.inSwim(b.x, b.z) || (worldData.inSeaOpen && worldData.inSeaOpen(b.x, b.z)), bob = inW ? Math.sin(performance.now() / 400 + b.x) * .06 : 0; // 148: float+bob in the open-sea soak zone too
+    const inW = worldData.inSwim(b.x, b.z) || (worldData.inSeaOpen && worldData.inSeaOpen(b.x, b.z)), bob = inW && !reducedMotion() ? Math.sin(performance.now() / 400 + b.x) * .06 : 0; // 148: float+bob in the open-sea soak zone too
     b.mesh.position.set(b.x, (inW ? .85 : worldData.groundY(b.x, b.z) + .5) + bob, b.z); // sea surface is y=1.0 (cities.js sea slab top); a floating ball rides ~2/3 emerged
     const sp = Math.hypot(b.vx, b.vz);
     if (sp > .01) { _v.set(b.vz / sp, 0, -b.vx / sp); b.mesh.rotateOnWorldAxis(_v, Math.min(.35, sp * dt / .5)); }
@@ -2701,7 +2701,7 @@ function clearStageEffects() {
 }
 function stageTick(dt) {
   const wb = worldData && worldData.stage && worldData.stage.beams;
-  if (wb) { const t = performance.now() / 1000; for (let i = 0; i < wb.length; i++) { wb[i].rotation.x = .55 + Math.cos(t * .45 + i * 1.7) * .22; wb[i].rotation.z = Math.sin(t * .6 + i * 2.1) * .5; } }
+  if (wb && !reducedMotion()) { const t = performance.now() / 1000; for (let i = 0; i < wb.length; i++) { wb[i].rotation.x = .55 + Math.cos(t * .45 + i * 1.7) * .22; wb[i].rotation.z = Math.sin(t * .6 + i * 2.1) * .5; } }
   if (performance.now() - liveShowT > 15000) { liveShowT = performance.now(); pollLiveShow(); }
   stageT -= dt; if (stageT > 0) return; stageT = .3;
   if(player){
@@ -2896,8 +2896,9 @@ function loop(t) {
     const dx = p.x - (player ? player.x : 1e9), dz = p.z - (player ? player.z : 1e9);
     if (dx * dx + dz * dz < 4.6) onCollect(p);
   }
-  for (const c of worldData.clouds) { c.position.x += dt * .7; if (c.position.x > 220) c.position.x = -220; }
-  for (const b of worldData.butterflies) {
+  const rm133 = reducedMotion(); /* #133: reduced motion stops decorative ambient loops (clouds, butterflies, birds, flapping banners, bobbing markers) */
+  if (!rm133) for (const c of worldData.clouds) { c.position.x += dt * .7; if (c.position.x > 220) c.position.x = -220; }
+  for (const b of (rm133 ? [] : worldData.butterflies)) {
     b.userData.t += dt;
     b.userData.w1.rotation.y = Math.sin(b.userData.t * 14) * .8;
     b.userData.w2.rotation.y = -Math.sin(b.userData.t * 14) * .8;
@@ -2917,7 +2918,7 @@ function loop(t) {
     scene.add(birdsGrp);
   }
   { const px = player ? player.x : camera.position.x, pz = player ? player.z : camera.position.z, tt = performance.now() / 1000;
-    birdsGrp.visible = state.stage === 'play' && !state.monsoon;
+    birdsGrp.visible = state.stage === 'play' && !state.monsoon && !rm133;
     if (birdsGrp.visible) for (const b of birdsGrp.userData.birds) {
       b.a += b.sp * dt; const x = px + Math.cos(b.a) * b.rad, z = pz + Math.sin(b.a) * b.rad;
       b.g.position.set(x, b.h + Math.sin(tt * .6 + b.ph) * 1.2, z); b.g.rotation.y = -b.a + (b.sp > 0 ? 0 : Math.PI);
@@ -3382,7 +3383,7 @@ function nearestParked() {
 let parkMarker = null;
 function markParked(p) {
   if (!parkMarker) { parkMarker = new THREE.Mesh(new THREE.ConeGeometry(.35, .7, 4), new THREE.MeshBasicMaterial({ color: '#ffd24a' })); parkMarker.rotation.x = Math.PI; scene.add(parkMarker); }
-  parkMarker.visible = !!p; if (p) parkMarker.position.set(p.bx, worldData.groundY() + 3.1 + Math.sin(performance.now() / 250) * .15, p.bz);
+  parkMarker.visible = !!p; if (p) parkMarker.position.set(p.bx, worldData.groundY() + 3.1 + (reducedMotion() ? 0 : Math.sin(performance.now() / 250) * .15), p.bz);
 }
 function enterParked() {
   if (!player || state.taxi || player.pk) return;
