@@ -1,4 +1,4 @@
-time: Tue Dec  8 13:00:46 IST 2026
-current item: #132 chat chips wrap
+time: Tue Dec  8 13:10:26 IST 2026
+current item: Short-window ride/menu fit, R key
 next step: #123 landmark pass, next #7 monument
-last main commit: d98d984 Chat quick reactions wrap instead of clipping the last chip (#132)
+last main commit: e3d6ec1 Short desktop windows: Ride list and Menu fit (Boat, Reset), R opens Ride list, Points pill spacing (#20)
