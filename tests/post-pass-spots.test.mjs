@@ -98,3 +98,15 @@ test('fountain and bandstand sit near the plaza in most cities', () => {
   console.log('far from plaza:', far.length, far.join(' '));
   assert.ok(far.length <= 12, 'too many far placements: ' + far.join(' '));
 });
+
+// #7 stone arch: visual-only post-pass with a map stop, every city except the Hub.
+test('stone arch places in every city with a map stop', () => {
+  const missing = [];
+  for (const id of cities) {
+    const w = buildCity(new THREE.Scene(), id);
+    const f = w.group.userData.stoneArch;
+    if (id === 'elysiumhub') { assert.equal(f, undefined, 'hub has no arch'); continue; }
+    if (!(Array.isArray(f) && f.length === 2) || !w.places.some(p => p.name === 'Stone arch')) missing.push(id);
+  }
+  assert.deepEqual(missing, [], 'cities with no clear arch site: ' + missing.join(','));
+});
