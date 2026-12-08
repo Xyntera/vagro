@@ -4529,11 +4529,24 @@ async function voiceJoin(listenOnly) {
   if (jr && jr.hear) { V.hearSet = new Set(jr.hear); V.inSet = new Set(jr.inbound || []); } if (jr && jr.room) V.room = jr.room;
   try { if (!V.ac && (window.AudioContext || window.webkitAudioContext)) { V.ac = new (window.AudioContext || window.webkitAudioContext)(); const ac=V.ac;ac.onstatechange=()=>{if(V.ac===ac&&V.on)voiceRender();};if (V.ac.state === 'suspended') V.ac.resume().catch(() => {}); } } catch {}
   V.on = true; $('voice-intro').hidden = true; $('voice-live').hidden = false; voiceScopeRender();
-  if (V.transport === 'livekit') { try { await voiceLiveKitJoin(session, listenOnly); } catch (e) { if (session === voiceSession) { V.transport = 'p2p'; pushToast('Live voice service unavailable; using direct voice.'); } } } /* LiveKit failure falls back to the P2P mesh for this session */
+  if (V.transport === 'livekit') { try { await voiceLiveKitJoin(session, listenOnly); } catch (e) { if (session === voiceSession) { const msg = /resting/.test(String(e && e.message)) ? 'Voice is resting for this month.' : 'Voice service unavailable. Try again soon.'; voiceCleanup(); pushToast(msg); return; } } } /* no peer-to-peer fallback: that path exposed player IP addresses */
   if (V.stream) voiceLevelWatch(V.stream, session);
   clearInterval(V.timer); V.timer = setInterval(voicePoll, 1000); clearInterval(V.st); V.st = setInterval(voiceStats, 2000); voicePoll();
   if (!V.resumeHook) { V.resumeHook = true; const resumeAudio = () => { if (!V.on) return; if (V.ac && (V.ac.state === 'suspended' || V.ac.state === 'interrupted')) V.ac.resume().catch(() => {}); for (const p of V.peers.values()) if (p.audio) p.audio.play().catch(() => {}); for (const a of V.lkAudio.values()) a.el.play().catch(() => {}); }; document.addEventListener('touchend', resumeAudio, { passive: true }); document.addEventListener('click', resumeAudio); } // mobile browsers can re-suspend audio after the join gesture; any later tap revives it
   } finally { if(session===voiceSession){V.busy=false;V.joining=null;voiceJoinUi();} }
+}
+function voiceLkSpatial(pos, me) { /* positional volume: full within 10 m, fading to 20% at 80 m; unknown spots stay at full */
+  const mp = pos && pos[me]; if (!mp) return;
+  for (const [id, a] of V.lkAudio) { const p = pos[id]; let g = 1; if (p) { const d = Math.hypot(p[0] - mp[0], p[1] - mp[1]); g = d <= 10 ? 1 : Math.max(0.2, 1 - 0.8 * (d - 10) / 70); } a.el.volume = Math.max(0, Math.min(1, voiceVol(id) * g)); }
+}
+function voiceIdleCheck(members, me) { /* usage guard: leave after 3 min alone, 6 min with nobody speaking, or 2 min with the tab hidden; each free minute counts */
+  const now = Date.now(); if (!V.idle) V.idle = { quiet: now, alone: now, hidden: 0 };
+  const others = (members || []).filter(m => m.id !== me).length;
+  if (others > 0) V.idle.alone = now;
+  if (V.speaking || V.lkSpoke && now - V.lkSpoke < 1000) V.idle.quiet = now;
+  if (document.hidden) { if (!V.idle.hidden) V.idle.hidden = now; } else V.idle.hidden = 0;
+  const why = now - V.idle.alone > 180000 ? 'alone' : now - V.idle.quiet > 360000 ? 'quiet' : V.idle.hidden && now - V.idle.hidden > 120000 ? 'hidden' : '';
+  if (why) { voiceLeave().then(() => pushToast('Left voice after a quiet spell. Tap Voice to rejoin.')); }
 }
 async function voiceLiveKitJoin(session, listenOnly) { /* LiveKit SFU media path (Dec 1): one global room; membership, block and report stay on our server; playback through the same proven <audio> element path */
   if (!window.LivekitClient) { /* #59 loaded on first use instead of at page start (saves 139 KB br on first load) */
@@ -4564,6 +4577,8 @@ async function voiceLiveKitJoin(session, listenOnly) { /* LiveKit SFU media path
   if (!V.lkWatch) V.lkWatch = setInterval(() => { if (!V.on || !V.lk) return; for (const x of V.lkAudio.values()) { if (x.el.paused) x.el.play().catch(() => {}); } if (!V.lk.canPlaybackAudio) { /* needs a gesture */ } }, 2500);
   { const unlock = () => { try { if (V.lk === room && !room.canPlaybackAudio) room.startAudio().catch(() => {}); } catch {} }; document.addEventListener('touchend', unlock, { passive: true }); document.addEventListener('click', unlock); }
   room.on(LivekitClient.RoomEvent.Disconnected, () => { if (V.lk === room && V.on) pushToast('Voice connection dropped. Leave and rejoin voice.'); });
+  room.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, sp => { if (sp && sp.length) V.lkSpoke = Date.now(); });
+  V.idle = null;
   await room.connect(tk.url, tk.token);
   if (session !== voiceSession) { try { room.disconnect(); } catch {} if (V.lk === room) V.lk = null; throw new Error('stale session'); }
   if (!listenOnly && V.stream) { const mt = V.stream.getAudioTracks()[0]; if (mt) await room.localParticipant.publishTrack(mt, { source: LivekitClient.Track.Source.Microphone }); }
@@ -4699,7 +4714,7 @@ async function voicePollInner() {
   if(city!==state.city||gen!==state._cityGen)return;
   V.pollStale=false;V.members = r.members; if (r.hearMax) V.hearMax = r.hearMax;
   const me = state.account.playerId;
-  if (V.transport === 'livekit' && V.lk) { /* LiveKit carries media; mesh peers stay off this session */ V.hearSet = new Set(r.hear || []); V.inSet = new Set(r.inbound || []); for (const [id, p] of [...V.peers]) { voiceDetach(id); voiceClosePeer(id); } } else {
+  if (V.transport === 'livekit' && V.lk) { /* LiveKit carries media; mesh peers stay off this session */ V.hearSet = new Set(r.hear || []); V.inSet = new Set(r.inbound || []); voiceLkSpatial(r.pos, me); voiceIdleCheck(r.members, me); for (const [id, p] of [...V.peers]) { voiceDetach(id); voiceClosePeer(id); } } else {
   const hearNew = new Set(r.hear || []), inNew = new Set(r.inbound || []);
   const ids = new Set([...hearNew, ...inNew]); // connect only to voices nearby and to those nearby enough to hear us - not the whole room
   for (const [id, p] of [...V.peers]) { if (!ids.has(id)) { voiceDetach(id); voiceClosePeer(id); } else if (p.audible !== hearNew.has(id)) { p.audible = hearNew.has(id); if (p.audible && p.trackStream) voiceAttach(id, p, p.trackStream); if (!p.audible) { voiceDetach(id); if (p.audio) { p.audio.remove(); p.audio = null; } } } }
