@@ -2485,7 +2485,7 @@ const PLAZA_NOTCH = {
       const pr = kind === 'taxi' || kind === 'rickshaw' ? 1.5 : kind === 'cafe' ? 1.3 : kind === 'phonebox' ? .8 : kind === 'vending' ? .7 : .5;
       const alongX = i % 2 === 0, t = (R() * 2 - 1) * (S - 14), side = (R() < .5 ? -1 : 1) * (4.5 + pr + .5); // roadside: whole prop footprint + .5 gap clear of the asphalt (was +/-3.2, ON the road)
       const x = alongX ? t : side, z = alongX ? side : t;
-      if (apBlock(x, z, 3) || !inLand(x, z) || inRiver(x, z, 2) || Math.hypot(x, z + 26) < 24 || Math.hypot(x, z) < 12) continue;
+      if (apBlock(x, z, 3) || !inLand(x, z) || inRiver(x, z, 2) || Math.hypot(x, z + 26) < 24 || Math.hypot(x, z) < 12 || Math.hypot(x, z - 10) < 12) continue; // #136: the 12u origin guard leaves spawn (0,10) exposed — a Singapore palm prop at (-5.5,15.57), 7.8u from spawn, filled the left edge of the spawn view. Keep street props 12u clear of the spawn point too (same radius as the origin guard; no R() stream change, props are only skipped, never moved).
       if (roadKeep(x, z, pr + .5)) continue; // arms/ring/intersections too: footprint, not just centre, stays off every road
       if (kind === 'taxi' || kind === 'rickshaw') { put(world, box(alongX ? 3.4 : 1.8, 1.1, alongX ? 1.8 : 3.4, pc), x, 1.3, z); put(world, box(alongX ? 1.8 : 1.4, .8, alongX ? 1.4 : 1.8, kind === 'taxi' ? '#222' : '#1a1a1a'), x, 2.1, z); colliders.push({ x, z, r: 1.5, h: 3 }) /* parked-taxi prop top ~2.5 */; }
       else if (kind === 'phonebox') { put(world, box(1.1, 2.4, 1.1, pc), x, 1.8, z); put(world, box(.9, 1.2, .08, '#bfe4ff'), x, 2, z + .56); colliders.push({ x, z, r: .8, h: 3.5 }) /* phonebox top ~3.0 */; }
