@@ -1381,6 +1381,15 @@ function syncVehicle(holder) {
   }
 }
 function idSeed(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
+/* #20: the world edge on the land sides is backed by a sea-coloured band, so walkers stop at the edge with 'water' in view and no boat spot. Tell them where the real shore is, from the current camera. */
+function shoreHint(B) {
+  try {
+    const [sx, sz] = B.toWater(player.x, player.z), d = Math.round(Math.hypot(sx - player.x, sz - player.z));
+    const v = new THREE.Vector3(sx, 1, sz), fwd = camera.getWorldDirection(new THREE.Vector3()), to = v.clone().sub(camera.position);
+    const where = to.dot(fwd) < 0 ? 'behind you' : (() => { const x = v.clone().project(camera).x; return x < -.25 ? 'to your left' : x > .25 ? 'to your right' : 'straight ahead'; })();
+    return 'Walk to the water to board a boat. The shore is ' + d + ' m ' + where + '.';
+  } catch { return 'Walk to the water to board a boat.'; }
+}
 function toggleRide(kind) {
   if (!player || state.transit) return; // 150: the route vehicle is the crossing
   if ((player.alt || 0) > .3) { pushToast('Land first.', 'fly'); return; }
@@ -1392,7 +1401,7 @@ function toggleRide(kind) {
   const B = worldData.boat;
   if (next === 'boat') {
     if (!B) { pushToast('Boats are in coastal, river and canal cities. Try New York, London, Amsterdam or Paris.'); return; }
-    if (!B.nearShore(player.x, player.z)) { pushToast('Walk to the water to board a boat.'); return; }
+    if (!B.nearShore(player.x, player.z)) { pushToast(shoreHint(B)); return; }
     [player.x, player.z] = B.toWater(player.x, player.z);
   } else if (player.vkind === 'boat') {
     if (!B || !B.nearShore(player.x, player.z)) { pushToast('Sail back to the shore to get off.'); return; }
