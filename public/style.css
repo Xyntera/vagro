@@ -1155,6 +1155,14 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
 #ride-menu.open{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
 #ride-menu #ride-close,#ride-menu #btn-calltaxi{grid-column:1/-1}
 #ride-menu .lk-ridebtn{min-width:0;padding-left:8px;padding-right:8px}
+/* #141: Main Menu on a 390x844 phone. (1) Back to game scrolled off the top, so the header is sticky. (2) The camera-distance Reset sat between the slider and its Closer/Farther labels; it now shares a row with the help text, which also saves about 50px of scrolling. (3) Points pill and Meet link meet the 44px tap size. */
+.lk-mmenu>header{position:sticky;top:-18px;z-index:3;margin:-18px -18px 0;padding:18px 18px 10px;background:rgba(13,48,41,.97)}
+.lk-mmenu .lk-camera-distance{display:grid;grid-template-columns:1fr auto;column-gap:10px;align-items:center}
+.lk-mmenu .lk-camera-distance>label,.lk-mmenu .lk-camera-distance>input,.lk-mmenu .lk-camera-distance>.lk-camera-distance-ends{grid-column:1/-1}
+.lk-mmenu .lk-camera-distance>p{grid-column:1;grid-row:4;margin:0}
+.lk-mmenu .lk-camera-distance>.lk-cam-reset{grid-column:2;grid-row:4;margin:0}
+#points-pill{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
+.lk-landmark #meet-link-btn{min-height:44px;min-width:44px}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
