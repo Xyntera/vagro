@@ -336,6 +336,7 @@ function setPanel(p) {
   $('panel-echo').hidden = state.panel !== 'echo';
   $('panel-freeze').hidden = state.panel !== 'freeze';
   $('panel-voice').hidden = state.panel !== 'voice';
+  if (state.panel === 'voice') voiceMinutesRefresh();
   $('panel-dm').hidden = state.panel !== 'dm' || !SOCIAL_ON;
   if (state.panel === 'dm' && SOCIAL_ON) dmOpen(); else dmStop();
   $('panel-account').hidden = state.panel !== 'account';
@@ -4452,6 +4453,7 @@ function voiceWire() {
   } catch { pushToast('This browser could not play a test sound.', 'voice', true); } };
   $('voice-join').onclick = () => voiceJoin(false);
   $('voice-listen').onclick = () => voiceJoin(true);
+  { const dl = $('voice-denied-listen'); if (dl) dl.onclick = () => { $('voice-denied').hidden = true; voiceJoin(true); }; } /* Vesper QA: mic blocked offers listen-only right in the panel */
   $('voice-cancel').onclick = () => voiceLeave();
   $('voice-leave').onclick = () => voiceLeave(); $('voice-tap').onclick = voiceTap;
   $('btn-mic').onclick = () => micToggle(); micBtnRender(); voiceScopeRender();
@@ -4492,6 +4494,9 @@ async function micToggle() {
   micBtnRender();
 }
 let voiceSession=0,voicePendingJoin=null;
+function voiceMinutesRefresh() { /* Vesper QA: show the shared free voice allowance so nobody wonders why voice rests */
+  fetch('/api/health').then(r => r.json()).then(h => { const el = $('voice-minutes'); if (!el || !h.voiceMinuteCap) return; el.hidden = false; el.textContent = 'Free voice this month: ' + Math.min(h.voiceMinutes || 0, h.voiceMinuteCap) + ' of ' + h.voiceMinuteCap + ' minutes used by everyone.'; }).catch(() => {});
+}
 function voiceJoinUi(){
  const pending=!!V.joining,leaving=!!V.leaving,el=$('voice-join-status');
  $('voice-join').disabled=$('voice-listen').disabled=pending||leaving;
@@ -4520,7 +4525,7 @@ async function voiceJoin(listenOnly) {
   V.listenOnly = listenOnly; V.muted = false;
   if (!listenOnly) {
     try { const stream=await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false, channelCount: 1, latency: 0 } });if(session!==voiceSession){stream.getTracks().forEach(t=>t.stop());return;}V.stream=stream;voiceWatchCapture(stream,session);if(session!==voiceSession)return; }
-    catch { if(session===voiceSession)pushToast('Microphone not allowed. You can join listen-only.');return; }
+    catch { if(session===voiceSession){pushToast('Microphone not allowed. You can join listen-only.');const dn=$('voice-denied');if(dn){dn.hidden=false;state.panel!=='voice'&&typeof setPanel==='function'&&setPanel('voice');}} return; }
   }
   if(state._positionSuppressed){voiceCleanup();pushToast('Another tab is driving this account. Microphone stopped here.');return;}
   V.joining='room';voiceJoinUi();
