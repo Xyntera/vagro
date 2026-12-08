@@ -2906,6 +2906,20 @@ const PLAZA_NOTCH = {
       for (const [r, y, h, rr] of [[4.6, 5.9, 1.3, 3.4], [3.8, 7.4, 1.3, 2.8], [3, 8.9, 1.5, 2.2]]) { put(tg, cyl(rr, r, .3, 24, '#2f5f9a'), 0, y - .6, 0); put(tg, cone(r, h, 24, '#2f6fb0'), 0, y + .3, 0); }
       put(tg, cyl(.14, .14, 1.4, 8, '#e8b83c'), 0, 10.9, 0).castShadow = false;
       places.push({ name: 'Temple of Heaven-inspired round hall', x: ts[0], z: ts[1] + 8, r: 10 }); } }
+  /* #7 Los Angeles: one more original landmark, a Griffith Observatory-inspired hall: a long white Art Deco body with a central copper dome and two small flanking domes, on a stepped terrace. POST-PASS, no RNG draw and no collider change: walk-through scenery with a map place, like the Beijing hall. First clear site on a fixed ring; skipped if none is clear. Original low-poly model from boxes and spheres (stylised, not surveyed). */
+  if (id === 'losangeles') {
+    const okO = (x, z) => Math.abs(x) < lim - 16 && Math.abs(z) < lim - 16 && !roadAsphalt(x, z, 9) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 9 + c.hw && Math.abs(z - c.z) < 9 + c.hd : Math.hypot(x - c.x, z - c.z) < 9 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 18);
+    let os = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86, 94, 102]) { for (let k = 0; k < 48 && !os; k++) { const ang = k * Math.PI / 24 + Math.PI / 11, ox = Math.sin(ang) * rad, oz = -26 + Math.cos(ang) * rad; if (okO(ox, oz)) os = [ox, oz]; } if (os) break; }
+    if (os) { const og = new THREE.Group(); og.position.set(os[0], 0, os[1]); world.add(og); world.userData.observatoryHall = os;
+      put(og, box(18, .5, 8, '#d8d4c8'), 0, .87, 0).castShadow = false;
+      put(og, box(16, .5, 6.6, '#e4e0d4'), 0, 1.37, 0);
+      put(og, box(13, 3.4, 4.6, '#f2eee4'), 0, 3.3, 0);
+      put(og, box(4.6, 4.4, 5, '#f6f2e8'), 0, 3.8, 0);
+      for (const dx of [-5.2, 5.2]) { put(og, box(3, 4, 4.8, '#f2eee4'), dx, 3.6, 0); const sd = put(og, sph(1.2, '#6aa890'), dx, 5.6, 0); sd.scale.y = .8; }
+      const md = put(og, sph(2.6, '#6aa890'), 0, 6, 0); md.scale.y = .8;
+      put(og, box(.18, 1.2, .18, '#c8c4b8'), 0, 8.5, 0).castShadow = false;
+      for (const dx of [-1.6, 0, 1.6]) put(og, box(.6, 2.6, .5, '#cfc9ba'), dx, 2.9, 2.6).castShadow = false;
+      places.push({ name: 'Griffith Observatory-inspired hall', x: os[0], z: os[1] + 7, r: 10 }); } }
   /* list item 4 (Dec 5): aircraft treat a collider with no recorded height as a 26 m roof. A measured pass (unmerged meshes inside each footprint, all 37 cities, 1871 unlabeled colliders) found exactly five that stand taller than that, so planes could fly through them. Their measured tops (+1 m margin) are pinned here. Post-pass: no RNG, no placement or footprint change, only the blocking top of these five. The other ~1860 stay at the legacy 26 m line (1301 of them are really under 8 m: planes are kept higher than strictly needed, the safe direction). */
   for (const [fx, fz, fh] of (TALL_COLLIDER_TOPS[id] || [])) for (const c of colliders) if (c.h == null && Math.abs(c.x - fx) < .15 && Math.abs(c.z - fz) < .15) c.h = fh;
   /* issue #2 (option b): scenery-only side streets, post-pass, no RNG, no colliders; only in the cities with free ground */
