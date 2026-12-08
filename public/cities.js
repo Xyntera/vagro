@@ -2894,6 +2894,18 @@ const PLAZA_NOTCH = {
       put(gg, box(9.4, .5, 4, '#3a4a5a'), 0, 9.05, 0);
       put(gg, box(4, .4, 3, '#2f3e4e'), 0, 9.5, 0);
       places.push({ name: 'Gwanghwamun-inspired palace gate', x: gs[0], z: gs[1] + 7, r: 10 }); } }
+  /* #7 Beijing: one more original landmark, a Temple of Heaven-inspired round hall: three stepped marble terraces under a triple-eaved blue conical roof with a gold finial. POST-PASS, no RNG draw and no collider change: walk-through scenery with a map place, like the Seoul gate. First clear site on a fixed ring; skipped if none is clear. Original low-poly model from boxes, cylinders and cones (stylised, not surveyed). */
+  if (id === 'beijing') {
+    const okT = (x, z) => Math.abs(x) < lim - 16 && Math.abs(z) < lim - 16 && !roadAsphalt(x, z, 9) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 9 + c.hw && Math.abs(z - c.z) < 9 + c.hd : Math.hypot(x - c.x, z - c.z) < 9 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 18);
+    let ts = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86, 94, 102]) { for (let k = 0; k < 48 && !ts; k++) { const ang = k * Math.PI / 24 + Math.PI / 9, tx = Math.sin(ang) * rad, tz = -26 + Math.cos(ang) * rad; if (okT(tx, tz)) ts = [tx, tz]; } if (ts) break; }
+    if (ts) { const tg = new THREE.Group(); tg.position.set(ts[0], 0, ts[1]); world.add(tg); world.userData.heavenHall = ts;
+      put(tg, cyl(7.2, 7.6, .5, 28, '#e8e4dc'), 0, .87, 0).castShadow = false;
+      put(tg, cyl(5.8, 6.2, .5, 28, '#dedad0'), 0, 1.37, 0);
+      put(tg, cyl(4.4, 4.8, .5, 28, '#d4d0c4'), 0, 1.87, 0);
+      put(tg, cyl(3, 3, 3.4, 20, '#b8402f'), 0, 3.8, 0);
+      for (const [r, y, h, rr] of [[4.6, 5.9, 1.3, 3.4], [3.8, 7.4, 1.3, 2.8], [3, 8.9, 1.5, 2.2]]) { put(tg, cyl(rr, r, .3, 24, '#2f5f9a'), 0, y - .6, 0); put(tg, cone(r, h, 24, '#2f6fb0'), 0, y + .3, 0); }
+      put(tg, cyl(.14, .14, 1.4, 8, '#e8b83c'), 0, 10.9, 0).castShadow = false;
+      places.push({ name: 'Temple of Heaven-inspired round hall', x: ts[0], z: ts[1] + 8, r: 10 }); } }
   /* list item 4 (Dec 5): aircraft treat a collider with no recorded height as a 26 m roof. A measured pass (unmerged meshes inside each footprint, all 37 cities, 1871 unlabeled colliders) found exactly five that stand taller than that, so planes could fly through them. Their measured tops (+1 m margin) are pinned here. Post-pass: no RNG, no placement or footprint change, only the blocking top of these five. The other ~1860 stay at the legacy 26 m line (1301 of them are really under 8 m: planes are kept higher than strictly needed, the safe direction). */
   for (const [fx, fz, fh] of (TALL_COLLIDER_TOPS[id] || [])) for (const c of colliders) if (c.h == null && Math.abs(c.x - fx) < .15 && Math.abs(c.z - fz) < .15) c.h = fh;
   /* issue #2 (option b): scenery-only side streets, post-pass, no RNG, no colliders; only in the cities with free ground */
