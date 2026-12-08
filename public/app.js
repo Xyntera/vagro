@@ -2368,6 +2368,7 @@ function updateCamera(dt) {
   }
   const fpMode = cam.fp && !vk;
   if (!fpMode && cam._fpMode && cam.fp && vk && cam._pitchEase == null && cam.pitch < .3) cam._pitchEase = .42; // #145 vehicle forced us back to third person: ease, don't snap, to a usable framing
+  if (cam._pitchEase != null && fpMode) cam._pitchEase = null; // Codex P2 on #148: dismounting into first person inside the ease must not keep pulling the on-foot view
   if (cam._pitchEase != null) { if (reducedMotion()) { cam.pitch = cam._pitchEase; cam._pitchEase = null; } else { cam.pitch += (cam._pitchEase - cam.pitch) * Math.min(1, dt * 10); if (Math.abs(cam._pitchEase - cam.pitch) < .005) { cam.pitch = cam._pitchEase; cam._pitchEase = null; } } } // #145 pitch ramp ~300 ms; reduced motion snaps (no animation)
   cam._fpMode = fpMode;
   if (vk && cam.fp && !cam._vehNoted) { cam._vehNoted = true; pushToast('First person pauses while you ride - it resumes when you step off.', null, true); }

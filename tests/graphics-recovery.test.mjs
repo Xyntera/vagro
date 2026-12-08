@@ -45,3 +45,8 @@ test('default real timers work (no Illegal invocation) and delay the notice', as
   assert.deepEqual(log, ['show']);
   n.restored(); assert.deepEqual(log, ['show', 'hide']);
 });
+
+test('pitch ease is cancelled when first person resumes (#148 review)', () => {
+  const src = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(src, /cam\._pitchEase != null && fpMode\) cam\._pitchEase = null/);
+});
