@@ -677,6 +677,7 @@ function lkUsageTick(now) {
   if (lkUsage.last) { let n = 0; for (const m of voiceRooms.values()) n += m.size; lkUsage.seconds += Math.min(20, (now - lkUsage.last) / 1000) * n; }
   lkUsage.last = now;
 }
+setInterval(() => lkUsageTick(Date.now()), 10000).unref(); /* count even when nobody polls */
 const lkMinutes = () => Math.round(lkUsage.seconds / 60);
 const lkOverCap = () => lkMinutes() >= LK_MINUTE_CAP;
 function voiceSweep(now) {
@@ -738,8 +739,9 @@ function voiceView(room, pid, hide) {
   const conn = g.deg.get(pid) || new Set();
   const hear = (g.hear.get(pid) || []).filter(id => conn.has(id) && !hide.has(id)); // audible = wanted AND connected
   const inbound = [...conn].filter(id => hear.indexOf(id) < 0 && !hide.has(id));
-  const pos = {}; for (const id of hear) { const p = g.posOf(id); if (p) pos[id] = [+p.x.toFixed(1), +p.z.toFixed(1)]; }
-  { const mp = g.posOf(pid); if (mp) pos[pid] = [+mp.x.toFixed(1), +mp.z.toFixed(1)]; } /* own spot too: the LiveKit client scales each voice by distance */
+  const pos = {}; { const t0 = tracks.get(pid); /* same-city spots only (the global room spans cities, where distance means nothing) */
+    if (t0 && isFinite(t0.x) && isFinite(t0.z)) { pos[pid] = [+t0.x.toFixed(1), +t0.z.toFixed(1)]; for (const id of hear) { const t = tracks.get(id); if (t && t.city === t0.city && isFinite(t.x) && isFinite(t.z)) pos[id] = [+t.x.toFixed(1), +t.z.toFixed(1)]; } } }
+  /* own spot included: the LiveKit client scales each voice by distance */
   return { room, max: room.startsWith('dm:') ? 2 : VOICE_MAX, hearMax: VOICE_HEAR, members, hear, inbound, pos, me: pid };
 }
 
