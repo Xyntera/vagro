@@ -3094,9 +3094,9 @@ function renderLook() {
   chipRow($('look-outfits'), OUTFITS, lookDraft.outfit | 0, i => { lookDraft.outfit = i; lookDraft.outfitVar = 0; });
   chipRow($('look-outfitvars'), (OUTFITS[lookDraft.outfit | 0].pal || []).length > 1 ? ['Style A', 'Style B', 'Style C'] : [], lookDraft.outfitVar | 0, i => lookDraft.outfitVar = i);
   chipRow($('look-presets'), PRESETS, lookDraft.preset, i => lookDraft.preset = i);
-  chipRow($('look-skins'), SKIN_TONES, lookDraft.skin, i => lookDraft.skin = i, (b, c) => { b.style.background = c; b.classList.add('lk-chip-swatch'); });
+  chipRow($('look-skins'), SKIN_TONES, lookDraft.skin, i => lookDraft.skin = i, (b, c, i) => { b.style.background = c; b.classList.add('lk-chip-swatch'); b.setAttribute('aria-label', 'Skin tone ' + (i + 1)); });
   chipRow($('look-hairs'), HAIR_STYLES, lookDraft.hair, i => lookDraft.hair = i);
-  chipRow($('look-haircolors'), HAIR_COLORS, lookDraft.hairColor, i => lookDraft.hairColor = i, (b, c) => { b.style.background = c; b.classList.add('lk-chip-swatch'); });
+  chipRow($('look-haircolors'), HAIR_COLORS, lookDraft.hairColor, i => lookDraft.hairColor = i, (b, c, i) => { b.style.background = c; b.classList.add('lk-chip-swatch'); b.setAttribute('aria-label', 'Hair colour ' + (i + 1)); });
   $('look-colorway-label').hidden = (OUTFITS[lookDraft.outfit | 0].pal || []).length < 2;
   lookPreviewStart();
 }
