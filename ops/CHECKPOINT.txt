@@ -1,4 +1,4 @@
-time: Tue Dec  8 17:37:28 IST 2026
-current item: #107 Amsterdam bridge boarding snap (17f0af3)
-next step: next: #153 landscape QA, #131 focus order
-last main commit: 17f0af3 #107: Amsterdam boarding snaps beside bridge decks so the boat sits on water, not the road
+time: Tue Dec  8 19:09:52 IST 2026
+current item: #131 sticky side-panel close shipped (e5126a4)
+next step: next: #132 menu tap sweep / #141 thumb reach
+last main commit: e5126a4 #131: side-panel close button stays sticky in portrait so Tab never lands on an off-screen control (Help, Chat, Passport)
