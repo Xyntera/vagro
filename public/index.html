@@ -189,9 +189,11 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
     <h1 class="lk-h1 lk-h1-sm" id="look-title">Clothing studio</h1>
     <p class="lk-sub">Find a city style and see it move. No points spent. Save when you're ready.</p>
     <div class="lk-look-preview" id="look-preview"></div>
+    <p class="lk-sub">Dance in the world: tap a move and your character does it where you stand.</p><h2 class="lk-h2" id="look-moves-label">MOVES</h2><div class="lk-chips" id="look-moves"><button class="lk-chip" data-emote="bhangra">Bhangra</button><button class="lk-chip" data-emote="disco">Disco</button><button class="lk-chip" data-emote="robot">Robot</button><button class="lk-chip" data-emote="spin">Spin</button><button class="lk-chip" data-emote="moonwalk">Moonwalk</button><button class="lk-chip" data-emote="garba">Garba</button><button class="lk-chip" data-emote="kathak">Kathak</button><button class="lk-chip" data-emote="salsa">Salsa</button><button class="lk-chip" data-emote="breakdance">Break</button><button class="lk-chip" data-emote="ballet">Ballet</button><button class="lk-chip" data-emote="hula">Hula</button><button class="lk-chip" data-emote="twist">Twist</button><button class="lk-chip" data-emote="shuffle">Shuffle</button><button class="lk-chip" data-emote="jump">Jump</button><button class="lk-chip" data-emote="clap">Clap</button><button class="lk-chip" data-emote="bow">Bow</button></div>
     <div id="look-turn" class="lk-chips" aria-label="Inspect outfit"><button type="button" id="look-front" class="lk-chip is-on" aria-pressed="true">Front</button><button type="button" id="look-back" class="lk-chip" aria-pressed="false">Back</button><button type="button" id="look-spin" class="lk-chip" aria-pressed="false">Spin</button></div>
     <p id="look-turn-hint" class="lk-sub">Drag the character to turn. Or focus the preview and use left / right. Turning stays in this preview.</p>
     <div id="look-motion" class="lk-chips" aria-label="Preview movement"><button type="button" data-preview-motion="idle" class="lk-chip is-on" aria-pressed="true">Idle</button><button type="button" data-preview-motion="walk" class="lk-chip" aria-pressed="false">Walk</button><button type="button" data-preview-motion="run" class="lk-chip" aria-pressed="false">Run</button></div>
+
     <p id="look-selection" class="lk-sub" role="status"></p><h2 class="lk-h2" id="look-colorway-label">COLORWAY</h2><div class="lk-chips" id="look-outfitvars"></div>
     <div class="lk-wardrobe-heading"><h2 class="lk-h2">FIND YOUR STYLE</h2><button id="look-filter" type="button" class="lk-chip" aria-pressed="false">Styles for this place</button></div>
     <div id="look-wardrobe" class="lk-wardrobe"></div>
@@ -201,8 +203,7 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
     <h2 class="lk-h2">SKIN</h2><div class="lk-chips" id="look-skins"></div>
     <h2 class="lk-h2">HAIR</h2><div class="lk-chips" id="look-hairs"></div>
     <h2 class="lk-h2">HAIR COLOUR</h2><div class="lk-chips" id="look-haircolors"></div>
-    <h2 class="lk-h2">MOVES</h2><div class="lk-chips" id="look-moves"><button class="lk-chip" data-emote="bhangra">Bhangra</button><button class="lk-chip" data-emote="disco">Disco</button><button class="lk-chip" data-emote="robot">Robot</button><button class="lk-chip" data-emote="spin">Spin</button><button class="lk-chip" data-emote="moonwalk">Moonwalk</button><button class="lk-chip" data-emote="garba">Garba</button><button class="lk-chip" data-emote="kathak">Kathak</button><button class="lk-chip" data-emote="salsa">Salsa</button><button class="lk-chip" data-emote="breakdance">Break</button><button class="lk-chip" data-emote="ballet">Ballet</button><button class="lk-chip" data-emote="hula">Hula</button><button class="lk-chip" data-emote="twist">Twist</button><button class="lk-chip" data-emote="shuffle">Shuffle</button><button class="lk-chip" data-emote="jump">Jump</button><button class="lk-chip" data-emote="clap">Clap</button><button class="lk-chip" data-emote="bow">Bow</button></div>
-    </details>
+        </details>
     <div class="lk-actions-row">
       <button class="lk-btn lk-btn-ghost" data-close>Not now</button>
       <button class="lk-btn lk-btn-gold" id="look-save">Save</button>
