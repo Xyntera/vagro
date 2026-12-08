@@ -1,4 +1,4 @@
-time: Tue Dec  8 20:41:41 IST 2026
-current item: global pass 1/3 landing+docs (a82235d)
-next step: step 2: hide Kerala world from list/travel, relocate stored players; step 3 sweep
-last main commit: a82235d Global pass 1/3: landing and docs drop Kerala wording, hero is New York
+time: Tue Dec  8 20:47:14 IST 2026
+current item: global pass 2/3 Kerala world retired (28f12c3)
+next step: step 3 sweep docs; LiveKit swap build behind flag
+last main commit: 28f12c3 Global pass 2/3: Kerala world retired from play (travel list, air destinations, saved last city) and lands at the Hub; Malayalam script name removed

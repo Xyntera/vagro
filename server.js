@@ -568,7 +568,7 @@ const LIVEKIT_URL = process.env.LIVEKIT_URL || '', LIVEKIT_API_KEY = process.env
 const VOICE_TRANSPORT = process.env.VOICE_TRANSPORT || ((LIVEKIT_URL && LIVEKIT_API_KEY && LIVEKIT_API_SECRET) ? 'livekit' : 'p2p'); /* livekit = media through LiveKit Cloud SFU; p2p = the original WebRTC mesh (one-flag fallback) */
 function livekitAccessToken(identity, name, room, canPublish) { /* LiveKit access token: HS256 JWT, grants under the video claim (livekit-server-sdk format), 1h TTL */
   const now = Math.floor(Date.now() / 1000), b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const head = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ iss: LIVEKIT_API_KEY, sub: String(identity), name: String(name || ''), iat: now, nbf: now - 10, exp: now + 3600, video: { roomJoin: true, room, canPublish: !!canPublish, canSubscribe: true, canPublishData: false } });
+  const head = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ iss: LIVEKIT_API_KEY, sub: String(identity), name: String(name || ''), iat: now, nbf: now - 10, exp: now + 600, video: { roomJoin: true, room, canPublish: !!canPublish, canSubscribe: true, canPublishData: false } });
   return head + '.' + crypto.createHmac('sha256', LIVEKIT_API_SECRET).update(head).digest('base64url');
 }
 
@@ -667,7 +667,20 @@ const voiceRooms = new Map(), voiceOf = new Map(), voiceRate = new Map();
 const SHARED_TAXI = process.env.SHARED_TAXI === '1';
 const taxiReqs = new Map(), taxiRate = new Map();
 const TAXI_OPEN_MS = 180000, TAXI_LIVE_MS = 600000;
+/* LiveKit free-plan guard: estimated participant-minutes this month (members in a voice room x elapsed time). Over the cap, new tokens are refused until next month, so the 5,000 free minutes can't drain quietly. In memory: a dyno restart resets it, so the cap sits well under the plan. */
+const LK_MINUTE_CAP = Math.max(100, Number(process.env.LIVEKIT_MINUTE_CAP) || 3500);
+const lkUsage = { month: '', seconds: 0, last: 0 };
+function lkUsageTick(now) {
+  if (VOICE_TRANSPORT !== 'livekit') return;
+  const month = new Date(now).toISOString().slice(0, 7);
+  if (lkUsage.month !== month) { lkUsage.month = month; lkUsage.seconds = 0; }
+  if (lkUsage.last) { let n = 0; for (const m of voiceRooms.values()) n += m.size; lkUsage.seconds += Math.min(20, (now - lkUsage.last) / 1000) * n; }
+  lkUsage.last = now;
+}
+const lkMinutes = () => Math.round(lkUsage.seconds / 60);
+const lkOverCap = () => lkMinutes() >= LK_MINUTE_CAP;
 function voiceSweep(now) {
+  lkUsageTick(now);
   privateCalls.sweep(now);
   //290 expired transient diagnostics/rate windows must not grow across departed players.
   for (const [pid, rate] of voiceRate) if (now - rate.t > 1000) voiceRate.delete(pid);
@@ -726,6 +739,7 @@ function voiceView(room, pid, hide) {
   const hear = (g.hear.get(pid) || []).filter(id => conn.has(id) && !hide.has(id)); // audible = wanted AND connected
   const inbound = [...conn].filter(id => hear.indexOf(id) < 0 && !hide.has(id));
   const pos = {}; for (const id of hear) { const p = g.posOf(id); if (p) pos[id] = [+p.x.toFixed(1), +p.z.toFixed(1)]; }
+  { const mp = g.posOf(pid); if (mp) pos[pid] = [+mp.x.toFixed(1), +mp.z.toFixed(1)]; } /* own spot too: the LiveKit client scales each voice by distance */
   return { room, max: room.startsWith('dm:') ? 2 : VOICE_MAX, hearMax: VOICE_HEAR, members, hear, inbound, pos, me: pid };
 }
 
@@ -1221,6 +1235,7 @@ async function handleApi(req, res, url, parts) {
       }
       if (sub === 'livekit-token' && req.method === 'POST') { // LiveKit transport: join token for the global room; our voice rooms stay the membership/report layer
         if (VOICE_TRANSPORT !== 'livekit') return send(res, 404, { error: 'not found' });
+        lkUsageTick(Date.now()); if (lkOverCap()) return send(res, 429, { error: 'Voice is resting for this month. Text chat still works.' });
         const body = await readBody(req);
         const mroom = voiceOf.get(player.id);
         if (!mroom || mroom.startsWith('dm:')) return send(res, 409, { error: 'not in a voice room' });
@@ -1246,6 +1261,7 @@ async function handleApi(req, res, url, parts) {
         return send(res, 200, Object.assign(voiceView(mine, player.id, hide), { signals }));
       }
       if (sub === 'signal' && req.method === 'POST') {
+        if (VOICE_TRANSPORT === 'livekit') return send(res, 404, { error: 'not found' }); /* no peer-to-peer signalling when media runs on LiveKit */
         const body = await readBody(req);
         const r = voiceRate.get(player.id) || { t: now, n: 0 };
         if (now - r.t > 1000) { r.t = now; r.n = 0; } r.n++; voiceRate.set(player.id, r);
@@ -1840,6 +1856,7 @@ async function handleApi(req, res, url, parts) {
     if (req.method === 'GET' && url.pathname === '/api/voice-ice') { // public ICE config + voice transport flag: STUN + TURN relays (static-auth credentials, per-request, 24h TTL)
       const user = (Math.floor(Date.now() / 1000) + 86400) + ':littleworld';
       const cred = crypto.createHmac('sha1', TURN_STATIC_SECRET).update(user).digest('base64');
+      if (VOICE_TRANSPORT === 'livekit') return send(res, 200, { transport: VOICE_TRANSPORT, iceServers: [] }); /* media goes through LiveKit only: no STUN/TURN list, no peer-to-peer addresses */
       return send(res, 200, { transport: VOICE_TRANSPORT, iceServers: [
         { urls: ['stun:stun.cloudflare.com:3478', 'stun:openrelay.metered.ca:80'] },
         { urls: ['turn:staticauth.openrelay.metered.ca:80', 'turn:staticauth.openrelay.metered.ca:443', 'turn:staticauth.openrelay.metered.ca:443?transport=tcp'], username: user, credential: cred },
@@ -1848,7 +1865,7 @@ async function handleApi(req, res, url, parts) {
     }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     { const cut = Date.now() - 86400000; for (const [k, t] of legacyPlayers) if (t < cut) legacyPlayers.delete(k); }
-    return send(res, 200, { ok: true, storage: store.kind, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, legacyPlayers24h: legacyPlayers.size });
+    return send(res, 200, { ok: true, storage: store.kind, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, legacyPlayers24h: legacyPlayers.size });
   }
   return send(res, 404, { error: 'not found' });
 }
