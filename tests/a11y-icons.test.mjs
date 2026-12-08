@@ -46,6 +46,16 @@ test('every button.lk-icon has an accessible name', () => {
   }
 });
 
+test('every button in the HUD markup has an accessible name', () => {
+  // #143: icon-only buttons must carry a name in the markup itself, not only
+  // after JS fills them in (wallet-badge gets its text at runtime).
+  assert.ok(buttons.length >= 100, 'expected the HUD buttons, found ' + buttons.length);
+  for (const button of buttons) {
+    const name = accessibleName(button, html);
+    assert.ok(name && /[A-Za-z]/.test(name), 'button has no accessible name: ' + button.slice(0, 140));
+  }
+});
+
 test('script-built lk-icon buttons set an accessible name', () => {
   const creates = [...app.matchAll(/className=(['"])lk-icon\1/g)];
   assert.ok(creates.length >= 2, 'expected the recenter and scene-text icon buttons');
