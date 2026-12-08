@@ -1,4 +1,4 @@
-time: Tue Dec  8 13:35:46 IST 2026
-current item: PR 151 merged + Marrakesh siting; issues 153-157 filed
+time: Tue Dec  8 13:57:30 IST 2026
+current item: PR 152 merged, focus shortcut fix
 next step: #123 landmark pass, next #7 monument
-last main commit: 1aa8454 Marrakesh pavilion: retry siting at 5 m margin so it actually appears (#144 follow-up to PR 151)
+last main commit: 9493c59 Merge PR 152 swatch labels; world shortcut keys work while a button has focus

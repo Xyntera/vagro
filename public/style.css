@@ -1168,9 +1168,11 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
 .lk-quick .lk-mini{min-height:44px}
 /* #20 follow-up, short desktop windows (1280x640): the Ride list's last row (Boat) was cut at the panel bottom and the Menu sheet pushed Reset below the fold. Taller Ride panel; wider Menu sheet in 5 columns with Reset on the label row. */
 @media (max-height:700px) and (min-width:700px){#ride-menu.open{top:56px;bottom:72px}}
-@media (min-width:900px){.lk-mmenu{width:560px}.lk-mmenu .lk-mmenu-sec{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (min-width:700px){.lk-mmenu{width:560px}.lk-mmenu .lk-mmenu-sec{grid-template-columns:repeat(5,minmax(0,1fr))}
 .lk-mmenu .lk-camera-distance>label{grid-column:1;grid-row:1}.lk-mmenu .lk-camera-distance>.lk-cam-reset{grid-column:2;grid-row:1}
 .lk-mmenu .lk-camera-distance>input{grid-row:2}.lk-mmenu .lk-camera-distance>.lk-camera-distance-ends{grid-row:3}.lk-mmenu .lk-camera-distance>p{grid-column:1/-1;grid-row:4;margin-top:6px}}
+/* #154 Look sheet: keep the MOVES row above the fold on short windows (640px tall) */
+@media (max-height:700px){#panel-look .lk-sub{margin:6px 0}#look-moves-label{margin:8px 0 4px}#look-title{margin-bottom:4px}#panel-look .lk-look-preview{padding-top:0}}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
