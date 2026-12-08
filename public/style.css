@@ -1161,11 +1161,16 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
 .lk-mmenu .lk-camera-distance>label,.lk-mmenu .lk-camera-distance>input,.lk-mmenu .lk-camera-distance>.lk-camera-distance-ends{grid-column:1/-1}
 .lk-mmenu .lk-camera-distance>p{grid-column:1;grid-row:4;margin:0}
 .lk-mmenu .lk-camera-distance>.lk-cam-reset{grid-column:2;grid-row:4;margin:0}
-#points-pill{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
+#points-pill{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:.3em}
 .lk-landmark #meet-link-btn{min-height:44px;min-width:44px}
 /* #132: the quick-reaction row was a hidden-scrollbar scroller, so the last chip (Anyone up for Ludo?) was cut at the panel edge with no cue. It wraps instead; chips are 44px tall. */
 .lk-quick{flex-wrap:wrap;overflow-x:visible}
 .lk-quick .lk-mini{min-height:44px}
+/* #20 follow-up, short desktop windows (1280x640): the Ride list's last row (Boat) was cut at the panel bottom and the Menu sheet pushed Reset below the fold. Taller Ride panel; wider Menu sheet in 5 columns with Reset on the label row. */
+@media (max-height:700px) and (min-width:700px){#ride-menu.open{top:56px;bottom:72px}}
+@media (min-width:900px){.lk-mmenu{width:560px}.lk-mmenu .lk-mmenu-sec{grid-template-columns:repeat(5,minmax(0,1fr))}
+.lk-mmenu .lk-camera-distance>label{grid-column:1;grid-row:1}.lk-mmenu .lk-camera-distance>.lk-cam-reset{grid-column:2;grid-row:1}
+.lk-mmenu .lk-camera-distance>input{grid-row:2}.lk-mmenu .lk-camera-distance>.lk-camera-distance-ends{grid-row:3}.lk-mmenu .lk-camera-distance>p{grid-column:1/-1;grid-row:4;margin-top:6px}}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
