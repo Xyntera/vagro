@@ -62,3 +62,15 @@ for (const id of cities) {
     }
   });
 }
+
+// #7 plaza fountain: visual-only post-pass, placed in every city except the Hub (skipped only when no clear site exists).
+test('plaza fountain places in every city', () => {
+  const missing = [];
+  for (const id of cities) {
+    const w = buildCity(new THREE.Scene(), id);
+    const f = w.group.userData.plazaFountain;
+    if (id === 'elysiumhub') { assert.equal(f, undefined, 'hub has no fountain'); continue; }
+    if (!(Array.isArray(f) && f.length === 2)) missing.push(id);
+  }
+  assert.deepEqual(missing, [], 'cities with no clear fountain site: ' + missing.join(','));
+});
