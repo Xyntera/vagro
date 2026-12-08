@@ -1184,6 +1184,9 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
 /* mic blocked: listen-only action keeps a 44px target */
 #voice-denied-listen{min-height:44px}
 
+/* #72 inline GOAL banner, 2 s, no pop-up */
+#goal-banner{position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:30;padding:10px 28px;border-radius:14px;background:rgba(10,14,18,.78);color:#ff7a1f;font:800 32px/1.1 system-ui,sans-serif;letter-spacing:.12em;pointer-events:none;min-height:44px;box-sizing:border-box}
+#goal-banner[hidden]{display:none}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
