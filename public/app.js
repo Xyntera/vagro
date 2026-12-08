@@ -969,7 +969,7 @@ async function stTick() {
   try {
     const d = await stApi();
     if (ST.req) {
-      if (state._ride && state._ride === ST.drvId) stChip(null); /* already riding: only the riding chip shows, not 'is coming' */
+      if (state._ride && state._ride === ST.drvId) { stChip(null); /* already riding: only the riding chip shows, not 'is coming' */ if (!d.mine) { ST.req = false; ST.drvId = null; rideStop(); pushToast('Ride finished.', 'taxi', true); } /* driver tapped Done: end the ride for the rider too */ }
       else if (!d.mine) { ST.req = false; ST.drvId = null; stChip(null); pushToast('No driver came. Try again.', 'taxi', true); }
       else if (d.mine.driver) { ST.drvId = d.mine.driver; ST.drvName = d.mine.driverName || 'Driver'; stChip(ST.drvName + ' is coming', [['Get in', () => { stChip(null); rideStart(ST.drvId, ST.drvName); }], ['Cancel', stDone]]); }
       else stChip('Waiting for a driver', [['Cancel', stDone]]);
