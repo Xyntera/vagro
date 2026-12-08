@@ -2920,6 +2920,50 @@ const PLAZA_NOTCH = {
       put(og, box(.18, 1.2, .18, '#c8c4b8'), 0, 8.5, 0).castShadow = false;
       for (const dx of [-1.6, 0, 1.6]) put(og, box(.6, 2.6, .5, '#cfc9ba'), dx, 2.9, 2.6).castShadow = false;
       places.push({ name: 'Griffith Observatory-inspired hall', x: os[0], z: os[1] + 7, r: 10 }); } }
+  /* #144 Cape Town: one more original spot, a Table Mountain viewpoint: a low stone ring with an orange rim, a brass telescope aimed at the mountain, and two benches. POST-PASS, no RNG draw and no collider change: walk-through scenery with a map place, like the other post-pass monuments. First clear site on a fixed ring; skipped if none is clear. Original low-poly model from boxes and cylinders (stylised, not surveyed). */
+  if (id === 'capetown') {
+    const okV = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
+    let vs = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !vs; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, vx = Math.sin(ang) * rad, vz = -26 + Math.cos(ang) * rad; if (okV(vx, vz)) vs = [vx, vz]; } if (vs) break; }
+    if (vs) { const vg = new THREE.Group(); vg.position.set(vs[0], 0, vs[1]); world.add(vg); world.userData.tableViewpoint = vs;
+      put(vg, cyl(4.6, 5.0, .5, 24, '#8a8f9c'), 0, .87, 0).castShadow = false;
+      put(vg, cyl(4.7, 4.7, .08, 24, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .6 }), 0, 1.17, 0).castShadow = false;
+      put(vg, cyl(4.2, 4.2, .1, 24, '#1b1612'), 0, .7, 0).castShadow = false;
+      const va = Math.atan2(0 - vs[0], -26 - vs[1]);
+      put(vg, box(.3, 1.6, .3, '#3a2a22'), 0, 1.9, 0);
+      const tel = put(vg, cyl(.18, .22, 1.8, 10, '#2f6aa8'), 0, 2.9, 0); tel.rotation.order = 'YXZ'; tel.rotation.y = va; tel.rotation.x = Math.PI / 2 - .42;
+      put(vg, cyl(.3, .3, .3, 10, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .7 }), 0, 3.1, 0).castShadow = false;
+      for (const sx of [-2.6, 2.6]) { put(vg, box(1.8, .5, .6, '#6a5a44'), sx, 1.4, 2.6); put(vg, box(1.8, .5, .5, '#8a7a5c'), sx, 1.9, 2.6).castShadow = false; }
+      put(vg, cyl(.14, .18, 1.2, 8, '#3a2a22'), -3.6, 1.9, -3).castShadow = false;
+      put(vg, cyl(.34, .2, .4, 8, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .8 }), -3.6, 2.7, -3).castShadow = false;
+      places.push({ name: 'Table Mountain viewpoint', x: vs[0], z: vs[1] + 7, r: 9 }); } }
+  /* #144 Kuala Lumpur: one more original spot, a KLCC Park lookout: a low stone deck with twin mini-towers joined by a skybridge bar, echoing the towers, plus two benches and a lamp. POST-PASS, no RNG draw and no collider change: walk-through scenery with a map place, same siting rule as the Cape Town spot (first clear site on a fixed ring around the landmark; skipped if none is clear). Original low-poly model from boxes and cylinders (stylised, not surveyed). */
+  if (id === 'kualalumpur') {
+    const okK = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
+    let ks = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !ks; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, kx = Math.sin(ang) * rad, kz = -26 + Math.cos(ang) * rad; if (okK(kx, kz)) ks = [kx, kz]; } if (ks) break; }
+    if (ks) { const kg = new THREE.Group(); kg.position.set(ks[0], 0, ks[1]); world.add(kg); world.userData.klLookout = ks;
+      put(kg, cyl(4.4, 4.8, .5, 24, '#b8c4c0'), 0, .87, 0).castShadow = false;
+      put(kg, cyl(4.5, 4.5, .08, 24, '#2a7a6a', { emissive: '#2a7a6a', emissiveIntensity: .5 }), 0, 1.17, 0).castShadow = false;
+      put(kg, cyl(4.0, 4.0, .1, 24, '#1b2a26'), 0, .7, 0).castShadow = false;
+      for (const sx of [-1.2, 1.2]) { put(kg, box(.5, 3.6, .5, '#9ab8c4'), sx, 2.9, -1.2); put(kg, cone(.4, .8, 4, '#e8c766'), sx, 5.1, -1.2).castShadow = false; }
+      put(kg, box(2.9, .18, .18, '#e8c766', { emissive: '#e8c766', emissiveIntensity: .5 }), 0, 4.1, -1.2).castShadow = false;
+      for (const sx of [-2.6, 2.6]) { put(kg, box(1.8, .5, .6, '#5a7a6a'), sx, 1.4, 2.6); put(kg, box(1.8, .5, .5, '#7a9a8a'), sx, 1.9, 2.6).castShadow = false; }
+      put(kg, cyl(.14, .18, 1.2, 8, '#3a2a22'), -3.6, 1.9, -3).castShadow = false;
+      put(kg, cyl(.34, .2, .4, 8, '#e8c766', { emissive: '#e8c766', emissiveIntensity: .8 }), -3.6, 2.7, -3).castShadow = false;
+      places.push({ name: 'KLCC Park lookout', x: ks[0], z: ks[1] + 7, r: 9 }); } }
+  /* #144 Marrakesh: one more original spot, a Menara garden pavilion: a low ochre octagonal platform with a brass lantern post, a small tiled fountain basin, and two benches. POST-PASS, no RNG draw and no collider change: walk-through scenery with a map place, same siting rule as the Cape Town spot (first clear site on a fixed ring around the landmark; skipped if none is clear). Original low-poly model from boxes and cylinders (stylised, not surveyed). */
+  if (id === 'marrakesh') {
+    const okM = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
+    let ms = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !ms; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, mx = Math.sin(ang) * rad, mz = -26 + Math.cos(ang) * rad; if (okM(mx, mz)) ms = [mx, mz]; } if (ms) break; }
+    if (ms) { const mg = new THREE.Group(); mg.position.set(ms[0], 0, ms[1]); world.add(mg); world.userData.menaraPavilion = ms;
+      put(mg, cyl(4.4, 4.8, .5, 8, '#c89a5a'), 0, .87, 0).castShadow = false;
+      put(mg, cyl(4.5, 4.5, .08, 8, '#d9802a', { emissive: '#d9802a', emissiveIntensity: .5 }), 0, 1.17, 0).castShadow = false;
+      put(mg, cyl(4.0, 4.0, .1, 8, '#7a4a22'), 0, .7, 0).castShadow = false;
+      put(mg, cyl(.16, .2, 2.2, 8, '#3a2a22'), 0, 2.3, -1.2);
+      put(mg, cone(.5, .7, 8, '#d9a63a', { emissive: '#d9a63a', emissiveIntensity: .6 }), 0, 3.75, -1.2).castShadow = false;
+      put(mg, cyl(1.6, 1.8, .5, 12, '#2f6aa8'), 2.6, 1.35, -2.4).castShadow = false;
+      put(mg, cyl(1.4, 1.4, .06, 12, '#7ec8e8', { emissive: '#7ec8e8', emissiveIntensity: .4 }), 2.6, 1.62, -2.4).castShadow = false;
+      for (const sx of [-2.6, 2.6]) { put(mg, box(1.8, .5, .6, '#8a6a3a'), sx, 1.4, 2.6); put(mg, box(1.8, .5, .5, '#b08a4a'), sx, 1.9, 2.6).castShadow = false; }
+      places.push({ name: 'Menara garden pavilion', x: ms[0], z: ms[1] + 7, r: 9 }); } }
   /* list item 4 (Dec 5): aircraft treat a collider with no recorded height as a 26 m roof. A measured pass (unmerged meshes inside each footprint, all 37 cities, 1871 unlabeled colliders) found exactly five that stand taller than that, so planes could fly through them. Their measured tops (+1 m margin) are pinned here. Post-pass: no RNG, no placement or footprint change, only the blocking top of these five. The other ~1860 stay at the legacy 26 m line (1301 of them are really under 8 m: planes are kept higher than strictly needed, the safe direction). */
   for (const [fx, fz, fh] of (TALL_COLLIDER_TOPS[id] || [])) for (const c of colliders) if (c.h == null && Math.abs(c.x - fx) < .15 && Math.abs(c.z - fz) < .15) c.h = fh;
   /* issue #2 (option b): scenery-only side streets, post-pass, no RNG, no colliders; only in the cities with free ground */
