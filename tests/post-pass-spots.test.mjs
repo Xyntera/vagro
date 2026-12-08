@@ -86,3 +86,15 @@ test('bandstand places in every city', () => {
   }
   assert.deepEqual(missing, [], 'cities with no clear bandstand site: ' + missing.join(','));
 });
+
+// #7 follow-up: the fountain and bandstand sit in or at the edge of the plaza (centre 0,-26), not 30+ m out. Report spread, require most cities within 26 m.
+test('fountain and bandstand sit near the plaza in most cities', () => {
+  const far = [];
+  for (const id of cities) {
+    if (id === 'elysiumhub') continue;
+    const u = buildCity(new THREE.Scene(), id).group.userData;
+    for (const k of ['plazaFountain', 'bandstand']) if (Array.isArray(u[k]) && Math.hypot(u[k][0], u[k][1] + 26) > 26) far.push(id + ':' + k + ':' + Math.round(Math.hypot(u[k][0], u[k][1] + 26)));
+  }
+  console.log('far from plaza:', far.length, far.join(' '));
+  assert.ok(far.length <= 12, 'too many far placements: ' + far.join(' '));
+});
