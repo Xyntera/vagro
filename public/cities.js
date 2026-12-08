@@ -2987,8 +2987,9 @@ const PLAZA_NOTCH = {
     inPool, inSwim, inSea, inSeaOpen, inRiver, pool: hasPool ? POOL : null, harbour: shore,
     waterDepth: 0,
     // boats: only in coastal cities. t = distance out to sea from the coastline.
+    /* Boat boarding reach: beachfront towers stand up to ~35 m from the shoreline and block the road ends (Dubai, 97 m from the landmark, QA repro), so the 26 m reach left walkers stuck on the road side with the sea in view. 45 m: boarding still places the boat at the shore (toWater), so nothing else moves. */
     boat: shore ? {
-      nearShore(x, z) { if (ESH) return Math.abs(x - shoreX(z)) < 26; if (SHORE_ON) return Math.abs(z - shoreAt(x)) < 26; const v = shore.ax === 'x' ? x : z; return Math.abs(v - shore.line) < 26; },
+      nearShore(x, z) { if (ESH) return Math.abs(x - shoreX(z)) < 45; if (SHORE_ON) return Math.abs(z - shoreAt(x)) < 45; const v = shore.ax === 'x' ? x : z; return Math.abs(v - shore.line) < 45; },
       toWater(x, z) { if (ESH) return [shoreX(z) + 2.5, z]; if (SHORE_ON) return [x, shoreAt(x) + 2.5]; const v = shore.ax === 'x' ? x : z; const nv = shore.line + shore.sg * 2.5; return shore.ax === 'x' ? [nv, z] : [x, nv]; },
       toLand(x, z) { if (ESH) return [shoreX(z) - 1.5, z]; if (SHORE_ON) return [x, shoreAt(x) - 1.5]; const v = shore.ax === 'x' ? x : z; const nv = shore.line - shore.sg * 1.5; return shore.ax === 'x' ? [nv, z] : [x, nv]; },
       clamp(x, z) {
