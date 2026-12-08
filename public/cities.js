@@ -2199,6 +2199,20 @@ const PLAZA_NOTCH = {
         put(world, cyl(11.5, 11.5, .14, 28, '#b5543c'), cx, .7, cz).castShadow = false; put(world, cyl(8.6, 8.6, .18, 28, '#4aa24e'), cx, .73, cz).castShadow = false;
         for (const sx of [-1, 1]) { put(world, box(2, 5, 18, '#8d97a0'), cx + sx * 12.6, 3, cz); put(world, box(.3, 4, 12, '#e8e4d8'), cx + sx * 8.8, 2.6, cz).castShadow = false; }
         colliders.push({ x: cx + 12.6, z: cz, r: 6 }, { x: cx - 12.6, z: cz, r: 6 }, { x: cx + 12.6, z: cz + 7, r: 3 }, { x: cx - 12.6, z: cz - 7, r: 3 });
+        /* #71 pitch markings, goals and nets on the Sports ground (visual only, fixed geometry, no RNG, no colliders). Field for football.js practiceFields: along z, half 7, wide 5, goal mouth 1.8, lifted .2 over the world floor (the oval top is at .82). Names the net 'goal-net' so the #72 net ripple finds it. */
+        { const Y = .85, ln = (w, d, x, z) => put(world, box(w, .05, d, '#f4f1e6'), cx + x, Y, cz + z).castShadow = false, H = 7.38;
+          ln(10, .2, 0, -H); ln(10, .2, 0, H); ln(.2, 14.8, -5, 0); ln(.2, 14.8, 5, 0); ln(10, .2, 0, 0);                         // touchlines, goal lines, halfway
+          put(world, cyl(1.5, 1.5, .04, 24, '#f4f1e6'), cx, Y - .01, cz).castShadow = false; put(world, cyl(1.3, 1.3, .05, 24, '#4aa24e'), cx, Y, cz).castShadow = false; // centre circle ring
+          for (const s of [-1, 1]) { ln(6, .2, 0, s * (H - 2.6)); ln(.2, 2.6, -3, s * (H - 1.3)); ln(.2, 2.6, 3, s * (H - 1.3));    // penalty box
+            for (const gx of [-1.8, 1.8]) put(world, cyl(.08, .08, 2.4, 6, '#f4f1e6'), cx + gx, Y + 1.2, cz + s * H);
+            put(world, box(3.7, .1, .1, '#f4f1e6'), cx, Y + 2.4, cz + s * H);
+            const nz = s * (H + 1.2), pts = [];
+            for (let i = 0; i <= 8; i++) { const x = -1.8 + i * .45; pts.push(x, Y, nz, x, Y + 2.4, nz); }
+            for (let j = 0; j <= 6; j++) { const y = Y + j * .4; pts.push(-1.8, y, nz, 1.8, y, nz); }
+            for (const sx2 of [-1.8, 1.8]) { pts.push(sx2, Y + 2.4, s * H, sx2, Y + 2.4, nz); for (let k = 0; k <= 3; k++) { const zz = s * (H + k * .4); pts.push(sx2, Y, zz, sx2, Y + 2.4, zz); } }
+            for (let i = 0; i <= 8; i++) { const x = -1.8 + i * .45; pts.push(x, Y + 2.4, s * H, x, Y + 2.4, nz); }
+            const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(pts.map((v, i) => i % 3 === 0 ? v + cx : i % 3 === 2 ? v + cz : v), 3));
+            const net = new THREE.LineSegments(ng, new THREE.LineBasicMaterial({ color: '#f4f1e6', transparent: true, opacity: .55 })); net.name = 'goal-net'; world.add(net); } }
         places.push({ name: 'Sports ground', x: cx, z: cz, r: 20 });
       } else {
         put(world, cyl(12.5, 12.5, .12, 24, '#d4cdb8'), cx, .7, cz).castShadow = false;
