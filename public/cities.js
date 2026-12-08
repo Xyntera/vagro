@@ -2983,6 +2983,16 @@ const PLAZA_NOTCH = {
       put(fg, cyl(.35, .5, 2.2, 10, '#c9c2b0'), 0, 2.3, 0);
       put(fg, cyl(1.2, .5, .3, 16, '#a9a395'), 0, 3.5, 0).castShadow = false;
       put(fg, cyl(.4, .4, .3, 12, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .8 }), 0, 3.8, 0).castShadow = false; } }
+  /* #7 bandstand (visual only, same rules as the fountain: post-pass, no collider, no places entry, no stamp, no RNG): a low round stage with six posts, a cone roof and two lit lanterns. First clear site on a fixed ring, at least 14 m from the other post-pass landmarks; skipped if none is clear. */
+  if (id !== 'elysiumhub') {
+    const others2 = [world.userData.clockTower, world.userData.photoSpot, world.userData.monument, world.userData.menaraPavilion, world.userData.tableViewpoint, world.userData.plazaFountain].filter(Array.isArray);
+    const okB = (x, z, m = 4) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 6) && !inSwim(x, z) && !(inRiver && inRiver(x, z, 3)) && !others2.some(o => Math.hypot(x - o[0], z - o[1]) < 14) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 9) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < m + c.hw + 1.5 && Math.abs(z - c.z) < m + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < m + (c.r || 1) + 1.5);
+    let bs = null; for (const mm of [4, 2]) { for (const rad of [34, 42, 50, 58, 66, 74]) { for (let k = 0; k < 8 && !bs; k++) { const ang = k * Math.PI / 4 + Math.PI * 1.3, bx = Math.sin(ang) * rad, bz = -26 + Math.cos(ang) * rad; if (okB(bx, bz, mm)) bs = [bx, bz]; } if (bs) break; } if (bs) break; }
+    if (bs) { const bg = new THREE.Group(); bg.position.set(bs[0], 0, bs[1]); world.add(bg); world.userData.bandstand = bs;
+      put(bg, cyl(3.4, 3.6, .5, 6, '#8a8f9c'), 0, .87, 0).castShadow = false;
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; put(bg, box(.25, 3.2, .25, '#c9c2b0'), Math.sin(a) * 2.9, 2.7, Math.cos(a) * 2.9); }
+      put(bg, cyl(0, 4.1, 1.6, 6, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .25 }), 0, 5.1, 0);
+      for (const sx of [-1.4, 1.4]) put(bg, cyl(.25, .25, .3, 10, '#ffd9a0', { emissive: '#ff8a2a', emissiveIntensity: .8 }), sx, 3.9, 0).castShadow = false; } }
   /* list item 4 (Dec 5): aircraft treat a collider with no recorded height as a 26 m roof. A measured pass (unmerged meshes inside each footprint, all 37 cities, 1871 unlabeled colliders) found exactly five that stand taller than that, so planes could fly through them. Their measured tops (+1 m margin) are pinned here. Post-pass: no RNG, no placement or footprint change, only the blocking top of these five. The other ~1860 stay at the legacy 26 m line (1301 of them are really under 8 m: planes are kept higher than strictly needed, the safe direction). */
   for (const [fx, fz, fh] of (TALL_COLLIDER_TOPS[id] || [])) for (const c of colliders) if (c.h == null && Math.abs(c.x - fx) < .15 && Math.abs(c.z - fz) < .15) c.h = fh;
   /* issue #2 (option b): scenery-only side streets, post-pass, no RNG, no colliders; only in the cities with free ground */
