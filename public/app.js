@@ -3325,7 +3325,7 @@ function buildParked() {
     const i = parked.length, id = state.city + ':' + i, dir = spotDir;
     const mesh = buildVehicle(kind, kind === 'taxi' ? VEH.taxi.color : PARK_COLORS[kind]);
     mesh.position.set(spot[0], worldData.groundY(), spot[1]); mesh.rotation.y = dir; scene.add(mesh);
-    const col = { x: spot[0], z: spot[1], r: kind === 'bike' ? .9 : 1.9, off: false };
+    const col = { x: spot[0], z: spot[1], r: kind === 'bike' ? .9 : 1.9, off: false, h: parkedVehH(kind) };
     worldData.colliders.push(col);
     parked.push({ id, kind, bx: spot[0], bz: spot[1], dir, mesh, col });
   }
@@ -3446,9 +3446,11 @@ function parkCurrentVehicle(){
  if(!player?.veh||player.vkind==='boat'||state.taxi)return false;
  if((player.alt||0)>.3){pushToast('Land first, then get out.','park');return false;}
  const exit=vehicleExitPoint();if(!exit){pushToast('No clear place to get out here. Move to open ground and try again.','park',true);return false;}
- if(!player.pk){const col={x:player.x,z:player.z,r:player.vkind==='bike'?.9:1.9,off:true},p={id:'local-'+(++localParkSeq),kind:player.vkind,bx:player.x,bz:player.z,dir:player.dir,mesh:player.veh,col,localDrop:true};parked.push(p);worldData.colliders.push(col);player.pk=p;}
+ if(!player.pk){const col={x:player.x,z:player.z,r:player.vkind==='bike'?.9:1.9,off:true,h:parkedVehH(player.vkind)},p={id:'local-'+(++localParkSeq),kind:player.vkind,bx:player.x,bz:player.z,dir:player.dir,mesh:player.veh,col,localDrop:true};parked.push(p);worldData.colliders.push(col);player.pk=p;}
  setVehicle(player,null,0);player.x=exit.x;player.z=exit.z;state._resetInput?.();updateParked();return true;
 }
+/* #145 follow-up: a parked ground vehicle is low, so the on-foot camera line passes over it. Without a height the camera treated it as a tall wall and pulled in to about 5 m after every dismount (bike dip 15.3 -> 5.3 m). */
+function parkedVehH(kind) { return kind === 'bike' || kind === 'scooter' || kind === 'bicycle' ? 1.2 : kind === 'van' ? 1.9 : kind === 'suv' || kind === 'pickup' ? 1.6 : 1.3; }
 function useParkedButton() { if (!player || state.journey || state.transit) return;if(player.pk||player.veh&&player.vkind!=='boat'&&!state.taxi){parkCurrentVehicle();ping();}else enterParked(); }
 
 /* ---------- Update 150: piloted inter-city crossings (design + isolation requirements: dev/TRAVEL-DESIGN.md) ----------
