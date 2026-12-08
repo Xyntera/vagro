@@ -1387,7 +1387,25 @@ function shoreHint(B) {
     const [sx, sz] = B.toWater(player.x, player.z), d = Math.round(Math.hypot(sx - player.x, sz - player.z));
     const v = new THREE.Vector3(sx, 1, sz), fwd = camera.getWorldDirection(new THREE.Vector3()), to = v.clone().sub(camera.position);
     const where = to.dot(fwd) < 0 ? 'behind you' : (() => { const x = v.clone().project(camera).x; return x < -.25 ? 'to your left' : x > .25 ? 'to your right' : 'straight ahead'; })();
-    return 'Walk to the water to board a boat. The shore is ' + d + ' m ' + where + '.';
+    const base = 'Walk to the water to board a boat. The shore is ' + d + ' m ' + where + '.';
+    /* Vesper via main 8-Dec: Dubai's center and east approaches to the water are walled (landmark collider at z~-19, tower at x=40/z=-7), so "straight ahead" sent walkers into a wall 74-131 m short. When the straight line is blocked, probe the boulevards and name the nearest clear one. */
+    const H = worldData.harbour;
+    if (!H || (H.ax !== 'z' && H.ax !== 'x')) return base;
+    const blockedAt = (x, z) => worldData.colliders.some(c => !c.off && !c.wallEast && (c.hw !== undefined ? Math.abs(x - c.x) < c.hw + .55 && Math.abs(z - c.z) < c.hd + .55 : Math.hypot(x - c.x, z - c.z) < c.r + .55));
+    const clearPath = (x0, z0, x1, z1) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 2)); for (let i = 1; i < n; i++) { if (blockedAt(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) return false; } return true; };
+    if (clearPath(player.x, player.z, sx, sz)) return base;
+    let best = null;
+    for (const c of [-40, 0, 40]) {
+      const [bx, bz] = H.ax === 'z' ? [c, player.z] : [player.x, c];
+      const [tx, tz] = H.ax === 'z' ? [c, sz] : [sx, c];
+      if (!clearPath(player.x, player.z, bx, bz) || !clearPath(bx, bz, tx, tz)) continue;
+      const dd = Math.abs((H.ax === 'z' ? player.x : player.z) - c);
+      if (!best || dd < best.dd) best = { c, dd };
+    }
+    const compass = H.ax === 'z' ? (H.sg < 0 ? 'north' : 'south') : (H.sg < 0 ? 'west' : 'east');
+    if (!best) return 'Walk to the water to board a boat. The shore is ' + d + ' m ' + compass + '. The direct path is blocked - back up and follow a side road.';
+    const road = best.c === 0 ? 'the center road' : H.ax === 'z' ? (best.c < 0 ? 'the west boulevard' : 'the east boulevard') : (best.c < 0 ? 'the north boulevard' : 'the south boulevard');
+    return 'Walk to the water to board a boat. The shore is ' + d + ' m ' + compass + '. Straight ahead is blocked - take ' + road + '.';
   } catch { return 'Walk to the water to board a boat.'; }
 }
 function toggleRide(kind) {
