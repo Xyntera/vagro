@@ -3545,6 +3545,7 @@ function startCrossing(kind, dest, apIdx, label) {
 
 /* ---------- travel (Little World) ---------- */
 function loadCity(id) {
+  if (id === 'kerala') id = 'elysiumhub'; /* global pass 2 (Glaqz 8-Dec): the Kerala world is retired from play. Old links, saved last-city values and stored rows land at the neutral Hub; the 'kerala' id stays in the code and database untouched. */
  bumpGoal('city', id);
  clothingAction.hidden=true;
  document.body.classList.remove('lk-crossing-scene');
@@ -3618,7 +3619,7 @@ const PLANE_SVG = '<svg viewBox="0 0 120 56"><ellipse cx="58" cy="30" rx="48" ry
 const SHIP_SVG = '<svg viewBox="0 0 120 56"><path d="M4 34 H116 L102 50 H20 Z" fill="#1f4f7a"/><rect x="26" y="22" width="62" height="12" fill="#f2f0e6"/><rect x="34" y="12" width="36" height="10" fill="#f2f0e6"/><rect x="62" y="4" width="8" height="8" fill="#e8b923"/><g fill="#2a4a66"><rect x="30" y="25" width="6" height="4"/><rect x="42" y="25" width="6" height="4"/><rect x="54" y="25" width="6" height="4"/><rect x="66" y="25" width="6" height="4"/><rect x="40" y="15" width="6" height="4"/><rect x="52" y="15" width="6" height="4"/></g><path d="M0 52 Q15 46 30 52 T60 52 T90 52 T120 52" stroke="#bfe4f0" stroke-width="3" fill="none"/></svg>';
 const CAR_SVG = '<svg viewBox="0 0 120 56"><path d="M14 38 L22 22 H84 L100 38 Z" fill="#e8452c"/><rect x="8" y="36" width="104" height="10" rx="4" fill="#c93a24"/><rect x="30" y="25" width="22" height="10" fill="#bfe4f0"/><rect x="58" y="25" width="22" height="10" fill="#bfe4f0"/><circle cx="30" cy="47" r="7" fill="#22282e"/><circle cx="30" cy="47" r="3" fill="#8a929a"/><circle cx="90" cy="47" r="7" fill="#22282e"/><circle cx="90" cy="47" r="3" fill="#8a929a"/></svg>';
 const ROAD_LINKS = { // land-corridor network (Main 11:17 'all cities that are connected in lands'): direct highway links only where the real world has a land/causeway/bridge route; overseas pairs stay air/sea. Hub is the symbolic home, linked as the entry point.
-  elysiumhub: ['mumbai', 'dubai'], mumbai: ['elysiumhub', 'delhi', 'kerala'], delhi: ['mumbai', 'bangkok'], bangkok: ['delhi', 'kualalumpur'], kualalumpur: ['bangkok', 'singapore'], singapore: ['kualalumpur'], dubai: ['elysiumhub'],
+  elysiumhub: ['mumbai', 'dubai'], mumbai: ['elysiumhub', 'delhi'], delhi: ['mumbai', 'bangkok'], bangkok: ['delhi', 'kualalumpur'], kualalumpur: ['bangkok', 'singapore'], singapore: ['kualalumpur'], dubai: ['elysiumhub'],
   paris: ['london', 'amsterdam', 'madrid', 'rome'], london: ['paris'], amsterdam: ['paris', 'berlin'], berlin: ['amsterdam', 'moscow'], moscow: ['berlin'],
   madrid: ['paris', 'lisbon'], lisbon: ['madrid'], rome: ['paris'], athens: ['istanbul'], istanbul: ['athens'],
   cairo: ['nairobi'], nairobi: ['cairo', 'lagos', 'capetown'], lagos: ['nairobi', 'lagosisland'], lagosisland: ['lagos'], capetown: ['nairobi'],
@@ -3657,7 +3658,7 @@ function openGate(kind) {
   const here = state._gateHere;
   const dests = [];
   if (kind === 'road') { for (const id of (ROAD_LINKS[state.city] || [])) dests.push([id, 0, placeName(id), 'Highway gate']); }
-  for (const id of kind === 'road' ? [] : ['kerala', ...Object.keys(CITY_DEFS)]) {
+  for (const id of kind === 'road' ? [] : Object.keys(CITY_DEFS)) {
     if (kind === 'sea') { if (id !== state.city && isCoastal(id)) dests.push([id, 0, placeName(id), 'Ferry dock']); continue; }
     if (id === 'kerala') KAP.forEach(([n, c], i) => { const wa = state.city === 'kerala' && worldData.airports && worldData.airports[i]; if (wa && here && wa.x === here.x && wa.z === here.z) return; dests.push([id, i, 'Kerala: ' + n, 'Airport ' + c]); });
     else if (id !== state.city) { const ap = CITY_AIRPORTS[id]; dests.push([id, 0, placeName(id), ap ? ap.code + ' \u00b7 ' + ap.name : 'Airport']); }
@@ -3872,9 +3873,9 @@ async function renderTravel() {
     return sk;
   }));
   let rows;
-  try { rows = (await boundedRead('/cities')).cities; } catch { liveStats=false;rows = Object.keys(CITY_DEFS).map(id => ({ id, name: CITY_DEFS[id].name, country: '', online: 0, points: 0 })); rows.unshift({ id: 'kerala', name: 'Kerala', country: 'India', online: 0, points: 0 }); }
+  try { rows = (await boundedRead('/cities')).cities; } catch { liveStats=false;rows = Object.keys(CITY_DEFS).map(id => ({ id, name: CITY_DEFS[id].name, country: '', online: 0, points: 0 })); }
   if(seq!==travelSeq||state.panel!=='travel')return;
-  rows = rows.map(c => c.id === 'kerala' ? Object.assign({}, c, { name: 'Kerala' }) : c).sort((a, b) => a.name.localeCompare(b.name));
+  rows = rows.filter(c => c.id !== 'kerala').sort((a, b) => a.name.localeCompare(b.name));
   // map: land outlines only, pins only for places that are actually built
   const NS = 'http://www.w3.org/2000/svg', svg = $('world-map'); svg.innerHTML = '';
   const mk = (t, a, par) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (par || svg).appendChild(e); return e; };
@@ -4004,7 +4005,7 @@ function renderPassport() {
 }
 function enterWorld() {
   let last = null; try { last = localStorage.getItem('lk.lastCity'); } catch {}
-  if (last && (last === 'kerala' || CITY_DEFS[last])) { loadCity(last); }
+  if (last && last !== 'kerala' && CITY_DEFS[last]) { loadCity(last); }
   else { if (state.city === 'kerala') loadCity('elysiumhub'); state.panel = 'none'; } // first visit: everyone starts at the X Layer Hub
 }
 let myEmote = null, myEmoteAt = 0, emoteRequestSeq=0;
