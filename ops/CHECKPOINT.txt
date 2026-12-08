@@ -1,4 +1,4 @@
-time: Tue Dec  8 09:53:37 IST 2026
-current item: Dubai edge shore hint (#20)
-next step: Rio fresh-load check, #123, next #7 monument
-last main commit: ca075ec Boat hint at land world edge tells where the shore is (#20)
+time: Tue Dec  8 10:48:15 IST 2026
+current item: Shared taxi ride-chip fix (#24)
+next step: #123 landmark pass, next #7 monument
+last main commit: 9c43a21 Shared taxi: rider ride chip clears when driver taps Done (#24)
