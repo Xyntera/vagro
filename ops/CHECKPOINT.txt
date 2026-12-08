@@ -1,4 +1,4 @@
-time: Tue Dec  8 13:57:30 IST 2026
-current item: PR 152 merged, focus shortcut fix
-next step: #123 landmark pass, next #7 monument
-last main commit: 9493c59 Merge PR 152 swatch labels; world shortcut keys work while a button has focus
+time: Tue Dec  8 14:24:37 IST 2026
+current item: #154 menu 700-899 wide layout + Look MOVES out of closed details
+next step: Vesper #154 report to main, then #123 landmark pass
+last main commit: 16eaa7a #154: Menu uses the wide 5-column layout from 700px up (Reset and all rows on first open at 640px tall); Look MOVES moved out of the closed details to under the preview, fits short windows, tap fires the emote
