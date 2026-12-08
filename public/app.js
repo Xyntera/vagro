@@ -11,6 +11,7 @@ import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
 /* Little World - independent 3D game inspired by Little Kerala. Three.js client wired to this app's own /api. */
 import * as THREE from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE } from '/world.js';
+import { createRecoveryNotice } from '/graphics-recovery.js';
 import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES } from '/cities.js';
 import { buildTransit, roadX, roadPhase } from '/transit.js';
 import { loadGlbVehicle, GLB_VEH } from '/vehicles-glb.js';
@@ -417,8 +418,9 @@ function initThree() {
   const recovery=document.createElement('section');recovery.id='graphics-recovery';recovery.hidden=true;recovery.setAttribute('role','status');recovery.setAttribute('aria-live','polite');
   recovery.innerHTML='<strong>Graphics paused</strong><p>Waiting for the picture to return. Movement is paused. Keep this tab open to keep session-only finds.</p>';
   document.body.append(recovery);
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();state.graphicsDown=true;state._resetInput?.();$('play').inert=true;recovery.hidden=false;document.body.classList.add('lk-graphics-down');});
-  canvas.addEventListener('webglcontextrestored',()=>{state.graphicsDown=false;state._resetInput?.();$('play').inert=false;recovery.hidden=true;document.body.classList.remove('lk-graphics-down');sizeRenderer();});
+  const gfxNotice=createRecoveryNotice(()=>{recovery.hidden=false;document.body.classList.add('lk-graphics-down');},()=>{recovery.hidden=true;document.body.classList.remove('lk-graphics-down');}); /* #23: a drop that restores within ~1 s never shows the overlay; movement is paused at once either way */
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();state.graphicsDown=true;state._resetInput?.();$('play').inert=true;gfxNotice.lost();});
+  canvas.addEventListener('webglcontextrestored',()=>{state.graphicsDown=false;state._resetInput?.();$('play').inert=false;gfxNotice.restored();sizeRenderer();});
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; /* perf pass (Dec 1): PCF is ~2x cheaper than PCFSoft on mid phones, near-identical at this scene scale */
   renderer.outputColorSpace = THREE.SRGBColorSpace;
