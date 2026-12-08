@@ -1,4 +1,4 @@
-time: Tue Dec  8 20:47:14 IST 2026
-current item: global pass 2/3 Kerala world retired (28f12c3)
-next step: step 3 sweep docs; LiveKit swap build behind flag
-last main commit: 28f12c3 Global pass 2/3: Kerala world retired from play (travel list, air destinations, saved last city) and lands at the Hub; Malayalam script name removed
+time: Tue Dec  8 22:39:08 IST 2026
+current item: #133 reduced motion
+next step: #142 draw calls
+last main commit: cb84d7d #133: reduced motion also stops clouds, butterflies, birds, windmill blades, park marker bob and water bob

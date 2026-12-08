@@ -1175,6 +1175,10 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
 @media (max-height:700px){#panel-look .lk-sub{margin:6px 0}#look-moves-label{margin:8px 0 4px}#look-title{margin-bottom:4px}#panel-look .lk-look-preview{padding-top:0}}
 /* #131 portrait: side-panel close button stays reachable while the panel scrolls (it was absolute and scrolled away with the content, so Tab landed on an off-screen control; landscape already did this) */
 .lk-side .lk-close { position: sticky; top: 4px; right: auto; float: right; margin: 0 0 6px 10px; z-index: 5; }
+/* #103: inline links in Help get a 44px tap area without changing the text layout */
+#panel-help a{position:relative}
+#panel-help a::after{content:"";position:absolute;left:-6px;right:-6px;top:50%;height:44px;transform:translateY(-50%)}
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
