@@ -1,4 +1,4 @@
-time: Mon Dec  7 23:23:58 IST 2026
-current item: Friend invites shipped (Option A), area voice hint, #117-#119 #72 #124, economy proposal
-next step: Kerala black void needs Vesper device info (#127), file robustness issues, Lima visibility via #123
-last main commit: e46a96e Invite card box-sizing so it clears the icon column
+time: Tue Dec  8 08:19:45 IST 2026
+current item: Boat reach 45m, PR 147, Seoul/Beijing/LA monuments shipped
+next step: More #7 monuments, rest of #123 pass, review PRs for #141-#146
+last main commit: 52987c8 Boat boarding reach 26 to 45 m: beachfront towers blocked road ends (Dubai 98 m from landmark)
