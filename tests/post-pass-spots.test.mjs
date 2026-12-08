@@ -1,0 +1,64 @@
+// #155: every post-pass spot must actually place in its city — a missing
+// photo spot, monument or clock tower fails npm run check. Loads every city
+// in node (three.js runs in node; canvases are stubbed — text boards draw
+// onto them but no pixels are ever read back, and nothing is rendered).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+/* world.js / cities.js import browser URLs like '/vendor/three.module.js'.
+   Map them to the real files in public/ for this test only (three.js runs
+   in node, no browser needed). Runtime code is not changed. */
+const pub = fileURLToPath(new URL('../public/', import.meta.url));
+const hooks = `
+import { pathToFileURL } from 'node:url';
+export async function resolve(spec, ctx, next) {
+  if (spec.startsWith('/') && !spec.startsWith('//')) return { url: pathToFileURL(${JSON.stringify(pub)} + spec.slice(1)).href, shortCircuit: true };
+  return next(spec, ctx);
+}`;
+register('data:text/javascript,' + encodeURIComponent(hooks));
+
+/* Minimal canvas stub: city building draws text boards onto canvases.
+   All 2d-context calls are no-ops; width/height are plain fields. */
+const ctx2d = new Proxy({}, {
+  get: (_t, p) => {
+    if (p === 'measureText') return () => ({ width: 0 });
+    if (p === 'createLinearGradient' || p === 'createRadialGradient') {
+      return () => ({ addColorStop: () => {} });
+    }
+    return () => {};
+  },
+  set: () => true,
+});
+globalThis.document = {
+  createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx2d }),
+};
+/* cities.js reads window.__lkSkips directly (guarded only by truthiness). */
+globalThis.window = globalThis;
+
+const THREE = await import('/vendor/three.module.js');
+const { buildCity, CITY_DEFS } = await import('../public/cities.js');
+
+/* #65 obelisk cities get a monument instead of a clock tower; elysiumhub
+   gets neither. Every other city gets a clock tower. (Same split as the
+   #155 live check.) */
+const OBELISK = ['lima', 'nairobi', 'jakarta', 'lagos', 'madrid', 'auckland', 'lisbon'];
+const NO_TOWER = [...OBELISK, 'elysiumhub'];
+
+const cities = Object.keys(CITY_DEFS);
+for (const id of cities) {
+  test(`post-pass spots place in ${id}`, () => {
+    const w = buildCity(new THREE.Scene(), id);
+    const ud = w.group.userData;
+    assert.ok(Array.isArray(ud.photoSpot) && ud.photoSpot.length === 2,
+      `${id}: photoSpot missing (userData.photoSpot unset)`);
+    if (OBELISK.includes(id)) {
+      assert.ok(Array.isArray(ud.monument) && ud.monument.length === 2,
+        `${id}: #65 obelisk missing (userData.monument unset)`);
+    } else if (!NO_TOWER.includes(id)) {
+      assert.ok(Array.isArray(ud.clockTower) && ud.clockTower.length === 2,
+        `${id}: #7 clock tower missing (userData.clockTower unset)`);
+    }
+  });
+}
