@@ -10,7 +10,7 @@
     "drive-replay": "node dev/drive-replay.mjs"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=18.19"
   },
   "dependencies": {
     "pg": "^8.13.0"

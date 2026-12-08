@@ -1,4 +1,4 @@
-time: Tue Dec  8 14:24:37 IST 2026
-current item: #154 menu 700-899 wide layout + Look MOVES out of closed details
-next step: Vesper #154 report to main, then #123 landmark pass
-last main commit: 16eaa7a #154: Menu uses the wide 5-column layout from 700px up (Reset and all rows on first open at 640px tall); Look MOVES moved out of the closed details to under the preview, fits short windows, tap fires the emote
+time: Tue Dec  8 14:42:23 IST 2026
+current item: PR #158 merged: 3m photo-spot retry + post-pass spot test (213 pass)
+next step: Render redeploy + GitHub reply; AgentPeerChat index fix at 5:40am wake
+last main commit: d01676b Merge PR #158: photo spot siting retries at a 3 m margin so New York and Bogota place; new post-pass spot test pins every city's spots
