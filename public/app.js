@@ -2340,7 +2340,7 @@ function updateCamera(dt) {
   if(cam._sideOffset){camera.position.sub(cam._sideOffset);cam._sideOffset.set(0,0,0);}
   { const tgt = player.moving ? Math.min(1, ((player.vkind && VEH[player.vkind] ? VEH[player.vkind].speed : (keys['shift'] || state.runTouch) ? 8.4 : 5.4)) / 21) : 0; // speed-feel signal: normalized to fastest vehicle so on-foot stays subtle
     cam._spd = (cam._spd || 0) + (tgt - (cam._spd || 0)) * Math.min(1, dt * 3); }
-  const vk = player.vkind, big = vk && vk !== 'scooter' && vk !== 'bicycle', vm = (vk === "plane" || vk === "heli" ? 2.1 : big ? 1.3 : 1), dd = cam.dist * (cam._vm = cam._vm == null ? vm : cam._vm + (vm - cam._vm) * Math.min(1, dt * 3.5)) * (1 + (reducedMotion() ? 0 : (vk && !FLYK.has(vk) ? .12 : .18)) * (cam._spd || 0)); /* #77 ground vehicles pull back at most 12% with speed, none under reduced motion; first person ignores dd */ /* #89 the vehicle distance multiplier eases over about 0.7 s instead of jumping */ // pull back slightly with speed
+  const vk = player.vkind, big = vk && vk !== 'scooter' && vk !== 'bicycle', vm = (vk === "plane" || vk === "heli" ? 2.1 : big ? 1.3 : 1), dd = cam.dist * (cam._vm = cam._vm == null ? 1 : cam._vm + (vm - cam._vm) * Math.min(1, dt * (reducedMotion() ? 1e9 : 8))) * (1 + (reducedMotion() ? 0 : (vk && !FLYK.has(vk) ? .12 : .18)) * (cam._spd || 0)); /* #77 ground vehicles pull back at most 12% with speed, none under reduced motion; first person ignores dd */ /* #145 the vehicle distance multiplier ramps in under ~400 ms on every mode switch (rate 8/s) instead of jumping; first mount starts at x1 (was: snapped straight to the vehicle multiplier); under reduced motion it snaps, no animation */ // pull back slightly with speed
   const swimNow = !vk && worldData.inSwim && worldData.inSwim(player.x, player.z); // 118t // avatar rides .45 lower while swimming; keep the eye with it
   if (state._ride) { /* #72 ride along: your avatar sits in a friend's ground vehicle and goes where it goes */
     const rr = remotes.get(state._ride);
@@ -2363,7 +2363,8 @@ function updateCamera(dt) {
     }
   }
   const fpMode = cam.fp && !vk;
-  if (!fpMode && cam._fpMode && cam.fp && vk && cam.pitch < .3) cam.pitch = .42; // vehicle forced us back to third person: restore a usable framing once
+  if (!fpMode && cam._fpMode && cam.fp && vk && cam._pitchEase == null && cam.pitch < .3) cam._pitchEase = .42; // #145 vehicle forced us back to third person: ease, don't snap, to a usable framing
+  if (cam._pitchEase != null) { if (reducedMotion()) { cam.pitch = cam._pitchEase; cam._pitchEase = null; } else { cam.pitch += (cam._pitchEase - cam.pitch) * Math.min(1, dt * 10); if (Math.abs(cam._pitchEase - cam.pitch) < .005) { cam.pitch = cam._pitchEase; cam._pitchEase = null; } } } // #145 pitch ramp ~300 ms; reduced motion snaps (no animation)
   cam._fpMode = fpMode;
   if (vk && cam.fp && !cam._vehNoted) { cam._vehNoted = true; pushToast('First person pauses while you ride - it resumes when you step off.', null, true); }
   if (!vk) cam._vehNoted = false;
