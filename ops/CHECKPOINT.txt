@@ -1,4 +1,4 @@
-time: Tue Dec  8 11:48:10 IST 2026
-current item: Parked vehicle camera fix (#145)
+time: Tue Dec  8 12:54:21 IST 2026
+current item: #141 ride menu, main menu, tap sizes
 next step: #123 landmark pass, next #7 monument
-last main commit: 8f14ae0 Parked vehicles no longer pull the on-foot camera in after dismount (#145 follow-up)
+last main commit: 47c5682 Main Menu: sticky header, Reset beside help text, 44px Points pill and Meet link (#141)
