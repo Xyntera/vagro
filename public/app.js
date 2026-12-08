@@ -768,7 +768,7 @@ function resetDustPuffs() {
   dustNext = 0; dustLX = null; dustLZ = null;
 }
 /* #101 goal celebration: fixed pool of 16 small sprites, 1.5 s, no RNG (fixed spread table), nothing stored or sent; off for reduced motion, Low data and saver */
-const GB_N = 16, GB_LIFE = 1.5; let gbPool = null;
+const GB_N = 28, GB_LIFE = 2; let gbPool = null;
 /* #121 net ripple: the goal net nearest the goal burst sways back and forth for 0.6 s then settles to its exact rest pose. Visual only: moves the existing net lines, no new assets, nothing stored. Skipped with the burst (reduced motion, Low data, saver). */
 const NR_LIFE = .6; let nrNet = null, nrAge = NR_LIFE, nrBase = null, nrAxis = 'z';
 function netRipple(x, z) {
@@ -813,7 +813,8 @@ function updateGoalBurst(dt) {
     q.m.quaternion.copy(camera.quaternion); q.m.material.opacity = Math.max(0, 1 - q.age / GB_LIFE);
   }
 }
-function goalBurstEnd(f, sg) { if (!f || !sg) return; goalBurst(f.along === 'x' ? f.x + sg * f.half : f.x, f.along === 'x' ? f.z : f.z + sg * f.half); } // #72: celebration for keeper and match goals, sign of the end crossed
+let goalBannerT = 0;
+function goalBurstEnd(f, sg) { if (!f || !sg) return; { const gb = document.getElementById('goal-banner'); if (gb) { gb.hidden = false; clearTimeout(goalBannerT); goalBannerT = setTimeout(() => { gb.hidden = true; }, 2000); } } goalBurst(f.along === 'x' ? f.x + sg * f.half : f.x, f.along === 'x' ? f.z : f.z + sg * f.half); } // #72: celebration for keeper and match goals, sign of the end crossed
 function goalBurstAtEnd(f) { // the goal end the ball just crossed, read from the football snapshot (ball still at the line)
   const sn = football && football.snapshot; if (!sn || !f) return;
   const sg = f.along === 'x' ? Math.sign(sn.x - f.x) || 1 : Math.sign(sn.z - f.z) || 1;
