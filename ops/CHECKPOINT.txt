@@ -1,4 +1,4 @@
-time: Tue Dec  8 09:19:38 IST 2026
-current item: PR 148 merged, Lagos Island label, Rio/Seoul spawn framing, boat reach, #142 scoped
-next step: Rest of #123 pass, next #7 monument, review PRs
-last main commit: 0c3fb7b Spawn camera framing for tall landmarks (Rio, Seoul) at 390x844 (#23)
+time: Tue Dec  8 09:53:37 IST 2026
+current item: Dubai edge shore hint (#20)
+next step: Rio fresh-load check, #123, next #7 monument
+last main commit: ca075ec Boat hint at land world edge tells where the shore is (#20)
