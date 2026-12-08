@@ -1,4 +1,4 @@
-time: Tue Dec  8 20:29:15 IST 2026
-current item: city music default off (e2de0aa)
-next step: next: voice at 392x850, #141
-last main commit: e2de0aa City music is opt-in (default off): the low 77/116 Hz pad faded in on entry and read as a mic hum on phones
+time: Tue Dec  8 20:41:41 IST 2026
+current item: global pass 1/3 landing+docs (a82235d)
+next step: step 2: hide Kerala world from list/travel, relocate stored players; step 3 sweep
+last main commit: a82235d Global pass 1/3: landing and docs drop Kerala wording, hero is New York
