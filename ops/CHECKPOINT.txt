@@ -1,4 +1,4 @@
-time: Tue Dec  8 15:39:18 IST 2026
-current item: direction-aware shore hint shipped (c27f364)
-next step: next: #123 landmark pass / #7 monument
-last main commit: c27f364 Direction-aware shore hint: probe straight path to water and reroute over side boulevards when blocked (Dubai boat boarding)
+time: Tue Dec  8 15:53:21 IST 2026
+current item: #123 spawn framing shipped (280b566)
+next step: next: #7 monument; GitHub loop; AgentPeerChat wake 5:40am
+last main commit: 280b566 #123: spawn camera framing for lima/nairobi/jakarta/lagos - landmark tops were cropped at the 390x844 spawn view
