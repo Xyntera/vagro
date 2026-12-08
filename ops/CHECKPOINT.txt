@@ -1,4 +1,4 @@
-time: Tue Dec  8 10:48:15 IST 2026
-current item: Shared taxi ride-chip fix (#24)
+time: Tue Dec  8 11:48:10 IST 2026
+current item: Parked vehicle camera fix (#145)
 next step: #123 landmark pass, next #7 monument
-last main commit: 9c43a21 Shared taxi: rider ride chip clears when driver taps Done (#24)
+last main commit: 8f14ae0 Parked vehicles no longer pull the on-foot camera in after dismount (#145 follow-up)
