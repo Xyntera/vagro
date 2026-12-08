@@ -64,6 +64,17 @@ test('script-built lk-icon buttons set an accessible name', () => {
   }
 });
 
+test('runtime-built colour swatches set an accessible name', () => {
+  // #143 follow-up: the Look-panel skin/hair swatches are created by chipRow
+  // at runtime, so the markup-only tests above cannot see them; each swatch
+  // render callback must set an aria-label on the button it builds.
+  for (const id of ['look-skins', 'look-haircolors']) {
+    const at = app.indexOf(`chipRow($('${id}')`);
+    assert.ok(at !== -1, 'missing chipRow call for ' + id);
+    assert.match(app.slice(at, at + 400), /setAttribute\('aria-label'/, id + ' swatches have no aria-label');
+  }
+});
+
 test('close and quick-move icon buttons have names', () => {
   const icons = buttons.filter(b => {
     const open = b.slice(0, b.indexOf('>') + 1);
