@@ -1,4 +1,4 @@
-time: Tue Dec  8 15:53:21 IST 2026
-current item: #123 spawn framing shipped (280b566)
-next step: next: #7 monument; GitHub loop; AgentPeerChat wake 5:40am
-last main commit: 280b566 #123: spawn camera framing for lima/nairobi/jakarta/lagos - landmark tops were cropped at the 390x844 spawn view
+time: Tue Dec  8 17:37:28 IST 2026
+current item: #107 Amsterdam bridge boarding snap (17f0af3)
+next step: next: #153 landscape QA, #131 focus order
+last main commit: 17f0af3 #107: Amsterdam boarding snaps beside bridge decks so the boat sits on water, not the road
