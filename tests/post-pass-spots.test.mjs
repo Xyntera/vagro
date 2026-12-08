@@ -74,3 +74,15 @@ test('plaza fountain places in every city', () => {
   }
   assert.deepEqual(missing, [], 'cities with no clear fountain site: ' + missing.join(','));
 });
+
+// #7 bandstand: visual-only post-pass, every city except the Hub.
+test('bandstand places in every city', () => {
+  const missing = [];
+  for (const id of cities) {
+    const w = buildCity(new THREE.Scene(), id);
+    const f = w.group.userData.bandstand;
+    if (id === 'elysiumhub') { assert.equal(f, undefined, 'hub has no bandstand'); continue; }
+    if (!(Array.isArray(f) && f.length === 2)) missing.push(id);
+  }
+  assert.deepEqual(missing, [], 'cities with no clear bandstand site: ' + missing.join(','));
+});
