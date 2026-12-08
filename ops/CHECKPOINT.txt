@@ -1,4 +1,4 @@
-time: Tue Dec  8 13:10:26 IST 2026
-current item: Short-window ride/menu fit, R key
+time: Tue Dec  8 13:35:46 IST 2026
+current item: PR 151 merged + Marrakesh siting; issues 153-157 filed
 next step: #123 landmark pass, next #7 monument
-last main commit: e3d6ec1 Short desktop windows: Ride list and Menu fit (Boat, Reset), R opens Ride list, Points pill spacing (#20)
+last main commit: 1aa8454 Marrakesh pavilion: retry siting at 5 m margin so it actually appears (#144 follow-up to PR 151)
