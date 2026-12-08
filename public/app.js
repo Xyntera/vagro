@@ -1088,6 +1088,7 @@ async function inviteJoin() {
 /* #49 meet link: /play?city=<id>&at=<slug> travels to that city and points the map
    bearing at its landmark. Runs once per page load; a bad link is ignored whole
    and the game starts normally. */
+const SPAWN_FRAMING = { rio: [-.05, 18], seoul: [0, 18] };
 const LABEL_ONLY_LANDMARKS = { lagosisland: 'Cathedral Church-inspired landmark' }; /* name pill at spawn only, see the landmark-hint code */
 const MEET_LANDMARKS = {}; for (const id in CITY_DEFS) if (CITY_DEFS[id].landmark && LANDMARK_NAMES[id]) MEET_LANDMARKS[id] = CITY_DEFS[id].landmark;
 let _meetDone = false;
@@ -3537,7 +3538,7 @@ function loadCity(id) {
   const prevCity = state.city;
   if(prevCity&&prevCity!==id&&V.joining&&!V.on)voiceLeave();
   state.city = id; state.districtIdx = -1; state._round = undefined;
-  if (id !== 'kerala') { cam.pitch = .24; cam.dist = 12; } //614 mobile starts closer too; wheel/drag remain available
+  if (id !== 'kerala') { cam.pitch = .24; cam.dist = 12; const SF = SPAWN_FRAMING[id]; if (SF) { cam.pitch = SF[0]; cam.dist = SF[1]; } /* #23: tall landmarks 36 m ahead were cropped at the top of the 390x844 spawn view; a lower, farther camera fits them. Spawn only, wheel/drag unchanged. */ } //614 mobile starts closer too; wheel/drag remain available
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
