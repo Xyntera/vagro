@@ -1315,7 +1315,9 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 /* #187 phone first minute: while the Stamp goal is live, the landmark chip carries it: one orange pill 'Stamp · <name> · <distance>' plus Copy meet link. The separate Stamp pill is hidden (it said the same distance). Display only: the goal, stamp and meet link all still work. Reverts by deleting this block. */
 @media (max-width: 520px) {
   body:has(#first-goal.is-live:not(.is-done):not([hidden])) #first-goal { display: none; }
-  body:has(#first-goal.is-live:not(.is-done):not([hidden])) #landmark-hint:not([hidden]) { border: 1px solid rgba(255, 140, 40, .85); background: rgba(24, 15, 8, .88); }
+  body:has(#first-goal.is-live:not(.is-done):not([hidden])) #landmark-hint:not([hidden]) { border: 1px solid rgba(255, 140, 40, .85) !important; background: rgba(24, 15, 8, .88) !important; }
+  /* the chip sits low, on the road band between the avatar and the Run/Jump row, so it never covers the landmark (Rio and London checks showed the high position hid Christ the Redeemer and Big Ben's clock). Right aligned to keep the bottom-left joystick zone clear. */
+  body:has(#first-goal.is-live:not(.is-done):not([hidden])) #landmark-hint:not([hidden]) { top: auto !important; bottom: calc(232px + env(safe-area-inset-bottom, 0px)); left: auto !important; right: 12px; max-width: min(300px, calc(100vw - 24px)); }
   body:has(#first-goal.is-live:not(.is-done):not([hidden])) #landmark-hint-text::before { content: 'Stamp · '; color: #ffb066; font-weight: 700; }
 }
 /* #41 passport progress ring */
