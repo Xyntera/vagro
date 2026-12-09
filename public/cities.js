@@ -1212,6 +1212,10 @@ function unitBox() {
   return _unitBox;
 }
 export function finalizeFacades(world) {
+  try { finalizeFacadeBatch(world); }
+  finally { FACADE_BATCH.clear(); } // a throw mid-stamp must not leave this city's windows for the next build
+}
+function finalizeFacadeBatch(world) {
   const U = unitBox(), stride = U.p.length, vcount = stride / 3, ucount = U.u.length, icount = U.i.length;
   for (const [key, items] of FACADE_BATCH) {
     const [col, emi, eint] = key.split('/');
@@ -1238,7 +1242,6 @@ export function finalizeFacades(world) {
     world.add(merged);
     if (typeof window !== 'undefined' && window.__fc) window.__fc.groups = (window.__fc.groups || 0) + 1;
   }
-  FACADE_BATCH.clear();
 }
 export function addFacade(world, kind, Rf, rx, rz, rw, rd, h) {
   if (typeof window !== 'undefined' && window.__fc) window.__fc.buildings++; // dev-only counter (Update 161/162); logical element tally now lives in facadePut, merged-group tally in finalizeFacades
@@ -1684,6 +1687,13 @@ function extrasSingapore(world, colliders, places, roadAsphalt) {
   ]);
 }
 export function buildCity(scene, id) {
+  /* #162: addFacade records into a module-level map that finalizeFacades clears.
+     If this build throws before that clear, loadCity falls back to the Hub and the
+     aborted city's windows would be stamped into the Hub. Always drop the batch. */
+  try { return buildCityInner(scene, id); }
+  finally { FACADE_BATCH.clear(); }
+}
+function buildCityInner(scene, id) {
   const def = CITY_DEFS[id];
   // Tokyo layout salt 1: the static pickup slots in spots.json (server contract) must all stay collectible; salt 0 put a building over slot 39. Chosen by dev/harness/spotgate.mjs.
   const R = seeded([...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) + (id === 'tokyo' ? 1 : 0) * 7919);
