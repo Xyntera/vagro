@@ -1,4 +1,4 @@
-time: Wed Dec  9 18:02:28 IST 2026
-current item: #187 re-fix c08debf
-next step: #185 then #181
-last main commit: c08debf #187 fix: chip sits low so it never covers the landmark
+time: Wed Dec  9 18:27:39 IST 2026
+current item: #185 Athens d8a0f65
+next step: #181 spawn off road
+last main commit: d8a0f65 #185 Athens Parthenon reads as warm marble (self-lit)
