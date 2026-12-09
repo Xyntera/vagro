@@ -29,7 +29,7 @@ import { OUTFITS } from '/outfits.js';
 import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_BOARD_EMPTY, EVENTS_BOARD_ERROR } from '/events-states.js';
 import { parseMeetLink, meetLinkUrl, MEET_SPOT } from '/meet-link.js'; // #49 meet at the landmark: deep link + copy button
 import { pruneSmallShadowCasters } from '/shadow-gate.js'; // #130 perf: tiny props stop paying the sun shadow pass
-import { shapeStick, stepRunHold, jumpDecision, jumpHopActive, RUN_ARM_MS, JOY_RADIUS_PX } from '/touch-feel.js'; // #172 stick curve, Run arming, jump buffer
+import { shapeStick, stepRunHold, jumpDecision, jumpFromClick, jumpHopActive, RUN_ARM_MS, JOY_RADIUS_PX } from '/touch-feel.js'; // #172 stick curve, Run arming, jump buffer
 
 const HAIR_STYLES = ['Short', 'Plait', 'Bun', 'Mullappoo', 'Curly', 'Ponytail', 'Long', 'Spiky'];
 const ITEM_TYPES = [
@@ -4357,8 +4357,13 @@ gamesWire();
   /* #29 bike stunt: Jump (or B) while riding a motorbike pops a wheelie, then settles; needs some speed, only the rider sees the pitch */
   const wheelie = () => { if (!player || player.vkind !== 'bike' || !player.moving) return false; const t = performance.now(); if (t - (player._wheelAt || -9e3) < 1500) return true; player._wheelAt = t; chime([262, 392], .2, 'square'); return true; };
   const jb = $('btn-jump'); if (jb) { // #172 jump on press, and keep the press briefly if the player is still moving
-    jb.addEventListener('pointerdown', ev => { ev.preventDefault(); if ((ev.pointerType === 'mouse' && ev.button !== 0) || worldInputOwned()) return; if (wheelie()) { state._jumpAt = 0; return; } state._jumpAt = performance.now(); flushJump(state._jumpAt); });
-    jb.addEventListener('click', ev => { ev.preventDefault(); }); // the press already counted; a late click must not toggle the hop off
+    let pointerJump = false;
+    const requestJump = () => { if (worldInputOwned()) return; if (wheelie()) { state._jumpAt = 0; return; } state._jumpAt = performance.now(); flushJump(state._jumpAt); };
+    jb.addEventListener('pointerdown', ev => { ev.preventDefault(); if ((ev.pointerType === 'mouse' && ev.button !== 0)) return; pointerJump = true; requestJump(); });
+    const endPointerJump = () => { if (!pointerJump) return; setTimeout(() => { pointerJump = false; }, 0); }; // click follows pointerup in this task; the flag must still be set then
+    addEventListener('pointerup', endPointerJump, true);
+    addEventListener('pointercancel', endPointerJump, true);
+    jb.addEventListener('click', ev => { ev.preventDefault(); if (!jumpFromClick(pointerJump)) { pointerJump = false; return; } requestJump(); }); // Enter/Space: click with no pointer
   }
   addEventListener('keydown', e => { if ((e.key === 'b' || e.key === 'B') && !e.repeat && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) wheelie(); });
   const sb = $('btn-sit'); if (sb) sb.onclick = () => sendEmote('sit'); }

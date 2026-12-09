@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  shapeStick, stepRunHold, jumpDecision, jumpHopActive,
+  shapeStick, stepRunHold, jumpDecision, jumpFromClick, jumpHopActive,
   JOY_RADIUS_PX, JOY_DEAD_PX, RUN_ARM_MS, RUN_SLOP_PX, JUMP_BUFFER_MS, JUMP_HOP_MS,
 } from '../public/touch-feel.js';
 
@@ -67,6 +67,12 @@ test('Run does not arm on a tap or a look-drag, and a real hold does', () => {
   assert.equal(drag.hold.cancelled, true, 'a look-drag that starts on Run never arms');
   const later = stepRunHold(drag.hold, { now: 1000 + 400, x: 50, y: 50, inside: true });
   assert.equal(later.run, false);
+});
+
+test('a click jumps only when the pointer did not already start one', () => {
+  assert.equal(jumpFromClick(true), false, 'the click after pointerdown must not jump again');
+  assert.equal(jumpFromClick(false), true, 'Enter or Space is a click with no pointer');
+  assert.match(app, /if \(!jumpFromClick\(pointerJump\)\)/, 'the Jump button keeps that keyboard path');
 });
 
 test('jump buffer keeps an early press and drops a late one', () => {
