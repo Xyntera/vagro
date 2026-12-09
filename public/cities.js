@@ -1943,7 +1943,7 @@ const PLAZA_NOTCH = {
       nearShore(x, z) { return Math.abs(dOf(x, z) - rr) < 20; },
       toWater(x, z) { /* bridge decks sit over the water: board beside them, not on the asphalt (the boat model rendered on the road at the arm crossings) */
         const d = dOf(x, z); if (d < .01) return [rr + 0, 0];
-        let a = Math.atan2(z, x); const BG = [0, Math.PI / 2, Math.PI, -Math.PI / 2, 2.448, -2.448], PAD = .17, TAU = 2 * Math.PI;
+        let a = Math.atan2(z, x); const BG = [0, Math.PI / 2, Math.PI, -Math.PI / 2, 2.448, -2.448, Math.PI / 4, -Math.PI / 4], PAD = .17, TAU = 2 * Math.PI;
         for (const c of BG) { const df = ((a - c) % TAU + 3 * Math.PI) % TAU - Math.PI; if (Math.abs(df) < PAD) { a = c + (df >= 0 ? PAD : -PAD); break; } }
         return [Math.cos(a) * rr, Math.sin(a) * rr]; },
       toLand(x, z) {
@@ -1953,7 +1953,7 @@ const PLAZA_NOTCH = {
       },
       clamp(x, z) { /* road crossings: the deck is flat asphalt over the canal, so a boat that sails into it renders on the road; the crossing is a closed lock, the boat stops at the nearest edge (Vesper QA) */
         let d = dOf(x, z); if (d < .01) return [rr, 0]; const off = d - rr; if (Math.abs(off) > lim) d = rr + Math.sign(off) * lim; else d = Math.max(d, 1e-6);
-        let a = Math.atan2(z, x); const BG = [0, Math.PI / 2, Math.PI, -Math.PI / 2, 2.448, -2.448], PAD = .17, TAU = 2 * Math.PI;
+        let a = Math.atan2(z, x); const BG = [0, Math.PI / 2, Math.PI, -Math.PI / 2, 2.448, -2.448, Math.PI / 4, -Math.PI / 4], PAD = .17, TAU = 2 * Math.PI;
         for (const c of BG) { const df = ((a - c) % TAU + 3 * Math.PI) % TAU - Math.PI; if (Math.abs(df) < PAD) { a = c + (df >= 0 ? PAD : -PAD); break; } }
         return [Math.cos(a) * d, Math.sin(a) * d]; },
       colliders: [],
