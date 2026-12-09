@@ -3451,7 +3451,7 @@ function parkSpotClearLand(x, z) { // for landing: ground, not pool, inside the 
 function buildParked() {
   clearParked();
   const sx = worldData.spawn.x, sz = worldData.spawn.z, pts = [];
-  for (const r of [13, 18, 23, 28, 34, 40]) for (let k = 0; k < 12; k++) { const an = k * .5236 + r * .37; pts.push([sx + Math.sin(an) * r, sz + Math.cos(an) * r]); }
+  for (const r of [13, 18, 23, 28, 34, 40, 46, 52, 58, 66, 76]) for (let k = 0; k < 12; k++) { const an = k * .5236 + r * .37; pts.push([sx + Math.sin(an) * r, sz + Math.cos(an) * r]); } // 46-76 m rings are fallbacks only (find takes the first clear spot): Toronto's harbour edge left 0 clear spots within 40 m, so it had no parked vehicles
   for (const kind of PARK_KINDS) {
     let spotDir = 0;
     const spot = pts.find(([x, z]) => { const d0 = Math.atan2(sx - x, sz - z) + (parked.length % 2 ? .5 : -.5); const ok = parkSpotClear(x, z, kind, d0) && parked.every(p => Math.hypot(p.bx - x, p.bz - z) > 7); if (ok) spotDir = d0; return ok; });
