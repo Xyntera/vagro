@@ -157,6 +157,21 @@ function chime(freqs, dur, type) {
     o.start(ac.currentTime + i * .07); o.stop(ac.currentTime + i * .07 + (dur || .3) + .05);
   });
 }
+/* #198 sound pass, batch 1: original synthesized UI tick, soft ball thud and goal cheer. All respect the Sound toggle (state.muted) and stay quiet and short. */
+let _tickAt = 0;
+function sfxTick() {
+  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime; if (t - _tickAt < .05) return; _tickAt = t;
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(600, t + .05);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .07);
+  o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .09);
+}
+function sfxThud() {
+  if (state.muted) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(55, t + .14);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .2);
+  o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .24);
+}
+addEventListener('pointerdown', e => { const t = e.target; if (t && t.closest && t.closest('button')) sfxTick(); }, { capture: true, passive: true });
 let stepBuf = null;
 function footstep(hard, run) { /* #85 short filtered noise tick: bright on asphalt and pavement, soft on ground */
   if (state.muted) return; const ac = audio(); if (!ac || ac.state !== 'running') { if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); return; }
@@ -2892,7 +2907,7 @@ const clothingAction=document.createElement('button');clothingAction.id='btn-ven
 function nearClothingVenue(){const q=worldData?.clothingVenue;return q&&player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!state._protoPrague&&!player.vkind&&(player.alt||0)<.3&&Math.hypot(player.x-q.x,player.z-q.z)<5;}
 clothingAction.onclick=()=>{if(nearClothingVenue()&&!worldInputOwned()){setPanel('look');outing.record('fitting');}};
 function clothingVenueTick(){clothingAction.hidden=!nearClothingVenue()||worldInputOwned();}
-let football=null,footballLoad=null;function footballTick(dt){if(!football){if(!footballLoad)footballLoad=import('/football.js').then(m=>{football=m.createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state._protoPrague,scene:()=>scene,onGoal:field=>{footballVisit.recordGoal(field);goalBurstAtEnd(field);},onCelebrate:(field,sg)=>goalBurstEnd(field,sg),onMessage:t=>pushToast(t,'football')});}).catch(()=>{footballLoad=null;});return;}football.tick(dt);}
+let football=null,footballLoad=null;function footballTick(dt){if(!football){if(!footballLoad)footballLoad=import('/football.js').then(m=>{football=m.createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state._protoPrague,scene:()=>scene,onGoal:field=>{footballVisit.recordGoal(field);goalBurstAtEnd(field);chime([523,659,784,1047],.35);},onKick:()=>sfxThud(),onCelebrate:(field,sg)=>goalBurstEnd(field,sg),onMessage:t=>pushToast(t,'football')});}).catch(()=>{footballLoad=null;});return;}football.tick(dt);}
 
 /* ---------- main loop ---------- */
 let lastT = 0,discoveryCollectionView=false;
