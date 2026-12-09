@@ -1197,7 +1197,8 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  max-width: min(220px, calc(100vw - 96px));
+  max-width: calc(100vw - 96px);
+  white-space: nowrap;
   padding: 0 14px;
   box-sizing: border-box;
   border-radius: 999px;
