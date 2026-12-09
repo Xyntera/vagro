@@ -1146,7 +1146,7 @@ async function inviteJoin() {
 /* #49 meet link: /play?city=<id>&at=<slug> travels to that city and points the map
    bearing at its landmark. Runs once per page load; a bad link is ignored whole
    and the game starts normally. */
-const SPAWN_FRAMING = { rio: [-.05, 18], seoul: [0, 18], lima: [0, 20], nairobi: [-.05, 24], jakarta: [0, 18], lagos: [0, 18], lisbon: [0, 18], buenosaires: [0, 18], toronto: [0, 20], auckland: [0, 20], marrakesh: [0, 18], dubai: [0, 22], beijing: [0, 20], amsterdam: [0, 20], rome: [0, 18] }; /* #123: the 8-Dec QA pass found the new-city landmark tops cropped at the 390x844 spawn view (nairobi helipad fully cut, monas flame and lagos lantern clipped) - same lower-farther spawn camera as seoul's 20 m tower */
+const SPAWN_FRAMING = { rio: [-.05, 18], seoul: [0, 18], lima: [0, 20], nairobi: [-.05, 24], jakarta: [0, 18], lagos: [0, 18], lisbon: [0, 18], buenosaires: [0, 18], toronto: [0, 20], auckland: [0, 20], marrakesh: [0, 18], dubai: [0, 22], beijing: [0, 20], amsterdam: [0, 20], rome: [0, 18], stockholm: [0, 22], kualalumpur: [0, 24] }; /* #123: the 8-Dec QA pass found the new-city landmark tops cropped at the 390x844 spawn view (nairobi helipad fully cut, monas flame and lagos lantern clipped) - same lower-farther spawn camera as seoul's 20 m tower */
 const LABEL_ONLY_LANDMARKS = { lagosisland: 'Cathedral Church-inspired landmark', bogotadowntown: 'Cathedral-inspired landmark (Bogotá)' }; /* name pill at spawn only, see the landmark-hint code */
 const MEET_LANDMARKS = {}; for (const id in CITY_DEFS) if (CITY_DEFS[id].landmark && LANDMARK_NAMES[id]) MEET_LANDMARKS[id] = CITY_DEFS[id].landmark;
 let _meetDone = false;

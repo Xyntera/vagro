@@ -1,4 +1,4 @@
-time: Wed Dec  9 18:27:39 IST 2026
-current item: #185 Athens d8a0f65
-next step: #181 spawn off road
-last main commit: d8a0f65 #185 Athens Parthenon reads as warm marble (self-lit)
+time: Wed Dec  9 19:09:18 IST 2026
+current item: #190 spawn framing 1264d9f
+next step: second new-player pass
+last main commit: 1264d9f #190 spawn framing for dubai, beijing, amsterdam, rome so landmark tops are not cropped
