@@ -1,4 +1,4 @@
-time: Wed Dec  9 21:35:47 IST 2026
-current item: #196 #197 phone HUD and hiss
-next step: sound vision after queue
-last main commit: f3353d4 #197 city hiss (looped noise bed) is now off by default, optional in Settings
+time: Wed Dec  9 22:35:59 IST 2026
+current item: #198 sound batch 1 601fa06
+next step: batch 2: stamp, pickup variety, vehicles, emotes
+last main commit: 601fa06 #198 sound pass batch 1: button tick, ball thud, goal cheer (original synth, Sound toggle respected)
