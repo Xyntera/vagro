@@ -224,7 +224,7 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
   <aside class="lk-panel lk-side" id="panel-localmap" hidden role="dialog" aria-modal="true" aria-labelledby="localmap-title" tabindex="-1">
     <button class="lk-close" data-close aria-label="Close map">×</button>
     <p class="lk-eyebrow">FIND YOUR WAY</p><h1 class="lk-h1" id="localmap-title">City map</h1>
-    <p class="lk-sub">White dot: you. Cream dots: named stops. Dark shapes: obstacles. Choose a stop for a direction marker, then walk or drive yourself. This is a bearing, not a clear route or an automatic ride.</p>
+    <p class="lk-sub">White dot: you. Cream dots: named stops. Choose a stop for a direction marker, then walk or drive there. It is a bearing, not a route.</p>
     <canvas id="local-map" width="400" height="400" aria-label="Generated city layout with your position and named stops" role="img"></canvas>
     <label class="lk-sub" for="localmap-select">Destination</label><select id="localmap-select" class="lk-input"></select>
     <button class="lk-btn lk-btn-ghost" id="localmap-clear">Clear marker</button>
@@ -327,6 +327,7 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
     <p class="lk-eyebrow">MINIGAMES</p>
     <h1 class="lk-h1" id="games-title">Pick a game.</h1>
     <p class="lk-sub">Three little games for two. Play against someone else who is around, or the clearly-labeled computer.</p>
+    <p class="lk-sub" id="games-football-hint">Football practice: walk onto any city's Sports ground (free, local only).</p>
     <div class="lk-gamecards">
       <button class="lk-gamecard" id="games-ludo" type="button">
         <strong>Ludo-style race</strong>
