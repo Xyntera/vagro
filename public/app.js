@@ -1435,6 +1435,40 @@ function syncVehicle(holder) {
 }
 function idSeed(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
 /* #20: the world edge on the land sides is backed by a sea-coloured band, so walkers stop at the edge with 'water' in view and no boat spot. Tell them where the real shore is, from the current camera. */
+/* #20 on-screen wayfinding: an arrow chip that points at the water, or at the clear boulevard when a building blocks the straight line. Shown for 12 s after a failed Boat tap. Same probe as the toast. */
+function shoreTarget(B) {
+  const [sx, sz] = B.toWater(player.x, player.z);
+  const H = worldData.harbour;
+  if (!H || (H.ax !== 'z' && H.ax !== 'x')) return [sx, sz];
+  const blockedAt = (x, z) => worldData.colliders.some(c => !c.off && !c.wallEast && (c.hw !== undefined ? Math.abs(x - c.x) < c.hw + .55 && Math.abs(z - c.z) < c.hd + .55 : Math.hypot(x - c.x, z - c.z) < c.r + .55));
+  const clearPath = (x0, z0, x1, z1) => { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 2)); for (let i = 1; i < n; i++) { if (blockedAt(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) return false; } return true; };
+  if (clearPath(player.x, player.z, sx, sz)) return [sx, sz];
+  let best = null;
+  for (const c of [-40, 0, 40]) {
+    const [bx, bz] = H.ax === 'z' ? [c, player.z] : [player.x, c];
+    const [tx, tz] = H.ax === 'z' ? [c, sz] : [sx, c];
+    if (!clearPath(player.x, player.z, bx, bz) || !clearPath(bx, bz, tx, tz)) continue;
+    const dd = Math.abs((H.ax === 'z' ? player.x : player.z) - c);
+    if (!best || dd < best.dd) best = { dd, bx, bz };
+  }
+  if (!best) return [sx, sz];
+  return best.dd > 6 ? [best.bx, best.bz] : [sx, sz]; /* walk across to the boulevard first, then along it */
+}
+let shoreGuideUntil = 0, shoreGuideTick = 0, shoreGuideTgt = null;
+function shoreGuideShow() { shoreGuideUntil = performance.now() + 12000; shoreGuideTick = 0; }
+function shoreGuideUpdate(now) {
+  const el = $('shore-guide'); if (!el) return;
+  const B = worldData && worldData.boat;
+  if (!player || !B || now > shoreGuideUntil || state.stage !== 'play' || player.vkind === 'boat' || B.nearShore(player.x, player.z)) { if (!el.hidden) el.hidden = true; shoreGuideUntil = 0; return; }
+  if (now - shoreGuideTick > 400) { shoreGuideTick = now; try { shoreGuideTgt = shoreTarget(B); } catch { shoreGuideTgt = null; } }
+  if (!shoreGuideTgt) return;
+  const f = camera.getWorldDirection(new THREE.Vector3()), dx = shoreGuideTgt[0] - player.x, dz = shoreGuideTgt[1] - player.z;
+  const ang = Math.atan2(dx * -f.z + dz * f.x, dx * f.x + dz * f.z);
+  const [sx, sz] = B.toWater(player.x, player.z), d = Math.round(Math.hypot(sx - player.x, sz - player.z));
+  $('shore-guide-arrow').style.transform = 'rotate(' + ang.toFixed(2) + 'rad)';
+  const t = 'Shore ' + d + ' m'; const lab = $('shore-guide-label'); if (lab.textContent !== t) lab.textContent = t;
+  el.hidden = false;
+}
 function shoreHint(B) {
   try {
     const [sx, sz] = B.toWater(player.x, player.z), d = Math.round(Math.hypot(sx - player.x, sz - player.z));
@@ -1472,7 +1506,7 @@ function toggleRide(kind) {
   const B = worldData.boat;
   if (next === 'boat') {
     if (!B) { pushToast('Boats are in coastal, river and canal cities. Try New York, London, Amsterdam or Paris.'); return; }
-    if (!B.nearShore(player.x, player.z)) { pushToast(shoreHint(B)); return; }
+    if (!B.nearShore(player.x, player.z)) { pushToast(shoreHint(B)); shoreGuideShow(); return; }
     [player.x, player.z] = B.toWater(player.x, player.z);
   } else if (player.vkind === 'boat') {
     if (!B || !B.nearShore(player.x, player.z)) { pushToast('Sail back to the shore to get off.'); return; }
@@ -2224,6 +2258,7 @@ function updatePlayer(dt) {
   const mag = Math.hypot(ix, iz);
   player.moving = mag > .001; // #172 the stick dead zone lives in shapeStick; 0.12 used to clip that curve. Keys are still ±1.
   if (state._jumpAt) flushJump();
+  shoreGuideUpdate(performance.now()); /* #20 */
   if (!player.moving) player._sp = .35;
   const sinM = Math.sin(cam.yaw), cosM = Math.cos(cam.yaw);
   const taxiDriving = player.vkind === 'taxi' && state.taxi && state.taxi.phase === 'drive';
