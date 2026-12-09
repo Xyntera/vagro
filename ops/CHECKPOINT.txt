@@ -1,4 +1,4 @@
-time: Wed Dec  9 11:11:36 IST 2026
-current item: PR169 PR170 merged
-next step: #164 spawn clipping
-last main commit: f5aa6ac First-goal pill: one line in every city (nowrap, wider)
+time: Wed Dec  9 12:08:29 IST 2026
+current item: PR174 PR175 merged, shore guide d33c15e
+next step: polish
+last main commit: d33c15e #20 shore guide: on-screen arrow chip pointing at the water or the clear boulevard after a failed Boat tap

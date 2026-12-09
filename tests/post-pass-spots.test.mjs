@@ -48,7 +48,8 @@ const NO_TOWER = [...OBELISK, 'elysiumhub'];
 
 const cities = Object.keys(CITY_DEFS);
 const builtWorlds = new Map(); // build each city once: the post-pass tests share it (CPU-bound, the suite gate has a time limit)
-const getWorld = (id) => { if (!builtWorlds.has(id)) builtWorlds.set(id, buildCity(new THREE.Scene(), id)); return builtWorlds.get(id); };
+for (const id of cities) builtWorlds.set(id, await buildCity(new THREE.Scene(), id));
+const getWorld = id => builtWorlds.get(id);
 for (const id of cities) {
   test(`post-pass spots place in ${id}`, () => {
     const w = getWorld(id);
