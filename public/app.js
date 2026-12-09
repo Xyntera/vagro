@@ -508,7 +508,8 @@ function bumpGoal(key, city, amt) {
 /* #163 the hub has no items, so the first goal a new player can finish is the landmark stamp. On a phone that list sits inside Menu. One line, no points. */
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
-  if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
+  const can = state.stage === 'play' && !state.transit && !state._protoPrague && !!(LANDMARK_NAMES && LANDMARK_NAMES[state.city]); /* label-only scenes such as Lagos Island have no stamp */
+  if (!can) { el.hidden = true; state._fgCity = state.city; state._fgDist = null; return; }
   if (state._fgStamp == null) { try { state._fgStamp = (goalState().n.stamp || 0) >= 1; } catch { state._fgStamp = false; } }
   if (state._fgStamp && !el.classList.contains('is-live')) { el.hidden = true; return; }
   if (dist == null && player) dist = Math.round(Math.hypot(player.x, player.z + 26));
@@ -517,6 +518,8 @@ function syncFirstGoal(dist) {
   const lab = $('first-goal-label'), num = $('first-goal-count');
   if (lab && lab.textContent !== label) lab.textContent = label;
   if (num && num.textContent !== count) num.textContent = count;
+  const live = $('first-goal-live'); /* the distance itself is not a live region; one announcement when the stamp lands */
+  if (live && state._fgStamp && !live.textContent) live.textContent = label + '. Done.';
   el.hidden = false;
   el.classList.add('is-live');
   el.classList.toggle('is-done', !!state._fgStamp);
@@ -2898,6 +2901,7 @@ function loop(t) {
       if (!state._lmArrived && dist <= state._lmR + 1.5) { state._lmArrived = true; showArrival(nm); fireSparkles(player.x, 1.1, player.z); } // disc edge + small margin: fires at the walkable boundary for solid landmarks, at the structure base for walk-through towers
       if (state._fgDist !== dist || state._fgCity !== state.city) { state._fgDist = dist; state._fgCity = state.city; syncFirstGoal(dist); } /* #163 */
     } else { lh.hidden = true; if (mb) mb.hidden = true; } } }
+  { const fg = $('first-goal'); if (fg && !fg.hidden && (!LANDMARK_NAMES[state.city] || state.transit || state._protoPrague)) syncFirstGoal(); } /* #163 hide a leftover line in a scene that cannot stamp */
   const time = t / 1000;
   if (state._trav && player && state.stage === 'play') { const tv = state._trav;
     tv.group.position.y = tv.y + Math.sin(time * 2) * .06; // idle bob

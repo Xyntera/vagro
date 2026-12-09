@@ -1550,4 +1550,5 @@ body:is(.lk-panel-open, .lk-gate-open, .lk-menu-open, .lk-photo, .lk-graphics-do
 @media (prefers-reduced-motion: reduce) {
   #first-goal { animation: none !important; transition: none !important; }
 }
+#first-goal-live { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
