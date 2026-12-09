@@ -38,7 +38,7 @@ globalThis.document = {
 globalThis.window = globalThis;
 
 const THREE = await import('/vendor/three.module.js');
-const { buildCity, CITY_DEFS } = await import('../public/cities.js');
+const { buildCity, CITY_DEFS, CITY_MONUMENTS } = await import('../public/cities.js');
 
 /* #65 obelisk cities get a monument instead of a clock tower; elysiumhub
    gets neither. Every other city gets a clock tower. (Same split as the
@@ -109,4 +109,39 @@ test('stone arch places in every city with a map stop', () => {
     if (!(Array.isArray(f) && f.length === 2) || !w.places.some(p => p.name === 'Stone arch')) missing.push(id);
   }
   assert.deepEqual(missing, [], 'cities with no clear arch site: ' + missing.join(','));
+});
+
+// #7 city monuments: one original model per city that only had the generic tower or obelisk.
+test('city monuments place clear of spawn, roads and photo spots', () => {
+  const missing = [];
+  for (const [id, spec] of Object.entries(CITY_MONUMENTS)) {
+    const w = buildCity(new THREE.Scene(), id);
+    const site = w.group.userData[spec.key];
+    const pin = w.places.some(p => p.name === spec.place);
+    if (!(Array.isArray(site) && site.length === 2) || !pin) { missing.push(id + ':missing'); continue; }
+    const [x, z] = site;
+    if (Math.hypot(x, z - 10) < 18) missing.push(id + ':spawn');
+    if (w.roadAsphalt(x, z, 4)) missing.push(id + ':road');
+    const photo = w.group.userData.photoSpot;
+    if (Array.isArray(photo) && Math.hypot(x - photo[0], z - photo[1]) < 16) missing.push(id + ':photo');
+    if (w.colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < c.hw + 2 && Math.abs(z - c.z) < c.hd + 2 : Math.hypot(x - c.x, z - c.z) < (c.r || 0) + 2)) missing.push(id + ':collider');
+    const group = w.group.getObjectByName('city-monument');
+    if (!group) { missing.push(id + ':group'); continue; }
+    let meshes = 0;
+    const seen = new Map();
+    group.traverse(o => {
+      if (!o.isMesh) return;
+      meshes++;
+      if (!o.material.userData || o.material.userData.shared !== true) missing.push(id + ':material');
+      const key = o.material.uuid;
+      const look = o.material.color.getHexString() + '|' + (o.material.emissive ? o.material.emissive.getHexString() : '') + '|' + o.material.emissiveIntensity;
+      if (seen.has(look) && seen.get(look) !== key) missing.push(id + ':unshared');
+      seen.set(look, key);
+      o.geometry.computeBoundingBox();
+      const size = o.geometry.boundingBox.getSize(new THREE.Vector3());
+      if (Math.min(size.x, size.y, size.z) < 0.5 && o.castShadow) missing.push(id + ':shadow');
+    });
+    if (meshes > 24) missing.push(id + ':meshes' + meshes);
+  }
+  assert.deepEqual(missing, [], missing.join(','));
 });
