@@ -1902,6 +1902,10 @@ async function handleApi(req, res, url, parts) {
         { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }, // legacy public creds; kept as a second relay option while they still answer
       ] });
     }
+  if (req.method === 'GET' && url.pathname === '/api/build') { /* short commit id written into the deploy bundle, so QA can confirm what is live */
+    let id = 'dev'; try { id = require('fs').readFileSync(require('path').join(__dirname, 'build-id.txt'), 'utf8').trim().slice(0, 12) || 'dev'; } catch { /* local run */ }
+    return send(res, 200, { build: id });
+  }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     { const cut = Date.now() - 86400000; for (const [k, t] of legacyPlayers) if (t < cut) legacyPlayers.delete(k); }
     return send(res, 200, { ok: true, storage: store.kind, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, legacyPlayers24h: legacyPlayers.size });

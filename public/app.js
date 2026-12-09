@@ -4425,6 +4425,7 @@ function boot() {
   $('st-lowdata').onclick = () => { prefSet('lowdata', lowData() ? '0' : '1'); sizeRenderer(); renderSettings(); };
   $('st-hints').onclick = () => { prefSet('hints', prefGet('hints', 'off') === 'on' ? 'off' : 'on'); renderSettings(); };
   $('st-help').onclick = () => setPanel('help');
+  fetch('/api/build').then(r => r.json()).then(d => { const e = $('st-build'); if (e) e.textContent = String(d.build || 'dev'); }).catch(() => { const e = $('st-build'); if (e) e.textContent = 'unknown'; }); /* QA: which commit is live */
   document.querySelectorAll('#panel-settings [data-q]').forEach(b => b.onclick = () => { prefSet('quality', b.dataset.q); sizeRenderer(); renderSettings(); });
   { const b = $('st-shake'); if (b) b.onclick = () => { prefSet('shake', prefGet('shake', '1') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-ambience'); if (b) b.onclick = () => { prefSet('ambience', prefGet('ambience', '0') === '1' ? '0' : '1'); renderSettings(); cityAmbienceSync(); }; }
