@@ -1,4 +1,4 @@
-time: Wed Dec  9 12:08:29 IST 2026
-current item: PR174 PR175 merged, shore guide d33c15e
-next step: polish
-last main commit: d33c15e #20 shore guide: on-screen arrow chip pointing at the water or the clear boulevard after a failed Boat tap
+time: Wed Dec  9 12:26:55 IST 2026
+current item: PR176 loading screen + Toronto parked vehicles
+next step: #164, #168
+last main commit: f6076c1 Parked vehicles: fallback rings 46-76 m so Toronto (harbour edge) gets vehicles
