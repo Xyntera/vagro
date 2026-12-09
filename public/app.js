@@ -4066,7 +4066,7 @@ function startPresence() {
 function boot() {
   try { initThree(); } catch (err) { /* WebGL could not start (context limit, blocked GPU): say so instead of a blank screen */
     const o = document.createElement('section'); o.id = 'graphics-failed'; o.setAttribute('role', 'alert');
-    o.innerHTML = '<strong>Graphics could not start</strong><p>Your browser could not open the 3D view. Close other Vagro or video tabs, then try again.</p><button type="button" id="graphics-retry">Try again</button>';
+    o.innerHTML = '<strong>Graphics could not start</strong><p>Your browser could not open the 3D view. Close other Vagro or video tabs, then try again.</p><p>Still stuck? Turn on hardware acceleration in your browser settings, or open vagro.xyz in Chrome or Safari.</p><button type="button" id="graphics-retry">Try again</button>';
     document.body.append(o); $('graphics-retry').onclick = () => location.reload();
     return;
   }
