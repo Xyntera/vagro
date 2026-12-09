@@ -573,7 +573,7 @@ function sizeRenderer() {
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
-  applyShadowMode(q === 'saver');
+  applyShadowMode(q === 'saver' || (q === 'auto' && !!state._autoSaver));
 }
 /* #90 Battery saver: the sun shadow pass is switched off and a soft blob under the avatar replaces it */
 let blobShadow = null;
@@ -2954,7 +2954,7 @@ function autoQuality(t) { /* auto quality: if 3 straight 2s windows run under 30
   const fps = aqN / aqAcc * 1000; aqAcc = 0; aqN = 0;
   if (effQuality() !== 'auto') { aqSlow = 0; return; }
   aqSlow = fps < 30 ? aqSlow + 1 : 0;
-  if (aqSlow >= 3) { aqSlow = 0; const cur = renderer.getPixelRatio(); if (cur > 1.01) { state._autoCap = Math.max(1, +(cur - .25).toFixed(2)); sizeRenderer(); } }
+  if (aqSlow >= 3) { aqSlow = 0; const cur = renderer.getPixelRatio(); if (cur > 1.01) { state._autoCap = Math.max(1, +(cur - .25).toFixed(2)); sizeRenderer(); } else if (!state._autoSaver && t - (state._aqT0 = state._aqT0 || t) > 20000) { state._autoSaver = true; sizeRenderer(); try { pushToast('Smoother mode on. Pick High in Settings to turn it off.', 'quality', true); } catch { /* toast is cosmetic */ } } } /* #180 step 2: render scale already at 1 and still under 30 fps, so the sun shadow pass goes off (blob shadow instead). Once per session, only on the Auto setting; picking High or Saver in Settings overrides it. */
 }
 function perfTick(t) {
   autoQuality(t);

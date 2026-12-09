@@ -1,4 +1,4 @@
-time: Wed Dec  9 16:12:39 IST 2026
-current item: #187 merged chip
-next step: #189, #181 dev
-last main commit: 5b01092 #187 phone: Stamp pill merged into the landmark chip, landmarks clear of the pill stack
+time: Wed Dec  9 17:37:50 IST 2026
+current item: #189 camera framing
+next step: #180
+last main commit: 13528d1 #189 spawn camera pull-back for Lisbon, Buenos Aires, Toronto, Auckland, Marrakesh
