@@ -31,6 +31,8 @@ import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_
 import { parseMeetLink, meetLinkUrl, MEET_SPOT } from '/meet-link.js'; // #49 meet at the landmark: deep link + copy button
 import { pruneSmallShadowCasters } from '/shadow-gate.js'; // #130 perf: tiny props stop paying the sun shadow pass
 import { shapeStick, stepRunHold, jumpDecision, jumpFromClick, jumpHopActive, RUN_ARM_MS, JOY_RADIUS_PX } from '/touch-feel.js'; // #172 stick curve, Run arming, jump buffer
+import { watchHelpControls } from '/help-controls.js'; // #179 Help copy: pointer coarse / maxTouchPoints, not the user agent
+watchHelpControls(typeof document !== 'undefined' ? document.documentElement : null);
 
 const HAIR_STYLES = ['Short', 'Plait', 'Bun', 'Mullappoo', 'Curly', 'Ponytail', 'Long', 'Spiky'];
 const ITEM_TYPES = [
