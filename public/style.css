@@ -1522,3 +1522,32 @@ html body button:focus-visible, html body [role="button"]:focus-visible, html bo
 #camera-distance::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 44px; height: 44px; margin-top: -20px; border-radius: 50%; border: 14px solid transparent; background: #ff7a1f; background-clip: padding-box; box-sizing: border-box; }
 #camera-distance::-moz-range-thumb { width: 44px; height: 44px; border-radius: 50%; border: 14px solid transparent; background: #ff7a1f; background-clip: padding-box; box-sizing: border-box; }
 
+/* #163 first goal: one line under the landmark chip, clear of the lower-left stick and the right-hand ride buttons */
+#first-goal {
+  position: absolute;
+  z-index: 6;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  top: calc(var(--hud-h, 56px) + 124px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  max-width: min(220px, calc(100vw - 96px));
+  padding: 0 14px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: rgba(10, 14, 18, .82);
+  border: 1px solid rgba(255, 138, 61, .9);
+  color: #fff;
+  font: 700 15px/1.1 system-ui, sans-serif;
+  pointer-events: none;
+}
+#first-goal[hidden] { display: none !important; }
+#first-goal b { color: #ffb066; font-variant-numeric: tabular-nums; }
+#first-goal.is-done { border-color: rgba(126, 214, 154, .95); }
+#first-goal.is-done b { color: #9ee6b8; }
+body:is(.lk-panel-open, .lk-gate-open, .lk-menu-open, .lk-photo, .lk-graphics-down, .lk-scene-text-hidden) #first-goal { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  #first-goal { animation: none !important; transition: none !important; }
+}
+
