@@ -309,7 +309,7 @@ export function addCityMonument(world, id, ctx) {
     return v;
   }).filter(Array.isArray);
   const dry = (x, z) => inLand(x, z) && !inSwim(x, z) && !inRiver(x, z, 2);
-  const sideStreet = id === 'singapore' && ((x, z) => Math.abs(x) < 22 || Math.abs(z) < 22 || Math.abs(z - 40) < 20 || Math.abs(x + 40) < 20);
+  const sideStreet = id === 'singapore' && ((x, z) => Math.abs(x) < 12 || Math.abs(z) < 12 || Math.abs(z - 40) < 9 || Math.abs(x + 40) < 9); // #168: measured stubs on live: main roads +-5 m at x=0 and z=0, thin stubs +-2 m at z=40 and x=-40 (roadAsphalt 6 m margin below also applies); guard = stub half-width + ~7 m
   const blocked = (x, z, m) => {
     if (Math.abs(x) >= lim - 16 || Math.abs(z) >= lim - 16) return true;
     if (Math.hypot(x, z - 10) < 18) return true;
