@@ -1352,6 +1352,8 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 .fr-row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #26262c}
 .fr-row span{flex:1;overflow:hidden;text-overflow:ellipsis}
 .fr-row em{color:#888;font-size:13px}
+/* stamp pill tap hint */
+#first-goal{pointer-events:auto;cursor:pointer;min-height:44px;box-sizing:border-box;align-items:center}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
