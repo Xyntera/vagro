@@ -1,5 +1,4 @@
-time: Wed Dec  9 19:23:35 IST 2026
-current item: #193 phone HUD title cc16091
-next step: mid-game pass
-last main commit: cc16091 #193 phone HUD: district title shortened so pts pill stays on the first row
-private repo check 15:04
+time: Wed Dec  9 21:25:42 IST 2026
+current item: #194 football phone strip c6a46d8
+next step: #196 chip to icons + invite
+last main commit: c6a46d8 #194 football on phones: one compact top strip, one toast at a time, no name chips

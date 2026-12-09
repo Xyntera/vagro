@@ -4330,10 +4330,14 @@ function boot() {
     const b = $('meet-link-btn'), slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark;
     if (!b || !slug || !LANDMARK_NAMES[state.city]) return;
     const prev = b.textContent;
-    try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); b.textContent = 'Link copied'; }
+    try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); b.textContent = 'Link copied'; pushToast('Invite link copied'); }
     catch { b.textContent = 'Copy failed'; }
     clearTimeout(b._meetT); b._meetT = setTimeout(() => { b.textContent = prev; }, 2000);
   };
+  /* #196 phones: the landmark chip shows only a pin and the distance (data-d); the full text stays in the DOM for screen readers. */
+  { const lht = $('landmark-hint-text'); if (lht) { const syncD = () => { const mm = /(\d+) m\b/.exec(lht.textContent || ''); const v = mm ? mm[1] + ' m' : ''; if (lht.dataset.d !== v) lht.dataset.d = v; }; new MutationObserver(syncD).observe(lht, { childList: true, characterData: true, subtree: true }); syncD(); } }
+  /* #196 Invite (copy meet link) also lives in the Menu, optional */
+  { const mp = $('mmenu-play'); if (mp && !$('mmenu-invite')) { const ib = document.createElement('button'); ib.type = 'button'; ib.id = 'mmenu-invite'; ib.className = 'lk-icon'; ib.textContent = 'Meet link (copy)'; ib.onclick = async () => { const slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark; if (!slug || !LANDMARK_NAMES[state.city]) { pushToast('No invite link in this spot'); return; } try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); pushToast('Invite link copied'); } catch { pushToast('Copy failed'); } }; mp.append(ib); } }
   $('intro-wa').href = 'https://wa.me/?text=' + encodeURIComponent('Come explore: walk, ride and collect across ' + Object.keys(CITY_DEFS).length + ' cities and Kerala in the browser. ' + location.href);
 
   $('points-pill').onclick = () => setPanel('board');

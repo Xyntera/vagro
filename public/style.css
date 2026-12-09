@@ -1315,9 +1315,6 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 /* #187 phone first minute: while the Stamp goal is live, the landmark chip carries it: one orange pill 'Stamp · <name> · <distance>' plus Copy meet link. The separate Stamp pill is hidden (it said the same distance). Display only: the goal, stamp and meet link all still work. Reverts by deleting this block. */
 @media (max-width: 520px) {
   body:has(#first-goal.is-live:not(.is-done):not([hidden])) #first-goal { display: none; }
-  body:has(#first-goal.is-live:not(.is-done):not([hidden])) #landmark-hint:not([hidden]) { border: 1px solid rgba(255, 140, 40, .85) !important; background: rgba(24, 15, 8, .88) !important; }
-  /* the chip sits low, on the road band between the avatar and the Run/Jump row, so it never covers the landmark (Rio and London checks showed the high position hid Christ the Redeemer and Big Ben's clock). Right aligned to keep the bottom-left joystick zone clear. */
-  body:has(#first-goal.is-live:not(.is-done):not([hidden])) #landmark-hint:not([hidden]) { top: auto !important; bottom: calc(232px + env(safe-area-inset-bottom, 0px)); left: auto !important; right: 12px; max-width: min(300px, calc(100vw - 24px)); }
   body:has(#first-goal.is-live:not(.is-done):not([hidden])) #landmark-hint-text::before { content: 'Stamp · '; color: #ffb066; font-weight: 700; }
 }
 /* #194 football on a phone (Glaqz screenshot): no floating text pile. While a football session is active: one compact strip at the top (timer and score, Kick ball, Options; the rest opens with Options), one toast at a time, no name or item chips. Display only, football logic untouched. */
@@ -1331,6 +1328,17 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
   body:has(#football-practice.active) #toasts .lk-toast:not(:last-child) { display: none; }
   body:has(#football-practice.active) :is(.lk-nametag, .lk-item-tag) { display: none !important; }
   body:has(#football-practice.active) :is(#first-goal, .lk-goal, #goal) { display: none; }
+}
+/* #196 phones: hide most text. The landmark chip is a small pin and distance, with an icon-only Invite button; own name chip and pickup tags are hidden; one toast at a time. Display only. */
+@media (max-width: 520px) {
+  #landmark-hint:not([hidden]) { top: 112px !important; bottom: auto !important; left: 12px !important; right: auto !important; max-width: none !important; width: auto !important; padding: 0 !important; gap: 8px !important; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; align-items: center; }
+  #landmark-hint-text[data-d]:not([data-d=""]) { font-size: 0 !important; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; background: rgba(10, 14, 18, .62); border: 1px solid rgba(255, 140, 40, .7); flex: 0 0 auto !important; }
+  #landmark-hint-text[data-d]:not([data-d=""])::before { content: '\1F4CD  ' attr(data-d) !important; font-size: 12.5px; font-weight: 700; color: #ffd9b0; }
+  #meet-link-btn { font-size: 0 !important; width: 44px; height: 44px; min-width: 44px; padding: 0 !important; border-radius: 50% !important; position: relative; flex: 0 0 auto; }
+  #meet-link-btn::before { content: '\1F517'; font-size: 18px; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  body:has(#football-practice.active) #landmark-hint { display: none !important; }
+  .lk-nametag:not(.lk-nametag-remote), .lk-item-tag { display: none !important; }
+  #toasts .lk-toast:not(:last-child) { display: none; }
 }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
