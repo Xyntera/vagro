@@ -171,6 +171,14 @@ function sfxThud() {
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .2);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .24);
 }
+function sfxStamp() { /* #198 batch 2: soft low thump then a rising two-note ping when a landmark stamps. Original synth, off when muted or low data. */
+  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  [[120, 0, .14, 'sine', .22], [660, .08, .3, 'triangle', .09], [990, .2, .45, 'triangle', .08]].forEach(([f, d, len, ty, v]) => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t + d); if (f < 200) o.frequency.exponentialRampToValueAtTime(60, t + d + len);
+    g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(v, t + d + .015); g.gain.exponentialRampToValueAtTime(.0001, t + d + len);
+    o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t + d); o.stop(t + d + len + .04);
+  });
+}
 addEventListener('pointerdown', e => { const t = e.target; if (t && t.closest && t.closest('button')) sfxTick(); }, { capture: true, passive: true });
 let stepBuf = null;
 function footstep(hard, run) { /* #85 short filtered noise tick: bright on asphalt and pavement, soft on ground */
@@ -3083,7 +3091,7 @@ function loop(t) {
 let arrivalTimer = 0;
 function showArrival(nm) {
   const el = $('landmark-arrival'); if (!el) return;
-  bumpGoal('stamp');
+  bumpGoal('stamp'); sfxStamp(); /* #198 batch 2 */
   (state._passport = state._passport || {})[state.city] = nm; // session-only landmark stamps; never persisted, no points
   try { recordVisit(localStorage, state.account?.playerId, state.city); } catch { /* Session stamps work without storage. */ }
   try { // trail progress toast: tell the player how far each trail has come when this city is a stop on it
@@ -5344,7 +5352,7 @@ function ludoRender() {
 }
 document.addEventListener('DOMContentLoaded', boot);
 { const cl = document.getElementById('credits-link'); if (cl) cl.onclick = e => { e.preventDefault(); setPanel('help'); }; }
-window.__lk = { goalBurst, toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, get cityAmbience() { return { kind: cityBed ? cityBed.kind : null, unlocked: audioUnlocked, on: !!(cityBed && cityBed._open) }; }, /* #173 */ /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateDustPuffs(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get dust() { return dustPool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
+window.__lk = { showArrival, sfxStamp, goalBurst, toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, get cityAmbience() { return { kind: cityBed ? cityBed.kind : null, unlocked: audioUnlocked, on: !!(cityBed && cityBed._open) }; }, /* #173 */ /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateDustPuffs(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get dust() { return dustPool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
 
 /* ---- social DMs / server block / report (SOCIAL flag; every path below is unreachable when SOCIAL_ON is false) ---- */
 var SOCIAL_ON = false, PAIR_UI_ON=false;
