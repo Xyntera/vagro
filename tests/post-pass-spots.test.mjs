@@ -47,9 +47,11 @@ const OBELISK = ['lima', 'nairobi', 'jakarta', 'lagos', 'madrid', 'auckland', 'l
 const NO_TOWER = [...OBELISK, 'elysiumhub'];
 
 const cities = Object.keys(CITY_DEFS);
+const builtWorlds = new Map(); // build each city once: the post-pass tests share it (CPU-bound, the suite gate has a time limit)
+const getWorld = (id) => { if (!builtWorlds.has(id)) builtWorlds.set(id, buildCity(new THREE.Scene(), id)); return builtWorlds.get(id); };
 for (const id of cities) {
   test(`post-pass spots place in ${id}`, () => {
-    const w = buildCity(new THREE.Scene(), id);
+    const w = getWorld(id);
     const ud = w.group.userData;
     assert.ok(Array.isArray(ud.photoSpot) && ud.photoSpot.length === 2,
       `${id}: photoSpot missing (userData.photoSpot unset)`);
@@ -67,7 +69,7 @@ for (const id of cities) {
 test('plaza fountain places in every city', () => {
   const missing = [];
   for (const id of cities) {
-    const w = buildCity(new THREE.Scene(), id);
+    const w = getWorld(id);
     const f = w.group.userData.plazaFountain;
     if (id === 'elysiumhub') { assert.equal(f, undefined, 'hub has no fountain'); continue; }
     if (!(Array.isArray(f) && f.length === 2)) missing.push(id);
@@ -79,7 +81,7 @@ test('plaza fountain places in every city', () => {
 test('bandstand places in every city', () => {
   const missing = [];
   for (const id of cities) {
-    const w = buildCity(new THREE.Scene(), id);
+    const w = getWorld(id);
     const f = w.group.userData.bandstand;
     if (id === 'elysiumhub') { assert.equal(f, undefined, 'hub has no bandstand'); continue; }
     if (!(Array.isArray(f) && f.length === 2)) missing.push(id);
@@ -92,7 +94,7 @@ test('fountain and bandstand sit near the plaza in most cities', () => {
   const far = [];
   for (const id of cities) {
     if (id === 'elysiumhub') continue;
-    const u = buildCity(new THREE.Scene(), id).group.userData;
+    const u = getWorld(id).group.userData;
     for (const k of ['plazaFountain', 'bandstand']) if (Array.isArray(u[k]) && Math.hypot(u[k][0], u[k][1] + 26) > 26) far.push(id + ':' + k + ':' + Math.round(Math.hypot(u[k][0], u[k][1] + 26)));
   }
   console.log('far from plaza:', far.length, far.join(' '));
@@ -103,10 +105,20 @@ test('fountain and bandstand sit near the plaza in most cities', () => {
 test('stone arch places in every city with a map stop', () => {
   const missing = [];
   for (const id of cities) {
-    const w = buildCity(new THREE.Scene(), id);
+    const w = getWorld(id);
     const f = w.group.userData.stoneArch;
     if (id === 'elysiumhub') { assert.equal(f, undefined, 'hub has no arch'); continue; }
     if (!(Array.isArray(f) && f.length === 2) || !w.places.some(p => p.name === 'Stone arch')) missing.push(id);
   }
   assert.deepEqual(missing, [], 'cities with no clear arch site: ' + missing.join(','));
+});
+
+// #155 follow-up: every city with a photo spot also has a 'Group photo spot' map stop.
+test('group photo spot has a map stop in every city', () => {
+  const missing = [];
+  for (const id of cities) {
+    const w = getWorld(id);
+    if (Array.isArray(w.group.userData.photoSpot) && !w.places.some(p => p.name === 'Group photo spot')) missing.push(id);
+  }
+  assert.deepEqual(missing, []);
 });
