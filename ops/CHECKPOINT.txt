@@ -1,4 +1,4 @@
-time: Wed Dec  9 06:19:56 IST 2026
-current item: PR160 #7 city monuments merged 4493f04
-next step: polish review, Stamps/World/Look/Settings/Help
-last main commit: 4493f04 Merge PR #160 (#7 city monuments); post-pass tests share one city build
+time: Wed Dec  9 07:02:26 IST 2026
+current item: 8c2bf14 landmark colliders
+next step: polish
+last main commit: 8c2bf14 City monuments: small colliders on solid landmarks, pin dry/road check, loud NEAR guard (Helixer notes on #160)

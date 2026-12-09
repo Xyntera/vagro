@@ -3904,7 +3904,7 @@ async function renderTravel() {
     const st = (STAGE_THEMES[c.id] || {}).name || 'City stage';
     const live = (liveStats?(c.live || []):[]).map(k => (EVENT_KINDS || {})[k] || k);
     const when = cityTimeMarkup(c.id);
-    b.innerHTML = '<strong>' + esc(c.name) + (when ? ' ' + when : '') + '</strong><span>' + esc(c.parent ? ('District of ' + (((rows.find(r => r.id === c.parent) || {}).name) || c.parent) + (c.note ? ' - ' + c.note : '')) : (c.country || '')) + '</span><em>' + (lm ? esc(lm) + ' stand-in' : '') + ((state._passport && state._passport[c.id]) ? ' ★' : '') + ((state._travFound && state._travFound[c.id]) ? ' · ☺' : '') + '</em><em>' + esc(st) + (liveStats?' · ' + (c.online || 0) + ' online · ' + (c.points || 0) + ' pts':' · Live stats unavailable') + '</em>' + (live.length ? '<em class="lk-live">Live now: ' + esc(live.join(' + ')) + '</em>' : '');
+    b.innerHTML = '<strong>' + esc(c.name) + (when ? ' ' + when : '') + '</strong><span>' + esc(c.parent ? ('District of ' + (((rows.find(r => r.id === c.parent) || {}).name) || c.parent) + (c.note ? ' - ' + c.note : '')) : (c.country || '')) + '</span><em>' + (lm ? esc(String(lm).replace(/\s*\([^)]*\)\s*$/, '')) : '') + ((state._passport && state._passport[c.id]) ? ' ★' : '') + ((state._travFound && state._travFound[c.id]) ? ' · ☺' : '') + '</em><em>' + esc(st) + (liveStats?' · ' + (c.online || 0) + ' online · ' + (c.points || 0) + ' pts':' · Live stats unavailable') + '</em>' + (live.length ? '<em class="lk-live">Live now: ' + esc(live.join(' + ')) + '</em>' : '');
     b.onclick = () => enterPlace(c.id, c.name);
     li.appendChild(b); list.appendChild(li);
   }
