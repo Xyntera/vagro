@@ -136,7 +136,10 @@ test('city monuments place clear of spawn, roads and photo spots', () => {
     if (w.roadAsphalt(x, z, 4)) missing.push(id + ':road');
     const photo = w.group.userData.photoSpot;
     if (Array.isArray(photo) && Math.hypot(x - photo[0], z - photo[1]) < 16) missing.push(id + ':photo');
-    if (w.colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < c.hw + 2 && Math.abs(z - c.z) < c.hd + 2 : Math.hypot(x - c.x, z - c.z) < (c.r || 0) + 2)) missing.push(id + ':collider');
+    if (w.colliders.some(c => !c.monument && (c.hw !== undefined ? Math.abs(x - c.x) < c.hw + 2 && Math.abs(z - c.z) < c.hd + 2 : Math.hypot(x - c.x, z - c.z) < (c.r || 0) + 2))) missing.push(id + ':collider');
+    if (w.colliders.filter(c => c.monument).length > 1) missing.push(id + ':twocolliders');
+    const pp = w.places.find(q => q.name === spec.place);
+    if (!w.roadAsphalt || w.roadAsphalt(pp.x, pp.z, 2)) missing.push(id + ':pinroad');
     const group = w.group.getObjectByName('city-monument');
     if (!group) { missing.push(id + ':group'); continue; }
     let meshes = 0;

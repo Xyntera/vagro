@@ -1,4 +1,4 @@
-time: Tue Dec  8 22:39:08 IST 2026
-current item: #133 reduced motion
-next step: #142 draw calls
-last main commit: cb84d7d #133: reduced motion also stops clouds, butterflies, birds, windmill blades, park marker bob and water bob
+time: Wed Dec  9 06:19:56 IST 2026
+current item: PR160 #7 city monuments merged 4493f04
+next step: polish review, Stamps/World/Look/Settings/Help
+last main commit: 4493f04 Merge PR #160 (#7 city monuments); post-pass tests share one city build
