@@ -16,7 +16,7 @@ export function footballGoalCrossing(oldU,oldV,u,v,half,mouth){
  return t>=0&&t<=1&&Math.abs(oldV+(v-oldV)*t)<mouth-.38;
 }
 const BOTSPD=2.8,BOTCD=2;
-export function createFootball({getWorld,getPlayer,getCity,isPlaying,scene,onMessage,onGoal,onCelebrate}){
+export function createFootball({getWorld,getPlayer,getCity,isPlaying,scene,onMessage,onGoal,onCelebrate,onKick}){
  const panel=document.createElement('section');panel.id='football-practice';panel.hidden=true;panel.setAttribute('aria-label','Local football practice');
  const title=document.createElement('strong'),status=document.createElement('span'),note=document.createElement('small');note.textContent='Walk into the ball to push it, or face the goal and kick nearby. Tap to pass, hold for a harder lofted shot, turn as you kick to curve it. Gold arrow: kick direction. No saved points or shared ball';
  const kick=document.createElement('button');kick.type='button';kick.textContent='Kick ball';kick.setAttribute('aria-label','Kick nearby football in the direction you face');
@@ -38,7 +38,7 @@ export function createFootball({getWorld,getPlayer,getCity,isPlaying,scene,onMes
  function nearby(){const p=getPlayer();if(!p||!eligible())return null;return practiceFields(getWorld(),getCity()).find(f=>Math.abs(p.x-f.x)<(f.along==='x'?f.half:f.wide)+5&&Math.abs(p.z-f.z)<(f.along==='z'?f.half:f.wide)+5);}
  function startPractice(expected){const f=nearby();if(!f||(expected&&(f.name!==expected.name||f.x!==expected.x||f.z!==expected.z)))return false;dispose();world=getWorld();active=f;tally=0;expanded=false;panel.classList.remove('expanded');options.setAttribute('aria-expanded','false');ball=new THREE.Mesh(new THREE.IcosahedronGeometry(.38,1),new THREE.MeshStandardMaterial({color:'#f4eee0',flatShading:true,roughness:.8}));ball.castShadow=true;scene().add(ball);const shape=new THREE.Shape();shape.moveTo(-.08,0);shape.lineTo(.08,0);shape.lineTo(.08,.8);shape.lineTo(.24,.8);shape.lineTo(0,1.2);shape.lineTo(-.24,.8);shape.lineTo(-.08,.8);shape.closePath();aim=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:'#ffdc58',side:THREE.DoubleSide,depthWrite:false}));aim.name='football-kick-direction';aim.rotation.x=Math.PI/2;scene().add(aim);center();render();return true;}
  start.onclick=()=>startPractice();
- function doKick(ch){const p=getPlayer();if(!active||world!==getWorld()||!eligible()||kickWait>0||Math.hypot(x-p.x,z-p.z)>1.8)return;const k=kickVelocity(ch,p.dir,turnRate);vx=k.vx;vz=k.vz;vy=k.vy;by=Math.max(by,k.vy>0?.01:0);spin=k.spin;kickWait=.35;renderKey=null;render();}
+ function doKick(ch){const p=getPlayer();if(!active||world!==getWorld()||!eligible()||kickWait>0||Math.hypot(x-p.x,z-p.z)>1.8)return;const k=kickVelocity(ch,p.dir,turnRate);vx=k.vx;vz=k.vz;vy=k.vy;by=Math.max(by,k.vy>0?.01:0);spin=k.spin;kickWait=.35;if(onKick)onKick(ch);renderKey=null;render();}
  function endCharge(fire){if(!charging)return;charging=false;kick.textContent='Kick ball';if(fire){pointerKicked=true;doKick(chargeT);}chargeT=0;}
  kick.onpointerdown=()=>{if(active&&kickWait===0){charging=true;chargeT=0;}};kick.onpointerup=()=>endCharge(true);kick.onpointercancel=()=>endCharge(false);kick.onpointerleave=()=>endCharge(false);
  kick.onclick=()=>{if(pointerKicked){pointerKicked=false;return;}doKick(0);};

@@ -1,4 +1,4 @@
-time: Wed Dec  9 21:25:42 IST 2026
-current item: #194 football phone strip c6a46d8
-next step: #196 chip to icons + invite
-last main commit: c6a46d8 #194 football on phones: one compact top strip, one toast at a time, no name chips
+time: Wed Dec  9 21:35:47 IST 2026
+current item: #196 #197 phone HUD and hiss
+next step: sound vision after queue
+last main commit: f3353d4 #197 city hiss (looped noise bed) is now off by default, optional in Settings
