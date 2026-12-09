@@ -1066,7 +1066,7 @@ async function inviteOpen() {
   catch (e) { inviteSet('invite-code', '-'); inviteSet('invite-msg', inviteErr(e, 'Could not make a code. Tap Invite to retry.')); }
 }
 async function inviteTeleport(r) {
-  if (r.city !== state.city) { loadCity(r.city); for (let i = 0; i < 40 && (state.city !== r.city || state.transit); i++) await new Promise(f => setTimeout(f, 250)); if (state.city !== r.city) return false; }
+  if (r.city !== state.city) { const ok = await loadCity(r.city); if (!ok || state.city !== r.city) return false; }
   if (!player) return false;
   player.x = r.x + 2.5; player.z = r.z + 2; cam.target.set(player.x, 1.6, player.z); return true;
 }
@@ -1102,7 +1102,7 @@ async function inviteJoin() {
   try {
     const r = await boundedRead('/near?id=' + encodeURIComponent(id));
     if (!r || !r.city || !Number.isFinite(r.x) || !Number.isFinite(r.z)) return;
-    if (r.city !== state.city) { loadCity(r.city); for (let i = 0; i < 40 && (state.city !== r.city || state.transit); i++) await new Promise(f => setTimeout(f, 250)); if (state.city !== r.city) return; }
+    if (r.city !== state.city) { const ok = await loadCity(r.city); if (!ok || state.city !== r.city) return; }
     if (!player) return;
     player.x = r.x + 2.5; player.z = r.z + 2; cam.target.set(player.x, 1.6, player.z);
     pushToast('You joined your friend here.', 'invite', true);
@@ -1115,11 +1115,12 @@ const SPAWN_FRAMING = { rio: [-.05, 18], seoul: [0, 18], lima: [0, 20], nairobi:
 const LABEL_ONLY_LANDMARKS = { lagosisland: 'Cathedral Church-inspired landmark' }; /* name pill at spawn only, see the landmark-hint code */
 const MEET_LANDMARKS = {}; for (const id in CITY_DEFS) if (CITY_DEFS[id].landmark && LANDMARK_NAMES[id]) MEET_LANDMARKS[id] = CITY_DEFS[id].landmark;
 let _meetDone = false;
-function meetJoin() {
+async function meetJoin() {
   if (_meetDone) return; _meetDone = true;
   const link = parseMeetLink(location.search, MEET_LANDMARKS);
   if (!link) return;
-  if (link.city !== state.city) enterPlace(link.city, placeName(link.city));
+  if (link.city !== state.city) await enterPlace(link.city, placeName(link.city));
+  if (state.city !== link.city) return;
   if (link.at) {
     localMap.chooseTarget(link.city, MEET_SPOT); // landmark square (0,-26) is a map place: direct bearing + arrow
     pushToast('Meet at ' + LANDMARK_NAMES[link.city].replace(/ \([^)]*\)\s*$/, '') + ' — follow the bearing.', 'meet', true);
@@ -1880,6 +1881,7 @@ function worldConnectionStatus(stale){
 }
 let worldPollSeq=0,worldPollApplied=0; //303 older overlapping responses cannot rewind a newer applied snapshot
 async function pollWorld() {
+  if (state._cityBusy) return;
   if (!state.account || state.apiDown) return;
   if (state.transit) return; // 150: no origin-room remotes rendered in the transit scene, no cross-mutation
   if (state._protoPrague) return; // 170: preview is LOCAL-ONLY (Main 6:30): no host-room remotes, presence, goal or ball state leaks into the preview, and the preview never repaints from the host room
@@ -2061,7 +2063,7 @@ function popup(text, x, z) {
 }
 
 /* ---------- input ---------- */
-function worldInputOwned(){return !!state.graphicsDown||state.stage!=='play'||(state.panel&&state.panel!=='none')||!$('mmenu').hidden||!$('panel-gate').hidden||document.body.classList.contains('lk-ride-open')||!!($('discovery-hud')&&!$('discovery-hud').hidden&&$('discovery-question')&&!$('discovery-question').hidden);}
+function worldInputOwned(){return !!state._cityBusy||!!state.graphicsDown||state.stage!=='play'||(state.panel&&state.panel!=='none')||!$('mmenu').hidden||!$('panel-gate').hidden||document.body.classList.contains('lk-ride-open')||!!($('discovery-hud')&&!$('discovery-hud').hidden&&$('discovery-question')&&!$('discovery-question').hidden);}
 function bindInput() {
   const canvas = $('canvas');
   addEventListener('keydown', e => {
@@ -2880,8 +2882,18 @@ function perfTick(t) {
 }
 function loop(t) {
   requestAnimationFrame(loop);
+  if (state._cityReveal && state._cityReveal === cityLoadGen) {
+    hideCityLoad();
+    const mark = state._cityLoadMark;
+    if (mark && mark.gen === cityLoadGen && !mark.tPlay) {
+      mark.tPlay = performance.now();
+      (window.__cityLoadSamples = window.__cityLoadSamples || []).push({ id: mark.id, ms: Math.round(mark.tPlay - mark.t0) });
+    }
+    state._cityBusy = false;
+    state._cityReveal = 0;
+  }
   const dt = Math.min(.05, (t - lastT) / 1000 || .016); lastT = t;
-  if(state.graphicsDown||renderer.getContext().isContextLost())return;
+  if(state._cityBusy||state.graphicsDown||renderer.getContext().isContextLost())return;
   perfTick(t);
   { const n = Math.min(3, Math.ceil(dt / .02)), h = dt / n; for (let i = 0; i < n; i++) updatePlayer(h); } /* slow frames (under 50fps) are split into equal sub-steps of at most 20ms, so a hitch cannot make a vehicle tunnel or turn differently than at full speed; 60fps+ frames stay a single step (no judder) */
   updateCamera(dt);
@@ -3296,7 +3308,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   setStage('play');
   startPresence();
   pushToast('Welcome! +15 points', null, true);
-  state.panel = 'none'; setPanel('none'); loadCity('elysiumhub'); inviteJoin(); meetJoin(); inviteFromUrl(); // new players start at the X Layer Hub, the map is one tap away in the menu
+  state.panel = 'none'; setPanel('none'); await loadCity('elysiumhub'); inviteJoin(); meetJoin(); inviteFromUrl(); // new players start at the X Layer Hub, the map is one tap away in the menu
   chime([392, 523, 659], .4);
 }
 
@@ -3536,27 +3548,31 @@ function loadTransit(dest, apIdx, kind, label) {
   transitSound(true, kind);
   ping();
 }
-function arriveTransit() {
+async function arriveTransit() {
   { const h = document.querySelector('.lk-hints'); if (h && state._hints0) h.innerHTML = state._hints0; for (const id of ['btn-run', 'btn-jump', 'btn-sit', 'btn-ride']) { const b = $(id); if (b) b.style.display = ''; } const pn = $('presence-num'); if (pn) { if (state._pres0) { pn.textContent = state._pres0.n; state._pres0 = null; } const dim = pn.parentElement && pn.parentElement.querySelector('.lk-pill-dim'); if (dim && state._presDim0) { dim.textContent = state._presDim0; state._presDim0 = null; } } } // 150: restore on-foot HUD + presence pill (pollWorld refreshes the count)
   const t = state.transit; if (!t) return; state.transit = null;
   transitSound(false);
   setVehicle(player, null, 0); player.alt = 0; // the route vehicle never persists into the destination city
-  enterPlace(t.dest, placeName(t.dest));
-  const g = t.kind === 'air' ? ((worldData.airports && worldData.airports[t.apIdx || 0]) || worldData.airport) : t.kind === 'road' ? worldData.roadGate : worldData.ferry;
+  const dest = t.dest, kind = t.kind, apIdx = t.apIdx;
+  await enterPlace(dest, placeName(dest));
+  if (state.city !== dest || !player || !worldData) return;
+  const g = kind === 'air' ? ((worldData.airports && worldData.airports[apIdx || 0]) || worldData.airport) : kind === 'road' ? worldData.roadGate : worldData.ferry;
   if (g) { const [ax, az] = worldData.clamp ? worldData.clamp(g.arrive[0], g.arrive[1]) : g.arrive; player.x = ax; player.z = az; player.group.position.set(ax, worldData.groundY(ax, az), az); if (g.yaw !== undefined) cam.yaw = g.yaw; cam.target.set(ax, 1.5, az); }
   chime([392, 523, 659], .35);
   ping(); pollWorld();
 }
-function abortTransit() {
+async function abortTransit() {
   { const h = document.querySelector('.lk-hints'); if (h && state._hints0) h.innerHTML = state._hints0; for (const id of ['btn-run', 'btn-jump', 'btn-sit', 'btn-ride']) { const b = $(id); if (b) b.style.display = ''; } const pn = $('presence-num'); if (pn) { if (state._pres0) { pn.textContent = state._pres0.n; state._pres0 = null; } const dim = pn.parentElement && pn.parentElement.querySelector('.lk-pill-dim'); if (dim && state._presDim0) { dim.textContent = state._presDim0; state._presDim0 = null; } } } // 150: restore on-foot HUD + presence pill (pollWorld refreshes the count)
   const t = state.transit; if (!t) return; state.transit = null;
   transitSound(false);
   setVehicle(player, null, 0); player.alt = 0;
-  loadCity(t.from);
-  const [ax, az] = worldData.clamp ? worldData.clamp(t.snap.x, t.snap.z) : [t.snap.x, t.snap.z];
-  player.x = ax; player.z = az; player.dir = t.snap.dir; player.group.position.set(ax, worldData.groundY(ax, az), az);
+  const from = t.from, snap = t.snap;
+  const ok = await loadCity(from);
+  if (!ok || state.city !== from || !player || !worldData) return;
+  const [ax, az] = worldData.clamp ? worldData.clamp(snap.x, snap.z) : [snap.x, snap.z];
+  player.x = ax; player.z = az; player.dir = snap.dir; player.group.position.set(ax, worldData.groundY(ax, az), az);
   cam.target.set(ax, 1.5, az);
-  pushToast('Turned back - still in ' + placeName(t.from) + '.', null, true);
+  pushToast('Turned back - still in ' + placeName(from) + '.', null, true);
   ping(); pollWorld();
 }
 function startCrossing(kind, dest, apIdx, label) {
@@ -3567,8 +3583,42 @@ function startCrossing(kind, dest, apIdx, label) {
 }
 
 /* ---------- travel (Little World) ---------- */
+/* #171: one status line and a thin bar while a city is actually building.
+   The bar moves when a real phase finishes. It is hidden on the first frame
+   the new city can be played, with no extra hold. */
+let cityLoadGen = 0, cityLoadTail = Promise.resolve(), cityLoadPaintedAt = 0;
+function cityLoadStop() { const e = new Error('city load superseded'); e.cityLoadStop = true; return e; }
+function showCityLoad(text, frac) {
+  const el = $('city-load'); if (!el) return;
+  const line = $('city-load-text');
+  if (line && line.textContent !== text) line.textContent = text;
+  const f = Math.max(0, Math.min(1, Number(frac) || 0));
+  el.setAttribute('aria-valuenow', String(Math.round(f * 100)));
+  const bar = $('city-load-bar');
+  if (bar) bar.style.width = (f * 100).toFixed(1) + '%';
+  if (el.hidden) el.hidden = false;
+}
+function hideCityLoad() { const el = $('city-load'); if (el) el.hidden = true; }
+function cityLoadPaint(force) {
+  const now = performance.now();
+  if (!force && now - cityLoadPaintedAt < 180) return null;
+  cityLoadPaintedAt = now;
+  if (typeof scheduler !== 'undefined' && scheduler.yield) return scheduler.yield();
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
 function loadCity(id) {
   if (id === 'kerala') id = 'elysiumhub'; /* global pass 2 (Glaqz 8-Dec): the Kerala world is retired from play. Old links, saved last-city values and stored rows land at the neutral Hub; the 'kerala' id stays in the code and database untouched. */
+  const gen = ++cityLoadGen;
+  state._cityBusy = true;
+  state._cityLoadMark = { id, t0: performance.now(), tPlay: 0, gen };
+  window.__cityLoadMark = state._cityLoadMark;
+  const job = cityLoadTail.then(() => (gen === cityLoadGen ? loadCityBody(id, gen) : false));
+  cityLoadTail = job.then(() => {}, () => {});
+  return job;
+}
+async function loadCityBody(id, gen) {
+  if (gen !== cityLoadGen) return false;
+  const alive = () => gen === cityLoadGen;
  bumpGoal('city', id);
  clothingAction.hidden=true;
  document.body.classList.remove('lk-crossing-scene');
@@ -3585,6 +3635,9 @@ function loadCity(id) {
   state._protoPrague = false; /* 168a: the preview flag dies with the world it described - traveling onward restores normal city behavior */
   { const gl = document.querySelector('.lk-goal'); if (gl) gl.style.display = ''; const hs = document.querySelector('.lk-hints span'); if (hs && state._protoHints) { hs.textContent = state._protoHints; state._protoHints = null; } } /* 175: restore host HUD texts the preview replaced */
   if (state._protoPres) { const pn = $('presence-num'); if (pn) { pn.textContent = state._protoPres.n; const dim = pn.parentElement && pn.parentElement.querySelector('.lk-pill-dim'); if (dim && state._protoPres.d) dim.textContent = state._protoPres.d; } state._protoPres = null; } // 170: restore the real presence pill
+  showCityLoad('Opening ' + (CITY_DEFS[id] ? CITY_DEFS[id].name : 'this place'), 0.04);
+  await cityLoadPaint(true);
+  if (!alive()) return false;
   if (worldData && worldData.group) { scene.remove(worldData.group); disposeVehicleModel(worldData.group); }
   for (const p of pickups) { scene.remove(p.model); disposeVehicleModel(p.model); p.label.el.remove(); }
   pickups.length = 0;
@@ -3599,15 +3652,23 @@ function loadCity(id) {
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
   const _kids = new Set(scene.children);
-  try { worldData = applyDuskGrade(id === 'kerala' ? buildWorld(scene) : buildCity(scene, id)); pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */ }
+  worldData = null;
+  const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };
+  try {
+    const built = id === 'kerala' ? buildWorld(scene) : await buildCity(scene, id, pace);
+    if (!alive()) throw cityLoadStop();
+    worldData = applyDuskGrade(built); pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */
+  }
   catch (err) { /* fault containment: a broken city builder must not leave an empty scene. Drop whatever it half-added, then fall back to the Hub (or rethrow if the Hub itself fails) */
-    console.error('city build failed', id, err);
     for (const c of [...scene.children]) if (!_kids.has(c)) { scene.remove(c); disposeVehicleModel(c); }
     worldData = null;
-    if (id === 'elysiumhub' || id === 'kerala') throw err;
+    if (err && err.cityLoadStop) return false;
+    console.error('city build failed', id, err);
+    if (id === 'elysiumhub' || id === 'kerala') { hideCityLoad(); state._cityBusy = false; state._cityReveal = 0; throw err; }
     pushToast('That city could not load. Taking you to the Hub.', null, true);
-    return loadCity('elysiumhub');
+    return loadCityBody('elysiumhub', gen);
   }
+  if (!alive()) return false;
   if (!state.monsoon) { scene.background.set(worldData.sky || DUSK_SKY); scene.fog.color.set(worldData.fog || DUSK_FOG); }
   sun.color.set(worldData.sun ? worldData.sun[0] : '#ffc98f'); sun.intensity = state.monsoon ? .8 : (worldData.sun ? worldData.sun[1] : 1.72); // per-city climate tint (design inspiration), monsoon override preserved
   if (id === 'kerala') {
@@ -3627,14 +3688,22 @@ function loadCity(id) {
   state._trav = null; if (id !== 'kerala' && LANDMARK_NAMES[id]) spawnTraveler(id);
   $('brand-city').textContent = id === 'kerala' ? 'Kerala' : CITY_DEFS[id].name;
   ping(); pollWorld();
+  if (!alive()) return false;
+  state._cityReveal = gen;
+  return true;
 }
 const PLACE_LL = { elysiumhub: [0, 0] /* symbolic: the Hub is not a real place, pinned at 0,0 on the map */, kerala: [10.5, 76.3], mumbai: [19.08, 72.88], delhi: [28.61, 77.21], dubai: [25.2, 55.27], london: [51.51, -0.13], paris: [48.86, 2.35], newyork: [40.71, -74.01], tokyo: [35.68, 139.69], sydney: [-33.87, 151.21], rio: [-22.91, -43.17], cairo: [30.04, 31.24], capetown: [-33.92, 18.42], singapore: [1.35, 103.82], istanbul: [41.01, 28.98], rome: [41.9, 12.5], berlin: [52.52, 13.4], moscow: [55.75, 37.62], beijing: [39.9, 116.4], seoul: [37.57, 126.98], bangkok: [13.76, 100.5], hongkong: [22.32, 114.17], losangeles: [34.05, -118.24], mexicocity: [19.43, -99.13], buenosaires: [-34.6, -58.38], toronto: [43.65, -79.38], madrid: [40.4169, -3.7033], lisbon: [38.72528, -9.15], amsterdam: [52.37278, 4.89361], marrakesh: [31.63, -8.00889], lima: [-12.06, -77.0375], bogota: [4.711, -74.072], bogotadowntown: [4.59796, -74.07524], lagosisland: [6.4508, 3.3902], /* Update 123: district pin at the SOURCED Primatial Cathedral coordinate (MediaWiki API) - the real district position, explicit on the map */ /* pin coordinate sourced 29 Oct 2026: 4.7110 N, 74.0720 W (30yearweather.com/bogota; corroborated worldcitiesencyclopedia.com/city/bogota-colombia) */ auckland: [-36.8485, 174.7633], lagos: [6.455, 3.394], stockholm: [59.3294, 18.0687], kualalumpur: [3.14778, 101.69528], /* pin coordinate sourced 29 Oct 2026: 3.14778 N, 101.69528 E (en.wikipedia.org/wiki/Kuala_Lumpur; corroborated geodatos.net/en/coordinates/malaysia/kuala-lumpur 3.1412 N, 101.68653 E) */ /* pin coordinate sourced 29 Oct 2026: 59.32938 N, 18.06871 E (geonames.org/2673730/stockholm; corroborated en.wikipedia.org/wiki/Stockholm 59.32944 N, 18.06861 E) */ /* pin coordinate sourced 29 Oct 2026: 6.45407 N, 3.39467 E (geodatos.net/en/coordinates/nigeria/lagos; corroborated en.wikipedia.org/wiki/Lagos 6.45611 N, 3.39361 E; coordmap.com's 6.5244 N disagrees, not used) */ /* pin coordinate sourced 29 Oct 2026: 36.8485 S, 174.7633 E (longitude-latitude-maps.com/city/153_8,Auckland,Auckland,New+Zealand; corroborated en.wikipedia.org/wiki/Auckland 36.8492 S, 174.7653 E) */ nairobi: [-1.28639, 36.81722], jakarta: [-6.18, 106.83], athens: [37.98, 23.73] };
-function enterPlace(id, name) {
-  if (state.journey && !state._journeyGo) { const tr = document.getElementById('travel-results'); if (tr) tr.textContent = 'A trip is in progress. Finish or cancel it first.'; return; } /* #135: a refused tap now says why instead of doing nothing */
-  if (id !== state.city) { loadCity(id); pushToast('Welcome to ' + name, null, true); chime([392, 523, 659], .35); }
+async function enterPlace(id, name) {
+  if (state.journey && !state._journeyGo) { const tr = document.getElementById('travel-results'); if (tr) tr.textContent = 'A trip is in progress. Finish or cancel it first.'; return false; } /* #135: a refused tap now says why instead of doing nothing */
+  if (id !== state.city) {
+    const ok = await loadCity(id);
+    if (!ok || state.city !== id) { setPanel('none'); return false; }
+    pushToast('Welcome to ' + name, null, true); chime([392, 523, 659], .35);
+  }
   try { localStorage.setItem('lk.lastCity', id); } catch {}
   try { const rc = JSON.parse(localStorage.getItem('vagro.pref.recent') || '[]').filter(x => x !== id && x !== 'elysiumhub'); if (id !== 'elysiumhub') rc.unshift(id); localStorage.setItem('vagro.pref.recent', JSON.stringify(rc.slice(0, 4))); } catch {}
   setPanel('none');
+  return true;
 }
 
 /* ---------- airports and ferries (free, in-game, no booking) ---------- */
@@ -3726,15 +3795,17 @@ function startJourney(kind, dest, apIdx, label) {
   let done = false,timer;
   const cleanup=()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',onVis);};
   journeyCancel=cleanup;
-  const finish = () => {
+  const finish = async () => {
     if(done||version!==journeyVersion)return;
     if(worldData!==sourceWorld||state._cityGen!==sourceGen){cancelJourney();return;}
     done=true;back.hidden=true;cleanup();journeyCancel=null;
     try {
-      state._journeyGo = true; enterPlace(dest, placeName(dest)); state._journeyGo = false;
-      const g = kind === 'air' ? ((worldData.airports && worldData.airports[apIdx || 0]) || worldData.airport) : kind === 'road' ? worldData.roadGate : worldData.ferry;
-      if (g && player) { const [ax, az] = worldData.clamp ? worldData.clamp(g.arrive[0], g.arrive[1]) : g.arrive; player.x = ax; player.z = az; player.group.position.set(ax, worldData.groundY(ax, az), az); if (g.yaw !== undefined) cam.yaw = g.yaw; cam.target.set(ax, 1.5, az); }
-      $('j-text').textContent = 'Welcome to ' + placeName(dest);
+      state._journeyGo = true; const ok = await enterPlace(dest, placeName(dest)); state._journeyGo = false;
+      if (ok && state.city === dest && player && worldData) {
+        const g = kind === 'air' ? ((worldData.airports && worldData.airports[apIdx || 0]) || worldData.airport) : kind === 'road' ? worldData.roadGate : worldData.ferry;
+        if (g) { const [ax, az] = worldData.clamp ? worldData.clamp(g.arrive[0], g.arrive[1]) : g.arrive; player.x = ax; player.z = az; player.group.position.set(ax, worldData.groundY(ax, az), az); if (g.yaw !== undefined) cam.yaw = g.yaw; cam.target.set(ax, 1.5, az); }
+        $('j-text').textContent = 'Welcome to ' + placeName(dest);
+      }
     } catch (e) { console.error(e); state._journeyGo = false; pushToast('The trip hit a problem. You are still where you were.'); }
     setTimeout(() => { if(version===journeyVersion){$('journey').hidden = true; state.journey = false;} }, 900);
   };
@@ -4026,10 +4097,10 @@ function renderPassport() {
     li.appendChild(d); list.appendChild(li);
   });
 }
-function enterWorld() {
+async function enterWorld() {
   let last = null; try { last = localStorage.getItem('lk.lastCity'); } catch {}
-  if (last && last !== 'kerala' && CITY_DEFS[last]) { loadCity(last); }
-  else { if (state.city === 'kerala') loadCity('elysiumhub'); state.panel = 'none'; } // first visit: everyone starts at the X Layer Hub
+  if (last && last !== 'kerala' && CITY_DEFS[last]) { await loadCity(last); }
+  else { if (state.city === 'kerala') await loadCity('elysiumhub'); state.panel = 'none'; } // first visit: everyone starts at the X Layer Hub
 }
 let myEmote = null, myEmoteAt = 0, emoteRequestSeq=0;
 function syncLocalEmoteTag(){
