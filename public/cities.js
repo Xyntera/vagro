@@ -5,7 +5,10 @@ import { buildClothingVenue } from '/clothingvenue.js';
 import { mergeStatic } from '/merge.js';
 import { riverReaches, bandOutline } from '/riverband.js';
 import { buildSideStreets } from '/side-streets.js';
+import { addCityMonument } from '/city-monuments.js';
 import { buildAirport, buildFerry, AIRPORT_HALF, AIRPORT_COLLIDERS } from '/transport.js';
+
+export { CITY_MONUMENTS } from '/city-monuments.js';
 
 export const CITY_SIZE = 110; // half-width of the playable square
 
@@ -3026,6 +3029,8 @@ const PLAZA_NOTCH = {
   for (const [fx, fz, fh] of (TALL_COLLIDER_TOPS[id] || [])) for (const c of colliders) if (c.h == null && Math.abs(c.x - fx) < .15 && Math.abs(c.z - fz) < .15) c.h = fh;
   /* issue #2 (option b): scenery-only side streets, post-pass, no RNG, no colliders; only in the cities with free ground */
   const sideStreets = buildSideStreets(world, id, { ground: (x, z) => inLand(x, z) && !inRiver(x, z, 3) && z < shoreAt(x) - 3 && !(ESH && x > shoreX(z) - 3), roadAsphalt, colliders, places, itemSpots });
+  /* #7 one original landmark per city that only had the generic clock tower or obelisk. After side streets so those stubs are unchanged. No RNG, no collider. */
+  addCityMonument(world, id, { lim, inLand, roadAsphalt, inSwim, inRiver, colliders, places });
   return {
     sideStreets, clothingVenue, roadGate,
     parkRectGuard: RCUTS.length > 0, noPark: CIRC ? ((x, z) => circD(x, z) < CIRC.r1 + 2) : null, /* the roundabout island is ground, not road: keep generated parked vehicles off it */ group: world, places, colliders, itemSpots, clouds, butterflies, sky: def.sky, fog: def.fog, sun: def.sun, stage, onRoad, roadAsphalt, plaza: { x: 0, z: -26, r: 20 },
