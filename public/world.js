@@ -131,7 +131,15 @@ const inRiver = (x, z, m) => RIVER.some(r => inRect(x, z, r, m || 0)) || RIVER_C
 const inWater = (x, z, m) => inLake(x, z, m) || inRiver(x, z, m);
 
 const M = (color, opts) => new THREE.MeshStandardMaterial(Object.assign({ color, flatShading: true, roughness: .9, metalness: 0 }, opts || {}));
-const box = (w, h, d, color, opts) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(color, opts));
+/* Identical primitives share one geometry. Merge copies vertices out and must not dispose these:
+   the next lamp, tree and the next city load reuse them. Look is unchanged (same vertex data). */
+const _geo = new Map();
+function sharedGeo(key, make) {
+  let g = _geo.get(key);
+  if (g) return g;
+  g = make(); g.userData.shared = true; _geo.set(key, g); return g;
+}
+const box = (w, h, d, color, opts) => new THREE.Mesh(sharedGeo('b|' + w + '|' + h + '|' + d, () => new THREE.BoxGeometry(w, h, d)), M(color, opts));
 const flatQuad = (corners, color) => { // flush ground-tint quad from [[x,z] NW,NE,SE,SW]; same shape-space y=-z convention as the land slab
   const sh = new THREE.Shape();
   corners.forEach(([x, z], k) => (k ? sh.lineTo(x, -z) : sh.moveTo(x, -z)));
@@ -140,10 +148,10 @@ const flatQuad = (corners, color) => { // flush ground-tint quad from [[x,z] NW,
   g.rotateX(-Math.PI / 2);
   return new THREE.Mesh(g, M(color));
 };
-const cyl = (rt, rb, h, seg, color, opts) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), M(color, opts));
-const sph = (r, color, opts, ws, hs) => new THREE.Mesh(new THREE.SphereGeometry(r, ws || 10, hs || 8), M(color, opts));
+const cyl = (rt, rb, h, seg, color, opts) => new THREE.Mesh(sharedGeo('c|' + rt + '|' + rb + '|' + h + '|' + seg, () => new THREE.CylinderGeometry(rt, rb, h, seg)), M(color, opts));
+const sph = (r, color, opts, ws, hs) => new THREE.Mesh(sharedGeo('s|' + r + '|' + (ws || 10) + '|' + (hs || 8), () => new THREE.SphereGeometry(r, ws || 10, hs || 8)), M(color, opts));
 const sphLo = (r, color, opts) => sph(r, color, opts, 6, 5); // tiny/distant decoration spheres: 48 tris vs 140
-const cone = (r, h, seg, color, opts) => new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), M(color, opts));
+const cone = (r, h, seg, color, opts) => new THREE.Mesh(sharedGeo('n|' + r + '|' + h + '|' + seg, () => new THREE.ConeGeometry(r, h, seg)), M(color, opts));
 const put = (parent, mesh, x, y, z, ry) => { mesh.position.set(x, y, z); if (ry) mesh.rotation.y = ry; mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh; };
 const rnd = (a, b) => a + Math.random() * (b - a);
 

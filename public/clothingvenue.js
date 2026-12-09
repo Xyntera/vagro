@@ -5,7 +5,7 @@ export function buildClothingVenue(world,colliders,places,id){
  if(id!=='sydney')return null;
  const x=36,z=28,solids=[[-4.8,0,.4,7,3.7,'#206459'],[4.8,0,.4,7,3.7,'#206459'],[0,-3.3,10,.4,3.7,'#206459'],[-3.4,-1.5,1.4,2.8,1.1,'#d9b982'],[3.4,-1.5,1.4,2.8,1.1,'#d9b982']];
  const cameraSolids=new Set(),surfaces=[];
- const group=new THREE.Group();group.name='Original clothing pavilion';world.add(group);
+ const group=new THREE.Group();group.name='Original clothing pavilion';group.userData.noMerge=true;world.add(group);
  for(const[dx,dz,w,d,h,color]of solids){const mesh=put(group,box(w,h,d,color),x+dx,.62+h/2,z+dz),solid={x:x+dx,z:z+dz,hw:w/2,hd:d/2};colliders.push(solid);cameraSolids.add(solid);surfaces.push(mesh);}
  put(group,box(9.5,.04,6.4,'#dfcfac'),x,.64,z);
  // A rear shade and open front keep the doorway and dressing area readable.
