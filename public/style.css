@@ -1312,6 +1312,12 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 @media (max-width: 520px) {
   body:has(#first-goal.is-live:not(.is-done):not([hidden])) .lk-goal { display: none; }
 }
+/* #187 phone first minute: while the Stamp goal is live, the landmark chip carries it: one orange pill 'Stamp · <name> · <distance>' plus Copy meet link. The separate Stamp pill is hidden (it said the same distance). Display only: the goal, stamp and meet link all still work. Reverts by deleting this block. */
+@media (max-width: 520px) {
+  body:has(#first-goal.is-live:not(.is-done):not([hidden])) #first-goal { display: none; }
+  body:has(#first-goal.is-live:not(.is-done):not([hidden])) #landmark-hint:not([hidden]) { border: 1px solid rgba(255, 140, 40, .85); background: rgba(24, 15, 8, .88); }
+  body:has(#first-goal.is-live:not(.is-done):not([hidden])) #landmark-hint-text::before { content: 'Stamp · '; color: #ffb066; font-weight: 700; }
+}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
