@@ -1,4 +1,5 @@
-time: Wed Dec  9 19:19:15 IST 2026
-current item: #192 seoul 539a641
-next step: extend #177 goal bar wait to lagosisland and bogotadowntown
-last main commit: 539a641 #192 spawn framing for seoul so the tower spire is not cropped
+time: Wed Dec  9 19:23:35 IST 2026
+current item: #193 phone HUD title cc16091
+next step: mid-game pass
+last main commit: cc16091 #193 phone HUD: district title shortened so pts pill stays on the first row
+private repo check 15:04
