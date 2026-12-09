@@ -1021,8 +1021,8 @@ Object.assign(LM, {
     g.add(fg);
     const glass = { metalness: .3, roughness: .4 };
     const braceE = { emissive: '#dfe8f0', emissiveIntensity: .3 };
-    put(g, box(1.7, 9.4, 1.7, '#6f8499', glass), 1.1, 5.5, -2.0);
-    put(g, box(1.3, 1.8, 1.3, '#8298ab', glass), 1.1, 10.9, -2.0);
+    put(g, box(1.7, 9.4, 1.7, '#e4ecf2', { metalness: .3, roughness: .4, emissive: '#9fb4c4', emissiveIntensity: .22 }), 1.1, 5.5, -2.0); /* #186 lighter silver so the anchor towers separate from the dark glass fabric behind */
+    put(g, box(1.3, 1.8, 1.3, '#f2f6f9', { metalness: .3, roughness: .4, emissive: '#c8d6e0', emissiveIntensity: .25 }), 1.1, 10.9, -2.0);
     for (const k of [2.9, 5.9, 8.9]) put(g, box(1.75, .18, 1.75, '#a8b8c4', braceE), 1.1, k, -2.0).castShadow = false;
     for (const face of [0, 1.57, 3.14, 4.71]) {
       for (const [cy, s2] of [[4.2, 1], [7.6, -1]]) {
@@ -1035,8 +1035,8 @@ Object.assign(LM, {
       }
     }
     for (const mx of [.85, 1.35]) put(g, cyl(.05, .05, .8, 5, '#c8ccd0'), mx, 12.0, -2.0);
-    put(g, cyl(.5, .72, 10.4, 10, '#9fc4d8', { metalness: .35, roughness: .35 }), -1.9, 6.0, -1.8);
-    put(g, cyl(.45, .5, .5, 10, '#b8d4e4'), -1.9, 11.45, -1.8);
+    put(g, cyl(.5, .72, 10.4, 10, '#f0c27a', { metalness: .35, roughness: .35, emissive: '#c88a2a', emissiveIntensity: .3 }), -1.9, 6.0, -1.8);
+    put(g, cyl(.45, .5, .5, 10, '#ffe2a8', { emissive: '#ffb347', emissiveIntensity: .6 }), -1.9, 11.45, -1.8);
     put(g, box(.9, 3.4, .9, '#d8cbb0'), -3.0, 2.85, .4);
     put(g, box(1.05, .25, 1.05, '#c4b696'), -3.0, 4.68, .4);
     put(g, cyl(.34, .34, .12, 12, '#fff6dc', { emissive: '#fff0c0', emissiveIntensity: .4 }), -3.0, 4.1, .86).rotation.x = 1.57;

@@ -1,4 +1,4 @@
-time: Wed Dec  9 17:37:50 IST 2026
-current item: #189 camera framing
-next step: #180
-last main commit: 13528d1 #189 spawn camera pull-back for Lisbon, Buenos Aires, Toronto, Auckland, Marrakesh
+time: Wed Dec  9 17:47:34 IST 2026
+current item: #180 adaptive quality
+next step: #186
+last main commit: d7e141e #180 adaptive quality step 2: shadows off after a slow 20 s at render scale 1, toast
