@@ -171,6 +171,15 @@ function sfxThud() {
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .2);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .24);
 }
+function sfxEmote(kind) { /* #198 batch 3: tiny original synth cue per emote. Quiet, off when muted or low data. */
+  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const P = { clap: [[1400, 0, .05, 'square', .04], [1400, .12, .05, 'square', .04]], heart: [[660, 0, .25, 'sine', .08], [880, .12, .35, 'sine', .07]], laugh: [[520, 0, .08, 'triangle', .07], [620, .1, .08, 'triangle', .07], [560, .2, .1, 'triangle', .07]],
+    wave: [[500, 0, .25, 'sine', .06], [700, .1, .25, 'sine', .05]], jump: [[240, 0, .16, 'sine', .1], [420, .06, .14, 'sine', .08]], bow: [[196, 0, .35, 'sine', .08]], party: [[523, 0, .12, 'triangle', .07], [659, .1, .12, 'triangle', .07], [784, .2, .2, 'triangle', .07]] };
+  const notes = P[kind] || [[440, 0, .12, 'sine', .05]];
+  notes.forEach(([f, d, len, ty, v]) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t + d);
+    g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(v, t + d + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d + len);
+    o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t + d); o.stop(t + d + len + .04); });
+}
 function sfxStamp() { /* #198 batch 2: soft low thump then a rising two-note ping when a landmark stamps. Original synth, off when muted or low data. */
   if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
   [[120, 0, .14, 'sine', .22], [660, .08, .3, 'triangle', .09], [990, .2, .45, 'triangle', .08]].forEach(([f, d, len, ty, v]) => {
@@ -4223,7 +4232,7 @@ async function sendEmote(e) {
   if (state.journey) return;
   if (!state.account || !state.account.token) return;
   const seq=++emoteRequestSeq,owner=player,city=state.city,next=myEmote===e?null:e;
-  myEmote=next;if(next)myEmoteAt=performance.now();syncLocalEmoteTag();
+  myEmote=next;if(next){myEmoteAt=performance.now();sfxEmote(next);}syncLocalEmoteTag();
   try { await api('/players/' + state.account.playerId + '/emote', { method: 'POST', body: JSON.stringify({ emote: next||'none' }) });
    if(seq===emoteRequestSeq&&owner===player&&city===state.city&&myEmote===next){document.querySelectorAll('#toasts [data-key="emote-status"]').forEach(el=>el.remove());if(DANCES.includes(next)&&!player.vkind&&onStage(player.x,player.z))outing.record('dance');}
   }
@@ -5353,7 +5362,7 @@ function ludoRender() {
 }
 document.addEventListener('DOMContentLoaded', boot);
 { const cl = document.getElementById('credits-link'); if (cl) cl.onclick = e => { e.preventDefault(); setPanel('help'); }; }
-window.__lk = { get player(){return player;}, get cam(){return cam;}, get worldData(){return worldData;}, showArrival, sfxStamp, goalBurst, toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, get cityAmbience() { return { kind: cityBed ? cityBed.kind : null, unlocked: audioUnlocked, on: !!(cityBed && cityBed._open) }; }, /* #173 */ /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateDustPuffs(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get dust() { return dustPool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
+window.__lk = { sfxEmote, get player(){return player;}, get cam(){return cam;}, get worldData(){return worldData;}, showArrival, sfxStamp, goalBurst, toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, get cityAmbience() { return { kind: cityBed ? cityBed.kind : null, unlocked: audioUnlocked, on: !!(cityBed && cityBed._open) }; }, /* #173 */ /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateDustPuffs(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get dust() { return dustPool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
 
 /* ---- social DMs / server block / report (SOCIAL flag; every path below is unreachable when SOCIAL_ON is false) ---- */
 var SOCIAL_ON = false, PAIR_UI_ON=false;
