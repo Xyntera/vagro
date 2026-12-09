@@ -3,6 +3,7 @@ import * as THREE from '/vendor/three.module.js';
 import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard } from '/world.js';
 import { buildClothingVenue } from '/clothingvenue.js';
 import { mergeStatic } from '/merge.js';
+import { pruneSmallShadowCasters } from '/shadow-gate.js';
 import { riverReaches, bandOutline } from '/riverband.js';
 import { buildSideStreets } from '/side-streets.js';
 import { addCityMonument } from '/city-monuments.js';
@@ -1183,6 +1184,16 @@ const FACADE = {
 export const facadeOf = id => Object.keys(FACADE).find(k => FACADE[k].includes(id)) || 'band';
 // Update 162: facade batching - facade elements are static axis-aligned boxes; collect them per material group during building placement and merge into ONE mesh per group per city (finalizeFacades), instead of one Mesh + one MeshStandardMaterial per element. Same shapes, same positions, same materials, same shadow flags; visual output must be pixel-identical. Reversible: flip facadePut back to put().
 const FACADE_BATCH = new Map(); // material key 'colorHex/emissiveHex/emissiveIntensity' -> [[w,h,d,x,y,z], ...]
+const _hex = new Map();
+function colHex(c) { let h = _hex.get(c); if (h) return h; h = new THREE.Color(c).getHexString(); _hex.set(c, h); return h; }
+/* A real BoxGeometry per window dominated city build time. Record the box args; finalizeFacades stamps one unit box. */
+function facadeStub(w, h, d, color, opts) {
+  const o = opts || {};
+  return {
+    geometry: { parameters: { width: w, height: h, depth: d }, dispose() {} },
+    material: { color: { getHexString: () => colHex(color) }, emissive: { getHexString: () => colHex(o.emissive || '#000000') }, emissiveIntensity: o.emissiveIntensity == null ? 1 : o.emissiveIntensity, dispose() {} },
+  };
+}
 function facadePut(mesh, x, y, z) {
   const p = mesh.geometry.parameters, m = mesh.material;
   const key = m.color.getHexString() + '/' + m.emissive.getHexString() + '/' + m.emissiveIntensity;
@@ -1192,24 +1203,34 @@ function facadePut(mesh, x, y, z) {
   mesh.geometry.dispose(); mesh.material.dispose(); // the element lives on as merged-geometry vertices, not this mesh
   return { castShadow: false }; // sink for call-site `.castShadow = false`
 }
+let _unitBox = null;
+function unitBox() {
+  if (_unitBox) return _unitBox;
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  _unitBox = { p: g.attributes.position.array.slice(), n: g.attributes.normal.array.slice(), u: g.attributes.uv.array.slice(), i: Array.from(g.index.array) };
+  g.dispose();
+  return _unitBox;
+}
 export function finalizeFacades(world) {
+  const U = unitBox(), stride = U.p.length, vcount = stride / 3, ucount = U.u.length, icount = U.i.length;
   for (const [key, items] of FACADE_BATCH) {
     const [col, emi, eint] = key.split('/');
-    const pos = [], norm = [], uv = [], idx = [];
-    let vb = 0;
-    for (const [w, h, d, x, y, z] of items) {
-      const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z);
-      const pa = g.attributes.position.array, na = g.attributes.normal.array, ua = g.attributes.uv.array, ia = g.index.array;
-      for (let i = 0; i < pa.length; i++) { pos.push(pa[i]); norm.push(na[i]); }
-      for (let i = 0; i < ua.length; i++) uv.push(ua[i]);
-      for (let i = 0; i < ia.length; i++) idx.push(ia[i] + vb);
-      vb += pa.length / 3; g.dispose();
+    const n = items.length;
+    const pos = new Float32Array(n * stride), norm = new Float32Array(n * stride), uv = new Float32Array(n * ucount), idx = new Uint32Array(n * icount);
+    for (let k = 0; k < n; k++) {
+      const [w, h, d, x, y, z] = items[k], po = k * stride, uo = k * ucount, io = k * icount, base = k * vcount;
+      for (let i = 0; i < stride; i += 3) {
+        pos[po + i] = U.p[i] * w + x; pos[po + i + 1] = U.p[i + 1] * h + y; pos[po + i + 2] = U.p[i + 2] * d + z;
+        norm[po + i] = U.n[i]; norm[po + i + 1] = U.n[i + 1]; norm[po + i + 2] = U.n[i + 2];
+      }
+      uv.set(U.u, uo);
+      for (let i = 0; i < icount; i++) idx[io + i] = U.i[i] + base;
     }
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
     const mat = new THREE.MeshStandardMaterial({ color: '#' + col, flatShading: true, roughness: .9, metalness: 0 });
     if (emi !== '000000') { mat.emissive = new THREE.Color('#' + emi); mat.emissiveIntensity = +eint; }
     const merged = new THREE.Mesh(geo, mat);
@@ -1221,6 +1242,7 @@ export function finalizeFacades(world) {
 }
 export function addFacade(world, kind, Rf, rx, rz, rw, rd, h) {
   if (typeof window !== 'undefined' && window.__fc) window.__fc.buildings++; // dev-only counter (Update 161/162); logical element tally now lives in facadePut, merged-group tally in finalizeFacades
+  const box = facadeStub; // record facade boxes; do not build a throwaway geometry per window
   const glass = { emissive: '#7fb8e8', emissiveIntensity: .12 };
   if (kind === 'glass') { // curtain wall: full bands + vertical mullion strips
     for (let k = 0; k < Math.floor(h / 4); k++) facadePut(box(rw + .06, .9, rd + .06, '#bfe4ff', glass), rx, 3 + k * 3.6, rz).castShadow = false;
@@ -2610,7 +2632,10 @@ const PLAZA_NOTCH = {
   }
   for (let i = 0; i < 6; i++) { const c = new THREE.Group(); const a = sph(3 + R() * 2, '#ffffff', { roughness: 1, flatShading: true }); a.scale.y = .5; c.add(a); c.position.set((R() * 2 - 1) * 160, 70 + R() * 15, (R() * 2 - 1) * 120); world.add(c); clouds.push(c); }
 
-  if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) mergeStatic(world, [...clouds, ...butterflies]);
+  /* #162: the 0.4 m shadow gate has to run BEFORE the merge. After it, tiny props are
+     triangles inside a city-sized caster and the gate can no longer see them, so they
+     were still rendered into the sun shadow. Same threshold, same look, fewer shadow triangles. */
+  if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies]); }
   const lim = S - 5;
   if (id === 'hongkong') extrasHK(world, colliders, places, S, roadAsphalt);
   if (id === 'dubai') extrasDubai(world, colliders, places, roadAsphalt);
@@ -2717,33 +2742,48 @@ const PLAZA_NOTCH = {
       const fmtP = v => v >= 100 ? v.toFixed(2) : v >= 1 ? v.toFixed(3) : v >= 0.01 ? v.toFixed(4) : v.toPrecision(3);
       const fmtM = m => typeof m === 'number' ? '$' + (m >= 1e9 ? (m / 1e9).toFixed(2) + 'B' : m >= 1e6 ? (m / 1e6).toFixed(2) + 'M' : m >= 1e3 ? (m / 1e3).toFixed(1) + 'K' : Math.round(m)) : null;
       // Full-facade LED: glowing frame, scan sweep, big emblem, price, change pill, market cap and a scrolling ticker made only from the live rows. No number is drawn unless the server returned it.
+      // #162: the board used to redraw every glow (shadowBlur) from scratch each frame, which
+      // was most of the Hub's frame time. Static layers are painted once per price change and
+      // blitted; the sweep, ring, ticker and pulse still move every frame. Same pixels.
+      const lay = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 896; return c; };
+      rec._bg = lay(); rec._ink = lay(); rec._frame = lay(); rec._em = lay();
+      { const fg = rec._frame.getContext('2d'); fg.lineWidth = 8; fg.strokeStyle = col; fg.shadowColor = col; fg.shadowBlur = 18; fg.strokeRect(4, 4, 512 - 8, 896 - 8); }
+      { const e = rec._em.getContext('2d'); e.textBaseline = 'alphabetic'; e.shadowColor = col; e.shadowBlur = 24; e.fillStyle = '#fff'; e.font = 'bold ' + (sym.length > 4 ? 64 : 92) + 'px monospace'; e.textAlign = 'center'; e.fillText(sym.slice(0, 5), 256, 360 + (sym.length > 4 ? 22 : 32)); }
       rec.render = (now) => {
         const g = cv.getContext('2d'), W = 512, H = 896, row = rec.row, t = (now || 0) / 1000 + rec.born;
         const ok = row && typeof row.usd === 'number';
         const pulse = Math.max(0, 1 - (now - rec.pulseAt) / 1600);
-        g.fillStyle = '#05060b'; g.fillRect(0, 0, W, H); const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#05060b'); bg.addColorStop(.6, '#0a0d16'); bg.addColorStop(1, col + '55'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-        g.fillStyle = 'rgba(255,255,255,.035)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2); // LED scan lines
+        const sig = (ok ? fmtP(row.usd) : (row ? 'na' : 'load')) + '|' + (row && row.change24hPct) + '|' + (row && row.mcUsd);
+        if (rec._sig !== sig) {
+          rec._sig = sig;
+          const bgc = rec._bg.getContext('2d');
+          bgc.fillStyle = '#05060b'; bgc.fillRect(0, 0, W, H); const bg = bgc.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#05060b'); bg.addColorStop(.6, '#0a0d16'); bg.addColorStop(1, col + '55'); bgc.fillStyle = bg; bgc.fillRect(0, 0, W, H);
+          bgc.fillStyle = 'rgba(255,255,255,.035)'; for (let y = 0; y < H; y += 6) bgc.fillRect(0, y, W, 2); // LED scan lines
+          const ink = rec._ink.getContext('2d'); ink.setTransform(1, 0, 0, 1, 0, 0); ink.clearRect(0, 0, W, H);
+          ink.textBaseline = 'alphabetic'; ink.shadowColor = col; ink.shadowBlur = 22; ink.fillStyle = col; ink.font = 'bold 84px monospace'; ink.textAlign = 'left'; ink.fillText('$' + sym, 34, 120);
+          ink.shadowBlur = 0; ink.fillStyle = '#9aa6bd'; ink.font = '26px monospace'; ink.fillText(name.slice(0, 24), 36, 162);
+          const cx = 256, cy = 360;
+          if (ok) {
+            ink.shadowColor = '#ffd9a0'; ink.shadowBlur = 16; ink.fillStyle = '#ffe7c2'; const ps = '$' + fmtP(row.usd); let fs = 84; ink.font = 'bold ' + fs + 'px monospace'; while (ink.measureText(ps).width > 450 && fs > 40) { fs -= 4; ink.font = 'bold ' + fs + 'px monospace'; } ink.textAlign = 'center'; ink.fillText(ps, cx, 600); ink.textAlign = 'left'; ink.shadowBlur = 0;
+            if (typeof row.change24hPct === 'number') { const up = row.change24hPct >= 0, cc = up ? '#38f08a' : '#ff5a5a'; ink.fillStyle = cc + '33'; ink.fillRect(150, 624, 212, 54); ink.strokeStyle = cc; ink.lineWidth = 3; ink.strokeRect(150, 624, 212, 54); ink.fillStyle = cc; ink.font = 'bold 34px monospace'; ink.textAlign = 'center'; ink.fillText((up ? '▲ +' : '▼ ') + row.change24hPct + '%', 256, 664); ink.textAlign = 'left'; }
+            const mt = fmtM(row.mcUsd); ink.textAlign = 'center'; ink.font = 'bold 34px monospace'; ink.fillStyle = mt ? '#c9d2e0' : '#6f7580'; ink.fillText(mt ? 'MC ' + mt : 'mc unavailable', 256, 730); ink.textAlign = 'left';
+          } else { ink.textAlign = 'center'; ink.fillStyle = '#8a8f9a'; ink.font = 'bold 40px monospace'; ink.fillText(row ? 'price unavailable' : 'loading...', 256, 610); ink.font = 'bold 30px monospace'; ink.fillStyle = '#6f7580'; ink.fillText('mc unavailable', 256, 700); ink.textAlign = 'left'; }
+        }
+        g.setTransform(1, 0, 0, 1, 0, 0); g.shadowBlur = 0; g.globalAlpha = 1; g.clearRect(0, 0, W, H); g.drawImage(rec._bg, 0, 0);
         const sy = ((t * 120) % (H + 200)) - 100; const sw = g.createLinearGradient(0, sy - 80, 0, sy + 80); sw.addColorStop(0, 'rgba(255,255,255,0)'); sw.addColorStop(.5, col + '40'); sw.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sw; g.fillRect(0, sy - 80, W, 160);
-        g.textBaseline = 'alphabetic'; g.shadowColor = col; g.shadowBlur = 22; g.fillStyle = col; g.font = 'bold 84px monospace'; g.fillText('$' + sym, 34, 120);
-        g.shadowBlur = 0; g.fillStyle = '#9aa6bd'; g.font = '26px monospace'; g.fillText(name.slice(0, 24), 36, 162);
+        g.shadowBlur = 0; g.drawImage(rec._ink, 0, 0);
         const cx = 256, cy = 360, r = 112 + Math.sin(t * 2) * 4; // emblem ring
         g.shadowColor = col; g.shadowBlur = 36; g.lineWidth = 14; g.strokeStyle = col; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
         g.lineWidth = 4; g.strokeStyle = '#ffffff99'; g.beginPath(); g.arc(cx, cy, r - 22, t % 6.28, (t % 6.28) + 2.2); g.stroke();
-        g.shadowBlur = 24; g.fillStyle = '#fff'; g.font = 'bold ' + (sym.length > 4 ? 64 : 92) + 'px monospace'; g.textAlign = 'center'; g.fillText(sym.slice(0, 5), cx, cy + (sym.length > 4 ? 22 : 32)); g.textAlign = 'left';
-        g.shadowBlur = 0;
-        if (ok) {
-          g.shadowColor = '#ffd9a0'; g.shadowBlur = 16; g.fillStyle = '#ffe7c2'; const ps = '$' + fmtP(row.usd); let fs = 84; g.font = 'bold ' + fs + 'px monospace'; while (g.measureText(ps).width > 450 && fs > 40) { fs -= 4; g.font = 'bold ' + fs + 'px monospace'; } g.textAlign = 'center'; g.fillText(ps, cx, 600); g.textAlign = 'left'; g.shadowBlur = 0;
-          if (typeof row.change24hPct === 'number') { const up = row.change24hPct >= 0, cc = up ? '#38f08a' : '#ff5a5a'; g.fillStyle = cc + '33'; g.fillRect(150, 624, 212, 54); g.strokeStyle = cc; g.lineWidth = 3; g.strokeRect(150, 624, 212, 54); g.fillStyle = cc; g.font = 'bold 34px monospace'; g.textAlign = 'center'; g.fillText((up ? '▲ +' : '▼ ') + row.change24hPct + '%', 256, 664); g.textAlign = 'left'; }
-          const mt = fmtM(row.mcUsd); g.textAlign = 'center'; g.font = 'bold 34px monospace'; g.fillStyle = mt ? '#c9d2e0' : '#6f7580'; g.fillText(mt ? 'MC ' + mt : 'mc unavailable', 256, 730); g.textAlign = 'left';
-        } else { g.textAlign = 'center'; g.fillStyle = '#8a8f9a'; g.font = 'bold 40px monospace'; g.fillText(row ? 'price unavailable' : 'loading...', 256, 610); g.font = 'bold 30px monospace'; g.fillStyle = '#6f7580'; g.fillText('mc unavailable', 256, 700); g.textAlign = 'left'; }
+        g.shadowBlur = 0; g.drawImage(rec._em, 0, 0);
         // ticker: only live rows, only tokens with a price
         const rows = (world.userData.rows || []).filter(x => typeof x.usd === 'number');
         const txt = rows.length ? rows.map(x => x.sym + ' $' + fmtP(x.usd) + (typeof x.change24hPct === 'number' ? (x.change24hPct >= 0 ? ' ▲' : ' ▼') : '')).join('   •   ') + '   •   ' : 'live prices loading...   •   ';
-        g.fillStyle = '#05060b'; g.fillRect(0, 800, W, 62); g.fillStyle = col + '66'; g.fillRect(0, 798, W, 3); g.font = 'bold 30px monospace'; g.fillStyle = '#ffd9a0';
+        g.fillStyle = '#05060b'; g.fillRect(0, 800, W, 62); g.fillStyle = col + '66'; g.fillRect(0, 798, W, 3); g.font = 'bold 30px monospace'; g.fillStyle = '#ffd9a0'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
         const tw = Math.max(1, g.measureText(txt).width), off = (t * 70) % tw; for (let x = -off; x < W; x += tw) g.fillText(txt, x, 842);
         g.fillStyle = col; g.fillRect(0, 870, W, 26); // base glow bar
         if (pulse > 0) { const pc = rec.pulseDir >= 0 ? '56,240,138' : '255,90,90'; g.lineWidth = 26; g.strokeStyle = 'rgba(' + pc + ',' + (pulse * .9).toFixed(2) + ')'; g.strokeRect(13, 13, W - 26, H - 26); g.fillStyle = 'rgba(' + pc + ',' + (pulse * .12).toFixed(2) + ')'; g.fillRect(0, 0, W, H); }
-        g.lineWidth = 8; g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 18; g.strokeRect(4, 4, W - 8, H - 8); g.shadowBlur = 0;
+        g.shadowBlur = 0; g.drawImage(rec._frame, 0, 0);
         tex.needsUpdate = true; };
       rec.draw = (row) => { const was = rec.row && typeof rec.row.usd === 'number' ? rec.row.usd : null; rec.row = row; if (row && typeof row.usd === 'number' && was !== null && row.usd !== was) { rec.pulseAt = performance.now(); rec.pulseDir = row.usd - was; } rec.render(performance.now()); };
       rec.pos = [x, z]; rec.draw(null); world.userData.leds.push(rec);
@@ -3031,6 +3071,12 @@ const PLAZA_NOTCH = {
   const sideStreets = buildSideStreets(world, id, { ground: (x, z) => inLand(x, z) && !inRiver(x, z, 3) && z < shoreAt(x) - 3 && !(ESH && x > shoreX(z) - 3), roadAsphalt, colliders, places, itemSpots });
   /* #7 one original landmark per city that only had the generic clock tower or obelisk. After side streets so those stubs are unchanged. No RNG, no collider. */
   addCityMonument(world, id, { lim, inLand, roadAsphalt, inSwim, inRiver, colliders, places });
+  /* #162: neighbourhood stops, monuments and side streets are added AFTER the main merge,
+     so each bench and lamp post was its own draw (and its own shadow draw). Fold them
+     per 32 m cell so a distant cell still drops out of the camera and the sun shadow
+     (one city-wide caster would redraw every lamp). Clouds and butterflies keep moving.
+     The clothing pavilion fades per mesh (userData.noMerge). No new random draws, no collider edits. */
+  if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies], 32); }
   return {
     sideStreets, clothingVenue, roadGate,
     parkRectGuard: RCUTS.length > 0, noPark: CIRC ? ((x, z) => circD(x, z) < CIRC.r1 + 2) : null, /* the roundabout island is ground, not road: keep generated parked vehicles off it */ group: world, places, colliders, itemSpots, clouds, butterflies, sky: def.sky, fog: def.fog, sun: def.sun, stage, onRoad, roadAsphalt, plaza: { x: 0, z: -26, r: 20 },
