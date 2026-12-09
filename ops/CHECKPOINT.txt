@@ -1,4 +1,4 @@
-time: Wed Dec  9 12:26:55 IST 2026
-current item: PR176 loading screen + Toronto parked vehicles
-next step: #164, #168
-last main commit: f6076c1 Parked vehicles: fallback rings 46-76 m so Toronto (harbour edge) gets vehicles
+time: Wed Dec  9 12:37:00 IST 2026
+current item: #168 Singapore guard
+next step: #164 spawn props
+last main commit: 11461aa #168 Singapore monument guard narrowed to measured stub extents (site unchanged)
