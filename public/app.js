@@ -256,7 +256,7 @@ function silenceCityBed() {
   b.stop();
 }
 function cityAmbienceSync() {
-  const on = audioUnlocked && state.stage === 'play' && !state.transit && !state.muted && !lowData() && document.visibilityState === 'visible';
+  const on = audioUnlocked && prefGet('ambience', '0') === '1' && state.stage === 'play' && !state.transit && !state.muted && !lowData() && document.visibilityState === 'visible';
   const kind = on ? cityAmbienceKind(state.city) : null;
   if (!kind) { silenceCityBed(); return; }
   const ac = audio();
@@ -512,6 +512,7 @@ function renderSettings() {
   { const su = speedUnit(); document.querySelectorAll('#panel-settings [data-su]').forEach(b => b.classList.toggle('is-on', b.dataset.su === su)); }
   { const sp = prefGet('speedo', 'dark'); document.querySelectorAll('#panel-settings [data-sp]').forEach(b => b.classList.toggle('is-on', b.dataset.sp === sp)); }
   { const on = prefGet('shake', '1') === '1'; const b = $('st-shake'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
+  { const on = prefGet('ambience', '0') === '1'; const b = $('st-ambience'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } } /* #197 */
   { const on = prefGet('music', '0') === '1'; const b = $('st-music'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('engine', '1') === '1'; const b = $('st-engine'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('steps', '1') === '1'; const b = $('st-steps'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
@@ -4402,6 +4403,7 @@ function boot() {
   $('st-help').onclick = () => setPanel('help');
   document.querySelectorAll('#panel-settings [data-q]').forEach(b => b.onclick = () => { prefSet('quality', b.dataset.q); sizeRenderer(); renderSettings(); });
   { const b = $('st-shake'); if (b) b.onclick = () => { prefSet('shake', prefGet('shake', '1') === '1' ? '0' : '1'); renderSettings(); }; }
+  { const b = $('st-ambience'); if (b) b.onclick = () => { prefSet('ambience', prefGet('ambience', '0') === '1' ? '0' : '1'); renderSettings(); cityAmbienceSync(); }; }
   { const b = $('st-music'); if (b) b.onclick = () => { prefSet('music', prefGet('music', '0') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-engine'); if (b) b.onclick = () => { prefSet('engine', prefGet('engine', '1') === '1' ? '0' : '1'); renderSettings(); }; }
   { const b = $('st-steps'); if (b) b.onclick = () => { prefSet('steps', prefGet('steps', '1') === '1' ? '0' : '1'); renderSettings(); }; }

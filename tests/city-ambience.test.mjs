@@ -142,7 +142,7 @@ test('beds start silent, loop, and fade out without a file fetch', () => {
 
 test('the game gates the bed on the gesture, Sound, and Low data', () => {
   const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-  assert.match(app, /audioUnlocked && state\.stage === 'play' && !state\.transit && !state\.muted && !lowData\(\)/);
+  assert.match(app, /audioUnlocked && prefGet\('ambience', '0'\) === '1' && state\.stage === 'play' && !state\.transit && !state\.muted && !lowData\(\)/);
   assert.match(app, /cityBed\.city !== state\.city/);
   assert.match(app, /addEventListener\('pointerdown', noteAudioGesture/);
   assert.match(app, /setTargetAtTime\(1/);
