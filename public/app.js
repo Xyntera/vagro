@@ -256,6 +256,7 @@ function setStage(s) {
   $('onboard').hidden = s !== 'onboard';
   $('district-tag').hidden = !(s === 'play');
   try { if (s === 'play' && sessionStorage.getItem('vagro.resetdone') === '1') { sessionStorage.removeItem('vagro.resetdone'); pushToast('Settings reset', 'reset'); } } catch { /* storage blocked: skip the toast */ } /* #61 follow-up: one short confirmation after the reload that Reset local settings triggers */
+  const fg = $('first-goal'); if (fg) { if (s === 'play') syncFirstGoal(); else fg.hidden = true; } /* #163 */
 }
 let panelOpener = null;
 function isShown(el) {
@@ -500,8 +501,26 @@ function bumpGoal(key, city, amt) {
     const before = s.n[key] || 0; if (before >= g[2]) return;
     if (key === 'city') { if (!city || s.cities.includes(city)) return; s.cities.push(city); s.n.city = s.cities.length; } else s.n[key] = Math.min(g[2], before + (amt || 1));
     localStorage.setItem('vagro.goals', JSON.stringify(s));
+    if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; syncFirstGoal(); } /* #163 */
     if (s.n[key] >= g[2]) { pushToast('Goal done: ' + g[1], 'goal'); if (GOALS.every(x => (s.n[x[0]] || 0) >= x[2])) setTimeout(() => pushToast('All of today\'s goals done. See you tomorrow.', 'goal'), 1200); }
   } catch { /* goals are cosmetic */ }
+}
+/* #163 the hub has no items, so the first goal a new player can finish is the landmark stamp. On a phone that list sits inside Menu. One line, no points. */
+function syncFirstGoal(dist) {
+  const el = $('first-goal'); if (!el) return;
+  if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
+  if (state._fgStamp == null) { try { state._fgStamp = (goalState().n.stamp || 0) >= 1; } catch { state._fgStamp = false; } }
+  if (state._fgStamp && !el.classList.contains('is-live')) { el.hidden = true; return; }
+  if (dist == null && player) dist = Math.round(Math.hypot(player.x, player.z + 26));
+  const label = state.city === 'elysiumhub' ? 'Stamp the spire' : 'Stamp the landmark';
+  const count = state._fgStamp ? 'Done' : (dist == null ? '' : dist + ' m');
+  const lab = $('first-goal-label'), num = $('first-goal-count');
+  if (lab && lab.textContent !== label) lab.textContent = label;
+  if (num && num.textContent !== count) num.textContent = count;
+  el.hidden = false;
+  el.classList.add('is-live');
+  el.classList.toggle('is-done', !!state._fgStamp);
+  if (state._fgStamp && !el._bye) el._bye = setTimeout(() => { el.hidden = true; }, 8000); /* outlasts the arrival card so Done is still there when it fades */
 }
 function renderGoals() {
   const s = goalState(), ul = $('goal-list'); ul.replaceChildren();
@@ -2877,6 +2896,7 @@ function loop(t) {
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); }
       if (!state._lmR) { let r = 0; for (const c of (worldData.colliders || [])) if (c.x === 0 && c.z === -26 && !c.off && c.r > r) r = c.r; state._lmR = r || 8; }
       if (!state._lmArrived && dist <= state._lmR + 1.5) { state._lmArrived = true; showArrival(nm); fireSparkles(player.x, 1.1, player.z); } // disc edge + small margin: fires at the walkable boundary for solid landmarks, at the structure base for walk-through towers
+      if (state._fgDist !== dist || state._fgCity !== state.city) { state._fgDist = dist; state._fgCity = state.city; syncFirstGoal(dist); } /* #163 */
     } else { lh.hidden = true; if (mb) mb.hidden = true; } } }
   const time = t / 1000;
   if (state._trav && player && state.stage === 'play') { const tv = state._trav;
@@ -4088,6 +4108,7 @@ function boot() {
   /* #45 three taps: skip intro, tick 18+, tap Play. The name box starts with a friendly default the player can overwrite. */
   if (!$('ob-name').value.trim()) { $('ob-name').value = 'Explorer' + String(1000 + Math.floor(Math.random() * 9000)); refreshJoinBtn(); }
   $('ob-join').onclick = async () => {
+    audio(); /* #163 the intro Play tap used to unlock sound; new players skip that screen */
     if (joining || !$('ob-adult').checked || !$('ob-name').value.trim()) return;
     joining = true;
     refreshJoinBtn();
@@ -4426,7 +4447,7 @@ gamesWire();
   seedPickups(null, null, 48, 0);
   spawnPlayer(-20, districtZone(3).zc + 8);
   requestAnimationFrame(loop);
-  setStage('intro');
+  setStage(loadAccount()?.playerId ? 'intro' : 'onboard'); /* #163 new players already chose Play on the landing page */
 }
 /* ---------- Voice (WebRTC mesh, opt-in) ---------- */
 const ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }]; // fallback until /api/voice-ice answers; the endpoint adds TURN relays so mobile/carrier-grade NAT pairs can connect
