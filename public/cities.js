@@ -3020,6 +3020,8 @@ const PLAZA_NOTCH = {
       put(sg, box(4.4, .22, .3, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .7 }), 0, 6.3, .78).castShadow = false;
       for (const sx of [-2.2, 2.2]) put(sg, box(1.6, .4, 1.6, '#8a8f9c'), sx, .87, 0).castShadow = false;
       places.push({ name: 'Stone arch', x: ss[0], z: ss[1] + 6, r: 9 }); } }
+  /* #155 follow-up: a map stop for the group photo spot so QA and players can find it. Added last so no earlier siting check changes. */
+  if (Array.isArray(world.userData.photoSpot)) places.push({ name: 'Group photo spot', x: world.userData.photoSpot[0], z: world.userData.photoSpot[1] + 6, r: 9 });
   /* list item 4 (Dec 5): aircraft treat a collider with no recorded height as a 26 m roof. A measured pass (unmerged meshes inside each footprint, all 37 cities, 1871 unlabeled colliders) found exactly five that stand taller than that, so planes could fly through them. Their measured tops (+1 m margin) are pinned here. Post-pass: no RNG, no placement or footprint change, only the blocking top of these five. The other ~1860 stay at the legacy 26 m line (1301 of them are really under 8 m: planes are kept higher than strictly needed, the safe direction). */
   for (const [fx, fz, fh] of (TALL_COLLIDER_TOPS[id] || [])) for (const c of colliders) if (c.h == null && Math.abs(c.x - fx) < .15 && Math.abs(c.z - fz) < .15) c.h = fh;
   /* issue #2 (option b): scenery-only side streets, post-pass, no RNG, no colliders; only in the cities with free ground */
