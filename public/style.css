@@ -1320,6 +1320,18 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
   body:has(#first-goal.is-live:not(.is-done):not([hidden])) #landmark-hint:not([hidden]) { top: auto !important; bottom: calc(232px + env(safe-area-inset-bottom, 0px)); left: auto !important; right: 12px; max-width: min(300px, calc(100vw - 24px)); }
   body:has(#first-goal.is-live:not(.is-done):not([hidden])) #landmark-hint-text::before { content: 'Stamp · '; color: #ffb066; font-weight: 700; }
 }
+/* #194 football on a phone (Glaqz screenshot): no floating text pile. While a football session is active: one compact strip at the top (timer and score, Kick ball, Options; the rest opens with Options), one toast at a time, no name or item chips. Display only, football logic untouched. */
+@media (max-width: 520px) {
+  body:has(#football-practice.active) #football-practice.active { top: calc(env(safe-area-inset-top, 0px) + 112px); bottom: auto; left: 12px; right: 12px; max-width: none; max-height: none; padding: 6px 8px; gap: 6px; flex-wrap: nowrap; align-items: center; border-radius: 14px; box-sizing: border-box; }
+  body:has(#football-practice.active) #football-practice.active > span:not([role="status"]) { flex: 1 1 auto; flex-basis: auto; min-width: 0; font-size: 12.5px; font-weight: 700; line-height: 1.2; white-space: normal; }
+  body:has(#football-practice.active) #football-practice.active > button { flex: 0 0 auto; min-height: 44px; padding: 6px 10px; font-size: 13px; }
+  body:has(#football-practice.active) #football-practice.active:not(.expanded) > .fb-extra { display: none !important; }
+  body:has(#football-practice.active) #football-practice.active.expanded { flex-wrap: wrap; max-height: 60dvh; overflow: auto; }
+  body:has(#football-practice.active) #toasts { top: calc(env(safe-area-inset-top, 0px) + 172px); }
+  body:has(#football-practice.active) #toasts .lk-toast:not(:last-child) { display: none; }
+  body:has(#football-practice.active) :is(.lk-nametag, .lk-item-tag) { display: none !important; }
+  body:has(#football-practice.active) :is(#first-goal, .lk-goal, #goal) { display: none; }
+}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
