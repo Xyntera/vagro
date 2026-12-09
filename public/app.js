@@ -3770,7 +3770,7 @@ async function loadCityBody(id, gen) {
   { const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     camera.position.set(cam.target.x - Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z - Math.cos(cam.yaw) * cp * cam.dist); camera.lookAt(cam.target); }
   state._trav = null; if (id !== 'kerala' && LANDMARK_NAMES[id]) spawnTraveler(id);
-  $('brand-city').textContent = id === 'kerala' ? 'Kerala' : CITY_DEFS[id].name;
+  $('brand-city').textContent = id === 'kerala' ? 'Kerala' : (innerWidth <= 520 && CITY_DEFS[id].name.includes(' - ') ? CITY_DEFS[id].name.split(' - ').pop() : CITY_DEFS[id].name); /* phones: the long district title pushed the pts pill to a second row, show only the district */
   if (!alive()) return false;
   state._cityBusy = false; // spawn is in place, so the arrival ping may publish this city
   ping(); pollWorld();
