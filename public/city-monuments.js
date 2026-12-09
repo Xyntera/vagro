@@ -292,6 +292,7 @@ export const CITY_MONUMENTS = {
   stockholm: { key: 'museumShip', place: 'Museum ship', build: museumShip },
 };
 
+const SOLID_R = { mumbai: 2, delhi: 2, dubai: 1.4, paris: 2.4, newyork: 1.5, cairo: 1.6, singapore: 2.1, istanbul: 1.7, rome: 2.4, moscow: 1.1, hongkong: 1.6, buenosaires: 1.1, toronto: 2, amsterdam: 1.8, lisbon: 1.8, madrid: 2.6, bogota: 1.9, auckland: 2.5, stockholm: 1.9 };
 const NEAR = ['monument', 'clockTower', 'photoSpot', 'huacaPucllana', 'giraffeStatue', 'welcomeMonument', 'nationalTheatre', 'angelColumn', 'gwanghwamunGate', 'heavenHall', 'observatoryHall', 'tableViewpoint', 'klLookout', 'menaraPavilion', 'plazaFountain', 'bandstand', 'stoneArch'];
 
 /* First clear site on a fixed ring around the plaza. Margin retries at 7, then 5, then 3 (#155).
@@ -301,7 +302,12 @@ export function addCityMonument(world, id, ctx) {
   const spec = CITY_MONUMENTS[id];
   if (!spec) return;
   const { lim, inLand, roadAsphalt, inSwim, inRiver, colliders, places } = ctx;
-  const near = NEAR.map(k => world.userData[k]).filter(Array.isArray);
+  /* A userData site that exists but is not an [x, z] array is a bug: fail loudly instead of skipping it. */
+  const near = NEAR.map(k => {
+    const v = world.userData[k];
+    if (v !== undefined && !(Array.isArray(v) && v.length === 2)) throw new Error('city-monuments: bad userData.' + k + ' in ' + id);
+    return v;
+  }).filter(Array.isArray);
   const dry = (x, z) => inLand(x, z) && !inSwim(x, z) && !inRiver(x, z, 2);
   const sideStreet = id === 'singapore' && ((x, z) => Math.abs(x) < 22 || Math.abs(z) < 22 || Math.abs(z - 40) < 20 || Math.abs(x + 40) < 20);
   const blocked = (x, z, m) => {
@@ -342,5 +348,10 @@ export function addCityMonument(world, id, ctx) {
   const dx = -site[0], dz = -26 - site[1], len = Math.hypot(dx, dz) || 1;
   let px = site[0] + dx / len * 7, pz = site[1] + dz / len * 7;
   if (Math.hypot(px, pz - 10) < 12 || places.some(q => Math.hypot(px - q.x, pz - q.z) < 10)) { px = site[0]; pz = site[1] + 6; }
+  if (!dry(px, pz) || roadAsphalt(px, pz, 2)) { px = site[0]; pz = site[1] + 6; }
+  if (!dry(px, pz) || roadAsphalt(px, pz, 2)) { px = site[0]; pz = site[1]; }
   places.push({ name: spec.place, x: px, z: pz, r: 9 });
+  /* Solid landmarks get a small circle collider (players cannot walk through them). Gates, arches, porches and spans stay walk-through. */
+  const cr = SOLID_R[id];
+  if (cr) colliders.push({ x: site[0], z: site[1], r: cr, monument: true });
 }
