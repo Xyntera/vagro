@@ -8,6 +8,7 @@ import { riverReaches, bandOutline } from '/riverband.js';
 import { buildSideStreets } from '/side-streets.js';
 import { addCityMonument } from '/city-monuments.js';
 import { buildAirport, buildFerry, AIRPORT_HALF, AIRPORT_COLLIDERS } from '/transport.js';
+import { cityAmbienceKind as ambienceKindFromDef } from '/city-ambience.js';
 
 export { CITY_MONUMENTS } from '/city-monuments.js';
 
@@ -637,6 +638,11 @@ Object.assign(STYLE, {
   kualalumpur: { roof: 'flat', hmax: 14, prop: 'cafe', pc: '#2a7a6a' },
   elysiumhub: { roof: 'flat', hmin: 12, hmax: 40, prop: 'cafe', pc: '#f08a2a' },
 });
+/* #173 one ambience kind per city, read from the def and STYLE above. No world RNG and no colliders.
+   A tall core is the downtown bed; a river course or canal ring is the river bed; a sea edge on a shorter city is the coast bed; other inland cities are the park bed. */
+export function cityAmbienceKind(id) {
+  return ambienceKindFromDef(id, CITY_DEFS[id], STYLE[id]);
+}
 { const mk = (a, b, c, d, e) => ({ flower: a, mango: b, jackfruit: c, umbrella: d, banana: e }), coin = ['Gold coin', 'coin', '#ffd23f'];
   Object.assign(CITY_ITEMS, {
     rome: mk(['Poppy', 'flower', '#e8452c'], ['Gelato', 'cone', '#f4e4c8'], ['Espresso', 'cup', '#6a3f2a'], ['Mosaic tile', 'gem', '#2f7bd9'], coin),
