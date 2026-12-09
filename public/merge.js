@@ -2,13 +2,18 @@
 import * as THREE from '/vendor/three.module.js';
 import { indexStatic } from './indexed-static.js';
 
+function blocked(o) {
+  for (let p = o; p; p = p.parent) if (p.userData && (p.userData.noMerge || p.userData.baked)) return true;
+  return false;
+}
+
 export function mergeStatic(root, skip, cell, indexed = false) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const buckets = new Map(), victims = [];
-  const skipSet = new Set(); for (const g of skip) g.traverse(o => skipSet.add(o));
+  const skipSet = new Set(); for (const g of skip) if (g) g.traverse(o => skipSet.add(o));
   root.traverse(o => {
-    if (!o.isMesh || skipSet.has(o) || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.material.map || o.material.transparent) return;
+    if (!o.isMesh || skipSet.has(o) || blocked(o) || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.material.map || o.material.transparent) return;
     const m = o.material;
     const wp = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); const cellKey = cell ? Math.floor(wp.x / cell) + ':' + Math.floor(wp.z / cell) : '';
     const key = [cellKey, m.type, m.color.getHex(), m.emissive ? m.emissive.getHex() : 0, m.emissiveIntensity, m.roughness, m.metalness, m.flatShading, m.side, o.castShadow, o.receiveShadow].join('|');
@@ -19,7 +24,11 @@ export function mergeStatic(root, skip, cell, indexed = false) {
     b.pos.push(g.attributes.position.array); b.nor.push(g.attributes.normal.array);
     victims.push(o); g.dispose();
   });
-  for (const o of victims) { o.parent.remove(o); o.geometry.dispose(); }
+  for (const o of victims) {
+    o.parent.remove(o);
+    /* shared primitives (world.js geometry cache) stay alive for the next mesh and the next city */
+    if (!(o.geometry.userData && o.geometry.userData.shared)) o.geometry.dispose();
+  }
   for (const b of buckets.values()) {
     const cat = arrs => { let n = 0; for (const a of arrs) n += a.length; const out = new Float32Array(n); let k = 0; for (const a of arrs) { out.set(a, k); k += a.length; } return out; };
     const geo = new THREE.BufferGeometry();
@@ -29,6 +38,6 @@ export function mergeStatic(root, skip, cell, indexed = false) {
     geo.setAttribute('normal', new THREE.BufferAttribute(compact ? compact.normal : normal, 3));
     if (compact) geo.setIndex(new THREE.BufferAttribute(compact.index, 1));
     geo.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geo, b.mat); mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; root.add(mesh);
+    const mesh = new THREE.Mesh(geo, b.mat); mesh.castShadow = b.cast; mesh.receiveShadow = b.recv; mesh.userData.baked = 1; root.add(mesh);
   }
 }
