@@ -30,6 +30,7 @@ import { OUTFITS } from '/outfits.js';
 import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_BOARD_EMPTY, EVENTS_BOARD_ERROR } from '/events-states.js';
 import { parseMeetLink, meetLinkUrl, MEET_SPOT } from '/meet-link.js'; // #49 meet at the landmark: deep link + copy button
 import { pruneSmallShadowCasters } from '/shadow-gate.js'; // #130 perf: tiny props stop paying the sun shadow pass
+import { shapeStick, stepRunHold, jumpDecision, jumpFromClick, jumpHopActive, RUN_ARM_MS, JOY_RADIUS_PX } from '/touch-feel.js'; // #172 stick curve, Run arming, jump buffer
 
 const HAIR_STYLES = ['Short', 'Plait', 'Bun', 'Mullappoo', 'Curly', 'Ponytail', 'Long', 'Spiky'];
 const ITEM_TYPES = [
@@ -2152,9 +2153,9 @@ function bindInput() {
       cam.pitch = cam.fp && !(player && player.vkind) ? clamp(cam.pitch + (e.clientY - drag.y) * .003 * dsp, -1.25, 1.25) : clamp(cam.pitch + (e.clientY - drag.y) * .003 * dsp, .12, 1.1);
       drag.x = e.clientX; drag.y = e.clientY;
     } else if (joy && e.pointerId === joy.id) {
-      joy.dx = clamp((e.clientX - joy.x0) / 46, -1, 1);
-      joy.dy = clamp((e.clientY - joy.y0) / 46, -1, 1);
-      joyKnob.style.transform = 'translate(' + joy.dx * 30 + 'px,' + joy.dy * 30 + 'px)';
+      const shaped = shapeStick(e.clientX - joy.x0, e.clientY - joy.y0); // #172 dead zone, then a curve up to full walk
+      joy.dx = shaped.x; joy.dy = shaped.y;
+      joyKnob.style.transform = 'translate(' + clamp((e.clientX - joy.x0) / JOY_RADIUS_PX, -1, 1) * 30 + 'px,' + clamp((e.clientY - joy.y0) / JOY_RADIUS_PX, -1, 1) * 30 + 'px)';
     }
   });
   const end = e => {
@@ -2169,6 +2170,7 @@ function bindInput() {
   const resetInput = () => {
     for (const k of Object.keys(keys)) delete keys[k];
     state.runTouch = state.flyUp = state.flyDown = false;
+    state._jumpAt = 0; state._clearRunHold?.();
     drag = joy = pinch = null; joyBase.hidden = true; joyKnob.style.transform = '';
   };
   state._resetInput=resetInput;
@@ -2196,6 +2198,15 @@ function swimStroke(vx, vz, dt, strokeStart) {
   const m = Math.hypot(vx, vz) || 1, st = SWIM_STROKE / Math.max(dt, 1e-4);
   return [vx + (vx / m) * st, vz + (vz / m) * st];
 }
+function canJumpNow() { return !!(player && !player.vkind && !player.moving && !state.journey && !worldInputOwned()); }
+function flushJump(now) { // #172 fire a buffered jump once the player is stopped, or drop it after the window
+  if (!state._jumpAt) return;
+  const d = jumpDecision(state._jumpAt, now || performance.now(), canJumpNow());
+  state._jumpAt = d.pressedAt;
+  if (!d.fire) return;
+  if (myEmote === 'jump') myEmote = null; // sendEmote toggles; the Jump button always starts a hop
+  sendEmote('jump');
+}
 function updatePlayer(dt) {
   if (!player || state.graphicsDown) return;
   if (state.transit) state.transit.tEl = (state.transit.tEl || 0) + dt; // 150h: crossing clock advances whether or not the vehicle is moving (landing beat must complete even at a stop)
@@ -2211,7 +2222,8 @@ function updatePlayer(dt) {
   if (state.journey) { ix = 0; iz = 0; if (player) player.moving = false; }
   { const tv = taxiStep(dt);taxiStatus(); if (tv) { const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw); ix = sn * tv[1] - cs * tv[0]; iz = sn * tv[0] + cs * tv[1]; } }
   const mag = Math.hypot(ix, iz);
-  player.moving = mag > .12;
+  player.moving = mag > .001; // #172 the stick dead zone lives in shapeStick; 0.12 used to clip that curve. Keys are still ±1.
+  if (state._jumpAt) flushJump();
   if (!player.moving) player._sp = .35;
   const sinM = Math.sin(cam.yaw), cosM = Math.cos(cam.yaw);
   const taxiDriving = player.vkind === 'taxi' && state.taxi && state.taxi.phase === 'drive';
@@ -2758,7 +2770,8 @@ function stageTick(dt) {
   if (performance.now() - liveShowT > 15000) { liveShowT = performance.now(); pollLiveShow(); }
   stageT -= dt; if (stageT > 0) return; stageT = .3;
   if(player){
-  if (myEmote && ((myEmote !== 'sit' && performance.now() - myEmoteAt > (myEmote === 'jump' ? 3500 : DANCES.includes(myEmote) ? 8000 : 4000)) || player.moving || player.vkind)) { myEmote = null; }
+  const hopNow = performance.now();
+  if (myEmote && ((myEmote !== 'sit' && hopNow - myEmoteAt > (myEmote === 'jump' ? 3500 : DANCES.includes(myEmote) ? 8000 : 4000)) || (player.moving && !(myEmote === 'jump' && jumpHopActive(myEmoteAt, hopNow))) || player.vkind)) { myEmote = null; }
   syncLocalEmoteTag();
   if (myEmote !== state._emoBtn) { state._emoBtn = myEmote; document.querySelectorAll('[data-emote]').forEach(b => b.classList.toggle('lk-on', b.dataset.emote === myEmote)); const sb2 = $('btn-sit'); if (sb2) sb2.classList.toggle('is-on', myEmote === 'sit'); }
   }
@@ -4353,10 +4366,37 @@ gamesWire();
   });
   if (mmenuQ.addEventListener) mmenuQ.addEventListener('change', applyMenuMode);
   applyMenuMode();
-{ const rb = $('btn-run'); if (rb) { let runPointer=null; rb.addEventListener('pointerdown', ev => { ev.preventDefault(); if(worldInputOwned()||state.runTouch)return; runPointer=ev.pointerId;state.runTouch = true; }); for (const t of ['pointerup', 'pointerleave', 'pointercancel']) rb.addEventListener(t, ev => { if(ev.pointerId===runPointer){runPointer=null;state.runTouch = false;} }); }
+{ const rb = $('btn-run'); if (rb) { // #172 a brush or a look-drag must not sprint; a still hold arms after a short rest
+  let hold = null, armTimer = 0;
+  const paint = on => { state.runTouch = on; rb.classList.toggle('is-on', on); rb.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+  const clearHold = () => { hold = null; clearTimeout(armTimer); armTimer = 0; paint(false); };
+  state._clearRunHold = clearHold;
+  rb.setAttribute('aria-pressed', 'false');
+  const sampleOf = ev => { const r = rb.getBoundingClientRect(); return { now: performance.now(), x: ev.clientX, y: ev.clientY, inside: ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom }; };
+  const apply = ev => {
+    if (!hold || ev.pointerId !== hold.id) return;
+    hold.x = ev.clientX; hold.y = ev.clientY;
+    const step = stepRunHold(hold, sampleOf(ev));
+    hold = step.hold;
+    if (hold && hold.cancelled) clearTimeout(armTimer);
+    paint(!!step.run);
+  };
+  const arm = () => { if (!hold || hold.cancelled) return; const now = performance.now(); if (now - hold.t0 < RUN_ARM_MS) { armTimer = setTimeout(arm, RUN_ARM_MS - (now - hold.t0)); return; } apply({ pointerId: hold.id, clientX: hold.x, clientY: hold.y }); };
+  rb.addEventListener('pointerdown', ev => { ev.preventDefault(); if ((ev.pointerType === 'mouse' && ev.button !== 0) || worldInputOwned() || hold) return; hold = { id: ev.pointerId, t0: performance.now(), x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, cancelled: false, armed: false }; try { rb.setPointerCapture(ev.pointerId); } catch { /* pointer already gone */ } clearTimeout(armTimer); armTimer = setTimeout(arm, RUN_ARM_MS); });
+  rb.addEventListener('pointermove', apply);
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) rb.addEventListener(t, ev => { if (hold && ev.pointerId === hold.id) clearHold(); });
+}
   /* #29 bike stunt: Jump (or B) while riding a motorbike pops a wheelie, then settles; needs some speed, only the rider sees the pitch */
   const wheelie = () => { if (!player || player.vkind !== 'bike' || !player.moving) return false; const t = performance.now(); if (t - (player._wheelAt || -9e3) < 1500) return true; player._wheelAt = t; chime([262, 392], .2, 'square'); return true; };
-  const jb = $('btn-jump'); if (jb) jb.onclick = () => { if (!wheelie()) sendEmote('jump'); };
+  const jb = $('btn-jump'); if (jb) { // #172 jump on press, and keep the press briefly if the player is still moving
+    let pointerJump = false;
+    const requestJump = () => { if (worldInputOwned()) return; if (wheelie()) { state._jumpAt = 0; return; } state._jumpAt = performance.now(); flushJump(state._jumpAt); };
+    jb.addEventListener('pointerdown', ev => { ev.preventDefault(); if ((ev.pointerType === 'mouse' && ev.button !== 0)) return; pointerJump = true; requestJump(); });
+    const endPointerJump = () => { if (!pointerJump) return; setTimeout(() => { pointerJump = false; }, 0); }; // click follows pointerup in this task; the flag must still be set then
+    addEventListener('pointerup', endPointerJump, true);
+    addEventListener('pointercancel', endPointerJump, true);
+    jb.addEventListener('click', ev => { ev.preventDefault(); if (!jumpFromClick(pointerJump)) { pointerJump = false; return; } requestJump(); }); // Enter/Space: click with no pointer
+  }
   addEventListener('keydown', e => { if ((e.key === 'b' || e.key === 'B') && !e.repeat && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) wheelie(); });
   const sb = $('btn-sit'); if (sb) sb.onclick = () => sendEmote('sit'); }
   $('collect-retry').onclick=()=>recoverCollecting();

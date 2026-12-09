@@ -1217,6 +1217,13 @@ body:is(.lk-panel-open, .lk-gate-open, .lk-menu-open, .lk-photo, .lk-graphics-do
   #first-goal { animation: none !important; transition: none !important; }
 }
 
+/* #172 Run turns orange only once the hold has armed. The press itself does not sprint, and the stick zone stays empty. */
+#btn-run:active:not([aria-pressed="true"]) { background: rgba(10, 14, 18, .5) !important; color: #fff !important; transform: none; }
+#btn-run[aria-pressed="true"] { background: #ff7a1f !important; color: #1a1008 !important; border-color: #ffc089 !important; }
+@media (prefers-reduced-motion: reduce) {
+  #btn-run { transition: none !important; transform: none !important; }
+}
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
