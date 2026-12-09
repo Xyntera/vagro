@@ -1,4 +1,4 @@
-time: Wed Dec  9 13:53:43 IST 2026
-current item: #184 Bogota
-next step: #177-#189 dev queue, own #187 if idle
-last main commit: 5238fcd #184 Bogota La Candelaria: landmark name pill, no stale stamp goal
+time: Wed Dec  9 14:22:37 IST 2026
+current item: #178 pill labels
+next step: #187/#181 spawn view
+last main commit: 7a877ed #178 phone top bar: pts and online labels on the two number pills

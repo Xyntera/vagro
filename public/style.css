@@ -1308,6 +1308,10 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
   #points-pill .lk-pill-dim::after { content: 'pts'; font-size: 11px; }
   #presence-num + .lk-pill-dim::after { content: 'online'; font-size: 11px; }
 }
+/* #177 first minute on a phone: one goal at a time. While the 'Stamp the landmark' pill is live and not done, the City goal bar waits (it shows again after the first stamp). Display only, the goal still counts. */
+@media (max-width: 520px) {
+  body:has(#first-goal.is-live:not(.is-done):not([hidden])) .lk-goal { display: none; }
+}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
