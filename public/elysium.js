@@ -236,12 +236,13 @@ function appendExtras(root, canMint) {
   }
 
   /* explorer roadmap: every city, stamped or not */
-  const rh = document.createElement('h3'); rh.textContent = 'Explorer roadmap · ' + state.stamps.size + ' / ' + CITY_IDS.length + ' cities';
+  const rh = document.createElement('h3'); rh.textContent = 'Explorer roadmap · ' + state.stamps.size + ' / ' + CITY_IDS.length + ' on-chain';
   const rl = document.createElement('ul'); rl.className = 'ely-stamps';
   CITY_IDS.forEach((cid, i) => {
     const li = document.createElement('li');
-    li.textContent = cid + (state.stamps.has(i) ? ' · on-chain ✓' : ' · not stamped yet');
-    if (!state.stamps.has(i)) li.style.opacity = '.55';
+    const seen = !!(window.LW_SESSION_PASSPORT || {})[cid]; /* stamped by walking this session, display only: minting stays a separate step */
+    li.textContent = cid + (state.stamps.has(i) ? ' · on-chain ✓' : seen ? ' · stamped, not minted on-chain' : ' · not stamped yet');
+    if (!state.stamps.has(i) && !seen) li.style.opacity = '.55';
     rl.append(li);
   });
   root.append(rh, rl);
