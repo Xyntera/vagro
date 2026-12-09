@@ -1941,6 +1941,7 @@ async function pollWorld() {
 const TAB_ID = Math.random().toString(36).slice(2, 12);
 let parkPingSeq556=0,parkPingApplied556=0;
 async function ping() {
+  if (state._cityBusy) return; // #171: city id changes before the new spawn exists; a ping in that gap would publish the old coordinates in the new city
   if (!state.account || !state.account.token || !player) return;
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),10000);
   const account = state.account;
@@ -3687,8 +3688,9 @@ async function loadCityBody(id, gen) {
     camera.position.set(cam.target.x - Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z - Math.cos(cam.yaw) * cp * cam.dist); camera.lookAt(cam.target); }
   state._trav = null; if (id !== 'kerala' && LANDMARK_NAMES[id]) spawnTraveler(id);
   $('brand-city').textContent = id === 'kerala' ? 'Kerala' : CITY_DEFS[id].name;
-  ping(); pollWorld();
   if (!alive()) return false;
+  state._cityBusy = false; // spawn is in place, so the arrival ping may publish this city
+  ping(); pollWorld();
   state._cityReveal = gen;
   return true;
 }
