@@ -1302,6 +1302,12 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
   #intro.lk-overlay, #intro .lk-intro-card, #intro .lk-intro-logo { animation: none !important; transition: none !important; }
 }
 
+/* #178 phone HUD: the two top-bar numbers get a short word instead of nothing (points, players online). Same counts, no new data. */
+@media (max-width: 520px) {
+  #points-pill .lk-pill-dim, #presence-num + .lk-pill-dim { display: inline; font-size: 0; opacity: .75; }
+  #points-pill .lk-pill-dim::after { content: 'pts'; font-size: 11px; }
+  #presence-num + .lk-pill-dim::after { content: 'online'; font-size: 11px; }
+}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
