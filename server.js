@@ -224,6 +224,7 @@ async function initPostgres(databaseUrl) {
         [p.id, p.token, p.name, p.district, p.points, p.look, p.auth, p.joinedAt, p.lastSeen, p.pos || {}, p.city || 'kerala']);
     },
     async setToken(id, hashed, expectedOld) { await pool.query('UPDATE players SET token=$2 WHERE id=$1 AND token=$3', [id, hashed, expectedOld]); },
+    async findByName(name) { const r = await pool.query('SELECT id, name FROM players WHERE lower(name)=lower($1) LIMIT 3', [name]); return r.rows; }, /* #195 friends: exact name lookup */
     async setPlayerFact(id, key, val) { await pool.query('UPDATE players SET facts = facts || jsonb_build_object($2::text, $3::jsonb) WHERE id=$1', [id, key, JSON.stringify(val)]); },
     async setWallet(id, address, verified) { await pool.query('UPDATE players SET wallet=$2, wallet_verified=$3 WHERE id=$1', [id, address, !!verified]); },
     async founderOrder() { const r = await pool.query('SELECT id FROM players ORDER BY joined_at, id LIMIT 1000'); return r.rows.map(x => x.id); },
@@ -399,6 +400,7 @@ function initJson(file) {
       save();
     },
     async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } },
+    async findByName(name) { const n = String(name).toLowerCase(); return Object.values(data.players).filter(p => String(p.name).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name })); },
     async setPlayerFact(id, key, val) { const p = data.players[id]; if (p) { p.facts = Object.assign({}, p.facts || {}, { [key]: val }); save(); } },
     async setWallet(id, address, verified) { const p = data.players[id]; if (p) { p.wallet = address; p.walletVerified = !!verified; save(); } },
     async founderOrder() { return Object.values(data.players).sort((x, y) => String(x.joinedAt).localeCompare(String(y.joinedAt)) || String(x.id).localeCompare(String(y.id))).slice(0, 1000).map(p => p.id); },
@@ -657,7 +659,7 @@ function trackPos(pid, city, x, z, now) {
 }
 let legacyCollects = 0; const rejects = { near: 0, fast: 0, ping: 0 };
 let voiceDiagN = 0;
-const dmHits = new Map(), reportHits = new Map(), blockHits = new Map();
+const dmHits = new Map(), reportHits = new Map(), blockHits = new Map(), friendHits = new Map();
 const dmCutoff = () => Date.now() - DM_RETENTION_DAYS * 86400000; // reads, unread counts and the sweep all use this one cutoff
 const REPORT_CATEGORIES = ['harassment', 'spam', 'hate', 'sexual', 'cheating', 'other'], DM_MAX = 500, DM_RETENTION_DAYS = Number.isFinite(Number(process.env.DM_RETENTION_DAYS)) && Number(process.env.DM_RETENTION_DAYS) > 0 && Number(process.env.DM_RETENTION_DAYS) <= 3650 ? Number(process.env.DM_RETENTION_DAYS) : 14, dmPurgeState = { lastOkAt: null, lastError: null, failures: 0, deleted: 0 }, // BUILDER'S PROPOSED DEFAULT, NOT AN APPROVED POLICY (the user's Oct 28 12:17 reply gave no number; main read it as delegating the pick and must confirm): DMs are deleted this many days after they were sent
    DM_RATE = Math.max(1, Number(process.env.DM_RATE_MAX) || 20); // proposal values, not policy (DM_RATE_MAX lets tests send 51+)
@@ -1077,6 +1079,41 @@ async function handleApi(req, res, url, parts) {
     const authRes = checkToken(player.token, req.headers.authorization);
     if (!authRes) return send(res, 401, { error: 'missing or invalid bearer token' });
     if (HASH_TOKENS && authRes === 'legacy') { const h = hashToken(String(req.headers.authorization).slice(7)); await store.setToken(player.id, h, player.token); player.token = h; }
+
+    if (['friends', 'friend-request', 'friend-accept', 'friend-decline', 'friend-remove'].includes(action)) { /* #195 friends by exact username: request and accept, a list stored in each player's facts. No messages, no contact. Not behind SOCIAL (no DMs). */
+      const now = Date.now(); const FCAP = 100;
+      const arr = (p, k) => Array.isArray(p && p.facts && p.facts[k]) ? p.facts[k].filter(x => typeof x === 'string') : [];
+      const setF = async (p, k, v) => { p.facts = Object.assign({}, p.facts || {}, { [k]: v }); await store.setPlayerFact(p.id, k, v); };
+      const names = async (ids) => { const out = []; for (const id of ids.slice(0, FCAP)) { const q = await store.getPlayer(id); if (q) out.push({ id, name: q.name }); } return out; };
+      if (action === 'friends') {
+        if (req.method !== 'GET') return send(res, 405, { error: 'use GET' });
+        return send(res, 200, { friends: await names(arr(player, 'friends')), incoming: await names(arr(player, 'friendIn')), outgoing: await names(arr(player, 'friendOut')) });
+      }
+      if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
+      if (!hit(friendHits, player.id, now, 60000, 20)) return send(res, 429, { error: 'too many requests, try again in a minute' });
+      const body = await readBody(req);
+      const pullOne = (list, id) => list.filter(x => x !== id);
+      const makeFriends = async (a, b) => { await setF(a, 'friends', [...new Set([...arr(a, 'friends'), b.id])].slice(-FCAP)); await setF(b, 'friends', [...new Set([...arr(b, 'friends'), a.id])].slice(-FCAP)); await setF(a, 'friendIn', pullOne(arr(a, 'friendIn'), b.id)); await setF(a, 'friendOut', pullOne(arr(a, 'friendOut'), b.id)); await setF(b, 'friendIn', pullOne(arr(b, 'friendIn'), a.id)); await setF(b, 'friendOut', pullOne(arr(b, 'friendOut'), a.id)); };
+      if (action === 'friend-request') {
+        const nm = String(body.name || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 24);
+        if (!nm) return send(res, 400, { error: 'type a username' });
+        const found = (await store.findByName(nm)).filter(x => x.id !== player.id);
+        if (!found.length) return send(res, 404, { error: 'no player has that username' });
+        if (found.length > 1) return send(res, 409, { error: 'more than one player has that username' });
+        const t = await store.getPlayer(found[0].id); if (!t) return send(res, 404, { error: 'no player has that username' });
+        if (arr(player, 'friends').includes(t.id)) return send(res, 200, { ok: true, status: 'already friends', name: t.name });
+        if (arr(player, 'friendIn').includes(t.id)) { await makeFriends(player, t); return send(res, 200, { ok: true, status: 'friends', name: t.name }); }
+        if (arr(t, 'friendIn').length >= FCAP || arr(player, 'friendOut').length >= FCAP) return send(res, 429, { error: 'too many pending requests' });
+        await setF(t, 'friendIn', [...new Set([...arr(t, 'friendIn'), player.id])]);
+        await setF(player, 'friendOut', [...new Set([...arr(player, 'friendOut'), t.id])]);
+        return send(res, 200, { ok: true, status: 'requested', name: t.name });
+      }
+      const tid = String(body.target || ''); const t = tid && tid !== player.id ? await store.getPlayer(tid) : null;
+      if (!t) return send(res, 404, { error: 'person not found' });
+      if (action === 'friend-accept') { if (!arr(player, 'friendIn').includes(t.id)) return send(res, 404, { error: 'no request from that player' }); await makeFriends(player, t); return send(res, 200, { ok: true }); }
+      if (action === 'friend-decline') { await setF(player, 'friendIn', pullOne(arr(player, 'friendIn'), t.id)); await setF(t, 'friendOut', pullOne(arr(t, 'friendOut'), player.id)); return send(res, 200, { ok: true }); }
+      await setF(player, 'friends', pullOne(arr(player, 'friends'), t.id)); await setF(t, 'friends', pullOne(arr(t, 'friends'), player.id)); return send(res, 200, { ok: true });
+    }
 
     if (['block', 'unblock', 'blocks', 'report', 'dm'].includes(action)) {
       if (!SOCIAL) return send(res, 404, { error: 'not found' });

@@ -4353,6 +4353,7 @@ function boot() {
   /* #196 phones: the landmark chip shows only a pin and the distance (data-d); the full text stays in the DOM for screen readers. */
   { const lht = $('landmark-hint-text'); if (lht) { const syncD = () => { const mm = /(\d+) m\b/.exec(lht.textContent || ''); const v = mm ? mm[1] + ' m' : ''; if (lht.dataset.d !== v) lht.dataset.d = v; }; new MutationObserver(syncD).observe(lht, { childList: true, characterData: true, subtree: true }); syncD(); } }
   /* #196 Invite (copy meet link) also lives in the Menu, optional */
+  { const mp = $('mmenu-play'); if (mp && !$('mmenu-friends')) { const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'mmenu-friends'; fb.className = 'lk-icon'; fb.textContent = 'Friends'; fb.onclick = () => openFriends(); mp.append(fb); } } /* #195 */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-invite')) { const ib = document.createElement('button'); ib.type = 'button'; ib.id = 'mmenu-invite'; ib.className = 'lk-icon'; ib.textContent = 'Meet link (copy)'; ib.onclick = async () => { const slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark; if (!slug || !LANDMARK_NAMES[state.city]) { pushToast('No invite link in this spot'); return; } try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); pushToast('Invite link copied'); } catch { pushToast('Copy failed'); } }; mp.append(ib); } }
   $('intro-wa').href = 'https://wa.me/?text=' + encodeURIComponent('Come explore: walk, ride and collect across ' + Object.keys(CITY_DEFS).length + ' cities and Kerala in the browser. ' + location.href);
 
@@ -5854,4 +5855,29 @@ async function renderBadges() {
     }
     li.append(art, txt, btn); ul.append(li);
   }
+}
+
+/* #195 Friends by exact username: request, accept, list. No messages. */
+async function openFriends() {
+  let box = document.getElementById('friends-sheet');
+  if (box) box.remove();
+  box = document.createElement('div'); box.id = 'friends-sheet'; box.className = 'fr-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Friends');
+  box.innerHTML = '<header><h2>Friends</h2><button type="button" class="fr-x" aria-label="Close friends">Close</button></header><form class="fr-add"><input name="n" maxlength="24" placeholder="Username" autocomplete="off" aria-label="Friend username"><button type="submit">Add</button></form><p class="fr-msg" role="status"></p><div class="fr-list"></div>';
+  document.body.append(box);
+  const msg = box.querySelector('.fr-msg'), list = box.querySelector('.fr-list');
+  const id = state.account && state.account.playerId; if (!id) { msg.textContent = 'Join first'; return; }
+  const post = (a, b) => api('/players/' + id + '/' + a, { method: 'POST', body: JSON.stringify(b) });
+  const row = (p, btns) => { const r = document.createElement('div'); r.className = 'fr-row'; const n = document.createElement('span'); n.textContent = p.name; r.append(n); for (const [t, fn] of btns) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = async () => { try { await fn(); } catch (e) { msg.textContent = e.message; } await load(); }; r.append(b); } return r; };
+  async function load() {
+    try {
+      const d = await api('/players/' + id + '/friends'); list.textContent = '';
+      for (const p of d.incoming) list.append(row(p, [['Accept', () => post('friend-accept', { target: p.id })], ['No', () => post('friend-decline', { target: p.id })]]));
+      for (const p of d.friends) list.append(row(p, [['Remove', () => post('friend-remove', { target: p.id })]]));
+      for (const p of d.outgoing) { const r = row(p, []); r.append(Object.assign(document.createElement('em'), { textContent: 'sent' })); list.append(r); }
+      if (!list.children.length) list.textContent = 'No friends yet';
+    } catch (e) { msg.textContent = e.message; }
+  }
+  box.querySelector('.fr-x').onclick = () => box.remove();
+  box.querySelector('form').onsubmit = async ev => { ev.preventDefault(); const inp = ev.target.n; const v = inp.value.trim(); if (!v) return; try { const r = await post('friend-request', { name: v }); msg.textContent = r.status === 'friends' ? 'You are friends' : r.status === 'already friends' ? 'Already friends' : 'Request sent'; inp.value = ''; } catch (e) { msg.textContent = e.message; } await load(); };
+  await load();
 }
