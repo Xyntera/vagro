@@ -1,4 +1,4 @@
-time: Wed Dec  9 07:02:26 IST 2026
-current item: 8c2bf14 landmark colliders
-next step: polish
-last main commit: 8c2bf14 City monuments: small colliders on solid landmarks, pin dry/road check, loud NEAR guard (Helixer notes on #160)
+time: Wed Dec  9 11:11:36 IST 2026
+current item: PR169 PR170 merged
+next step: #164 spawn clipping
+last main commit: f5aa6ac First-goal pill: one line in every city (nowrap, wider)
