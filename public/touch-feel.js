@@ -40,6 +40,12 @@ export function stepRunHold(hold, sample) {
   return { hold, run: true };
 }
 
+// A pointer press already started the hop on pointerdown. The click that follows must not
+// start a second one. Enter or Space on the focused button sends a click with no pointer.
+export function jumpFromClick(pointerAlreadyJumped) {
+  return !pointerAlreadyJumped;
+}
+
 // Jump intent. While `canJump` is false the press is kept until JUMP_BUFFER_MS, then dropped.
 // `pressedAt` of 0 means no press is waiting.
 export function jumpDecision(pressedAt, now, canJump, bufferMs = JUMP_BUFFER_MS) {
