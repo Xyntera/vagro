@@ -1,4 +1,4 @@
-time: Wed Dec  9 17:53:00 IST 2026
-current item: #186 Hong Kong colours
-next step: #185
-last main commit: d83ff73 #186 Hong Kong landmark: silver and gold anchor towers separate from the glass backdrop
+time: Wed Dec  9 18:02:28 IST 2026
+current item: #187 re-fix c08debf
+next step: #185 then #181
+last main commit: c08debf #187 fix: chip sits low so it never covers the landmark
