@@ -1,4 +1,4 @@
-time: Wed Dec  9 14:52:58 IST 2026
-current item: #177 part 1
-next step: #181/#187
-last main commit: 1dffc7b #177 phone first minute: City goal bar waits until the first stamp
+time: Wed Dec  9 16:12:39 IST 2026
+current item: #187 merged chip
+next step: #189, #181 dev
+last main commit: 5b01092 #187 phone: Stamp pill merged into the landmark chip, landmarks clear of the pill stack
