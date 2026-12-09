@@ -36,6 +36,12 @@ selected yet (see NOTICE.md).
 ## Art and media
 - public/hero.jpg, public/art, logo: project-generated artwork.
 - favicon.png: generated hackathon logo.
+- City ambience (issue 173): original Web Audio synthesis in public/city-ambience.js.
+  No audio files are downloaded. There is no third-party sample, so there is no
+  sample URL. The synthesis is project code, same license as the rest of the game.
+  Coast is a slow lowpassed swell, river is a brighter quicker ripple, dense
+  downtown is a low rumble plus two quiet sines, and park is soft wind with
+  occasional short sine chirps. Low data plays none of it.
 
 ## Fonts
 - DejaVu/Noto fonts used by tooling only; not shipped game assets.
