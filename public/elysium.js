@@ -254,6 +254,7 @@ function appendExtras(root, canMint) {
   root.append(ch, cp);
 }
 
+window.addEventListener('lw-session-stamp', () => { try { render(); } catch { /* display only */ } }); /* refresh the roadmap labels after a walk-in stamp */
 window.LWElysium = {
   collection() {
     return { cities: CITY_IDS.filter(city => state.stamps.has(CITY_ID_MAP[city])), nftId: state.nftId };
