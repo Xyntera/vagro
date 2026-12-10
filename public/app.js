@@ -733,7 +733,7 @@ function syncDailyLine() {
   const n = Math.min(s.n[pick[0]] || 0, pick[2]);
   const lab = $('daily-label'), cnt = $('daily-count');
   if (lab && lab.textContent !== pick[1]) lab.textContent = pick[1];
-  const cs = n + ' / ' + pick[2];
+  const cs = n + '/' + pick[2];
   if (cnt && cnt.textContent !== cs) cnt.textContent = cs;
   el.hidden = false;
 }
@@ -742,7 +742,7 @@ function renderGoals() {
   const s = goalState(), ul = $('goal-list'); ul.replaceChildren();
   for (const [k, label, need] of GOALS) {
     const n = Math.min(s.n[k] || 0, need), li = document.createElement('li'); li.className = 'gl-item' + (n >= need ? ' is-done' : '');
-    const t = document.createElement('span'); t.textContent = label; const c = document.createElement('b'); c.textContent = n >= need ? 'Done' : n + ' / ' + need;
+    const t = document.createElement('span'); t.textContent = label; const c = document.createElement('b'); c.textContent = n >= need ? 'Done' : n + '/' + need;
     const bar = document.createElement('i'); bar.style.setProperty('--p', Math.round(n / need * 100) + '%');
     li.append(t, c, bar); ul.append(li);
   }
