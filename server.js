@@ -224,7 +224,8 @@ async function initPostgres(databaseUrl) {
         [p.id, p.token, p.name, p.district, p.points, p.look, p.auth, p.joinedAt, p.lastSeen, p.pos || {}, p.city || 'kerala']);
     },
     async setToken(id, hashed, expectedOld) { await pool.query('UPDATE players SET token=$2 WHERE id=$1 AND token=$3', [id, hashed, expectedOld]); },
-    async findByName(name) { const r = await pool.query('SELECT id, name FROM players WHERE lower(name)=lower($1) LIMIT 3', [name]); return r.rows; }, /* #195 friends: exact name lookup */
+    async findByName(name) { const r = await pool.query('SELECT id, name, handle FROM players WHERE lower(name)=lower($1) LIMIT 3', [name]); return r.rows; }, /* #195 friends: exact name lookup */
+    async findByHandle(handle) { const r = await pool.query('SELECT id, name, handle FROM players WHERE handle IS NOT NULL AND lower(handle)=lower($1) LIMIT 3', [handle]); return r.rows; }, /* #242 handles: exact handle lookup, unique by index */
     async setPlayerFact(id, key, val) { await pool.query('UPDATE players SET facts = facts || jsonb_build_object($2::text, $3::jsonb) WHERE id=$1', [id, key, JSON.stringify(val)]); },
     async setWallet(id, address, verified) { await pool.query('UPDATE players SET wallet=$2, wallet_verified=$3 WHERE id=$1', [id, address, !!verified]); },
     async founderOrder() { const r = await pool.query('SELECT id FROM players ORDER BY joined_at, id LIMIT 1000'); return r.rows.map(x => x.id); },
@@ -400,7 +401,8 @@ function initJson(file) {
       save();
     },
     async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } },
-    async findByName(name) { const n = String(name).toLowerCase(); return Object.values(data.players).filter(p => String(p.name).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name })); },
+    async findByName(name) { const n = String(name).toLowerCase(); return Object.values(data.players).filter(p => String(p.name).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name, handle: p.handle || null })); },
+    async findByHandle(handle) { const n = String(handle).toLowerCase(); return Object.values(data.players).filter(p => p.handle && String(p.handle).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name, handle: p.handle })); },
     async setPlayerFact(id, key, val) { const p = data.players[id]; if (p) { p.facts = Object.assign({}, p.facts || {}, { [key]: val }); save(); } },
     async setWallet(id, address, verified) { const p = data.players[id]; if (p) { p.wallet = address; p.walletVerified = !!verified; save(); } },
     async founderOrder() { return Object.values(data.players).sort((x, y) => String(x.joinedAt).localeCompare(String(y.joinedAt)) || String(x.id).localeCompare(String(y.id))).slice(0, 1000).map(p => p.id); },
@@ -770,7 +772,7 @@ function cleanLook(raw, base) {
   return out;
 }
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, district: p.district, city: p.city || 'kerala', points: Number(p.points), look: p.look, auth: p.auth, wallet: p.wallet || null, walletVerified: Boolean(p.walletVerified), joinedAt: p.joinedAt, founder: (typeof founderCache !== 'undefined' && founderCache.map.get(p.id)) || null, pilot: Boolean(p.facts && p.facts.flew) };
+  return { id: p.id, name: p.name, handle: p.handle || null, district: p.district, city: p.city || 'kerala', points: Number(p.points), look: p.look, auth: p.auth, wallet: p.wallet || null, walletVerified: Boolean(p.walletVerified), joinedAt: p.joinedAt, founder: (typeof founderCache !== 'undefined' && founderCache.map.get(p.id)) || null, pilot: Boolean(p.facts && p.facts.flew) };
 }
 
 /* ---- Season 1: founder numbers, daily drop, public season board (Dec 2). Points only: no payouts, no on-chain spend. ---- */
@@ -1084,7 +1086,7 @@ async function handleApi(req, res, url, parts) {
       const now = Date.now(); const FCAP = 100;
       const arr = (p, k) => Array.isArray(p && p.facts && p.facts[k]) ? p.facts[k].filter(x => typeof x === 'string') : [];
       const setF = async (p, k, v) => { p.facts = Object.assign({}, p.facts || {}, { [k]: v }); await store.setPlayerFact(p.id, k, v); };
-      const names = async (ids) => { const out = []; for (const id of ids.slice(0, FCAP)) { const q = await store.getPlayer(id); if (q) out.push({ id, name: q.name }); } return out; };
+      const names = async (ids) => { const out = []; for (const id of ids.slice(0, FCAP)) { const q = await store.getPlayer(id); if (q) out.push({ id, name: q.name, handle: q.handle || null }); } return out; };
       if (action === 'friends') {
         if (req.method !== 'GET') return send(res, 405, { error: 'use GET' });
         return send(res, 200, { friends: await names(arr(player, 'friends')), incoming: await names(arr(player, 'friendIn')), outgoing: await names(arr(player, 'friendOut')) });
@@ -1095,18 +1097,24 @@ async function handleApi(req, res, url, parts) {
       const pullOne = (list, id) => list.filter(x => x !== id);
       const makeFriends = async (a, b) => { await setF(a, 'friends', [...new Set([...arr(a, 'friends'), b.id])].slice(-FCAP)); await setF(b, 'friends', [...new Set([...arr(b, 'friends'), a.id])].slice(-FCAP)); await setF(a, 'friendIn', pullOne(arr(a, 'friendIn'), b.id)); await setF(a, 'friendOut', pullOne(arr(a, 'friendOut'), b.id)); await setF(b, 'friendIn', pullOne(arr(b, 'friendIn'), a.id)); await setF(b, 'friendOut', pullOne(arr(b, 'friendOut'), a.id)); };
       if (action === 'friend-request') {
-        const nm = String(body.name || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 24);
+        const nm = String(body.handle || body.name || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().replace(/^@/, '').slice(0, 24);
         if (!nm) return send(res, 400, { error: 'type a username' });
-        const found = (await store.findByName(nm)).filter(x => x.id !== player.id);
-        if (!found.length) return send(res, 404, { error: 'no player has that username' });
-        if (found.length > 1) return send(res, 409, { error: 'more than one player has that username' });
+        /* #242 a handle is unique, so it is tried first; a name still works while a player has not claimed one */
+        const byHandle = (await store.findByHandle(nm)).filter(x => x.id !== player.id);
+        let found = byHandle;
+        if (!found.length) {
+          const byName = (await store.findByName(nm)).filter(x => x.id !== player.id);
+          if (byName.length > 1) return send(res, 409, { error: 'more than one player has that name', matches: byName.map(x => ({ id: x.id, name: x.name, handle: x.handle || null })) });
+          found = byName;
+        }
+        if (!found.length) return send(res, 404, { error: 'no player has that name or handle' });
         const t = await store.getPlayer(found[0].id); if (!t) return send(res, 404, { error: 'no player has that username' });
-        if (arr(player, 'friends').includes(t.id)) return send(res, 200, { ok: true, status: 'already friends', name: t.name });
-        if (arr(player, 'friendIn').includes(t.id)) { await makeFriends(player, t); return send(res, 200, { ok: true, status: 'friends', name: t.name }); }
+        if (arr(player, 'friends').includes(t.id)) return send(res, 200, { ok: true, status: 'already friends', name: t.name, handle: t.handle || null });
+        if (arr(player, 'friendIn').includes(t.id)) { await makeFriends(player, t); return send(res, 200, { ok: true, status: 'friends', name: t.name, handle: t.handle || null }); }
         if (arr(t, 'friendIn').length >= FCAP || arr(player, 'friendOut').length >= FCAP) return send(res, 429, { error: 'too many pending requests' });
         await setF(t, 'friendIn', [...new Set([...arr(t, 'friendIn'), player.id])]);
         await setF(player, 'friendOut', [...new Set([...arr(player, 'friendOut'), t.id])]);
-        return send(res, 200, { ok: true, status: 'requested', name: t.name });
+        return send(res, 200, { ok: true, status: 'requested', name: t.name, handle: t.handle || null });
       }
       const tid = String(body.target || ''); const t = tid && tid !== player.id ? await store.getPlayer(tid) : null;
       if (!t) return send(res, 404, { error: 'person not found' });

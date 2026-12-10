@@ -1525,6 +1525,8 @@ body:has(#ride-menu.open) #first-goal, body:has(#taxi-panel.open) #first-goal { 
 .pc-card .pc-row button, .pc-card .pc-x { white-space: nowrap; }
 .pc-card header { padding-right: 52px; }
 .pc-card .pc-x { position: absolute; top: 12px; right: 12px; }
+.pc-card .pc-handle { margin: 2px 0 0; font-size: 13px; color: #ff8a2a; font-weight: 600; }
+.pc-card .pc-handle:empty { display: none; }
 .pc-card .fr-msg:empty { display: none; }
 .pc-card .fr-msg { margin: 6px 0 0; }
 .fr-sheet .fr-x { width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; padding: 0 !important; border-radius: 50% !important; background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.12) !important; color: #f1f5f7 !important; font-size: 0 !important; position: relative; }
