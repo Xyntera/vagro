@@ -12,7 +12,8 @@ import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
 import * as THREE from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE } from '/world.js';
 import { createRecoveryNotice } from '/graphics-recovery.js';
-import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES, cityAmbienceKind } from '/cities.js';
+import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES, cityAmbienceKind, loadCities, prefetchCities } from '/cities-lazy.js'; /* #205: the city data now arrives after the join card paints - await loadCities() before reading any of it */
+import { CITY_COUNT } from '/city-count.js'; /* #205: the landing share line needs the count before the city data loads; a test keeps it honest */
 import { createCityBed } from '/city-ambience.js';
 import { buildTransit, roadX, roadPhase } from '/transit.js';
 import { loadGlbVehicle, GLB_VEH } from '/vehicles-glb.js';
@@ -338,6 +339,7 @@ function setStage(s) {
   $('intro').hidden = s !== 'intro';
   $('play').hidden = s === 'intro';
   $('onboard').hidden = s !== 'onboard';
+  if (s === 'onboard') prefetchCities(); /* #205: start the city data while the player reads the join card, so tapping Play does not wait for it */
   $('district-tag').hidden = !(s === 'play');
   try { if (s === 'play' && sessionStorage.getItem('vagro.resetdone') === '1') { sessionStorage.removeItem('vagro.resetdone'); pushToast('Settings reset', 'reset'); } } catch { /* storage blocked: skip the toast */ } /* #61 follow-up: one short confirmation after the reload that Reset local settings triggers */
   const fg = $('first-goal'); if (fg) { if (s === 'play') syncFirstGoal(); else fg.hidden = true; } /* #163 */
@@ -1218,10 +1220,13 @@ async function inviteJoin() {
    and the game starts normally. */
 const SPAWN_FRAMING = { rio: [-.05, 18], seoul: [0, 23], lima: [0, 20], nairobi: [-.05, 24], jakarta: [0, 18], lagos: [0, 18], lisbon: [0, 18], buenosaires: [0, 18], toronto: [0, 20], auckland: [0, 20], marrakesh: [0, 18], dubai: [0, 22], beijing: [0, 20], amsterdam: [0, 20], rome: [0, 18], stockholm: [0, 22], kualalumpur: [0, 24] }; /* #123: the 8-Dec QA pass found the new-city landmark tops cropped at the 390x844 spawn view (nairobi helipad fully cut, monas flame and lagos lantern clipped) - same lower-farther spawn camera as seoul's 20 m tower */
 const LABEL_ONLY_LANDMARKS = { lagosisland: 'Cathedral Church-inspired landmark', bogotadowntown: 'Cathedral-inspired landmark (Bogotá)' }; /* name pill at spawn only, see the landmark-hint code */
-const MEET_LANDMARKS = {}; for (const id in CITY_DEFS) if (CITY_DEFS[id].landmark && LANDMARK_NAMES[id]) MEET_LANDMARKS[id] = CITY_DEFS[id].landmark;
+const MEET_LANDMARKS = {}; /* #205: filled on demand once the city data has loaded (fillMeetLandmarks), instead of reading city data at module-eval time */
+function fillMeetLandmarks() { for (const id in CITY_DEFS) if (CITY_DEFS[id].landmark && LANDMARK_NAMES[id]) MEET_LANDMARKS[id] = CITY_DEFS[id].landmark; }
 let _meetDone = false;
 async function meetJoin() {
   if (_meetDone) return; _meetDone = true;
+  await loadCities(); /* #205: the meet link matches against city landmark slugs, which arrive with the city data */
+  fillMeetLandmarks();
   const link = parseMeetLink(location.search, MEET_LANDMARKS);
   if (!link) return;
   if (link.city !== state.city) await enterPlace(link.city, placeName(link.city));
@@ -3798,6 +3803,9 @@ async function loadCityBody(id, gen) {
   if (state._protoPres) { const pn = $('presence-num'); if (pn) { pn.textContent = state._protoPres.n; const dim = pn.parentElement && pn.parentElement.querySelector('.lk-pill-dim'); if (dim && state._protoPres.d) dim.textContent = state._protoPres.d; } state._protoPres = null; } // 170: restore the real presence pill
   showCityLoad('Opening ' + (CITY_DEFS[id] ? CITY_DEFS[id].name : 'this place'), 0.04);
   await cityLoadPaint(true);
+  await loadCities(); /* #205: the loading bar is already on screen, so the city data finishes arriving behind it rather than stalling the join with no feedback */
+  if (!alive()) return false;
+  showCityLoad('Opening ' + (CITY_DEFS[id] ? CITY_DEFS[id].name : 'this place'), 0.12); /* now the real city name, once the data is here */
   if (!alive()) return false;
   if (worldData && worldData.group) { scene.remove(worldData.group); disposeVehicleModel(worldData.group); }
   for (const p of pickups) { scene.remove(p.model); disposeVehicleModel(p.model); p.label.el.remove(); }
@@ -4419,7 +4427,7 @@ function boot() {
   /* #196 Invite (copy meet link) also lives in the Menu, optional */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-friends')) { const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'mmenu-friends'; fb.className = 'lk-icon'; fb.textContent = 'Friends'; fb.onclick = () => openFriends(); mp.append(fb); } } /* #195 */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-invite')) { const ib = document.createElement('button'); ib.type = 'button'; ib.id = 'mmenu-invite'; ib.className = 'lk-icon'; ib.textContent = 'Meet link'; ib.setAttribute('aria-label', 'Copy a meet link for this city\u2019s landmark'); ib.onclick = async () => { const slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark; if (!slug || !LANDMARK_NAMES[state.city]) { pushToast('No invite link in this spot'); return; } try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); pushToast('Invite link copied'); } catch { pushToast('Copy failed'); } }; mp.append(ib); } }
-  $('intro-wa').href = 'https://wa.me/?text=' + encodeURIComponent('Come explore: walk, ride and collect across ' + Object.keys(CITY_DEFS).length + ' cities and Kerala in the browser. ' + location.href);
+  $('intro-wa').href = 'https://wa.me/?text=' + encodeURIComponent('Come explore: walk, ride and collect across ' + CITY_COUNT + ' cities and Kerala in the browser. ' + location.href); /* #205: was Object.keys(CITY_DEFS).length, which is not available before the city data loads */
 
   $('points-pill').onclick = () => setPanel('board');
   $('btn-help').onclick = () => setPanel('help');
