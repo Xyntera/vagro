@@ -1,4 +1,4 @@
-time: Thu Dec 10 16:53:29 IST 2026
-current item: hero-800 webp (ee7448f)
-next step: cities.js deferred load after join
-last main commit: ee7448f Serve the intro illustration as an 800px WebP with a JPEG fallback (183 KB -> 70 KB)
+time: Thu Dec 10 17:09:34 IST 2026
+current item: cities.js deferred after join (1141c18)
+next step: mobile layout: safe-area, landscape, 360
+last main commit: 1141c18 Load the city data after the join card paints instead of blocking the first paint (#205)
