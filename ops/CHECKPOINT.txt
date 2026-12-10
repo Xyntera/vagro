@@ -1,4 +1,4 @@
-time: Fri Dec 11 02:38:41 IST 2026
-current item: #236 mission-line pass: daily drop into Goals, invite icon on screen, name tags fade out of the pill band
-next step: Next: friends by username, the big one, started fresh and unhurried
-last main commit: b7947d3 #236 the world view keeps one line: daily drop moves into Goals, meet link becomes an invite icon, name tags fade out of the mission band
+time: Fri Dec 11 02:46:25 IST 2026
+current item: #237 player card + one close control live; handle column, unique index and 530-row backfill applied to live Postgres (step 1 of handles), lookup not yet enabled
+next step: Next: step 2 of handles - findByHandle on both stores, friend-request accepts handle or name, ambiguous name returns the handle list, card and sheet show the handle; then the claim screen preview before step 3
+last main commit: b4779fd #237 tap a player's name tag to open their card and add them; one close control on every panel

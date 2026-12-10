@@ -1510,6 +1510,17 @@ body:has(#ride-menu.open) #first-goal, body:has(#taxi-panel.open) #first-goal { 
 
 /* #237 one close control everywhere: same 44px circle and same glyph size on every panel, and the friends sheet uses it too */
 .lk-panel .lk-close, .lk-side .lk-close { width: 44px !important; height: 44px !important; min-width: 44px !important; min-height: 44px !important; padding: 0 !important; border-radius: 50% !important; font-size: 22px !important; line-height: 1 !important; display: flex !important; align-items: center; justify-content: center; }
+/* #237 the player card floats, sized to its content, clear of the mission pill and clear of the person you tapped */
+.pc-scrim { position: fixed; inset: 0; z-index: 9998; background: rgba(4,6,9,.42); }
+.pc-card { position: fixed; z-index: 9999; left: 12px; right: 12px; bottom: 16px; max-width: 420px; margin: 0 auto; padding: 14px 14px 12px; border-radius: 16px; background: #0e1016; border: 1px solid rgba(255,138,42,.35); box-shadow: 0 18px 48px rgba(0,0,0,.55); color: #f1f5f7; font: 15px system-ui, sans-serif; }
+.pc-card.pc-top { top: 128px; bottom: auto; }
+.pc-card header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pc-card h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.pc-card button { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #ff8a1f; background: #1a1410; color: #ffb066; font: inherit; }
+.pc-card .fr-addfriend { background: #ff8a1f; color: #111; font-weight: 800; }
+.pc-card .pc-x { width: 44px !important; min-width: 44px !important; height: 44px !important; padding: 0 !important; border-radius: 50% !important; background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.12) !important; color: #f1f5f7 !important; font-size: 0 !important; position: relative; }
+.pc-card .pc-x::before { content: '\00d7'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #f1f5f7; }
+.pc-card .fr-actions button[hidden] { display: none !important; }
 .fr-sheet .fr-x { width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; padding: 0 !important; border-radius: 50% !important; background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.12) !important; color: #f1f5f7 !important; font-size: 0 !important; position: relative; }
 .fr-sheet .fr-x::before { content: '\00d7'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #f1f5f7; }
 .fr-sub { margin: 10px 0 0; font-size: 14px; color: #9aa3ad; }
