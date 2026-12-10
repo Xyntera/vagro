@@ -1520,7 +1520,10 @@ body:has(#ride-menu.open) #first-goal, body:has(#taxi-panel.open) #first-goal { 
 .pc-card .fr-addfriend { background: #ff8a1f; color: #111; font-weight: 800; }
 .pc-card .pc-x { width: 44px !important; min-width: 44px !important; height: 44px !important; padding: 0 !important; border-radius: 50% !important; background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.12) !important; color: #f1f5f7 !important; font-size: 0 !important; position: relative; }
 .pc-card .pc-x::before { content: '\00d7'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #f1f5f7; }
-.pc-card .fr-actions button[hidden] { display: none !important; }
+.pc-card .fr-actions button[hidden], .pc-card .pc-row button[hidden] { display: none !important; }
+.pc-card .pc-row { display: flex; align-items: center; gap: 8px; }
+.pc-card .fr-msg:empty { display: none; }
+.pc-card .fr-msg { margin: 6px 0 0; }
 .fr-sheet .fr-x { width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; padding: 0 !important; border-radius: 50% !important; background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.12) !important; color: #f1f5f7 !important; font-size: 0 !important; position: relative; }
 .fr-sheet .fr-x::before { content: '\00d7'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #f1f5f7; }
 .fr-sub { margin: 10px 0 0; font-size: 14px; color: #9aa3ad; }
