@@ -1,4 +1,4 @@
-time: Thu Dec 10 12:42:15 IST 2026
-current item: #24 taxi timers verified (3-min unaccepted expiry, 10-min accepted cap), toast confirmed, closed
-next step: HUD-1 presence aria-live + LP-1/LP-2/LP-3 launchpad tap targets and labels
-last main commit: 197c6d2 Accessibility: Settings segmented rows expose the chosen option with aria-pressed, chat room tabs expose aria-selected (Jason ST-1, CH-1)
+time: Thu Dec 10 12:46:30 IST 2026
+current item: HUD-1 presence pill live region + spoken label; LP-1/2/3 launchpad tap targets (262f833, live)
+next step: a11y + keyboard pass on taxi chip and ride sheet
+last main commit: 262f833 HUD-1 presence pill live region + spoken label; LP-1/2/3 launchpad tap targets (ack 44x44, launch 44 tall, Montra link 44 tall). Sizes and labels only.

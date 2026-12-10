@@ -1061,11 +1061,12 @@ function respawnPickup(p) {
 var ST = { on: null, req: false, drvId: null, drvName: null, last: null, busy: false };
 async function stApi(body) { const id = state.account.playerId; return body === undefined ? api('/players/' + id + '/taxi') : api('/players/' + id + '/taxi', { method: 'POST', body: JSON.stringify(body) }); }
 async function stProbe() { if (ST.on !== null) return ST.on; if (!state.account) return false; try { await stApi(); ST.on = true; } catch { ST.on = false; } return ST.on; }
+function lkAnnounce(text) { let a = $('lk-announce'); if (!a) { a = document.createElement('div'); a.id = 'lk-announce'; a.className = 'lk-sr'; a.setAttribute('role', 'status'); a.setAttribute('aria-live', 'polite'); document.body.appendChild(a); } if (a.textContent !== text) a.textContent = text; }
 function stChip(text, btns) {
-  let c = $('st-chip'); if (!text) { c?.remove(); return; }
+  let c = $('st-chip'); if (!text) { c?.remove(); lkAnnounce(''); return; }
   const key = text + '|' + btns.map(b => b[0]).join(',');
   if (c && c.dataset.k === key) return;
-  c?.remove(); c = document.createElement('div'); c.id = 'st-chip'; c.dataset.k = key; c.setAttribute('role', 'status');
+  c?.remove(); c = document.createElement('div'); c.id = 'st-chip'; c.dataset.k = key; lkAnnounce(text);
   const t = document.createElement('span'); t.textContent = text; c.appendChild(t);
   for (const [label, fn] of btns) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; c.appendChild(b); }
   document.body.appendChild(c);
@@ -1098,7 +1099,7 @@ async function stTick() {
 setInterval(stTick, 4000);
 function rideStop() {
   if (!state._ride) return;
-  if (ST.req && ST.drvId) stDone(); state._ride = null; $('ride-chip')?.remove();
+  if (ST.req && ST.drvId) stDone(); state._ride = null; $('ride-chip')?.remove(); lkAnnounce('');
   if (player) { player.group.visible = true; if (player.nameTag) player.nameTag.el.style.display = ''; }
 }
 function rideStart(id, name) {
@@ -1107,8 +1108,8 @@ function rideStart(id, name) {
   if (player.vkind) { pushToast('Park your own vehicle first.', 'ride', true); return; }
   if (Math.hypot(rr.group.position.x - player.x, rr.group.position.z - player.z) > 14) { pushToast('Walk closer to their car first.', 'ride', true); return; }
   specStop(); rideStop(); state._ride = id; state.panel = 'none'; setPanel('none');
-  const c = document.createElement('div'); c.id = 'ride-chip'; c.className = 'lk-chip-live'; c.setAttribute('role', 'status');
-  const t = document.createElement('span'); t.textContent = 'Riding with ' + name;
+  const c = document.createElement('div'); c.id = 'ride-chip'; c.className = 'lk-chip-live';
+  const t = document.createElement('span'); t.textContent = 'Riding with ' + name; lkAnnounce('Riding with ' + name);
   const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Get out'; bt.onclick = rideStop;
   c.append(t, bt); document.body.appendChild(c);
 }
@@ -1587,8 +1588,8 @@ function toggleRide(kind) {
 
 
 let rideSheetVersion=0;
-function closeRideSheets(){rideSheetVersion++;for(const id of ['ride-menu','taxi-panel'])$(id)?.classList.remove('open');document.body.classList.remove('lk-ride-open');}
-function openRideSheet(id){closeRideSheets();$(id).classList.add('open');document.body.classList.add('lk-ride-open');state._resetInput?.();}
+function closeRideSheets(){rideSheetVersion++;for(const id of ['ride-menu','taxi-panel'])$(id)?.classList.remove('open');document.body.classList.remove('lk-ride-open');$('btn-ride')?.setAttribute('aria-expanded','false');}
+function openRideSheet(id){closeRideSheets();$(id).classList.add('open');document.body.classList.add('lk-ride-open');$('btn-ride').setAttribute('aria-expanded','true');state._resetInput?.();}
 
 /* ---------- in-game taxi service (free, no fares, local visuals) ---------- */
 function taxiPlaces() {
@@ -1617,6 +1618,7 @@ function openTaxiPanel() {
   const more=document.createElement('button');more.type='button';more.className='lk-ridebtn';more.textContent='Show more destinations';
   const c=document.createElement('button');c.type='button';c.className='lk-ridebtn';c.textContent='Cancel';c.onclick=closeRideSheets;
   box.append(title,search,status,list,more,c);
+  $('btn-ride').setAttribute('aria-expanded','true');
   let limit=8,renderVersion=0;const drops=new Map(),bay0=taxiPickupBay();
   function renderStops(){
    if(worldData!==sourceWorld){closeRideSheets();return;}
@@ -2200,7 +2202,7 @@ function bindInput() {
   const canvas = $('canvas');
   addEventListener('keydown', e => {
     if(e.key==='Escape'&&!$('panel-gate').hidden){closeGate();$('btn-gate').focus({preventScroll:true});e.preventDefault();return;}
-    if(e.key==='Escape'&&document.body.classList.contains('lk-ride-open')){closeRideSheets();$('btn-ride').focus({preventScroll:true});e.preventDefault();return;}
+    if(e.key==='Escape'&&document.body.classList.contains('lk-ride-open')){closeRideSheets();const rb=$('btn-ride'),tgt=rb&&rb.getBoundingClientRect().width>0?rb:$('btn-menu');tgt&&tgt.focus({preventScroll:true});e.preventDefault();return;} /* #200 Escape puts focus back on the Ride button, or on Menu when the Ride button is not rendered at this viewport */
     if(e.key==='Escape'&&state.panel&&state.panel!=='none'){setPanel('none');e.preventDefault();e.stopImmediatePropagation();return;}
     if(e.key==='Tab'){
       const dialog=openDialog();
@@ -4592,6 +4594,7 @@ gamesWire();
   sceneDetails.onclick=()=>{const hidden=document.body.classList.toggle('lk-scene-text-hidden');sceneDetails.textContent='Scene text';sceneDetails.setAttribute('aria-label',hidden?'Show city goal, landmark hint and movement hints':'Hide city goal, landmark hint and movement hints');sceneDetails.setAttribute('aria-pressed',String(hidden));sceneDetails.setAttribute('aria-label',hidden?'Show city goal, landmark hint and movement hints':'Hide city goal, landmark hint and movement hints');};
   $('btn-monsoon').onclick = () => setMonsoon(!state.monsoon);
   $('btn-ride').onclick = () => {if(document.body.classList.contains('lk-ride-open'))closeRideSheets();else openRideSheet('ride-menu');}; $('btn-calltaxi').onclick = openTaxiPanel; document.querySelectorAll('#ride-menu [data-veh]').forEach(b => { b.onclick = () => toggleRide(b.dataset.veh); });
+  $('ride-menu').addEventListener('keydown', ev => { const items = [...$('ride-menu').querySelectorAll('[role="menuitem"]')]; const i = items.indexOf(document.activeElement); if (!items.length) return; if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); const n = i < 0 ? 0 : (i + (ev.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; items[n].focus(); } else if (ev.key === 'Home') { ev.preventDefault(); items[0].focus(); } else if (ev.key === 'End') { ev.preventDefault(); items[items.length - 1].focus(); } }); /* #200 the list is role=menu, so Up/Down/Home/End move between its items; Tab keeps working */
   $('btn-mute').onclick = () => { state.muted = !state.muted; $('btn-mute').textContent = state.muted ? 'Muted' : 'Sound'; if (rainNode) rainNode.g.gain.value = state.muted ? 0 : .12; if (transitNode) transitNode.g.gain.value = state.muted ? 0 : .03; };
 
   { /* list item 34: photo mode */
