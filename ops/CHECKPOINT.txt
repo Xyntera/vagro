@@ -1,4 +1,4 @@
-time: Thu Dec 10 13:09:48 IST 2026
-current item: help panel See stage events 44px at both widths (06a7a3b live)
-next step: panel a11y sweep complete at 390/360/1280; panels focus and Escape verified clean
-last main commit: 06a7a3b help panel: See stage events button 38 -> 44 tall, the last sub-44 button found in the desktop-width sweep.
+time: Thu Dec 10 13:24:00 IST 2026
+current item: Keyboard: minigame start/leave keeps focus in the panel (0673f2f live); open: Enter on Roll dice sometimes no-ops
+next step: investigate Roll dice keyboard activation (ludoBusy guard suspected)
+last main commit: 0673f2f Keyboard: starting or leaving a minigame no longer drops focus onto the page body; focus stays inside the open panel.
