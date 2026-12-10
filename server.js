@@ -1087,7 +1087,7 @@ async function handleApi(req, res, url, parts) {
     if (!authRes) return send(res, 401, { error: 'missing or invalid bearer token' });
     if (HASH_TOKENS && authRes === 'legacy') { const h = hashToken(String(req.headers.authorization).slice(7)); await store.setToken(player.id, h, player.token); player.token = h; }
 
-    if (['friends', 'friend-request', 'friend-accept', 'friend-decline', 'friend-remove'].includes(action)) { /* #195 friends by exact username: request and accept, a list stored in each player's facts. No messages, no contact. Not behind SOCIAL (no DMs). */
+    if (['friends', 'friend-request', 'friend-accept', 'friend-decline', 'friend-remove', 'handle-check', 'handle-claim'].includes(action)) { /* #195 friends by exact username: request and accept, a list stored in each player's facts. No messages, no contact. Not behind SOCIAL (no DMs). */
       const now = Date.now(); const FCAP = 100;
       const arr = (p, k) => Array.isArray(p && p.facts && p.facts[k]) ? p.facts[k].filter(x => typeof x === 'string') : [];
       const setF = async (p, k, v) => { p.facts = Object.assign({}, p.facts || {}, { [k]: v }); await store.setPlayerFact(p.id, k, v); };
