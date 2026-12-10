@@ -1,4 +1,4 @@
-time: Thu Dec 10 12:46:30 IST 2026
-current item: HUD-1 presence pill live region + spoken label; LP-1/2/3 launchpad tap targets (262f833, live)
-next step: a11y + keyboard pass on taxi chip and ride sheet
-last main commit: 262f833 HUD-1 presence pill live region + spoken label; LP-1/2/3 launchpad tap targets (ack 44x44, launch 44 tall, Montra link 44 tall). Sizes and labels only.
+time: Thu Dec 10 12:55:04 IST 2026
+current item: Ride sheet + taxi chip a11y pass (2416af2 live): aria-expanded, menu arrow keys, taxi panel label, one spoken-status region, Escape focus fallback
+next step: #198 sound pass is Vagro Dev's; #188 theirs; #19 needs a real phone - next: pick next self-directed fix
+last main commit: 2416af2 a11y pass on the ride sheet and shared-taxi chip: aria-expanded on Ride, arrow keys in the vehicle menu, labelled taxi panel, one persistent spoken-status region so announcements exclude button labels, Escape focus fallback to Menu.
