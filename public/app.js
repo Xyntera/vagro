@@ -1064,7 +1064,7 @@ async function stProbe() { if (ST.on !== null) return ST.on; if (!state.account)
 function lkAnnounce(text) { let a = $('lk-announce'); if (!a) { a = document.createElement('div'); a.id = 'lk-announce'; a.className = 'lk-sr'; a.setAttribute('role', 'status'); a.setAttribute('aria-live', 'polite'); document.body.appendChild(a); } if (a.textContent !== text) a.textContent = text; }
 function stChip(text, btns) {
   /* #200 the chip used to be thrown away and rebuilt on every change, which dropped keyboard focus off its buttons at the exact moment they became useful. Update it in place instead. */
-  let c = $('st-chip'); if (!text) { c?.remove(); lkAnnounce(''); return; }
+  let c = $('st-chip'); if (!text) { if (c) { const had = c.contains(document.activeElement); c.remove(); if (had) { /* #200 the chip is gone, so carry focus to where a player would continue: Ride if it is rendered, otherwise Menu */ const rb = $('btn-ride'), tgt = rb && rb.getBoundingClientRect().width > 0 ? rb : $('btn-menu'); tgt && tgt.focus({ preventScroll: true }); } } lkAnnounce(''); return; }
   const want = btns.map(b => b[0]), key = text + '|' + want.join(',');
   if (c && c.dataset.k === key) return;
   if (!c) { c = document.createElement('div'); c.id = 'st-chip'; document.body.appendChild(c); }
@@ -5142,12 +5142,15 @@ function ludoOpen() {
   ludoTimer = setInterval(ludoPoll, 1500);
 }
 async function ludoCall(path, body) {
+  const wasMyRoll = !!(ludoG && ludoG.status === 'playing' && ludoG.turn === ludoG.you && ludoG.phase === 'roll');
   if(ludoStale&&['/roll','/move'].includes(path))return;
   if (!state.account || !state.account.token) { pushToast('Join first to play'); return; }
   if (ludoBusy) return; ludoBusy = true;
   const seq=++ludoSeq, me=state.account.playerId; ludoBarrier=seq;
   try {
     const r = await api('/players/' + state.account.playerId + '/ludo' + path, body ? { method: 'POST', body: JSON.stringify(body) } : undefined);
+    /* #200 a roll with no legal move silently passes the turn and clears the dice, so the press looked like it did nothing */
+    if (wasMyRoll && r.game && r.game.log && /no move possible/i.test(r.game.log[r.game.log.length - 1] || '')) pushToast('No move possible. Roll again.', 'ludo');
     if(seq===ludoSeq&&me===(state.account&&state.account.playerId)){ludoApplied=seq;ludoStale=false;ludoG = r.game; ludoRender();}
   } catch (e) { pushToast(String(e.message || e)); await ludoPoll(true); }
   ludoBusy = false;
