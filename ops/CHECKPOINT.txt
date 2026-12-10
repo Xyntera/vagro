@@ -1,4 +1,4 @@
-time: Thu Dec 10 13:58:49 IST 2026
-current item: Travel gate keyboard pass fixes (10d733a)
-next step: waiting on #198 go + real phone for #19
-last main commit: 10d733a Travel gate keyboard pass fixes: the Travel button's spoken name matches its visible words, the road gate is no longer announced as a flight search, starting a crossing says where you are going and that Escape turns back, and Escape now turns back mid-crossing.
+time: Thu Dec 10 15:29:35 IST 2026
+current item: Shared taxi probe quiet when off (3454ed8)
+next step: football practice field play-test
+last main commit: 3454ed8 Shared taxi probe: with the flag off the route answers a quiet 'not enabled' instead of a 404 in every player's console, and the player-driver button stays hidden. Feature stays off and unreachable.
