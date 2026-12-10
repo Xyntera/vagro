@@ -1391,6 +1391,14 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 #panel-launchpad #lp-launch{min-height:44px;padding:13px 0;line-height:18px}
 /* #200 localmap: the Clear marker button was 38px tall; every other control in that panel already meets 44. */
 #panel-localmap #localmap-clear{min-height:44px}
+/* #200 the minigame action rows and the travel-gate checkbox were the last sub-44 targets. Sizes only: no wording, no game logic. */
+.lk-ludo-actions .lk-btn{min-height:44px}
+#panel-gate label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+#panel-gate #gate-pilot{appearance:none;-webkit-appearance:none;flex:0 0 44px;width:44px;height:44px;margin:0;padding:0;border:0;background:transparent;position:relative;cursor:pointer}
+#panel-gate #gate-pilot::before{content:'';position:absolute;left:11px;top:11px;width:20px;height:20px;box-sizing:border-box;border:2px solid #7c848c;border-radius:4px;background:#0e0f12}
+#panel-gate #gate-pilot:checked::before{border-color:#ff8a2b;background:#ff8a2b}
+#panel-gate #gate-pilot:checked::after{content:'';position:absolute;left:17px;top:14px;width:7px;height:13px;box-sizing:border-box;border:2px solid #12100e;border-top:0;border-left:0;transform:rotate(42deg)}
+#panel-gate #gate-pilot:focus-visible::before{outline:2px solid #ffb15c;outline-offset:2px}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }

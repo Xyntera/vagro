@@ -4128,10 +4128,11 @@ async function renderTravel() {
   mk('path', { d: LAND_PATH, fill: '#3b6b55', stroke: 'none' });
   for (const c of rows) {
     const ll = PLACE_LL[c.id]; if (!ll) continue;
-    const g = mk('g', { 'data-place-id': c.id, tabindex: 0, role: 'button', 'aria-label': 'Go to ' + c.name, style: 'cursor:pointer' });
+    /* #200 the pins are a visual index: the 44px place list below is the control, so a pin is a pointer target only and is hidden from keyboard and screen readers instead of being a dead 13px button */
+    const g = mk('g', { 'data-place-id': c.id, 'aria-hidden': 'true', style: 'cursor:pointer' });
     mk('circle', { cx: ll[1] + 180, cy: 90 - ll[0], r: c.id === state.city ? 4.2 : (c.parent ? 2.3 : 3.2), fill: c.parent ? '#12394a' : (c.id === state.city ? '#ffd23f' : '#ff8a4c'), stroke: c.parent ? '#ff8a4c' : '#fff', 'stroke-width': c.parent ? 1.2 : 0.8 }, g); /* Update 123: district pins are smaller + hollow - a district is not another city */
     mk('circle', { cx: ll[1] + 180, cy: 90 - ll[0], r: 7, fill: 'transparent' }, g);
-    const go = () => enterPlace(c.id, c.name); g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(); };
+    g.onclick = () => enterPlace(c.id, c.name);
     const t = mk('title', {}, g); t.textContent = c.name + (c.parent ? ' (district of ' + (((rows.find(r => r.id === c.parent) || {}).name) || c.parent) + ')' : '');
   }
   list.removeAttribute('aria-busy');
@@ -4160,7 +4161,7 @@ async function renderTravel() {
     const query = search.value.trim().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
     const words = query.split(/\s+/).filter(Boolean), shown = new Set();
     for (const li of list.children) { const match = words.every(w => li.dataset.search.includes(w)); li.hidden = !match; if (match) shown.add(li.dataset.placeId); }
-    for (const pin of svg.querySelectorAll('[data-place-id]')) { const match = shown.has(pin.dataset.placeId); pin.style.display = match ? '' : 'none'; pin.setAttribute('tabindex', match ? '0' : '-1'); }
+    for (const pin of svg.querySelectorAll('[data-place-id]')) { const match = shown.has(pin.dataset.placeId); pin.style.display = match ? '' : 'none'; }
     status.textContent = (shown.size ? shown.size + ' of ' + rows.length + ' places' : 'No places match. Try a city, country or landmark.')+(liveStats?'':' · offline catalog; live scores, people and shows unavailable. Retry live stats when connected.');
   };
   search.oninput = applySearch; applySearch();
