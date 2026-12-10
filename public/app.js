@@ -559,8 +559,8 @@ function applySpeedo() { const u = document.querySelector('#speedo .lk-spu'); if
 function applyTextScale() { applySpeedo(); document.documentElement.style.setProperty('--ui-scale', prefGet('text', '1')); document.documentElement.style.fontSize = (Number(prefGet('text', '1')) * 100) + '%'; }
 function renderSettings() {
   const q = prefGet('quality', defQuality()), t = prefGet('text', '1'), ds = prefGet('dragspeed', '1');
-  { const su = speedUnit(); document.querySelectorAll('#panel-settings [data-su]').forEach(b => b.classList.toggle('is-on', b.dataset.su === su)); }
-  { const sp = prefGet('speedo', 'dark'); document.querySelectorAll('#panel-settings [data-sp]').forEach(b => b.classList.toggle('is-on', b.dataset.sp === sp)); }
+  { const su = speedUnit(); document.querySelectorAll('#panel-settings [data-su]').forEach(b => { const on = b.dataset.su === su; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }); } /* Jason ST-1 */
+  { const sp = prefGet('speedo', 'dark'); document.querySelectorAll('#panel-settings [data-sp]').forEach(b => { const on = b.dataset.sp === sp; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }); }
   { const on = prefGet('shake', '1') === '1'; const b = $('st-shake'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('ambience', '0') === '1'; const b = $('st-ambience'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } } /* #197 */
   { const on = prefGet('music', '0') === '1'; const b = $('st-music'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
@@ -568,11 +568,11 @@ function renderSettings() {
   { const on = prefGet('steps', '1') === '1'; const b = $('st-steps'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('lefty', '0') === '1'; const b = $('st-lefty'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
   { const on = prefGet('clippreview', '0') === '1'; const b = $('st-clippreview'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; } }
-  { const cs = prefGet('clipstyle', 'cine'); document.querySelectorAll('#panel-settings [data-cs]').forEach(b => b.classList.toggle('is-on', b.dataset.cs === cs)); }
-  { const cl = prefGet('cliplen', '30'); document.querySelectorAll('#panel-settings [data-cl]').forEach(b => b.classList.toggle('is-on', b.dataset.cl === cl)); }
-  document.querySelectorAll('#panel-settings [data-ds]').forEach(b => b.classList.toggle('is-on', b.dataset.ds === ds));
-  document.querySelectorAll('#panel-settings [data-q]').forEach(b => b.classList.toggle('is-on', b.dataset.q === q));
-  document.querySelectorAll('#panel-settings [data-t]').forEach(b => b.classList.toggle('is-on', b.dataset.t === t));
+  { const cs = prefGet('clipstyle', 'cine'); document.querySelectorAll('#panel-settings [data-cs]').forEach(b => { const on = b.dataset.cs === cs; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }); }
+  { const cl = prefGet('cliplen', '30'); document.querySelectorAll('#panel-settings [data-cl]').forEach(b => { const on = b.dataset.cl === cl; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }); }
+  document.querySelectorAll('#panel-settings [data-ds]').forEach(b => { const on = b.dataset.ds === ds; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+  document.querySelectorAll('#panel-settings [data-q]').forEach(b => { const on = b.dataset.q === q; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+  document.querySelectorAll('#panel-settings [data-t]').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
   { const on = lowData(); const b = $('st-lowdata'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; b.classList.toggle('is-on', on); } }
   const hb = $('st-hints'); if (hb) { const on = prefGet('hints', 'off') === 'on'; hb.textContent = on ? 'On' : 'Off'; hb.setAttribute('aria-pressed', String(on)); hb.classList.toggle('is-on', on); }
   const s = $('st-sound'); s.textContent = state.muted ? 'Off' : 'On'; s.setAttribute('aria-pressed', String(!state.muted)); s.classList.toggle('is-on', !state.muted);
@@ -5409,6 +5409,7 @@ function chatSyncTabs() {
   const area = CHAT.tab === 'area';
   $('chat-tab-global').classList.toggle('is-on', !area);
   $('chat-tab-area').classList.toggle('is-on', area);
+  $('chat-tab-global').setAttribute('aria-selected', String(!area)); $('chat-tab-area').setAttribute('aria-selected', String(area)); /* Jason CH-1 */
   $('chat-title').textContent = area ? 'Area chat' : 'Global chat';
   $('chat-scope-note').textContent = area ? 'Only players in ' + (state.city === 'kerala' ? 'Kerala' : (CITY_DEFS[state.city] || {}).name || 'this city') + ' read this room. It follows you when you travel.' : 'Everyone in the world reads this room.';
 }
