@@ -620,15 +620,20 @@ function renderSettings() {
 const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]]; /* #33 daily route challenge: distance on any ride, bike, car, boat or aircraft */
 function goalDay() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function goalState() { try { const s = JSON.parse(localStorage.getItem('vagro.goals') || '{}'); if (s.day === goalDay()) return s; } catch { /* fresh day */ } return { day: goalDay(), n: {}, cities: [] }; }
-function bumpGoal(key, city, amt) {
+function bumpGoal(key, city, amt, opts) {
   try {
-    const s = goalState(), g = GOALS.find(x => x[0] === key); if (!g) return;
-    const before = s.n[key] || 0; if (before >= g[2]) return;
+    const s = goalState(), g = GOALS.find(x => x[0] === key); if (!g) return false;
+    const before = s.n[key] || 0; if (before >= g[2]) return false;
     if (key === 'city') { if (!city || s.cities.includes(city)) return; s.cities.push(city); s.n.city = s.cities.length; } else s.n[key] = Math.min(g[2], before + (amt || 1));
     localStorage.setItem('vagro.goals', JSON.stringify(s));
     if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) prefSet('fgoal', '1'); syncFirstGoal(); } /* #163 #209 once stamped, the welcome goal never comes back */
-    if (s.n[key] >= g[2]) { pushToast('Goal done: ' + g[1], 'goal'); if (GOALS.every(x => (s.n[x[0]] || 0) >= x[2])) setTimeout(() => pushToast('All of today\'s goals done. See you tomorrow.', 'goal'), 1200); }
+    if (s.n[key] >= g[2]) { /* #249 a caller that shows the news itself (the arrival card) passes quiet, so the player sees one element instead of a card and a toast stacked under it */
+      if (!(opts && opts.quiet)) pushToast('Goal done: ' + g[1], 'goal');
+      if (GOALS.every(x => (s.n[x[0]] || 0) >= x[2])) setTimeout(() => pushToast('All of today\'s goals done. See you tomorrow.', 'goal'), 1200);
+      return true;
+    }
   } catch { /* goals are cosmetic */ }
+  return false;
 }
 /* #217 a returning player gets one line in the goal slot: welcome back, and how many of today's five goals are left.
    First visits never see it (state._returning is read before the first play), and it retires by itself once all five are done. */
@@ -1317,6 +1322,20 @@ async function meetJoin() {
     localMap.chooseTarget(link.city, MEET_SPOT); // landmark square (0,-26) is a map place: direct bearing + arrow
     pushToast('Meet at ' + LANDMARK_NAMES[link.city].replace(/ \([^)]*\)\s*$/, '') + ' — follow the bearing.', 'meet', true);
   }
+}
+/* #249 first run: the spire is described as where every explorer starts, so a new player starts at the edge of its stamp ring,
+   a few metres out, and the first stamp lands within seconds of the world loading instead of 35 seconds of holding forward. */
+function firstRunSpawn(x, z) {
+  try {
+    if (state.city !== 'elysiumhub') return [x, z];
+    let r = 0; for (const c of (worldData.colliders || [])) if (c.x === 0 && c.z === -26 && !c.off && c.r > r) r = c.r;
+    if (!r) return [x, z];
+    const dx = x - 0, dz = z + 26, d = Math.hypot(dx, dz) || 1;
+    const want = r + 4; // 4 m outside the ring: the walk to it is a few seconds, and the ring is already in view
+    if (d <= want) return [x, z];
+    const k = want / d;
+    return [dx * k, -26 + dz * k];
+  } catch { return [x, z]; }
 }
 function spawnPlayer(x, z) {
   if (player) { scene.remove(player.group); disposeModel(player.group); if (player.nameTag) player.nameTag.el.remove(); }
@@ -3237,7 +3256,7 @@ function showArrival(nm) {
   const el = $('landmark-arrival'); if (!el) return;
   prefSet('fgstampcity', state.city); /* #214 the next-step pill retires once the player reaches a different city */
   if (prefGet('starkey', '') !== '1') { prefSet('starkey', '1'); state._starLegend = true; } /* #215 the star says what it means, in place, for the first stamp only */
-  bumpGoal('stamp'); sfxStamp(); /* #198 batch 2 */
+  const justStamped = bumpGoal('stamp', null, 1, { quiet: true }); sfxStamp(); /* #198 batch 2 */
   (state._passport = state._passport || {})[state.city] = nm; // session-only landmark stamps; never persisted, no points
   try { recordVisit(localStorage, state.account?.playerId, state.city); } catch { /* Session stamps work without storage. */ }
   try { // trail progress toast: tell the player how far each trail has come when this city is a stop on it
@@ -3250,6 +3269,8 @@ function showArrival(nm) {
   $('la-name').textContent = nm;
   const fact = LANDMARK_FACTS[state.city];
   $('la-sub').textContent = (CITY_DEFS[state.city] ? CITY_DEFS[state.city].name : '') + (fact ? ' · ' + fact : '');
+  { const gl = $('la-goal'); if (gl) { if (justStamped) { gl.textContent = 'Goal done: Stamp a landmark'; gl.hidden = false; } else { gl.textContent = ''; gl.hidden = true; } } } /* #249 the goal news is part of the arrival, not a second element */
+
   const panelOpen = state.panel && state.panel !== 'none';
   el.hidden = !!panelOpen; // stamp lands either way; the banner yields to any open side panel
   if (!panelOpen) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
@@ -3942,7 +3963,7 @@ async function loadCityBody(id, gen) {
     const zc = districtZone(state.account && state.account.district >= 0 ? state.account.district : 3).zc;
     spawnPlayer(-20, zc + 8); seedPickups(-20, zc + 8, 10, 26); parkAirportAircraft(); // Dec 3 (Main 1:07): kerala skips street parking but its four airports still get their aircraft
   } else {
-    spawnPlayer(worldData.spawn.x, worldData.spawn.z); seedPickups(null, null, 40, 0); buildParked(); buildBalls(); buildWaves(); /* 118v, 118x */
+    { const sp = firstRunSpawn(worldData.spawn.x, worldData.spawn.z); spawnPlayer(sp[0], sp[1]); } seedPickups(null, null, 40, 0); buildParked(); buildBalls(); buildWaves(); /* 118v, 118x; #249 first-run spawn */
   }
   state._cityGen = (state._cityGen || 0) + 1; state._pickupsReady = false; // generation guard: responses from before this load must not touch this city
   resetBoatWake(); // #16: no stale foam at the old city's water
