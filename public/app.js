@@ -1157,11 +1157,14 @@ function seedPickups(cx, cz, n, radius) {
 }
 /* #258 a brand new player can pick something up without leaving the spot they started on: a few items on the plaza edge and along the walk in */
 function seedNearSpawn(x, z) {
-  const free = (px, pz) => !(worldData.colliders || []).some(c => !c.off && (c.hw !== undefined ? (Math.abs(px - c.x) < c.hw + .9 && Math.abs(pz - c.z) < c.hd + .9) : (typeof c.r === 'number' && Math.hypot(px - c.x, pz - c.z) < c.r + .9)));
+  /* outward from the plaza centre, so the items sit where the player is standing rather than inside the spire ring */
+  let ux = x, uz = z + 26; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+  const lx = -uz, lz = ux;
+  const free = (px, pz) => !(worldData.colliders || []).some(c => !c.off && (c.hw !== undefined ? (Math.abs(px - c.x) < c.hw + .7 && Math.abs(pz - c.z) < c.hd + .7) : (typeof c.r === 'number' && Math.hypot(px - c.x, pz - c.z) < c.r + .7)));
+  const spots = [[2.2, 0], [3.6, 1.6], [3.0, -1.8], [5.0, 0.4]];
   let made = 0;
-  for (let k = 0; k < 10 && made < 4; k++) {
-    const a = .6 + k * .8, r = 2.6 + (k % 3) * 1.2;
-    const px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+  for (const [ahead, side] of spots) {
+    const px = x + ux * ahead + lx * side, pz = z + uz * ahead + lz * side;
     if (!free(px, pz)) continue;
     spawnPickup({ x: px, z: pz }); made++;
   }
