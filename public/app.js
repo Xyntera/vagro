@@ -617,8 +617,18 @@ function renderGoals() {
     li.append(t, c, bar); ul.append(li);
   }
 }
+/* Jason J-4: the Menu is taller than a phone screen, so a real fade marks the cut row and disappears at the end of the sheet. */
+function menuFadeSync() {
+  const mm = $('mmenu'), f = $('mmenu-fade'); if (!mm || !f) return;
+  if (mm.hidden) { f.hidden = true; return; }
+  const more = mm.scrollHeight - mm.scrollTop - mm.clientHeight > 4;
+  if (!more) { f.hidden = true; return; }
+  f.hidden = false;
+  const place = () => { const r = mm.getBoundingClientRect(); f.style.top = Math.round(r.bottom - 34) + 'px'; f.style.left = Math.round(r.left) + 'px'; f.style.width = Math.round(r.width) + 'px'; };
+  place(); requestAnimationFrame(place); /* the sheet can still be laying out when the menu opens */
+}
 function sizeRenderer() {
-  const w = $('stage').clientWidth || innerWidth, h = $('stage').clientHeight || innerHeight;
+  const st = $('stage'); const w = (st ? st.clientWidth : 0) || innerWidth, h = (st ? st.clientHeight : 0) || innerHeight; /* Jason J-8: the fallback could never run because reading clientWidth on null threw first */
   const compact=w<=640||h<=500;
   const q=effQuality(),ratio=q==='saver'?1:q==='high'?Math.min(window.devicePixelRatio||1,2.5):Math.min(window.devicePixelRatio||1,compact?1.5:2,q==='auto'&&state._autoCap?state._autoCap:9);
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
@@ -4495,7 +4505,7 @@ gamesWire();
   const setMobileMenu = open => {
     $('mmenu').hidden = !open;
     document.body.classList.toggle('lk-menu-open',open);
-    if(open){closeRideSheets();setPanel('none');state._resetInput?.();$('camera-distance').max=String(Math.max(15,cam.dist));syncCameraDistance();$('menu-close').focus();}
+    if(open){closeRideSheets();setPanel('none');state._resetInput?.();$('camera-distance').max=String(Math.max(15,cam.dist));syncCameraDistance();$('menu-close').focus();menuFadeSync();}
     $('btn-menu').setAttribute('aria-expanded', String(open));
   };
   function applyMenuMode() {
@@ -4520,6 +4530,7 @@ gamesWire();
     range.setAttribute('aria-valuetext',cam.dist.toFixed(1)+' camera distance');
     $('camera-distance-help').textContent=firstPerson?'First person on foot: use View to go back to third person.':'Third-person only.';
   }
+  { const mm = $('mmenu'); if (mm) mm.addEventListener('scroll', menuFadeSync, { passive: true }); addEventListener('resize', menuFadeSync); }
   $('camera-distance').addEventListener('input',()=>{
     if($('mmenu').hidden||state.stage!=='play'||state.graphicsDown||(cam.fp&&!(player&&player.vkind)))return;
     const value=Number($('camera-distance').value);if(Number.isFinite(value))cam.dist=clamp(value,4.5,Number($('camera-distance').max));

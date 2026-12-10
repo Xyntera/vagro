@@ -76,12 +76,12 @@ export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkNa
   const stageStop=w=>w.stage?{x:w.stage.x,z:w.stage.z,name:'Stage',r:2,stage:true}:null;
   const vehicles=()=>getVehicles?.()||[];
   const choices = w => [...targets(w),...vehicles(),...(w.stage?[stageStop(w)]:[]),...(getDiscovery?getDiscovery():[]).map(q=>({...q,name:'Discovery '+q.number+': '+(q.name||'Story spot'),discovery:true}))];
-  const clear = () => { selected = null;taxiButton.hidden=true; document.getElementById('map-marker').hidden = true; };
+  const clear = () => { selected = null;taxiButton.hidden=true; const mk=document.getElementById('map-marker'); if(mk) mk.hidden = true; }; /* J-5/J-8 class: clear() runs from tick() before the map DOM is guaranteed */
   function refresh(key) {
     const w = getWorld(); if (!w) return;
     if(cityKey!==key||mapWorld!==w){clear();cityKey=key;mapWorld=w;center=null;showGuide=false;drag=null;}
     zoom=readZoom();if(zoom>1&&!center){const p=getPlayer();if(p)center={x:p.x,z:p.z};}
-    document.getElementById('localmap-title').textContent = getCityName() + ' map';
+    { const t=document.getElementById('localmap-title'); if(t) t.textContent = getCityName() + ' map'; }
     canvas.setAttribute('aria-label',w.mapPlaces?'Partial mapped geography with water, landmarks and your position':'Generated city layout with your position and named stops. Tap a named stop pin for a bearing; use the destination list for overlapping pins.');
     const desc=document.querySelector('#panel-localmap .lk-sub');if(desc){if(!desc.dataset.original)desc.dataset.original=desc.textContent;desc.textContent=w.mapPlaces?'White: you. Cream: mapped ways and landmarks. Blue: water. Choose a landmark for a bearing, not a routed path. Gray: game buildings. Dashed pink: original outlines where widened. Drag to look around. Partial local preview; no access guarantee.':desc.dataset.original+' Tap a pin, or use the list. Purple: stage. Light blue: free vehicle bays.'+(mapCoast(w)?' Blue: schematic water edge, not swimming depth.':'')+(w.mapRivers?.length?' Blue bands: game rivers. Road overlaps are schematic, not checked crossings.':'');}
 
@@ -170,8 +170,8 @@ export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkNa
     if(selected?.stage&&p&&stage&&Math.abs(p.x-stage.x)<stage.w/2&&Math.abs(p.z-stage.z)<stage.d/2)clear(); //292 arrival completes stage navigation
     const pickup=getTaxiPickup&&getTaxiPickup(),nav=pickup?{...pickup,name:'Taxi pickup',pickup:true}:selected;
     if(nav&&p&&el){const dx=nav.x-p.x,dz=nav.z-p.z,d=Math.hypot(dx,dz);el.hidden=false;
-      document.getElementById('map-marker-text').textContent=nav.name+' · '+Math.round(d*(nav.metersPerUnit||(getWorld()||{}).mapMetersPerUnit||1))+' m'+(nav.direct||nav.discovery||nav.stage||nav.pickup||nav.taxiArrival||nav.vehicle?' direct · not a route':'')+(nav.vehicle?(nav.leftHere?' · parked on this page':' · vehicle bay'):'')+(nav.pickup?' · walk to the cab':nav.taxiArrival?' · finish on foot':d<=(nav.discovery?nav.r:getWorld().mapPlaces?Math.max(.8,nav.r||0):Math.max(5,nav.r||0))?' · nearby':'');
-      document.getElementById('map-marker-arrow').style.transform='rotate('+((Math.atan2(dx,dz)-yaw)*-180/Math.PI)+'deg)';
+      const mt=document.getElementById('map-marker-text'); if(mt) mt.textContent=nav.name+' · '+Math.round(d*(nav.metersPerUnit||(getWorld()||{}).mapMetersPerUnit||1))+' m'+(nav.direct||nav.discovery||nav.stage||nav.pickup||nav.taxiArrival||nav.vehicle?' direct · not a route':'')+(nav.vehicle?(nav.leftHere?' · parked on this page':' · vehicle bay'):'')+(nav.pickup?' · walk to the cab':nav.taxiArrival?' · finish on foot':d<=(nav.discovery?nav.r:getWorld().mapPlaces?Math.max(.8,nav.r||0):Math.max(5,nav.r||0))?' · nearby':'');
+      const ma=document.getElementById('map-marker-arrow'); if(ma) ma.style.transform='rotate('+((Math.atan2(dx,dz)-yaw)*-180/Math.PI)+'deg)';
     }else if(el) el.hidden=true;
     if (el && !el.hidden) el.style.visibility = document.querySelector('.lk-side:not([hidden])') ? 'hidden' : 'visible';
     if(mapPanelOpen())draw();

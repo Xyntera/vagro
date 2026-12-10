@@ -76,7 +76,7 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
       </div>
     </header>
 
-    <div class="lk-mmenu" id="mmenu" hidden role="dialog" aria-labelledby="mmenu-title" tabindex="-1"><header><h2 id="mmenu-title">Menu</h2><button id="menu-close" aria-label="Close game menu">Back to game</button></header><h3 id="mmenu-play-label">Play</h3><div class="lk-mmenu-sec" id="mmenu-play" role="group" aria-labelledby="mmenu-play-label"></div><h3 id="mmenu-you-label">You</h3><div class="lk-mmenu-sec" id="mmenu-you" role="group" aria-labelledby="mmenu-you-label"></div><div class="lk-camera-distance"><label for="camera-distance">Camera distance <output id="camera-distance-value" for="camera-distance"></output></label><input id="camera-distance" type="range" min="4.5" max="15" step="0.1" value="12" aria-label="Camera distance" aria-describedby="camera-distance-help"/><button type="button" id="camera-distance-reset" class="lk-cam-reset" aria-label="Reset camera distance to default">Reset</button><div class="lk-camera-distance-ends" aria-hidden="true"><span>Closer</span><span>Farther</span></div><p id="camera-distance-help">Third-person only.</p></div><h3 id="mmenu-settings-label">Settings</h3><div class="lk-mmenu-sec" id="mmenu-settings" role="group" aria-labelledby="mmenu-settings-label"></div><p>Walk: WASD / arrows · Run: Shift · Touch: drag left to move, right to look.</p></div>
+    <div class="lk-mmenu" id="mmenu" hidden role="dialog" aria-labelledby="mmenu-title" tabindex="-1"><header><h2 id="mmenu-title">Menu</h2><button id="menu-close" aria-label="Close game menu">Back to game</button></header><h3 id="mmenu-play-label">Play</h3><div class="lk-mmenu-sec" id="mmenu-play" role="group" aria-labelledby="mmenu-play-label"></div><h3 id="mmenu-you-label">You</h3><div class="lk-mmenu-sec" id="mmenu-you" role="group" aria-labelledby="mmenu-you-label"></div><div class="lk-camera-distance"><label for="camera-distance">Camera distance <output id="camera-distance-value" for="camera-distance"></output></label><input id="camera-distance" type="range" min="4.5" max="15" step="0.1" value="12" aria-label="Camera distance" aria-describedby="camera-distance-help"/><button type="button" id="camera-distance-reset" class="lk-cam-reset" aria-label="Reset camera distance to default">Reset</button><div class="lk-camera-distance-ends" aria-hidden="true"><span>Closer</span><span>Farther</span></div><p id="camera-distance-help">Third-person only.</p></div><h3 id="mmenu-settings-label">Settings</h3><div class="lk-mmenu-sec" id="mmenu-settings" role="group" aria-labelledby="mmenu-settings-label"></div><p>Walk: WASD / arrows · Run: Shift · Touch: drag left to move, right to look.</p></div><div class="lk-mmenu-fade" id="mmenu-fade" aria-hidden="true" hidden></div>
 
     <div class="lk-landmark" id="landmark-hint" hidden><span id="landmark-hint-text"></span><button type="button" id="meet-link-btn" aria-label="Copy meet link to this landmark">Copy meet link</button></div>
     <div class="lk-arrival" id="landmark-arrival" hidden><div id="la-name"></div><div id="la-sub"></div></div>
@@ -153,7 +153,7 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
       <source type="image/webp" data-srcset="/art/explore-480.webp 480w, /art/explore-960.webp 960w" sizes="(max-width: 520px) 330px, 340px">
       <img data-src="/art/explore-960.jpg" width="960" height="540" alt="Fantasy island illustration with a stone bridge, small houses, a car and a little explorer" decoding="async" loading="lazy">
     </picture>
-    <p class="lk-sub">An original illustration, not gameplay or a real place. The game is simpler low-poly 3D.</p>
+    <p class="lk-sub">Original illustration, not gameplay.</p>
     <h3 class="lk-explore-map-title">Around you</h3>
     <button class="lk-explore-map-preview" id="explore-map-inline" aria-label="Open full local map">
       <canvas id="explore-map-preview" width="640" height="300" role="img" aria-label="Local game map preview, white dot is your position"></canvas>
@@ -249,7 +249,7 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
   <aside class="lk-panel lk-side" id="panel-goals" hidden role="dialog" aria-modal="true" aria-labelledby="goals-title" tabindex="-1">
     <button class="lk-close" data-close aria-label="Close daily goals">×</button>
     <p class="lk-eyebrow">TODAY</p>
-    <h1 class="lk-h1" id="goals-title">Daily goals.</h1>
+    <h1 class="lk-h1" id="goals-title">Daily goals</h1>
     <p class="lk-sub">Five small things to do today. Progress is kept on this device and resets at midnight. No points are paid for these, they are for fun.</p>
     <ul id="goal-list" class="gl-list"></ul>
   </aside>
