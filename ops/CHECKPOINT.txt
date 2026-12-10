@@ -1,4 +1,4 @@
-time: Thu Dec 10 18:18:16 IST 2026
-current item: #211 daily drop only after a city visit, +100 pts unit
-next step: item 3: hide Copy meet link while alone; item 6: hide TAP TO TALK until the player moves
-last main commit: a7e2ef4 Daily drop waits for a first city visit and says pts (#211)
+time: Thu Dec 10 18:24:09 IST 2026
+current item: #212 meet link only when another explorer is in the city
+next step: item 6: hold TAP TO TALK until the player has moved
+last main commit: 238aece Copy meet link only when someone else is in the city (#212)

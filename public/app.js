@@ -2377,6 +2377,7 @@ function updatePlayer(dt) {
   { const tv = taxiStep(dt);taxiStatus(); if (tv) { const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw); ix = sn * tv[1] - cs * tv[0]; iz = sn * tv[0] + cs * tv[1]; } }
   const mag = Math.hypot(ix, iz);
   player.moving = mag > .001; // #172 the stick dead zone lives in shapeStick; 0.12 used to clip that curve. Keys are still ±1.
+  if (player.moving && !state._moved) { state._moved = true; document.body.classList.add('lk-moved'); } /* #213 TAP TO TALK waits for a real first move: the mic button stays, only the words that invite a permission prompt hold back */
   if (state._jumpAt) flushJump();
   shoreGuideUpdate(performance.now()); /* #20 */
   if (!player.moving) player._sp = .35;
