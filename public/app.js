@@ -6065,7 +6065,7 @@ function openPlayerCard(pid, name) {
   const tr = tag ? tag.getBoundingClientRect() : null;
   const scrim = document.createElement('div'); scrim.id = 'player-card-scrim'; scrim.className = 'pc-scrim';
   const box = document.createElement('div'); box.id = 'player-card'; box.className = 'pc-card' + (tr && tr.top > innerHeight / 2 ? ' pc-top' : ''); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Player card');
-  box.innerHTML = '<header><h2></h2><div class="pc-row"><button type="button" class="fr-addfriend">Add friend</button><button type="button" class="fr-watch">Watch</button><button type="button" class="fr-ride">Ride</button><button type="button" class="pc-x" aria-label="Close player card">Close</button></div></header><p class="fr-msg" role="status"></p>';
+  box.innerHTML = '<header><h2></h2><button type="button" class="pc-x" aria-label="Close player card">Close</button></header><div class="pc-row"><button type="button" class="fr-addfriend">Add friend</button><button type="button" class="fr-watch">Watch</button><button type="button" class="fr-ride">Ride</button></div><p class="fr-msg" role="status"></p>';
   box.querySelector('h2').textContent = name;
   document.body.append(scrim, box);
   const msg = box.querySelector('.fr-msg'), me = state.account && state.account.playerId;
