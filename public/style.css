@@ -1360,6 +1360,13 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 #panel-events .lk-chip,#panel-events .lk-btn{min-height:44px;box-sizing:border-box}
 /* Jason J-2 follow-up: on a 320 px phone the 14 px menu pills wrapped again (Scene text), so step the menu type down instead of breaking the grid. */
 @media (max-width: 340px){ .lk-mmenu button{font-size:12px;padding:8px 5px} }
+/* Jason round 2: Look swatches to 44x44 and 14px Look chips, 13px stamps copy, menu scroll shadow, passport jump chips. */
+#panel-look .lk-chip.lk-chip-swatch{width:44px;height:44px}
+#panel-look .lk-chip{font-size:14px}
+#panel-passport .lk-note{font-size:13px}
+.lk-passport-jump{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+/* the Menu is taller than a phone screen; the shadow shows only while more rows sit below, so a cut row reads as scrollable */
+.lk-mmenu{background-image:linear-gradient(rgba(12,15,19,.92),rgba(12,15,19,0)),linear-gradient(rgba(12,15,19,0),rgba(12,15,19,.92))!important;background-attachment:local,local!important;background-position:0 0,0 100%!important;background-repeat:no-repeat!important;background-size:100% 26px,100% 30px!important}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }

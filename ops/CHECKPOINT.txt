@@ -1,4 +1,4 @@
-time: Thu Dec 10 10:46:30 IST 2026
-current item: Jason UI audit: menu type scale, labels, camera order, map guard
-next step: idle: queue clear; J-6 rejected, J-5 not reproduced
-last main commit: f3b535e J-5: map panel lookup can no longer throw when the panel element is missing (guard every panel-localmap check)
+time: Thu Dec 10 11:08:59 IST 2026
+current item: menu pills narrow-width follow-up
+next step: idle: queue clear
+last main commit: 48cea1f Menu pills: step the type back to 12px under 340px so 320px phones keep one line per pill (J-2 follow-up)
