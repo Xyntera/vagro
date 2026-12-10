@@ -6108,14 +6108,20 @@ async function openFriends() {
     } catch (e) { msg.textContent = e.message; }
   }
   box.querySelector('.fr-x').onclick = () => box.remove();
-  box.querySelector('form').onsubmit = async ev => { ev.preventDefault(); const inp = ev.target.n; const v = inp.value.trim(); if (!v) return;
-    const pick = async h => { try { const r = await post('friend-request', { handle: h, name: h }); msg.textContent = r.status === 'friends' ? 'You are friends' : r.status === 'already friends' ? 'Already friends' : 'Request sent' + (r.handle ? ' to @' + r.handle : ''); inp.value = ''; list.querySelectorAll('.fr-pick').forEach(b => b.remove()); } catch (e) { msg.textContent = e.message; } await load(); };
-    try { await pick(v); }
-    catch (e) { msg.textContent = e.message;
-      /* #242 a shared name lists its handles instead of dead-ending */
-      if (e.data && Array.isArray(e.data.matches)) { list.querySelectorAll('.fr-pick').forEach(b => b.remove());
-        for (const m of e.data.matches) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-chip fr-pick'; b.textContent = (m.name || 'Player') + (m.handle ? ' @' + m.handle : ''); b.onclick = () => pick(m.handle || m.name); list.prepend(b); } } }
-    await load(); };
+  let picks = null;
+  const paintPicks = () => { list.querySelectorAll('.fr-pick').forEach(b => b.remove()); if (!picks) return;
+    for (const m of picks) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-chip fr-pick';
+      b.textContent = (m.name || 'Player') + (m.handle ? ' @' + m.handle : ''); b.setAttribute('aria-label', 'Add ' + (m.name || 'player') + (m.handle ? ' @' + m.handle : ''));
+      b.onclick = () => pick(m.handle || m.name); list.prepend(b); } };
+  const pick = async h => {
+    try { const r = await post('friend-request', { handle: h, name: h });
+      msg.textContent = r.status === 'friends' ? 'You are friends' : r.status === 'already friends' ? 'Already friends' : 'Request sent' + (r.handle ? ' to @' + r.handle : '');
+      box.querySelector('form').n.value = ''; picks = null; }
+    catch (e) { msg.textContent = e.message; /* #242 a shared name lists its handles instead of dead-ending */
+      picks = e.data && Array.isArray(e.data.matches) ? e.data.matches : null; }
+    await load(); paintPicks();
+  };
+  box.querySelector('form').onsubmit = async ev => { ev.preventDefault(); const v = ev.target.n.value.trim(); if (!v) return; await pick(v); };
   await load();
 }
 
