@@ -656,6 +656,10 @@ function fgNextActive() {
   return true;
 }
 /* #163 the hub has no items, so the first goal a new player can finish is the landmark stamp. On a phone that list sits inside Menu. One line, no points. */
+/* #255 probe: inert unless the page is opened with ?probe=1. Lets a test rig read the player and traveler positions for a manufactured drive; a player never sees it. */
+if (typeof location !== 'undefined' && /[?&]probe=1/.test(location.search)) {
+  window.__lkProbe = () => ({ trav: state._trav ? { x: state._trav.x, z: state._trav.z } : null, p: player ? { x: player.x, z: player.z } : null, yaw: cam ? cam.yaw : null, stage: state.stage, found: !!(state._travFound && state._travFound[state.city]) });
+}
 let _travHelpT0 = 0; let _travHelpTimer = 0; let _travTick = 0; /* #252 module-scope so the 20 s clock survives anything that churns state */
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
