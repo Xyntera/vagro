@@ -511,7 +511,6 @@ const cam = { yaw: Math.PI, pitch: .42, dist: 8.2, fp: false, target: new THREE.
 const keys = {};
 const remotes = new Map();
 const pickups = [];
-window.__lkProbe = () => ({ px: player && player.x, pz: player && player.z, dir: player && player.dir, picks: pickups.filter(p => p.alive !== false).map(p => ({ x: p.x, z: p.z, n: p.type && p.type.name })) }); // TEMP probe (#262 pickup picture, one run)
 const labelPool = [];
 let rainPts = null, birdsGrp = null;
 
