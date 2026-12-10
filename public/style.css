@@ -1472,6 +1472,10 @@ body:has(#first-goal:not([hidden])) #landmark-hint { background: none !important
 #taxi-status { background: #0e1016; color: #f2e8d8; }
 #taxi-status small { color: rgba(238,242,244,0.72); }
 #taxi-status button { background: #ff8a2a; color: #0e1016; }
+/* #230 the discovery card was still a green surface under a green button: the card body, its eyebrow and every button inside it were on the old forest palette. Card and buttons now take the same card fill and ghost button as the rest of the chrome, and the eyebrow takes the orange the other section labels use. */
+#discovery-hud { background: #0e1016; color: #f2e8d8; }
+#discovery-hud small { color: #ffa65c; }
+#discovery-hud button { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); color: #f1f5f7; }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
