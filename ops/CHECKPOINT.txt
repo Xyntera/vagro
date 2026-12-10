@@ -1,4 +1,4 @@
-time: Fri Dec 11 00:10:19 IST 2026
-current item: #221 landmark arrival card palette
-next step: next polish item: daily drop banner / arrival stack
-last main commit: 3cd0a3e #221 landmark arrival card: dark and orange to match the HUD, and 64px right clearance on phones so the icon column is not painted over
+time: Fri Dec 11 00:17:01 IST 2026
+current item: #221 stamp card solid fill
+next step: polish queue: arrival and drop banner already on bar
+last main commit: 32f0c2a #221 landmark stamp card: solid dark fill so toasts and the goal bar no longer show through it, orange edge kept, 64px right inset on phones
