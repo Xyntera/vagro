@@ -76,7 +76,7 @@ test('shared Help lines are unchanged on both, including the point values', () =
       'At a pitch, tap Start practice, then Kick ball.',
       'Walk to the water, open Ride, pick Boat.',
       'Collect as you explore.',
-      'Flowers, mangoes, jackfruit, umbrellas.',
+      'Flowers, fruit, coffee, little treasures from each city.',
       'See stage events',
       'Chat: the Chat button opens global and area text rooms.',
       'Flower - 5 points',
