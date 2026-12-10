@@ -1,4 +1,4 @@
-time: Thu Dec 10 20:14:43 IST 2026
-current item: #216 drop banner opens the world map; drag cue stays behind panels
-next step: returning player thread: second visit, what persists, is there a reason to come back
-last main commit: f35df2a Drag cue stays behind an open panel (#216)
+time: Thu Dec 10 20:35:55 IST 2026
+current item: #217 welcome back line + #218 resume last city
+next step: awaiting main's next calls; phone run still open
+last main commit: beef9ef A returning player resumes the last city they were in (#218)
