@@ -656,10 +656,6 @@ function fgNextActive() {
   return true;
 }
 /* #163 the hub has no items, so the first goal a new player can finish is the landmark stamp. On a phone that list sits inside Menu. One line, no points. */
-/* TEMP probe for tonight's collect proof: inert unless ?probe=1. Removed again as soon as the run is done. */
-if (typeof location !== 'undefined' && /[?&]probe=1/.test(location.search)) {
-  window.__lkProbe = () => ({ p: player ? { x: player.x, z: player.z } : null, yaw: cam ? cam.yaw : null, stage: state.stage });
-}
 let _travHelpT0 = 0; let _travHelpTimer = 0; let _travTick = 0; /* #252 module-scope so the 20 s clock survives anything that churns state */
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
@@ -2982,6 +2978,20 @@ function updateRemotes(dt) {
 
 /* ---------- labels ---------- */
 //333 Labels keep their avatar anchors, but use bounded screen lanes instead of overprinting.
+/* #261 the mission pill and the daily line are one HUD column: a name tag that would cross either fades out the same way it already fades at the top band, and comes back when the player moves away */
+let _hudRectsAt = 0, _hudRects = [];
+function hudColumnRects() {
+  const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  if (now - _hudRectsAt < 200 && _hudRects.length) return _hudRects;
+  _hudRectsAt = now; _hudRects = [];
+  for (const id of ['first-goal', 'daily-line']) {
+    const e = document.getElementById(id);
+    if (!e || e.hidden || e.offsetParent === null) continue;
+    const b = e.getBoundingClientRect();
+    _hudRects.push({ left: b.left - 4, right: b.right + 4, top: b.top - 4, bottom: b.bottom + 4 });
+  }
+  return _hudRects;
+}
 function placeNameTag(tag,x,y,z,occupied){
  tag.screen=null;_v.set(x,y,z).project(camera);
  if(_v.z>1||_v.z< -1||Math.abs(_v.x)>1.1||Math.abs(_v.y)>1.1){tag.el.style.display='none';return;}
@@ -2993,11 +3003,11 @@ function placeNameTag(tag,x,y,z,occupied){
  const anchorX=(_v.x*.5+.5)*innerWidth,anchorY=(-_v.y*.5+.5)*innerHeight;
  const px=Math.max(8+tag.width/2,Math.min(innerWidth-8-tag.width/2,anchorX));
  if(Math.abs(px-anchorX)>48){tag.el.style.display='none';return;}
- const fadeTop=118,fadeEnd=78; /* #236 a name tag fades out as it rises into the mission pill's band instead of being sliced by it */
+ const fadeTop=118,fadeEnd=78; const hudRects=hudColumnRects(); /* #236 a name tag fades out as it rises into the mission pill's band instead of being sliced by it */
  for(const rise of[0,tag.height+6,(tag.height+6)*2]){
   const py=anchorY-rise,r={left:px-tag.width/2,right:px+tag.width/2,top:py-tag.height,bottom:py};
   if(r.bottom>innerHeight-8||occupied.some(q=>r.left<q.right+6&&r.right>q.left-6&&r.top<q.bottom+6&&r.bottom>q.top-6))continue;
-  const op=r.top>=fadeTop?1:(r.top-fadeEnd)/(fadeTop-fadeEnd); if(op<=0)continue;
+  let op=r.top>=fadeTop?1:(r.top-fadeEnd)/(fadeTop-fadeEnd); if(hudRects.some(q=>r.left<q.right+6&&r.right>q.left-6&&r.top<q.bottom+6&&r.bottom>q.top-6))op=0; if(op<=0)continue;
   tag.screen=r;occupied.push(r);tag.el.style.display='block';tag.el.style.opacity=op>=1?'':op.toFixed(2);tag.el.style.left=px+'px';tag.el.style.top=py+'px';return;
  }
  tag.el.style.display='none';
