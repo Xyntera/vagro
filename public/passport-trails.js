@@ -21,3 +21,13 @@ export function trailProgress(trail, session, chainCities, visited) {
 export function savedVisit(storage, playerId, city) {
   return Boolean(playerId && storage.getItem(trailKey(playerId) + city) === '1');
 }
+
+/* #211 has this explorer ever been in one of the trail cities? Used to keep the daily drop quiet for a brand-new player. */
+export function anyVisit(storage, playerId) {
+  if (!playerId) return false;
+  const prefix = trailKey(playerId);
+  try {
+    for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k && k.startsWith(prefix) && storage.getItem(k) === '1') return true; }
+  } catch { /* storage blocked */ }
+  return false;
+}

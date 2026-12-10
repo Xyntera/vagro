@@ -1,4 +1,4 @@
-time: Thu Dec 10 17:49:30 IST 2026
-current item: first-run drag cue (ad6507b)
-next step: new-player goals on phones: decision
-last main commit: ad6507b First-run drag cue for new phone players (#208)
+time: Thu Dec 10 18:11:23 IST 2026
+current item: #209/#210 first-goal pill on phones, first session only
+next step: item 2: daily drop only after a city visit + unit on the number
+last main commit: 8dec570 Keep the first goal to the first session: once stamped it does not return (#210)
