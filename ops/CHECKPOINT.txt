@@ -1,4 +1,4 @@
-time: Fri Dec 11 01:41:27 IST 2026
-current item: #225 solid distance pill and city goal bar (pixel-verified 14,16,22)
-next step: next: report pixel proof
-last main commit: 5a7e37c #225 distance pill and city goal bar solid on the card fill (they were translucent with backdrop blur, so the sky showed through); size, position and content unchanged
+time: Fri Dec 11 01:45:42 IST 2026
+current item: #225 whole HUD solid (brand, points, online, icons, drop banner) pixel-verified
+next step: colour pass complete; await next queue item
+last main commit: 83f2bb6 #225 daily drop banner on solid warm stops: its gradient was 88% opaque and the sky bled through it (sampled 57 to 80 across the row); every HUD pill and icon is now solid too

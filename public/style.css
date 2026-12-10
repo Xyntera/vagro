@@ -1430,7 +1430,9 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #move-hint { visibility: hid
 /* #225 toasts on the same dark and orange as the rest of the HUD (they were the last teal-and-gold surface), every HUD pill and icon solid on the card fill, the daily drop banner on solid warm stops instead of a translucent gradient that let the sky through, the goal pill, the distance pill and the city goal bar are solid on the card fill so the sky cannot show through them, and the World panel's credit line moves to a small footnote under the list instead of sitting in the intro. */
 .lk-toast { background: #0e1016; border-color: rgba(255,138,42,0.5); color: #f2e8d8; }
 .lk-credit { font-size: 10.5px; line-height: 1.45; color: rgba(238,242,244,0.5); margin: 14px 0 2px; }
-.lk-goal, #landmark-hint, .lk-landmark, #first-goal { background: #0e1016 !important; }
+.lk-goal, #landmark-hint, #first-goal { background: #0e1016 !important; }
+/* #226 one distance number: while the landmark goal pill is on screen it owns the distance, so the standalone distance chip steps aside and comes back the moment that pill goes. The chip keeps its Copy meet link button. */
+body:has(#first-goal:not([hidden])) #landmark-hint-text { display: none; }
 .lk-hud .lk-brand, .lk-hud .lk-pill, .lk-hud .lk-icon { background: #0e1016 !important; }
 #drop-chip { background: linear-gradient(90deg, #2a1206, #1c0e04) !important; }
 #landmark-hint-text[data-d]:not([data-d=""]) { background: #0e1016; }
