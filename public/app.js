@@ -432,6 +432,7 @@ function setPanel(p) {
   $('panel-explore').hidden = state.panel !== 'explore';
   $('explore-discovery').hidden=!discovery.available;$('explore-discovery').textContent=state._protoPrague?'Open bridge discovery walk':state.city==='cairo'?'Open Cairo discovery walk':state.city==='london'?'Open London discovery walk':state.city==='paris'?'Open Paris discovery walk':state.city==='tokyo'?'Open Tokyo discovery walk':'Open Sydney discovery walk';
   $('panel-discovery').hidden=state.panel!=='discovery';
+  if(state.panel==='passport')fillPassportWho();
   if(state.panel==='explore'){drawExploreMap($('explore-map-preview'),worldData,player);outing.render();footballVisit.render();}
   if(state.panel==='explore'){
     const panel=$('panel-explore');
@@ -6126,25 +6127,38 @@ async function openFriends() {
 }
 
 /* #244 the handle claim screen. Preview only: it opens from ?claim=1 and has no entry point in the game until main approves it. */
+/* #245 the passport is where a player looks at who they are, so the handle lives there with a way to change it */
+let _ppHandle = null;
+async function fillPassportWho() {
+  const nm = document.getElementById('pp-name'), hd = document.getElementById('pp-handle'), ed = document.getElementById('pp-handle-edit');
+  if (!nm || !hd) return;
+  nm.textContent = (state.account && state.account.name) || 'Explorer';
+  const id = state.account && state.account.playerId; if (!id) { hd.textContent = ''; if (ed) ed.hidden = true; return; }
+  if (_ppHandle === null) { try { const d = await api('/players/' + id); _ppHandle = (d.player && d.player.handle) || ''; } catch { _ppHandle = ''; } }
+  hd.textContent = _ppHandle ? '@' + _ppHandle : 'no handle yet';
+  if (ed && !ed.dataset.wired) { ed.dataset.wired = '1'; ed.onclick = () => openHandleClaim(); }
+}
 async function openHandleClaim() {
   const old = document.getElementById('handle-claim'); if (old) old.remove();
   const id = state.account && state.account.playerId; if (!id) return;
-  const box = document.createElement('div'); box.id = 'handle-claim'; box.className = 'fr-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Your handle');
+  const box = document.createElement('div'); box.id = 'handle-claim'; box.className = 'hc-card'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Your handle');
   box.innerHTML = '<header><h2>Your handle</h2><button type="button" class="fr-x" aria-label="Close handle screen">Close</button></header>'
     + '<p class="fr-sub">The name friends use to add you. Your display name over your head does not change.</p>'
     + '<p class="fr-now" id="hc-now">...</p>'
     + '<form class="fr-add"><input name="h" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Your handle" placeholder="your_handle"><button type="submit">Save</button></form>'
     + '<p class="fr-msg" role="status"></p>';
-  document.body.append(box);
+  const scrim = document.createElement('div'); scrim.className = 'pc-scrim'; scrim.id = 'handle-claim-scrim';
+  document.body.append(scrim, box);
   const msg = box.querySelector('.fr-msg'), inp = box.querySelector('input'), nowEl = box.querySelector('#hc-now');
-  box.querySelector('.fr-x').onclick = () => box.remove();
+  const close = () => { box.remove(); scrim.remove(); };
+  box.querySelector('.fr-x').onclick = close; scrim.onclick = close;
   try { const d = await api('/players/' + id); nowEl.textContent = d.player && d.player.handle ? 'Now: @' + d.player.handle : 'No handle yet'; } catch (e) { nowEl.textContent = ''; }
   let t = null;
   inp.addEventListener('input', () => { clearTimeout(t); const v = inp.value.trim().toLowerCase().replace(/^@/, ''); if (v !== inp.value) inp.value = v;
     if (!v) { msg.textContent = ''; return; }
     t = setTimeout(async () => { try { const r = await api('/players/' + id + '/handle-check?h=' + encodeURIComponent(v)); msg.textContent = r.ok ? '@' + r.handle + ' is free' : r.reason; } catch (e) { msg.textContent = e.message; } }, 350); });
   box.querySelector('form').onsubmit = async ev => { ev.preventDefault(); const v = inp.value.trim(); if (!v) return;
-    try { const r = await api('/players/' + id + '/handle-claim', { method: 'POST', body: JSON.stringify({ handle: v }) }); msg.textContent = 'Saved. You are @' + r.handle; nowEl.textContent = 'Now: @' + r.handle; }
+    try { const r = await api('/players/' + id + '/handle-claim', { method: 'POST', body: JSON.stringify({ handle: v }) }); msg.textContent = 'Saved. You are @' + r.handle; nowEl.textContent = 'Now: @' + r.handle; _ppHandle = r.handle; fillPassportWho(); }
     catch (e) { msg.textContent = e.message; } };
 }
 { let tries = 0; if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('claim')) {

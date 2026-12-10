@@ -1,4 +1,4 @@
-time: Fri Dec 11 03:15:35 IST 2026
-current item: #242/242b/242c handles step two live: findByHandle both stores, request by handle or name, 409 lists handles, handle on card+sheet+publicPlayer, join assigns a provisional handle; DB 552/552/552/0
-next step: Next: claim screen as a PREVIEW for main before any of step three goes live (setHandle exists and is registered). Unproven: accept side of a handle request, and the shared-name chips need 3 live accounts
-last main commit: 179d95e #242c new players get a provisional handle at join
+time: Fri Dec 11 03:25:08 IST 2026
+current item: #243 shared-name chips proven with 3 accounts; #244/#244b claim screen live behind ?claim=1 with server-side rules (3-20, letter first, reserved, unique, 10/h), chips air + empty state + capitalised message
+next step: Next: step three entry point for the claim screen - main picks passport vs player card. Test handle @glaqz_demo was released back to the test player. Unproven: 10/h limit
+last main commit: 4ce9a7c #244b the handle actions are on the allowed list
