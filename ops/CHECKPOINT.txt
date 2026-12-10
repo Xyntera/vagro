@@ -1,4 +1,4 @@
-time: Wed Dec  9 22:41:30 IST 2026
-current item: #195 friends by username
-next step: #198 batch 2 sounds
-last main commit: cbd7e78 #195 friends by exact username (request, accept, list), Menu only, no DMs
+time: Thu Dec 10 06:15:42 IST 2026
+current item: #161 done
+next step: idle: queue clear
+last main commit: 0a92547 #161 step 3: shorter Stage events intro (copy only)
