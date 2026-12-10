@@ -1,4 +1,4 @@
-time: Thu Dec 10 13:36:44 IST 2026
-current item: Ludo Roll stays in place with aria-disabled; focus stays on it 6/6 (bad7b80 live). Roll press still lost 3/6 - node-replacement hypothesis next
-next step: instrument keydown/keyup/click + node identity per press; then taxi chip + travel gate
-last main commit: bad7b80 Ludo: Roll stays in place with aria-disabled instead of hiding between turns, which is what was dropping keyboard focus.
+time: Thu Dec 10 13:41:21 IST 2026
+current item: Taxi chip in-place update: focus stays on Cancel/Get in across ride state changes (c08439d) - local-only proof, SHARED_TAXI off in prod
+next step: roll press trace: keydown/keyup/click + node identity
+last main commit: c08439d Shared-taxi chip updates in place instead of being rebuilt, so keyboard focus stays on Cancel/Get in when the ride state changes.
