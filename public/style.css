@@ -1427,6 +1427,24 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #move-hint { visibility: hid
 /* #217 welcome back uses the goal slot as two short lines: the name can be long, so it wraps inside the phone width. */
 #first-goal[data-welcome="1"] { flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; padding: 8px 14px; border-radius: 16px; max-width: calc(100vw - 24px); }
 #first-goal[data-welcome="1"] b { font-size: 13px; }
+/* #222 toasts on phones: one column the same width as the landmark card, clear of the side icon column, and when the landmark card is up the stack drops below it instead of hiding behind it. */
+@media (max-width: 640px) {
+  #toasts { left: 12px; right: 64px; width: auto; max-width: none; transform: none; align-items: stretch; }
+  #toasts .lk-toast { max-width: 100%; }
+  #play:has(#landmark-arrival:not([hidden])) #toasts { top: 322px; }
+}
+
+/* #223 top stack on phones: one fill token for the small readouts instead of a mix of teal, clear and outlined boxes, so the world stays the loudest thing on screen. Same text, same places. */
+@media (max-width: 640px) {
+  #drop-chip { background: rgba(10,14,18,0.62); border-color: rgba(255,166,92,0.34); font-weight: 600; }
+  #landmark-hint, .lk-goal { background: rgba(10,14,18,0.62); }
+}
+
+/* #224 panels: the menu header was the last teal-green surface and its section labels were gold; both now match the dark and orange HUD. City rows get a real hierarchy instead of three equal-weight grey lines. */
+.lk-mmenu header { background: rgba(12,15,19,0.97); }
+.lk-mmenu h3 { color: #ffa65c; }
+.lk-city-list em { color: rgba(238,242,244,0.66); }
+
 /* #221 stamp card: solid dark fill with an orange edge, matching the rest of the HUD (was see-through teal with a gold edge, so toasts and the goal bar showed through it), and on phones it stops short of the right-hand icon column so the icons are not painted over. Text and position unchanged. */
 .lk-arrival { background: #0e1016; border-color: rgba(255,138,42,0.6); }
 .lk-arrival #la-sub { color: #f2e8d8; }
