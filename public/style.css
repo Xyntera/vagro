@@ -1427,9 +1427,9 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #move-hint { visibility: hid
 /* #217 welcome back uses the goal slot as two short lines: the name can be long, so it wraps inside the phone width. */
 #first-goal[data-welcome="1"] { flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; padding: 8px 14px; border-radius: 16px; max-width: calc(100vw - 24px); }
 #first-goal[data-welcome="1"] b { font-size: 13px; }
-/* #222 toasts on phones: one column the same width as the landmark card, clear of the side icon column, and when the landmark card is up the stack drops below it instead of hiding behind it. */
+/* #222 toasts on phones: one column the width of the landmark card, so a stacked toast can never be wider than the card and nothing reads past its edge or under the side icons. Short toasts stay pills. When the landmark card is up the column drops below it instead of hiding behind it. */
 @media (max-width: 640px) {
-  #toasts { left: 12px; right: 64px; width: auto; max-width: none; transform: none; align-items: stretch; }
+  #toasts { left: 12px; right: 64px; width: auto; max-width: none; transform: none; align-items: center; }
   #toasts .lk-toast { max-width: 100%; }
   #play:has(#landmark-arrival:not([hidden])) #toasts { top: 322px; }
 }
