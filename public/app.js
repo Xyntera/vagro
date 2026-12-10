@@ -674,6 +674,19 @@ function syncFirstGoal(dist) {
   if (el.dataset.welcome === '1') { el.dataset.welcome = ''; if (!el.hidden) el.hidden = true; return; } /* #217 all five done: the line retires */
   /* #214 after the first stamp the same pill points at the next real step, and retires when the player actually arrives somewhere new */
   if (state._fgNext == null) state._fgNext = prefGet('fgoal', '0') === '1';
+  /* #251 second mission: find the little traveler already hiding beside the spire. In this city, finishable in under a minute, no new system. */
+  if (state._fgNext && state._trav && !(state._travFound && state._travFound[state.city])) {
+    const lab = $('first-goal-label'), num = $('first-goal-count');
+    const d = player ? Math.max(0, Math.round(Math.hypot(player.x - state._trav.x, player.z - state._trav.z))) : null;
+    const ds = d == null ? '' : d + ' m';
+    if (lab && lab.textContent !== 'Find the little traveler') lab.textContent = 'Find the little traveler';
+    if (num && num.textContent !== ds) num.textContent = ds;
+    if (el.dataset.trav !== '1') { el.dataset.trav = '1'; el.dataset.next = ''; el.setAttribute('aria-label', 'Find the little traveler. They are hiding close to the spire.'); }
+    el.classList.remove('is-done'); el.classList.add('is-live');
+    if (el.hidden) el.hidden = false;
+    return;
+  }
+  if (el.dataset.trav === '1') { el.dataset.trav = ''; if (el.dataset.next === '1') el.dataset.next = ''; }
   if (state._fgNext && fgNextActive()) {
     const lab = $('first-goal-label'), num = $('first-goal-count');
     if (lab && lab.textContent !== 'Visit another city') lab.textContent = 'Visit another city';
@@ -3250,6 +3263,29 @@ function loop(t) {
   updateLabels();
   stageTick(dt);
   footballTick(dt);drivePracticeTick(dt);clothingVenueTick();
+  camGuard(); /* #251 the camera may not sit inside world geometry */
+/* #251 camera guard: the spire is the first thing a new player walks into, and walking into it put the camera inside the model. Pull the camera in toward its target until it is outside every collider. */
+function camPointBlocked(x, y, z) {
+  const cs = worldData && worldData.colliders; if (!cs) return false;
+  for (const c of cs) {
+    if (c.off) continue;
+    const top = typeof c.h === 'number' ? c.h : 1e9;
+    if (y > top) continue;
+    if (c.hw !== undefined) { if (Math.abs(x - c.x) < c.hw + .7 && Math.abs(z - c.z) < c.hd + .7) return true; }
+    else if (typeof c.r === 'number' && Math.hypot(x - c.x, z - c.z) < c.r + .7) return true;
+  }
+  return false;
+}
+function camGuard() {
+  const t = cam && cam.target; if (!t) return;
+  const p = camera.position;
+  if (!camPointBlocked(p.x, p.y, p.z)) return;
+  for (let f = .9; f > .15; f -= .1) {
+    const x = t.x + (p.x - t.x) * f, y = t.y + (p.y - t.y) * f, z = t.z + (p.z - t.z) * f;
+    if (!camPointBlocked(x, y, z)) { camera.position.set(x, y, z); return; }
+  }
+  camera.position.set(t.x + (p.x - t.x) * .15, t.y + (p.y - t.y) * .15, t.z + (p.z - t.z) * .15);
+}
   renderer.render(scene, camera);
   if (state._snapCb) { const cb = state._snapCb; state._snapCb = null; try { renderer.domElement.toBlob(cb, 'image/png'); } catch { cb(null); } } /* photo mode: read the canvas in the same task as the render, no preserveDrawingBuffer needed */
 }
@@ -6206,4 +6242,4 @@ async function openHandleClaim() {
   dc.addEventListener('click', go);
   dc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
 } }
-{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('click', () => { if (fg.dataset.welcome === '1') { setPanel('goals'); return; } if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } if (!state._fgStamp) pushToast('Walk up to the landmark to stamp it'); }); } } /* UX: the goal pill reads as tappable, so say what to do */
+{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('click', () => { if (fg.dataset.welcome === '1') { setPanel('goals'); return; } if (fg.dataset.trav === '1') { pushToast('The little traveler is hiding close to the spire', 'travhint', true); return; } /* #251 */ if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } if (!state._fgStamp) pushToast('Walk up to the landmark to stamp it'); }); } } /* UX: the goal pill reads as tappable, so say what to do */
