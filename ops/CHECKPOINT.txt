@@ -1,4 +1,4 @@
-time: Thu Dec 10 13:41:21 IST 2026
-current item: Taxi chip in-place update: focus stays on Cancel/Get in across ride state changes (c08439d) - local-only proof, SHARED_TAXI off in prod
-next step: roll press trace: keydown/keyup/click + node identity
-last main commit: c08439d Shared-taxi chip updates in place instead of being rebuilt, so keyboard focus stays on Cancel/Get in when the ride state changes.
+time: Thu Dec 10 13:53:00 IST 2026
+current item: Ludo no-legal-move toast + taxi chip focus handoff (254f48c)
+next step: travel gate keyboard pass
+last main commit: 254f48c Ludo: say so when a roll has no legal move (the turn passed and the dice cleared, which looked like the press did nothing). Taxi chip: focus goes to Ride or Menu when the chip is removed.

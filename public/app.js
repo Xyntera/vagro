@@ -1061,15 +1061,15 @@ function respawnPickup(p) {
 var ST = { on: null, req: false, drvId: null, drvName: null, last: null, busy: false };
 async function stApi(body) { const id = state.account.playerId; return body === undefined ? api('/players/' + id + '/taxi') : api('/players/' + id + '/taxi', { method: 'POST', body: JSON.stringify(body) }); }
 async function stProbe() { if (ST.on !== null) return ST.on; if (!state.account) return false; try { await stApi(); ST.on = true; } catch { ST.on = false; } return ST.on; }
-function lkAnnounce(text) { let a = $('lk-announce'); if (!a) { a = document.createElement('div'); a.id = 'lk-announce'; a.className = 'lk-sr'; a.setAttribute('role', 'status'); a.setAttribute('aria-live', 'polite'); document.body.appendChild(a); } if (a.textContent !== text) a.textContent = text; }
+function lkAnnounce(text, owner) { let a = $('lk-announce'); if (!a) { a = document.createElement('div'); a.id = 'lk-announce'; a.className = 'lk-sr'; a.setAttribute('role', 'status'); a.setAttribute('aria-live', 'polite'); document.body.appendChild(a); } if (!text) { /* #202: only the thing that put a message there may clear it - the taxi poll used to wipe any other message within four seconds */ if (!owner || a.dataset.owner === owner) { if (a.textContent) a.textContent = ''; a.dataset.owner = ''; } return; } if (a.textContent !== text) { a.textContent = text; a.dataset.owner = owner || ''; } }
 function stChip(text, btns) {
   /* #200 the chip used to be thrown away and rebuilt on every change, which dropped keyboard focus off its buttons at the exact moment they became useful. Update it in place instead. */
-  let c = $('st-chip'); if (!text) { if (c) { const had = c.contains(document.activeElement); c.remove(); if (had) { /* #200 the chip is gone, so carry focus to where a player would continue: Ride if it is rendered, otherwise Menu */ const rb = $('btn-ride'), tgt = rb && rb.getBoundingClientRect().width > 0 ? rb : $('btn-menu'); tgt && tgt.focus({ preventScroll: true }); } } lkAnnounce(''); return; }
+  let c = $('st-chip'); if (!text) { if (c) { const had = c.contains(document.activeElement); c.remove(); if (had) { /* #200 the chip is gone, so carry focus to where a player would continue: Ride if it is rendered, otherwise Menu */ const rb = $('btn-ride'), tgt = rb && rb.getBoundingClientRect().width > 0 ? rb : $('btn-menu'); tgt && tgt.focus({ preventScroll: true }); } } lkAnnounce('', 'chip'); return; }
   const want = btns.map(b => b[0]), key = text + '|' + want.join(',');
   if (c && c.dataset.k === key) return;
   if (!c) { c = document.createElement('div'); c.id = 'st-chip'; document.body.appendChild(c); }
   const t = c.querySelector('span'); if (t) t.textContent = text; else { const sp = document.createElement('span'); sp.textContent = text; c.insertBefore(sp, c.firstChild); }
-  lkAnnounce(text);
+  lkAnnounce(text, 'chip');
   const have = [...c.querySelectorAll('button')].map(b => b.textContent);
   if (have.join(',') !== want.join(',')) {
     const wasOn = c.contains(document.activeElement) ? document.activeElement.textContent : null;
@@ -1107,7 +1107,7 @@ async function stTick() {
 setInterval(stTick, 4000);
 function rideStop() {
   if (!state._ride) return;
-  if (ST.req && ST.drvId) stDone(); state._ride = null; $('ride-chip')?.remove(); lkAnnounce('');
+  if (ST.req && ST.drvId) stDone(); state._ride = null; $('ride-chip')?.remove(); lkAnnounce('', 'chip');
   if (player) { player.group.visible = true; if (player.nameTag) player.nameTag.el.style.display = ''; }
 }
 function rideStart(id, name) {
@@ -1117,7 +1117,7 @@ function rideStart(id, name) {
   if (Math.hypot(rr.group.position.x - player.x, rr.group.position.z - player.z) > 14) { pushToast('Walk closer to their car first.', 'ride', true); return; }
   specStop(); rideStop(); state._ride = id; state.panel = 'none'; setPanel('none');
   const c = document.createElement('div'); c.id = 'ride-chip'; c.className = 'lk-chip-live';
-  const t = document.createElement('span'); t.textContent = 'Riding with ' + name; lkAnnounce('Riding with ' + name);
+  const t = document.createElement('span'); t.textContent = 'Riding with ' + name; lkAnnounce('Riding with ' + name, 'chip');
   const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Get out'; bt.onclick = rideStop;
   c.append(t, bt); document.body.appendChild(c);
 }
@@ -2212,6 +2212,7 @@ function bindInput() {
     if(e.key==='Escape'&&!$('panel-gate').hidden){closeGate();$('btn-gate').focus({preventScroll:true});e.preventDefault();return;}
     if(e.key==='Escape'&&document.body.classList.contains('lk-ride-open')){closeRideSheets();const rb=$('btn-ride'),tgt=rb&&rb.getBoundingClientRect().width>0?rb:$('btn-menu');tgt&&tgt.focus({preventScroll:true});e.preventDefault();return;} /* #200 Escape puts focus back on the Ride button, or on Menu when the Ride button is not rendered at this viewport */
     if(e.key==='Escape'&&state.panel&&state.panel!=='none'){setPanel('none');e.preventDefault();e.stopImmediatePropagation();return;}
+    if(e.key==='Escape'&&state.transit){abortTransit();e.preventDefault();return;} // #202: Escape turns back mid-crossing, the same as the Turn back button
     if(e.key==='Tab'){
       const dialog=openDialog();
       if(dialog){
@@ -3729,6 +3730,7 @@ async function abortTransit() {
   player.x = ax; player.z = az; player.dir = snap.dir; player.group.position.set(ax, worldData.groundY(ax, az), az);
   cam.target.set(ax, 1.5, az);
   pushToast('Turned back - still in ' + placeName(from) + '.', null, true);
+  lkAnnounce('Turned back. Back in ' + placeName(from) + '.', 'transit'); // #202: the crossing message is replaced, not left behind
   ping(); pollWorld();
 }
 function startCrossing(kind, dest, apIdx, label) {
@@ -3736,6 +3738,9 @@ function startCrossing(kind, dest, apIdx, label) {
   $('panel-gate').hidden = true; setPanel('none'); closeRideSheets();
   loadTransit(dest, apIdx, kind, label || placeName(dest));
   pushToast(kind === 'air' ? 'Taking the controls - fly to the beacon.' : kind === 'road' ? 'Taking the wheel - follow the road to the beacon.' : 'Taking the helm - sail to the beacon.', null, true);
+  // #202: the destination list that held focus is gone once the crossing starts, so focus falls to the page
+  // and the only control left (Turn back) sits ten tabs away. Say what is happening and how to get out.
+  lkAnnounce((kind === 'air' ? 'Flying to ' : kind === 'road' ? 'Driving to ' : 'Sailing to ') + (label || placeName(dest)) + '. You have the controls. Press Escape to turn back.', 'transit');
 }
 
 /* ---------- travel (Little World) ---------- */
@@ -3892,6 +3897,7 @@ function updateGate() {
   if (k !== state._gate) { state._gate = k; }
   if (!k) { b.style.display = 'none'; return; }
   b.style.display = ''; b.textContent = k === 'air' ? 'Fly somewhere' : k === 'road' ? 'Drive somewhere' : 'Take the ferry';
+  b.setAttribute('aria-label', b.textContent); // #202: the spoken name follows the visible words (it used to stay "Travel from here")
 }
 function closeGate(){$('panel-gate').hidden=true;document.body.classList.remove('lk-gate-open');state._resetInput?.();}
 function openGate(kind) {
@@ -3923,7 +3929,8 @@ function openGate(kind) {
     b.onclick = () => { if(!current())return;const pi = $('gate-pilot'); if (pi && pi.checked) startCrossing(kind, id, ai, label); else startJourney(kind, id, ai, label); }; li.appendChild(b); list.appendChild(li); // 150: pilot-it-myself toggle
   }
   let filter=$('gate-search'),results=$('gate-results');
-  if(!filter){filter=document.createElement('input');filter.id='gate-search';filter.type='search';filter.className='lk-taxisearch';filter.setAttribute('aria-label','Search flight or ferry destinations');results=document.createElement('p');results.id='gate-results';results.className='lk-sub';results.setAttribute('role','status');list.before(filter,results);}
+  if(!filter){filter=document.createElement('input');filter.id='gate-search';filter.type='search';filter.className='lk-taxisearch';results=document.createElement('p');results.id='gate-results';results.className='lk-sub';results.setAttribute('role','status');list.before(filter,results);}
+  filter.setAttribute('aria-label', kind==='air'?'Search flight destinations':kind==='road'?'Search road destinations':'Search ferry destinations'); // #202: the road gate was announced as a flight search
   filter.placeholder=kind==='air'?'Search destination or airport code':kind==='road'?'Search road destination':'Search ferry destination';filter.value='';
   const filterStops=()=>{const query=filter.value.trim().toLocaleLowerCase(),stops=[...list.children].filter(li=>li.querySelector('button'));let shown=0;for(const li of stops){const hay=(li.dataset.search||li.textContent).toLocaleLowerCase();const match=!query||hay.includes(query);li.hidden=!match;if(match)shown++;}results.textContent=shown?'Showing '+shown+' of '+stops.length+' destinations.':'No destinations match. Try another name'+(kind==='air'?' or airport code':'')+'.';};
   filter.oninput=filterStops;filterStops();
