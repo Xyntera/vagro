@@ -1,4 +1,4 @@
-time: Fri Dec 11 02:17:03 IST 2026
-current item: #229/#230 teal list: map pill, discovery card, taxi bar and the two base fills onto the HUD palette
-next step: Next: ride lane buttons (#btn-horn, #btn-calltaxi, .lk-ridebtn, #btn-venue-look) and the two recovery banners are still dark teal; take them next
-last main commit: 75ae6d4 #230 discovery card off the green palette: card fill, eyebrow and buttons on the HUD tokens
+time: Fri Dec 11 02:22:43 IST 2026
+current item: #231 ride lane + world tags off the green palette, #232 taxi card clears the action lane
+next step: Next: the old cyan primary buttons (.lk-btn-primary, .lk-btn-gold, #world-connection button) that a player meets on the join screen
+last main commit: 75cc35e #231 follow-up: the Close row's own rule sits later in the sheet, so the fill override needs to win
