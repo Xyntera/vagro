@@ -1,4 +1,4 @@
-time: Fri Dec 11 01:45:42 IST 2026
-current item: #225 whole HUD solid (brand, points, online, icons, drop banner) pixel-verified
-next step: colour pass complete; await next queue item
-last main commit: 83f2bb6 #225 daily drop banner on solid warm stops: its gradient was 88% opaque and the sky bled through it (sampled 57 to 80 across the row); every HUD pill and icon is now solid too
+time: Fri Dec 11 01:50:52 IST 2026
+current item: #226 one distance number (chip hides while landmark goal pill shows)
+next step: drag-to-walk already persists via vagro.pref.seenmove - reported with two-session proof
+last main commit: e3b90f4 #226 one distance number: the standalone distance chip hides while the landmark goal pill is on screen and returns when it goes; the chip keeps its Copy meet link button
