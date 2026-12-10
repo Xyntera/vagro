@@ -1358,6 +1358,10 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 .fr-row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #26262c}
 .fr-row span{flex:1;overflow:hidden;text-overflow:ellipsis}
 .fr-row em{color:#888;font-size:13px}
+/* #244 chips get air, and the claim screen's current handle reads clearly */
+.fr-pick{margin:10px 0 0!important;display:block;width:100%;text-align:left}
+.fr-pick+.fr-pick{margin-top:8px!important}
+.fr-now{margin:12px 0 0;font-size:14px;color:#ff8a2a;font-weight:700}
 /* stamp pill tap hint */
 #first-goal{pointer-events:auto;cursor:pointer;min-height:44px;box-sizing:border-box;align-items:center}
 /* #161 help docs link: orange, 44px tap target */

@@ -6104,12 +6104,12 @@ async function openFriends() {
       for (const p of d.incoming) list.append(row(p, [['Accept', () => post('friend-accept', { target: p.id })], ['No', () => post('friend-decline', { target: p.id })]]));
       for (const p of d.friends) list.append(row(p, [['Remove', () => post('friend-remove', { target: p.id })]]));
       for (const p of d.outgoing) { const r = row(p, []); r.append(Object.assign(document.createElement('em'), { textContent: 'sent' })); list.append(r); }
-      if (!list.children.length) { const p = document.createElement('p'); p.className = 'lk-sub'; p.textContent = 'No friends yet. Type a username above to add someone.'; const ib = document.createElement('button'); ib.type = 'button'; ib.className = 'lk-chip'; ib.textContent = 'Invite a friend'; ib.setAttribute('aria-label', 'Open the invite panel and bring a friend to this city'); ib.onclick = () => { box.remove(); inviteOpen(); }; list.append(p, ib); }
+      if (!list.children.length) { const p = document.createElement('p'); p.className = 'lk-sub fr-empty'; p.textContent = 'No friends yet. Type a username above to add someone.'; const ib = document.createElement('button'); ib.type = 'button'; ib.className = 'lk-chip fr-empty'; ib.textContent = 'Invite a friend'; ib.setAttribute('aria-label', 'Open the invite panel and bring a friend to this city'); ib.onclick = () => { box.remove(); inviteOpen(); }; list.append(p, ib); }
     } catch (e) { msg.textContent = e.message; }
   }
   box.querySelector('.fr-x').onclick = () => box.remove();
   let picks = null;
-  const paintPicks = () => { list.querySelectorAll('.fr-pick').forEach(b => b.remove()); if (!picks) return;
+  const paintPicks = () => { list.querySelectorAll('.fr-pick').forEach(b => b.remove()); if (!picks) return; list.querySelectorAll('.fr-empty').forEach(n => n.remove());
     for (const m of picks) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-chip fr-pick';
       b.textContent = (m.name || 'Player') + (m.handle ? ' @' + m.handle : ''); b.setAttribute('aria-label', 'Add ' + (m.name || 'player') + (m.handle ? ' @' + m.handle : ''));
       b.onclick = () => pick(m.handle || m.name); list.prepend(b); } };
@@ -6124,6 +6124,32 @@ async function openFriends() {
   box.querySelector('form').onsubmit = async ev => { ev.preventDefault(); const v = ev.target.n.value.trim(); if (!v) return; await pick(v); };
   await load();
 }
+
+/* #244 the handle claim screen. Preview only: it opens from ?claim=1 and has no entry point in the game until main approves it. */
+async function openHandleClaim() {
+  const old = document.getElementById('handle-claim'); if (old) old.remove();
+  const id = state.account && state.account.playerId; if (!id) return;
+  const box = document.createElement('div'); box.id = 'handle-claim'; box.className = 'fr-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Your handle');
+  box.innerHTML = '<header><h2>Your handle</h2><button type="button" class="fr-x" aria-label="Close handle screen">Close</button></header>'
+    + '<p class="fr-sub">The name friends use to add you. Your display name over your head does not change.</p>'
+    + '<p class="fr-now" id="hc-now">...</p>'
+    + '<form class="fr-add"><input name="h" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Your handle" placeholder="your_handle"><button type="submit">Save</button></form>'
+    + '<p class="fr-msg" role="status"></p>';
+  document.body.append(box);
+  const msg = box.querySelector('.fr-msg'), inp = box.querySelector('input'), nowEl = box.querySelector('#hc-now');
+  box.querySelector('.fr-x').onclick = () => box.remove();
+  try { const d = await api('/players/' + id); nowEl.textContent = d.player && d.player.handle ? 'Now: @' + d.player.handle : 'No handle yet'; } catch (e) { nowEl.textContent = ''; }
+  let t = null;
+  inp.addEventListener('input', () => { clearTimeout(t); const v = inp.value.trim().toLowerCase().replace(/^@/, ''); if (v !== inp.value) inp.value = v;
+    if (!v) { msg.textContent = ''; return; }
+    t = setTimeout(async () => { try { const r = await api('/players/' + id + '/handle-check?h=' + encodeURIComponent(v)); msg.textContent = r.ok ? '@' + r.handle + ' is free' : r.reason; } catch (e) { msg.textContent = e.message; } }, 350); });
+  box.querySelector('form').onsubmit = async ev => { ev.preventDefault(); const v = inp.value.trim(); if (!v) return;
+    try { const r = await api('/players/' + id + '/handle-claim', { method: 'POST', body: JSON.stringify({ handle: v }) }); msg.textContent = 'Saved. You are @' + r.handle; nowEl.textContent = 'Now: @' + r.handle; }
+    catch (e) { msg.textContent = e.message; } };
+}
+{ let tries = 0; if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('claim')) {
+  const go = () => { if (state.account && state.account.playerId) return openHandleClaim(); if (++tries < 120) setTimeout(go, 500); };
+  go(); } }
 
 /* #216 the drop banner is a pill like the points pill, so it reads as tappable: make the tap go somewhere.
    It stays inert mid-ride and mid-crossing, where opening the travel panel would fight the thing in progress. */

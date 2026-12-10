@@ -663,7 +663,7 @@ function trackPos(pid, city, x, z, now) {
 }
 let legacyCollects = 0; const rejects = { near: 0, fast: 0, ping: 0 };
 let voiceDiagN = 0;
-const dmHits = new Map(), reportHits = new Map(), blockHits = new Map(), friendHits = new Map();
+const dmHits = new Map(), reportHits = new Map(), blockHits = new Map(), friendHits = new Map(), handleHits = new Map();
 const dmCutoff = () => Date.now() - DM_RETENTION_DAYS * 86400000; // reads, unread counts and the sweep all use this one cutoff
 const REPORT_CATEGORIES = ['harassment', 'spam', 'hate', 'sexual', 'cheating', 'other'], DM_MAX = 500, DM_RETENTION_DAYS = Number.isFinite(Number(process.env.DM_RETENTION_DAYS)) && Number(process.env.DM_RETENTION_DAYS) > 0 && Number(process.env.DM_RETENTION_DAYS) <= 3650 ? Number(process.env.DM_RETENTION_DAYS) : 14, dmPurgeState = { lastOkAt: null, lastError: null, failures: 0, deleted: 0 }, // BUILDER'S PROPOSED DEFAULT, NOT AN APPROVED POLICY (the user's Oct 28 12:17 reply gave no number; main read it as delegating the pick and must confirm): DMs are deleted this many days after they were sent
    DM_RATE = Math.max(1, Number(process.env.DM_RATE_MAX) || 20); // proposal values, not policy (DM_RATE_MAX lets tests send 51+)
@@ -1092,6 +1092,29 @@ async function handleApi(req, res, url, parts) {
       const arr = (p, k) => Array.isArray(p && p.facts && p.facts[k]) ? p.facts[k].filter(x => typeof x === 'string') : [];
       const setF = async (p, k, v) => { p.facts = Object.assign({}, p.facts || {}, { [k]: v }); await store.setPlayerFact(p.id, k, v); };
       const names = async (ids) => { const out = []; for (const id of ids.slice(0, FCAP)) { const q = await store.getPlayer(id); if (q) out.push({ id, name: q.name, handle: q.handle || null }); } return out; };
+      /* #244 handles: one rule set, one availability check, one claim path. Free renames for now, rate limited. */
+      const HANDLE_RE = /^[a-z][a-z0-9_]{2,19}$/;
+      const HANDLE_RESERVED = new Set(['admin', 'vagro', 'support', 'official', 'moderator', 'staff', 'help', 'team', 'root', 'system', 'guest', 'explorer', 'null', 'undefined']);
+      const handleWhy = (h) => !h ? 'Type a handle' : !HANDLE_RE.test(h) ? 'Lowercase letters, digits and underscore, 3 to 20, starting with a letter' : HANDLE_RESERVED.has(h) ? 'That handle is reserved' : '';
+      if (action === 'handle-check' && req.method === 'GET') {
+        const h = String(url.searchParams.get('h') || '').toLowerCase();
+        const why = handleWhy(h);
+        if (why) return send(res, 200, { ok: false, reason: why });
+        const taken = (await store.findByHandle(h)).filter(x => x.id !== player.id);
+        return send(res, 200, taken.length ? { ok: false, reason: 'That handle is taken' } : { ok: true, handle: h });
+      }
+      if (action === 'handle-claim') {
+        if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
+        if (!hit(handleHits, player.id, now, 3600000, 10)) return send(res, 429, { error: 'Too many handle changes, try again later' });
+        const body = await readBody(req);
+        const h = String(body.handle || '').toLowerCase().replace(/^@/, '').trim();
+        const why = handleWhy(h);
+        if (why) return send(res, 400, { error: why });
+        const taken = (await store.findByHandle(h)).filter(x => x.id !== player.id);
+        if (taken.length) return send(res, 409, { error: 'That handle is taken' });
+        await store.setHandle(player.id, h);
+        return send(res, 200, { ok: true, handle: h });
+      }
       if (action === 'friends') {
         if (req.method !== 'GET') return send(res, 405, { error: 'use GET' });
         return send(res, 200, { friends: await names(arr(player, 'friends')), incoming: await names(arr(player, 'friendIn')), outgoing: await names(arr(player, 'friendOut')) });
@@ -1109,7 +1132,7 @@ async function handleApi(req, res, url, parts) {
         let found = byHandle;
         if (!found.length) {
           const byName = (await store.findByName(nm)).filter(x => x.id !== player.id);
-          if (byName.length > 1) return send(res, 409, { error: 'more than one player has that name', matches: byName.map(x => ({ id: x.id, name: x.name, handle: x.handle || null })) });
+          if (byName.length > 1) return send(res, 409, { error: 'More than one player has that name', matches: byName.map(x => ({ id: x.id, name: x.name, handle: x.handle || null })) });
           found = byName;
         }
         if (!found.length) return send(res, 404, { error: 'no player has that name or handle' });
