@@ -1,4 +1,4 @@
-time: Thu Dec 10 17:09:34 IST 2026
-current item: cities.js deferred after join (1141c18)
-next step: mobile layout: safe-area, landscape, 360
-last main commit: 1141c18 Load the city data after the join card paints instead of blocking the first paint (#205)
+time: Thu Dec 10 17:22:18 IST 2026
+current item: safe-area insets card+menu (e82e646)
+next step: offline shell decision + per-city plan
+last main commit: e82e646 Safe-area insets on the intro card and the menu sheet (#206)

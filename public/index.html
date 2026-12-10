@@ -17,6 +17,8 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
 <title>Vagro - Explore together</title>
 <meta name="description" content="Vagro - a small multiplayer world in the browser. Walk, ride and collect across cities." />
 <link rel="stylesheet" href="/style.css" />
+<script>/* #207: offline page only - see /sw.js, which caches nothing but /offline.html */
+if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });</script>
 </head>
 <body>
 <div class="lk-root" id="root">
