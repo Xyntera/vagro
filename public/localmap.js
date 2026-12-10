@@ -158,9 +158,11 @@ export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkNa
     if(!previewSegs){ctx.font=(w.mapNote?'10':'11')+'px system-ui';ctx.fillText(w.mapNote || 'Main roads + obstacles · not a real street map',14,389);}
     if(selected){ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.fillText(selected.name,14,369);}
   }
+  /* J-5: the map panel is looked up every frame; a missing element must not throw (Jason saw a TypeError here). */
+  function mapPanelOpen(){const el=document.getElementById('panel-localmap');return !!el&&!el.hidden;}
   function tick(key, yaw) {
-    if(cityKey!==key||mapWorld!==getWorld()){clear();cityKey=key;mapWorld=getWorld();bounds=null;zoom=readZoom();center=null;showGuide=false;drag=null;if(!document.getElementById('panel-localmap').hidden)refresh(key);}
-    if(!document.getElementById('panel-localmap').hidden&&vehicleKey!==JSON.stringify(vehicles()))refresh(key);
+    if(cityKey!==key||mapWorld!==getWorld()){clear();cityKey=key;mapWorld=getWorld();bounds=null;zoom=readZoom();center=null;showGuide=false;drag=null;if(mapPanelOpen())refresh(key);}
+    if(mapPanelOpen()&&vehicleKey!==JSON.stringify(vehicles()))refresh(key);
     if(selected?.vehicle&&!vehicles().some(q=>q.vehicleId===selected.vehicleId&&q.x===selected.x&&q.z===selected.z))clear();
     if(selected?.discovery&&!(getDiscovery?getDiscovery():[]).some(q=>q.number===selected.number&&q.x===selected.x&&q.z===selected.z))clear();
     const el=document.getElementById('map-marker'),p=getPlayer(),stage=getWorld()?.stage;
@@ -172,7 +174,7 @@ export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkNa
       document.getElementById('map-marker-arrow').style.transform='rotate('+((Math.atan2(dx,dz)-yaw)*-180/Math.PI)+'deg)';
     }else el.hidden=true;
     if (el && !el.hidden) el.style.visibility = document.querySelector('.lk-side:not([hidden])') ? 'hidden' : 'visible';
-    if(!document.getElementById('panel-localmap').hidden)draw();
+    if(mapPanelOpen())draw();
   }
   function chooseStage(key){const q=stageStop(getWorld());if(!q)return false;refresh(key);selected=q;onChoose(q);draw();return true;}
   function chooseTaxiArrival(key,target){refresh(key);selected={...target,name:target.taxiLabel||stopName(target),taxiArrival:true};draw();}
