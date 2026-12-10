@@ -1,4 +1,4 @@
-time: Thu Dec 10 20:35:55 IST 2026
-current item: #217 welcome back line + #218 resume last city
-next step: awaiting main's next calls; phone run still open
-last main commit: beef9ef A returning player resumes the last city they were in (#218)
+time: Thu Dec 10 21:27:28 IST 2026
+current item: #219 London palace wing collider matches the visible box
+next step: New York and remaining cities: straight-walk each landmark; decide Dubai/Tokyo small rings
+last main commit: 77aa70c #219 London palace wing blocks as the visible box, not a disc around it
