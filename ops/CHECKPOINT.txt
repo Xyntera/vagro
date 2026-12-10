@@ -1,4 +1,4 @@
-time: Thu Dec 10 09:10:43 IST 2026
-current item: #198 batch 5 taxi sounds
-next step: idle: #198 batches done, announcement needs Glaqz
-last main commit: b60a3b1 #198 batch 5: taxi sounds - hail chirp, cab-arrived beep, door clunk on boarding, soft chime at ride end (original synth, sound toggle and low data respected)
+time: Thu Dec 10 10:46:30 IST 2026
+current item: Jason UI audit: menu type scale, labels, camera order, map guard
+next step: idle: queue clear; J-6 rejected, J-5 not reproduced
+last main commit: f3b535e J-5: map panel lookup can no longer throw when the panel element is missing (guard every panel-localmap check)
