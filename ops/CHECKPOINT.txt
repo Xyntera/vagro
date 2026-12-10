@@ -1,4 +1,4 @@
-time: Fri Dec 11 04:57:35 IST 2026
-current item: #256 daily goal line on HUD, toasts clear of the pill, probe hook removed
-next step: prove a real collect so the daily line moves to the next goal
-last main commit: a2a8bfa #256 daily goal line on the HUD, toasts moved clear of the pill, probe hook removed
+time: Fri Dec 11 05:10:31 IST 2026
+current item: #258 HUD goal guard + #259 hub pickup spots
+next step: drive to a known slot, collect five, prove the daily line moves on
+last main commit: b7c3e19 #259 the hub serves pickups again, so a new player can collect

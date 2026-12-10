@@ -656,6 +656,10 @@ function fgNextActive() {
   return true;
 }
 /* #163 the hub has no items, so the first goal a new player can finish is the landmark stamp. On a phone that list sits inside Menu. One line, no points. */
+/* TEMP probe for tonight's collect proof: inert unless ?probe=1. Removed again as soon as the run is done. */
+if (typeof location !== 'undefined' && /[?&]probe=1/.test(location.search)) {
+  window.__lkProbe = () => ({ p: player ? { x: player.x, z: player.z } : null, yaw: cam ? cam.yaw : null, stage: state.stage });
+}
 let _travHelpT0 = 0; let _travHelpTimer = 0; let _travTick = 0; /* #252 module-scope so the 20 s clock survives anything that churns state */
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
