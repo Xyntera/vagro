@@ -5398,7 +5398,9 @@ function ludoRender() {
   else if (g.status === 'finished') st = g.winner === g.you ? 'You won!' + (g.reward && g.reward.pid ? ' +' + g.reward.points + ' points' : '') : (g.players[g.winner].name + ' won.');
   else st = mine ? (g.phase === 'roll' ? 'Your turn: roll the dice.' : 'Your turn: tap a glowing piece to move it.') : 'Waiting for ' + g.players[g.turn].name + '…';
   $('ludo-status').textContent = ludoStale?'Game updates paused. Board positions may be old. Waiting to reconnect.':st;
-  $('ludo-roll').hidden = !(!ludoStale && g.status === 'playing' && mine && g.phase === 'roll');
+  /* #200 the Roll button stays in place and reports whether it can act, instead of vanishing between turns and taking keyboard focus with it */
+  $('ludo-roll').hidden = false;
+  { const canRoll = !ludoStale && g.status === 'playing' && mine && g.phase === 'roll'; $('ludo-roll').setAttribute('aria-disabled', canRoll ? 'false' : 'true'); }
   $('ludo-leave').textContent = g.status === 'finished' ? 'Back to menu' : 'Leave game';
   $('ludo-dice').textContent = g.dice ? (mine ? 'You' : g.players[g.turn].name) + ' rolled ' + g.dice : '';
   $('ludo-log').innerHTML = g.log.slice().reverse().map(l => '<li>' + esc(l) + '</li>').join('');
