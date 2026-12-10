@@ -662,8 +662,11 @@ function spotsOf(city) {
   });
   spotsFiltered.set(city, f); return f;
 }
+/* #259 the hub has no spots in spots.json (it has no stage), so a logged-in player in the hub was served zero pickups and could not collect anything. Fallback plaza spots keep the first city playable. */
+const HUB_SPOTS = (() => { const out = []; for (const r of [13.5, 16.5]) for (let k = 0; k < 6; k++) { const a = (k * 60 + 15) * Math.PI / 180; out.push([Math.round(Math.sin(a) * r * 100) / 100, Math.round((-26 + Math.cos(a) * r) * 100) / 100]); } return out; })();
+function citySpots(city) { const l = spotsOf(city); return (l && l.length) ? l : (city === 'elysiumhub' ? HUB_SPOTS : (l || [])); }
 function newSlot(id, now, delayMs, city, taken) {
-  const n = spotsOf(city).length; let spot = Math.floor(Math.random() * n);
+  const n = citySpots(city).length; let spot = Math.floor(Math.random() * n);
   if (taken && taken.has(spot)) { // never assign a taken spot: pick uniformly among the free ones
     const free = [];
     for (let i = 0; i < n; i++) if (!taken.has(i)) free.push(i);
@@ -671,13 +674,13 @@ function newSlot(id, now, delayMs, city, taken) {
   }
   return { id, item: rollItem(), spot, ready: now + delayMs };
 }
-function slotView(sl, city) { const p = spotsOf(city)[sl.spot] || [0, 0]; return { id: sl.id, item: sl.item, points: ITEMS[sl.item], spot: sl.spot, x: p[0], z: p[1] }; }
+function slotView(sl, city) { const p = citySpots(city)[sl.spot] || [0, 0]; return { id: sl.id, item: sl.item, points: ITEMS[sl.item], spot: sl.spot, x: p[0], z: p[1] }; }
 function slotsFor(pid, city, now) {
   let e = pickupSlots.get(pid);
   if (!e) { e = { byCity: {}, touched: now }; pickupSlots.set(pid, e); }
   e.touched = now;
   if (!e.byCity[city]) {
-    const taken = new Set(), count = Math.min(SLOT_COUNT, spotsOf(city).length), arr = [];
+    const taken = new Set(), count = Math.min(SLOT_COUNT, citySpots(city).length), arr = [];
     for (let i = 0; i < count; i++) { const sl = newSlot(i, now, 0, city, taken); taken.add(sl.spot); arr.push(sl); }
     e.byCity[city] = arr; // kept per city, so switching city cannot refresh cooldowns
   }
