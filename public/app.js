@@ -4407,6 +4407,7 @@ function boot() {
   $('explore-close').onclick = () => setPanel('none');
   $('map-marker').onclick = () => setPanel('localmap');
   $('btn-passport').onclick = () => setPanel('passport');
+  { const pj = $('passport-jump'); if (pj) pj.onclick = e => { const b = e.target.closest('[data-jump]'); if (!b) return; const t = $(b.dataset.jump); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }; } /* Jason S-2: jump straight to Trails, Badges or Stamps instead of scrolling the whole sheet */
   $('btn-launchpad').onclick = () => setPanel('launchpad');
   $('btn-settings').onclick = () => setPanel('settings');
   $('btn-goals').onclick = () => setPanel('goals');
@@ -4517,7 +4518,7 @@ gamesWire();
     range.value=String(cam.dist);range.disabled=firstPerson;{const rb=$('camera-distance-reset');if(rb)rb.disabled=firstPerson;}
     $('camera-distance-value').textContent=cam.dist.toFixed(1);
     range.setAttribute('aria-valuetext',cam.dist.toFixed(1)+' camera distance');
-    $('camera-distance-help').textContent=firstPerson?'First person on foot does not use distance. Use View above to return to third person.':'Third-person view only. Use one finger or focus the slider and use arrow keys.';
+    $('camera-distance-help').textContent=firstPerson?'First person on foot: use View to go back to third person.':'Third-person only.';
   }
   $('camera-distance').addEventListener('input',()=>{
     if($('mmenu').hidden||state.stage!=='play'||state.graphicsDown||(cam.fp&&!(player&&player.vkind)))return;
@@ -5911,7 +5912,7 @@ async function openFriends() {
       for (const p of d.incoming) list.append(row(p, [['Accept', () => post('friend-accept', { target: p.id })], ['No', () => post('friend-decline', { target: p.id })]]));
       for (const p of d.friends) list.append(row(p, [['Remove', () => post('friend-remove', { target: p.id })]]));
       for (const p of d.outgoing) { const r = row(p, []); r.append(Object.assign(document.createElement('em'), { textContent: 'sent' })); list.append(r); }
-      if (!list.children.length) list.textContent = 'No friends yet';
+      if (!list.children.length) { const p = document.createElement('p'); p.className = 'lk-sub'; p.textContent = 'No friends yet.'; const ib = document.createElement('button'); ib.type = 'button'; ib.className = 'lk-chip'; ib.textContent = 'Invite a friend'; ib.setAttribute('aria-label', 'Open the invite panel and bring a friend to this city'); ib.onclick = () => { box.remove(); inviteOpen(); }; list.append(p, ib); }
     } catch (e) { msg.textContent = e.message; }
   }
   box.querySelector('.fr-x').onclick = () => box.remove();
