@@ -1,4 +1,4 @@
-time: Fri Dec 11 02:46:25 IST 2026
-current item: #237 player card + one close control live; handle column, unique index and 530-row backfill applied to live Postgres (step 1 of handles), lookup not yet enabled
-next step: Next: step 2 of handles - findByHandle on both stores, friend-request accepts handle or name, ambiguous name returns the handle list, card and sheet show the handle; then the claim screen preview before step 3
-last main commit: b4779fd #237 tap a player's name tag to open their card and add them; one close control on every panel
+time: Fri Dec 11 02:51:12 IST 2026
+current item: #238 player card floats (bottom, 72px, clear of Run/Jump/pill/tapped player) + one close control; handles step 1 applied to live DB (530/530/530)
+next step: Next: handles step 2 (findByHandle both stores, request accepts handle or name, shared-name returns handle list, card+sheet show handle), then claim screen preview before step 3. Card nits to fold in: Add friend button needs nowrap; pc-top flip unverified live (needs a real gesture to put a player in the lower half)
+last main commit: eb8c9f7 #238 the player card is one compact row, clear of the Run and Jump lane
