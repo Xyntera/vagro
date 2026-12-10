@@ -1370,6 +1370,7 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 /* Jason round 3: the Menu must show a real fade for the cut row, and the Explore sheet must fit one phone screen. */
 .lk-mmenu-fade{position:fixed;height:34px;pointer-events:none;z-index:61;border-radius:0 0 14px 14px;background:linear-gradient(rgba(12,15,19,0),rgba(12,15,19,.97))}
 .lk-mmenu-fade[hidden]{display:none}
+.lk-mmenu-fade::after{content:'\2304';position:absolute;left:50%;bottom:1px;transform:translateX(-50%);font-size:15px;line-height:1;color:rgba(255,255,255,.6)}
 .lk-mmenu{gap:6px;padding:14px}
 .lk-mmenu h3{margin:2px 0 0}
 .lk-mmenu .lk-mmenu-sec{gap:6px}
