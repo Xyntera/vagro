@@ -1,4 +1,4 @@
-time: Fri Dec 11 02:31:06 IST 2026
-current item: Palette and HUD layering closed: #234 pill hides behind ride/taxi sheets, Look and Events already did, chip and toggle states already orange, move chips set no class (dead rules left in place)
-next step: Next: no cyan hunting per main; take the next player-facing thing that can be proven with a shot, and keep watching for sheet-over-pill cases on any new overlay
-last main commit: c35d84f #234 the goal pill steps aside while a ride or taxi sheet is open
+time: Fri Dec 11 02:38:41 IST 2026
+current item: #236 mission-line pass: daily drop into Goals, invite icon on screen, name tags fade out of the pill band
+next step: Next: friends by username, the big one, started fresh and unhurried
+last main commit: b7947d3 #236 the world view keeps one line: daily drop moves into Goals, meet link becomes an invite icon, name tags fade out of the mission band

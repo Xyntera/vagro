@@ -2128,6 +2128,9 @@ async function pollWorld() {
         const base = esc(rp.name) + (cn ? ' <span>(' + esc(cn) + ')</span>' : '');
         R = { base, emote: null, group, veh: null, vkind: null, tag: makeLabel('lk-nametag lk-nametag-remote', base), tx: rp.pos.x || 0, tz: rp.pos.z || 0, dir: rp.pos.dir || 0, moving: !!rp.pos.moving };
         remotes.set(rp.id, R);
+        /* #237 the name tag is the door: tap someone you meet to open their card and add them */
+        { const t = R.tag && R.tag.el; if (t) { const nm = String(rp.name || 'Player'); t.dataset.pid = rp.id; t.classList.add('lk-tag-tap'); t.setAttribute('role', 'button'); t.tabIndex = 0; t.setAttribute('aria-label', 'Open ' + nm + "'s card");
+          const op = () => openPlayerCard(rp.id, nm); t.addEventListener('click', op); t.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); op(); } }); } }
       } else {
         const nx = rp.pos.x || 0, nz = rp.pos.z || 0, nowT = Date.now();
         { // remote run derivation: the protocol carries no run flag, so measure target displacement
@@ -6054,6 +6057,26 @@ async function renderBadges() {
 }
 
 /* #195 Friends by exact username: request, accept, list. No messages. */
+/* #237 a player's card: who you just tapped, and the one thing you can do about it */
+function openPlayerCard(pid, name) {
+  const old = document.getElementById('player-card'); if (old) old.remove();
+  const box = document.createElement('div'); box.id = 'player-card'; box.className = 'fr-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Player card');
+  box.innerHTML = '<header><h2></h2><button type="button" class="fr-x" aria-label="Close player card">Close</button></header><p class="fr-sub">Tap Add friend and they get a request in Friends.</p><p class="fr-msg" role="status"></p><div class="fr-actions"><button type="button" class="fr-addfriend">Add friend</button><button type="button" class="fr-watch">Watch</button><button type="button" class="fr-ride">Ride</button></div>';
+  box.querySelector('h2').textContent = name; document.body.append(box);
+  const msg = box.querySelector('.fr-msg'), me = state.account && state.account.playerId;
+  const close = () => box.remove();
+  box.querySelector('.fr-x').onclick = close;
+  const add = box.querySelector('.fr-addfriend');
+  add.onclick = async () => { if (!me) { msg.textContent = 'Join first'; return; } add.disabled = true;
+    try { const r = await api('/players/' + me + '/friend-request', { method: 'POST', body: JSON.stringify({ name }) });
+      msg.textContent = r.status === 'friends' ? 'You are friends' : r.status === 'already friends' ? 'Already friends' : 'Request sent'; add.hidden = true; }
+    catch (e) { msg.textContent = e.message; } finally { add.disabled = false; } };
+  const wb = box.querySelector('.fr-watch'), rb = box.querySelector('.fr-ride'), rr = remotes.get(pid);
+  wb.hidden = !rr; rb.hidden = !(rr && rr.veh);
+  wb.onclick = () => { close(); specStart(pid, name); };
+  rb.onclick = () => { close(); rideStart(pid, name); };
+}
+
 async function openFriends() {
   let box = document.getElementById('friends-sheet');
   if (box) box.remove();
@@ -6070,7 +6093,7 @@ async function openFriends() {
       for (const p of d.incoming) list.append(row(p, [['Accept', () => post('friend-accept', { target: p.id })], ['No', () => post('friend-decline', { target: p.id })]]));
       for (const p of d.friends) list.append(row(p, [['Remove', () => post('friend-remove', { target: p.id })]]));
       for (const p of d.outgoing) { const r = row(p, []); r.append(Object.assign(document.createElement('em'), { textContent: 'sent' })); list.append(r); }
-      if (!list.children.length) { const p = document.createElement('p'); p.className = 'lk-sub'; p.textContent = 'No friends yet.'; const ib = document.createElement('button'); ib.type = 'button'; ib.className = 'lk-chip'; ib.textContent = 'Invite a friend'; ib.setAttribute('aria-label', 'Open the invite panel and bring a friend to this city'); ib.onclick = () => { box.remove(); inviteOpen(); }; list.append(p, ib); }
+      if (!list.children.length) { const p = document.createElement('p'); p.className = 'lk-sub'; p.textContent = 'No friends yet. Type a username above to add someone.'; const ib = document.createElement('button'); ib.type = 'button'; ib.className = 'lk-chip'; ib.textContent = 'Invite a friend'; ib.setAttribute('aria-label', 'Open the invite panel and bring a friend to this city'); ib.onclick = () => { box.remove(); inviteOpen(); }; list.append(p, ib); }
     } catch (e) { msg.textContent = e.message; }
   }
   box.querySelector('.fr-x').onclick = () => box.remove();

@@ -1508,6 +1508,16 @@ body:has(#ride-menu.open) #first-goal, body:has(#taxi-panel.open) #first-goal { 
 /* #236 the on-screen meet link becomes an invite icon that does not depend on an emoji font */
 #meet-link-btn::before { content: '' !important; font-size: 0 !important; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff8a2a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='9.5' cy='8' r='3.3'/><path d='M3 20c0-3.5 2.9-5.8 6.5-5.8 1.7 0 3.1.5 4.2 1.3'/><path d='M18 12.6v6'/><path d='M15 15.6h6'/></svg>") center / 20px 20px no-repeat !important; }
 
+/* #237 one close control everywhere: same 44px circle and same glyph size on every panel, and the friends sheet uses it too */
+.lk-panel .lk-close, .lk-side .lk-close { width: 44px !important; height: 44px !important; min-width: 44px !important; min-height: 44px !important; padding: 0 !important; border-radius: 50% !important; font-size: 22px !important; line-height: 1 !important; display: flex !important; align-items: center; justify-content: center; }
+.fr-sheet .fr-x { width: 44px !important; min-width: 44px !important; height: 44px !important; min-height: 44px !important; padding: 0 !important; border-radius: 50% !important; background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.12) !important; color: #f1f5f7 !important; font-size: 0 !important; position: relative; }
+.fr-sheet .fr-x::before { content: '\00d7'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #f1f5f7; }
+.fr-sub { margin: 10px 0 0; font-size: 14px; color: #9aa3ad; }
+.fr-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.fr-sheet .fr-actions button[hidden] { display: none !important; }
+/* #237 a name tag you can tap reads as tappable */
+.lk-nametag-remote.lk-tag-tap { pointer-events: auto !important; cursor: pointer; }
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
