@@ -71,7 +71,7 @@ async function api(path, opts) {
       state.account && state.account.token ? { Authorization: 'Bearer ' + state.account.token } : {}),
   }, opts || {}));
   if (!res.ok) {
-    let m = 'api ' + res.status; try { const j = await res.clone().json(); if (j && j.error) m = j.error; } catch {}
+    let m = 'api ' + res.status, body = null; try { const j = await res.clone().json(); body = j; if (j && j.error) m = j.error; } catch {}
     if (res.status === 404 && m === 'player not found' && account?.playerId && account === state.account &&
         path.split(/[/?]/)[2] === account.playerId && path.startsWith('/players/')) {
       // The free host's disk resets when it sleeps, so a saved session outlives its server-side
@@ -79,7 +79,7 @@ async function api(path, opts) {
       recoverStaleSession();
       m = 'Session expired while the game server slept - reconnecting you now.';
     }
-    const e = new Error(m); e.status = res.status; throw e;
+    const e = new Error(m); e.status = res.status; e.data = body; throw e;
   }
   return res.json();
 }
@@ -6058,20 +6058,23 @@ async function renderBadges() {
 
 /* #195 Friends by exact username: request, accept, list. No messages. */
 /* #237 a player's card floats over the world: you tapped someone standing next to you, so the world stays visible */
-function openPlayerCard(pid, name) {
+async function openPlayerCard(pid, name) {
   const old = document.getElementById('player-card'), oldScrim = document.getElementById('player-card-scrim');
   if (old) old.remove(); if (oldScrim) oldScrim.remove();
   const tag = document.querySelector('.lk-nametag-remote[data-pid="' + String(pid).replace(/"/g, '') + '"]');
   const tr = tag ? tag.getBoundingClientRect() : null;
   const scrim = document.createElement('div'); scrim.id = 'player-card-scrim'; scrim.className = 'pc-scrim';
   const box = document.createElement('div'); box.id = 'player-card'; box.className = 'pc-card'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Player card');
-  box.innerHTML = '<header><h2></h2><button type="button" class="pc-x" aria-label="Close player card">Close</button></header><div class="pc-row"><button type="button" class="fr-addfriend">Add friend</button><button type="button" class="fr-watch">Watch</button><button type="button" class="fr-ride">Ride</button></div><p class="fr-msg" role="status"></p>';
+  box.innerHTML = '<header><h2></h2><button type="button" class="pc-x" aria-label="Close player card">Close</button></header><p class="pc-handle"></p><div class="pc-row"><button type="button" class="fr-addfriend">Add friend</button><button type="button" class="fr-watch">Watch</button><button type="button" class="fr-ride">Ride</button></div><p class="fr-msg" role="status"></p>';
   box.querySelector('h2').textContent = name;
   document.body.append(scrim, box);
   /* #240 place it at the bottom unless that box would actually cover the person you tapped */
   { const cr = box.getBoundingClientRect();
     if (tr && !(cr.right <= tr.left || tr.right <= cr.left || cr.bottom <= tr.top || tr.bottom <= cr.top)) box.classList.add('pc-top'); }
   const msg = box.querySelector('.fr-msg'), me = state.account && state.account.playerId;
+  /* #242 the handle is the identity, so the card shows it under the display name */
+  try { const d = await api('/players/' + encodeURIComponent(pid)); const h = d && d.player && d.player.handle;
+    if (h && document.body.contains(box)) box.querySelector('.pc-handle').textContent = '@' + h; } catch {}
   const close = () => { box.remove(); scrim.remove(); };
   scrim.onclick = close; box.querySelector('.pc-x').onclick = close;
   const add = box.querySelector('.fr-addfriend');
@@ -6094,7 +6097,7 @@ async function openFriends() {
   const msg = box.querySelector('.fr-msg'), list = box.querySelector('.fr-list');
   const id = state.account && state.account.playerId; if (!id) { msg.textContent = 'Join first'; return; }
   const post = (a, b) => api('/players/' + id + '/' + a, { method: 'POST', body: JSON.stringify(b) });
-  const row = (p, btns) => { const r = document.createElement('div'); r.className = 'fr-row'; const n = document.createElement('span'); n.textContent = p.name; r.append(n); for (const [t, fn] of btns) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = async () => { try { await fn(); } catch (e) { msg.textContent = e.message; } await load(); }; r.append(b); } return r; };
+  const row = (p, btns) => { const r = document.createElement('div'); r.className = 'fr-row'; const n = document.createElement('span'); n.textContent = p.name + (p.handle ? ' \u00b7 @' + p.handle : ''); r.append(n); for (const [t, fn] of btns) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = async () => { try { await fn(); } catch (e) { msg.textContent = e.message; } await load(); }; r.append(b); } return r; };
   async function load() {
     try {
       const d = await api('/players/' + id + '/friends'); list.textContent = '';
@@ -6105,7 +6108,14 @@ async function openFriends() {
     } catch (e) { msg.textContent = e.message; }
   }
   box.querySelector('.fr-x').onclick = () => box.remove();
-  box.querySelector('form').onsubmit = async ev => { ev.preventDefault(); const inp = ev.target.n; const v = inp.value.trim(); if (!v) return; try { const r = await post('friend-request', { name: v }); msg.textContent = r.status === 'friends' ? 'You are friends' : r.status === 'already friends' ? 'Already friends' : 'Request sent'; inp.value = ''; } catch (e) { msg.textContent = e.message; } await load(); };
+  box.querySelector('form').onsubmit = async ev => { ev.preventDefault(); const inp = ev.target.n; const v = inp.value.trim(); if (!v) return;
+    const pick = async h => { try { const r = await post('friend-request', { handle: h, name: h }); msg.textContent = r.status === 'friends' ? 'You are friends' : r.status === 'already friends' ? 'Already friends' : 'Request sent' + (r.handle ? ' to @' + r.handle : ''); inp.value = ''; list.querySelectorAll('.fr-pick').forEach(b => b.remove()); } catch (e) { msg.textContent = e.message; } await load(); };
+    try { await pick(v); }
+    catch (e) { msg.textContent = e.message;
+      /* #242 a shared name lists its handles instead of dead-ending */
+      if (e.data && Array.isArray(e.data.matches)) { list.querySelectorAll('.fr-pick').forEach(b => b.remove());
+        for (const m of e.data.matches) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-chip fr-pick'; b.textContent = (m.name || 'Player') + (m.handle ? ' @' + m.handle : ''); b.onclick = () => pick(m.handle || m.name); list.prepend(b); } } }
+    await load(); };
   await load();
 }
 
