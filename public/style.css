@@ -1427,8 +1427,8 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #move-hint { visibility: hid
 /* #217 welcome back uses the goal slot as two short lines: the name can be long, so it wraps inside the phone width. */
 #first-goal[data-welcome="1"] { flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal; padding: 8px 14px; border-radius: 16px; max-width: calc(100vw - 24px); }
 #first-goal[data-welcome="1"] b { font-size: 13px; }
-/* #221 stamp card: dark and orange like the rest of the HUD (was teal with a gold edge), and on phones it stops short of the right-hand icon column so the icons are not painted over. Text and position unchanged. */
-.lk-arrival { background: rgba(14,16,22,0.94); border-color: rgba(255,138,42,0.6); }
+/* #221 stamp card: solid dark fill with an orange edge, matching the rest of the HUD (was see-through teal with a gold edge, so toasts and the goal bar showed through it), and on phones it stops short of the right-hand icon column so the icons are not painted over. Text and position unchanged. */
+.lk-arrival { background: #0e1016; border-color: rgba(255,138,42,0.6); }
 .lk-arrival #la-sub { color: #f2e8d8; }
 @media (max-width: 640px) { .lk-arrival { right: 64px; } }
 /* #41 passport progress ring */

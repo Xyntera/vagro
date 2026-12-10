@@ -1,4 +1,4 @@
-time: Thu Dec 10 21:27:28 IST 2026
-current item: #219 London palace wing collider matches the visible box
-next step: New York and remaining cities: straight-walk each landmark; decide Dubai/Tokyo small rings
-last main commit: 77aa70c #219 London palace wing blocks as the visible box, not a disc around it
+time: Fri Dec 11 00:10:19 IST 2026
+current item: #221 landmark arrival card palette
+next step: next polish item: daily drop banner / arrival stack
+last main commit: 3cd0a3e #221 landmark arrival card: dark and orange to match the HUD, and 64px right clearance on phones so the icon column is not painted over
