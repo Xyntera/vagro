@@ -1,4 +1,4 @@
-time: Fri Dec 11 03:41:02 IST 2026
-current item: #248 founder numbers frozen on the row, test players never take one (proof + test)
-next step: #249 next provable thing in the order a player meets it
-last main commit: 4f96148 #248 founder numbers are frozen on the row and a browser-test player never takes one
+time: Fri Dec 11 03:51:46 IST 2026
+current item: #249 first-run spawn at the spire ring + arrival card docked with the goal line inside
+next step: #250 next provable thing in the player path
+last main commit: ac3f96a #249b the arrival card docks below the controls at the measured phone positions
