@@ -244,12 +244,13 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     <button class="lk-close" data-close aria-label="Close place list">×</button>
     <p class="lk-eyebrow">WORLD</p>
     <h1 class="lk-h1" id="travel-title">Pick a place.</h1>
-    <p class="lk-sub">Pins mark the only places built so far. Each has its own live crowd and shared goal; your points carry with you. Land outlines only, no borders drawn. Made with Natural Earth (public domain).</p>
+    <p class="lk-sub">Pins mark every place you can visit.</p>
     <svg id="world-map" class="lk-world-map" viewBox="0 0 360 180" role="group" aria-label="World map with pins for the places you can enter"></svg>
     <label class="lk-label" for="travel-search">Find a place</label>
     <input class="lk-input" id="travel-search" type="search" autocomplete="off" placeholder="City, country or landmark" aria-controls="travel-list world-map">
     <p class="lk-sub" id="travel-results" role="status" aria-live="polite"></p>
     <ul class="lk-city-list" id="travel-list"></ul>
+    <p class="lk-credit">Land outlines only, no borders drawn. Map data: Natural Earth (public domain).</p>
   </aside>
 
   <aside class="lk-panel lk-side" id="panel-goals" hidden role="dialog" aria-modal="true" aria-labelledby="goals-title" tabindex="-1">

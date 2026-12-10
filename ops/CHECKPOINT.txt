@@ -1,4 +1,4 @@
-time: Fri Dec 11 00:17:01 IST 2026
-current item: #221 stamp card solid fill
-next step: polish queue: arrival and drop banner already on bar
-last main commit: 32f0c2a #221 landmark stamp card: solid dark fill so toasts and the goal bar no longer show through it, orange edge kept, 64px right inset on phones
+time: Fri Dec 11 01:29:06 IST 2026
+current item: #222-#224 phone polish (toast column, HUD fill token, menu/world panels)
+next step: next: ask main on duplicate distance readout and the mid-screen drag-to-walk card
+last main commit: 16c6d0e #222 toast column: pills keep their natural width but can no longer exceed the landmark card, so stacked toasts never read past the card edge or under the side icons
