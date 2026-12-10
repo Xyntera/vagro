@@ -1,4 +1,4 @@
-time: Fri Dec 11 03:59:12 IST 2026
-current item: #250 city goal bar hidden until it applies + 2-line arrival description
-next step: #251 next provable thing in the player path
-last main commit: 2f7207a #250 the arrival description holds two lines and the city goal bar waits until there is something to show
+time: Fri Dec 11 04:18:18 IST 2026
+current item: #250b city goal bar hidden by default, revealed by poll
+next step: 3min/5min player checkpoints (session 2+3 on resumed player)
+last main commit: b71d2dc #250b the city goal bar starts hidden and is revealed by the poll
