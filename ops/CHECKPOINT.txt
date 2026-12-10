@@ -1,4 +1,4 @@
-time: Thu Dec 10 06:15:42 IST 2026
-current item: #161 done
-next step: idle: queue clear
-last main commit: 0a92547 #161 step 3: shorter Stage events intro (copy only)
+time: Thu Dec 10 08:28:10 IST 2026
+current item: #181 camera framing (pitch .05/dist 15 default, hub+Kerala unchanged)
+next step: idle: queue clear; next = GitHub poll for new PRs
+last main commit: 5c0b696 #181 B: lower, farther default spawn camera (pitch .05, dist 15): less asphalt, whole landmark in frame; hub and Kerala unchanged

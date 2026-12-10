@@ -195,6 +195,17 @@ function sfxStamp() { /* #198 batch 2: soft low thump then a rising two-note pin
     o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t + d); o.stop(t + d + len + .04);
   });
 }
+function sfxTaxi(kind) { /* #198 batch 5: taxi cues - hail chirp, cab-arrived double beep, door clunk when you hop in, soft chime when the ride ends. Original synth, quiet, off when muted or low data. */
+  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const P = { hail: [[740, 0, .09, 'square', .045], [988, .1, .12, 'square', .04]],
+    arrive: [[660, 0, .1, 'sine', .07], [880, .13, .14, 'sine', .06]],
+    in: [[120, 0, .13, 'sine', .16], [900, .05, .04, 'square', .03]],
+    end: [[520, 0, .12, 'triangle', .06], [392, .1, .22, 'triangle', .05]] };
+  const notes = P[kind] || [];
+  notes.forEach(([f, d, len, ty, v]) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t + d); if (f < 200) o.frequency.exponentialRampToValueAtTime(60, t + d + len);
+    g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(v, t + d + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d + len);
+    o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t + d); o.stop(t + d + len + .04); });
+}
 addEventListener('pointerdown', e => { const t = e.target; if (t && t.closest && t.closest('button')) sfxTick(); }, { capture: true, passive: true });
 let stepBuf = null;
 function footstep(hard, run) { /* #85 short filtered noise tick: bright on asphalt and pavement, soft on ground */
@@ -1643,6 +1654,7 @@ function startTaxi(p) {
   car.position.set(ax, worldData.groundY(), az); car.rotation.y = heading; scene.add(car);
   state.taxi = { phase: 'arrive', bay, target: p, drop, car, stuckT: 0, lastD: 1e9 };taxiControl();
   pushToast(bay.walk > 8 ? 'Taxi coming to the roadside ~' + bay.walk + ' m from you. Meet it there - free, no fare.' : 'Taxi on the way to you. Free, no fare.', 'taxi', true);
+  sfxTaxi('hail'); /* #198 batch 5 */
 }
 function taxiControl(){const b=$('btn-endtaxi'),t=state.taxi;b.hidden=!t;b.textContent=t&&t.phase==='stopped'?'Try exit':t&&t.phase==='drive'?'End ride':'Cancel taxi';b.setAttribute('aria-label',t&&t.phase==='stopped'?'Try exiting the stopped taxi':t&&t.phase==='drive'?'End taxi ride here':'Cancel taxi pickup');}
 function taxiPlanDistance(t) {
@@ -1682,7 +1694,7 @@ function finishTaxiRide(msg,arrival=false){
  const t=state.taxi;if(!['drive','stopped'].includes(t?.phase))return false;
  const exit=vehicleExitPoint();
  if(!exit){t.finish={msg,arrival};t.phase='stopped';state._resetInput?.();taxiControl();taxiStatus();pushToast('Taxi stopped. No clear place to get out here.','taxi',true);return false;}
- cancelTaxi(msg);player.x=exit.x;player.z=exit.z;state._resetInput?.();
+ cancelTaxi(msg);player.x=exit.x;player.z=exit.z;state._resetInput?.(); sfxTaxi('end'); /* #198 batch 5 */
  if(arrival&&t.drop?.walk>6)localMap.chooseTaxiArrival(state.city,t.target);
  if(arrival&&state._taxiFrom){const fare=Math.max(1,Math.round(Math.hypot(player.x-state._taxiFrom.x,player.z-state._taxiFrom.z)/40));let tot=0;try{tot=(+localStorage.getItem('lk.ride.credits')||0)+fare;localStorage.setItem('lk.ride.credits',String(tot));}catch{}pushToast('Fare: '+fare+' ride credit'+(fare===1?'':'s')+' (free, separate from season points). Rides so far: '+tot,'taxi');}
  return true;
@@ -1904,7 +1916,7 @@ function taxiStep(dt) {
   if (t.phase === 'arrive') { // roll in to the roadside bay along the corridor
     const goal = t.bay || player;
     const dx = goal.x - t.car.position.x, dz = goal.z - t.car.position.z, d = Math.hypot(dx, dz);
-    if (d < 1.2) { if(!taxiApproachClear(t.car.position.x,t.car.position.z,goal.x,goal.z,(x,z,m)=>worldData.roadAsphalt(x,z,m),taxiBlockedAt,.5,(x0,z0,x1,z1)=>taxiClearLine(x0,z0,x1,z1,2.4))){cancelTaxi('The roadside approach is blocked. Try another pickup point.');return null;} t.car.position.set(goal.x, t.car.position.y, goal.z); t.phase = 'wait'; t.waitT = 0;
+    if (d < 1.2) { if(!taxiApproachClear(t.car.position.x,t.car.position.z,goal.x,goal.z,(x,z,m)=>worldData.roadAsphalt(x,z,m),taxiBlockedAt,.5,(x0,z0,x1,z1)=>taxiClearLine(x0,z0,x1,z1,2.4))){cancelTaxi('The roadside approach is blocked. Try another pickup point.');return null;} t.car.position.set(goal.x, t.car.position.y, goal.z); t.phase = 'wait'; t.waitT = 0; sfxTaxi('arrive'); /* #198 batch 5 */
       if (Math.hypot(player.x - goal.x, player.z - goal.z) >= 2.6) pushToast('Your taxi is waiting at the roadside' + (t.bay && t.bay.walk > 8 ? ', ~' + t.bay.walk + ' m from you' : '') + '.', 'taxi', true);
       return null; }
     const s = Math.min(d, 13 * dt),nx=t.car.position.x+dx/d*s,nz=t.car.position.z+dz/d*s;
@@ -1920,7 +1932,7 @@ function taxiStep(dt) {
     if (d >= 2.6) t.boardBlocked = false;
     if (boardingClear) { // board at the cab only across a clear short pedestrian segment
       player.x = t.car.position.x; player.z = t.car.position.z; player.dir = t.car.rotation.y;
-      const boardedCar=t.car; t.car = null; setVehicle(player, 'taxi', 0, boardedCar); $('btn-ride').classList.add('is-on'); t.phase = 'drive';state._resetInput?.();taxiControl();
+      const boardedCar=t.car; t.car = null; setVehicle(player, 'taxi', 0, boardedCar); $('btn-ride').classList.add('is-on'); t.phase = 'drive';state._resetInput?.();taxiControl(); sfxTaxi('in'); /* #198 batch 5 */
       pushToast('Hop in: heading to ' + (t.target.taxiLabel || t.target.name.replace(/ \(.*$/, '')) + '.', 'taxi', true); return null; }
     t.waitT = (t.waitT || 0) + dt; if (t.waitT > 120) cancelTaxi('Your taxi waited and left.');
     return null;
@@ -5369,7 +5381,7 @@ function ludoRender() {
 }
 document.addEventListener('DOMContentLoaded', boot);
 { const cl = document.getElementById('credits-link'); if (cl) cl.onclick = e => { e.preventDefault(); setPanel('help'); }; }
-window.__lk = { sfxMount, sfxEmote, get player(){return player;}, get cam(){return cam;}, get worldData(){return worldData;}, showArrival, sfxStamp, goalBurst, toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, get cityAmbience() { return { kind: cityBed ? cityBed.kind : null, unlocked: audioUnlocked, on: !!(cityBed && cityBed._open) }; }, /* #173 */ /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateDustPuffs(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get dust() { return dustPool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
+window.__lk = { sfxMount, sfxEmote, sfxTaxi, get player(){return player;}, get cam(){return cam;}, get worldData(){return worldData;}, showArrival, sfxStamp, goalBurst, toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, get cityAmbience() { return { kind: cityBed ? cityBed.kind : null, unlocked: audioUnlocked, on: !!(cityBed && cityBed._open) }; }, /* #173 */ /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateDustPuffs(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get dust() { return dustPool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
 
 /* ---- social DMs / server block / report (SOCIAL flag; every path below is unreachable when SOCIAL_ON is false) ---- */
 var SOCIAL_ON = false, PAIR_UI_ON=false;
