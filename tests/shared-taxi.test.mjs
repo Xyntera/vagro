@@ -31,7 +31,7 @@ const join = (j, n) => j('/api/join', { method: 'POST', headers: H, body: JSON.s
 const ping = (j, p, veh, x) => j('/api/players/' + p.player.id + '/ping', A(p.token, { x, z: 0, dir: 0, moving: false, veh, city: 'paris' }));
 {
   const j = mkj(off.B), a = await join(j, 'RiderOff');
-  let r = await j('/api/players/' + a.player.id + '/taxi', G(a.token)); ok(r.s === 404, 'off: GET 404');
+  let r = await j('/api/players/' + a.player.id + '/taxi', G(a.token)); ok(r.s === 200 && r.b.on === false && r.b.open.length === 0, 'off: GET answers on:false, no 404 ' + r.s + JSON.stringify(r.b));
   r = await j('/api/players/' + a.player.id + '/taxi', A(a.token, { op: 'request' })); ok(r.s === 404, 'off: POST 404');
 }
 {

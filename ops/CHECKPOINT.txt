@@ -1,4 +1,4 @@
-time: Thu Dec 10 13:53:00 IST 2026
-current item: Ludo no-legal-move toast + taxi chip focus handoff (254f48c)
-next step: travel gate keyboard pass
-last main commit: 254f48c Ludo: say so when a roll has no legal move (the turn passed and the dice cleared, which looked like the press did nothing). Taxi chip: focus goes to Ride or Menu when the chip is removed.
+time: Thu Dec 10 13:58:49 IST 2026
+current item: Travel gate keyboard pass fixes (10d733a)
+next step: waiting on #198 go + real phone for #19
+last main commit: 10d733a Travel gate keyboard pass fixes: the Travel button's spoken name matches its visible words, the road gate is no longer announced as a flight search, starting a crossing says where you are going and that Escape turns back, and Escape now turns back mid-crossing.
