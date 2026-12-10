@@ -1,4 +1,4 @@
-time: Fri Dec 11 03:25:08 IST 2026
-current item: #243 shared-name chips proven with 3 accounts; #244/#244b claim screen live behind ?claim=1 with server-side rules (3-20, letter first, reserved, unique, 10/h), chips air + empty state + capitalised message
-next step: Next: step three entry point for the claim screen - main picks passport vs player card. Test handle @glaqz_demo was released back to the test player. Unproven: 10/h limit
-last main commit: 4ce9a7c #244b the handle actions are on the allowed list
+time: Fri Dec 11 03:27:41 IST 2026
+current item: #245 passport handle entry + claim card
+next step: #246 player card second entry point (if one-liner) / next queue item
+last main commit: d8869bb #245 the handle lives in the passport next to the display name; the claim card hugs its content
