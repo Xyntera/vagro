@@ -1431,6 +1431,7 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #move-hint { visibility: hid
 .lk-toast { background: #0e1016; border-color: rgba(255,138,42,0.5); color: #f2e8d8; }
 .lk-credit { font-size: 10.5px; line-height: 1.45; color: rgba(238,242,244,0.5); margin: 14px 0 2px; }
 .lk-goal, #landmark-hint, .lk-landmark, #first-goal { background: #0e1016 !important; }
+.lk-hud .lk-brand, .lk-hud .lk-pill, .lk-hud .lk-icon { background: #0e1016 !important; }
 #landmark-hint-text[data-d]:not([data-d=""]) { background: #0e1016; }
 
 /* #222 toasts on phones: one column the width of the landmark card, so a stacked toast can never be wider than the card and nothing reads past its edge or under the side icons. Short toasts stay pills. When the landmark card is up the column drops below it instead of hiding behind it. */
