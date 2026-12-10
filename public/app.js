@@ -622,7 +622,7 @@ function bumpGoal(key, city, amt) {
     const before = s.n[key] || 0; if (before >= g[2]) return;
     if (key === 'city') { if (!city || s.cities.includes(city)) return; s.cities.push(city); s.n.city = s.cities.length; } else s.n[key] = Math.min(g[2], before + (amt || 1));
     localStorage.setItem('vagro.goals', JSON.stringify(s));
-    if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; syncFirstGoal(); } /* #163 */
+    if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) prefSet('fgoal', '1'); syncFirstGoal(); } /* #163 #209 once stamped, the welcome goal never comes back */
     if (s.n[key] >= g[2]) { pushToast('Goal done: ' + g[1], 'goal'); if (GOALS.every(x => (s.n[x[0]] || 0) >= x[2])) setTimeout(() => pushToast('All of today\'s goals done. See you tomorrow.', 'goal'), 1200); }
   } catch { /* goals are cosmetic */ }
 }
@@ -633,6 +633,7 @@ function syncFirstGoal(dist) {
   if (state.city !== 'elysiumhub' && !LANDMARK_NAMES[state.city]) { el.hidden = true; return; } /* #184 label-only districts have no stamp to chase: never show a stale 'Stamp the ...' goal there */
   if (state._fgStamp == null) { try { state._fgStamp = (goalState().n.stamp || 0) >= 1; } catch { state._fgStamp = false; } }
   if (state._fgStamp && !el.classList.contains('is-live')) { el.hidden = true; return; }
+  if (prefGet('fgoal', '0') === '1' && !el.classList.contains('is-live')) { el.hidden = true; return; } /* #209 first session only: once the goal is stamped the pill has done its job for good, not just for today */
   if (dist == null && player) dist = Math.round(Math.hypot(player.x, player.z + 26));
   const label = state.city === 'elysiumhub' ? 'Stamp the spire' : 'Stamp the landmark';
   const count = state._fgStamp ? 'Done' : (dist == null ? '' : dist + ' m');
