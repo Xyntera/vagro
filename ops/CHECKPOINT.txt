@@ -1,4 +1,4 @@
-time: Fri Dec 11 05:17:34 IST 2026
-current item: #260 collect proof + #261 name tag fade band, probe removed
-next step: visually verify the name tag fade with two players; blind 30s collect timing
-last main commit: 08c2132 #261 name tags fade where the pill and daily line are; temporary probe removed
+time: Fri Dec 11 05:22:15 IST 2026
+current item: #262 single-award toast + orange floats (no burst total, no green)
+next step: capture pickup screenshot of new toast; tag fade with second player standing in the pill band
+last main commit: d48fe43 #262 collect toast shows the single award + popup floats on palette orange (no green, no burst total)
