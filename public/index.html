@@ -48,6 +48,7 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
 
   <div class="lk-play-wrap" id="play" hidden>
     <div class="lk-stage" id="stage"><canvas class="lk-canvas" id="canvas" aria-label="Vagro 3D world. Use W A S D or arrow keys to walk, drag to look around. On touchscreens drag left to walk, right to look, or pinch on the right to zoom."></canvas><div id="labels" aria-hidden="true"></div><div id="joy" hidden><div id="joy-knob"></div></div></div>
+    <div id="move-hint" hidden><b>Drag to walk</b><span>drag the right side to look</span></div>
 
     <header class="lk-hud">
       <div class="lk-brand">VAGRO · <span id="brand-city">World</span></div>
