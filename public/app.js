@@ -679,14 +679,20 @@ function syncFirstGoal(dist) {
     const lab = $('first-goal-label'), num = $('first-goal-count');
     const d = player ? Math.max(0, Math.round(Math.hypot(player.x - state._trav.x, player.z - state._trav.z))) : null;
     const ds = d == null ? '' : d + ' m';
-    if (lab && lab.textContent !== 'Find the little traveler') lab.textContent = 'Find the little traveler';
+    /* #252 the find stays a find (2.5 m, no permanent pointer), but a player who has not spotted them gets one short direction after 20 s: which side of the spire they are on. */
+    if (state._travT0 == null) state._travT0 = Date.now();
+    const help = Date.now() - state._travT0 > 20000;
+    const sameSide = player ? (player.x * state._trav.x + (player.z + 26) * (state._trav.z + 26)) > 0 : true;
+    const label = help ? (sameSide ? 'Little traveler · this side' : 'Little traveler · far side') : 'Find the little traveler';
+    if (lab && lab.textContent !== label) lab.textContent = label;
     if (num && num.textContent !== ds) num.textContent = ds;
-    if (el.dataset.trav !== '1') { el.dataset.trav = '1'; el.dataset.next = ''; el.setAttribute('aria-label', 'Find the little traveler. They are hiding close to the spire.'); }
+    if (el.dataset.trav !== '1') { el.dataset.trav = '1'; el.dataset.next = ''; }
+    { const al = 'Find the little traveler. They are hiding close to the spire.' + (help ? (sameSide ? ' They are on your side of the spire.' : ' They are on the far side of the spire.') : ''); if (el.getAttribute('aria-label') !== al) el.setAttribute('aria-label', al); }
     el.classList.remove('is-done'); el.classList.add('is-live');
     if (el.hidden) el.hidden = false;
     return;
   }
-  if (el.dataset.trav === '1') { el.dataset.trav = ''; if (el.dataset.next === '1') el.dataset.next = ''; }
+  if (el.dataset.trav === '1') { el.dataset.trav = ''; if (el.dataset.next === '1') el.dataset.next = ''; state._travT0 = null; }
   if (state._fgNext && fgNextActive()) {
     const lab = $('first-goal-label'), num = $('first-goal-count');
     if (lab && lab.textContent !== 'Visit another city') lab.textContent = 'Visit another city';
