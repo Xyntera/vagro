@@ -1,4 +1,4 @@
-time: Thu Dec 10 13:24:00 IST 2026
-current item: Keyboard: minigame start/leave keeps focus in the panel (0673f2f live); open: Enter on Roll dice sometimes no-ops
-next step: investigate Roll dice keyboard activation (ludoBusy guard suspected)
-last main commit: 0673f2f Keyboard: starting or leaving a minigame no longer drops focus onto the page body; focus stays inside the open panel.
+time: Thu Dec 10 13:36:44 IST 2026
+current item: Ludo Roll stays in place with aria-disabled; focus stays on it 6/6 (bad7b80 live). Roll press still lost 3/6 - node-replacement hypothesis next
+next step: instrument keydown/keyup/click + node identity per press; then taxi chip + travel gate
+last main commit: bad7b80 Ludo: Roll stays in place with aria-disabled instead of hiding between turns, which is what was dropping keyboard focus.

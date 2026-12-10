@@ -1063,13 +1063,21 @@ async function stApi(body) { const id = state.account.playerId; return body === 
 async function stProbe() { if (ST.on !== null) return ST.on; if (!state.account) return false; try { await stApi(); ST.on = true; } catch { ST.on = false; } return ST.on; }
 function lkAnnounce(text) { let a = $('lk-announce'); if (!a) { a = document.createElement('div'); a.id = 'lk-announce'; a.className = 'lk-sr'; a.setAttribute('role', 'status'); a.setAttribute('aria-live', 'polite'); document.body.appendChild(a); } if (a.textContent !== text) a.textContent = text; }
 function stChip(text, btns) {
+  /* #200 the chip used to be thrown away and rebuilt on every change, which dropped keyboard focus off its buttons at the exact moment they became useful. Update it in place instead. */
   let c = $('st-chip'); if (!text) { c?.remove(); lkAnnounce(''); return; }
-  const key = text + '|' + btns.map(b => b[0]).join(',');
+  const want = btns.map(b => b[0]), key = text + '|' + want.join(',');
   if (c && c.dataset.k === key) return;
-  c?.remove(); c = document.createElement('div'); c.id = 'st-chip'; c.dataset.k = key; lkAnnounce(text);
-  const t = document.createElement('span'); t.textContent = text; c.appendChild(t);
-  for (const [label, fn] of btns) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; c.appendChild(b); }
-  document.body.appendChild(c);
+  if (!c) { c = document.createElement('div'); c.id = 'st-chip'; document.body.appendChild(c); }
+  const t = c.querySelector('span'); if (t) t.textContent = text; else { const sp = document.createElement('span'); sp.textContent = text; c.insertBefore(sp, c.firstChild); }
+  lkAnnounce(text);
+  const have = [...c.querySelectorAll('button')].map(b => b.textContent);
+  if (have.join(',') !== want.join(',')) {
+    const wasOn = c.contains(document.activeElement) ? document.activeElement.textContent : null;
+    c.querySelectorAll('button').forEach(b => b.remove());
+    for (const [label, fn] of btns) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; c.appendChild(b); }
+    if (wasOn) { const again = [...c.querySelectorAll('button')].find(b => b.textContent === wasOn); if (again) again.focus({ preventScroll: true }); }
+  } else [...c.querySelectorAll('button')].forEach((b, i) => { b.onclick = btns[i][1]; });
+  c.dataset.k = key;
 }
 async function stDone() { ST.req = false; ST.drvId = null; ST.drvName = null; stChip(null); try { await stApi({ op: 'cancel' }); } catch {} }
 async function stCall() {
