@@ -3556,7 +3556,10 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   pushToast('Welcome! +15 points', null, true);
   /* #217 the returning marker is read before the first play, so a first visit never looks like a return */
   state._returning = prefGet('seenplay', '') === '1'; prefSet('seenplay', '1');
-  state.panel = 'none'; setPanel('none'); await loadCity('elysiumhub'); inviteJoin(); meetJoin(); inviteFromUrl(); // new players start at the X Layer Hub, the map is one tap away in the menu
+  /* #218 a returning player resumes the last city they were in; a first visit, or a city that no longer exists, starts at the hub */
+  let startCity = 'elysiumhub';
+  try { const rc = JSON.parse(localStorage.getItem('vagro.pref.recent') || '[]'); const cand = rc.find(x => x && x !== 'elysiumhub' && CITY_DEFS[x]); if (cand) startCity = cand; } catch { /* no recent list: hub */ }
+  state.panel = 'none'; setPanel('none'); await loadCity(startCity); inviteJoin(); meetJoin(); inviteFromUrl(); // new players start at the X Layer Hub, the map is one tap away in the menu
   chime([392, 523, 659], .4);
 }
 
