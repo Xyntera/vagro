@@ -773,6 +773,7 @@ function cleanLook(raw, base) {
   }
   return out;
 }
+function provisionalHandle(id) { return 'explorer' + crypto.createHash('md5').update(String(id)).digest('hex').slice(0, 8); }
 function publicPlayer(p) {
   return { id: p.id, name: p.name, handle: p.handle || null, district: p.district, city: p.city || 'kerala', points: Number(p.points), look: p.look, auth: p.auth, wallet: p.wallet || null, walletVerified: Boolean(p.walletVerified), joinedAt: p.joinedAt, founder: (typeof founderCache !== 'undefined' && founderCache.map.get(p.id)) || null, pilot: Boolean(p.facts && p.facts.flew) };
 }
@@ -1001,6 +1002,8 @@ async function handleApi(req, res, url, parts) {
       auth: 'guest', joinedAt: new Date().toISOString(), lastSeen: Date.now(),
     };
     await store.putPlayer(player);
+    /* #242 every player gets a provisional handle at join, the same recipe the migration used for the 530 already here */
+    try { await store.setHandle(player.id, provisionalHandle(player.id)); } catch { try { await store.setHandle(player.id, 'explorer' + crypto.randomBytes(4).toString('hex')); } catch { /* the claim screen can still set one */ } }
     if (founderCache.map.size < FOUNDER_CAP) founderCache.at = 0;
     if (district !== 'none') await store.bumpDistrict(district, 1, JOIN_BONUS);
     return send(res, 201, { player: publicPlayer(player), token: rawToken, joinBonus: JOIN_BONUS });
