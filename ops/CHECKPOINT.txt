@@ -1,4 +1,4 @@
-time: Fri Dec 11 01:36:02 IST 2026
-current item: #225 toasts dark+orange, world panel one-line intro + credit footnote, solid goal pill
-next step: next: report to main
-last main commit: b8800c7 #225 follow-up: solid goal pill so a toast fading behind it does not read through it
+time: Fri Dec 11 01:41:27 IST 2026
+current item: #225 solid distance pill and city goal bar (pixel-verified 14,16,22)
+next step: next: report pixel proof
+last main commit: 5a7e37c #225 distance pill and city goal bar solid on the card fill (they were translucent with backdrop blur, so the sky showed through); size, position and content unchanged
