@@ -5640,7 +5640,9 @@ function dropChip() {
     const ang = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, dir = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(ang / 45) % 8];
     txt = 'Drop ' + m + 'm ' + dir + ' +' + d.reward + ' pts';
   }
-  if (el.textContent !== txt) el.textContent = txt; if (el.hidden) el.hidden = false;
+  if (el.textContent !== txt) el.textContent = txt;
+  const al = txt + '. Opens the world map.'; if (el.getAttribute('aria-label') !== al) el.setAttribute('aria-label', al);
+  if (el.hidden) el.hidden = false;
 }
 setInterval(() => { if (state.account && state.account.playerId) { if (Date.now() - dropAt > 120000) dropRefresh(); else dropChip(); } }, 1500);
 let dmErr = false; const dmMsg = (t, err) => { $('dm-status').textContent = t; dmErr = !!err; };
@@ -6042,4 +6044,12 @@ async function openFriends() {
   await load();
 }
 
+/* #216 the drop banner is a pill like the points pill, so it reads as tappable: make the tap go somewhere.
+   It stays inert mid-ride and mid-crossing, where opening the travel panel would fight the thing in progress. */
+{ const dc = document.getElementById('drop-chip'); if (dc && !dc.dataset.tap) { dc.dataset.tap = '1';
+  dc.setAttribute('role', 'button'); dc.tabIndex = 0;
+  const go = () => { if (state.stage !== 'play' || state.transit || state.journey || state._ride || (player && player.vkind)) return; const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); };
+  dc.addEventListener('click', go);
+  dc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+} }
 { const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('click', () => { if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } if (!state._fgStamp) pushToast('Walk up to the landmark to stamp it'); }); } } /* UX: the goal pill reads as tappable, so say what to do */

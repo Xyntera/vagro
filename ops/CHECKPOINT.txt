@@ -1,4 +1,4 @@
-time: Thu Dec 10 18:31:45 IST 2026
-current item: #213 TAP TO TALK label waits for the first real move
-next step: 5:49pm list complete (1,2,3,6); awaiting Glaqz phone run
-last main commit: 92d123d Hold the TAP TO TALK label until the player has moved (#213)
+time: Thu Dec 10 19:00:26 IST 2026
+current item: #214 next-step pill after the first stamp + #215 star legend in place
+next step: second two minutes: report done; continue looking for the third-minute gaps
+last main commit: 45302c2 Star legend sits in the landmark line, not in a toast (#215)
