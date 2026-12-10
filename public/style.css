@@ -1212,6 +1212,9 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
   pointer-events: none;
 }
 #first-goal[hidden] { display: none !important; }
+/* #209 phones: the first goal is a new player's one clear objective on screen. It keeps its own slot
+   below the landmark chip, so it does not fight the chip or the drop banner. */
+@media (max-width: 640px) { #first-goal:not([hidden]) { display: flex !important; } }
 #first-goal b { color: #ffb066; font-variant-numeric: tabular-nums; }
 #first-goal.is-done { border-color: rgba(126, 214, 154, .95); }
 #first-goal.is-done b { color: #9ee6b8; }
