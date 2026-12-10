@@ -1,4 +1,4 @@
-time: Fri Dec 11 03:37:38 IST 2026
-current item: #247 test-player marker column + auto-mark on join, 84 old rig rows marked
-next step: #248 next queue item: player-facing order
-last main commit: 248ae75 #247 browser-test players get a durable marker on the row, invisible in the game
+time: Fri Dec 11 03:41:02 IST 2026
+current item: #248 founder numbers frozen on the row, test players never take one (proof + test)
+next step: #249 next provable thing in the order a player meets it
+last main commit: 4f96148 #248 founder numbers are frozen on the row and a browser-test player never takes one

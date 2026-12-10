@@ -1487,6 +1487,11 @@ body:has(#first-goal:not([hidden])) #landmark-hint-text { display: none; }
 .lk-arrival { background: #0e1016; border-color: rgba(255,138,42,0.6); }
 .lk-arrival #la-sub { color: #f2e8d8; }
 @media (max-width: 640px) { .lk-arrival { right: 64px; } }
+/* #249 the arrival docks at the bottom edge, below the controls, so the landmark it describes and the player stay in view.
+   The goal line lives inside the card, so one arrival is one element. */
+@media (max-width: 640px) { .lk-arrival { top: auto; bottom: 136px; left: 12px; right: 84px; padding: 10px 14px; text-align: left; } } /* 136 px clears the Run/Jump row at 716-760, right 84 clears the mic at 314+ */
+.lk-arrival #la-goal { margin-top: 6px; color: #ff8a2a; font-size: 12.5px; font-weight: 700; }
+.lk-arrival #la-goal[hidden] { display: none; }
 /* #227 desktop: the distance chip's shell is only a shell while the chip carries its own text. Above 520px the phone rule that strips the shell does not apply, so once #226 hides the text the shell painted a dark pill around a bordered Copy meet link button (a box inside a box, 12px of dead fill on the left). When the text is gone the shell paints nothing, so the chip stands on its own and lines up with the pills above it. The chip also takes the same solid card fill as the rest of the HUD instead of a see-through one. */
 body:has(#first-goal:not([hidden])) #landmark-hint { background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
 #meet-link-btn { background: #0e1016 !important; }
