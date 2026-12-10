@@ -2894,10 +2894,12 @@ function placeNameTag(tag,x,y,z,occupied){
  const anchorX=(_v.x*.5+.5)*innerWidth,anchorY=(-_v.y*.5+.5)*innerHeight;
  const px=Math.max(8+tag.width/2,Math.min(innerWidth-8-tag.width/2,anchorX));
  if(Math.abs(px-anchorX)>48){tag.el.style.display='none';return;}
+ const fadeTop=118,fadeEnd=78; /* #236 a name tag fades out as it rises into the mission pill's band instead of being sliced by it */
  for(const rise of[0,tag.height+6,(tag.height+6)*2]){
   const py=anchorY-rise,r={left:px-tag.width/2,right:px+tag.width/2,top:py-tag.height,bottom:py};
-  if(r.top<8||r.bottom>innerHeight-8||occupied.some(q=>r.left<q.right+6&&r.right>q.left-6&&r.top<q.bottom+6&&r.bottom>q.top-6))continue;
-  tag.screen=r;occupied.push(r);tag.el.style.display='block';tag.el.style.left=px+'px';tag.el.style.top=py+'px';return;
+  if(r.bottom>innerHeight-8||occupied.some(q=>r.left<q.right+6&&r.right>q.left-6&&r.top<q.bottom+6&&r.bottom>q.top-6))continue;
+  const op=r.top>=fadeTop?1:(r.top-fadeEnd)/(fadeTop-fadeEnd); if(op<=0)continue;
+  tag.screen=r;occupied.push(r);tag.el.style.display='block';tag.el.style.opacity=op>=1?'':op.toFixed(2);tag.el.style.left=px+'px';tag.el.style.top=py+'px';return;
  }
  tag.el.style.display='none';
 }
@@ -5661,17 +5663,20 @@ function beenToCity() {
   return false;
 }
 function dropChip() {
-  const el = document.getElementById('drop-chip'); if (!el) return;
-  if (!DROP || !DROP.drop || !state.account || !state.account.playerId || !beenToCity()) { if (!el.hidden) el.hidden = true; return; }
-  const d = DROP.drop; let txt = 'Daily drop: ' + d.cityName + ' +' + d.reward + ' pts';
+  /* #236 the world view keeps one line at the top: the mission pill. The daily drop lives in Goals now. */
+  const el = document.getElementById('drop-chip'); if (el && !el.hidden) el.hidden = true;
+  const gd = document.getElementById('goals-drop'), gs = document.getElementById('goals-drop-s');
+  if (!gd || !gs) return;
+  if (!DROP || !DROP.drop || !state.account || !state.account.playerId || !beenToCity()) { if (!gd.hidden) gd.hidden = true; return; }
+  const d = DROP.drop; let txt = d.cityName + ' \u00b7 +' + d.reward + ' pts';
   if (player && state.city === d.city && Number.isFinite(player.x)) {
     const dx = d.x - player.x, dz = d.z - player.z, m = Math.round(Math.hypot(dx, dz));
     const ang = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, dir = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(ang / 45) % 8];
-    txt = 'Drop ' + m + 'm ' + dir + ' +' + d.reward + ' pts';
+    txt = m + ' m ' + dir + ' \u00b7 +' + d.reward + ' pts';
   }
-  if (el.textContent !== txt) el.textContent = txt;
-  const al = txt + '. Opens the world map.'; if (el.getAttribute('aria-label') !== al) el.setAttribute('aria-label', al);
-  if (el.hidden) el.hidden = false;
+  if (gs.textContent !== txt) gs.textContent = txt;
+  const al = 'Daily drop: ' + d.cityName + ' +' + d.reward + ' points. Opens the world map.'; if (gd.getAttribute('aria-label') !== al) gd.setAttribute('aria-label', al);
+  if (gd.hidden) gd.hidden = false;
 }
 setInterval(() => { if (state.account && state.account.playerId) { if (Date.now() - dropAt > 120000) dropRefresh(); else dropChip(); } }, 1500);
 let dmErr = false; const dmMsg = (t, err) => { $('dm-status').textContent = t; dmErr = !!err; };
@@ -6075,6 +6080,9 @@ async function openFriends() {
 
 /* #216 the drop banner is a pill like the points pill, so it reads as tappable: make the tap go somewhere.
    It stays inert mid-ride and mid-crossing, where opening the travel panel would fight the thing in progress. */
+{ const gd = document.getElementById('goals-drop'); if (gd && !gd.dataset.tap) { gd.dataset.tap = '1';
+  gd.addEventListener('click', () => { if (state.stage !== 'play' || state.transit || state.journey || state._ride || (player && player.vkind)) return; setPanel('goals'); const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); });
+} }
 { const dc = document.getElementById('drop-chip'); if (dc && !dc.dataset.tap) { dc.dataset.tap = '1';
   dc.setAttribute('role', 'button'); dc.tabIndex = 0;
   const go = () => { if (state.stage !== 'play' || state.transit || state.journey || state._ride || (player && player.vkind)) return; const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); };

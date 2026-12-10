@@ -258,6 +258,10 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     <p class="lk-eyebrow">TODAY</p>
     <h1 class="lk-h1" id="goals-title">Daily goals</h1>
     <p class="lk-sub">Five small things to do today. Progress is kept on this device and resets at midnight. No points are paid for these, they are for fun.</p>
+    <button type="button" class="gl-drop" id="goals-drop" hidden>
+      <span class="gl-drop-t">Daily drop</span>
+      <span class="gl-drop-s" id="goals-drop-s"></span>
+    </button>
     <ul id="goal-list" class="gl-list"></ul>
   </aside>
   <aside class="lk-panel lk-side" id="panel-settings" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1">
