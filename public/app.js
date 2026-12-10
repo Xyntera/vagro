@@ -723,12 +723,21 @@ function syncFirstGoal(dist) {
   el.classList.toggle('is-done', !!state._fgStamp);
   if (state._fgStamp && !el._bye) el._bye = setTimeout(() => { el.hidden = true; state._fgNext = true; syncFirstGoal(); }, 8000); /* outlasts the arrival card so Done is still there when it fades */
 }
+/* #258 the rule, not a one-off reorder: a daily goal reaches the HUD only if it can be finished where the player is standing, in any city.
+   collect needs a live pickup near enough to walk to; stamp needs a landmark in this city that is not stamped yet.
+   chat, city and route are deliberately not offered yet: chat has not been measured, and city and route cannot be finished on the spot. */
+function dailyGoalLocal(g) {
+  const k = g[0];
+  if (k === 'collect') { if (!player) return false; return pickups.some(p => p.alive !== false && Math.hypot(p.x - player.x, p.z - player.z) < 60); }
+  if (k === 'stamp') return !!(LANDMARK_NAMES[state.city] && !(state._passport && state._passport[state.city]));
+  return false;
+}
 /* #256 the HUD always carries one unfinished daily goal, and it moves on the moment that goal completes. */
 function syncDailyLine() {
   const el = $('daily-line'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
   const s = goalState(); let pick = null;
-  for (const g of GOALS) if ((s.n[g[0]] || 0) < g[2]) { pick = g; break; }
+  for (const g of GOALS) if ((s.n[g[0]] || 0) < g[2] && dailyGoalLocal(g)) { pick = g; break; }
   if (!pick) { el.hidden = true; return; }
   const n = Math.min(s.n[pick[0]] || 0, pick[2]);
   const lab = $('daily-label'), cnt = $('daily-count');
@@ -1145,6 +1154,18 @@ function seedPickups(cx, cz, n, radius) {
     if (cx === null) spawnPickup({ x: spot.x + rand(-1, 1) * (state.city === 'kerala' ? 4 : 1), z: spot.z + rand(-1, 1) * (state.city === 'kerala' ? 4 : 1) });
     else { const zz = clamp(cz + rand(-radius, radius), WORLD.north + 5, WORLD.south - 5); spawnPickup({ x: clamp(cx + rand(-radius, radius), shoreXAt(zz) + 8, 60), z: zz }); }
   }
+}
+/* #258 a brand new player can pick something up without leaving the spot they started on: a few items on the plaza edge and along the walk in */
+function seedNearSpawn(x, z) {
+  const free = (px, pz) => !(worldData.colliders || []).some(c => !c.off && (c.hw !== undefined ? (Math.abs(px - c.x) < c.hw + .9 && Math.abs(pz - c.z) < c.hd + .9) : (typeof c.r === 'number' && Math.hypot(px - c.x, pz - c.z) < c.r + .9)));
+  let made = 0;
+  for (let k = 0; k < 10 && made < 4; k++) {
+    const a = .6 + k * .8, r = 2.6 + (k % 3) * 1.2;
+    const px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+    if (!free(px, pz)) continue;
+    spawnPickup({ x: px, z: pz }); made++;
+  }
+  return made;
 }
 // Avatars own resources across separate builds; clones share only within one avatar.
 function disposeModel(m) { disposeVehicleModel(m); }
@@ -4039,7 +4060,7 @@ async function loadCityBody(id, gen) {
     const zc = districtZone(state.account && state.account.district >= 0 ? state.account.district : 3).zc;
     spawnPlayer(-20, zc + 8); seedPickups(-20, zc + 8, 10, 26); parkAirportAircraft(); // Dec 3 (Main 1:07): kerala skips street parking but its four airports still get their aircraft
   } else {
-    { const sp = firstRunSpawn(worldData.spawn.x, worldData.spawn.z); spawnPlayer(sp[0], sp[1]); } seedPickups(null, null, 40, 0); buildParked(); buildBalls(); buildWaves(); /* 118v, 118x; #249 first-run spawn */
+    { const sp = firstRunSpawn(worldData.spawn.x, worldData.spawn.z); spawnPlayer(sp[0], sp[1]); seedNearSpawn(sp[0], sp[1]); /* #258 items within sight of the spawn */ } seedPickups(null, null, 40, 0); buildParked(); buildBalls(); buildWaves(); /* 118v, 118x; #249 first-run spawn */
   }
   state._cityGen = (state._cityGen || 0) + 1; state._pickupsReady = false; // generation guard: responses from before this load must not touch this city
   resetBoatWake(); // #16: no stale foam at the old city's water
