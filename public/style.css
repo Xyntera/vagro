@@ -1478,7 +1478,7 @@ body:has(#first-goal:not([hidden])) #landmark-hint { background: none !important
 #discovery-hud button { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); color: #f1f5f7; }
 /* #231 the ride lane was the last big green surface a player meets: the vehicle sheet, the taxi destination panel, every button in both, the Close row, and the white search field inside the taxi panel that had no dark style at all. All of it moves to the card fill and the orange edge, and the search field becomes the same dark field as the rest of the app. The name tags and item tags over other players in the world take the same fill so they stop reading as a different game. */
 #ride-menu.open { background: #0e1016f5; }
-#ride-menu #ride-close { background: #0e1016; color: #ffa65c; border-color: rgba(255,138,42,.5); }
+#ride-menu #ride-close { background: #0e1016 !important; color: #ffa65c; border-color: rgba(255,138,42,.5); }
 #ride-menu .lk-ridebtn, #taxi-panel .lk-ridebtn, #btn-horn, #btn-calltaxi { background: #0e1016; color: #f2e8d8; }
 .lk-taxipanel { background: #0e1016; border-color: rgba(255,138,42,.3); }
 #taxi-panel input { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); color: #f2f8fa; }
