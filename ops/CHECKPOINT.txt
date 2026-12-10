@@ -1,4 +1,4 @@
-time: Thu Dec 10 16:45:23 IST 2026
-current item: Per-frame DOM writes cut 284 to 33 (41af685)
-next step: mobile layout: safe-area, landscape 844x390, smallest width; then offline/slow-network behaviour
-last main commit: 41af685 Per-frame DOM writes cut: the jump button text, the clothing button, the outing handoff, the drive-practice panel and the map marker were rewritten every frame with the same value. They now write only on a real change (measured 284 to 33 mutation records per 5 seconds in Tokyo).
+time: Thu Dec 10 16:53:29 IST 2026
+current item: hero-800 webp (ee7448f)
+next step: cities.js deferred load after join
+last main commit: ee7448f Serve the intro illustration as an 800px WebP with a JPEG fallback (183 KB -> 70 KB)
