@@ -1416,6 +1416,9 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 #move-hint[hidden] { display: none; }
 @media (max-height: 500px) { #move-hint { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); } }
 
+/* #213 the mic label is an invitation to tap a permission prompt, so it holds back until the player has actually moved once. The button itself stays where it is. */
+.lk-ridebtn#btn-mic::after { content: none; }
+body.lk-moved .lk-ridebtn#btn-mic::after { content: attr(data-caption); }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
