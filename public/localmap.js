@@ -169,10 +169,10 @@ export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkNa
     if(selected?.taxiArrival&&p&&Math.hypot(p.x-selected.x,p.z-selected.z)<=Math.max(3,selected.r||5))clear();
     if(selected?.stage&&p&&stage&&Math.abs(p.x-stage.x)<stage.w/2&&Math.abs(p.z-stage.z)<stage.d/2)clear(); //292 arrival completes stage navigation
     const pickup=getTaxiPickup&&getTaxiPickup(),nav=pickup?{...pickup,name:'Taxi pickup',pickup:true}:selected;
-    if(nav&&p&&el){const dx=nav.x-p.x,dz=nav.z-p.z,d=Math.hypot(dx,dz);el.hidden=false;
+    if(nav&&p&&el){const dx=nav.x-p.x,dz=nav.z-p.z,d=Math.hypot(dx,dz);if(el.hidden)el.hidden=false; /* #204 */
       const mt=document.getElementById('map-marker-text'); if(mt) mt.textContent=nav.name+' · '+Math.round(d*(nav.metersPerUnit||(getWorld()||{}).mapMetersPerUnit||1))+' m'+(nav.direct||nav.discovery||nav.stage||nav.pickup||nav.taxiArrival||nav.vehicle?' direct · not a route':'')+(nav.vehicle?(nav.leftHere?' · parked on this page':' · vehicle bay'):'')+(nav.pickup?' · walk to the cab':nav.taxiArrival?' · finish on foot':d<=(nav.discovery?nav.r:getWorld().mapPlaces?Math.max(.8,nav.r||0):Math.max(5,nav.r||0))?' · nearby':'');
       const ma=document.getElementById('map-marker-arrow'); if(ma) ma.style.transform='rotate('+((Math.atan2(dx,dz)-yaw)*-180/Math.PI)+'deg)';
-    }else if(el) el.hidden=true;
+    }else if(el&&!el.hidden) el.hidden=true;
     if (el && !el.hidden) el.style.visibility = document.querySelector('.lk-side:not([hidden])') ? 'hidden' : 'visible';
     if(mapPanelOpen())draw();
   }
