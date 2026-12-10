@@ -1570,7 +1570,11 @@ async function handleApi(req, res, url, parts) {
       return send(res, 200, { event: Events.view(r.event, now, player.id, pres) });
     }
     if (action === 'taxi') { /* #5 */
-      if (!SHARED_TAXI) return send(res, 404, { error: 'not found' });
+      /* #203: with the flag off the client still probes once per session. Answer the read quietly with "off"
+         instead of a 404 in the console; every write stays exactly as unreachable as before. */
+      if (!SHARED_TAXI) return req.method === 'GET'
+        ? send(res, 200, { on: false, mine: null, assigned: null, open: [] }, { 'Cache-Control': 'no-store' })
+        : send(res, 404, { error: 'not found' });
       const now = Date.now();
       for (const [k, r] of taxiReqs) if (now - r.t > (r.driver ? TAXI_LIVE_MS : TAXI_OPEN_MS)) taxiReqs.delete(k);
       const seen = p => p && p.pos && now - (Date.parse(p.lastSeen) || +p.lastSeen || 0) < 30000 && CITIES.some(c => c[0] === p.city) && Number.isFinite(+p.pos.x) && Number.isFinite(+p.pos.z);
