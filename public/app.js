@@ -656,6 +656,7 @@ function fgNextActive() {
   return true;
 }
 /* #163 the hub has no items, so the first goal a new player can finish is the landmark stamp. On a phone that list sits inside Menu. One line, no points. */
+let _travHelpT0 = 0; /* #252 module-scope so the 20 s clock survives anything that churns state */
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
@@ -680,8 +681,8 @@ function syncFirstGoal(dist) {
     const d = player ? Math.max(0, Math.round(Math.hypot(player.x - state._trav.x, player.z - state._trav.z))) : null;
     const ds = d == null ? '' : d + ' m';
     /* #252 the find stays a find (2.5 m, no permanent pointer), but a player who has not spotted them gets one short direction after 20 s: which side of the spire they are on. */
-    if (state._travT0 == null) state._travT0 = Date.now();
-    const help = Date.now() - state._travT0 > 20000;
+    if (!_travHelpT0) _travHelpT0 = Date.now();
+    const help = Date.now() - _travHelpT0 > 20000;
     const sameSide = player ? (player.x * state._trav.x + (player.z + 26) * (state._trav.z + 26)) > 0 : true;
     const label = help ? (sameSide ? 'Little traveler · this side' : 'Little traveler · far side') : 'Find the little traveler';
     if (lab && lab.textContent !== label) lab.textContent = label;
@@ -692,7 +693,7 @@ function syncFirstGoal(dist) {
     if (el.hidden) el.hidden = false;
     return;
   }
-  if (el.dataset.trav === '1') { el.dataset.trav = ''; if (el.dataset.next === '1') el.dataset.next = ''; state._travT0 = null; }
+  if (el.dataset.trav === '1') { el.dataset.trav = ''; if (el.dataset.next === '1') el.dataset.next = ''; _travHelpT0 = 0; }
   if (state._fgNext && fgNextActive()) {
     const lab = $('first-goal-label'), num = $('first-goal-count');
     if (lab && lab.textContent !== 'Visit another city') lab.textContent = 'Visit another city';
