@@ -214,7 +214,7 @@ async function initPostgres(databaseUrl) {
       return shows.map(row => ({ show: row, signups: byShow[row.id] || [] }));
     },
     async getPlayer(id) {
-      const r = await pool.query('SELECT id, token, name, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen" FROM players WHERE id=$1', [id]);
+      const r = await pool.query('SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen" FROM players WHERE id=$1', [id]);
       return r.rows[0] || null;
     },
     async putPlayer(p) {
@@ -226,6 +226,7 @@ async function initPostgres(databaseUrl) {
     async setToken(id, hashed, expectedOld) { await pool.query('UPDATE players SET token=$2 WHERE id=$1 AND token=$3', [id, hashed, expectedOld]); },
     async findByName(name) { const r = await pool.query('SELECT id, name, handle FROM players WHERE lower(name)=lower($1) LIMIT 3', [name]); return r.rows; }, /* #195 friends: exact name lookup */
     async findByHandle(handle) { const r = await pool.query('SELECT id, name, handle FROM players WHERE handle IS NOT NULL AND lower(handle)=lower($1) LIMIT 3', [handle]); return r.rows; }, /* #242 handles: exact handle lookup, unique by index */
+    async setHandle(id, handle) { await pool.query('UPDATE players SET handle=$2 WHERE id=$1', [id, handle || null]); }, /* #242 handles: the one write path for the column, used by the claim screen */
     async setPlayerFact(id, key, val) { await pool.query('UPDATE players SET facts = facts || jsonb_build_object($2::text, $3::jsonb) WHERE id=$1', [id, key, JSON.stringify(val)]); },
     async setWallet(id, address, verified) { await pool.query('UPDATE players SET wallet=$2, wallet_verified=$3 WHERE id=$1', [id, address, !!verified]); },
     async founderOrder() { const r = await pool.query('SELECT id FROM players ORDER BY joined_at, id LIMIT 1000'); return r.rows.map(x => x.id); },
@@ -403,6 +404,7 @@ function initJson(file) {
     async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } },
     async findByName(name) { const n = String(name).toLowerCase(); return Object.values(data.players).filter(p => String(p.name).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name, handle: p.handle || null })); },
     async findByHandle(handle) { const n = String(handle).toLowerCase(); return Object.values(data.players).filter(p => p.handle && String(p.handle).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name, handle: p.handle })); },
+    async setHandle(id, handle) { const p = data.players[id]; if (p) { p.handle = handle || null; save(); } },
     async setPlayerFact(id, key, val) { const p = data.players[id]; if (p) { p.facts = Object.assign({}, p.facts || {}, { [key]: val }); save(); } },
     async setWallet(id, address, verified) { const p = data.players[id]; if (p) { p.wallet = address; p.walletVerified = !!verified; save(); } },
     async founderOrder() { return Object.values(data.players).sort((x, y) => String(x.joinedAt).localeCompare(String(y.joinedAt)) || String(x.id).localeCompare(String(y.id))).slice(0, 1000).map(p => p.id); },
