@@ -1,4 +1,4 @@
-time: Thu Dec 10 08:28:10 IST 2026
-current item: #181 camera framing (pitch .05/dist 15 default, hub+Kerala unchanged)
-next step: idle: queue clear; next = GitHub poll for new PRs
-last main commit: 5c0b696 #181 B: lower, farther default spawn camera (pitch .05, dist 15): less asphalt, whole landmark in frame; hub and Kerala unchanged
+time: Thu Dec 10 09:10:43 IST 2026
+current item: #198 batch 5 taxi sounds
+next step: idle: #198 batches done, announcement needs Glaqz
+last main commit: b60a3b1 #198 batch 5: taxi sounds - hail chirp, cab-arrived beep, door clunk on boarding, soft chime at ride end (original synth, sound toggle and low data respected)
