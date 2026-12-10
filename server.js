@@ -138,6 +138,16 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS facts jsonb not null default '{}'`); // server-verified facts for badge rules (Pilot badge, Dec 4)
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS wallet text`); // Dec 4 chain pass: wallet link + verification must survive reloads; putPlayer never wrote them before
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS test_marker text`); // #247 test players: a durable marker so cleanup is one statement. Never sent to a client and never shown in the game.
+  /* #248 Founder numbers are frozen on the row instead of being recomputed from join order.
+     Until now a player's number was their position in the join order, so excluding test players (or deleting them later)
+     would have renumbered real people. The one-time backfill below writes down exactly the numbers players already have,
+     including the test rows, so nobody's number changes. From here only an unmarked player is ever issued a number. */
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS founder_no integer`);
+  {
+    const any = await pool.query('SELECT 1 FROM players WHERE founder_no IS NOT NULL LIMIT 1');
+    if (!any.rowCount) await pool.query(`UPDATE players p SET founder_no = s.rn FROM (SELECT id, row_number() OVER (ORDER BY joined_at, id) AS rn FROM players) s WHERE p.id = s.id AND s.rn <= 1000`);
+    await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS players_founder_no ON players (founder_no) WHERE founder_no IS NOT NULL');
+  }
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS wallet_verified boolean not null default false`);
   // One transaction installs the score mirror and seeds it before any concurrent writer resumes.
   await pool.query(`
@@ -231,7 +241,23 @@ async function initPostgres(databaseUrl) {
     async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2 WHERE id=$1', [id, marker || null]); }, /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
     async setPlayerFact(id, key, val) { await pool.query('UPDATE players SET facts = facts || jsonb_build_object($2::text, $3::jsonb) WHERE id=$1', [id, key, JSON.stringify(val)]); },
     async setWallet(id, address, verified) { await pool.query('UPDATE players SET wallet=$2, wallet_verified=$3 WHERE id=$1', [id, address, !!verified]); },
-    async founderOrder() { const r = await pool.query('SELECT id FROM players ORDER BY joined_at, id LIMIT 1000'); return r.rows.map(x => x.id); },
+    async founderRows() { const r = await pool.query('SELECT id, founder_no FROM players WHERE founder_no IS NOT NULL AND founder_no <= 1000 ORDER BY founder_no'); return r.rows.map(x => ({ id: x.id, no: x.founder_no })); },
+    /* #248 the only way a Founder number is issued: a marked test player never gets one, and the cap is the count of numbers already out */
+    async issueFounderNo(id) {
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        await c.query("SELECT pg_advisory_xact_lock(hashtext('vagro-founder-no'))");
+        const r = await c.query('SELECT coalesce(max(founder_no),0) + 1 AS n FROM players WHERE founder_no IS NOT NULL');
+        const n = Number(r.rows[0].n);
+        if (n > 1000) { await c.query('COMMIT'); return null; }
+        await c.query('UPDATE players SET founder_no=$2 WHERE id=$1 AND founder_no IS NULL', [id, n]);
+        await c.query('COMMIT');
+        return n;
+      } catch (e) { try { await c.query('ROLLBACK'); } catch {} return null; }
+      finally { c.release(); }
+    },
+    async founderIssued() { const r = await pool.query('SELECT count(*)::int AS n FROM players WHERE founder_no IS NOT NULL'); return r.rows[0].n; },
     async playerCount() { const r = await pool.query('SELECT count(*)::int AS n FROM players'); return r.rows[0].n; },
     /* #20 integrity check: read-only counts of rows that should never exist; never changes data */
     async integrityReport() {
@@ -401,7 +427,7 @@ function initJson(file) {
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
-      data.players[p.id] = old ? { ...p, testMarker: p.testMarker || old.testMarker, points: old.points, seasonOnePoints: old.seasonOnePoints } : p;
+      data.players[p.id] = old ? { ...p, testMarker: p.testMarker || old.testMarker, founderNo: p.founderNo || old.founderNo, points: old.points, seasonOnePoints: old.seasonOnePoints } : p;
       save();
     },
     async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } },
@@ -410,7 +436,9 @@ function initJson(file) {
     async setHandle(id, handle) { const p = data.players[id]; if (p) { p.handle = handle || null; save(); } },
     async setPlayerFact(id, key, val) { const p = data.players[id]; if (p) { p.facts = Object.assign({}, p.facts || {}, { [key]: val }); save(); } },
     async setWallet(id, address, verified) { const p = data.players[id]; if (p) { p.wallet = address; p.walletVerified = !!verified; save(); } },
-    async founderOrder() { return Object.values(data.players).sort((x, y) => String(x.joinedAt).localeCompare(String(y.joinedAt)) || String(x.id).localeCompare(String(y.id))).slice(0, 1000).map(p => p.id); },
+    async founderRows() { return Object.values(data.players).filter(p => p.founderNo).sort((x, y) => x.founderNo - y.founderNo).map(p => ({ id: p.id, no: p.founderNo })); },
+    async issueFounderNo(id) { const p = data.players[id]; if (!p || p.founderNo) return null; const n = Object.values(data.players).reduce((m, q) => Math.max(m, q.founderNo || 0), 0) + 1; if (n > 1000) return null; p.founderNo = n; save(); return n; },
+    async founderIssued() { return Object.values(data.players).filter(p => p.founderNo).length; },
     async playerCount() { return Object.keys(data.players).length; },
     async awardDrop(day, pid, reward) {
       const player = data.players[pid];
@@ -803,7 +831,7 @@ const FOUNDER_CAP = 1000, DROP_REWARD = 100, DROP_RADIUS = 7;
 let founderCache = { at: 0, map: new Map() };
 async function founderMap() {
   if (Date.now() - founderCache.at < 60e3 && founderCache.map.size) return founderCache.map;
-  try { const ids = await store.founderOrder(); const m = new Map(); ids.forEach((id, i) => m.set(id, i + 1)); founderCache = { at: Date.now(), map: m }; } catch { founderCache.at = Date.now(); }
+  try { const rows = await store.founderRows(); const m = new Map(); rows.forEach(r => m.set(r.id, r.no)); founderCache = { at: Date.now(), map: m }; } catch { founderCache.at = Date.now(); }
   return founderCache.map;
 }
 const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
@@ -1009,9 +1037,12 @@ async function handleApi(req, res, url, parts) {
        The marker is set when the request says it is a test, and automatically for an automation user agent.
        It is bookkeeping only: never returned by any endpoint and never shown in the game. */
     const ua = String(req.headers['user-agent'] || '');
-    if (req.headers['x-vagro-test'] === '1' || /headlesschrome|puppeteer|playwright/i.test(ua)) {
+    const isTestJoin = req.headers['x-vagro-test'] === '1' || /headlesschrome|puppeteer|playwright/i.test(ua);
+    if (isTestJoin) {
       try { await store.setTestMarker(player.id, 'rig'); } catch { /* a marker failure must never fail a join */ }
     }
+    /* #248 a test player never takes a Founder number: the 1000 slots are for players who are actually here */
+    if (!isTestJoin) { try { const no = await store.issueFounderNo(player.id); if (no) founderCache.at = 0; } catch { /* a number is never worth failing a join for */ } }
     /* #242 every player gets a provisional handle at join, the same recipe the migration used for the 530 already here */
     try { await store.setHandle(player.id, provisionalHandle(player.id)); } catch { try { await store.setHandle(player.id, 'explorer' + crypto.randomBytes(4).toString('hex')); } catch { /* the claim screen can still set one */ } }
     if (founderCache.map.size < FOUNDER_CAP) founderCache.at = 0;
@@ -1850,7 +1881,7 @@ async function handleApi(req, res, url, parts) {
     const d = dropOfDay();
     return send(res, 200, {
       season: 'Season 1', ...seasonTime(), top: top.map((p, i) => ({ rank: i + 1, name: p.name, points: Number(p.points), founder: fm.get(p.id) || null })),
-      founders: { claimed: Math.min(FOUNDER_CAP, await store.playerCount()), cap: FOUNDER_CAP },
+      founders: { claimed: Math.min(FOUNDER_CAP, await store.founderIssued()), cap: FOUNDER_CAP }, /* #248 the counter is the numbers actually out, and a test player never gets one */
       drop: { cityName: d.cityName, reward: d.reward, endsAt: d.endsAt, claimed: await store.dropClaimCount(d.day) },
     });
   }

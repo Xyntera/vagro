@@ -1,4 +1,4 @@
-time: Fri Dec 11 03:33:32 IST 2026
-current item: #246 passport identity one line + quiet focus, live handle save proven
-next step: #247 next queue item after the handle pass
-last main commit: 1015365 #246 the passport keeps who-you-are on one line with a quiet pencil, Close stops grabbing focus, and the card opens on the handle field
+time: Fri Dec 11 03:37:38 IST 2026
+current item: #247 test-player marker column + auto-mark on join, 84 old rig rows marked
+next step: #248 next queue item: player-facing order
+last main commit: 248ae75 #247 browser-test players get a durable marker on the row, invisible in the game
