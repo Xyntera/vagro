@@ -1,4 +1,4 @@
-time: Fri Dec 11 04:55:08 IST 2026
-current item: #251-#255 camera guard, traveler mission, keyboard fixes, live traveler distance, probe hook
-next step: daily goal line on the HUD; remove ?probe=1 hook unless main keeps it
-last main commit: 94b1375 #255 a ?probe=1 read-only hook so a test rig can drive to the traveler
+time: Fri Dec 11 04:57:35 IST 2026
+current item: #256 daily goal line on HUD, toasts clear of the pill, probe hook removed
+next step: prove a real collect so the daily line moves to the next goal
+last main commit: a2a8bfa #256 daily goal line on the HUD, toasts moved clear of the pill, probe hook removed
