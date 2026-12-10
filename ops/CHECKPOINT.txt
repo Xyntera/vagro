@@ -1,4 +1,4 @@
-time: Thu Dec 10 18:11:23 IST 2026
-current item: #209/#210 first-goal pill on phones, first session only
-next step: item 2: daily drop only after a city visit + unit on the number
-last main commit: 8dec570 Keep the first goal to the first session: once stamped it does not return (#210)
+time: Thu Dec 10 18:18:16 IST 2026
+current item: #211 daily drop only after a city visit, +100 pts unit
+next step: item 3: hide Copy meet link while alone; item 6: hide TAP TO TALK until the player moves
+last main commit: a7e2ef4 Daily drop waits for a first city visit and says pts (#211)
