@@ -5188,12 +5188,19 @@ async function echoPoll(force) {
   echoPollPending=true;
   try { const r = await boundedRead('/players/' + state.account.playerId + '/echo'); if(seq<echoBarrier||seq<echoApplied||me!==(state.account&&state.account.playerId))return; echoApplied=seq;echoStale=false; echoG = r.game; echoRender(); } catch {if(seq>=echoBarrier&&seq>=echoApplied&&me===state.account?.playerId){if(!echoStale){echoDemo++;echoAnimRev=0;}echoStale=true;echoRender();}}finally{echoPollPending=false;}
 }
+/* #200 keyboard: starting a game hides the menu that held focus, which dropped keyboard users onto the page body. Keep focus inside the open panel. */
+function gameFocusSwap(panelId, menu) {
+  const box = $(panelId), a = document.activeElement;
+  if (!box || box.hidden) return;
+  if (!a || a === document.body || (menu && menu.contains(a)) || !box.contains(a)) box.focus({ preventScroll: true });
+}
 function echoRender() {
   if(state.panel!=='echo')return;
   const g = echoG, menu = $('echo-menu'), game = $('echo-game');
   // mobile watch mode: compact top banner (CSS, <=520px) so the dancing avatar stays visible below
   $('panel-echo').classList.toggle('echo-watch', !!(g && g.status === 'playing' && g.phase === 'watch'));
   menu.hidden = !!g; game.hidden = !g;
+  if (g) gameFocusSwap('panel-echo', menu); else gameFocusSwap('panel-echo');
   if (!g) { echoAnimRev = 0; echoDeal = null; echoPick = []; return; }
   if(echoStale){myEmote=null;$('echo-status').textContent='Game updates paused. Waiting to reconnect before the next move.';$('echo-big').textContent='Connecting...';for(const b of $('echo-pad').children)b.disabled=true;$('echo-submit').hidden=$('echo-clear').hidden=true;return;}
   const deal = JSON.stringify([g.id,g.round,g.attempts]);
@@ -5297,6 +5304,7 @@ function freezeRender() {
   const g = freezeG, menu = $('freeze-menu'), game = $('freeze-game');
   $('panel-freeze').classList.toggle('freeze-live', !!(g && g.status === 'playing'));
   menu.hidden = !!g; game.hidden = !g;
+  if (g) gameFocusSwap('panel-freeze', menu); else gameFocusSwap('panel-freeze');
   if (!g) { freezeSeenRound = 0; freezeBeatStop(); return; }
   if(freezeStale){freezeBeatStop();myEmote=null;$('freeze-status').textContent='Game updates paused. Waiting to reconnect before the next cue.';$('freeze-big').textContent='Connecting...';$('freeze-big').className='';$('freeze-tap').disabled=true;$('freeze-tap').hidden=true;return;}
   const names = g.players.map((p, i) => p ? (p.bot && p.name !== 'Computer' ? p.name + ' (computer)' : p.name) + (i === g.you ? ' (you)' : '') : 'Waiting…');
@@ -5361,6 +5369,7 @@ function ludoXY(g, pl, prog, idx) {
 function ludoRender() {
   const g = ludoG;
   $('ludo-menu').hidden = !!g; $('ludo-game').hidden = !g;
+  if (g) gameFocusSwap('panel-ludo', $('ludo-menu')); else gameFocusSwap('panel-ludo');
   if (!g) return;
   const NS = 'http://www.w3.org/2000/svg', svg = $('ludo-board'); svg.innerHTML = '';
   const el = (t, a, parent) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (parent || svg).appendChild(e); return e; };
