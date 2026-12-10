@@ -1497,6 +1497,9 @@ body:has(#first-goal:not([hidden])) #landmark-hint { background: none !important
 /* #234 while a ride or taxi sheet is open the goal pill steps aside instead of peeking out beside the panel */
 body:has(#ride-menu.open) #first-goal, body:has(#taxi-panel.open) #first-goal { visibility: hidden !important; }
 
+/* #235 your own name tag floated up under the mission pill; your own name is the one label you never need to read, so the local tag goes and other players keep theirs */
+.lk-nametag:not(.lk-nametag-remote) { display: none !important; }
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }

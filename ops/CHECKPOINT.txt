@@ -1,4 +1,4 @@
-time: Fri Dec 11 02:27:49 IST 2026
-current item: #233 ride and taxi sheets above the HUD pills (lane stacking context), join screen verified already orange
-next step: Next: pill sliver beside an open sheet if main wants it hidden; then the cyan text accents
-last main commit: 8e87f0d #233b the ride lane's stacking context is why the sheet stayed under the goal pill; lane to z 20
+time: Fri Dec 11 02:31:06 IST 2026
+current item: Palette and HUD layering closed: #234 pill hides behind ride/taxi sheets, Look and Events already did, chip and toggle states already orange, move chips set no class (dead rules left in place)
+next step: Next: no cyan hunting per main; take the next player-facing thing that can be proven with a shot, and keep watching for sheet-over-pill cases on any new overlay
+last main commit: c35d84f #234 the goal pill steps aside while a ride or taxi sheet is open
