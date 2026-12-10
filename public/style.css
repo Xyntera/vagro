@@ -1376,6 +1376,16 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 .pp-who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 10px;font-size:14px;color:#f1f5f7}
 .pp-who b{font-size:15px}
 .pp-who #pp-handle{color:#ff8a2a;font-weight:600}
+/* #245 the identity stays one line: the change control is a quiet pencil next to the handle, not a button that pushes the stamps ring away */
+.pp-who{flex-wrap:nowrap}
+.pp-who #pp-name{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pp-who #pp-handle{flex:0 0 auto}
+.pp-edit{flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:transparent;color:#9aa3ad;cursor:pointer}
+.pp-edit svg{display:block}
+/* #245 Close should never be the loudest thing on the screen, and it should not be what a stray Enter hits */
+.lk-panel .lk-close:focus-visible,.pc-card .pc-x:focus-visible,.hc-card .fr-x:focus-visible,.lk-panel .pp-edit:focus-visible{outline:2px solid rgba(255,255,255,.32)!important;outline-offset:2px!important;box-shadow:none!important}
+.lk-panel .pp-edit{border-radius:8px}
+.lk-panel[role="dialog"]:focus-visible,.lk-side[role="dialog"]:focus-visible{outline:none!important;box-shadow:none!important}
 /* stamp pill tap hint */
 #first-goal{pointer-events:auto;cursor:pointer;min-height:44px;box-sizing:border-box;align-items:center}
 /* #161 help docs link: orange, 44px tap target */

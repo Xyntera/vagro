@@ -408,8 +408,11 @@ function openDialog() {
   return null;
 }
 function focusDialog(el) {
+  /* #245 Close is not the thing to land on: a stray Enter would shut the panel, and a ring on Close is the loudest mark on the screen.
+     When Close is the first control, focus the panel itself (it takes focus, so a keyboard user is still inside the dialog and Tab reaches the real controls) and let the ring stay quiet. */
   const items = focusableIn(el);
-  (items[0] || el).focus({ preventScroll: true });
+  const target = (items[0] && items[0].hasAttribute('data-close')) ? el : (items[0] || el);
+  target.focus({ preventScroll: true });
 }
 function restorePanelFocus() {
   const back = panelOpener;
@@ -6150,6 +6153,8 @@ async function openHandleClaim() {
   const scrim = document.createElement('div'); scrim.className = 'pc-scrim'; scrim.id = 'handle-claim-scrim';
   document.body.append(scrim, box);
   const msg = box.querySelector('.fr-msg'), inp = box.querySelector('input'), nowEl = box.querySelector('#hc-now');
+  /* #245 the field is what the card is for, so it takes focus: no ring on Close, and a stray Enter saves instead of shutting the card */
+  queueMicrotask(() => { try { inp.focus({ preventScroll: true }); } catch (e) {} });
   const close = () => { box.remove(); scrim.remove(); };
   box.querySelector('.fr-x').onclick = close; scrim.onclick = close;
   try { const d = await api('/players/' + id); nowEl.textContent = d.player && d.player.handle ? 'Now: @' + d.player.handle : 'No handle yet'; } catch (e) { nowEl.textContent = ''; }
