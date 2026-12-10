@@ -626,12 +626,31 @@ function bumpGoal(key, city, amt) {
     if (s.n[key] >= g[2]) { pushToast('Goal done: ' + g[1], 'goal'); if (GOALS.every(x => (s.n[x[0]] || 0) >= x[2])) setTimeout(() => pushToast('All of today\'s goals done. See you tomorrow.', 'goal'), 1200); }
   } catch { /* goals are cosmetic */ }
 }
+/* #214 the next step after the first stamp is a real one: another city. It retires when the player arrives somewhere that is not the city they stamped in. */
+function fgNextActive() {
+  if (prefGet('fgoalnext', '0') === '1') return false;
+  const sc = prefGet('fgstampcity', '');
+  if (sc && state.city && sc !== state.city) { prefSet('fgoalnext', '1'); return false; }
+  return true;
+}
 /* #163 the hub has no items, so the first goal a new player can finish is the landmark stamp. On a phone that list sits inside Menu. One line, no points. */
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
   if (state.city !== 'elysiumhub' && !LANDMARK_NAMES[state.city]) { el.hidden = true; return; } /* #184 label-only districts have no stamp to chase: never show a stale 'Stamp the ...' goal there */
   if (state._fgStamp == null) { try { state._fgStamp = (goalState().n.stamp || 0) >= 1; } catch { state._fgStamp = false; } }
+  /* #214 after the first stamp the same pill points at the next real step, and retires when the player actually arrives somewhere new */
+  if (state._fgNext == null) state._fgNext = prefGet('fgoal', '0') === '1';
+  if (state._fgNext && fgNextActive()) {
+    const lab = $('first-goal-label'), num = $('first-goal-count');
+    if (lab && lab.textContent !== 'Visit another city') lab.textContent = 'Visit another city';
+    if (num && num.textContent !== '') num.textContent = '';
+    if (el.dataset.next !== '1') { el.dataset.next = '1'; el.setAttribute('aria-label', 'Visit another city. Opens the world map.'); }
+    el.classList.remove('is-done'); el.classList.add('is-live');
+    if (el.hidden) el.hidden = false;
+    return;
+  }
+  if (el.dataset.next === '1') { if (!el.hidden) el.hidden = true; return; } /* #214 the next step is done: the pill has said everything it needs to, so it stays gone */
   if (state._fgStamp && !el.classList.contains('is-live')) { el.hidden = true; return; }
   if (prefGet('fgoal', '0') === '1' && !el.classList.contains('is-live')) { el.hidden = true; return; } /* #209 first session only: once the goal is stamped the pill has done its job for good, not just for today */
   if (dist == null && player) dist = Math.round(Math.hypot(player.x, player.z + 26));
@@ -643,7 +662,7 @@ function syncFirstGoal(dist) {
   el.hidden = false;
   el.classList.add('is-live');
   el.classList.toggle('is-done', !!state._fgStamp);
-  if (state._fgStamp && !el._bye) el._bye = setTimeout(() => { el.hidden = true; }, 8000); /* outlasts the arrival card so Done is still there when it fades */
+  if (state._fgStamp && !el._bye) el._bye = setTimeout(() => { el.hidden = true; state._fgNext = true; syncFirstGoal(); }, 8000); /* outlasts the arrival card so Done is still there when it fades */
 }
 function renderGoals() {
   const s = goalState(), ul = $('goal-list'); ul.replaceChildren();
@@ -3183,6 +3202,8 @@ function loop(t) {
 let arrivalTimer = 0;
 function showArrival(nm) {
   const el = $('landmark-arrival'); if (!el) return;
+  prefSet('fgstampcity', state.city); /* #214 the next-step pill retires once the player reaches a different city */
+  if (prefGet('starkey', '') !== '1') state._starPending = true; /* #215 one-time legend for the star in the landmark hint */
   bumpGoal('stamp'); sfxStamp(); /* #198 batch 2 */
   (state._passport = state._passport || {})[state.city] = nm; // session-only landmark stamps; never persisted, no points
   try { recordVisit(localStorage, state.account?.playerId, state.city); } catch { /* Session stamps work without storage. */ }
@@ -3200,7 +3221,8 @@ function showArrival(nm) {
   el.hidden = !!panelOpen; // stamp lands either way; the banner yields to any open side panel
   if (!panelOpen) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
 }
-function hideArrival() { const el = $('landmark-arrival'); if (el) el.hidden = true; clearTimeout(arrivalTimer); }
+function hideArrival() { const el = $('landmark-arrival'); if (el) el.hidden = true; clearTimeout(arrivalTimer);
+  if (state._starPending) { state._starPending = false; if (prefGet('starkey', '') !== '1') { prefSet('starkey', '1'); pushToast('\u2605 means this landmark is stamped in your passport', 'starkey'); } } /* #215 */ }
 /* ---------- little traveler hide-and-seek (client-side, session-only; no points, no persistence, no sharing) ---------- */
 function spawnTraveler(id) {
   let a = 0; for (const ch of id) a = (a * 31 + ch.charCodeAt(0)) % 628; a /= 100; // deterministic per-city angle
@@ -6020,4 +6042,4 @@ async function openFriends() {
   await load();
 }
 
-{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('click', () => { if (!state._fgStamp) pushToast('Walk up to the landmark to stamp it'); }); } } /* UX: the goal pill reads as tappable, so say what to do */
+{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('click', () => { if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } if (!state._fgStamp) pushToast('Walk up to the landmark to stamp it'); }); } } /* UX: the goal pill reads as tappable, so say what to do */
