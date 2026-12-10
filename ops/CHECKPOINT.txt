@@ -1,4 +1,4 @@
-time: Fri Dec 11 01:50:52 IST 2026
-current item: #226 one distance number (chip hides while landmark goal pill shows)
-next step: drag-to-walk already persists via vagro.pref.seenmove - reported with two-session proof
-last main commit: e3b90f4 #226 one distance number: the standalone distance chip hides while the landmark goal pill is on screen and returns when it goes; the chip keeps its Copy meet link button
+time: Fri Dec 11 02:09:45 IST 2026
+current item: Desktop pass: #227 landmark chip shell + solid Copy meet link fill, #228 Clothing studio action bar flush and dark
+next step: Desktop sweep 1440x900 + 1280x800 done; next: waiting on main for the remaining teal surfaces list and the next screen
+last main commit: 6c24025 #228 follow-up: the clearance rule sits later in the sheet, so the bar override needs to win
