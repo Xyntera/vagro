@@ -1,4 +1,4 @@
-import { trails, recordVisit, savedVisit, trailProgress } from '/passport-trails.js';
+import { trails, recordVisit, savedVisit, anyVisit, trailProgress } from '/passport-trails.js';
 import { trailBadge } from '/trail-art.js';
 import { seasonClock } from '/season-clock.js';
 import { founderCard, shareFounderCard } from '/founder-card.js';
@@ -5598,16 +5598,25 @@ async function dropRefresh() {
   try { const r = await fetch('/api/drop'); if (!r.ok) return; DROP = await r.json(); dropAt = Date.now(); } catch {}
   dropChip();
 }
+/* #211 the daily drop is a reason to travel, so it only speaks once the explorer has been somewhere: a brand-new player's
+   first screen stays about the first goal. Once seen in any city it stays on, including back in the hub. */
+function beenToCity() {
+  if (state.city && state.city !== 'elysiumhub') { if (prefGet('city', '') !== state.city) prefSet('city', state.city); return true; }
+  if (prefGet('city', '') !== '') return true;
+  try { if (anyVisit(localStorage, state.account && state.account.playerId)) return true; } catch { /* storage blocked */ }
+  try { const w = window.LWElysium && window.LWElysium.collection && window.LWElysium.collection(); if (w && w.cities && w.cities.length) return true; } catch { /* no wallet */ }
+  return false;
+}
 function dropChip() {
   const el = document.getElementById('drop-chip'); if (!el) return;
-  if (!DROP || !DROP.drop || !state.account || !state.account.playerId) { el.hidden = true; return; }
-  const d = DROP.drop; let txt = 'Daily drop: ' + d.cityName + ' +' + d.reward;
+  if (!DROP || !DROP.drop || !state.account || !state.account.playerId || !beenToCity()) { if (!el.hidden) el.hidden = true; return; }
+  const d = DROP.drop; let txt = 'Daily drop: ' + d.cityName + ' +' + d.reward + ' pts';
   if (player && state.city === d.city && Number.isFinite(player.x)) {
     const dx = d.x - player.x, dz = d.z - player.z, m = Math.round(Math.hypot(dx, dz));
     const ang = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360, dir = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(ang / 45) % 8];
-    txt = 'Drop ' + m + 'm ' + dir + ' +' + d.reward;
+    txt = 'Drop ' + m + 'm ' + dir + ' +' + d.reward + ' pts';
   }
-  el.textContent = txt; el.hidden = false;
+  if (el.textContent !== txt) el.textContent = txt; if (el.hidden) el.hidden = false;
 }
 setInterval(() => { if (state.account && state.account.playerId) { if (Date.now() - dropAt > 120000) dropRefresh(); else dropChip(); } }, 1500);
 let dmErr = false; const dmMsg = (t, err) => { $('dm-status').textContent = t; dmErr = !!err; };
