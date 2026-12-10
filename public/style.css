@@ -1212,6 +1212,26 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
   pointer-events: none;
 }
 #first-goal[hidden] { display: none !important; }
+/* #256 one unfinished daily goal sits under the mission pill, plain information, no orange */
+#daily-line {
+  position: absolute; z-index: 6;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  top: calc(var(--hud-h, 56px) + 176px);
+  display: flex; align-items: center; gap: 8px;
+  min-height: 30px; max-width: calc(100vw - 96px); white-space: nowrap;
+  padding: 0 12px; box-sizing: border-box; border-radius: 999px;
+  background: rgba(10, 14, 18, .6); border: 1px solid rgba(255, 255, 255, .14);
+  color: rgba(255, 255, 255, .78); font: 600 13px/1.1 system-ui, sans-serif;
+  cursor: pointer;
+}
+#daily-line[hidden] { display: none !important; }
+#daily-line b { color: #fff; font-variant-numeric: tabular-nums; }
+body:is(.lk-panel-open, .lk-gate-open, .lk-menu-open, .lk-photo, .lk-graphics-down, .lk-scene-text-hidden) #daily-line { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #daily-line { transition: none !important; } }
+/* #256 toasts sit below the pill and the daily line, sharing their left edge instead of touching the pill */
+@media (max-width: 640px) {
+  #toasts { top: calc(var(--hud-h, 56px) + 214px); left: max(12px, env(safe-area-inset-left, 0px)); transform: none; align-items: flex-start; }
+}
 /* #209 phones: the first goal is a new player's one clear objective on screen. It keeps its own slot
    below the landmark chip, so it does not fight the chip or the drop banner. */
 @media (max-width: 640px) { #first-goal:not([hidden]) { display: flex !important; } }

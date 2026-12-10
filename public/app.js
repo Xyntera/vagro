@@ -656,10 +656,6 @@ function fgNextActive() {
   return true;
 }
 /* #163 the hub has no items, so the first goal a new player can finish is the landmark stamp. On a phone that list sits inside Menu. One line, no points. */
-/* #255 probe: inert unless the page is opened with ?probe=1. Lets a test rig read the player and traveler positions for a manufactured drive; a player never sees it. */
-if (typeof location !== 'undefined' && /[?&]probe=1/.test(location.search)) {
-  window.__lkProbe = () => ({ trav: state._trav ? { x: state._trav.x, z: state._trav.z } : null, p: player ? { x: player.x, z: player.z } : null, yaw: cam ? cam.yaw : null, stage: state.stage, found: !!(state._travFound && state._travFound[state.city]) });
-}
 let _travHelpT0 = 0; let _travHelpTimer = 0; let _travTick = 0; /* #252 module-scope so the 20 s clock survives anything that churns state */
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
@@ -727,6 +723,21 @@ function syncFirstGoal(dist) {
   el.classList.toggle('is-done', !!state._fgStamp);
   if (state._fgStamp && !el._bye) el._bye = setTimeout(() => { el.hidden = true; state._fgNext = true; syncFirstGoal(); }, 8000); /* outlasts the arrival card so Done is still there when it fades */
 }
+/* #256 the HUD always carries one unfinished daily goal, and it moves on the moment that goal completes. */
+function syncDailyLine() {
+  const el = $('daily-line'); if (!el) return;
+  if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
+  const s = goalState(); let pick = null;
+  for (const g of GOALS) if ((s.n[g[0]] || 0) < g[2]) { pick = g; break; }
+  if (!pick) { el.hidden = true; return; }
+  const n = Math.min(s.n[pick[0]] || 0, pick[2]);
+  const lab = $('daily-label'), cnt = $('daily-count');
+  if (lab && lab.textContent !== pick[1]) lab.textContent = pick[1];
+  const cs = n + ' / ' + pick[2];
+  if (cnt && cnt.textContent !== cs) cnt.textContent = cs;
+  el.hidden = false;
+}
+setInterval(() => { try { syncDailyLine(); } catch (e) {} }, 3000);
 function renderGoals() {
   const s = goalState(), ul = $('goal-list'); ul.replaceChildren();
   for (const [k, label, need] of GOALS) {
@@ -6267,4 +6278,4 @@ async function openHandleClaim() {
   dc.addEventListener('click', go);
   dc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
 } }
-{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('click', () => { if (fg.dataset.welcome === '1') { setPanel('goals'); return; } if (fg.dataset.trav === '1') { pushToast('The little traveler is hiding close to the spire', 'travhint', true); return; } /* #251 */ if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } if (!state._fgStamp) pushToast('Walk up to the landmark to stamp it'); }); } } /* UX: the goal pill reads as tappable, so say what to do */
+{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('click', () => { if (fg.dataset.welcome === '1') { setPanel('goals'); return; } if (fg.dataset.trav === '1') { pushToast('The little traveler is hiding close to the spire', 'travhint', true); return; } /* #251 */ if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } if (!state._fgStamp) pushToast('Walk up to the landmark to stamp it'); }); } } { const dl = document.getElementById('daily-line'); if (dl && !dl.dataset.tap) { dl.dataset.tap = '1'; dl.addEventListener('click', () => setPanel('goals')); } } /* #256 the daily line opens the goals list */ /* UX: the goal pill reads as tappable, so say what to do */

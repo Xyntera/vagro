@@ -1,4 +1,4 @@
-time: Fri Dec 11 04:22:04 IST 2026
-current item: #251 camera guard + second mission is the little traveler
-next step: verify fresh player: second mission under 60s, screen changes twice; add one daily goal line to the HUD
-last main commit: fa1d0d6 #251 camera guard against world geometry, and the second mission is finding the little traveler
+time: Fri Dec 11 04:55:08 IST 2026
+current item: #251-#255 camera guard, traveler mission, keyboard fixes, live traveler distance, probe hook
+next step: daily goal line on the HUD; remove ?probe=1 hook unless main keeps it
+last main commit: 94b1375 #255 a ?probe=1 read-only hook so a test rig can drive to the traveler
