@@ -1,4 +1,4 @@
-time: Fri Dec 11 03:51:46 IST 2026
-current item: #249 first-run spawn at the spire ring + arrival card docked with the goal line inside
+time: Fri Dec 11 03:55:59 IST 2026
+current item: #249d arrival card full width + orange Done (no green)
 next step: #250 next provable thing in the player path
-last main commit: ac3f96a #249b the arrival card docks below the controls at the measured phone positions
+last main commit: d2e039d #249d the arrival card trims its padding so it clears the mic at the 12 px margin

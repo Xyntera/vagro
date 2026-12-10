@@ -117,7 +117,7 @@ export const LANDMARK_FACTS = {
   amsterdam: 'A church tower with a golden crown above the canal ring.',
   lisbon: 'A statue-topped column that looks down Lisbon\'s grand avenue toward the river.',
   lima: 'A cathedral with two towers on the main square of a colonial capital.',
-  elysiumhub: 'A glowing orange spire where every explorer starts. Roads, ferries and flights all leave from here.',
+  elysiumhub: 'A glowing orange spire where every explorer starts. Roads and flights leave from here.', /* #250 trimmed so the arrival card holds it in two clean lines */
   marrakesh: 'A twelfth-century minaret that towers over the old medina.',
   madrid: 'A neoclassical gate built for a king in 1778.',
   nairobi: 'A tower in the middle of the city, with a rooftop helipad.',

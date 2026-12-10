@@ -1494,6 +1494,8 @@ body:has(#first-goal:not([hidden])) #landmark-hint-text { display: none; }
 .lk-arrival #la-goal[hidden] { display: none; }
 /* #227 desktop: the distance chip's shell is only a shell while the chip carries its own text. Above 520px the phone rule that strips the shell does not apply, so once #226 hides the text the shell painted a dark pill around a bordered Copy meet link button (a box inside a box, 12px of dead fill on the left). When the text is gone the shell paints nothing, so the chip stands on its own and lines up with the pills above it. The chip also takes the same solid card fill as the rest of the HUD instead of a see-through one. */
 body:has(#first-goal:not([hidden])) #landmark-hint { background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
+/* #250 nothing to show yet: the city goal bar stays out of the first run until the round has points or the player has collected something */
+body.cg-idle .lk-goal { display: none !important; }
 #meet-link-btn { background: #0e1016 !important; }
 /* #228 desktop panels: scrolling the Clothing studio to the end lifted its Save row 120px off the panel bottom (the 96px clearance meant for the list sat on the action bar itself, not on the content above it), leaving an empty dark band under the two buttons. The bar now sits flush with the panel edge, on the same dark fill and neutral shadow as the rest of the HUD instead of the old teal. */
 #panel-look>.lk-actions-row { margin-bottom: 0 !important; background: #0e1016 !important; box-shadow: 0 -10px 18px rgba(6,8,10,.85) !important; }
