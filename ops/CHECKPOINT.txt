@@ -1,4 +1,4 @@
-time: Thu Dec 10 19:00:26 IST 2026
-current item: #214 next-step pill after the first stamp + #215 star legend in place
-next step: second two minutes: report done; continue looking for the third-minute gaps
-last main commit: 45302c2 Star legend sits in the landmark line, not in a toast (#215)
+time: Thu Dec 10 20:14:43 IST 2026
+current item: #216 drop banner opens the world map; drag cue stays behind panels
+next step: returning player thread: second visit, what persists, is there a reason to come back
+last main commit: f35df2a Drag cue stays behind an open panel (#216)

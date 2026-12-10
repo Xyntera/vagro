@@ -626,6 +626,19 @@ function bumpGoal(key, city, amt) {
     if (s.n[key] >= g[2]) { pushToast('Goal done: ' + g[1], 'goal'); if (GOALS.every(x => (s.n[x[0]] || 0) >= x[2])) setTimeout(() => pushToast('All of today\'s goals done. See you tomorrow.', 'goal'), 1200); }
   } catch { /* goals are cosmetic */ }
 }
+/* #217 a returning player gets one line in the goal slot: welcome back, and how many of today's five goals are left.
+   First visits never see it (state._returning is read before the first play), and it retires by itself once all five are done. */
+function goalsLeft() {
+  const st = goalState(); let n = 0;
+  for (const g of GOALS) if ((st.n[g[0]] || 0) < g[2]) n++;
+  return n;
+}
+function fgWelcome() {
+  if (!state._returning) return null;
+  const left = goalsLeft(); if (!left) return null;
+  const nm = (state.account && state.account.name) || '';
+  return { label: nm ? 'Welcome back, ' + nm + '.' : 'Welcome back.', count: left + (left === 1 ? ' daily goal left' : ' daily goals left') };
+}
 /* #214 the next step after the first stamp is a real one: another city. It retires when the player arrives somewhere that is not the city they stamped in. */
 function fgNextActive() {
   if (prefGet('fgoalnext', '0') === '1') return false;
@@ -639,6 +652,17 @@ function syncFirstGoal(dist) {
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
   if (state.city !== 'elysiumhub' && !LANDMARK_NAMES[state.city]) { el.hidden = true; return; } /* #184 label-only districts have no stamp to chase: never show a stale 'Stamp the ...' goal there */
   if (state._fgStamp == null) { try { state._fgStamp = (goalState().n.stamp || 0) >= 1; } catch { state._fgStamp = false; } }
+  /* #217 welcome back takes the slot on a returning visit while today's goals are unfinished */
+  { const wb = fgWelcome(); if (wb) {
+      const wl = $('first-goal-label'), wn = $('first-goal-count');
+      if (wl && wl.textContent !== wb.label) wl.textContent = wb.label;
+      if (wn && wn.textContent !== wb.count) wn.textContent = wb.count;
+      if (el.dataset.welcome !== '1') { el.dataset.welcome = '1'; el.dataset.next = ''; el.setAttribute('aria-label', wb.label + ' ' + wb.count + '. Opens daily goals.'); }
+      el.classList.remove('is-done'); el.classList.add('is-live');
+      if (el.hidden) el.hidden = false;
+      return;
+  } }
+  if (el.dataset.welcome === '1') { el.dataset.welcome = ''; if (!el.hidden) el.hidden = true; return; } /* #217 all five done: the line retires */
   /* #214 after the first stamp the same pill points at the next real step, and retires when the player actually arrives somewhere new */
   if (state._fgNext == null) state._fgNext = prefGet('fgoal', '0') === '1';
   if (state._fgNext && fgNextActive()) {
@@ -3530,6 +3554,8 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   setStage('play');
   startPresence();
   pushToast('Welcome! +15 points', null, true);
+  /* #217 the returning marker is read before the first play, so a first visit never looks like a return */
+  state._returning = prefGet('seenplay', '') === '1'; prefSet('seenplay', '1');
   state.panel = 'none'; setPanel('none'); await loadCity('elysiumhub'); inviteJoin(); meetJoin(); inviteFromUrl(); // new players start at the Elysium Hub, the map is one tap away in the menu
   chime([392, 523, 659], .4);
 }
@@ -6052,4 +6078,4 @@ async function openFriends() {
   dc.addEventListener('click', go);
   dc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
 } }
-{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('click', () => { if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } if (!state._fgStamp) pushToast('Walk up to the landmark to stamp it'); }); } } /* UX: the goal pill reads as tappable, so say what to do */
+{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('click', () => { if (fg.dataset.welcome === '1') { setPanel('goals'); return; } if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } if (!state._fgStamp) pushToast('Walk up to the landmark to stamp it'); }); } } /* UX: the goal pill reads as tappable, so say what to do */
