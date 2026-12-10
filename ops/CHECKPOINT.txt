@@ -1,4 +1,4 @@
-time: Fri Dec 11 01:29:06 IST 2026
-current item: #222-#224 phone polish (toast column, HUD fill token, menu/world panels)
-next step: next: ask main on duplicate distance readout and the mid-screen drag-to-walk card
-last main commit: 16c6d0e #222 toast column: pills keep their natural width but can no longer exceed the landmark card, so stacked toasts never read past the card edge or under the side icons
+time: Fri Dec 11 01:36:02 IST 2026
+current item: #225 toasts dark+orange, world panel one-line intro + credit footnote, solid goal pill
+next step: next: report to main
+last main commit: b8800c7 #225 follow-up: solid goal pill so a toast fading behind it does not read through it
