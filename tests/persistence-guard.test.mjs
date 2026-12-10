@@ -12,8 +12,8 @@ import { readFile } from 'node:fs/promises';
 
 const src = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 
-const selectMatch = src.match(/SELECT id, token, name, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen" FROM players/);
-const SELECT_COLS = ['id', 'token', 'name', 'district', 'city', 'points', 'look', 'auth', 'pos', 'facts', 'wallet', 'wallet_verified', 'joined_at', 'last_seen'];
+const selectMatch = src.match(/SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen" FROM players/);
+const SELECT_COLS = ['id', 'token', 'name', 'handle', 'district', 'city', 'points', 'look', 'auth', 'pos', 'facts', 'wallet', 'wallet_verified', 'joined_at', 'last_seen'];
 
 const insertMatch = src.match(/INSERT INTO players \(([^)]+)\)/);
 const INSERT_COLS = insertMatch ? insertMatch[1].split(',').map(s => s.trim()) : [];
@@ -24,6 +24,7 @@ const UPDATE_COLS = updateMatch ? [...updateMatch[1].matchAll(/(\w+)=/g)].map(m 
 // dedicated write paths in server.js (function name -> columns it persists)
 const SETTERS = {
   setToken: ['token'],
+  setHandle: ['handle'], // #242 handles: set once by the migration, changed only by the claim screen
   setPlayerFact: ['facts'],
   setWallet: ['wallet', 'wallet_verified'],
   addPoints: ['points'], // atomic SQL increment; putPlayer deliberately never overwrites points
@@ -39,7 +40,7 @@ test('getPlayer SELECT list stays in sync with the guard (edit both together)', 
 });
 
 test('every player column has an insert path', () => {
-  for (const c of SELECT_COLS) assert.ok(INSERT_COLS.includes(c) || c === 'facts' || c === 'wallet' || c === 'wallet_verified', `${c} missing from putPlayer INSERT (or its default/migration)`);
+  for (const c of SELECT_COLS) assert.ok(INSERT_COLS.includes(c) || c === 'facts' || c === 'wallet' || c === 'wallet_verified' || c === 'handle' /* set by the migration + setHandle, never by putPlayer */, `${c} missing from putPlayer INSERT (or its default/migration)`);
 });
 
 test('every player column has an update path or is static by design', () => {
