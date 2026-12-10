@@ -2341,9 +2341,7 @@ async function onCollect(p) {
     setPoints(state.points + p.type.points);
     popup('+' + p.type.points, p.x, p.z);
     { const now = Date.now(), nm = p.type.name; // identical pickups in a burst aggregate into one refreshing toast instead of stacking duplicates
-      if (state._ct && state._ct.nm === nm && now - state._ct.at < 2500) state._ct.sum += p.type.points; else state._ct = { nm, sum: p.type.points };
-      state._ct.at = now;
-      pushToast('+' + state._ct.sum + ' points · ' + itemLabel(p.type), 'collect'); }
+      pushToast('+' + p.type.points + ' points · ' + itemLabel(p.type), 'collect'); }
   }
   { /* #93 pickup sound: pitch climbs a step with each pickup inside 2.5 s (pentatonic, max 5 steps), valuable items get a sparkle on top */
     const now = Date.now(), st = state._pkStreak && now - state._pkStreak.at < 2500 ? Math.min(4, state._pkStreak.n + 1) : 0; state._pkStreak = { at: now, n: st };
