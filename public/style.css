@@ -1216,8 +1216,8 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
    below the landmark chip, so it does not fight the chip or the drop banner. */
 @media (max-width: 640px) { #first-goal:not([hidden]) { display: flex !important; } }
 #first-goal b { color: #ffb066; font-variant-numeric: tabular-nums; }
-#first-goal.is-done { border-color: rgba(126, 214, 154, .95); }
-#first-goal.is-done b { color: #9ee6b8; }
+#first-goal.is-done { border-color: rgba(255, 138, 42, .55); opacity: .9; } /* #249c done reads through the words and a dimmed orange pill; green is not in this palette */
+#first-goal.is-done b { color: #ff8a2a; }
 body:is(.lk-panel-open, .lk-gate-open, .lk-menu-open, .lk-photo, .lk-graphics-down, .lk-scene-text-hidden) #first-goal { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   #first-goal { animation: none !important; transition: none !important; }
@@ -1489,7 +1489,7 @@ body:has(#first-goal:not([hidden])) #landmark-hint-text { display: none; }
 @media (max-width: 640px) { .lk-arrival { right: 64px; } }
 /* #249 the arrival docks at the bottom edge, below the controls, so the landmark it describes and the player stay in view.
    The goal line lives inside the card, so one arrival is one element. */
-@media (max-width: 640px) { .lk-arrival { top: auto; bottom: 6px; left: 12px; right: 84px; padding: 10px 14px; text-align: left; } } /* measured on live at 390x844: Run/Jump sit at 614-658, the mic at 666-730 and x 314+, so the card docks below them and stops at 306 wide */
+@media (max-width: 640px) { .lk-arrival { top: auto; bottom: 12px; left: 12px; right: 12px; padding: 10px 14px; text-align: left; } } /* #249c the controls all sit above the card, so it takes the full width less the same 12 px margin on every side */
 .lk-arrival #la-goal { margin-top: 6px; color: #ff8a2a; font-size: 12.5px; font-weight: 700; }
 .lk-arrival #la-goal[hidden] { display: none; }
 /* #227 desktop: the distance chip's shell is only a shell while the chip carries its own text. Above 520px the phone rule that strips the shell does not apply, so once #226 hides the text the shell painted a dark pill around a bordered Copy meet link button (a box inside a box, 12px of dead fill on the left). When the text is gone the shell paints nothing, so the chip stands on its own and lines up with the pills above it. The chip also takes the same solid card fill as the rest of the HUD instead of a see-through one. */
