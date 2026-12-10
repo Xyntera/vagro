@@ -137,6 +137,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS city text not null default 'kerala'`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS facts jsonb not null default '{}'`); // server-verified facts for badge rules (Pilot badge, Dec 4)
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS wallet text`); // Dec 4 chain pass: wallet link + verification must survive reloads; putPlayer never wrote them before
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS test_marker text`); // #247 test players: a durable marker so cleanup is one statement. Never sent to a client and never shown in the game.
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS wallet_verified boolean not null default false`);
   // One transaction installs the score mirror and seeds it before any concurrent writer resumes.
   await pool.query(`
@@ -227,6 +228,7 @@ async function initPostgres(databaseUrl) {
     async findByName(name) { const r = await pool.query('SELECT id, name, handle FROM players WHERE lower(name)=lower($1) LIMIT 3', [name]); return r.rows; }, /* #195 friends: exact name lookup */
     async findByHandle(handle) { const r = await pool.query('SELECT id, name, handle FROM players WHERE handle IS NOT NULL AND lower(handle)=lower($1) LIMIT 3', [handle]); return r.rows; }, /* #242 handles: exact handle lookup, unique by index */
     async setHandle(id, handle) { await pool.query('UPDATE players SET handle=$2 WHERE id=$1', [id, handle || null]); }, /* #242 handles: the one write path for the column, used by the claim screen */
+    async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2 WHERE id=$1', [id, marker || null]); }, /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
     async setPlayerFact(id, key, val) { await pool.query('UPDATE players SET facts = facts || jsonb_build_object($2::text, $3::jsonb) WHERE id=$1', [id, key, JSON.stringify(val)]); },
     async setWallet(id, address, verified) { await pool.query('UPDATE players SET wallet=$2, wallet_verified=$3 WHERE id=$1', [id, address, !!verified]); },
     async founderOrder() { const r = await pool.query('SELECT id FROM players ORDER BY joined_at, id LIMIT 1000'); return r.rows.map(x => x.id); },
@@ -395,10 +397,11 @@ function initJson(file) {
   return {
     kind: 'json-file (development only - not durable on Heroku)',
     async getPlayer(id) { return data.players[id] || null; },
+    async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) p.testMarker = marker; else delete p.testMarker; save(); },
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
-      data.players[p.id] = old ? { ...p, points: old.points, seasonOnePoints: old.seasonOnePoints } : p;
+      data.players[p.id] = old ? { ...p, testMarker: p.testMarker || old.testMarker, points: old.points, seasonOnePoints: old.seasonOnePoints } : p;
       save();
     },
     async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } },
@@ -1002,6 +1005,13 @@ async function handleApi(req, res, url, parts) {
       auth: 'guest', joinedAt: new Date().toISOString(), lastSeen: Date.now(),
     };
     await store.putPlayer(player);
+    /* #247 browser-test players carry a durable marker, so a cleanup is one statement instead of an archaeology dig.
+       The marker is set when the request says it is a test, and automatically for an automation user agent.
+       It is bookkeeping only: never returned by any endpoint and never shown in the game. */
+    const ua = String(req.headers['user-agent'] || '');
+    if (req.headers['x-vagro-test'] === '1' || /headlesschrome|puppeteer|playwright/i.test(ua)) {
+      try { await store.setTestMarker(player.id, 'rig'); } catch { /* a marker failure must never fail a join */ }
+    }
     /* #242 every player gets a provisional handle at join, the same recipe the migration used for the 530 already here */
     try { await store.setHandle(player.id, provisionalHandle(player.id)); } catch { try { await store.setHandle(player.id, 'explorer' + crypto.randomBytes(4).toString('hex')); } catch { /* the claim screen can still set one */ } }
     if (founderCache.map.size < FOUNDER_CAP) founderCache.at = 0;
