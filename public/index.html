@@ -20,7 +20,7 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
 <script>/* #207: offline page only - see /sw.js, which caches nothing but /offline.html */
 if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });</script>
 </head>
-<body>
+<body class="cg-idle"> <!-- #250b the city goal bar starts hidden and the poll reveals it, so a zero is never on screen uninvited -->
 <div class="lk-root" id="root">
 
   <div class="lk-overlay" id="intro" hidden>

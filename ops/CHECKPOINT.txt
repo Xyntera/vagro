@@ -1,4 +1,4 @@
-time: Fri Dec 11 03:55:59 IST 2026
-current item: #249d arrival card full width + orange Done (no green)
-next step: #250 next provable thing in the player path
-last main commit: d2e039d #249d the arrival card trims its padding so it clears the mic at the 12 px margin
+time: Fri Dec 11 03:59:12 IST 2026
+current item: #250 city goal bar hidden until it applies + 2-line arrival description
+next step: #251 next provable thing in the player path
+last main commit: 2f7207a #250 the arrival description holds two lines and the city goal bar waits until there is something to show
