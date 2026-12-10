@@ -1,4 +1,4 @@
-time: Thu Dec 10 13:00:09 IST 2026
-current item: localmap Clear marker 44px (78ec27c live)
-next step: travel map pins 13px and Lagos/Lagos Island pins overlap exactly - needs a decision
-last main commit: 78ec27c localmap: Clear marker button 38 -> 44 tall, the last sub-44 target in the panels I scanned.
+time: Thu Dec 10 13:04:44 IST 2026
+current item: Travel pins visual-index only + minigame buttons and gate checkbox to 44px (91b5713 live)
+next step: 360px panel scan clean; inline prose links left as agreed
+last main commit: 91b5713 Travel map pins are a visual index only (aria-hidden, not focusable, list is the control); minigame action buttons and the travel-gate checkbox to 44px.
