@@ -1489,6 +1489,8 @@ body:has(#first-goal:not([hidden])) #landmark-hint { background: none !important
 /* #232 the taxi card sat on top of the Run button: it was pinned 172px off the bottom while the action lane starts 230px off the bottom, so Run and Jump were under it and could not be pressed. The card now rides above the action lane using the lane height the game already measures, with the lane's own bottom offset per breakpoint, so it clears the buttons at every size. */
 /* #233 layering: the ride sheet and the taxi destination sheet sat at z-index 1 while the goal pill and the name tags sit at 5 and 6, so the "Stamp the landmark" pill painted straight over an open sheet. Both sheets now sit above every HUD pill and tag, and below the real dialogs. */
 #ride-menu.open, #taxi-panel.open { z-index: 40; }
+/* #233b the lane itself is a positioned box with z-index 6, so it is its own stacking context and the sheets inside it could never rise above the goal pill at the same level. The lane goes to 20: above every pill and tag, below the sheets, and it still does not overlap anything else that is layered. */
+#ride-bar { z-index: 20; }
 #taxi-status { bottom: calc(84px + var(--world-actions-height, 146px) + 12px); }
 @media (min-width: 641px) { #taxi-status { bottom: calc(82px + var(--world-actions-height, 72px) + 12px); } }
 @media (max-height:500px) and (orientation:landscape) { #taxi-status { bottom: calc(48px + var(--world-actions-height, 96px) + 10px); } }
