@@ -1,4 +1,4 @@
-time: Thu Dec 10 13:04:44 IST 2026
-current item: Travel pins visual-index only + minigame buttons and gate checkbox to 44px (91b5713 live)
-next step: 360px panel scan clean; inline prose links left as agreed
-last main commit: 91b5713 Travel map pins are a visual index only (aria-hidden, not focusable, list is the control); minigame action buttons and the travel-gate checkbox to 44px.
+time: Thu Dec 10 13:09:48 IST 2026
+current item: help panel See stage events 44px at both widths (06a7a3b live)
+next step: panel a11y sweep complete at 390/360/1280; panels focus and Escape verified clean
+last main commit: 06a7a3b help panel: See stage events button 38 -> 44 tall, the last sub-44 button found in the desktop-width sweep.
