@@ -1356,6 +1356,8 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 #first-goal{pointer-events:auto;cursor:pointer;min-height:44px;box-sizing:border-box;align-items:center}
 /* #161 help docs link: orange, 44px tap target */
 #panel-help a.hp-docs{display:inline-flex;align-items:center;min-height:44px;color:#ffb066;text-decoration:underline;text-underline-offset:3px}
+/* #161 Events sheet: chips and the schedule button reach 44px on phones */
+#panel-events .lk-chip,#panel-events .lk-btn{min-height:44px;box-sizing:border-box}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
