@@ -3508,6 +3508,14 @@ function lookPreviewStart() {
     canvas.addEventListener('pointermove',e=>{if(lookPrev.pointer!==e.pointerId)return;lookPrev.yaw+=(e.clientX-lookPrev.pointerX)*.018;lookPrev.pointerX=e.clientX;sync();});
     const release=e=>{if(lookPrev.pointer===e.pointerId){lookPrev.pointer=null;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);}};canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',()=>{lookPrev.pointer=null;});
     canvas.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='Home'){e.preventDefault();turn(e.key==='Home'?0:lookPrev.yaw+(e.key==='ArrowRight'?1:-1)*Math.PI/8);}});
+    /* #253b turning was only wired to the canvas, so a keyboard player who never clicked the world could not turn at all. Same keys on window, skipped when the canvas already handled them or a text field has focus. */
+    addEventListener('keydown',e=>{
+      if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'&&e.key!=='Home')return;
+      if(document.activeElement===canvas)return;
+      const t=e.target; if(t&&t.closest&&t.closest('input,select,textarea,[contenteditable]:not([contenteditable="false"])'))return;
+      if(state.stage!=='play')return;
+      e.preventDefault(); turn(e.key==='Home'?0:lookPrev.yaw+(e.key==='ArrowRight'?1:-1)*Math.PI/8);
+    });
 
     r.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(lookPrev?.r!==r)return;lookPrev.down=true;r.domElement.style.visibility='hidden';notice.hidden=false;});
     r.domElement.addEventListener('webglcontextrestored',()=>{if(lookPrev?.r!==r)return;lookPrev.down=false;r.domElement.style.visibility='';notice.hidden=true;});
