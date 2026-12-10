@@ -1,4 +1,4 @@
-time: Fri Dec 11 03:27:41 IST 2026
-current item: #245 passport handle entry + claim card
-next step: #246 player card second entry point (if one-liner) / next queue item
-last main commit: d8869bb #245 the handle lives in the passport next to the display name; the claim card hugs its content
+time: Fri Dec 11 03:33:32 IST 2026
+current item: #246 passport identity one line + quiet focus, live handle save proven
+next step: #247 next queue item after the handle pass
+last main commit: 1015365 #246 the passport keeps who-you-are on one line with a quiet pencil, Close stops grabbing focus, and the card opens on the handle field
