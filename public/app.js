@@ -6064,10 +6064,13 @@ function openPlayerCard(pid, name) {
   const tag = document.querySelector('.lk-nametag-remote[data-pid="' + String(pid).replace(/"/g, '') + '"]');
   const tr = tag ? tag.getBoundingClientRect() : null;
   const scrim = document.createElement('div'); scrim.id = 'player-card-scrim'; scrim.className = 'pc-scrim';
-  const box = document.createElement('div'); box.id = 'player-card'; box.className = 'pc-card' + (tr && tr.top > innerHeight / 2 ? ' pc-top' : ''); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Player card');
+  const box = document.createElement('div'); box.id = 'player-card'; box.className = 'pc-card'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Player card');
   box.innerHTML = '<header><h2></h2><button type="button" class="pc-x" aria-label="Close player card">Close</button></header><div class="pc-row"><button type="button" class="fr-addfriend">Add friend</button><button type="button" class="fr-watch">Watch</button><button type="button" class="fr-ride">Ride</button></div><p class="fr-msg" role="status"></p>';
   box.querySelector('h2').textContent = name;
   document.body.append(scrim, box);
+  /* #240 place it at the bottom unless that box would actually cover the person you tapped */
+  { const cr = box.getBoundingClientRect();
+    if (tr && !(cr.right <= tr.left || tr.right <= cr.left || cr.bottom <= tr.top || tr.bottom <= cr.top)) box.classList.add('pc-top'); }
   const msg = box.querySelector('.fr-msg'), me = state.account && state.account.playerId;
   const close = () => { box.remove(); scrim.remove(); };
   scrim.onclick = close; box.querySelector('.pc-x').onclick = close;

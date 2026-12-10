@@ -1,4 +1,4 @@
-time: Fri Dec 11 02:51:12 IST 2026
-current item: #238 player card floats (bottom, 72px, clear of Run/Jump/pill/tapped player) + one close control; handles step 1 applied to live DB (530/530/530)
-next step: Next: handles step 2 (findByHandle both stores, request accepts handle or name, shared-name returns handle list, card+sheet show handle), then claim screen preview before step 3. Card nits to fold in: Add friend button needs nowrap; pc-top flip unverified live (needs a real gesture to put a player in the lower half)
-last main commit: eb8c9f7 #238 the player card is one compact row, clear of the Run and Jump lane
+time: Fri Dec 11 02:54:39 IST 2026
+current item: #239 player card in two rows live (105px, X top-right, no wrap)
+next step: Next: (1) card top flip - replace the half-screen heuristic with an overlap test against the tapped tag and prove it by box comparison; (2) handles step 2: findByHandle both stores, request accepts handle or name, shared-name returns handle list, card+sheet show handle; then claim screen preview before step 3
+last main commit: 76f419e #239 player card in two rows: name, then actions, X at the top right
