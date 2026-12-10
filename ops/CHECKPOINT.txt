@@ -1,4 +1,4 @@
-time: Thu Dec 10 18:24:09 IST 2026
-current item: #212 meet link only when another explorer is in the city
-next step: item 6: hold TAP TO TALK until the player has moved
-last main commit: 238aece Copy meet link only when someone else is in the city (#212)
+time: Thu Dec 10 18:31:45 IST 2026
+current item: #213 TAP TO TALK label waits for the first real move
+next step: 5:49pm list complete (1,2,3,6); awaiting Glaqz phone run
+last main commit: 92d123d Hold the TAP TO TALK label until the player has moved (#213)
