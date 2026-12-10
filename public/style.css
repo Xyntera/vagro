@@ -81,6 +81,7 @@
     padding: 14px 20px; font-family: Georgia, 'Times New Roman', serif; font-size: 17px; color: #eef7fb;
 }
 .lk-intro-hero { position: relative; }
+.lk-intro-hero picture { display: block; } /* #205 the hero is a picture element now, so the source fallback and the img share one block */
 .lk-intro-hero img { display: block; width: 100%; height: clamp(220px, 40vh, 360px); object-fit: cover; }
 .lk-intro-logo {
     position: absolute; top: 18px; left: 50%; transform: translateX(-50%);

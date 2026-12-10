@@ -1,4 +1,4 @@
-time: Thu Dec 10 15:29:35 IST 2026
-current item: Shared taxi probe quiet when off (3454ed8)
-next step: football practice field play-test
-last main commit: 3454ed8 Shared taxi probe: with the flag off the route answers a quiet 'not enabled' instead of a 404 in every player's console, and the player-driver button stays hidden. Feature stays off and unreachable.
+time: Thu Dec 10 16:45:23 IST 2026
+current item: Per-frame DOM writes cut 284 to 33 (41af685)
+next step: mobile layout: safe-area, landscape 844x390, smallest width; then offline/slow-network behaviour
+last main commit: 41af685 Per-frame DOM writes cut: the jump button text, the clothing button, the outing handoff, the drive-practice panel and the map marker were rewritten every frame with the same value. They now write only on a real change (measured 284 to 33 mutation records per 5 seconds in Tokyo).

@@ -25,8 +25,11 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
     <div class="lk-intro-card">
       <div class="lk-intro-head"><span>Welcome to Vagro</span></div>
       <div class="lk-intro-hero">
-        <img data-src="/hero.jpg" alt="Illustration (not a game screenshot): city islands joined by a road, with stylized landmark towers, a houseboat, a car, a scooter and a waving boy" />
-        <script>try{if(localStorage.getItem('vagro.pref.lowdata')!=='1'){var h=document.currentScript.previousElementSibling;h.src=h.dataset.src;}}catch(e){var h=document.currentScript.previousElementSibling;h.src=h.dataset.src;}</script>
+        <picture>
+          <source type="image/webp" data-srcset="/hero-800.webp" />
+          <img data-src="/hero-800.jpg" alt="Illustration (not a game screenshot): city islands joined by a road, with stylized landmark towers, a houseboat, a car, a scooter and a waving boy" />
+        </picture>
+        <script>/* #205: the intro illustration ships as an 800px WebP (72 KB) with an 800px JPEG fallback, instead of one 1200px 183 KB JPEG */ try{var w=document.currentScript.parentElement;if(localStorage.getItem('vagro.pref.lowdata')!=='1'){var s=w.querySelector('source[data-srcset]');if(s){s.srcset=s.dataset.srcset;delete s.dataset.srcset;}var i=w.querySelector('img[data-src]');if(i){i.src=i.dataset.src;delete i.dataset.src;}}}catch(e){var i2=w&&w.querySelector&&w.querySelector('img[data-src]');if(i2){i2.src=i2.dataset.src;}}</script>
         <div class="lk-intro-logo">Vagro</div>
       </div>
       <p class="lk-intro-caption">Illustration, not gameplay. The game is simpler low-poly 3D.</p>
