@@ -6057,15 +6057,20 @@ async function renderBadges() {
 }
 
 /* #195 Friends by exact username: request, accept, list. No messages. */
-/* #237 a player's card: who you just tapped, and the one thing you can do about it */
+/* #237 a player's card floats over the world: you tapped someone standing next to you, so the world stays visible */
 function openPlayerCard(pid, name) {
-  const old = document.getElementById('player-card'); if (old) old.remove();
-  const box = document.createElement('div'); box.id = 'player-card'; box.className = 'fr-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Player card');
-  box.innerHTML = '<header><h2></h2><button type="button" class="fr-x" aria-label="Close player card">Close</button></header><p class="fr-sub">Tap Add friend and they get a request in Friends.</p><p class="fr-msg" role="status"></p><div class="fr-actions"><button type="button" class="fr-addfriend">Add friend</button><button type="button" class="fr-watch">Watch</button><button type="button" class="fr-ride">Ride</button></div>';
-  box.querySelector('h2').textContent = name; document.body.append(box);
+  const old = document.getElementById('player-card'), oldScrim = document.getElementById('player-card-scrim');
+  if (old) old.remove(); if (oldScrim) oldScrim.remove();
+  const tag = document.querySelector('.lk-nametag-remote[data-pid="' + String(pid).replace(/"/g, '') + '"]');
+  const tr = tag ? tag.getBoundingClientRect() : null;
+  const scrim = document.createElement('div'); scrim.id = 'player-card-scrim'; scrim.className = 'pc-scrim';
+  const box = document.createElement('div'); box.id = 'player-card'; box.className = 'pc-card' + (tr && tr.top > innerHeight / 2 ? ' pc-top' : ''); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Player card');
+  box.innerHTML = '<header><h2></h2><button type="button" class="pc-x" aria-label="Close player card">Close</button></header><p class="fr-sub">Tap Add friend and they get a request in Friends.</p><p class="fr-msg" role="status"></p><div class="fr-actions"><button type="button" class="fr-addfriend">Add friend</button><button type="button" class="fr-watch">Watch</button><button type="button" class="fr-ride">Ride</button></div>';
+  box.querySelector('h2').textContent = name;
+  document.body.append(scrim, box);
   const msg = box.querySelector('.fr-msg'), me = state.account && state.account.playerId;
-  const close = () => box.remove();
-  box.querySelector('.fr-x').onclick = close;
+  const close = () => { box.remove(); scrim.remove(); };
+  scrim.onclick = close; box.querySelector('.pc-x').onclick = close;
   const add = box.querySelector('.fr-addfriend');
   add.onclick = async () => { if (!me) { msg.textContent = 'Join first'; return; } add.disabled = true;
     try { const r = await api('/players/' + me + '/friend-request', { method: 'POST', body: JSON.stringify({ name }) });
