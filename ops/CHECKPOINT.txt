@@ -1,4 +1,4 @@
-time: Fri Dec 11 03:02:22 IST 2026
-current item: #241 flipped player card clear of the icon column (10px) and 24px under the pill; flip proven both branches
-next step: Next: handles step 2 (findByHandle both stores, request accepts handle or name, shared-name returns handle list, card+sheet show handle); then claim screen preview before step 3. Card nits left: none known
-last main commit: 46d16c0 #241 the flipped card gets a 10px gap to the icon column
+time: Fri Dec 11 03:15:35 IST 2026
+current item: #242/242b/242c handles step two live: findByHandle both stores, request by handle or name, 409 lists handles, handle on card+sheet+publicPlayer, join assigns a provisional handle; DB 552/552/552/0
+next step: Next: claim screen as a PREVIEW for main before any of step three goes live (setHandle exists and is registered). Unproven: accept side of a handle request, and the shared-name chips need 3 live accounts
+last main commit: 179d95e #242c new players get a provisional handle at join
