@@ -1,4 +1,4 @@
-time: Thu Dec 10 17:32:10 IST 2026
-current item: offline page + narrow SW (c2a9f3d)
-next step: per-city splitting one-pager
-last main commit: c2a9f3d Remove the temporary stale-page probe marker (#207)
+time: Thu Dec 10 17:49:30 IST 2026
+current item: first-run drag cue (ad6507b)
+next step: new-player goals on phones: decision
+last main commit: ad6507b First-run drag cue for new phone players (#208)
