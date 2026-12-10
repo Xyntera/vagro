@@ -32,7 +32,7 @@ import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_
 import { parseMeetLink, meetLinkUrl, MEET_SPOT } from '/meet-link.js'; // #49 meet at the landmark: deep link + copy button
 import { pruneSmallShadowCasters } from '/shadow-gate.js'; // #130 perf: tiny props stop paying the sun shadow pass
 import { shapeStick, stepRunHold, jumpDecision, jumpFromClick, jumpHopActive, RUN_ARM_MS, JOY_RADIUS_PX } from '/touch-feel.js'; // #172 stick curve, Run arming, jump buffer
-import { watchHelpControls } from '/help-controls.js'; // #179 Help copy: pointer coarse / maxTouchPoints, not the user agent
+import { watchHelpControls, helpUsesTouch } from '/help-controls.js'; // #179 Help copy: pointer coarse / maxTouchPoints, not the user agent
 watchHelpControls(typeof document !== 'undefined' ? document.documentElement : null);
 
 const HAIR_STYLES = ['Short', 'Plait', 'Bun', 'Mullappoo', 'Curly', 'Ponytail', 'Long', 'Spiky'];
@@ -343,7 +343,41 @@ function setStage(s) {
   $('district-tag').hidden = !(s === 'play');
   try { if (s === 'play' && sessionStorage.getItem('vagro.resetdone') === '1') { sessionStorage.removeItem('vagro.resetdone'); pushToast('Settings reset', 'reset'); } } catch { /* storage blocked: skip the toast */ } /* #61 follow-up: one short confirmation after the reload that Reset local settings triggers */
   const fg = $('first-goal'); if (fg) { if (s === 'play') syncFirstGoal(); else fg.hidden = true; } /* #163 */
+  if (s === 'play') moveHintWant = true; else hideMoveHint(false); /* #208 first-run drag cue, phones only, once per browser */
 }
+/* #208: a brand-new player on a phone gets no on-screen signal that dragging walks them, so they
+   stand still and leave. One small pill, shown once, gone the moment they move (or after 12s). */
+let moveHintTimer = null;
+let moveHintWant = false;
+let moveHintTried = false;
+function moveHintEl() { return document.getElementById('move-hint'); }
+/* #208: the cue is armed when the play stage opens, but it can only be shown once the player exists
+   and the city has finished building, so the frame loop calls this until it has had its one try. */
+function maybeShowMoveHint() {
+  const el = moveHintEl();
+  if (!el || state.stage !== 'play' || !player || state._cityBusy) return false;
+  moveHintTried = true;
+  if (prefGet('seenmove', '') === '1') return true;
+  if (!helpUsesTouch(window.matchMedia.bind(window), navigator.maxTouchPoints)) return true;
+  el._t0 = Date.now();
+  el.hidden = false;
+  clearTimeout(moveHintTimer);
+  moveHintTimer = setTimeout(() => hideMoveHint(true), 12000);
+  return true;
+}
+function hideMoveHint(remember) {
+  const el = moveHintEl();
+  clearTimeout(moveHintTimer);
+  if (el && !el.hidden) el.hidden = true;
+  if (remember) prefSet('seenmove', '1');
+}
+/* #208: the cue retires on the first real input - a touch on the world or a movement key - not on
+   the player's position, because the spawn settles by itself and that would retire it untouched. */
+try {
+  const _mhStage = document.getElementById('stage');
+  if (_mhStage) _mhStage.addEventListener('pointerdown', () => { const el = moveHintEl(); if (el && !el.hidden) hideMoveHint(true); }, { passive: true });
+  window.addEventListener('keydown', e => { if (/^(Key[WASD]|Arrow)/.test(e.code || '')) { const el = moveHintEl(); if (el && !el.hidden) hideMoveHint(true); } }, { passive: true });
+} catch { /* no listeners: the 12s timer still retires it */ }
 let panelOpener = null;
 function isShown(el) {
   if (!el || !el.isConnected) return false;
@@ -3065,6 +3099,7 @@ function loop(t) {
   updateBoatWake(dt); // #16
   updateDustPuffs(dt); // #76
   if (t - localMapLast > 250) { localMap.tick(state.city, cam.yaw);discovery.tick();outing.render();if(state.panel==='explore'){drawExploreMap($('explore-map-preview'),worldData,player);outing.render();footballVisit.render();} localMapLast = t; }
+  { if (moveHintWant && !moveHintTried && player && state.stage === 'play') { moveHintWant = false; if (!maybeShowMoveHint()) moveHintWant = true; } } /* #208 */
   { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city]; if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; if (mb) mb.hidden = true; const t = 'Prague (proto) · local dev preview · schematic geography · no stamps or points in preview'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; if (mb) mb.hidden = true; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (!nm && !state.transit && !state._protoPrague && LABEL_ONLY_LANDMARKS[state.city] && player && state.stage === 'play') { /* Lagos Island: the built landmark gets its name pill only. Not in LANDMARK_NAMES on purpose: no meet link, no stamp or passport star, no trail entry. */ lh.hidden = false; { const fgl = $('first-goal'); if (fgl) fgl.hidden = true; } /* #184 no stamp here, so no stale 'Stamp the ...' goal pill */ if (mb) mb.hidden = true; const t = LABEL_ONLY_LANDMARKS[state.city] + ' · ' + Math.round(Math.hypot(player.x, player.z + 26)) + ' m'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (nm && player && state.stage === 'play') { lh.hidden = false; if (mb) mb.hidden = false; const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · ☺ little traveler met' : ' · ☺ find the little traveler') : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★' : '')); if (lht && lht.textContent !== t) lht.textContent = t;
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); }

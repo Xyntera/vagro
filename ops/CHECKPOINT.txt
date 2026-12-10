@@ -1,4 +1,4 @@
-time: Thu Dec 10 17:22:18 IST 2026
-current item: safe-area insets card+menu (e82e646)
-next step: offline shell decision + per-city plan
-last main commit: e82e646 Safe-area insets on the intro card and the menu sheet (#206)
+time: Thu Dec 10 17:32:10 IST 2026
+current item: offline page + narrow SW (c2a9f3d)
+next step: per-city splitting one-pager
+last main commit: c2a9f3d Remove the temporary stale-page probe marker (#207)
