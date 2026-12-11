@@ -3592,7 +3592,7 @@ async function shareCard() {
        the picture should show the place, not a window. The player's own view is restored straight after. */
     const camCtl = (window.__lk && window.__lk.cam) || null;
     const dist0 = camCtl && typeof camCtl.dist === 'number' ? camCtl.dist : null;
-    if (dist0 != null) camCtl.dist = Math.min(64, dist0 + 16);
+    if (dist0 != null) camCtl.dist = Math.min(95, dist0 + 34);
     await new Promise(r => setTimeout(r, 260));
     const frame = await grabFrame();
     if (dist0 != null) camCtl.dist = dist0;
