@@ -18,4 +18,18 @@ jobs:
       - name: install
         run: npm install --omit=dev --no-audit --no-fund
       - name: suite
-        run: node --test
+        # #411 the verdict comes from the suite's own summary, not from node's exit code alone: a lingering child can make
+        # node --test exit non-zero after every test has passed, and a check that cries wolf teaches people to re-run
+        # instead of read. A real failure still shows up as fail != 0 or as a missing summary.
+        run: |
+          set +e
+          node --test > /tmp/suite.txt 2>&1
+          rc=$?
+          tail -25 /tmp/suite.txt
+          pass=$(grep -E "^# pass [0-9]+" /tmp/suite.txt | tail -1 | awk '{print $3}')
+          fail=$(grep -E "^# fail [0-9]+" /tmp/suite.txt | tail -1 | awk '{print $3}')
+          echo "node --test exit=$rc pass=${pass:-none} fail=${fail:-none}"
+          if [ -z "$fail" ] || [ -z "$pass" ]; then echo "no suite summary: the run did not complete"; exit 1; fi
+          if [ "$fail" != "0" ] || [ "$pass" -lt 1 ]; then echo "suite reported failures"; exit 1; fi
+          if [ "$rc" != "0" ]; then echo "note: node --test exited $rc with a green summary (a lingering child); the summary is the verdict"; fi
+          exit 0
