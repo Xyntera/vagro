@@ -1,4 +1,4 @@
-time: Fri Dec 11 21:21:17 IST 2026
-current item: #391/#392/#393 name tag created hidden; any card owns the screen; card stops repeating the city; test rows marked
-next step: Next: first real postcard line from a real player, then frame to main
-last main commit: a7771b9 #393 the arrival card stops repeating the city: title keeps the place name, description keeps the sentence
+time: Fri Dec 11 21:26:44 IST 2026
+current item: #394 all 25 descriptive landmark names replaced with the real building each one is built from; label-only districts kept plain nouns
+next step: Next: main's read on Hong Kong / Lisbon / Nairobi wording; first real postcard line
+last main commit: a140b04 #394 landmarks take their real names: Colosseum, Westerkerk, N Seoul Tower, CN Tower, Petronas Towers and 20 more; no -inspired descriptions left
