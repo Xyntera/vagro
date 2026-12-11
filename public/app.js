@@ -879,7 +879,11 @@ function syncDailyLine() {
     const held = GOALS.find(g => g[0] === state._dailyKey);
     if (held && (s.n[held[0]] || 0) < held[2]) pick = held; else state._dailyKey = null;
   }
-  if (!pick) { for (const g of GOALS) if ((s.n[g[0]] || 0) < g[2] && dailyGoalLocal(g)) { pick = g; break; } if (pick) state._dailyKey = pick[0]; }
+  /* #374 the day's featured goal rotates with the calendar, so a returning player is not handed the same task every
+     day. The order is a rotation of the five goals by day number; the local check still decides what is finishable here. */
+  const dayIdx = Math.floor(Date.now() / 86400000) % GOALS.length;
+  const order = GOALS.slice(dayIdx).concat(GOALS.slice(0, dayIdx));
+  if (!pick) { for (const g of order) if ((s.n[g[0]] || 0) < g[2] && dailyGoalLocal(g)) { pick = g; break; } if (pick) state._dailyKey = pick[0]; }
   if (!pick) { el.hidden = true; return; }
   const n = Math.min(s.n[pick[0]] || 0, pick[2]);
   const lab = $('daily-label'), cnt = $('daily-count');
@@ -2476,7 +2480,9 @@ function markStep(step) { try { (state._steps || (state._steps = new Set())).add
 function showVisit(v) {
   try {
     const pill = $('streak-pill');
-    if (pill) { const n = Number(v && v.streak) || 0; if (n >= 2) { pill.textContent = n + ' day streak'; pill.hidden = false; } else pill.hidden = true; }
+    /* #374 the streak is shown from the first day: day one is the day the routine starts, and a player who never sees
+       a number never learns there is one. Two days upward is unchanged. */
+    if (pill) { const n = Number(v && v.streak) || 0; if (n >= 1) { pill.textContent = n + ' day streak'; pill.title = n === 1 ? 'Day one of a streak. Come back tomorrow to keep it.' : n + ' days in a row. Come back tomorrow to keep it.'; pill.hidden = false; } else pill.hidden = true; }
     /* #304 (main, 8:25am): no return line for now. The pill already says the streak and the goal pill already
        says what is next, so a line repeating both is noise. It comes back only when the game can say something
        true that is not already on screen - someone else stamped here, a goal reset, a new item. */
