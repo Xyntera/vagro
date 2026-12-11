@@ -2282,7 +2282,7 @@ async function ping() {
       method: 'POST',signal:abort.signal,
       body: JSON.stringify((state.transit || state._protoPrague) // 150/170: the broadcast stays the frozen departure snapshot - the origin avatar stands at the gate; transit/preview coords/altitude/vehicle never reach the origin room
         ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0 }
-        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, city: state.city, veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined }), // 118v
+        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, city: state.city, veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined }), // 118v / #312 funnel steps ride the existing ping
     });
     if (state.account !== account || pr?.positionAccepted === false) return;
     if (g === state._cityGen && c === state.city) state._positionSuppressed = !!pr?.positionSuppressed;
@@ -2292,7 +2292,7 @@ async function ping() {
       voiceCleanup();
       pushToast('Voice stopped on this tab. Another tab is driving this account. Return there, or park there before rejoining here.', 'voice-tab', true);
     }
-    if (!pr?.positionSuppressed && g === state._cityGen && c === state.city) { state._pingAckGen = g; state.apiDown = false; } //294 current authenticated ping restores ordinary world polling after a temporary collecting failure
+    if (!pr?.positionSuppressed && g === state._cityGen && c === state.city) { state._pingAckGen = g; state.apiDown = false; } if (pr && state._steps && state._steps.size) state._steps.clear(); /* #312 sent */ //294 current authenticated ping restores ordinary world polling after a temporary collecting failure
     const currentPark556=parkSeq556>=parkPingApplied556;if(currentPark556)parkPingApplied556=parkSeq556;
     if (currentPark556 && pr && pr.pvDenied && g === state._cityGen && c === state.city && pk && player.pk === pk && entry === player._parkEntry) { loseParkedClaim('That vehicle is taken.'); }
   } catch {} finally {clearTimeout(timeout);}
@@ -2332,6 +2332,7 @@ async function resyncPoints() { // applies only if it is still the latest resync
 /* #304 visit streak: the server counts the days, this only shows them. A streak of one is not worth a badge,
    so the pill appears from the second day. On a return visit one line says what is true: how many days in a row,
    and the goal that is actually on screen. Nothing is invented if nothing changed. */
+function markStep(step) { try { (state._steps || (state._steps = new Set())).add(step); } catch { /* measurement only */ } } /* #312 funnel: the server keeps the first touch; nothing here is shown to the player */
 function showVisit(v) {
   try {
     const pill = $('streak-pill');
@@ -3304,7 +3305,7 @@ function loop(t) {
         tv.group.scale.setScalar(1 + k * .07);
       } else { for (const m of tv.mats) m.emissiveIntensity = 0; tv.group.scale.setScalar(1); }
     }
-    if (!(state._travFound && state._travFound[state.city]) && Math.hypot(player.x - tv.x, player.z - tv.z) < 2.5) { (state._travFound = state._travFound || {})[state.city] = 1; pushToast('You found the little traveler! ☺', 'trav', true); fireSparkles(tv.x, 1, tv.z); if (Object.keys(state._travFound).length >= Object.keys(LANDMARK_NAMES).length && !state._travDone) { state._travDone = true; setTimeout(() => pushToast('You met every little traveler in the world! ☺', 'travall', true), 3600); } } } // session-only find; no points, no persistence
+    if (!(state._travFound && state._travFound[state.city]) && Math.hypot(player.x - tv.x, player.z - tv.z) < 2.5) { (state._travFound = state._travFound || {})[state.city] = 1; pushToast('You found the little traveler! ☺', 'trav', true); markStep('trav'); fireSparkles(tv.x, 1, tv.z); if (Object.keys(state._travFound).length >= Object.keys(LANDMARK_NAMES).length && !state._travDone) { state._travDone = true; setTimeout(() => pushToast('You met every little traveler in the world! ☺', 'travall', true), 3600); } } } // session-only find; no points, no persistence
   for (const p of pickups) {
     if (!p.alive) { // collect pop-out: quick overshoot then shrink away while rising; ends hidden with scale reset
       if (p.popT !== undefined) { p.popT += dt; const k = p.popT / .3;
@@ -3399,7 +3400,7 @@ function showArrival(nm) {
   const el = $('landmark-arrival'); if (!el) return;
   prefSet('fgstampcity', state.city); /* #214 the next-step pill retires once the player reaches a different city */
   if (prefGet('starkey', '') !== '1') { prefSet('starkey', '1'); state._starLegend = true; } /* #215 the star says what it means, in place, for the first stamp only */
-  const justStamped = bumpGoal('stamp', null, 1, { quiet: true }); sfxStamp(); /* #198 batch 2 */
+  const justStamped = bumpGoal('stamp', null, 1, { quiet: true }); sfxStamp(); markStep('stamp'); /* #198 batch 2 */
   (state._passport = state._passport || {})[state.city] = nm; // session-only landmark stamps; never persisted, no points
   try { recordVisit(localStorage, state.account?.playerId, state.city); } catch { /* Session stamps work without storage. */ }
   try { // trail progress toast: tell the player how far each trail has come when this city is a stop on it
