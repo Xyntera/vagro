@@ -3458,7 +3458,13 @@ function loop(t) {
   if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff(); /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
   if (t - (state._mmT || 0) > 120) { state._mmT = t; try { updateMissionMarker(); } catch (e) { /* a marker must never break a frame */ } } /* #328 */
   if (!state._idleArmed && !state._mvSeen) { const _tc = document.getElementById('thumb-cue'); if (_tc && !_tc.hidden) armIdleNudge(); } /* #366 the clock starts on the first frame the player can actually see the pad and move, so the pulse lands 8 s into their session and not 8 s into the page's */
-  { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city]; if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; if (mb) mb.hidden = true; const t = 'Prague (proto) · local dev preview · schematic geography · no stamps or points in preview'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; if (mb) mb.hidden = true; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (!nm && !state.transit && !state._protoPrague && LABEL_ONLY_LANDMARKS[state.city] && player && state.stage === 'play') { /* Lagos Island: the built landmark gets its name pill only. Not in LANDMARK_NAMES on purpose: no meet link, no stamp or passport star, no trail entry. */ lh.hidden = false; { const fgl = $('first-goal'); if (fgl) fgl.hidden = true; } /* #184 no stamp here, so no stale 'Stamp the ...' goal pill */ if (mb) mb.hidden = true; const t = LABEL_ONLY_LANDMARKS[state.city] + ' · ' + Math.round(Math.hypot(player.x, player.z + 26)) + ' m'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (nm && player && state.stage === 'play') { /* #371 in a city the chip was a bare "36 m" whenever the pill was not carrying the same distance: a number with no subject, and the second distance on screen when it was. The pill always names its subject, so in cities the chip retires; the label-only districts keep theirs, because there it is the only thing that names the place. */ lh.hidden = true; if (mb) mb.hidden = true; /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler') : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '')); if (lht && lht.textContent !== t) lht.textContent = t;
+  { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city]; if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; if (mb) mb.hidden = true; const t = 'Prague (proto) · local dev preview · schematic geography · no stamps or points in preview'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; if (mb) mb.hidden = true; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (!nm && !state.transit && !state._protoPrague && LABEL_ONLY_LANDMARKS[state.city] && player && state.stage === 'play') { /* Lagos Island: the built landmark gets its name pill only. Not in LANDMARK_NAMES on purpose: no meet link, no stamp or passport star, no trail entry. */ lh.hidden = false; { const fgl = $('first-goal'); if (fgl) fgl.hidden = true; } /* #184 no stamp here, so no stale 'Stamp the ...' goal pill */ if (mb) mb.hidden = true; const t = LABEL_ONLY_LANDMARKS[state.city] + ' · ' + Math.round(Math.hypot(player.x, player.z + 26)) + ' m'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (nm && player && state.stage === 'play') { /* #371 in a city the chip was a bare "36 m" whenever the pill was not carrying the same distance: a number with no subject, and the second distance on screen when it was. The pill always names its subject, so in cities the chip retires; the label-only districts keep theirs, because there it is the only thing that names the place. */ /* #423 once the landmark is stamped the line comes back as the way to its card: the name and the star, no second
+         distance, and a tap that re-opens the same card after its eight seconds are gone. */
+      const stampedHere = !!(state._passport && state._passport[state.city]);
+      if (stampedHere) { lh.hidden = false; lh.classList.add('is-share'); if (mb) mb.hidden = true;
+        const st = nm.replace(/ \([^)]*\)\s*$/, '') + ' \u2605 \u00b7 Share this card';
+        if (lht && lht.textContent !== st) lht.textContent = st;
+      } else { lh.hidden = true; lh.classList.remove('is-share'); if (mb) mb.hidden = true; } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler') : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '')); if (!stampedHere && lht && lht.textContent !== t) lht.textContent = t;
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); }
       if (!state._lmR) { let r = 0; for (const c of (worldData.colliders || [])) if (c.x === 0 && c.z === -26 && !c.off && c.r > r) r = c.r; state._lmR = r || 8; }
@@ -3742,6 +3748,24 @@ function showArrival(nm) {
 }
 function hideArrival() { const el = $('landmark-arrival'); if (el) { el.hidden = true; el.classList.remove('is-cards'); } clearTimeout(arrivalTimer);
 }
+/* #423 the stamp card used to be a one-shot: it hid itself after eight seconds and nothing in that city brought it back.
+   The landmark line and the passport row now re-open the same card. Re-opening stamps nothing, awards nothing and records
+   nothing - it only redraws what the stamp already earned. */
+function reopenStampCard() {
+  const el = $('landmark-arrival');
+  const nm = LANDMARK_NAMES[state.city];
+  if (!el || !nm || !(state._passport && state._passport[state.city])) return;
+  if (state.panel && state.panel !== 'none') { try { setPanel('none'); } catch { /* the card can still open over it */ } }
+  el.classList.remove('is-cards');
+  $('la-name').textContent = nm.replace(/\s*\([^)]*\)\s*$/, '');
+  const fact = LANDMARK_FACTS[state.city] || '';
+  { const sub = $('la-sub'); if (sub) { sub.textContent = fact; sub.dataset.base = fact; sub.hidden = !fact; } }
+  { const gl = $('la-goal'); if (gl) { gl.textContent = ''; gl.hidden = true; } }
+  { const aw = $('la-award'); if (aw) aw.hidden = true; }
+  el.hidden = false;
+  try { postcardsShow(state.city); } catch { /* a postcard never blocks the card */ }
+  clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000);
+}
 /* #381 meeting a city's traveler: the server decides the reward and the once-a-day rule, and the toast names the person and
    where they came from, so the reward teaches what it is rewarding. */
 async function meetTraveler(city) {
@@ -3845,6 +3869,7 @@ setInterval(() => { try { if (_pcCity === state.city) return; _pcCity = state.ci
    the player is reading; a hint drawn across it is unreadable text on both. */
 setInterval(() => { try { const el = $('landmark-arrival'); document.body.classList.toggle('lk-card-up', !!(el && !el.hidden)); } catch { /* cosmetic */ } }, 400);
 { const sb = $('la-share-btn'); if (sb && !sb.dataset.on) { sb.dataset.on = '1'; sb.addEventListener('click', () => { shareCard(); }); } }
+{ const lh = $('landmark-hint'); if (lh && !lh.dataset.shareon) { lh.dataset.shareon = '1'; lh.addEventListener('click', () => { if (lh.classList.contains('is-share')) reopenStampCard(); }); } }
 { const lb = $('la-leave-btn'); if (lb && !lb.dataset.on) { lb.dataset.on = '1';
   lb.addEventListener('click', () => { clearTimeout(arrivalTimer); const c = $('la-compose'); if (c) { c.hidden = false; lb.hidden = true; const i = $('la-text'); if (i) { i.focus(); if (!i.dataset.keep) { i.dataset.keep = '1'; i.addEventListener('input', () => { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 20000); }); } } } arrivalTimer = setTimeout(hideArrival, 20000); }); /* #372 one instruction at a time: the button that opened the box stands down while the box is open. #379 and the card still leaves: opening the composer used to cancel the only timer and nothing restarted it, so a player who opened the box and walked away kept a full-screen card over the world for good. */
 } }
@@ -4980,6 +5005,14 @@ function renderPassport() {
     const li = document.createElement('li'), d = document.createElement('div');
     d.className = 'lk-stamp' + (got[c.id] ? ' is-got' : '');
     d.innerHTML = '<strong>' + esc(c.name) + '</strong><span class="lk-mark' + (got[c.id] ? '' : ' is-no') + '">' + (got[c.id] ? '★' : '☆') + '</span><em>' + esc(c.lm) + '</em>' + (state._travFound && state._travFound[c.id] ? '<em>little traveler met</em>' : '') + ((state._visits && state._visits[c.id]) ? '<em>Visited ' + state._visits[c.id] + (state._visits[c.id] === 1 ? ' time' : ' times') + '</em>' : '');
+    /* #423 the passport row for the city you are standing in re-opens the same card: the way back for a player who has
+       already left the arrival card behind. */
+    if (c.id === state.city && got[c.id]) {
+      const row = document.createElement('div'); row.className = 'lk-share-row';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-btn lk-btn-ghost'; b.textContent = 'Share this card';
+      b.addEventListener('click', () => { reopenStampCard(); });
+      row.append(b); d.append(row);
+    }
     li.appendChild(d); list.appendChild(li);
   });
 }
