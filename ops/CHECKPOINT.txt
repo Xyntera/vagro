@@ -1,4 +1,4 @@
-time: Fri Dec 11 05:22:15 IST 2026
-current item: #262 single-award toast + orange floats (no burst total, no green)
-next step: capture pickup screenshot of new toast; tag fade with second player standing in the pill band
-last main commit: d48fe43 #262 collect toast shows the single award + popup floats on palette orange (no green, no burst total)
+time: Fri Dec 11 05:28:42 IST 2026
+current item: #262 toast single award + orange floats live (2e8311f); probe in and out
+next step: pickup screenshot of new toast (calibrated turn); tag fade with the real remote-tag class
+last main commit: 2e8311f #264 TEMP probe removed; #262 single-award toast + orange floats
