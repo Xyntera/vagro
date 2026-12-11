@@ -4172,20 +4172,6 @@ async function loadCityBody(id, gen) {
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
-  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('probe')) {
-    window.__pos = () => (player ? [+player.x.toFixed(2), +player.z.toFixed(2)] : null);
-    window.__trav = () => (state._trav ? [+state._trav.x.toFixed(2), +state._trav.z.toFixed(2)] : null);
-    window.__items = () => pickups.filter(q => q.alive).map(q => [+q.x.toFixed(1), +q.z.toFixed(1)]);
-    window.__quads = () => { const out = []; const cp = camera.position; scene.traverse(o => {
-      const isPlane = o.isMesh && o.geometry && o.geometry.type === 'PlaneGeometry';
-      if (!isPlane || !o.visible) return;
-      const w = o.getWorldPosition(new Vector3()); const d = w.distanceTo(cp); if (d > 25) return;
-      const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      const col = m && m.color ? '#' + m.color.getHexString() : null;
-      const pa = (o.geometry && o.geometry.parameters) || {}; const sc = o.getWorldScale(new Vector3());
-      out.push({ d: +d.toFixed(1), col, op: m ? m.opacity : null, tr: m ? !!m.transparent : null, wh: [+((pa.width || 0) * sc.x).toFixed(1), +((pa.height || 0) * sc.y).toFixed(1)], parent: (o.parent && o.parent.type) || null, name: o.name || null, vis: o.visible }); });
-      out.sort((a, b) => a.d - b.d); return out.slice(0, 12); };
-  } /* TEMP PROBE #348: plane and billboard meshes near the camera */
   const _kids = new Set(scene.children);
   worldData = null;
   const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };
