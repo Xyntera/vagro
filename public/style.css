@@ -1254,6 +1254,7 @@ body:has(#first-goal:not([hidden])) #daily-line { display: none !important; }
    One selector, so the states cannot disagree again. */
 #first-goal::after { content: ''; display: none; flex: 0 0 auto; width: 7px; height: 7px; margin-left: 2px; border-right: 2px solid #ff8a2a; border-bottom: 2px solid #ff8a2a; border-radius: 1px; transform: translateY(-1px) rotate(-45deg); }
 #first-goal[data-next="1"]::after { display: block; }
+#first-goal[data-here="1"]::after { display: block; } /* #378 the same drawn chevron, shown when the count has become a direction */
 /* #362 the two exceptions are gone: the single data-next rule above covers Done and the stamp step too. */
 #first-goal.is-done { border-color: rgba(255, 138, 42, .55); opacity: .9; } /* #249c done reads through the words and a dimmed orange pill; green is not in this palette */
 #first-goal.is-done b { color: #ff8a2a; }
