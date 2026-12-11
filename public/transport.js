@@ -1,12 +1,12 @@
 /* Little World - airports and ferries (original procedural models, no third-party assets). */
-import * as THREE from '/vendor/three.module.js';
+import { Group } from '/vendor/three.module.js';
 import { put, box, cyl, sph, cone } from '/world.js';
 
 const glass = { roughness: .35, metalness: 0, emissive: '#7fc4e8', emissiveIntensity: .7 };
 const lit = c => ({ emissive: c, emissiveIntensity: .45 });
 
 export function buildPlane(body = '#f4f1e6', accent = '#e8452c') {
-  const p = new THREE.Group();
+  const p = new Group();
   const fus = put(p, cyl(.9, .9, 9, 12, body), 0, 1.5, 0); fus.rotation.x = Math.PI / 2;
   const nose = put(p, cone(.9, 2, 12, body), 0, 1.5, 5.4); nose.rotation.x = Math.PI / 2;
   const tail = put(p, cone(.9, 2.4, 12, body), 0, 1.7, -5.7); tail.rotation.x = -Math.PI / 2;
@@ -23,7 +23,7 @@ export function buildPlane(body = '#f4f1e6', accent = '#e8452c') {
 
 // airport: terminal + tower + apron + short runway + parked jet. Footprint about 34 x 30, origin at centre.
 export function buildAirport() {
-  const g = new THREE.Group();
+  const g = new Group();
   put(g, box(40, .12, 34, '#6c7078'), 0, .035, .5).castShadow = false;              // apron (top .715: keeps the raised quarter-lane tops (.70) submerged where a lane overruns the airfield - the .65->.66 lane raise had made them exactly coplanar, herringbone stripes on the tarmac)
   put(g, box(36, .14, 7, '#2e3238'), 0, .06, 13).castShadow = false;               // runway strip
   for (let i = -7; i <= 7; i++) put(g, box(1.6, .15, .35, '#f4f1e6'), i * 2.4, .08, 13).castShadow = false;
@@ -47,7 +47,7 @@ export function buildAirport() {
 }
 
 export function buildFerry(hull = '#1f4f7a') {
-  const g = new THREE.Group();
+  const g = new Group();
   put(g, box(5, 1.6, 14, hull), 0, .6, 0);
   put(g, cone(2.5, 3.2, 4, hull), 0, .6, 8.4).rotation.set(Math.PI / 2, Math.PI / 4, 0);
   put(g, box(5.2, .3, 14.2, '#f2f0e6'), 0, 1.5, 0);
@@ -62,7 +62,7 @@ export function buildFerry(hull = '#1f4f7a') {
 
 // a short stone jetty that carries a ferry berth; returns group facing +x (water side at +x)
 export function buildFerryDock() {
-  const g = new THREE.Group();
+  const g = new Group();
   put(g, box(16, .5, 4.2, '#8a6a46'), 0, 0, 0).castShadow = false;
   for (let k = -3; k <= 3; k++) for (const s of [-1, 1]) put(g, cyl(.2, .2, 1.8, 6, '#5a4630'), k * 2.4, -.6, s * 2.1);
   put(g, box(5, 2.8, 3.2, '#e9e5da'), -4, 1.6, 0);          // ticket hut

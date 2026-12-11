@@ -21,12 +21,12 @@ test('wake pool is built once and reused', () => {
   assert.match(app, /const WAKE_N = 18/, 'bounded pool of 18 puffs');
   assert.match(app, /function buildBoatWake\(\) \{[^}]*if \(wakePool\) return;/, 'pool built once, early return on rebuild');
   assert.match(app, /wakeNext = \(wakeNext \+ 1\) % WAKE_N/, 'ring reuse, oldest puff recycled');
-  assert.match(app, /new THREE\.CircleGeometry\(\.55, 12\)/, 'one shared geometry for the pool');
+  assert.match(app, /new (?:THREE\.)?CircleGeometry\(\.55, 12\)/, 'one shared geometry for the pool');
 });
 
 test('wake update allocates nothing per frame', () => {
   const body = fnBody('updateBoatWake');
-  assert.ok(!/new (THREE\.|Array|Object|Map|Set)/.test(body), 'no allocations inside updateBoatWake');
+  assert.ok(!/new ((?:THREE\.)?|Array|Object|Map|Set)/.test(body), 'no allocations inside updateBoatWake');
   assert.ok(!/\.push\(/.test(body), 'no array growth inside updateBoatWake');
 });
 

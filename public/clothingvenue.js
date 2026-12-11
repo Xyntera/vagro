@@ -1,11 +1,11 @@
-import * as THREE from '/vendor/three.module.js';
+import { Box3, CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Raycaster, Vector2, Vector3 } from '/vendor/three.module.js';
 import {box,put} from '/world.js';
 // Original game-only pavilion, not a real Sydney business or geographic address.
 export function buildClothingVenue(world,colliders,places,id){
  if(id!=='sydney')return null;
  const x=36,z=28,solids=[[-4.8,0,.4,7,3.7,'#206459'],[4.8,0,.4,7,3.7,'#206459'],[0,-3.3,10,.4,3.7,'#206459'],[-3.4,-1.5,1.4,2.8,1.1,'#d9b982'],[3.4,-1.5,1.4,2.8,1.1,'#d9b982']];
  const cameraSolids=new Set(),surfaces=[];
- const group=new THREE.Group();group.name='Original clothing pavilion';group.userData.noMerge=true;world.add(group);
+ const group=new Group();group.name='Original clothing pavilion';group.userData.noMerge=true;world.add(group);
  for(const[dx,dz,w,d,h,color]of solids){const mesh=put(group,box(w,h,d,color),x+dx,.62+h/2,z+dz),solid={x:x+dx,z:z+dz,hw:w/2,hd:d/2};colliders.push(solid);cameraSolids.add(solid);surfaces.push(mesh);}
  put(group,box(9.5,.04,6.4,'#dfcfac'),x,.64,z);
  // A rear shade and open front keep the doorway and dressing area readable.
@@ -13,11 +13,11 @@ export function buildClothingVenue(world,colliders,places,id){
  for(const dx of[-4.8,4.8]){const post=put(group,box(.26,4,.26,'#f1d679'),x+dx,2.62,z+3.3),solid={x:x+dx,z:z+3.3,hw:.13,hd:.13};colliders.push(solid);cameraSolids.add(solid);surfaces.push(post);}
  for(const[dx,color]of[[-3.4,'#66b9e5'],[3.4,'#f39885']]){surfaces.push(put(group,box(.85,1.2,.3,color),x+dx,2.18,z-1.5),put(group,box(1.5,.35,.3,color),x+dx,2.55,z-1.5),put(group,box(.22,.24,.25,'#f1d679'),x+dx,2.92,z-1.5));}
  const mirror=put(group,box(2.4,2.6,.12,'#9ed4d0',{metalness:.4,roughness:.25}),x,2.2,z-3.02);surfaces.push(mirror);
- const c=document.createElement('canvas');c.width=640;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#103e35';ctx.fillRect(0,0,640,128);ctx.fillStyle='#fff0c4';ctx.textAlign='center';ctx.font='bold 40px system-ui';ctx.fillText('THE STYLE PAVILION',320,53);ctx.font='25px system-ui';ctx.fillText('FREE TRY-ON · ORIGINAL GAME SPACE',320,96);const texture=new THREE.CanvasTexture(c);const sign=new THREE.Mesh(new THREE.PlaneGeometry(7.8,1.56),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));sign.position.set(x,4.8,z+3.48);group.add(sign);
+ const c=document.createElement('canvas');c.width=640;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#103e35';ctx.fillRect(0,0,640,128);ctx.fillStyle='#fff0c4';ctx.textAlign='center';ctx.font='bold 40px system-ui';ctx.fillText('THE STYLE PAVILION',320,53);ctx.font='25px system-ui';ctx.fillText('FREE TRY-ON · ORIGINAL GAME SPACE',320,96);const texture=new CanvasTexture(c);const sign=new Mesh(new PlaneGeometry(7.8,1.56),new MeshBasicMaterial({map:texture,side:DoubleSide}));sign.position.set(x,4.8,z+3.48);group.add(sign);
  // View-only treatment. Geometry and walking solids stay unchanged.
  group.updateMatrixWorld(true);
- const overhead=[roof,sign],bounds=overhead.map(o=>new THREE.Box3().setFromObject(o).expandByScalar(.05)),hold=[0,0],ray=new THREE.Raycaster(),sample=new THREE.Vector2(),hits=[];
- const surfaceBounds=surfaces.map(o=>new THREE.Box3().setFromObject(o).expandByScalar(.12)),fadeHold=surfaces.map(()=>0),surfaceHit=new THREE.Vector3(),surfaceTarget=new THREE.Vector3();
+ const overhead=[roof,sign],bounds=overhead.map(o=>new Box3().setFromObject(o).expandByScalar(.05)),hold=[0,0],ray=new Raycaster(),sample=new Vector2(),hits=[];
+ const surfaceBounds=surfaces.map(o=>new Box3().setFromObject(o).expandByScalar(.12)),fadeHold=surfaces.map(()=>0),surfaceHit=new Vector3(),surfaceTarget=new Vector3();
  // A 22-unit ground-level vicinity covers the pavilion footprint plus the normal
  // 15-unit zoom range. Only its own camera solids are skipped, never walking solids.
  const inside=p=>Math.abs(p.x-x)<4.55&&p.z>z-3.05&&p.z<z+3.55&&(p.alt||0)<.3;

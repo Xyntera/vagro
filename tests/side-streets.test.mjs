@@ -6,7 +6,10 @@ import { register } from 'node:module';
    for this test only. The planner is pure and never touches them. Runtime code is not changed. */
 const hooks = `
 export async function resolve(spec, ctx, next) {
-  if (spec === '/vendor/three.module.js') return { url: 'data:text/javascript,export{}', shortCircuit: true };
+  if (spec === '/vendor/three.module.js') { /* #300 named imports need the stub to export the names the module actually uses */
+    const names = ["Vector3"];
+    const src = 'export const ' + names.map(n => n + ' = class {}').join(', ') + ';';
+    return { url: 'data:text/javascript,' + encodeURIComponent(src), shortCircuit: true }; }
   if (spec === '/world.js') return { url: 'data:text/javascript,export const put=()=>{},box=()=>{}', shortCircuit: true };
   return next(spec, ctx);
 }`;

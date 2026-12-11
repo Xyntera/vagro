@@ -1,7 +1,7 @@
 /* Little Kerala 3D world - original procedural build, low-poly cartoon style.
    A miniature Kerala: sea to the west, land strip, eastern hills, 14 district
    zones north->south, each with a signature landmark, signboard and greenery. */
-import * as THREE from '/vendor/three.module.js';
+import { AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Shape, ShapeGeometry, SphereGeometry } from '/vendor/three.module.js';
 import { mergeStatic } from '/merge.js';
 import { buildAirport, buildFerry, buildFerryDock, AIRPORT_HALF, AIRPORT_COLLIDERS } from '/transport.js';
 
@@ -54,13 +54,13 @@ export const shoreXAt = z => {
 // Extruded shore-parallel strip: land-thickness band between shore-relative +wA..+wB, sampled at the given z stations
 // (same shape-space y=-z convention as the land slab). Replaces the rotated boxes that assumed a constant tilt.
 const shoreStrip = (zs, wA, wB, color, yTop, thick, opts) => {
-  const sh = new THREE.Shape();
+  const sh = new Shape();
   zs.forEach((z, k) => { const x = shoreXAt(z) + wA; k ? sh.lineTo(x, -z) : sh.moveTo(x, -z); });
   for (let k = zs.length - 1; k >= 0; k--) sh.lineTo(shoreXAt(zs[k]) + wB, -zs[k]);
   sh.closePath();
-  const g = new THREE.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false });
+  const g = new ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false });
   g.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(g, M(color, opts));
+  const m = new Mesh(g, M(color, opts));
   m.position.y = yTop - thick; m.receiveShadow = true; m.castShadow = false;
   return m;
 };
@@ -130,7 +130,7 @@ const inRiver = (x, z, m) => RIVER.some(r => inRect(x, z, r, m || 0)) || RIVER_C
   return false; });
 const inWater = (x, z, m) => inLake(x, z, m) || inRiver(x, z, m);
 
-const M = (color, opts) => new THREE.MeshStandardMaterial(Object.assign({ color, flatShading: true, roughness: .9, metalness: 0 }, opts || {}));
+const M = (color, opts) => new MeshStandardMaterial(Object.assign({ color, flatShading: true, roughness: .9, metalness: 0 }, opts || {}));
 /* Identical primitives share one geometry. Merge copies vertices out and must not dispose these:
    the next lamp, tree and the next city load reuse them. Look is unchanged (same vertex data). */
 const _geo = new Map();
@@ -139,19 +139,19 @@ function sharedGeo(key, make) {
   if (g) return g;
   g = make(); g.userData.shared = true; _geo.set(key, g); return g;
 }
-const box = (w, h, d, color, opts) => new THREE.Mesh(sharedGeo('b|' + w + '|' + h + '|' + d, () => new THREE.BoxGeometry(w, h, d)), M(color, opts));
+const box = (w, h, d, color, opts) => new Mesh(sharedGeo('b|' + w + '|' + h + '|' + d, () => new BoxGeometry(w, h, d)), M(color, opts));
 const flatQuad = (corners, color) => { // flush ground-tint quad from [[x,z] NW,NE,SE,SW]; same shape-space y=-z convention as the land slab
-  const sh = new THREE.Shape();
+  const sh = new Shape();
   corners.forEach(([x, z], k) => (k ? sh.lineTo(x, -z) : sh.moveTo(x, -z)));
   sh.closePath();
-  const g = new THREE.ShapeGeometry(sh);
+  const g = new ShapeGeometry(sh);
   g.rotateX(-Math.PI / 2);
-  return new THREE.Mesh(g, M(color));
+  return new Mesh(g, M(color));
 };
-const cyl = (rt, rb, h, seg, color, opts) => new THREE.Mesh(sharedGeo('c|' + rt + '|' + rb + '|' + h + '|' + seg, () => new THREE.CylinderGeometry(rt, rb, h, seg)), M(color, opts));
-const sph = (r, color, opts, ws, hs) => new THREE.Mesh(sharedGeo('s|' + r + '|' + (ws || 10) + '|' + (hs || 8), () => new THREE.SphereGeometry(r, ws || 10, hs || 8)), M(color, opts));
+const cyl = (rt, rb, h, seg, color, opts) => new Mesh(sharedGeo('c|' + rt + '|' + rb + '|' + h + '|' + seg, () => new CylinderGeometry(rt, rb, h, seg)), M(color, opts));
+const sph = (r, color, opts, ws, hs) => new Mesh(sharedGeo('s|' + r + '|' + (ws || 10) + '|' + (hs || 8), () => new SphereGeometry(r, ws || 10, hs || 8)), M(color, opts));
 const sphLo = (r, color, opts) => sph(r, color, opts, 6, 5); // tiny/distant decoration spheres: 48 tris vs 140
-const cone = (r, h, seg, color, opts) => new THREE.Mesh(sharedGeo('n|' + r + '|' + h + '|' + seg, () => new THREE.ConeGeometry(r, h, seg)), M(color, opts));
+const cone = (r, h, seg, color, opts) => new Mesh(sharedGeo('n|' + r + '|' + h + '|' + seg, () => new ConeGeometry(r, h, seg)), M(color, opts));
 const put = (parent, mesh, x, y, z, ry) => { mesh.position.set(x, y, z); if (ry) mesh.rotation.y = ry; mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh; };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -160,7 +160,7 @@ const boardCache = new Map(); /* one texture+material per distinct board, reused
 function textBoard(lines, w, h, bg, fg, sub) {
   const key = JSON.stringify([lines, w, h, bg, fg, sub]);
   const hit = boardCache.get(key);
-  if (hit) return new THREE.Mesh(new THREE.BoxGeometry(w, h, .3), hit);
+  if (hit) return new Mesh(new BoxGeometry(w, h, .3), hit);
   const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w);
   const g = c.getContext('2d');
   g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
@@ -170,13 +170,13 @@ function textBoard(lines, w, h, bg, fg, sub) {
   g.font = 'bold 92px Georgia, serif';
   g.fillText(big, c.width / 2, small ? c.height * .38 : c.height / 2, c.width - 60);
   if (small) { g.font = 'bold 64px system-ui, sans-serif'; g.fillStyle = sub || '#ffd98a'; g.fillText(small, c.width / 2, c.height * .74, c.width - 60); }
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: .85 }); mat.userData.shared = true; boardCache.set(key, mat);
-  return new THREE.Mesh(new THREE.BoxGeometry(w, h, .3), mat);
+  const tex = new CanvasTexture(c); tex.colorSpace = SRGBColorSpace;
+  const mat = new MeshStandardMaterial({ map: tex, roughness: .85 }); mat.userData.shared = true; boardCache.set(key, mat);
+  return new Mesh(new BoxGeometry(w, h, .3), mat);
 }
 
 function signboard(parent, en, ml, x, z, ry) {
-  const grp = new THREE.Group();
+  const grp = new Group();
   put(grp, cyl(.14, .17, 4.4, 6, '#7a5230'), -3.6, 2.2, 0);
   put(grp, cyl(.14, .17, 4.4, 6, '#7a5230'), 3.6, 2.2, 0);
   put(grp, textBoard(ml ? [ml, en] : [en], 8.6, 3.2, '#123f37', '#ffe9a8', '#ffffff'), 0, 4.6, 0);
@@ -186,7 +186,7 @@ function signboard(parent, en, ml, x, z, ry) {
 
 /* ---------- vegetation ---------- */
 function palm(scale) {
-  const g = new THREE.Group();
+  const g = new Group();
   let x = 0, y = 0;
   const lean = rnd(-.16, .16), seg = 5;
   for (let i = 0; i < seg; i++) {
@@ -194,9 +194,9 @@ function palm(scale) {
     t.position.set(x, y + .75, 0); t.rotation.z = lean * i * .5; g.add(t);
     x += Math.sin(lean * i * .5) * 1.4; y += Math.cos(lean * i * .5) * 1.42;
   }
-  const top = new THREE.Group(); top.position.set(x, y + .2, 0);
+  const top = new Group(); top.position.set(x, y + .2, 0);
   for (let i = 0; i < 7; i++) {
-    const fr = new THREE.Mesh(new THREE.ConeGeometry(.5, 3.6, 4), M('#2f9e4f', { roughness: .8 }));
+    const fr = new Mesh(new ConeGeometry(.5, 3.6, 4), M('#2f9e4f', { roughness: .8 }));
     fr.geometry.translate(0, 1.5, 0);
     fr.rotation.set(Math.PI / 2 + rnd(-.5, -.1), 0, (i / 7) * Math.PI * 2);
     fr.rotation.order = 'ZYX'; fr.rotation.z = (i / 7) * Math.PI * 2; fr.rotation.x = rnd(.9, 1.35);
@@ -207,28 +207,28 @@ function palm(scale) {
   return g;
 }
 function leafyTree(scale, cTop) {
-  const g = new THREE.Group();
+  const g = new Group();
   put(g, cyl(.22, .3, 2.2, 6, '#7a5230'), 0, 1.1, 0);
   put(g, sph(1.7, cTop || '#2f8f46', undefined, 8, 6), 0, 3.1, 0).scale.y = .85;
   put(g, sph(1.1, cTop || '#2f8f46', undefined, 8, 6), 1.1, 2.5, .5);
   put(g, sph(.9, cTop || '#2f8f46', undefined, 8, 6), -1, 2.6, -.4);
   g.scale.setScalar(scale || 1); return g;
 }
-function bush(color) { const g = new THREE.Group(); const r1 = rnd(.5, .8), r2 = rnd(.3, .5); const a = put(g, sphLo(1, color || '#3aa655'), 0, .45, 0); a.scale.setScalar(r1); const b2 = put(g, sphLo(1, color || '#3aa655'), .5, .3, .2); b2.scale.setScalar(r2); return g; } // unit spheres + scale so instanced bushes can share geometry; same rnd order, same world-space result
+function bush(color) { const g = new Group(); const r1 = rnd(.5, .8), r2 = rnd(.3, .5); const a = put(g, sphLo(1, color || '#3aa655'), 0, .45, 0); a.scale.setScalar(r1); const b2 = put(g, sphLo(1, color || '#3aa655'), .5, .3, .2); b2.scale.setScalar(r2); return g; } // unit spheres + scale so instanced bushes can share geometry; same rnd order, same world-space result
 function flowerPatch() {
-  const g = new THREE.Group();
+  const g = new Group();
   const cols = ['#ff7d9c', '#ffffff', '#ffd23f', '#ff9d5c'];
   for (let i = 0; i < 4; i++) { put(g, cyl(.03, .03, .5, 4, '#3a8c46'), rnd(-.4, .4), .25, rnd(-.4, .4)); put(g, sphLo(.12, cols[i % 4], { emissive: cols[i % 4], emissiveIntensity: .25 }), rnd(-.4, .4), .55, rnd(-.4, .4)); }
   return g;
 }
 function hayHut() {
-  const g = new THREE.Group();
+  const g = new Group();
   put(g, cyl(1.5, 1.7, 1.6, 8, '#c9a24b'), 0, .8, 0);
   put(g, cone(2.1, 1.7, 8, '#b08a35'), 0, 2.35, 0);
   return g;
 }
 function cow() {
-  const g = new THREE.Group(); const white = '#f4efe4';
+  const g = new Group(); const white = '#f4efe4';
   put(g, box(1.9, 1, .9, white), 0, 1.15, 0);
   put(g, box(.6, .6, .55, white), 1.2, 1.5, 0);
   put(g, box(.15, .15, .05, '#2c2c2c'), 1.51, 1.55, .15); put(g, box(.15, .15, .05, '#2c2c2c'), 1.51, 1.55, -.15);
@@ -237,14 +237,14 @@ function cow() {
   return g;
 }
 function bench() {
-  const g = new THREE.Group();
+  const g = new Group();
   put(g, box(2.2, .18, .7, '#e8853d'), 0, .75, 0);
   put(g, box(2.2, .8, .16, '#e8853d'), 0, 1.25, -.33);
   [[-.9, .25], [.9, .25], [-.9, -.25], [.9, -.25]].forEach(p => put(g, box(.12, .75, .12, '#3b3f46'), p[0], .37, p[1]));
   return g;
 }
 function chayakada() {
-  const g = new THREE.Group();
+  const g = new Group();
   put(g, box(4.4, 2.2, 3, '#f2e6c8'), 0, 1.1, 0);
   put(g, box(4.8, .3, 3.6, '#c9563c'), 0, 2.35, 0).rotation.z = .06;
   put(g, box(1.4, 1.4, .1, '#5b3a24'), 0, .9, 1.51);
@@ -253,7 +253,7 @@ function chayakada() {
   return g;
 }
 function autoRickshaw(color) {
-  const g = new THREE.Group(); const c = color || '#f2c230';
+  const g = new Group(); const c = color || '#f2c230';
   put(g, box(1.5, .9, 2.6, c), 0, .95, 0);
   put(g, box(1.5, .55, 1.5, '#22262b'), 0, 1.65, -.4);
   put(g, box(1.3, .5, .6, '#2c6e49'), 0, 1.15, 1.05);
@@ -263,7 +263,7 @@ function autoRickshaw(color) {
   return g;
 }
 function motorbike() {
-  const g = new THREE.Group();
+  const g = new Group();
   put(g, cyl(.42, .42, .18, 12, '#22262b').rotateX(Math.PI / 2).rotateY(Math.PI / 2), 0, .42, 1);
   put(g, cyl(.42, .42, .18, 12, '#22262b').rotateX(Math.PI / 2).rotateY(Math.PI / 2), 0, .42, -1);
   put(g, box(.4, .4, 1.2, '#c23b2e'), 0, .85, .1);
@@ -272,7 +272,7 @@ function motorbike() {
   return g;
 }
 function jeep(color) {
-  const g = new THREE.Group(); const c = color || '#3f7d4e';
+  const g = new Group(); const c = color || '#3f7d4e';
   put(g, box(1.9, .9, 3.6, c), 0, .95, 0);
   put(g, box(1.8, .7, 1.8, c), 0, 1.7, -.4);
   put(g, box(1.7, .6, .1, '#bcd8e8'), 0, 1.6, .65);
@@ -280,7 +280,7 @@ function jeep(color) {
   return g;
 }
 function elephantStatue() {
-  const g = new THREE.Group(); const gr = '#8f9aa3';
+  const g = new Group(); const gr = '#8f9aa3';
   put(g, box(2.6, 1.7, 1.5, gr), 0, 1.7, 0);
   put(g, box(1, 1, 1, gr), 1.7, 2, 0);
   put(g, cyl(.22, .3, 1.4, 6, gr).rotateX(.5), 2.25, 1.2, 0);
@@ -315,7 +315,7 @@ const LANDMARK_BUILDERS = {
   'pier'(g) { // Kozhikode: old pier pillars into the sea
     for (let i = 0; i < 6; i++) { put(g, cyl(.4, .45, 3.2, 7, '#8a8378'), -1.2, 1, -i * 3.2); put(g, cyl(.4, .45, 3.2, 7, '#8a8378'), 1.2, 1, -i * 3.2); }
     put(g, box(3.6, .4, 8, '#a89f90'), 0, 2.4, -2);
-    const boat = new THREE.Group(); put(boat, box(1.4, .7, 4.2, '#c9563c'), 0, .4, 0); put(boat, box(1, .5, 1.2, '#f2e6c8'), 0, .9, -.6); boat.position.set(5, .3, -6); g.add(boat);
+    const boat = new Group(); put(boat, box(1.4, .7, 4.2, '#c9563c'), 0, .4, 0); put(boat, box(1, .5, 1.2, '#f2e6c8'), 0, .9, -.6); boat.position.set(5, .3, -6); g.add(boat);
     return { r: 6 };
   },
   'kottakkunnu'(g) { // Malappuram: hill park with stage
@@ -335,7 +335,7 @@ const LANDMARK_BUILDERS = {
   },
   'thrissur-round'(g) { // circular maidan + temple roofs
     put(g, cyl(11, 11, .3, 22, '#d9c58f'), 0, .15, 0);
-    const t = new THREE.Group();
+    const t = new Group();
     put(t, box(5, 2.6, 5, '#f2e6c8'), 0, 1.3, 0);
     put(t, cone(4.4, 2.4, 4, '#b06a3d'), 0, 3.8, 0).rotation.y = Math.PI / 4;
     put(t, cone(2.6, 1.8, 4, '#c9563c'), 0, 5.4, 0).rotation.y = Math.PI / 4;
@@ -345,10 +345,10 @@ const LANDMARK_BUILDERS = {
   },
   'chinese-nets'(g) { // Fort Kochi
     for (let i = 0; i < 3; i++) {
-      const n = new THREE.Group();
+      const n = new Group();
       put(n, cyl(.18, .22, 6, 6, '#6e4f2e'), 0, 3, 0);
       put(n, cyl(.12, .12, 7.5, 5, '#6e4f2e').rotateZ(-.9), 2.6, 4.9, 0);
-      const net = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshStandardMaterial({ color: '#e8e2d2', transparent: true, opacity: .55, side: THREE.DoubleSide }));
+      const net = new Mesh(new PlaneGeometry(3.4, 3.4), new MeshStandardMaterial({ color: '#e8e2d2', transparent: true, opacity: .55, side: DoubleSide }));
       net.position.set(5.2, 2.6, 0); net.rotation.z = .5; n.add(net);
       put(n, box(.5, .5, .5, '#5b4326'), -1.3, 3.4, 0);
       n.position.set(i * 5 - 5, 0, 0); n.rotation.y = -.4; g.add(n);
@@ -379,7 +379,7 @@ const LANDMARK_BUILDERS = {
     return { r: 9 };
   },
   'snakeboat'(g) { // Aranmula
-    const b = new THREE.Group();
+    const b = new Group();
     put(b, box(1.6, .55, 12, '#4a3320'), 0, .35, 0);
     put(b, cyl(.5, .18, 2.8, 6, '#4a3320').rotateX(-.6), 0, 1.3, -6.4);
     for (let i = 0; i < 6; i++) { put(b, sph(.3, '#c98d5c'), 0, .95, -4 + i * 1.5); put(b, box(.5, .5, .3, '#f2e6c8'), 0, .7, -4 + i * 1.5); }
@@ -391,7 +391,7 @@ const LANDMARK_BUILDERS = {
     put(g, cyl(10, 10, .4, 18, '#3f8fbf', { roughness: .3 }), 0, .1, 0);
     put(g, box(14, .4, 3.4, '#3f8fbf', { roughness: .3 }), 8, .1, 3).rotation.y = .5;
     put(g, box(12, .4, 3, '#3f8fbf', { roughness: .3 }), -7, .1, -4).rotation.y = -.4;
-    for (let i = 0; i < 3; i++) { const c = new THREE.Group(); put(c, box(.9, .4, 3.4, ['#c9563c', '#3f7d4e', '#e8b23d'][i]), 0, .25, 0); c.position.set(rnd(-6, 6), .35, rnd(-5, 5)); c.rotation.y = rnd(0, 6); g.add(c); }
+    for (let i = 0; i < 3; i++) { const c = new Group(); put(c, box(.9, .4, 3.4, ['#c9563c', '#3f7d4e', '#e8b23d'][i]), 0, .25, 0); c.position.set(rnd(-6, 6), .35, rnd(-5, 5)); c.rotation.y = rnd(0, 6); g.add(c); }
     return { r: 12 };
   },
   'lighthouse'(g) { // Kovalam
@@ -405,7 +405,7 @@ const LANDMARK_BUILDERS = {
   'airport'(g) { // miniature runway (bonus, Kannur side unused)
     put(g, box(6, .2, 30, '#3b3f46'), 0, .1, 0);
     for (let i = -4; i <= 4; i++) put(g, box(.5, .22, 1.6, '#f4f1e6'), 0, .11, i * 3);
-    const p = new THREE.Group();
+    const p = new Group();
     put(p, cyl(.5, .5, 4.6, 10, '#f4f1e6').rotateX(Math.PI / 2), 0, .8, 0);
     put(p, box(3.6, .14, 1.1, '#e8452c'), 0, .9, 0);
     put(p, box(.14, 1, .9, '#e8452c'), 0, 1.3, -2.2);
@@ -462,7 +462,7 @@ export function buildWorld(scene) {
   const colliders = [];   // {x,z,r}
   const itemSpots = [];   // collectible spawn candidates
   const places = [];      // named taxi stops / travel markers
-  const world = new THREE.Group(); scene.add(world);
+  const world = new Group(); scene.add(world);
 
   // water (the Arabian sea + base)
   const water = put(world, box(700, .6, WORLD.south - WORLD.north + 700, '#2f9fd0', { roughness: .25, metalness: .05 }), -230, -.35, 0);
@@ -472,7 +472,7 @@ export function buildWorld(scene) {
   // (shape-space y = -worldZ: rotateX(-PI/2) maps shape XY -> world XZ and the extrusion to +y)
   {
     const P = (x, z) => [x, -z];
-    const shp = new THREE.Shape();
+    const shp = new Shape();
     shp.moveTo(...P(shoreXAt(WORLD.north - 4), WORLD.north - 4));
     shp.lineTo(...P(WORLD.eastX + 40, WORLD.north - 4));
     shp.lineTo(...P(WORLD.eastX + 40, WORLD.south + 4));
@@ -488,9 +488,9 @@ export function buildWorld(scene) {
     shp.lineTo(...P(shoreXAt(LAKE.z0), LAKE.z0));
     for (const z of [...WP_ZS].reverse()) { if (z < LAKE.z0 && z > WORLD.north) shp.lineTo(...P(shoreXAt(z), z)); } // north-of-lake waypoints
     shp.closePath();
-    const lgeo = new THREE.ExtrudeGeometry(shp, { depth: 1.2, bevelEnabled: false });
+    const lgeo = new ExtrudeGeometry(shp, { depth: 1.2, bevelEnabled: false });
     lgeo.rotateX(-Math.PI / 2);
-    const land = new THREE.Mesh(lgeo, M('#55a85c'));
+    const land = new Mesh(lgeo, M('#55a85c'));
     land.position.y = -.6; land.receiveShadow = true; land.castShadow = false; world.add(land);
   }
   // Vembanad lake plate (recessed like the sea) + sand rim banks, following the piecewise shoreline (Update 87 strips;
@@ -541,9 +541,9 @@ export function buildWorld(scene) {
     }
     const slope = .32, slabD = (stage.d + 2.6) / 2;
     const roofM = M('#b3502e');
-    const r1 = put(world, new THREE.Mesh(new THREE.BoxGeometry(stage.w + 2.6, .16, slabD), roofM), stage.x, top + 5.9 + Math.tan(slope) * slabD / 2, stage.z - slabD / 2 + .2);
+    const r1 = put(world, new Mesh(new BoxGeometry(stage.w + 2.6, .16, slabD), roofM), stage.x, top + 5.9 + Math.tan(slope) * slabD / 2, stage.z - slabD / 2 + .2);
     r1.rotation.x = slope;
-    const r2 = put(world, new THREE.Mesh(new THREE.BoxGeometry(stage.w + 2.6, .16, slabD), roofM), stage.x, top + 5.9 + Math.tan(slope) * slabD / 2, stage.z + slabD / 2 - .2);
+    const r2 = put(world, new Mesh(new BoxGeometry(stage.w + 2.6, .16, slabD), roofM), stage.x, top + 5.9 + Math.tan(slope) * slabD / 2, stage.z + slabD / 2 - .2);
     r2.rotation.x = -slope;
     // speaker stacks at the front corners of the stage floor
     for (const sx of [-stage.w / 2 + 1.15, stage.w / 2 - 1.15]) {
@@ -570,7 +570,7 @@ export function buildWorld(scene) {
     // animated coloured light beams (cheap translucent cones, swept in app.js)
     const beams = [];
     ['#ffd9a0', '#ff9db4', '#a0e8c8'].forEach((c, i) => {
-      const bm = new THREE.Mesh(new THREE.ConeGeometry(2.4, 9.5, 10, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .15, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const bm = new Mesh(new ConeGeometry(2.4, 9.5, 10, 1, true), new MeshBasicMaterial({ color: c, transparent: true, opacity: .15, side: DoubleSide, depthWrite: false, blending: AdditiveBlending }));
       bm.position.set(stage.x - 4.5 + i * 4.5, top + 2.9, stage.z + 1.6);
       bm.castShadow = false; world.add(bm); beams.push(bm);
     });
@@ -595,7 +595,7 @@ export function buildWorld(scene) {
 
     const [kind, band] = DISTRICT_LANDMARKS[i];
     const lx = band === 'sea' ? shoreXAt(zc) + 14 : LX[band], lz = zc; // the sea band follows the shoreline; 'inland' (55) puts palakkad-fort/paddy on their east patches
-    const lg = new THREE.Group(); lg.position.set(lx, .62, lz); world.add(lg);
+    const lg = new Group(); lg.position.set(lx, .62, lz); world.add(lg);
     const meta = LANDMARK_BUILDERS[kind](lg);
     if (!meta.floats) colliders.push({ x: lx, z: lz, r: meta.r });
     else lg.position.y = 0;
@@ -698,7 +698,7 @@ export function buildWorld(scene) {
     vegCollect(isBush ? 'bush' : 'flower', b, x, z, 0); n++;
   }
   for (const p of vegParts.values()) {
-    const im = new THREE.InstancedMesh(p.geo, p.mat, p.mats.length);
+    const im = new InstancedMesh(p.geo, p.mat, p.mats.length);
     p.mats.forEach((mtx, i) => im.setMatrixAt(i, mtx));
     im.castShadow = p.cast; im.receiveShadow = p.recv; im.instanceMatrix.needsUpdate = true;
     world.add(im);
@@ -724,7 +724,7 @@ export function buildWorld(scene) {
   // football turfs: near Kottakkunnu (Malappuram), Kochi and Thiruvananthapuram (those two inside the stadium rings below)
   [4, 7, 13].forEach(i => {
     const { zc } = districtZone(i);
-    const t = new THREE.Group();
+    const t = new Group();
     put(t, box(18, .1, 12, '#2f8f46'), 0, .05, 0).castShadow = false;
     put(t, box(18, .11, .4, '#f4f1e6'), 0, .06, -6).castShadow = false; put(t, box(18, .11, .4, '#f4f1e6'), 0, .06, 6).castShadow = false;
     put(t, box(.4, .11, 12, '#f4f1e6'), -9, .06, 0).castShadow = false; put(t, box(.4, .11, 12, '#f4f1e6'), 9, .06, 0).castShadow = false;
@@ -792,8 +792,8 @@ export function buildWorld(scene) {
       for (let j = 0; j <= 6; j++) { const y = .66 + j * .4; pts.push(fx - 3, y, nz, fx + 3, y, nz); }              // back horizontals
       for (const sx2 of [-3, 3]) for (let k = 0; k <= 4; k++) { const zz = pz - inward * k * .4; pts.push(fx + sx2, .66 + 2.4, pz, fx + sx2, .66 + 2.4, nz); pts.push(fx + sx2, .66, zz, fx + sx2, .66 + 2.4, zz); } // side panels
       for (let i = 0; i <= 12; i++) { const x = fx - 3 + i * .5; pts.push(x, .66 + 2.4, pz, x, .66 + 2.4, nz); }       // roof
-      const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      const net = new THREE.LineSegments(ng, new THREE.LineBasicMaterial({ color: '#f4f1e6', transparent: true, opacity: .5 }));
+      const ng = new BufferGeometry(); ng.setAttribute('position', new Float32BufferAttribute(pts, 3));
+      const net = new LineSegments(ng, new LineBasicMaterial({ color: '#f4f1e6', transparent: true, opacity: .5 }));
       net.name = 'goal-net'; world.add(net);
     }
     put(world, cyl(.18, .18, .1, 10, '#f4f1e6'), fx, .69, fz).castShadow = false;       // centre spot
@@ -803,7 +803,7 @@ export function buildWorld(scene) {
     const ez = districtZone(7).zc, sx = 56, sz = ez - 22;
     for (let k = 0; k < 8; k++) {
       const a = k * Math.PI / 4;
-      const st = new THREE.Group();
+      const st = new Group();
       st.position.set(sx + Math.cos(a) * 13, .66, sz + Math.sin(a) * 13);
       st.rotation.y = -a + Math.PI / 2; world.add(st);
       // three tiers rising outward: reads as bleacher seating facing the pitch
@@ -826,7 +826,7 @@ export function buildWorld(scene) {
     const tvc = districtZone(13).zc, tvx = 56, tvz = tvc - 22;
     for (let k = 0; k < 8; k++) {
       const a = (k + .5) * Math.PI / 4;
-      const st = new THREE.Group();
+      const st = new Group();
       st.position.set(tvx + Math.cos(a) * 13, .66, tvz + Math.sin(a) * 13);
       st.rotation.y = -a + Math.PI / 2; world.add(st);
       for (let t = 0; t < 3; t++) {
@@ -846,7 +846,7 @@ export function buildWorld(scene) {
   // sky clouds
   const clouds = [];
   for (let i = 0; i < 16; i++) {
-    const c = new THREE.Group();
+    const c = new Group();
     const n = 3 + Math.floor(rnd(0, 3));
     for (let j = 0; j < n; j++) { const s = sphLo(rnd(2.4, 4.6), '#ffffff', { roughness: 1 }); s.castShadow = false; s.position.set(j * rnd(2.4, 3.4) - n * 1.5, rnd(-.6, .6), rnd(-1, 1)); c.add(s); }
     c.position.set(rnd(-140, 160), rnd(34, 58), rnd(WORLD.north, WORLD.south));
@@ -856,8 +856,8 @@ export function buildWorld(scene) {
   // butterflies
   const butterflies = [];
   for (let i = 0; i < 12; i++) {
-    const b = new THREE.Group();
-    const w1 = new THREE.Mesh(new THREE.PlaneGeometry(.5, .4), new THREE.MeshBasicMaterial({ color: ['#ff9d5c', '#7dc4ff', '#ffd23f'][i % 3], side: THREE.DoubleSide }));
+    const b = new Group();
+    const w1 = new Mesh(new PlaneGeometry(.5, .4), new MeshBasicMaterial({ color: ['#ff9d5c', '#7dc4ff', '#ffd23f'][i % 3], side: DoubleSide }));
     const w2 = w1.clone(); w1.position.x = -.25; w2.position.x = .25; b.add(w1, w2);
     b.position.set(rnd(-40, 60), rnd(1.5, 3.5), rnd(WORLD.north + 20, WORLD.south - 20));
     b.userData = { w1, w2, t: rnd(0, 9) }; world.add(b); butterflies.push(b);

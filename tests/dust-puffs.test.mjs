@@ -22,7 +22,7 @@ function fnBody(name) {
 test('dust pool is 10 flat sprites, built once', () => {
   assert.match(app, /const DUST_N = 10, DUST_LIFE = \.6, DUST_GAP = \.9/);
   assert.match(app, /function buildDustPuffs\(\) \{[^}]*if \(dustPool\) return;/);
-  assert.match(app, /new THREE\.PlaneGeometry\(1, 1\)/);
+  assert.match(app, /new (?:THREE\.)?PlaneGeometry\(1, 1\)/);
   assert.match(app, /m\.rotation\.x = -Math\.PI \/ 2/);
   assert.match(app, /dustNext = \(dustNext \+ 1\) % DUST_N/);
   assert.equal((app.match(/dustPool\.push\(/g) || []).length, 0, 'the live pool is never grown; build fills a local array');
@@ -30,7 +30,7 @@ test('dust pool is 10 flat sprites, built once', () => {
 
 test('dust update allocates nothing per frame', () => {
   const body = fnBody('updateDustPuffs');
-  assert.ok(!/new (THREE\.|Array|Object|Map|Set)/.test(body), 'no allocations inside updateDustPuffs');
+  assert.ok(!/new ((?:THREE\.)?|Array|Object|Map|Set)/.test(body), 'no allocations inside updateDustPuffs');
   assert.ok(!/\.push\(/.test(body), 'no array growth inside updateDustPuffs');
   assert.match(body, /DUST_LIFE/);
   assert.match(body, /\.5 \* \(1 - k\)/);

@@ -1,11 +1,11 @@
 /* Little World city-style outfits: original box/lathe designs, no third-party assets. Each style adds its own silhouette
    (robes, coats, hats, scarves, bags), not just a colour swap. Styles are free and chosen by the player. */
-import * as THREE from '/vendor/three.module.js';
+import { BoxGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, SphereGeometry } from '/vendor/three.module.js';
 
-const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, flatShading: true, roughness: .85, metalness: 0 }, o || {}));
-const bx = (w, h, d, c, o) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, o)); m.castShadow = true; return m; };
-const cyl = (rt, rb, h, c, seg) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 10), mat(c)); m.castShadow = true; return m; };
-const sph = (r, c, o) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 9, 7), mat(c, o)); m.castShadow = true; return m; };
+const mat = (c, o) => new MeshStandardMaterial(Object.assign({ color: c, flatShading: true, roughness: .85, metalness: 0 }, o || {}));
+const bx = (w, h, d, c, o) => { const m = new Mesh(new BoxGeometry(w, h, d), mat(c, o)); m.castShadow = true; return m; };
+const cyl = (rt, rb, h, c, seg) => { const m = new Mesh(new CylinderGeometry(rt, rb, h, seg || 10), mat(c)); m.castShadow = true; return m; };
+const sph = (r, c, o) => { const m = new Mesh(new SphereGeometry(r, 9, 7), mat(c, o)); m.castShadow = true; return m; };
 const at = (m, x, y, z, rx, ry, rz) => { m.position.set(x, y, z); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; return m; };
 
 /* leg covers swing with the legs (children of legL/legR, origin at hip, feet at y=-.78) */

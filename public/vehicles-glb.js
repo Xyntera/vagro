@@ -1,7 +1,7 @@
 // Detailed vehicle bodies: Kenney Car Kit 3.1, CC0 (https://kenney.nl/assets/car-kit).
 // License copy: public/art/vehicles/LICENSE.txt. Downloaded from a public mirror of the official kit.
 // Only free-licensed assets are used; nothing is copied from commercial games (Main 11:18).
-import * as THREE from '/vendor/three.module.js';
+import { Group } from '/vendor/three.module.js';
 import { GLTFLoader } from '/vendor/GLTFLoader.js';
 import { MeshoptDecoder } from '/vendor/meshopt_decoder.js'; /* #60 the car files are meshopt-compressed (1.6 MB to 0.23 MB) */
 
@@ -24,7 +24,7 @@ export function loadGlbVehicle(kind) {
   }
   return cache.get(kind).then(src => {
     if (!src) return null;
-    const wrap = new THREE.Group();
+    const wrap = new Group();
     const m = src.clone(true); // clone shares geometry/materials with the cache: see sharedAssets below
     m.scale.setScalar(.9);
     m.position.y = .27; // kit origin sits .3 above the wheel contact patch (.27 after scaling)

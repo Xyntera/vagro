@@ -1,4 +1,4 @@
-import * as THREE from '/vendor/three.module.js';
+import { Group, Mesh, MeshStandardMaterial, TorusGeometry } from '/vendor/three.module.js';
 /*219 session-only local discovery. No points, saves, server requests or real-world directions. */
 export function createDiscovery({getPlayer,getWorld,getCity,getViewYaw,onReveal,onMap,onInspect,onLook}){
  const pragueStops=[
@@ -94,8 +94,8 @@ export function createDiscovery({getPlayer,getWorld,getCity,getViewYaw,onReveal,
  function clearMarker(){if(marker){marker.removeFromParent();marker.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});marker=null;}markerWorld=null;}
  function updateMarker(){
   const w=getWorld();if(!active||finished||getCity()!==trailCity||!w||!w.group){clearMarker();return;}
-  if(markerWorld!==w){clearMarker();markerWorld=w;marker=new THREE.Group();marker.name='fictional-discovery-marker';
-   const ring=new THREE.Mesh(new THREE.TorusGeometry(.48,.045,6,28),new THREE.MeshStandardMaterial({color:'#f0d78a',emissive:'#d8aa44',emissiveIntensity:.2}));ring.rotation.x=-Math.PI/2;ring.position.y=.07;marker.add(ring);w.group.add(marker);}
+  if(markerWorld!==w){clearMarker();markerWorld=w;marker=new Group();marker.name='fictional-discovery-marker';
+   const ring=new Mesh(new TorusGeometry(.48,.045,6,28),new MeshStandardMaterial({color:'#f0d78a',emissive:'#d8aa44',emissiveIntensity:.2}));ring.rotation.x=-Math.PI/2;ring.position.y=.07;marker.add(ring);w.group.add(marker);}
   const p=stops[index];marker.position.set(p.x,w.groundY(p.x,p.z),p.z);
  }
 

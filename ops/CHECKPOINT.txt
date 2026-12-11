@@ -1,4 +1,4 @@
-time: Fri Dec 11 07:31:44 IST 2026
-current item: #294-#297 board note is a readable dark pill (12.21:1, worst case 8.08:1) and the HUD drops to the bottom-left at a board
-next step: cold start: bundle+minify, then lazy city data, then trim three.js; baseline 75 files / 2488 KB decoded / 4264 ms tap-to-frame
-last main commit: 9cae02c #297 keep the board-time goal pill clear of the Run button
+time: Fri Dec 11 07:43:13 IST 2026
+current item: #298-#299 live: single minified bundle + minified CSS, decoded 2488->1813 KB, tap-to-frame 4264->3588 ms
+next step: next: named three imports + split chunks blocked by tests/side-streets (Vector3 export in Node); verify export then re-apply, gate, deploy, measure
+last main commit: 6216d2d #299 cold start: cities data goes into the bundle too, so the page stops downloading three.js a second time
