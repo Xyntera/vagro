@@ -1656,7 +1656,8 @@ body.lk-at-board #daily-line { top: auto; bottom: calc(58px + env(safe-area-inse
 .lk-arrival #la-leave[hidden], .lk-arrival #la-compose[hidden] { display: none; }
 .lk-arrival #la-compose { pointer-events: auto; margin-top: 8px; display: flex; gap: 6px; align-items: stretch; }
 .lk-arrival #la-text { flex: 1; min-height: 44px; font-size: 13px; }
-.lk-arrival #la-send { min-height: 44px; padding: 0 14px; }
+.lk-arrival #la-send { min-height: 44px; padding: 0 16px; background: #ffa65c; color: #07090b; border-color: #ffa65c; font-weight: 700; }
+.lk-arrival #la-send:disabled { opacity: .6; }
 @media (max-width: 640px) { .lk-pc p { font-size: 12px; } }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
