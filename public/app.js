@@ -4115,7 +4115,6 @@ async function loadCityBody(id, gen) {
     pushToast('That city could not load. Taking you to the Hub.', null, true);
     return loadCityBody('elysiumhub', gen);
   }
-  if (typeof location!=='undefined'&&new URLSearchParams(location.search).has('probe')) window.__pB=performance.now(); /* TEMP PROBE #314 */
   if (!alive()) return false;
   if (!state.monsoon) { scene.background.set(worldData.sky || DUSK_SKY); scene.fog.color.set(worldData.fog || DUSK_FOG); }
   sun.color.set(worldData.sun ? worldData.sun[0] : '#ffc98f'); sun.intensity = state.monsoon ? .8 : (worldData.sun ? worldData.sun[1] : 1.72); // per-city climate tint (design inspiration), monsoon override preserved
@@ -4128,8 +4127,7 @@ async function loadCityBody(id, gen) {
   state._cityGen = (state._cityGen || 0) + 1; state._pickupsReady = false; // generation guard: responses from before this load must not touch this city
   resetBoatWake(); // #16: no stale foam at the old city's water
   resetDustPuffs(); // #76: no dust left at the previous city's ground
-  state._pingAckGen = (state.account && state.account.token) ? -1 : state._cityGen;
-  if (window.__pB) { console.log('PROBE2 postBuildSetup ' + Math.round(performance.now()-window.__pB) + ' ms'); window.__pB=0; } /* TEMP PROBE #314 */ // logged-in: collects gate on the arrival ping ack; logged-out: nothing to ack
+  state._pingAckGen = (state.account && state.account.token) ? -1 : state._cityGen; // logged-in: collects gate on the arrival ping ack; logged-out: nothing to ack
   state._collectHoldUntil = Date.now() + 1500; // UX-only: no instant auto-collect at the spawn point after travel
   syncPickups();
   { const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
