@@ -8,3 +8,13 @@
 
 Nobody pushes to `main` directly. If the loop breaks, the fallback is to turn off the pull-request requirement on `main`,
 deploy with the old script, and fix the loop before turning it back on.
+
+## What `main` enforces now
+- No direct pushes, administrators included.
+- A pull request is required. The approval count is zero on purpose: there is one maintainer, so the gate's own PR is the review record.
+- The check named `suite` (GitHub Actions, `.github/workflows/suite.yml`) must pass on the head commit.
+- Force pushes and branch deletion are off.
+
+## If the loop is ever blocked
+Turn the pull-request requirement off on `main`, deploy with `/home/sandbox/deploy.sh`, and turn it back on once the cause is fixed.
+A blocked loop is worse than a sloppy merge, so the fallback is written down here rather than remembered.
