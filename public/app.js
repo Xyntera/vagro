@@ -3683,7 +3683,7 @@ async function postcardsArrive(city) {
   const nm = (CITY_DEFS[city] && CITY_DEFS[city].name) || 'This place';
   const nmEl = $('la-name'), sub = $('la-sub'), goal = $('la-goal');
   if (nmEl) nmEl.textContent = nm;
-  if (sub) sub.textContent = n === 1 ? 'Someone left a postcard here' : n + ' postcards left here';
+  if (sub) { const shown = document.querySelectorAll('#la-cards .lk-pc').length; sub.textContent = shown < n ? (shown + ' of ' + n + ' shown') : (n === 1 ? 'Someone left a postcard here' : n + ' postcards left here'); } /* #388 the header never claims more than the list shows */
   if (goal) { goal.textContent = ''; goal.hidden = true; }
   state._lmCity = city; /* #373 the landmark HUD hides the arrival card on a city change; claim the change first so the card we just showed survives the next frame */
   el.hidden = false; state._pcShownAt = Date.now();
