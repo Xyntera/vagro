@@ -3651,6 +3651,7 @@ async function postcardsShow(city, opts) {
   };
   cards.slice(0, 3).forEach(add);
   wrap.hidden = false;
+  if ((total || cards.length) > wrap.querySelectorAll('.lk-pc').length) setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); /* #388 every number on this card is the same number */
   /* #387 the stamp's meaning, in the same slot as the reward and only when this city is in their passport */
   { const pl = $('la-passport'); if (pl) {
       if (state._passport && state._passport[city]) {
