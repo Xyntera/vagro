@@ -510,8 +510,6 @@ let player = null, playerVel = new THREE.Vector3();
 const cam = { yaw: Math.PI, pitch: .42, dist: 8.2, fp: false, target: new THREE.Vector3() };
 const keys = {};
 const remotes = new Map();
-/* TEMP probe (#277): sample the pill distance against the player position every tick, one run */
-window.__lkDist = () => { try { const arr = window.__lkDistArr || (window.__lkDistArr = []); const d = Math.round(Math.hypot(player.x, player.z + 26)); const rec = { t: Date.now() % 100000, d, x: +player.x.toFixed(1), z: +player.z.toFixed(1), pill: (document.getElementById('first-goal-count') || {}).textContent, lab: (document.getElementById('first-goal-label') || {}).textContent, busy: !!state._cityBusy, stage: state.stage, transit: !!state.transit, city: state.city }; arr.push(rec); if (arr.length > 600) arr.shift(); return rec; } catch (e) { return { err: String(e).slice(0, 100) }; } };
 const pickups = [];
 const labelPool = [];
 let rainPts = null, birdsGrp = null;
