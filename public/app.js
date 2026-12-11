@@ -2338,7 +2338,7 @@ async function pollWorld() {
        show it only once the round has points or the player has collected something themselves */
     if (r.goal) { let mine = 0; try { mine = goalState().n.collect || 0; } catch { mine = 0; }
       document.body.classList.toggle('cg-idle', !(r.goal.points > 0 || mine > 0));
-      $('goal-num').textContent = r.goal.points + '/' + r.goal.target; $('goal-bar').style.width = Math.min(100, r.goal.points / r.goal.target * 100) + '%'; if (state._round !== undefined && r.goal.rounds > state._round && state._roundCity === state.city) { pushToast('🎉 City goal reached! ' + ((CITY_DEFS[state.city] || {}).name || 'Kerala') + ' collected 500 points together', null, true); chime([523, 659, 784, 1047], .5); } state._round = r.goal.rounds; state._roundCity = state.city; }
+      $('goal-num').textContent = r.goal.points + '/' + r.goal.target; $('goal-bar').style.width = Math.min(100, r.goal.points / r.goal.target * 100) + '%'; if (state._round !== undefined && r.goal.rounds > state._round && state._roundCity === state.city) { pushToast('City goal reached! ' + ((CITY_DEFS[state.city] || {}).name || 'Kerala') + ' collected 500 points together', null, true); chime([523, 659, 784, 1047], .5); } state._round = r.goal.rounds; state._roundCity = state.city; }
     if(recoveringBalls)for(const b of balls){b.owner=null;b.vx=b.vz=0;delete b.tx;delete b.tz;delete b.tvx;delete b.tvz;}
     if (Array.isArray(r.bb) && r.city === state.city) adoptBalls(r.bb,recoveringBalls); // 118v
   } catch {if(_pg===state._cityGen&&_pc===state.city&&_ps>=worldPollApplied&&!state.transit&&!state._protoPrague)worldConnectionStatus(true);} finally {clearTimeout(timeout);}
@@ -3385,7 +3385,7 @@ function loop(t) {
         tv.group.scale.setScalar(1 + k * .07);
       } else { for (const m of tv.mats) m.emissiveIntensity = 0; tv.group.scale.setScalar(1); }
     }
-    if (!(state._travFound && state._travFound[state.city]) && Math.hypot(player.x - tv.x, player.z - tv.z) < 2.5) { (state._travFound = state._travFound || {})[state.city] = 1; pushToast('You found the little traveler! ☺', 'trav', true); markStep('trav'); fireSparkles(tv.x, 1, tv.z); if (Object.keys(state._travFound).length >= Object.keys(LANDMARK_NAMES).length && !state._travDone) { state._travDone = true; setTimeout(() => pushToast('You met every little traveler in the world! ☺', 'travall', true), 3600); } } } // session-only find; no points, no persistence
+    if (!(state._travFound && state._travFound[state.city]) && Math.hypot(player.x - tv.x, player.z - tv.z) < 2.5) { (state._travFound = state._travFound || {})[state.city] = 1; pushToast('You found the little traveler!', 'trav', true); markStep('trav'); fireSparkles(tv.x, 1, tv.z); if (Object.keys(state._travFound).length >= Object.keys(LANDMARK_NAMES).length && !state._travDone) { state._travDone = true; setTimeout(() => pushToast('You met every little traveler in the world!', 'travall', true), 3600); } } } // session-only find; no points, no persistence
   for (const p of pickups) {
     if (!p.alive) { // collect pop-out: quick overshoot then shrink away while rising; ends hidden with scale reset
       if (p.popT !== undefined) { p.popT += dt; const k = p.popT / .3;
