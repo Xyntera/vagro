@@ -1,4 +1,4 @@
-time: Fri Dec 11 17:57:01 IST 2026
-current item: traffic audit: no UA/referrer stored; all 97 burst sessions guest + auto-named + 0 moved; all-time 488 real sessions, exactly 1 ever moved
-next step: proposed (awaiting main): log UA + referrer on /join so the question is answerable tomorrow
-last main commit: f616916 #367 the online chip never advertises an empty world: hidden when the only person in the city is the one reading it, unchanged from two upwards
+time: Fri Dec 11 18:00:20 IST 2026
+current item: #368 arrival instrumentation live: ua+referrer stored, per-arrival row (moved/stamped/collected/chat/travelled/last_screen), first move recorded from the input path
+next step: NOTE: the earlier '0 moved across 488 sessions' figure came from the movement metric I retracted this morning - it is NOT a finding. Re-read the arrivals table after real traffic.
+last main commit: a0bcfc0 #368 arrival instrumentation: user agent and referrer stored on join, a per-arrival row of what they did, and the first move recorded from the input path instead of the next 4 s ping
