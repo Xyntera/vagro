@@ -3955,6 +3955,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
     saveAccount();
     setPoints(r.player.points);
     window.LW_PLAYER_NAME = r.player.name; if (window.LWElysium && window.LWElysium.sessionStamp) window.LWElysium.sessionStamp(state.city);
+    try { resyncPoints(); } catch { /* #377 seed the streak pill on the very first session: nothing called showVisit until a later resync, so a day-one player never saw "1 day streak" */ }
     if (state.wallet) walletLink().then(() => walletSignIn()).catch(() => {});
     if (state.emailTicket) { const tk = state.emailTicket; state.emailTicket = null; api('/privy/verify', { method: 'POST', body: JSON.stringify({ mode: 'link', ticket: tk, playerId: r.player.id }) }).then(() => pushToast('Explorer saved to your email', 'invite', true)).catch(() => pushToast('Could not save the email, try the Email button in the menu')); }
   } catch {
