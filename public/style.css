@@ -1488,6 +1488,10 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
    for the players who never took a step. Dark and orange like the rest of the HUD, and it never takes a touch. */
 #thumb-cue { position: fixed; left: 40px; bottom: calc(104px + env(safe-area-inset-bottom, 0px)); width: 104px; height: 96px; z-index: 39; pointer-events: none; } /* #322 clearance: the city label sits above it, so the cue drops 28px and moves right 24px to leave real air instead of reading as part of the name */
 #thumb-cue .lk-tc-ring { position: absolute; left: 7px; top: 25px; width: 50px; height: 50px; border-radius: 50%; border: 2px solid rgba(255, 138, 42, .55); animation: lk-tc-pulse 2.6s ease-out infinite; }
+/* #366 the idle glow: the same ring, brighter for about a second, once every ten seconds while the player has not
+   moved. A separate box-shadow animation so it never fights the ring's own pulse, and no new element on the screen. */
+@keyframes lk-tc-idle { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 138, 42, 0); } 5% { box-shadow: 0 0 16px 7px rgba(255, 138, 42, .5); } 14% { box-shadow: 0 0 0 0 rgba(255, 138, 42, 0); } }
+#thumb-cue.is-idle .lk-tc-ring { animation: lk-tc-pulse 2.6s ease-out infinite, lk-tc-idle 10s ease-out infinite; }
 #thumb-cue .lk-tc-trail { position: absolute; left: 32px; top: 50px; width: 28px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, rgba(255, 138, 42, .12), rgba(255, 138, 42, .8)); transform-origin: 0 50%; transform: rotate(-16deg) scaleX(0); animation: lk-tc-trail 2.6s cubic-bezier(.4, 0, .2, 1) infinite; }
 /* #328 the active objective gets a direction on screen: an orange chevron at the screen edge when the target is
    out of view, so a distance with no bearing stops being a riddle. */

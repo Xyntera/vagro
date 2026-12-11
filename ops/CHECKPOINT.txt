@@ -1,4 +1,4 @@
-time: Fri Dec 11 17:26:33 IST 2026
-current item: cold start split measured (190 ms network / 912 ms build); joins today counted
-next step: guarded city-build prewarm behind the gate (needs live join verification); bundle split behind dynamic imports
-last main commit: 0088005 #364 the district chip names its subject with a label that fits, and can never run under the rail
+time: Fri Dec 11 17:35:21 IST 2026
+current item: first 20 s of a cold novice: one pill + one walk card, then 18 s of nothing; city-after-collect hands to 'Visit another city'
+next step: no second prompt on the stamp step (traveler has one at 20 s); thumb cue reads as a joystick
+last main commit: fe705a8 #365 the intro illustration loads after the page, not during it: 72 KB that competed with the entry bundle on a slow connection
