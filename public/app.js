@@ -744,7 +744,7 @@ function syncFirstGoal(dist) {
   /* #214 after the first stamp the same pill points at the next real step, and retires when the player actually arrives somewhere new */
   if (state._fgNext == null) state._fgNext = prefGet('fgoal', '0') === '1';
   /* #251 second mission: find the little traveler already hiding beside the spire. In this city, finishable in under a minute, no new system. */
-  if (state._fgNext && state._trav && !(state._travFound && state._travFound[state.city])) {
+  if (state._trav && missionStep() === 'traveler') { /* #357 follow the same queue the marker follows: this branch used to test only "first mission done" and the traveler, never the passport, so arriving in a new city put "Find the little traveler" on the pill while missionStep() and the beam were still on the stamp, and the stamp never got its own pill in any city after the first */
     const lab = $('first-goal-label'), num = $('first-goal-count');
     const d = player ? Math.max(0, Math.round(Math.hypot(player.x - state._trav.x, player.z - state._trav.z))) : null;
     const ds = d == null ? '' : d + ' m';
