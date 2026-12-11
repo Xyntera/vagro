@@ -380,20 +380,21 @@ function hideMoveHint(remember) {
    "drag anywhere to walk". Same ring, same card, no new element, no extra text, and all of it stops on the first move. */
 let idleNudgeT = 0;
 function idleNudgeOn() {
-  const tc = document.getElementById('thumb-cue'); if (tc) tc.classList.add('is-idle');
   const sp = moveHintEl() && moveHintEl().querySelector('span');
   if (sp && sp.textContent !== 'drag anywhere to walk') sp.textContent = 'drag anywhere to walk';
 }
 function idleNudgeOff() {
-  clearTimeout(idleNudgeT); idleNudgeT = 0;
   const tc = document.getElementById('thumb-cue'); if (tc) tc.classList.remove('is-idle');
   const sp = moveHintEl() && moveHintEl().querySelector('span');
   if (sp && sp.textContent !== 'drag the right side to look') sp.textContent = 'drag the right side to look';
 }
 function armIdleNudge() {
-  if (idleNudgeT || state._idleArmed || state._mvSeen || prefGet('seenmove', '') === '1') return;
+  if (state._idleArmed || state._mvSeen || prefGet('seenmove', '') === '1') return;
   state._idleArmed = true;
-  idleNudgeT = setTimeout(() => { idleNudgeT = 0; if (state.stage !== 'play' || state._mvSeen) return; idleNudgeOn(); }, 8000);
+  const tc = document.getElementById('thumb-cue'); if (!tc) return;
+  tc.classList.add('is-idle'); /* the CSS animation carries the 8 s delay, so the first glow lands exactly eight seconds after the pad appears */
+  const ring = tc.querySelector('.lk-tc-ring');
+  if (ring) ring.addEventListener('animationstart', ev => { if (ev.animationName === 'lk-tc-idle' && !state._mvSeen) idleNudgeOn(); });
 }
 /* #208: the cue retires on the first real input - a touch on the world or a movement key - not on
    the player's position, because the spawn settles by itself and that would retire it untouched. */
