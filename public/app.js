@@ -3588,7 +3588,14 @@ async function shareCard() {
   if (!state.account || state.transit) return;
   const btn = $('la-share-btn'); if (btn) btn.disabled = true;
   try {
+    /* the stamp happens with the camera against the wall, so the card pulls the camera back for the one frame it captures:
+       the picture should show the place, not a window. The player's own view is restored straight after. */
+    const camCtl = (window.__lk && window.__lk.cam) || null;
+    const dist0 = camCtl && typeof camCtl.dist === 'number' ? camCtl.dist : null;
+    if (dist0 != null) camCtl.dist = Math.min(64, dist0 + 16);
+    await new Promise(r => setTimeout(r, 260));
     const frame = await grabFrame();
+    if (dist0 != null) camCtl.dist = dist0;
     const W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H);
     if (frame) { try { const bmp = await createImageBitmap(frame); const sc = Math.max(W / bmp.width, H / bmp.height); const dw = bmp.width * sc, dh = bmp.height * sc; g.drawImage(bmp, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch { /* a card of the place name alone is still true */ } }
