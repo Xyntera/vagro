@@ -3122,7 +3122,10 @@ const PLAZA_NOTCH = {
      (one city-wide caster would redraw every lamp). Clouds and butterflies keep moving.
      The clothing pavilion fades per mesh (userData.noMerge). No new random draws, no collider edits. */
   { const p = beat(0.93, 'Finishing the details'); if (p && typeof p.then === 'function') await p; }
-  if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies], 32); }
+  { /* TEMP PROBE #314: split the 93%-plateau cost. Removed in the next deploy. */
+    const _pr = typeof location !== 'undefined' && new URLSearchParams(location.search).has('probe');
+    const _t0 = _pr ? performance.now() : 0;
+    if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); const _t1 = _pr ? performance.now() : 0; mergeStatic(world, [...clouds, ...butterflies], 32); if (_pr) console.log('PROBE prune ' + Math.round(_t1 - _t0) + ' ms, merge ' + Math.round(performance.now() - _t1) + ' ms, total ' + Math.round(performance.now() - _t0) + ' ms'); } }
   return {
     sideStreets, clothingVenue, roadGate,
     parkRectGuard: RCUTS.length > 0, noPark: CIRC ? ((x, z) => circD(x, z) < CIRC.r1 + 2) : null, /* the roundabout island is ground, not road: keep generated parked vehicles off it */ group: world, places, colliders, itemSpots, clouds, butterflies, sky: def.sky, fog: def.fog, sun: def.sun, stage, onRoad, roadAsphalt, plaza: { x: 0, z: -26, r: 20 },
