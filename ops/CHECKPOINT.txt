@@ -1,4 +1,4 @@
-time: Fri Dec 11 12:58:26 IST 2026
-current item: #317 thumb-gesture run: normal drags move the player (1.2-3.9 m), button strip swallows drags, funnel moved flag is a 4s point sample
-next step: waiting on main: movedEver one-line change, and whether to fix the button-strip dead zone
-last main commit: 0613de8 #317 probe removed: thumb gestures measured, movement input works
+time: Fri Dec 11 13:16:42 IST 2026
+current item: #319/#321 thumb cue live (press+drag loop, bottom-left, retires on first real walk); #320 deploy.sh now rebuilds style.min.css, which is the file the page actually loads
+next step: report: cue frames + look-swallow bug over the Run/Jump strip; cohort at n>=30
+last main commit: caebb99 #321 the thumb cue reads as a drag: trail, bigger pad, tighter loop
