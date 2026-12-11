@@ -507,6 +507,8 @@ function duskWarm(hex) { return '#' + new THREE.Color(hex).lerp(new THREE.Color(
 const DUSK_SKY = duskCool('#8fd3ee'), DUSK_FOG = duskCool('#a8dcee');
 function applyDuskGrade(w) { w.sky = duskCool(w.sky || '#8fd3ee'); w.fog = duskCool(w.fog || '#a8dcee'); w.sun = w.sun ? [duskWarm(w.sun[0]), w.sun[1] * .9] : ['#ffc98f', 1.72]; return w; }
 let player = null, playerVel = new THREE.Vector3();
+/* TEMP probe (#291): live position and the bearing to the nearest token board, for the board-note proof. One run, read-only. */
+window.__lkPos = () => { try { const t = (worldData && worldData.places ? worldData.places.filter(p => typeof p.name === 'string' && p.name.charAt(0) === '$' && p.name.indexOf('Tower') > 0) : []).map(p => ({ n: p.name, d: +Math.hypot(p.x - player.x, p.z - player.z).toFixed(1), b: +(Math.atan2(p.x - player.x, p.z - player.z) - player.dir).toFixed(2) })).sort((a, b) => a.d - b.d); return { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), towers: t }; } catch (e) { return { err: String(e).slice(0, 90) }; } };
 const cam = { yaw: Math.PI, pitch: .42, dist: 8.2, fp: false, target: new THREE.Vector3() };
 const keys = {};
 const remotes = new Map();
