@@ -1236,7 +1236,10 @@ function seedNearSpawn(x, z) {
   let ux = x, uz = z + 26; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
   const lx = -uz, lz = ux;
   const free = (px, pz) => !(worldData.colliders || []).some(c => !c.off && (c.hw !== undefined ? (Math.abs(px - c.x) < c.hw + .7 && Math.abs(pz - c.z) < c.hd + .7) : (typeof c.r === 'number' && Math.hypot(px - c.x, pz - c.z) < c.r + .7)));
-  const spots = [[2.2, 0], [3.6, 1.6], [3.0, -1.8], [5.0, 0.4]];
+  /* #329 the first item sits on the guided path, ahead of the spawn toward the plaza, so it is on screen without
+     turning around. The rest stay outward, where they were. Before this every near-spawn item was seeded outward,
+     behind the player, while the only objective with a distance pointed the other way. */
+  const spots = [[-4.2, 0], [2.2, 0], [3.6, 1.6], [3.0, -1.8], [5.0, 0.4]];
   let made = 0;
   for (const [ahead, side] of spots) {
     const px = x + ux * ahead + lx * side, pz = z + uz * ahead + lz * side;
