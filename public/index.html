@@ -62,6 +62,10 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
       <div class="lk-hud-icons">
         <button class="lk-icon" id="btn-messages" hidden aria-label="Messages">Messages</button>
         <button class="lk-icon" id="btn-chat" title="Text chat: global and this area" aria-label="Text chat: global and this area">Chat</button>
+        <!-- Email and Voice are conditional on the deployment, not on the player, and both start hidden in the markup.
+             Email appears only when /api/privy/status reports email sign-in is configured; Voice only when
+             /api/health reports voice:true. So a local build shows neither while live shows both, and a before/after
+             menu comparison across those two will differ by exactly these two buttons for that reason alone. -->
         <button class="lk-icon" id="btn-account" title="Save your explorer with email" aria-label="Save your explorer with email">Email</button>
         <button class="lk-icon" id="btn-invite" title="Invite friends to Vagro" aria-label="Invite friends to Vagro">Invite</button>
         <button class="lk-icon" id="btn-voice" title="Voice room (beta)" aria-label="Voice room" hidden>Voice</button>
