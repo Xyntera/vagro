@@ -1,4 +1,4 @@
-time: Fri Dec 11 20:00:32 IST 2026
-current item: #378 second nudge at 25s (pill count becomes a direction + chevron, clears on movement); day-one streak proved on a fresh guest
-next step: Next: board face frame + 100s novice frame parked; watch for main's next direction
-last main commit: f33b0c5 #378b the nudge reaches the first-session pill too
+time: Fri Dec 11 20:04:38 IST 2026
+current item: #379 stamp measured on a fresh guest: it pays 0 points; abandoned composer no longer pins the card
+next step: Next: waiting on main/Glaqz for the stamp reward decision (economy is theirs); board face frame still parked
+last main commit: b110cf0 #379 the postcard card leaves even if the composer is opened and abandoned
