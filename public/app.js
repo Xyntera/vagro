@@ -3292,6 +3292,18 @@ function loop(t) {
   const time = t / 1000;
   if (state._trav && player && state.stage === 'play') { const tv = state._trav;
     tv.group.position.y = tv.y + Math.sin(time * 2) * .06; // idle bob
+    /* #310 when the traveler's mission is up and the player has not closed the distance, the character draws the eye
+       itself: a warm pulse on its own materials, faster and brighter once after 20 s. No pop-up, no arrow, no new pill. */
+    if (tv.mats) {
+      const travUp = state._fgNext && !(state._travFound && state._travFound[state.city]);
+      const td = Math.hypot(player.x - tv.x, player.z - tv.z);
+      if (travUp && td > 4) {
+        const help = _travHelpT0 > 0 && (Date.now() - _travHelpT0) > 20000;
+        const k = (help ? .55 : .26) * (.5 + .5 * Math.sin(time * (help ? 3.4 : 1.5)));
+        for (const m of tv.mats) m.emissiveIntensity = k;
+        tv.group.scale.setScalar(1 + k * .07);
+      } else { for (const m of tv.mats) m.emissiveIntensity = 0; tv.group.scale.setScalar(1); }
+    }
     if (!(state._travFound && state._travFound[state.city]) && Math.hypot(player.x - tv.x, player.z - tv.z) < 2.5) { (state._travFound = state._travFound || {})[state.city] = 1; pushToast('You found the little traveler! ☺', 'trav', true); fireSparkles(tv.x, 1, tv.z); if (Object.keys(state._travFound).length >= Object.keys(LANDMARK_NAMES).length && !state._travDone) { state._travDone = true; setTimeout(() => pushToast('You met every little traveler in the world! ☺', 'travall', true), 3600); } } } // session-only find; no points, no persistence
   for (const p of pickups) {
     if (!p.alive) { // collect pop-out: quick overshoot then shrink away while rising; ends hidden with scale reset
@@ -3416,7 +3428,7 @@ function spawnTraveler(id) {
   for (let i = 0; i < 12 && !ok; i++) { x = Math.sin(a) * dr; z = -26 + Math.cos(a) * dr; ok = true;
     for (const c of (worldData.colliders || [])) { if (c.off || typeof c.x !== 'number' || typeof c.r !== 'number') continue; if (Math.hypot(x - c.x, z - c.z) < c.r + .8) { ok = false; break; } }
     if (!ok) a += .55; }
-  const g = new Group(), mm = c => new MeshStandardMaterial({ color: c, roughness: .8 });
+  const g = new Group(), travMats = [], mm = c => { const m = new MeshStandardMaterial({ color: c, roughness: .8 }); m.emissive.set('#ff8a2b'); m.emissiveIntensity = 0; travMats.push(m); return m; }; // #310 the traveler carries its own cue material
   const add = (m, px, py, pz) => { m.position.set(px, py, pz); m.castShadow = true; g.add(m); };
   add(new Mesh(new CylinderGeometry(.28, .34, .7, 8), mm('#7a4ae8')), 0, .55, 0); // body
   add(new Mesh(new SphereGeometry(.26, 10, 8), mm('#f2c98a')), 0, 1.1, 0); // head
@@ -3424,7 +3436,7 @@ function spawnTraveler(id) {
   add(new Mesh(new BoxGeometry(.3, .34, .16), mm('#3a6ae8')), 0, .62, -.3); // little backpack
   const gy = worldData.groundY ? worldData.groundY(x, z) : 0;
   g.position.set(x, gy, z); worldData.group.add(g);
-  state._trav = { x, z, y: gy, group: g };
+  state._trav = { x, z, y: gy, group: g, mats: travMats };
 }
 let sparks = null;
 function fireSparkles(x, y, z) {
