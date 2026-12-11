@@ -1,4 +1,4 @@
-time: Fri Dec 11 15:04:21 IST 2026
-current item: #344/#345 no toast or HUD label depends on an emoji font; cohort harness now logs join volume per hour
-next step: band bisect (quad/billboard lead) + compact pin frame
-last main commit: de6403a #345 the last smileys leave the HUD text too, so no label depends on an emoji font
+time: Fri Dec 11 15:27:08 IST 2026
+current item: second city verified to the traveler step (Paris: stamp -> traveler, one instruction, chevron on); hardware GL unavailable (swiftshader only); band watch note written
+next step: next: Paris collect step, then the 300,636 pointerdown probe
+last main commit: 6e10429 #349 probe removed after the band sweep

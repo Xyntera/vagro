@@ -4172,6 +4172,13 @@ async function loadCityBody(id, gen) {
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('probe')) {
+    window.__pos = () => (player ? [+player.x.toFixed(2), +player.z.toFixed(2)] : null);
+    window.__trav = () => (state._trav ? [+state._trav.x.toFixed(2), +state._trav.z.toFixed(2)] : null);
+    window.__items = () => pickups.filter(q => q.alive).map(q => [+q.x.toFixed(1), +q.z.toFixed(1)]);
+    window.__tp = (x, z) => { if (!player) return null; player.x = x; player.z = z; return [+player.x.toFixed(2), +player.z.toFixed(2)]; };
+    window.__hud = () => ({ pill: (document.getElementById('first-goal') || {}).textContent, pillHidden: (document.getElementById('first-goal') || {}).hidden, daily: (document.getElementById('daily-line') || {}).textContent, dailyHidden: (document.getElementById('daily-line') || {}).hidden, arrow: !document.getElementById('mission-arrow').hidden });
+  } /* TEMP PROBE #350: position, traveler, items and a teleport for the Paris collect check */
   const _kids = new Set(scene.children);
   worldData = null;
   const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };
