@@ -359,13 +359,14 @@ async function initPostgres(databaseUrl) {
     },
     async dropClaimCount(day) { const r = await pool.query('SELECT count(*)::int AS n FROM drop_claims WHERE day=$1', [day]); return r.rows[0].n; },
     async seasonTop(limit) {
+      /* #383 the season board is a board of people: marked automation is never ranked */
       return (await pool.query(`SELECT id, name, season_one_points AS points FROM players
-        WHERE season_one_points IS NOT NULL ORDER BY ${SEASON_ORDER} LIMIT $1`, [limit])).rows;
+        WHERE season_one_points IS NOT NULL AND test_marker IS NULL ORDER BY ${SEASON_ORDER} LIMIT $1`, [limit])).rows;
     },
     async seasonRank(id) {
       const result = await pool.query(`SELECT rank, points FROM (
         SELECT id, season_one_points AS points, (row_number() OVER (ORDER BY ${SEASON_ORDER}))::int AS rank
-        FROM players WHERE season_one_points IS NOT NULL
+        FROM players WHERE season_one_points IS NOT NULL AND test_marker IS NULL
       ) standings WHERE id = $1`, [id]);
       return result.rows[0] || null;
     },
