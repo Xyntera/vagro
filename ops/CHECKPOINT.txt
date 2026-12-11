@@ -1,4 +1,4 @@
-time: Fri Dec 11 23:08:30 IST 2026
-current item: #409 share card crops a true 1.9:1 slice around the landmark; cam.dist clamp 4.5-15 found
-next step: Next: tune the crop window against the real frame (sky, orange beam, nave cut) and check the 300-wide version
-last main commit: 7602b92 #409 the share card crops a true 1.9:1 slice around the landmark instead of stretching a tall band (#209)
+time: Fri Dec 11 23:32:54 IST 2026
+current item: #414 share card: dedicated 42deg camera at 30 m, markers and avatar hidden, whole landmark in frame; #411 suite verdict from the summary + freeze-api free port
+next step: Next: main's read on the card; then the next player-facing item
+last main commit: 6ad7cc6 #414 the share camera backs off to 30 m so the crown is in frame with the base (#214)

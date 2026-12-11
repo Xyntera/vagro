@@ -18,3 +18,9 @@ deploy with the old script, and fix the loop before turning it back on.
 ## If the loop is ever blocked
 Turn the pull-request requirement off on `main`, deploy with `/home/sandbox/deploy.sh`, and turn it back on once the cause is fixed.
 A blocked loop is worse than a sloppy merge, so the fallback is written down here rather than remembered.
+
+## The share card's camera numbers
+Measured on the live frame, not assumed: the Westerkerk stands 17.5 m to its crown. The card's camera sits 30 m out from the
+landmark square (0,-26), 9.5 m up, aimed at 9.8 m, with a 42 degree field of view, which covers about 19 m of height and leaves
+a strip of sky above and a strip of ground below. Change one number at a time: narrowing the field of view while backing the
+camera off cancels out, which cost several passes on the first card.
