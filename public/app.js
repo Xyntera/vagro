@@ -3670,7 +3670,7 @@ async function postcardsShow(city, opts) {
       setSub(2, total || cards.length); /* #388 one number on the card: the count that exists, not the count that fit */
     }
   }
-  return cards.length;
+  return total || cards.length; /* #388 the card reports the count that exists */
 }
 /* #373 landing in a city that has postcards shows them, stamp or no stamp: the whole point is seeing that someone was here */
 let _pcCity = null;
