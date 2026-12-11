@@ -4689,12 +4689,17 @@ function boot() {
     let cur = '';
     b.onclick = () => { if (cur) setPanel(cur); };
     setInterval(() => {
+      let atBoard = false;
       try {
-        if (state.city !== 'elysiumhub' || !player || !worldData || !worldData.places || state.panel !== 'none' || state.transit) { b.hidden = true; return; }
-        const hit = worldData.places.find(p => p.act && Math.hypot(p.x - player.x, p.z - player.z) < (p.r || 6) + 3);
-        cur = hit ? hit.act : ''; b.hidden = !hit; if (hit) b.textContent = TXT[hit.act] || 'Open';
+        if (state.city !== 'elysiumhub' || !player || !worldData || !worldData.places || state.panel !== 'none' || state.transit) { b.hidden = true; }
+        else {
+          const hit = worldData.places.find(p => p.act && Math.hypot(p.x - player.x, p.z - player.z) < (p.r || 6) + 3);
+          cur = hit ? hit.act : ''; b.hidden = !hit; if (hit) b.textContent = TXT[hit.act] || 'Open';
+          atBoard = worldData.places.some(p => typeof p.name === 'string' && p.name.charAt(0) === '$' && p.name.indexOf('Tower') > 0 && Math.hypot(p.x - player.x, p.z - player.z) < (p.r || 6) + 16);
+        }
       } catch { b.hidden = true; }
-      try { if (state.city === 'elysiumhub' && !state._hubNotice) { state._hubNotice = true; if (!localStorage.getItem('vagro.hubnote')) { localStorage.setItem('vagro.hubnote', '1'); pushToast('Hub boards show live market data. Not endorsed, not financial advice.', 'hubnote'); } } } catch { /* cosmetic */ }
+      /* #290 the market-data caveat belongs with the prices. It used to be the first sentence a new player read on arrival, in the toast slot above the goal pill; now it sits under the screen whenever the player is at a token board, and it never appears on arrival. */
+      try { const pn = $('price-note'); if (pn) pn.hidden = !atBoard; } catch { /* cosmetic */ }
     }, 500);
     // live price boards: refresh every 30 s while in the Hub; a failed fetch shows "price unavailable", never an old or guessed number
     let lastP = 0, lastLeds = null;

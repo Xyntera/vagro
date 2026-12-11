@@ -1,4 +1,4 @@
-time: Fri Dec 11 06:43:12 IST 2026
-current item: #285/#286 phone nearest-pickup label: class + CSS in place, label still not painting (placeLabel refusing)
-next step: instrument placeLabel's decision for the near pickup label; finish the phone label
-last main commit: b383b09 #286 nearest pickup label picks an eligible item (5.5-12 m), not one the label pass already suppresses
+time: Fri Dec 11 06:59:20 IST 2026
+current item: #289 proven: pickup label paints facing item, name tag dim tier fires at 0.34 (two real players, same city)
+next step: next: first-stranger moment = X Layer market-data toast on arrival; awaiting main's choice of fix (board proximity vs 8s delay) before shipping
+last main commit: 108de6a #289 remove the temporary near-pickup probe
