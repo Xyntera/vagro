@@ -3604,7 +3604,7 @@ async function shareCard() {
         try {
           R.setSize(1200, 630, false);
           const cx = 0, cz = -26; /* every city's landmark stands in the square at (0,-26) */
-          C.position.set(cx, 13, cz + 52); C.lookAt(cx, 13, cz);
+          C.position.set(cx, 15, cz + 40); C.lookAt(cx, 15, cz);
           R.render(S, C);
           shot = R.domElement.toDataURL('image/jpeg', 0.9); /* same task as the render: no preserveDrawingBuffer needed */
         } catch { shot = null; }
