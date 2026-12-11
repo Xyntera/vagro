@@ -3121,11 +3121,8 @@ const PLAZA_NOTCH = {
      per 32 m cell so a distant cell still drops out of the camera and the sun shadow
      (one city-wide caster would redraw every lamp). Clouds and butterflies keep moving.
      The clothing pavilion fades per mesh (userData.noMerge). No new random draws, no collider edits. */
-  { const p = beat(0.93, 'Finishing the details'); if (p && typeof p.then === 'function') await p; }
-  { /* TEMP PROBE #314: split the 93%-plateau cost. Removed in the next deploy. */
-    const _pr = typeof location !== 'undefined' && new URLSearchParams(location.search).has('probe');
-    const _t0 = _pr ? performance.now() : 0;
-    if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); const _t1 = _pr ? performance.now() : 0; mergeStatic(world, [...clouds, ...butterflies], 32); if (_pr) console.log('PROBE prune ' + Math.round(_t1 - _t0) + ' ms, merge ' + Math.round(performance.now() - _t1) + ' ms, total ' + Math.round(performance.now() - _t0) + ' ms'); } }
+  { const p = beat(0.97, 'Warming up the city'); if (p && typeof p.then === 'function') await p; } /* #314 the last 1.3s of the load is the first frame of the new city (shader compile and buffer upload), not the merge: measured prune 0-2ms, merge 7-52ms, post-build setup 58-421ms. The bar now sits at 97% with a label that says what that second actually is. */
+  if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies], 32); }
   return {
     sideStreets, clothingVenue, roadGate,
     parkRectGuard: RCUTS.length > 0, noPark: CIRC ? ((x, z) => circD(x, z) < CIRC.r1 + 2) : null, /* the roundabout island is ground, not road: keep generated parked vehicles off it */ group: world, places, colliders, itemSpots, clouds, butterflies, sky: def.sky, fog: def.fog, sun: def.sun, stage, onRoad, roadAsphalt, plaza: { x: 0, z: -26, r: 20 },
