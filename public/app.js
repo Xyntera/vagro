@@ -511,6 +511,8 @@ const cam = { yaw: Math.PI, pitch: .42, dist: 8.2, fp: false, target: new THREE.
 const keys = {};
 const remotes = new Map();
 const pickups = [];
+/* TEMP probe (#287): why the near pickup label is not painted, read-only, one run */
+window.__lkNear = () => { try { const p = pickups.find(q => q.label && q.label.el && q.label.el.classList.contains('is-near')); if (!p) return { err: 'no near label' }; const v = new THREE.Vector3(p.x, p.model.position.y + 1.05, p.z).project(camera); const el = p.label.el; const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return { nx: +v.x.toFixed(2), ny: +v.y.toFixed(2), nz: +v.z.toFixed(2), inline: el.style.display, comp: cs.display, left: el.style.left, top: el.style.top, w: el.offsetWidth, h: el.offsetHeight, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], pd: +Math.hypot(p.x - player.x, p.z - player.z).toFixed(1), camd: +Math.hypot(p.x - camera.position.x, p.z - camera.position.z).toFixed(1), occ: (typeof labelControlBounds === 'function' ? labelControlBounds().length : -1) }; } catch (e) { return { err: String(e).slice(0, 100) }; } };
 const labelPool = [];
 let rainPts = null, birdsGrp = null;
 
