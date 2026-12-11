@@ -3618,6 +3618,7 @@ async function postcardsArrive(city) {
   if (nmEl) nmEl.textContent = nm;
   if (sub) sub.textContent = n === 1 ? 'Someone left a postcard here' : n + ' postcards left here';
   if (goal) { goal.textContent = ''; goal.hidden = true; }
+  state._lmCity = city; /* #373 the landmark HUD hides the arrival card on a city change; claim the change first so the card we just showed survives the next frame */
   el.hidden = false; state._pcShownAt = Date.now();
   clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 9000);
 }
