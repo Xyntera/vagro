@@ -1017,6 +1017,7 @@ a { color: #8fd6ef; }
 .lk-chat-body{font-size:14px;line-height:1.35}.lk-chat-body.is-emoji{font-size:28px;line-height:1.1}
 .lk-quick{display:flex;gap:6px;overflow-x:auto;padding:6px 0 8px;scrollbar-width:none}.lk-quick::-webkit-scrollbar{display:none}
 .lk-quick .lk-mini{flex:0 0 auto;min-height:36px;padding:4px 12px;border-radius:999px;white-space:nowrap}
+.lk-quick .lk-mini svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round} /* #362 drawn reactions in the chat pills; the value sent is still the character */
 .lk-badge{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff5a1f;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px rgba(10,10,14,.9);pointer-events:none}
 #btn-chat{position:relative}
 .lk-voice-lead{margin:2px 0 10px}
@@ -1248,9 +1249,12 @@ body:has(#first-goal:not([hidden])) #daily-line { display: none !important; }
 @media (max-width: 640px) { #first-goal:not([hidden]) { display: flex !important; } }
 #first-goal b { color: #ffb066; font-variant-numeric: tabular-nums; }
 /* #358 the pill is a button and now looks like one: a drawn orange chevron at its right end, no words, no icon font. It stays 44 px tall for a thumb and hides in the Done state, which is not actionable. */
-#first-goal::after { content: ''; flex: 0 0 auto; width: 7px; height: 7px; margin-left: 2px; border-right: 2px solid #ff8a2a; border-bottom: 2px solid #ff8a2a; border-radius: 1px; transform: translateY(-1px) rotate(-45deg); }
-#first-goal.is-done::after { display: none; }
-#first-goal[data-stamp="1"]::after { display: none; } /* #359 the stamp step walks you to something already in view: no chevron */
+/* #362 one rule for the chevron, taken from the objective rather than the screen: it shows only when the tap takes you
+   somewhere else. A stamp or a traveler is in view and walks you to it, so no chevron; the travel pill always has one.
+   One selector, so the states cannot disagree again. */
+#first-goal::after { content: ''; display: none; flex: 0 0 auto; width: 7px; height: 7px; margin-left: 2px; border-right: 2px solid #ff8a2a; border-bottom: 2px solid #ff8a2a; border-radius: 1px; transform: translateY(-1px) rotate(-45deg); }
+#first-goal[data-next="1"]::after { display: block; }
+/* #362 the two exceptions are gone: the single data-next rule above covers Done and the stamp step too. */
 #first-goal.is-done { border-color: rgba(255, 138, 42, .55); opacity: .9; } /* #249c done reads through the words and a dimmed orange pill; green is not in this palette */
 #first-goal.is-done b { color: #ff8a2a; }
 body:is(.lk-panel-open, .lk-gate-open, .lk-menu-open, .lk-photo, .lk-graphics-down, .lk-scene-text-hidden) #first-goal { visibility: hidden; }

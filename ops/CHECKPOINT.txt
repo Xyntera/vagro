@@ -1,4 +1,4 @@
-time: Fri Dec 11 16:50:39 IST 2026
-current item: #359 stamp step speaks on arrival in a new city; #360 landing place count derived from server CITIES at deploy time
-next step: verify recent row with three entries; check the arrival pill in a label-only district (Lagos Island) which has no stamp
-last main commit: 9088e82 #360 the landing place count is derived from the server CITIES list at deploy time, so it cannot drift from the travel panel
+time: Fri Dec 11 16:56:26 IST 2026
+current item: #361 quick-move rail is drawn SVG, not emoji text (four of six were missing-glyph boxes)
+next step: chat quick-reaction pills still emoji; first-mission stamp pill shows a chevron while the arrival one hides it
+last main commit: 016a797 #361 the quick-move rail is drawn SVG, not emoji text: four of the six were rendering as missing-glyph boxes on a renderer without those glyphs

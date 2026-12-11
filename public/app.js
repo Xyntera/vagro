@@ -6065,7 +6065,7 @@ function dmStop() { callStop(); if (DM.timer || DM.peerShown) dmSaveDraft(); DM.
 function dmWire() {
  $('call-invite').onclick=()=>callAction('invite');$('call-accept').onclick=()=>callAction('accept');$('call-end').onclick=()=>callAction('end');$('call-options').onclick=callOptions;
   $('chat-tab-global').onclick=()=>chatSetTab('global');$('chat-tab-area').onclick=()=>chatSetTab('area');
-  $('chat-quick').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const i = $('chat-input'); i.value = (i.value ? i.value + ' ' : '') + b.textContent; i.focus(); if (b.textContent.length <= 3 || /\?$/.test(b.textContent)) $('chat-form').requestSubmit(); };
+  $('chat-quick').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; const v = b.dataset.send || b.textContent; /* #362 the pill draws its reaction but still sends the character, so the other side gets a real emoji and not an image */ const i = $('chat-input'); i.value = (i.value ? i.value + ' ' : '') + v; i.focus(); if (v.length <= 3 || /\?$/.test(v)) $('chat-form').requestSubmit(); };
   $('chat-form').onsubmit = async ev => {
     ev.preventDefault(); const text = $('chat-input').value.trim(); if (!text || !state.account || !state.account.playerId) return;
     $('chat-send').disabled = true;
