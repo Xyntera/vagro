@@ -1,4 +1,4 @@
-time: Fri Dec 11 19:41:15 IST 2026
-current item: #375 streak+rotation on the player's local day (tz_offset stored); board: pill/daily stand down, price note moved under the top bar
-next step: Next: novice first three minutes with new queue order, streak and postcards live
-last main commit: e93e3d1 #375 streak and day on the player's own clock; board note moved off the thumb pad
+time: Fri Dec 11 19:47:19 IST 2026
+current item: #376 price disclaimer drawn on the board face, HUD caption retired (board face not yet seen in a frame)
+next step: Next: screenshot the board face with the drawn disclaimer; then novice first three minutes
+last main commit: ba7ede6 #376 the price disclaimer lives on the board face, not in the HUD
