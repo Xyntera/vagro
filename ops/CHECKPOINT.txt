@@ -1,4 +1,4 @@
-time: Fri Dec 11 05:54:28 IST 2026
-current item: #270 freeze-api deterministic, green full suite twice; #262 toast+floats live
-next step: build fake player through pollWorld path for the fade proof; pickup screenshot opportunistic
-last main commit: fbba117 #270 freeze-api test made deterministic: wider server windows, poll for the stop window instead of a fixed sleep, longer bot loop (it flaked 4x today)
+time: Fri Dec 11 06:11:37 IST 2026
+current item: #271-274 fade proven with screenshots (tag hides at the goal line band); probes out
+next step: pickup screenshot with new toast (opportunistic); decide hide vs dim for banded tags
+last main commit: b2ba788 #274 TEMP probe removed after the fade proof pair
