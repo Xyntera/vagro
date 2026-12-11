@@ -57,6 +57,35 @@ const CITIES = [
   ['elysiumhub', 'X Layer Hub', 'X Layer Hub', 'X Layer'],
 ];
 if (process.env.DEV_PRAGUE) CITIES.push(['prague', 'Prague', 'Praha', 'Czechia']); /* Update 167: LOCAL-DEV opt-in registration only - production never sets DEV_PRAGUE (Main 6:13: env-gated, never default) */
+/* #381 the little traveler: a game character, not a player. Each city's traveler has a fixed name and a home city, drawn
+   from these two lists by a hash of the city id, so everyone in Amsterdam meets the same person and their origin never
+   changes between sessions. Payout scales with how far that home is from where you met them, capped below the stamp. */
+const CITY_LATLON = { kerala: [9.93, 76.26], mumbai: [19.08, 72.88], delhi: [28.61, 77.21], dubai: [25.20, 55.27], london: [51.51, -0.13],
+  paris: [48.86, 2.35], newyork: [40.71, -74.01], tokyo: [35.68, 139.69], sydney: [-33.87, 151.21], rio: [-22.91, -43.17],
+  cairo: [30.04, 31.24], capetown: [-33.92, 18.42], singapore: [1.35, 103.82], istanbul: [41.01, 28.98], rome: [41.90, 12.50],
+  berlin: [52.52, 13.40], moscow: [55.76, 37.62], beijing: [39.90, 116.40], seoul: [37.57, 126.98], bangkok: [13.76, 100.50],
+  hongkong: [22.32, 114.17], losangeles: [34.05, -118.24], mexicocity: [19.43, -99.13], buenosaires: [-34.60, -58.38],
+  toronto: [43.65, -79.38], athens: [37.98, 23.73], nairobi: [-1.29, 36.82], jakarta: [-6.21, 106.85], lisbon: [38.72, -9.14],
+  amsterdam: [52.37, 4.90], madrid: [40.42, -3.70], marrakesh: [31.63, -7.99], lima: [-12.05, -77.04], bogota: [4.71, -74.07],
+  bogotadowntown: [4.60, -74.07], auckland: [-36.85, 174.76], lagos: [6.52, 3.38], lagosisland: [6.45, 3.39], stockholm: [59.33, 18.07],
+  kualalumpur: [3.14, 101.69] };
+const TRAVELER_NAMES = ['Mila', 'Tomas', 'Aiko', 'Ravi', 'Noor', 'Sofia', 'Kai', 'Lena', 'Diego', 'Amara', 'Jonas', 'Priya', 'Yuki', 'Omar', 'Ines', 'Elias'];
+const travelerHash = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 100003; return h; };
+/* #381 bands, chosen so a traveler is worth real points but never more than the 120-point stamp: same-country or a
+   neighbour 20, a few hundred to 2,000 km 35, intercontinental 50, the far side of the world 60. */
+function travelerReward(km) { return km < 300 ? 20 : km < 2000 ? 35 : km < 6000 ? 50 : 60; }
+function travelerFor(city) {
+  const h = travelerHash(city), name = TRAVELER_NAMES[h % TRAVELER_NAMES.length];
+  const origins = CITIES.filter(c => c[0] !== city && c[0] !== 'elysiumhub' && CITY_LATLON[c[0]]);
+  const o = origins[(h * 7 + 3) % origins.length];
+  const here = CITY_LATLON[city], there = CITY_LATLON[o[0]];
+  let km = 4000; /* the X Layer Hub is fictional and has no coordinates: treat it as far from everywhere */
+  if (here && there) { const R = 6371, toR = (d) => d * Math.PI / 180;
+    const dLat = toR(there[0] - here[0]), dLon = toR(there[1] - here[1]);
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(toR(here[0])) * Math.cos(toR(there[0])) * Math.sin(dLon / 2) ** 2;
+    km = Math.round(2 * R * Math.asin(Math.sqrt(x))); }
+  return { name, fromCity: o[1], fromCountry: o[3], km, points: travelerReward(km) };
+}
 const CITY_GOAL = 500; // shared goal: points collected together in a city
 const EMOTES = ['wave', 'laugh', 'dance', 'party', 'heart', 'clap', 'bow', 'bhangra', 'disco', 'robot', 'spin', 'moonwalk', 'garba', 'kathak', 'salsa', 'breakdance', 'ballet', 'hula', 'twist', 'shuffle', 'jump', 'sit'];
 const EMOTE_MS = { dance: 8000, party: 8000, bhangra: 8000, disco: 8000, robot: 8000, spin: 8000, moonwalk: 8000, garba: 8000, kathak: 8000, salsa: 8000, breakdance: 8000, ballet: 8000, hula: 8000, twist: 8000, shuffle: 8000, jump: 3500, sit: 600000 }; // how long others see a move; short gestures stay 4 s
@@ -153,6 +182,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS referrer text`);
   await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, goal_done boolean not null default false, updated_at timestamptz not null default now())`); /* #371 goal_done: did this session finish the five-item goal, as opposed to how many items they picked up */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS traveler_meets (player_id text not null, city text not null, day text not null, at timestamptz not null default now(), primary key (player_id, city, day))`); /* #381 once per traveler per player per day */
   await pool.query(`CREATE TABLE IF NOT EXISTS stamps (player_id text not null, city text not null, at timestamptz not null default now(), primary key (player_id, city))`); /* #380 one row per landmark per player: the stamp that pays, and the only thing that decides whether it is the first */
   await pool.query(`CREATE TABLE IF NOT EXISTS postcards (id bigserial primary key, city text not null, player_id text not null, from_city text, from_country text, text text not null, hidden boolean not null default false, at timestamptz not null default now())`); /* #372 one short line left at a landmark; screened on write, read by anyone who lands there */
   await pool.query(`CREATE INDEX IF NOT EXISTS postcards_city_at ON postcards (city, at DESC)`);
@@ -262,6 +292,8 @@ async function initPostgres(databaseUrl) {
     async setTz(id, off) { await pool.query('UPDATE players SET tz_offset=$2 WHERE id=$1 AND tz_offset<>$2', [id, Number(off) || 0]); }, /* #375 one write, only when it changes */ /* #304 the one write path for the streak columns */ /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
     /* #312 the one write path for the funnel column: first touch only, so at most one write per step per player, ever */
     async markProgress(id, step) { await pool.query("UPDATE players SET progress = progress || jsonb_build_object($2::text, $3::bigint) WHERE id=$1 AND NOT (progress ? $2)", [id, step, Date.now()]); },
+    /* #381 the day a traveler was met is the player's own day, the same clock the streak uses */
+    async claimTraveler(playerId, city, day) { const r = await pool.query('INSERT INTO traveler_meets (player_id, city, day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city, day]); return r.rowCount > 0; },
     /* #380 the first stamp of a landmark: the insert is the test, so two taps in flight can only pay once */
     async claimStamp(playerId, city) { const r = await pool.query('INSERT INTO stamps (player_id, city) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city]); return r.rowCount > 0; },
     /* #372 postcards: one line per card, screened before it is written, read newest-first for a city */
@@ -476,7 +508,7 @@ function initJson(file) {
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) p.testMarker = marker; else delete p.testMarker; save(); },
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async claimTraveler() { return false; }, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1211,6 +1243,18 @@ async function handleApi(req, res, url, parts) {
       const from = arrivalCity.get(player.id) || player.city || '';
       const card = await store.addPostcard(city, player.id, from, text);
       return send(res, 200, { ok: true, card });
+    }
+    if (action === 'traveler') { /* #381 meeting a city's traveler pays once a day, more the further their home is */
+      if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
+      const body = await readBody(req);
+      const city = String(body.city || '');
+      if (!CITIES.some(c => c[0] === city)) return send(res, 400, { error: 'unknown city' });
+      const t = travelerFor(city);
+      const day = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000);
+      const first = await store.claimTraveler(player.id, city, day);
+      if (!first) return send(res, 200, { ok: true, awarded: 0, points: Number(player.points) || 0, name: t.name, fromCity: t.fromCity, fromCountry: t.fromCountry, km: t.km });
+      const total = await store.addPoints(player.id, t.points);
+      return send(res, 200, { ok: true, awarded: t.points, points: total == null ? (Number(player.points) || 0) + t.points : total, name: t.name, fromCity: t.fromCity, fromCountry: t.fromCountry, km: t.km });
     }
     if (action === 'stamp') { /* #380 the first stamp of a landmark pays; every later stamp of the same one pays nothing */
       if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });

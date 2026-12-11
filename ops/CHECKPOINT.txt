@@ -1,4 +1,4 @@
-time: Fri Dec 11 20:04:38 IST 2026
-current item: #379 stamp measured on a fresh guest: it pays 0 points; abandoned composer no longer pins the card
-next step: Next: waiting on main/Glaqz for the stamp reward decision (economy is theirs); board face frame still parked
-last main commit: b110cf0 #379 the postcard card leaves even if the composer is opened and abandoned
+time: Fri Dec 11 20:08:05 IST 2026
+current item: #380 first stamp of a landmark pays 120 (above the 100 banana), re-stamps pay 0, award shown on the card; proved 15->135 on a fresh guest
+next step: Next: passport could be restored from the new stamps table; board face frame parked
+last main commit: ef30580 #380 the first stamp of a landmark pays 120 points, shown on the arrival card; re-stamps pay nothing
