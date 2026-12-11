@@ -1,4 +1,4 @@
-time: Fri Dec 11 10:31:57 IST 2026
-current item: #308 area map heading, #309 daily line holds its goal
-next step: next: finish the traveler hunt proof with a rig that never walks a null heading
-last main commit: 9bb69da #309 the HUD keeps the daily goal it first showed until it is done or the player changes city, instead of swapping it under them
+time: Fri Dec 11 11:04:08 IST 2026
+current item: verified live: #301 spawn, #305 labels, #309 daily hold (69 m walk), #310 glow (0.216 -> 0.549)
+next step: next: the 4:18 chain is fully proven; await main's next slice
+last main commit: 533c0a7 #311 rebuild the served bundle: the page loads dist/app.js, so #301, #305's JS half, #309 and #310 were committed but never ran
