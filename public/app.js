@@ -3609,20 +3609,24 @@ async function shareCard() {
           const cx = 0, cz = -26;
           let bb = null;
           try {
-            S.traverse(o => {
-              if (bb || !o.isGroup || !o.children || !o.children.length) return;
-              if (Math.abs(o.position.x - cx) > 0.6 || Math.abs(o.position.z - cz) > 0.6) return;
-              const box = { minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity, n: 0 };
-              o.traverse(m => {
-                if (!m.isMesh || !m.geometry) return;
-                try { m.geometry.computeBoundingBox(); const gb = m.geometry.boundingBox; if (!gb) return;
-                  m.updateWorldMatrix(true, false);
-                  const v = [gb.min, gb.max];
-                  for (const p of v) { const w = p.clone().applyMatrix4(m.matrixWorld); box.minY = Math.min(box.minY, w.y); box.maxY = Math.max(box.maxY, w.y); box.minZ = Math.min(box.minZ, w.z); box.maxZ = Math.max(box.maxZ, w.z); box.n++; }
-                } catch { /* one odd mesh never blocks the shot */ }
-              });
-              if (box.n > 3 && box.maxY - box.minY > 4) bb = box;
+            /* measure only the meshes standing at the landmark square: the city around it is not the subject, and taking
+               the whole group's box was what pulled the camera back until the church was one building among many. */
+            const box = { minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity, n: 0 };
+            S.traverse(m => {
+              if (!m.isMesh || !m.geometry || !m.matrixWorld) return;
+              const e = m.matrixWorld.elements, wx = e[12], wy = e[13], wz = e[14];
+              if (wy > 46) return; /* the sky and high decoration are never the landmark */
+              if (Math.hypot(wx - cx, wz - cz) > 13) return;
+              try {
+                m.geometry.computeBoundingBox(); const gb = m.geometry.boundingBox; if (!gb) return;
+                for (const p of [gb.min, gb.max]) {
+                  const w = p.clone().applyMatrix4(m.matrixWorld);
+                  box.minY = Math.min(box.minY, w.y); box.maxY = Math.max(box.maxY, w.y);
+                  box.minZ = Math.min(box.minZ, w.z); box.maxZ = Math.max(box.maxZ, w.z); box.n++;
+                }
+              } catch { /* one odd mesh never blocks the shot */ }
             });
+            if (box.n > 3 && box.maxY - box.minY > 4) bb = box;
           } catch { bb = null; }
           const h = bb ? Math.max(8, bb.maxY - bb.minY) : 26;
           const midY = bb ? (bb.minY + bb.maxY) / 2 : 13;
