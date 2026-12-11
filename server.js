@@ -319,7 +319,11 @@ async function initPostgres(databaseUrl) {
       return r.rows[0];
     },
     /* #386 a read is a row: the first time a player sees someone else's card it is recorded, once */
-    async recordReads(cardIds, viewerId) { for (const id of cardIds) { try { await pool.query('INSERT INTO postcard_reads (postcard_id, player_id) SELECT $1,$2 WHERE EXISTS (SELECT 1 FROM postcards WHERE id=$1 AND player_id<>$2) ON CONFLICT DO NOTHING', [id, viewerId]); } catch { /* a read is never worth a failed page */ } } },
+    /* #429 a read is recorded only between accounts of the same kind: a rig reading a real player's line must never tell that
+       person a human read it, and two rig accounts must still be able to prove the loop. */
+    async recordReads(cardIds, viewerId) { for (const id of cardIds) { try { await pool.query(`INSERT INTO postcard_reads (postcard_id, player_id)
+      SELECT q.id,$2 FROM postcards q JOIN players a ON a.id=q.player_id JOIN players v ON v.id=$2
+      WHERE q.id=$1 AND q.player_id<>$2 AND ((a.test_marker IS NULL) = (v.test_marker IS NULL)) ON CONFLICT DO NOTHING`, [id, viewerId]); } catch { /* a read is never worth a failed page */ } } },
     async readsSince(playerId, since) { const r = await pool.query('SELECT COUNT(*)::int AS n FROM postcard_reads r JOIN postcards q ON q.id=r.postcard_id WHERE q.player_id=$1 AND r.player_id<>$1 AND r.at > $2', [playerId, since]); return r.rows[0] ? r.rows[0].n : 0; },
     /* #387 how many real lines stand at this landmark, excluding the asker's own and excluding automation */
     /* #427 the count must describe the same set the list shows, or the card says "2 of 3 shown" about two different sets.
