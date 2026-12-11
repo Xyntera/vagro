@@ -3699,7 +3699,11 @@ async function shareCard() {
       b64 = data.slice(data.indexOf(',') + 1);
       if (Math.floor(b64.length * 3 / 4) <= 300 * 1024) break;
     }
-    const r = await api('/share', { method: 'POST', body: JSON.stringify({ playerId: state.account.playerId, city: state.city, at: MEET_LANDMARKS[state.city] || '', title: shareTitle(), jpeg: b64 }) });
+    /* #419 a probe sets window.__lkDryShare: the capture, the words and the encode are the same code, but the post is a dry
+       run, so a marked test account gets the finished image back and publishes nothing. */
+    const dryRun = !!window.__lkDryShare;
+    const r = await api('/share', { method: 'POST', body: JSON.stringify({ playerId: state.account.playerId, city: state.city, at: MEET_LANDMARKS[state.city] || '', title: shareTitle(), jpeg: b64, dry: dryRun || undefined }) });
+    if (dryRun) { if (r && r.jpeg) { window.__lkDryCard = r.jpeg; pushToast('Dry run: the card is rendered, nothing was published'); } else pushToast('Dry run failed: ' + ((r && r.error) || 'no image back')); return; }
     if (!r || !r.url) { pushToast('Could not make the card'); return; }
     const text = shareTitle() + ' - ' + nm + ' in Vagro';
     if (navigator.share) { try { await navigator.share({ title: text, text, url: r.url }); return; } catch { /* they closed the sheet: fall through to copying */ } }

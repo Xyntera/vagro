@@ -1,4 +1,4 @@
-time: Fri Dec 11 23:32:54 IST 2026
-current item: #414 share card: dedicated 42deg camera at 30 m, markers and avatar hidden, whole landmark in frame; #411 suite verdict from the summary + freeze-api free port
-next step: Next: main's read on the card; then the next player-facing item
-last main commit: 6ad7cc6 #414 the share camera backs off to 30 m so the crown is in frame with the base (#214)
+time: Sat Dec 12 00:02:16 IST 2026
+current item: #418-share-shot + two risk landmarks shot (Opera House, Table Mountain) neither crops; rule: height sets distance, width recorded not used
+next step: Next: dry-run share path so probe accounts are marked at creation and can still be probed
+last main commit: 15afe79 #418 the shot's distance comes from the landmark's height; width is recorded, not assumed (#218)
