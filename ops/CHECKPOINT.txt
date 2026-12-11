@@ -1,4 +1,4 @@
-time: Fri Dec 11 18:55:29 IST 2026
-current item: #372 postcards live: screened 90-char line at a landmark, newest 3 on the arrival card with origin city+country, composer after stamp
-next step: Next: postcards on arrival in any city with cards; then visible streak
-last main commit: 4048b06 #372b postcard composer: button stands down, orange Post
+time: Fri Dec 11 19:00:38 IST 2026
+current item: #373 postcards on arrival + one-tap report with auto-hide + ops cleanup; all test lines hidden; card height 35%
+next step: Next: fix the arrival card overlapping the walk hint and thumb pad (translucent where they cross)
+last main commit: ad3b0fc #373b arrival card survives the city-change hide
