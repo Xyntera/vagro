@@ -1,4 +1,4 @@
-time: Fri Dec 11 20:32:12 IST 2026
-current item: #384 city bar = per-player-per-city points from today, real accounts only (proved: stamp 120 -> hub bar 120); empty city says 'no score yet'; Explorer9234 confirmed human (founder #79)
-next step: Next: a reason to come back tomorrow beyond the streak (design); board face frame still parked
-last main commit: c3df4d7 #384 city goal: per-player-per-city points recorded from today, real players only
+time: Fri Dec 11 20:36:19 IST 2026
+current item: #385 welcome-back line on return: real arrivals in their city or real postcards at their stamped landmarks, nothing when nothing happened
+next step: Next: record postcard reads if main wants 'your postcard was read' in the line
+last main commit: 1ac96f6 #385 welcome back: one line about real people who arrived or left a line while they were away

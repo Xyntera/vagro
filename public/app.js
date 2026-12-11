@@ -327,7 +327,7 @@ const toastHome=$('toasts').parentElement;
 function pushToast(text, key, deco) {
   if (key) document.querySelectorAll('#toasts .lk-toast[data-key="' + key + '"]').forEach(n => n.remove());
   const el = document.createElement('div');
-  el.className = 'lk-toast' + (deco ? ' lk-deco' : ''); el.textContent = text; if (key) el.dataset.key = key;
+  el.className = 'lk-toast' + (deco ? ' lk-deco' : '') + (key === 'welcome-back' ? ' lk-quiet' : ''); el.textContent = text; if (key) el.dataset.key = key; /* #386 the welcome line is a greeting, not an instruction: visibly lighter than the mission pill */
   $('toasts').appendChild(el); while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
   setTimeout(() => el.remove(), 3400);
 }
