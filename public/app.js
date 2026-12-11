@@ -3900,7 +3900,11 @@ setInterval(() => { try { const el = $('landmark-arrival'); document.body.classL
     sb.disabled = true;
     try {
       const r = await api('/players/' + state.account.playerId + '/postcards', { method: 'POST', body: JSON.stringify({ city: state.city, text }) });
-      if (r && r.ok) { if (i) i.value = ''; const c = $('la-compose'); if (c) c.hidden = true; pushToast('Postcard left here'); postcardsShow(state.city); clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
+      if (r && r.ok) { if (i) i.value = ''; const c = $('la-compose'); if (c) c.hidden = true; pushToast('Postcard left here');
+        /* #427 the card said "the first line here will be yours" to the person who has just written one. Once the line is
+           in, the passport line says what is true. */
+        { const sub = $('la-sub'); if (sub) { sub.dataset.base = 'In your passport \u00b7 your line is here'; sub.textContent = sub.dataset.base; } }
+        postcardsShow(state.city); clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
       else pushToast((r && r.error) || 'Could not post that');
     } catch { pushToast('Could not post that'); }
     finally { sb.disabled = false; }
