@@ -1243,6 +1243,9 @@ body:has(#first-goal:not([hidden])) #daily-line { display: none !important; }
    below the landmark chip, so it does not fight the chip or the drop banner. */
 @media (max-width: 640px) { #first-goal:not([hidden]) { display: flex !important; } }
 #first-goal b { color: #ffb066; font-variant-numeric: tabular-nums; }
+/* #358 the pill is a button and now looks like one: a drawn orange chevron at its right end, no words, no icon font. It stays 44 px tall for a thumb and hides in the Done state, which is not actionable. */
+#first-goal::after { content: ''; flex: 0 0 auto; width: 7px; height: 7px; margin-left: 2px; border-right: 2px solid #ff8a2a; border-bottom: 2px solid #ff8a2a; border-radius: 1px; transform: translateY(-1px) rotate(-45deg); }
+#first-goal.is-done::after { display: none; }
 #first-goal.is-done { border-color: rgba(255, 138, 42, .55); opacity: .9; } /* #249c done reads through the words and a dimmed orange pill; green is not in this palette */
 #first-goal.is-done b { color: #ff8a2a; }
 body:is(.lk-panel-open, .lk-gate-open, .lk-menu-open, .lk-photo, .lk-graphics-down, .lk-scene-text-hidden) #first-goal { visibility: hidden; }
