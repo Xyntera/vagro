@@ -3563,10 +3563,47 @@ function showArrival(nm) {
 
   const panelOpen = state.panel && state.panel !== 'none';
   el.hidden = !!panelOpen; // stamp lands either way; the banner yields to any open side panel
+  try { postcardsShow(state.city); } catch { /* a postcard never blocks a stamp */ } /* #372 */
   if (!panelOpen) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
 }
 function hideArrival() { const el = $('landmark-arrival'); if (el) el.hidden = true; clearTimeout(arrivalTimer);
 }
+/* ---------- #372 postcards: one screened line left at a landmark, read by whoever lands there next ---------- */
+async function postcardsShow(city) {
+  const wrap = $('la-cards'), leave = $('la-leave'), compose = $('la-compose');
+  if (!wrap) return;
+  wrap.replaceChildren(); wrap.hidden = true; if (compose) compose.hidden = true;
+  const stamped = !!(state._passport && state._passport[city]);
+  if (leave) leave.hidden = !stamped || !state.account;
+  if (!state.account) return;
+  try {
+    const r = await api('/players/' + state.account.playerId + '/postcards?city=' + encodeURIComponent(city));
+    const cards = (r && r.cards) || [];
+    for (const c of cards.slice(0, 3)) {
+      const d = document.createElement('div'); d.className = 'lk-pc';
+      const t = document.createElement('p'); t.textContent = c.text;
+      const w = document.createElement('b'); w.textContent = (c.from_city || 'Somewhere') + (c.from_country ? ', ' + c.from_country : '');
+      d.append(t, w); wrap.append(d);
+    }
+    if (cards.length) wrap.hidden = false;
+  } catch { /* reading cards is never worth an error */ }
+}
+{ const lb = $('la-leave-btn'); if (lb && !lb.dataset.on) { lb.dataset.on = '1';
+  lb.addEventListener('click', () => { clearTimeout(arrivalTimer); const c = $('la-compose'); if (c) { c.hidden = false; const i = $('la-text'); if (i) i.focus(); } });
+} }
+{ const sb = $('la-send'); if (sb && !sb.dataset.on) { sb.dataset.on = '1';
+  sb.addEventListener('click', async () => {
+    const i = $('la-text'), text = String((i && i.value) || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+    if (!text || !state.account) return;
+    sb.disabled = true;
+    try {
+      const r = await api('/players/' + state.account.playerId + '/postcards', { method: 'POST', body: JSON.stringify({ city: state.city, text }) });
+      if (r && r.ok) { if (i) i.value = ''; const c = $('la-compose'); if (c) c.hidden = true; pushToast('Postcard left here'); postcardsShow(state.city); clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
+      else pushToast((r && r.error) || 'Could not post that');
+    } catch { pushToast('Could not post that'); }
+    finally { sb.disabled = false; }
+  });
+} }
 /* ---------- little traveler hide-and-seek (client-side, session-only; no points, no persistence, no sharing) ---------- */
 function spawnTraveler(id) {
   let a = 0; for (const ch of id) a = (a * 31 + ch.charCodeAt(0)) % 628; a /= 100; // deterministic per-city angle
