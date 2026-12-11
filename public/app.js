@@ -4695,7 +4695,7 @@ function boot() {
         else {
           const hit = worldData.places.find(p => p.act && Math.hypot(p.x - player.x, p.z - player.z) < (p.r || 6) + 3);
           cur = hit ? hit.act : ''; b.hidden = !hit; if (hit) b.textContent = TXT[hit.act] || 'Open';
-          atBoard = worldData.places.some(p => typeof p.name === 'string' && p.name.charAt(0) === '$' && p.name.indexOf('Tower') > 0 && Math.hypot(p.x - player.x, p.z - player.z) < (p.r || 6) + 16);
+          atBoard = worldData.places.some(p => typeof p.name === 'string' && p.name.charAt(0) === '$' && p.name.indexOf('Tower') > 0 && Math.hypot(p.x - player.x, p.z - player.z) < (p.r || 6) + 29);
         }
       } catch { b.hidden = true; }
       /* #290 the market-data caveat belongs with the prices. It used to be the first sentence a new player read on arrival, in the toast slot above the goal pill; now it sits under the screen whenever the player is at a token board, and it never appears on arrival. */
