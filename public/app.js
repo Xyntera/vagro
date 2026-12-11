@@ -2864,11 +2864,11 @@ function updatePlayer(dt) {
   // district detection
   const idx = state.transit ? -2 : districtAt(player.x, player.z); // Update 83: 2D partition lookup (east rectangles + coastal bands); 150: transit coords are not in any city district
   if (state.city !== 'kerala') {
-    if (state.districtIdx !== -2 || state.transit) { state.districtIdx = -2; $('dt-en').textContent = state.transit ? ((state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label) : (state._protoPrague ? 'Prague (proto)' : ((CITY_DEFS[state.city] || {}).name || state.city)); $('dt-ml').textContent = state._protoPrague ? 'local preview · progress frozen' : ''; } // 150: crossing label replaces the city tag mid-transit
+    if (state.districtIdx !== -2 || state.transit) { state.districtIdx = -2; const cityName = (CITY_DEFS[state.city] || {}).name || state.city; $('dt-en').textContent = state.transit ? ((state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label) : (state._protoPrague ? 'Prague (proto)' : cityName); $('dt-ml').textContent = state._protoPrague ? 'local preview · progress frozen' : ''; /* #398 the corner label is only worth a slot when it says something the brand bar does not: a crossing, or a district name. In a world city it only repeated the city, so it goes. */ const _tag = $('district-tag'); if (_tag && !state.transit && !state._protoPrague && cityName === ($('brand-city') || {}).textContent) _tag.hidden = true; } // 150: crossing label replaces the city tag mid-transit
   } else if (idx >= 0 && idx < DISTRICTS.length && idx !== state.districtIdx) {
     state.districtIdx = idx;
     const d = DISTRICTS[idx];
-    $('dt-en').textContent = d[1]; $('dt-ml').textContent = ''; // Dec 1: no Malayalam in the UI
+    $('dt-en').textContent = d[1]; $('dt-ml').textContent = ''; { const _t2 = $('district-tag'); if (_t2) _t2.hidden = false; } // #398 a real district name is what this slot is for // Dec 1: no Malayalam in the UI
     if (state.stage === 'play' && state.account) pushToast('Welcome to ' + d[1] + '!', 'district-welcome', true);
   }
 }
