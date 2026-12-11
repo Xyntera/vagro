@@ -1578,6 +1578,9 @@ function spawnPlayer(x, z) {
   if (state.account) {
     const cn = countryName(state.account.district); // Dec 1: home country tag (English), any city
     player.nameTag = makeLabel('lk-nametag', esc(state.account.name) + (cn ? ' <span>(' + esc(cn) + ')</span>' : ''));
+    /* #391 your own name tag never goes on screen, not even for the frame it takes the stylesheet to hide it: the label is
+       created already hidden, so a player cannot catch their own name (or a made-up one) floating over their head on arrival. */
+    if (player.nameTag && player.nameTag.el) player.nameTag.el.style.display = 'none';
   }
   cam.target.set(x, 1.6, z);
 }

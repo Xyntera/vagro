@@ -297,8 +297,8 @@ async function initPostgres(databaseUrl) {
     async welcomeSince(playerId, city, since) {
       const arr = await pool.query(`SELECT COUNT(*)::int AS n FROM arrivals a JOIN players p ON p.id=a.player_id
         WHERE a.city=$1 AND a.player_id<>$2 AND a.joined_at > $3 AND p.test_marker IS NULL`, [city, playerId, since]);
-      const pc = await pool.query(`SELECT COUNT(*)::int AS n FROM postcards q
-        WHERE q.at > $2 AND q.player_id<>$1 AND NOT q.hidden AND q.city IN (SELECT city FROM stamps WHERE player_id=$1)`, [playerId, since]);
+      const pc = await pool.query(`SELECT COUNT(*)::int AS n FROM postcards q JOIN players p ON p.id=q.player_id
+        WHERE q.at > $2 AND q.player_id<>$1 AND NOT q.hidden AND p.test_marker IS NULL AND q.city IN (SELECT city FROM stamps WHERE player_id=$1)`, [playerId, since]);
       return { arrivals: arr.rows[0] ? arr.rows[0].n : 0, postcards: pc.rows[0] ? pc.rows[0].n : 0 };
     },
     async markOpened(id) { await pool.query('UPDATE players SET last_open=now() WHERE id=$1', [id]); },
