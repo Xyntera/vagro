@@ -883,7 +883,10 @@ function syncDailyLine() {
      day. The order is a rotation of the five goals by day number; the local check still decides what is finishable here. */
   const dayIdx = Math.floor(Date.now() / 86400000) % GOALS.length;
   const order = GOALS.slice(dayIdx).concat(GOALS.slice(0, dayIdx));
-  if (!pick) { for (const g of order) if ((s.n[g[0]] || 0) < g[2] && dailyGoalLocal(g)) { pick = g; break; } if (pick) state._dailyKey = pick[0]; }
+  /* #374 the day's goal is the day's goal: the rotation decides, not what happens to be finishable on this corner. The
+     local filter used to drop city and route, so every day landed on chat once the other two were done - the same task
+     in different clothes. Every goal in the list is achievable anywhere, so the day picks it and the player does it. */
+  if (!pick) { for (const g of order) if ((s.n[g[0]] || 0) < g[2]) { pick = g; break; } if (pick) state._dailyKey = pick[0]; }
   if (!pick) { el.hidden = true; return; }
   const n = Math.min(s.n[pick[0]] || 0, pick[2]);
   const lab = $('daily-label'), cnt = $('daily-count');
@@ -896,8 +899,9 @@ setInterval(() => { try { syncDailyLine(); } catch (e) {} }, 3000);
 setInterval(() => { try { const fg = $('first-goal'); if (fg && !fg.hidden) syncFirstGoal(); } catch (e) {} }, 700); /* #281 the pill only repainted when the landmark distance changed, so a stale count (a spawn showing 191 m instead of 9 m) could sit there indefinitely */
 function renderGoals() {
   const s = goalState(), ul = $('goal-list'); ul.replaceChildren();
+  const feat = GOALS[Math.floor(Date.now() / 86400000) % GOALS.length][0]; /* #374 the goal the day is about, marked in the list */
   for (const [k, label, need] of GOALS) {
-    const n = Math.min(s.n[k] || 0, need), li = document.createElement('li'); li.className = 'gl-item' + (n >= need ? ' is-done' : '');
+    const n = Math.min(s.n[k] || 0, need), li = document.createElement('li'); li.className = 'gl-item' + (n >= need ? ' is-done' : '') + (k === feat ? ' is-today' : '');
     const t = document.createElement('span'); t.textContent = label; const c = document.createElement('b'); c.textContent = n >= need ? 'Done' : n + '/' + need;
     const bar = document.createElement('i'); bar.style.setProperty('--p', Math.round(n / need * 100) + '%');
     li.append(t, c, bar); ul.append(li);
