@@ -3566,7 +3566,7 @@ function showArrival(nm) {
   try { postcardsShow(state.city); state._pcShownAt = Date.now(); } catch { /* a postcard never blocks a stamp */ } /* #372 */
   if (!panelOpen) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
 }
-function hideArrival() { const el = $('landmark-arrival'); if (el) el.hidden = true; clearTimeout(arrivalTimer);
+function hideArrival() { const el = $('landmark-arrival'); if (el) { el.hidden = true; el.classList.remove('is-cards'); } clearTimeout(arrivalTimer);
 }
 /* ---------- #372 postcards: one screened line left at a landmark, read by whoever lands there next ---------- */
 async function postcardsShow(city, opts) {
@@ -3595,6 +3595,7 @@ async function postcardsShow(city, opts) {
   };
   cards.slice(0, 3).forEach(add);
   wrap.hidden = false;
+  { const host0 = $('landmark-arrival'); if (host0) host0.classList.add('is-cards'); } /* #373c a card with lines lifts clear of the thumb pad and paints over the walk hint instead of being crossed by it */
   /* #373 the card must not swallow the screen: over 40% of the viewport, show two and count the rest */
   const host = $('landmark-arrival');
   if (host && cards.length > 2) {
