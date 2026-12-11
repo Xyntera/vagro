@@ -3563,31 +3563,65 @@ function showArrival(nm) {
 
   const panelOpen = state.panel && state.panel !== 'none';
   el.hidden = !!panelOpen; // stamp lands either way; the banner yields to any open side panel
-  try { postcardsShow(state.city); } catch { /* a postcard never blocks a stamp */ } /* #372 */
+  try { postcardsShow(state.city); state._pcShownAt = Date.now(); } catch { /* a postcard never blocks a stamp */ } /* #372 */
   if (!panelOpen) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
 }
 function hideArrival() { const el = $('landmark-arrival'); if (el) el.hidden = true; clearTimeout(arrivalTimer);
 }
 /* ---------- #372 postcards: one screened line left at a landmark, read by whoever lands there next ---------- */
-async function postcardsShow(city) {
+async function postcardsShow(city, opts) {
   const wrap = $('la-cards'), leave = $('la-leave'), compose = $('la-compose');
-  if (!wrap) return;
+  if (!wrap) return 0;
   wrap.replaceChildren(); wrap.hidden = true; if (compose) compose.hidden = true;
   const stamped = !!(state._passport && state._passport[city]);
   if (leave) leave.hidden = !stamped || !state.account;
-  if (!state.account) return;
+  if (!state.account) return 0;
+  let cards = [];
   try {
     const r = await api('/players/' + state.account.playerId + '/postcards?city=' + encodeURIComponent(city));
-    const cards = (r && r.cards) || [];
-    for (const c of cards.slice(0, 3)) {
-      const d = document.createElement('div'); d.className = 'lk-pc';
-      const t = document.createElement('p'); t.textContent = c.text;
-      const w = document.createElement('b'); w.textContent = (c.from_city || 'Somewhere') + (c.from_country ? ', ' + c.from_country : '');
-      d.append(t, w); wrap.append(d);
+    cards = (r && r.cards) || [];
+  } catch { return 0; }
+  if (!cards.length) return 0;
+  const add = (c) => {
+    const d = document.createElement('div'); d.className = 'lk-pc'; d.dataset.id = c.id;
+    const t = document.createElement('p'); t.textContent = c.text;
+    const w = document.createElement('b'); w.textContent = (c.from_city || 'Somewhere') + (c.from_country ? ', ' + c.from_country : '');
+    const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'lk-pc-report'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report this postcard');
+    rb.addEventListener('click', async () => { /* #373 one tap: the line goes for this player, and two reports hide it for everyone */
+      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); } else pushToast('Could not report that'); } catch { pushToast('Could not report that'); }
+    });
+    const foot = document.createElement('div'); foot.className = 'lk-pc-foot'; foot.append(w, rb);
+    d.append(t, foot); wrap.append(d);
+  };
+  cards.slice(0, 3).forEach(add);
+  wrap.hidden = false;
+  /* #373 the card must not swallow the screen: over 40% of the viewport, show two and count the rest */
+  const host = $('landmark-arrival');
+  if (host && cards.length > 2) {
+    const h = host.getBoundingClientRect().height;
+    if (h > innerHeight * 0.4) {
+      const extra = wrap.querySelectorAll('.lk-pc'); if (extra.length > 2) extra[extra.length - 1].remove();
+      const more = document.createElement('div'); more.className = 'lk-pc-more'; more.textContent = 'and ' + (cards.length - 2) + ' more here'; wrap.append(more);
     }
-    if (cards.length) wrap.hidden = false;
-  } catch { /* reading cards is never worth an error */ }
+  }
+  return cards.length;
 }
+/* #373 landing in a city that has postcards shows them, stamp or no stamp: the whole point is seeing that someone was here */
+let _pcCity = null;
+async function postcardsArrive(city) {
+  if (!state.account || state.stage !== 'play' || state.transit) return;
+  if (state._pcShownAt && Date.now() - state._pcShownAt < 20000) return;
+  const el = $('landmark-arrival'); if (!el || !el.hidden) return;
+  const n = await postcardsShow(city); if (!n) return;
+  const nm = (CITY_DEFS[city] && CITY_DEFS[city].name) || 'This place';
+  const nmEl = $('la-name'), sub = $('la-sub'), goal = $('la-goal');
+  if (nmEl) nmEl.textContent = nm;
+  if (sub) sub.textContent = n === 1 ? 'Someone left a postcard here' : n + ' postcards left here';
+  if (goal) { goal.textContent = ''; goal.hidden = true; }
+  el.hidden = false; state._pcShownAt = Date.now();
+  clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 9000);
+}
+setInterval(() => { try { if (_pcCity === state.city) return; _pcCity = state.city; if (state.city) postcardsArrive(state.city); } catch { /* never let a postcard break a frame */ } }, 2500);
 { const lb = $('la-leave-btn'); if (lb && !lb.dataset.on) { lb.dataset.on = '1';
   lb.addEventListener('click', () => { clearTimeout(arrivalTimer); const c = $('la-compose'); if (c) { c.hidden = false; lb.hidden = true; const i = $('la-text'); if (i) i.focus(); } }); /* #372 one instruction at a time: the button that opened the box stands down while the box is open */
 } }

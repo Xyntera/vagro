@@ -149,7 +149,8 @@ async function initPostgres(databaseUrl) {
   await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, goal_done boolean not null default false, updated_at timestamptz not null default now())`); /* #371 goal_done: did this session finish the five-item goal, as opposed to how many items they picked up */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
   await pool.query(`CREATE TABLE IF NOT EXISTS postcards (id bigserial primary key, city text not null, player_id text not null, from_city text, from_country text, text text not null, hidden boolean not null default false, at timestamptz not null default now())`); /* #372 one short line left at a landmark; screened on write, read by anyone who lands there */
-  await pool.query(`CREATE INDEX IF NOT EXISTS postcards_city_at ON postcards (city, at DESC)`); // #312 funnel: first-touch timestamps, one write per step per player for life, never sent to a client
+  await pool.query(`CREATE INDEX IF NOT EXISTS postcards_city_at ON postcards (city, at DESC)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS postcard_reports (postcard_id bigint not null, player_id text not null, at timestamptz not null default now(), primary key (postcard_id, player_id))`); /* #373 one report per player per card; two reports hide it */ // #312 funnel: first-touch timestamps, one write per step per player for life, never sent to a client
   /* #248 Founder numbers are frozen on the row instead of being recomputed from join order.
      Until now a player's number was their position in the join order, so excluding test players (or deleting them later)
      would have renumbered real people. The one-time backfill below writes down exactly the numbers players already have,
@@ -260,7 +261,15 @@ async function initPostgres(databaseUrl) {
       const r = await pool.query('INSERT INTO postcards (city, player_id, from_city, from_country, text) VALUES ($1,$2,$3,$4,$5) RETURNING id, city, from_city, from_country, text, at', [city, playerId, c ? c[1] : null, c ? c[3] : null, text]);
       return r.rows[0];
     },
-    async cityPostcards(city, limit) { const r = await pool.query('SELECT city, from_city, from_country, text, at FROM postcards WHERE city=$1 AND NOT hidden ORDER BY at DESC LIMIT $2', [city, Math.max(1, Math.min(10, limit || 3))]); return r.rows; },
+    async cityPostcards(city, limit) { const r = await pool.query('SELECT id, city, from_city, from_country, text, at FROM postcards WHERE city=$1 AND NOT hidden ORDER BY at DESC LIMIT $2', [city, Math.max(1, Math.min(10, limit || 3))]); return r.rows; },
+    /* #373 a report is one tap and one row per player per card; the second report hides the card from every reader */
+    async reportPostcard(cardId, playerId) {
+      await pool.query('INSERT INTO postcard_reports (postcard_id, player_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [cardId, playerId]);
+      const r = await pool.query('SELECT count(*)::int AS n FROM postcard_reports WHERE postcard_id=$1', [cardId]);
+      const n = r.rows[0].n;
+      if (n >= 2) await pool.query('UPDATE postcards SET hidden=true WHERE id=$1', [cardId]);
+      return { reports: n, hidden: n >= 2 };
+    },
     async setArrivalInfo(id, ua, referrer) { await pool.query('UPDATE players SET ua=$2, referrer=$3 WHERE id=$1', [id, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
     async recordArrival(playerId, ua, referrer, city) { await pool.query('INSERT INTO arrivals (session_id, player_id, city, ua, referrer) VALUES ($1,$1,$2,$3,$4) ON CONFLICT (session_id) DO NOTHING', [playerId, city||null, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
     /* the only write path for an arrival's actions: four booleans, a high-water mark, and the last screen seen */
@@ -458,7 +467,7 @@ function initJson(file) {
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) p.testMarker = marker; else delete p.testMarker; save(); },
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1192,6 +1201,15 @@ async function handleApi(req, res, url, parts) {
       const from = arrivalCity.get(player.id) || player.city || '';
       const card = await store.addPostcard(city, player.id, from, text);
       return send(res, 200, { ok: true, card });
+    }
+    if (action === 'postcards-report') { /* #373 one tap from the card; two reports hide it */
+      if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
+      const body = await readBody(req);
+      const id = Number(body.id);
+      if (!Number.isFinite(id) || id <= 0) return send(res, 400, { error: 'unknown postcard' });
+      if (!hit(reportHits, player.id, Date.now(), 3600000, 20)) return send(res, 429, { error: 'too many reports, try again later' });
+      const r = await store.reportPostcard(Math.trunc(id), player.id);
+      return send(res, 200, { ok: true, ...r });
     }
     if (HASH_TOKENS && authRes === 'legacy') { const h = hashToken(String(req.headers.authorization).slice(7)); await store.setToken(player.id, h, player.token); player.token = h; }
 
