@@ -412,7 +412,9 @@ async function initPostgres(databaseUrl) {
     },
     async allPlayers() {
       /* #383 a leaderboard of people: accounts created by automation are marked on the row and never listed */
-      const r = await pool.query('SELECT id,name,district,city,points,look,auth,pos,joined_at AS "joinedAt",last_seen AS "lastSeen" FROM players WHERE test_marker IS NULL ORDER BY points DESC LIMIT 50');
+      /* #396 a join is not a score: the 15-point join bonus is not something anyone did, so an account sitting on it is an empty row, not a player.
+         The board lists accounts that earned something beyond joining, and automation is still never listed. */
+      const r = await pool.query('SELECT id,name,district,city,points,look,auth,pos,joined_at AS "joinedAt",last_seen AS "lastSeen" FROM players WHERE test_marker IS NULL AND points > $1 ORDER BY points DESC LIMIT 50', [JOIN_BONUS]);
       return r.rows;
     },
     async districtRows() {
