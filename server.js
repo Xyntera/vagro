@@ -288,7 +288,8 @@ async function initPostgres(databaseUrl) {
     /* #381 the day a traveler was met is the player's own day, the same clock the streak uses */
     async claimTraveler(playerId, city, day) { const r = await pool.query('INSERT INTO traveler_meets (player_id, city, day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city, day]); return r.rowCount > 0; },
     /* #382 the most recent real arrival in a city, excluding the player asking */
-    async recentArrival(city, excludeId) { const r = await pool.query('SELECT player_id, joined_at, from_city FROM arrivals WHERE city=$1 AND player_id<>$2 ORDER BY joined_at DESC LIMIT 1', [city, excludeId]); return r.rows[0] || null; },
+    /* #383 the traveler is a person: an arrival by a marked automation account is not someone a player can meet */
+    async recentArrival(city, excludeId) { const r = await pool.query('SELECT a.player_id, a.joined_at, a.from_city FROM arrivals a JOIN players p ON p.id=a.player_id WHERE a.city=$1 AND a.player_id<>$2 AND p.test_marker IS NULL ORDER BY a.joined_at DESC LIMIT 1', [city, excludeId]); return r.rows[0] || null; },
     /* #380 the first stamp of a landmark: the insert is the test, so two taps in flight can only pay once */
     async claimStamp(playerId, city) { const r = await pool.query('INSERT INTO stamps (player_id, city) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city]); return r.rowCount > 0; },
     /* #372 postcards: one line per card, screened before it is written, read newest-first for a city */
