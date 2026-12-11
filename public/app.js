@@ -4060,29 +4060,6 @@ function loadCity(id) {
   cityLoadTail = job.then(() => {}, () => {});
   return job;
 }
-/* #315 the common city materials (flat-shaded standard, with and without emissive) are the same handful of
-   shader programs in every one of the 37 cities, but they were first compiled on the frame that revealed the
-   city, which is the 1.3 s the loading bar sat at 93%. Compile that common set here instead, while the bar is
-   still near the start, using throwaway meshes that are removed again. Nothing is added to the scene: no
-   geometry, no material and no draw call from this survives the call. Common set only - city-specific maps
-   (sails, the London dial, LED panels) are left to compile on their own. */
-function warmCommonMaterials() {
-  const g = new Group();
-  const mats = [], geos = [];
-  for (const flat of [true, false]) for (const emi of [false, true]) {
-    const m = new MeshStandardMaterial({ color: '#808080', flatShading: flat, roughness: .9, metalness: 0 });
-    if (emi) { m.emissive = new Color('#ff8a2a'); m.emissiveIntensity = .25; }
-    const geo = new BoxGeometry(1, 1, 1);
-    const mesh = new Mesh(geo, m);
-    mesh.castShadow = false; mesh.receiveShadow = true;
-    g.add(mesh); mats.push(m); geos.push(geo);
-  }
-  scene.add(g);
-  try { renderer.compile(scene, camera); } catch (e) { /* an optimisation only: never break a load over it */ }
-  scene.remove(g);
-  for (const m of mats) m.dispose();
-  for (const geo of geos) geo.dispose();
-}
 async function loadCityBody(id, gen) {
   if (gen !== cityLoadGen) return false;
   const alive = () => gen === cityLoadGen;
@@ -4121,7 +4098,6 @@ async function loadCityBody(id, gen) {
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
-  if (!state._warmDone && !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('nowarm'))) { state._warmDone = true; warmCommonMaterials(); } /* #315 ?nowarm is the before/after switch for this proof run */
   const _kids = new Set(scene.children);
   worldData = null;
   const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };
@@ -4151,8 +4127,7 @@ async function loadCityBody(id, gen) {
   state._cityGen = (state._cityGen || 0) + 1; state._pickupsReady = false; // generation guard: responses from before this load must not touch this city
   resetBoatWake(); // #16: no stale foam at the old city's water
   resetDustPuffs(); // #76: no dust left at the previous city's ground
-  state._pingAckGen = (state.account && state.account.token) ? -1 : state._cityGen;
-  if (typeof location!=='undefined'&&new URLSearchParams(location.search).has('probe')) { try { const pr=(renderer.info&&renderer.info.programs)||[]; console.log('PROBE programs '+pr.length+' :: '+pr.map(x=>String(x.cacheKey).slice(0,120)).join(' || ')); } catch(e) { console.log('PROBE err '+e); } } /* TEMP PROBE #315 */ // logged-in: collects gate on the arrival ping ack; logged-out: nothing to ack
+  state._pingAckGen = (state.account && state.account.token) ? -1 : state._cityGen; // logged-in: collects gate on the arrival ping ack; logged-out: nothing to ack
   state._collectHoldUntil = Date.now() + 1500; // UX-only: no instant auto-collect at the spawn point after travel
   syncPickups();
   { const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
