@@ -1,4 +1,4 @@
-time: Fri Dec 11 08:31:26 IST 2026
-current item: #305 menu labels renamed to say what the button does
-next step: walk a player's first ten minutes with the new menu; taxi QA waits on the Render grant
-last main commit: 29f86bd #305 menu labels say what the button does: Token board, Travel, Area map, Camera, Record, Screenshot, Profile, Passport, Fullscreen
+time: Fri Dec 11 08:36:58 IST 2026
+current item: ten-minute stranger walk with new labels + travel eyebrow
+next step: watch for label/panel heading mismatches on the remaining panels
+last main commit: 831b0b5 #305 the travel panel eyebrow now says TRAVEL, matching the button that opens it
