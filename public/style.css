@@ -1667,6 +1667,8 @@ body.lk-at-board #first-goal, body.lk-at-board #daily-line { display: none !impo
 .lk-arrival #la-send:disabled { opacity: .6; }
 @media (max-width: 640px) { .lk-pc p { font-size: 12px; } }
 .lk-arrival #la-award { margin-top: 4px; color: #ff8a2a; font-size: 13px; font-weight: 700; }
+.lk-arrival #la-passport { margin-top: 4px; color: #ff8a2a; font-size: 13px; font-weight: 700; }
+.lk-arrival #la-passport[hidden] { display: none; }
 .lk-arrival #la-award[hidden] { display: none; }
 .lk-toast.lk-quiet { font-size: 12px; padding: 7px 14px; background: rgba(10,14,18,0.72); border-color: rgba(255,255,255,0.14); color: rgba(255,255,255,0.74); box-shadow: none; } /* #386 */
 .lk-arrival.is-cards { z-index: 60; }
