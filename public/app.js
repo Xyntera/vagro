@@ -3044,8 +3044,12 @@ function updateLabels() {
     const pdx = player ? p.x - player.x : 99, pdz = player ? p.z - player.z : 99;
     if (d2 > 784 || pdx * pdx + pdz * pdz < 30.25) p.label.el.style.display = 'none'; else near.push([d2, p]);
   }
+  /* #285 phones hide every pickup label (#196), which left pickups anonymous. Keep the rule, but let the nearest one within 12 m through so a player can read what they are walking onto. */
+  let nearOne = null, nearD = 1e9;
+  if (player) for (const p of pickups) { if (!p.alive) continue; const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < 12 && d < nearD) { nearD = d; nearOne = p; } }
+  for (const p of pickups) { if (p.label && p.label.el) p.label.el.classList.toggle('is-near', p === nearOne); }
   near.sort((a, b) => a[0] - b[0]);
-  let shown=0;for(const [,p] of near){if(shown<3){placeLabel(p.label,p.x,p.model.position.y+1.05,p.z,.82,occupied);if(p.label.screen)shown++;}else p.label.el.style.display='none';}
+  let shown=0;for(const [,p] of near){if(shown<3){placeLabel(p.label,p.x,p.model.position.y+1.05,p.z,p===nearOne?1:.82,occupied);if(p.label.screen)shown++;}else p.label.el.style.display='none';}
 }
 
 /* ---------- stage: perform + watch ---------- */

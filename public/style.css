@@ -1363,7 +1363,7 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
   #meet-link-btn { font-size: 0 !important; width: 44px; height: 44px; min-width: 44px; padding: 0 !important; border-radius: 50% !important; position: relative; flex: 0 0 auto; }
   #meet-link-btn::before { content: '\1F517'; font-size: 18px; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
   body:has(#football-practice.active) #landmark-hint { display: none !important; }
-  .lk-nametag:not(.lk-nametag-remote), .lk-item-tag { display: none !important; }
+  .lk-nametag:not(.lk-nametag-remote), .lk-item-tag:not(.is-near) { display: none !important; } /* #285 the nearest pickup within 12 m keeps its label so a phone player can read it */
   #toasts .lk-toast:not(:last-child) { display: none; }
 }
 /* #195 friends sheet */
