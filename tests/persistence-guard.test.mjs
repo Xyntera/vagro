@@ -66,7 +66,7 @@ test('points is never overwritten by a full-row save (atomic writers only)', () 
 /* Dec 5 list item #2: every property the server reads or writes on a `player` object must map to a
    persisted column. A new `player.foo` with no column is a silent save drop waiting to happen. */
 test('every player.<field> used in server.js maps to a persisted column', () => {
-  const FIELD_TO_COL = { id: 'id', token: 'token', name: 'name', district: 'district', city: 'city', points: 'points', look: 'look', auth: 'auth', pos: 'pos', facts: 'facts', wallet: 'wallet', walletVerified: 'wallet_verified', joinedAt: 'joined_at', lastSeen: 'last_seen', streak: 'streak', lastDay: 'last_day', tzOffset: 'tz_offset', lastOpen: 'last_open' };
+  const FIELD_TO_COL = { id: 'id', token: 'token', name: 'name', district: 'district', city: 'city', points: 'points', look: 'look', auth: 'auth', pos: 'pos', facts: 'facts', wallet: 'wallet', walletVerified: 'wallet_verified', joinedAt: 'joined_at', lastSeen: 'last_seen', streak: 'streak', lastDay: 'last_day', tzOffset: 'tz_offset', lastOpen: 'last_open', testMarker: 'test_marker' }; /* #426 the share guard and the postcard list both read it */
   const used = [...new Set([...src.matchAll(/\bplayer\.([a-zA-Z_]+)/g)].map(m => m[1]))];
   for (const f of used) assert.ok(FIELD_TO_COL[f], `player.${f} is used in server.js but has no persisted column - add a column, write path and guard entry`);
   for (const col of Object.values(FIELD_TO_COL)) assert.ok(SELECT_COLS.includes(col), `${col} not in SELECT list`);

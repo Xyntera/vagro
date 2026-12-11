@@ -1,4 +1,4 @@
-time: Sat Dec 12 00:52:53 IST 2026
-current item: #423 card re-open verified live (landmark line 200x44 + passport row 135x44, only current city); passport frame sent; board frame with player offset (16 m, yaw +6 deg)
-next step: Next: first unmarked share watch (30 min, silent); hub landmark line noted
-last main commit: 33ee064 #423 the stamped landmark re-opens its card from the landmark line and the passport row; share button to 44 px (#222)
+time: Sat Dec 12 01:06:17 IST 2026
+current item: #425 verified card deep link lands a stranger 36 m from the landmark in the right city; postcard write path works (toast, row) but a writer never sees their own line - product question raised
+next step: Next: main's call on own-line visibility; keep the first-share watch running
+last main commit: e409101 #424 a crossing no longer inherits the stamped landmark's share line, and the card cannot be reopened over a crossing (#223)
