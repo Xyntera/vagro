@@ -1,4 +1,4 @@
-time: Fri Dec 11 07:45:47 IST 2026
-current item: #300 live 8048177: named three imports + split build; 32 resources, 1619 KB decoded, 3530 ms tap-to-frame (baseline 75 / 2488 / 4264)
-next step: next: break the bytes-arrived -> first-frame gap into module init / city build / texture upload / shader compile with numbers
-last main commit: 8048177 #300 cold start: named three imports so it can shake, split build so the engine loads once and city data only on entry
+time: Fri Dec 11 07:58:19 IST 2026
+current item: #301 hub spawn framing (closer camera, less downward)
+next step: #302 landmark form on the X Layer spire: rim/gradient so the black slabs read as a built thing
+last main commit: b9fb976 #301 hub spawn framing: closer and less downward so the first frame shows the plaza and the city ahead instead of bare ground

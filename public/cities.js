@@ -1105,11 +1105,22 @@ Object.assign(LM, {
     return 12 * 20 / 42; },
   elysiumspire(g) { // X Layer Hub spire: original stylised design, dark steel with orange light rings. Not a real building.
     const steel = '#1b1f2a', glow = { emissive: '#ff7a1a', emissiveIntensity: .9 };
+    /* #302 the spire read as flat black slabs on the first frame. Three changes, all shape, no texture and no decoration:
+       the shaft is built in three stacked segments that lighten as they rise (a gradient the eye can follow), each fin
+       gets a thin rim strip down its outer edge so the lit corner separates from the face beside it, and the base ring
+       keeps a darker inner lip so the podium has a shadow line under the orange band. */
+    const steel2 = '#262e40', steel3 = '#3b465e', rim = '#5b678a', lip = '#151924';
     put(g, cyl(5.2, 5.6, .5, 24, '#2a2e3a'), 0, .25, 0);
+    put(g, cyl(5.0, 5.2, .18, 24, lip), 0, .59, 0);
     put(g, cyl(4.2, 4.4, .25, 24, '#ff8a2a', glow), 0, .62, 0);
-    put(g, cyl(.7, 1.5, 15.5, 8, steel), 0, 8.25, 0);
+    put(g, cyl(1.22, 1.5, 5.4, 8, steel), 0, 3.2, 0);
+    put(g, cyl(.95, 1.22, 5.2, 8, steel2), 0, 8.5, 0);
+    put(g, cyl(.7, .95, 4.9, 8, steel3), 0, 13.55, 0);
     for (const [y, r] of [[3.2, 2.6], [6.4, 2.1], [9.6, 1.6], [12.4, 1.2]]) put(g, cyl(r, r, .22, 20, '#ff8a2a', glow), 0, y, 0);
-    for (const a of [0, 1.571, 3.142, 4.712]) { const f = put(g, box(.35, 9.5, .7, steel), Math.cos(a) * 1.9, 4.9, Math.sin(a) * 1.9); f.rotation.y = -a; f.rotation.z = Math.cos(a) * .05; }
+    for (const a of [0, 1.571, 3.142, 4.712]) {
+      const f = put(g, box(.35, 9.5, .7, steel), Math.cos(a) * 1.9, 4.9, Math.sin(a) * 1.9); f.rotation.y = -a; f.rotation.z = Math.cos(a) * .05;
+      const e = put(g, box(.06, 9.5, .74, rim), Math.cos(a) * 2.06, 4.9, Math.sin(a) * 2.06); e.rotation.y = -a; e.rotation.z = Math.cos(a) * .05;
+    }
     put(g, cyl(.9, .5, 1.6, 8, '#ffb347', glow), 0, 16.6, 0);
     put(g, cone(.5, 3.2, 8, '#ff8a2a', glow), 0, 18.9, 0);
     return 5.4; },
@@ -1897,6 +1908,14 @@ const PLAZA_NOTCH = {
       const qg = new ShapeGeometry(qsh); qg.rotateX(-Math.PI / 2);
       const qm = new Mesh(qg, M(plaza)); qm.position.y = .92; qm.castShadow = false; world.add(qm); }
   } else put(world, cyl(20, 20, .3, 24, plaza), 0, .75, -26).castShadow = false;
+  /* #303 the plaza was a flat colour field, which is most of what made the first frame's lower half read as empty ground.
+     Definition from geometry only, no texture and no new colour: two joint rings, twelve radial paving joints and a kerb
+     ring at the edge, all a shade of the city's own plaza colour so nothing new enters the palette. */
+  { const joint = new Color(plaza).multiplyScalar(.9).getStyle(), kerb = new Color(plaza).multiplyScalar(.78).getStyle();
+    for (const r of [6.6, 10.6, 14.6]) { const rg = new Mesh(new RingGeometry(r - .055, r + .055, 64), M(joint)); rg.rotation.x = -Math.PI / 2; rg.position.set(0, .915, -26); rg.receiveShadow = true; world.add(rg); }
+    for (let i = 0; i < 12; i++) { const an = i * Math.PI / 6, mid = (5.4 + 19.3) / 2; const j = put(world, box(.1, .02, 19.3 - 5.4, joint), Math.sin(an) * mid, .915, -26 + Math.cos(an) * mid); j.rotation.y = an; j.receiveShadow = true; }
+    const kg = new Mesh(new RingGeometry(19.4, 19.9, 64), M(kerb)); kg.rotation.x = -Math.PI / 2; kg.position.set(0, .94, -26); kg.receiveShadow = true; world.add(kg);
+  }
   const lm = new Group(); lm.position.set(0, .7, -26); world.add(lm);
   let lr = LM[def.landmark](lm);
   { const bb = new Box3().setFromObject(lm); const hgt = bb.max.y - bb.min.y; const cap = ({ rio: 20, newyork: 14, dubai: 20, toronto: 20, berlin: 20, seoul: 20, paris: 20, london: 20, buenosaires: 20, bangkok: 19, beijing: 20, athens: 20, nairobi: 20, jakarta: 20, madrid: 20, marrakesh: 20, lima: 20, lisbon: 20, amsterdam: 20, bogota: 20, auckland: 21, lagos: 18, stockholm: 21, kualalumpur: 20, elysiumhub: 22, moscow: 20, tokyo: 20, istanbul: 20 })[id] || 13; if (hgt > cap) { const k = cap / hgt; lm.scale.setScalar(k); lr = lr * k;
