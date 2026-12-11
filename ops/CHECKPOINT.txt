@@ -1,4 +1,4 @@
-time: Fri Dec 11 18:00:20 IST 2026
-current item: #368 arrival instrumentation live: ua+referrer stored, per-arrival row (moved/stamped/collected/chat/travelled/last_screen), first move recorded from the input path
-next step: NOTE: the earlier '0 moved across 488 sessions' figure came from the movement metric I retracted this morning - it is NOT a finding. Re-read the arrivals table after real traffic.
-last main commit: a0bcfc0 #368 arrival instrumentation: user agent and referrer stored on join, a per-arrival row of what they did, and the first move recorded from the input path instead of the next 4 s ping
+time: Fri Dec 11 18:25:47 IST 2026
+current item: #369 arrival city+travelled; collect timed (hub 10s); Amsterdam blocked by queue order; 33m stop = landmark base, no bug
+next step: Waiting on main: queue order pick (a/b/c). Then ship and time Amsterdam 5/5.
+last main commit: 5c7ccaf #369c arrival row city from first ping; travelled means the row's city changed

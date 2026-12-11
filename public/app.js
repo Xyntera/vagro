@@ -742,10 +742,22 @@ function missionStep() {
      Null hands the screen to the daily goals, which pick a goal that can actually be finished where they stand. */
   if (state.city !== 'elysiumhub' && !LANDMARK_NAMES[state.city]) return null;
   if (!(state._passport && state._passport[state.city])) return 'stamp';
-  if (state._trav && !(state._travFound && state._travFound[state.city])) return 'traveler';
-  /* #354 the mission ends when its last step is done. It used to return 'collect' for as long as the city was stamped and the traveler found, finished or not, so a player at 5/5 kept a finished instruction on the daily line while the pill stayed hidden: the reward landed and nothing on screen said what next. Now the HUD hands back to the daily goals and the pill points at the next city. */
-  { const cg = GOALS.find(g => g[0] === 'collect'); if ((goalStateFast().n.collect || 0) >= (cg ? cg[2] : 5)) return null; }
-  return 'collect';
+  /* #370 the queue is stamp, then collect, then the traveler, in every city. Collect is the one step that always has a
+     direction - the chevron and the beam point at the nearest item - so a stranger should meet it second and the hunt
+     last. It used to be stamp, traveler, collect, and in a city whose items sit 27 m away that put the hunt in front of
+     the only step a player can always follow. */
+  { const cg = GOALS.find(g => g[0] === 'collect'); if ((goalStateFast().n.collect || 0) < (cg ? cg[2] : 5)) return 'collect'; }
+  if (state._trav && !(state._travFound && state._travFound[state.city])) {
+    /* #370 the hunt must not hold the screen forever. The step gets its hint at 20 s (#252); if the traveler is still
+       not found at 45 s the mission hands over - the pill goes back to the next thing, the traveler stays in the world
+       to be found whenever, and the handover is remembered per city so it does not re-arm on the next frame. */
+    if (state._travCity !== state.city) { state._travCity = state.city; state._travT0 = Date.now(); state._travGivenUp = null; }
+    if (state._travGivenUp === state.city) return null;
+    if (!state._travT0) state._travT0 = Date.now();
+    if (Date.now() - state._travT0 > 45000) { state._travGivenUp = state.city; return null; }
+    return 'traveler';
+  }
+  return null;
 }
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
