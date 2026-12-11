@@ -1461,6 +1461,16 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 #move-hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(238px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 16px; border-radius: 16px; background: rgba(10, 14, 18, .84); border: 1px solid rgba(255, 138, 42, .55); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); color: #fff; text-align: center; pointer-events: none; max-width: calc(100vw - 32px); box-sizing: border-box; }
 #move-hint b { font: 700 15px/1.2 system-ui, sans-serif; color: #ffb066; }
 #move-hint span { font: 400 12px/1.3 system-ui, sans-serif; color: #cfd8d4; }
+/* #319 first-move cue: one thumb, pressing and dragging a short way on the left half, looping slowly. No words,
+   no panel. It says "walk lives here" without adding anything to read, because the card's words were not enough
+   for the players who never took a step. Dark and orange like the rest of the HUD, and it never takes a touch. */
+#thumb-cue { position: fixed; left: 16px; bottom: calc(132px + env(safe-area-inset-bottom, 0px)); width: 104px; height: 96px; z-index: 39; pointer-events: none; }
+#thumb-cue .lk-tc-ring { position: absolute; left: 8px; top: 26px; width: 46px; height: 46px; border-radius: 50%; border: 2px solid rgba(255, 138, 42, .6); animation: lk-tc-pulse 2.8s ease-out infinite; }
+#thumb-cue .lk-tc-dot { position: absolute; left: 19px; top: 37px; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffd2a4, #ff8a2a 72%); box-shadow: 0 2px 10px rgba(255, 138, 42, .45); animation: lk-tc-drag 2.8s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes lk-tc-pulse { 0%, 12% { opacity: 0; transform: scale(.72); } 24% { opacity: .95; transform: scale(1); } 58% { opacity: .3; transform: scale(1.18); } 82%, 100% { opacity: 0; transform: scale(1.22); } }
+@keyframes lk-tc-drag { 0%, 10% { opacity: 0; transform: translate(0, 0) scale(.8); } 22% { opacity: 1; transform: translate(0, 0) scale(1); } 52% { opacity: 1; transform: translate(28px, -8px) scale(1); } 68% { opacity: 0; transform: translate(28px, -8px) scale(.92); } 100% { opacity: 0; transform: translate(0, 0) scale(.8); } }
+@media (prefers-reduced-motion: reduce) { #thumb-cue .lk-tc-ring, #thumb-cue .lk-tc-dot { animation: none; opacity: .9; } }
+body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #thumb-cue { visibility: hidden; }
 #move-hint[hidden] { display: none; }
 @media (max-height: 500px) { #move-hint { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); } }
 
