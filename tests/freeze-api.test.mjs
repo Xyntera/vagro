@@ -5,13 +5,17 @@ import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import path from 'path'; import fs from 'fs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 20000 + (process.pid % 20000), B = 'http://localhost:' + PORT;
+/* #411 the port is taken from the kernel instead of derived from the pid: a pid-derived number can land inside the
+   ephemeral range and collide with something already listening, which showed up as a server that never came up. */
+import net from 'net';
+const freePort = () => new Promise(res => { const srv0 = net.createServer(); srv0.once('error', () => res(0)); srv0.listen(0, '127.0.0.1', () => { const p = srv0.address().port; srv0.close(() => res(p)); }); });
+const PORT = await freePort(), B = 'http://localhost:' + PORT;
 const DATA = '/tmp/lk-freeze-test-' + process.pid + '.json';
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, stdio: 'ignore',
   env: Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false',
     FREEZE_PLAY_MIN_MS: '200', FREEZE_PLAY_SPAN_MS: '100', FREEZE_STOP_MS: '2600',
     FREEZE_BOT_MIN_MS: '140', FREEZE_BOT_SPAN_MS: '160', FREEZE_BOT_FOUL_P: '0' }) });
-const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
+const cleanup = () => { try { srv.kill('SIGKILL'); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} }; /* #411 SIGKILL: a lingering child is what leaves node --test exiting non-zero after every test passed */
 process.on('exit', cleanup);
 let up = false;
 for (let i = 0; i < 100 && !up; i++) { await new Promise(r => setTimeout(r, 100)); up = await fetch(B + '/api/health').then(r => r.ok).catch(() => false); }
