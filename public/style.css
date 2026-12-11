@@ -1695,6 +1695,11 @@ body.lk-card-up #daily-line { display: none !important; } /* #389 while someone 
    the one that disappears, and the pill takes it over when the card closes. Same quiet voice as the passport line. */
 .lk-arrival #la-trail { margin-top: 4px; color: #ffd98a; font-size: 13px; font-weight: 700; }
 .lk-arrival #la-trail[hidden] { display: none; }
+/* #441 the trail pill carries a trail name and a next city in one line, longer than any other pill text: it may use the
+   width the other pills are denied, and the name gives way before the city does, so the actionable half never spills. */
+#first-goal[data-trail="1"] { max-width: calc(100vw - 24px); }
+#first-goal[data-trail="1"] #first-goal-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#first-goal[data-trail="1"] b { flex: 0 0 auto; }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
