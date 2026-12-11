@@ -1,4 +1,4 @@
-time: Fri Dec 11 06:11:37 IST 2026
-current item: #271-274 fade proven with screenshots (tag hides at the goal line band); probes out
-next step: pickup screenshot with new toast (opportunistic); decide hide vs dim for banded tags
-last main commit: b2ba788 #274 TEMP probe removed after the fade proof pair
+time: Fri Dec 11 06:15:56 IST 2026
+current item: #276 tag dim tier (near HUD dims to a third, crossing hides); distance jump not reproduced with two real players
+next step: instrument the pill distance raw value to chase the 191 m; decide if it was the probe
+last main commit: 356f1d1 #276 name tags dim to a third near the HUD column and hide only when they would cross the pill or goal line; #275 probe removed
