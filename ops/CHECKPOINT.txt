@@ -1,4 +1,4 @@
-time: Fri Dec 11 18:33:23 IST 2026
-current item: #370 queue stamp,collect,traveler + 45s hunt handover; Amsterdam end-to-end 72s (stamp 23s, 5 collected 72s)
-next step: Next: observe the 45s handover firing in a real run; hub regression re-check done
-last main commit: 4e8cb53 #370 queue: stamp, collect, traveler; the hunt hands over at 45s
+time: Fri Dec 11 18:55:29 IST 2026
+current item: #372 postcards live: screened 90-char line at a landmark, newest 3 on the arrival card with origin city+country, composer after stamp
+next step: Next: postcards on arrival in any city with cards; then visible streak
+last main commit: 4048b06 #372b postcard composer: button stands down, orange Post
