@@ -1,4 +1,4 @@
-time: Fri Dec 11 17:35:21 IST 2026
-current item: first 20 s of a cold novice: one pill + one walk card, then 18 s of nothing; city-after-collect hands to 'Visit another city'
-next step: no second prompt on the stamp step (traveler has one at 20 s); thumb cue reads as a joystick
-last main commit: fe705a8 #365 the intro illustration loads after the page, not during it: 72 KB that competed with the entry bundle on a slow connection
+time: Fri Dec 11 17:53:05 IST 2026
+current item: online count seen by arrivals: 4/4 today and 82% yesterday saw '1 online'; peak real concurrent 3 both days
+next step: concurrency query needs last_seen normalised to seconds (ms in the column)
+last main commit: a4146ca #366 the idle glow is driven by the animation's own 8 s delay, so it lands exactly eight seconds after the pad appears

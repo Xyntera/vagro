@@ -2381,6 +2381,9 @@ async function pollWorld() {
     }
     state._online = r.online || 1; /* #212 how many explorers are in this city right now: the meet link only makes sense with company */
     $('presence-num').textContent = r.online || 1;
+    /* #367 never advertise an empty world: when the only person here is the one reading the number, the chip goes away
+       entirely rather than saying "1 online". Same chip, same place, and it comes back unchanged from two upwards. */
+    { const pp = $('presence-pill'); if (pp) pp.hidden = (r.online || 1) < 2; }
     /* #250 the city goal counts what everyone collects here, so a fresh player's first stamp is not contradicted by a 0/500 bar:
        show it only once the round has points or the player has collected something themselves */
     if (r.goal) { let mine = 0; try { mine = goalState().n.collect || 0; } catch { mine = 0; }
@@ -4096,7 +4099,7 @@ function loadTransit(dest, apIdx, kind, label) {
     : '<span>WASD to sail</span><span class="lk-dot">·</span><span>Reach the beacon</span>'; } // 150: crossing controls replace the on-foot hints
     for (const id of ['btn-run', 'btn-jump', 'btn-sit', 'btn-ride']) { const b = $(id); if (b) b.style.display = 'none'; }
     $('toasts').innerHTML = ''; // 150e: no stale journey toast (e.g. a previous "Turned back") survives into a new crossing
-    { const pn = $('presence-num'); if (pn) { if (!state._pres0) state._pres0 = { n: pn.textContent }; pn.textContent = '1'; const dim = pn.parentElement && pn.parentElement.querySelector('.lk-pill-dim'); if (dim) { if (!state._presDim0) state._presDim0 = dim.textContent; dim.textContent = 'on this crossing'; } } } } // 150e: crossing is local-only - no shared-presence implication
+    { const _pp0 = $('presence-pill'); if (_pp0) _pp0.hidden = true; const pn = $('presence-num'); if (pn) { if (!state._pres0) state._pres0 = { n: pn.textContent }; pn.textContent = '1'; const dim = pn.parentElement && pn.parentElement.querySelector('.lk-pill-dim'); if (dim) { if (!state._presDim0) state._presDim0 = dim.textContent; dim.textContent = 'on this crossing'; } } } } // 150e: crossing is local-only - no shared-presence implication
   scene.background.set(worldData.sky); scene.fog.color.set(worldData.fog);
   sun.color.set(worldData.sun[0]); sun.intensity = worldData.sun[1];
   setVehicle(player, kind === 'air' ? 'flyster' : kind === 'road' ? 'car' : 'boat', 0);
