@@ -9,7 +9,7 @@ import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
 /* Little World - independent 3D game inspired by Little Kerala. Three.js client wired to this app's own /api. */
-import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry} from '/vendor/three.module.js';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry} from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE } from '/world.js';
 import { createRecoveryNotice } from '/graphics-recovery.js';
 import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES, cityAmbienceKind, loadCities, prefetchCities } from '/cities-lazy.js'; /* #205: the city data now arrives after the join card paints - await loadCities() before reading any of it */
@@ -1240,12 +1240,24 @@ function seedNearSpawn(x, z) {
      it is on screen without turning around and its label is allowed to show (labels hide under 5.5 m, so a 4 m item
      was silent). The rest stay outward, where they were. Before this every near-spawn item was seeded outward,
      behind the player, while the only objective with a distance pointed the other way. */
-  const spots = [[-5.5, 2.2], [-4.2, 0], [2.2, 0], [3.6, 1.6], [3.0, -1.8], [5.0, 0.4]];
+  const spots = [[-5.5, 3.2], [-4.2, 0], [2.2, 0], [3.6, 1.6], [3.0, -1.8], [5.0, 0.4]];
   let made = 0;
   for (const [ahead, side] of spots) {
     const px = x + ux * ahead + lx * side, pz = z + uz * ahead + lz * side;
     if (!free(px, pz)) continue;
-    spawnPickup({ x: px, z: pz }); made++;
+    const pk = spawnPickup({ x: px, z: pz }); made++;
+    /* #331 the guided item is the one a brand new player is meant to walk onto first, so it has to read at five
+       metres without being told to look: bigger, lifted off the ground, and carrying the same warm glow the
+       traveler got. The other items keep their own look. */
+    if (made === 1) {
+      try {
+        pk.guided = true;
+        pk.model.scale.setScalar(1.9);
+        pk.model.traverse(o => { if (o.material && o.material.emissiveIntensity !== undefined) o.material.emissiveIntensity = .62; });
+        const glow = new Mesh(new SphereGeometry(1.15, 12, 10), new MeshBasicMaterial({ color: '#ffb066', transparent: true, opacity: .2, depthWrite: false, blending: AdditiveBlending }));
+        glow.renderOrder = 2; pk.model.add(glow);
+      } catch (e) { /* a bigger cue must never break the seed */ }
+    }
   }
   return made;
 }
@@ -3391,7 +3403,7 @@ function loop(t) {
       const u = .25 + .75 * (1 - (1 - k) * (1 - k)) + .12 * Math.sin(k * Math.PI);
       if (k >= 1) { p.model.scale.set(1, 1, 1); p.growT = undefined; } else p.model.scale.set(u, u, u); }
     p.model.rotation.y += dt * 1.4;
-    p.model.position.y = worldData.groundY() + 1.25 + Math.sin(time * 2 + p.t) * .22;
+    p.model.position.y = worldData.groundY() + 1.25 + (p.guided ? .6 : 0) + Math.sin(time * 2 + p.t) * (p.guided ? .32 : .22); /* #331 the guided item floats higher and bobs more */
     if (state._collectRecovery || !state._pickupsReady || state._pingAckGen !== state._cityGen || Date.now() < (state._collectHoldUntil || 0)) continue;
     const dx = p.x - (player ? player.x : 1e9), dz = p.z - (player ? player.z : 1e9);
     if (dx * dx + dz * dz < 4.6) onCollect(p);
