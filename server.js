@@ -175,6 +175,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, goal_done boolean not null default false, from_city text, updated_at timestamptz not null default now())`); /* #371 goal_done: did this session finish the five-item goal, as opposed to how many items they picked up */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS from_city text`); /* #382 the city the player was in before this one: the only honest source for how far a traveler actually came */
+  await pool.query(`CREATE TABLE IF NOT EXISTS postcard_reads (postcard_id bigint not null, player_id text not null, at timestamptz not null default now(), primary key (postcard_id, player_id))`); /* #386 who has seen which postcard: the only way to say "your line was read" truthfully */
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS last_open timestamptz`); /* #385 when they last opened the game: the boundary for "what happened while you were away" */
   await pool.query(`CREATE TABLE IF NOT EXISTS city_points (player_id text not null, city text not null, points bigint not null default 0, primary key (player_id, city))`); /* #384 points earned per real player per city, recorded from today: the only cumulative city total that can be un-mixed from automation */
   await pool.query(`CREATE TABLE IF NOT EXISTS traveler_meets (player_id text not null, city text not null, day text not null, at timestamptz not null default now(), primary key (player_id, city, day))`); /* #381 once per traveler per player per day */
@@ -310,6 +311,9 @@ async function initPostgres(databaseUrl) {
       const r = await pool.query('INSERT INTO postcards (city, player_id, from_city, from_country, text) VALUES ($1,$2,$3,$4,$5) RETURNING id, city, from_city, from_country, text, at', [city, playerId, c ? c[1] : null, c ? c[3] : null, text]);
       return r.rows[0];
     },
+    /* #386 a read is a row: the first time a player sees someone else's card it is recorded, once */
+    async recordReads(cardIds, viewerId) { for (const id of cardIds) { try { await pool.query('INSERT INTO postcard_reads (postcard_id, player_id) SELECT $1,$2 WHERE EXISTS (SELECT 1 FROM postcards WHERE id=$1 AND player_id<>$2) ON CONFLICT DO NOTHING', [id, viewerId]); } catch { /* a read is never worth a failed page */ } } },
+    async readsSince(playerId, since) { const r = await pool.query('SELECT COUNT(*)::int AS n FROM postcard_reads r JOIN postcards q ON q.id=r.postcard_id WHERE q.player_id=$1 AND r.player_id<>$1 AND r.at > $2', [playerId, since]); return r.rows[0] ? r.rows[0].n : 0; },
     async cityPostcards(city, limit) { const r = await pool.query('SELECT id, city, from_city, from_country, text, at FROM postcards WHERE city=$1 AND NOT hidden ORDER BY at DESC LIMIT $2', [city, Math.max(1, Math.min(10, limit || 3))]); return r.rows; },
     /* #373 a report is one tap and one row per player per card; the second report hides the card from every reader */
     async reportPostcard(cardId, playerId) {
@@ -525,7 +529,7 @@ function initJson(file) {
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) p.testMarker = marker; else delete p.testMarker; save(); },
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async claimTraveler() { return false; }, async recentArrival() { return null; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async claimTraveler() { return false; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1243,7 +1247,10 @@ async function handleApi(req, res, url, parts) {
         const prev = player.lastOpen ? Date.parse(player.lastOpen) : 0;
         if (prev && Date.now() - prev > 30 * 60000) {
           const w = await store.welcomeSince(player.id, player.city || 'kerala', new Date(prev).toISOString());
-          if (w.arrivals > 0) welcome = { line: w.arrivals + (w.arrivals === 1 ? ' person walked into ' : ' people walked into ') + ((CITIES.find(c => c[0] === (player.city || 'kerala')) || [0, 'your city'])[1]) + ' while you were away' };
+          let reads = 0; try { reads = await store.readsSince(player.id, new Date(prev).toISOString()); } catch { reads = 0; }
+          /* #386 the strongest of the three, and the only one about them: someone read their line */
+          if (reads > 0) welcome = { line: reads === 1 ? 'Someone read the line you left at a landmark' : reads + ' people read the line you left at a landmark' };
+          else if (w.arrivals > 0) welcome = { line: w.arrivals + (w.arrivals === 1 ? ' person walked into ' : ' people walked into ') + ((CITIES.find(c => c[0] === (player.city || 'kerala')) || [0, 'your city'])[1]) + ' while you were away' };
           else if (w.postcards > 0) welcome = { line: w.postcards === 1 ? 'Someone left a line at a landmark you stamped' : w.postcards + ' new lines at landmarks you stamped' };
         }
       } catch { /* a welcome line is never worth a failed load */ }
@@ -1259,7 +1266,9 @@ async function handleApi(req, res, url, parts) {
       const qcity = String(url.searchParams.get('city') || player.city || '');
       if (req.method === 'GET') {
         if (!CITIES.some(c => c[0] === qcity)) return send(res, 400, { error: 'unknown city' });
-        return send(res, 200, { cards: await store.cityPostcards(qcity, 3) });
+        const cards = await store.cityPostcards(qcity, 3);
+        try { await store.recordReads(cards.map(c => c.id), player.id); } catch { /* reading never fails */ }
+        return send(res, 200, { cards });
       }
       if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
       const body = await readBody(req);
