@@ -1,4 +1,4 @@
-time: Fri Dec 11 13:38:43 IST 2026
-current item: #319/#322/#323 thumb cue + ride-bar gaps live; first-mission playthrough started: stamp done in one 0.9s push, then two competing goals with no direction
-next step: continue playthrough: collect-5 and traveler; probe the 300,636 touch hole
-last main commit: 71938ec #323 the ride bar's gaps no longer eat camera drags; buttons keep their taps
+time: Fri Dec 11 14:11:04 IST 2026
+current item: #325-#329 mission queue, immediate advance, cue never fades, world beam + edge chevron, first item moved ahead of spawn
+next step: verify the guided-path item reads at a glance; then the 300,636 probe; then collect rule end to end
+last main commit: 0499801 #329 the first collectible sits ahead of the spawn on the guided path, not behind it
