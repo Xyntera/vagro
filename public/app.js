@@ -510,9 +510,6 @@ let player = null, playerVel = new THREE.Vector3();
 const cam = { yaw: Math.PI, pitch: .42, dist: 8.2, fp: false, target: new THREE.Vector3() };
 const keys = {};
 const remotes = new Map();
-/* TEMP probe (#273): fake remote via the presence path + tag diagnostics, re-asserted every frame so the presence poll cannot evict it; one run */
-window.__lkFakeSet = (d) => { window.__lkFakeD = d; if (!window.__lkFakeT) window.__lkFakeT = setInterval(() => { try { const dd = window.__lkFakeD; if (dd == null) return; const key = 'probe_remote'; let R = remotes.get(key); if (!R) { const group = buildAvatar({}); scene.add(group); R = { base: 'ProbePlayer', emote: null, group, veh: null, vkind: null, tag: makeLabel('lk-nametag lk-nametag-remote', 'ProbePlayer'), tx: 0, tz: 0, dir: 0, moving: false }; remotes.set(key, R); } const x = player.x + Math.sin(player.dir) * dd, z = player.z + Math.cos(player.dir) * dd; R.group.position.set(x, worldData.groundY(x, z), z); R.tx = x; R.tz = z; } catch (e) {} }, 60); return { ok: 1 }; };
-window.__lkTagWhy = () => { try { const R = remotes.get('probe_remote'); if (!R) return { err: 'no fake' }; const v = new THREE.Vector3(R.group.position.x, R.group.position.y + 3.25, R.group.position.z).project(camera); return { nx: +v.x.toFixed(3), ny: +v.y.toFixed(3), nz: +v.z.toFixed(3), disp: R.tag.el.style.display, op: R.tag.el.style.opacity, left: R.tag.el.style.left, top: R.tag.el.style.top, w: R.tag.el.offsetWidth, h: R.tag.el.offsetHeight, inDom: document.body.contains(R.tag.el) }; } catch (e) { return { err: String(e).slice(0, 120) }; } };
 const pickups = [];
 const labelPool = [];
 let rainPts = null, birdsGrp = null;
