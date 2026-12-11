@@ -362,7 +362,7 @@ function maybeShowMoveHint() {
   el._t0 = Date.now();
   el.hidden = false;
   { const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = false; } /* #319 the thumb cue keeps showing after the card retires on a tap: it leaves on the first real walk */
-  armIdleNudge(); /* #366 start the eight-second clock with the cue, not with the page */
+
   clearTimeout(moveHintTimer);
   /* #313 the cue no longer retires on a clock. The old 12-second timer hid it and wrote seenmove=1 whether or not
      anyone had walked, so a phone player who spent 15 seconds reading lost the only instruction telling them how
@@ -391,7 +391,8 @@ function idleNudgeOff() {
   if (sp && sp.textContent !== 'drag the right side to look') sp.textContent = 'drag the right side to look';
 }
 function armIdleNudge() {
-  if (idleNudgeT || (state && state._mvSeen)) return;
+  if (idleNudgeT || state._idleArmed || state._mvSeen || prefGet('seenmove', '') === '1') return;
+  state._idleArmed = true;
   idleNudgeT = setTimeout(() => { idleNudgeT = 0; if (state.stage !== 'play' || state._mvSeen) return; idleNudgeOn(); }, 8000);
 }
 /* #208: the cue retires on the first real input - a touch on the world or a movement key - not on
@@ -3408,6 +3409,7 @@ function loop(t) {
      It runs whether or not the card is still up, so a player who taps the world first and then walks still counts. */
   if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff(); /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
   if (t - (state._mmT || 0) > 120) { state._mmT = t; try { updateMissionMarker(); } catch (e) { /* a marker must never break a frame */ } } /* #328 */
+  if (!state._idleArmed && !state._mvSeen) { const _tc = document.getElementById('thumb-cue'); if (_tc && !_tc.hidden) armIdleNudge(); } /* #366 the clock starts on the first frame the player can actually see the pad and move, so the pulse lands 8 s into their session and not 8 s into the page's */
   { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city]; if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; if (mb) mb.hidden = true; const t = 'Prague (proto) · local dev preview · schematic geography · no stamps or points in preview'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; if (mb) mb.hidden = true; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (!nm && !state.transit && !state._protoPrague && LABEL_ONLY_LANDMARKS[state.city] && player && state.stage === 'play') { /* Lagos Island: the built landmark gets its name pill only. Not in LANDMARK_NAMES on purpose: no meet link, no stamp or passport star, no trail entry. */ lh.hidden = false; { const fgl = $('first-goal'); if (fgl) fgl.hidden = true; } /* #184 no stamp here, so no stale 'Stamp the ...' goal pill */ if (mb) mb.hidden = true; const t = LABEL_ONLY_LANDMARKS[state.city] + ' · ' + Math.round(Math.hypot(player.x, player.z + 26)) + ' m'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (nm && player && state.stage === 'play') { lh.hidden = false; if (mb) mb.hidden = !(state._online > 1); /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler') : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '')); if (lht && lht.textContent !== t) lht.textContent = t;
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); }
