@@ -1,4 +1,4 @@
-time: Fri Dec 11 08:48:08 IST 2026
-current item: launchpad rename (#307) + near-plane check in first person: clean at 0.45 m
-next step: explore panel eyebrow decision with main; token board name retired
-last main commit: 82c074e #307 the launchpad button now says what the panel does (a launch flow, not a token list), with its title and aria-label in step
+time: Fri Dec 11 10:31:57 IST 2026
+current item: #308 area map heading, #309 daily line holds its goal
+next step: next: finish the traveler hunt proof with a rig that never walks a null heading
+last main commit: 9bb69da #309 the HUD keeps the daily goal it first showed until it is done or the player changes city, instead of swapping it under them
