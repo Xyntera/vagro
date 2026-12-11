@@ -3827,6 +3827,7 @@ async function postcardsShow(city, opts) {
   };
   cards.slice(0, 3).forEach(add);
   wrap.hidden = false;
+  try { takeReadReceipts(); } catch { /* a receipt never breaks a card */ }
   if ((total || cards.length) > wrap.querySelectorAll('.lk-pc').length) setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); /* #388 every number on this card is the same number */
   /* #387 the stamp's meaning, in the same slot as the reward and only when this city is in their passport */
   { const pl = $('la-passport'); if (pl) {
@@ -3888,7 +3889,6 @@ async function postcardsArrive(city) {
   clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 9000);
 }
 setInterval(() => { try { if (_pcCity === state.city) return; _pcCity = state.city; if (state.city) postcardsArrive(state.city); } catch { /* never let a postcard break a frame */ } }, 2500);
-setInterval(() => { try { if (state.stage === 'play' && state.account) takeReadReceipts(); } catch { /* a receipt never breaks a frame */ } }, 20000);
 /* #373d one rule, not a patch: while the bottom card is up, the walk hint and the thumb cue are hidden. The card is what
    the player is reading; a hint drawn across it is unreadable text on both. */
 setInterval(() => { try { const el = $('landmark-arrival'); document.body.classList.toggle('lk-card-up', !!(el && !el.hidden)); } catch { /* cosmetic */ } }, 400);
