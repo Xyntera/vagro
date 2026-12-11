@@ -1,4 +1,4 @@
-time: Fri Dec 11 08:25:32 IST 2026
-current item: #304 visit streak + return line
-next step: menu label rename proposals for main to pick from
-last main commit: d553dfa #304 visit streak: the return line now waits for the goal pill so it names what is actually next, and fires once
+time: Fri Dec 11 08:27:49 IST 2026
+current item: #304 streak pill only (return line removed)
+next step: menu label rename proposals
+last main commit: 82e314a #304 keep the streak pill, remove the return line: it repeated the pill and the goal pill

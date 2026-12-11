@@ -4955,13 +4955,13 @@ gamesWire();
       addEventListener('keydown', e => { if ((e.key === 'h' || e.key === 'H') && !e.repeat && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) honk(); }); }
     $('btn-clip').onclick = () => {
       if (!clipRec.recording) {
-        const clipLen = Number(prefGet('cliplen', '30')) || 30; const ok = clipRec.start((how, pfile, pblob) => { clearInterval(clipTicker); $('btn-clip').classList.remove('lk-on'); document.body.classList.remove('lk-recording'); $('btn-clip').textContent = 'Clip';
+        const clipLen = Number(prefGet('cliplen', '30')) || 30; const ok = clipRec.start((how, pfile, pblob) => { clearInterval(clipTicker); $('btn-clip').classList.remove('lk-on'); document.body.classList.remove('lk-recording'); $('btn-clip').textContent = 'Record';
           if (how === 'preview') { showClipPreview(pfile, pblob); return; }
           if (how === 'saved') pushToast('Clip saved to your device', 'clip', true);
           else if (how === 'shared') pushToast('Clip shared', 'clip', true); }, clipLen * 1000, prefGet('clipstyle', 'cine'), prefGet('clippreview', '0') === '1');
         if (ok) { $('btn-clip').classList.add('lk-on'); document.body.classList.add('lk-recording');
           const ct0 = Date.now();
-          clipTicker = setInterval(() => { const left = clipLen - Math.floor((Date.now() - ct0) / 1000); $('btn-clip').textContent = left > 0 ? left + 's' : 'Clip'; if (left <= 0) clearInterval(clipTicker); }, 500);
+          clipTicker = setInterval(() => { const left = clipLen - Math.floor((Date.now() - ct0) / 1000); $('btn-clip').textContent = left > 0 ? left + 's' : 'Record'; if (left <= 0) clearInterval(clipTicker); }, 500);
           pushToast('Recording ' + clipLen + 's clip - cinematic shots on', 'clip', true); }
       } else clipRec.stop();
     };
@@ -4970,8 +4970,8 @@ gamesWire();
   /* Full screen: iPhone Safari has no element fullscreen, so the button hides there instead of doing nothing. Uses the webkit prefix where it exists; label follows the state. */
   { const de = document.documentElement, fb = $('btn-full'), reqF = de.requestFullscreen || de.webkitRequestFullscreen, exF = document.exitFullscreen || document.webkitExitFullscreen, isF = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
     if (fb) { if (!reqF) { fb.hidden = true; fb.style.display = 'none'; } else {
-      fb.onclick = () => { try { const r = isF() ? exF.call(document) : reqF.call(de); if (r && r.catch) r.catch(() => { fb.textContent = 'Not allowed'; setTimeout(() => { fb.textContent = isF() ? 'Exit' : 'Full'; }, 1800); }); } catch { /* not allowed here */ } };
-      const sync = () => { fb.textContent = isF() ? 'Exit' : 'Full'; fb.setAttribute('aria-label', isF() ? 'Exit full screen' : 'Full screen'); };
+      fb.onclick = () => { try { const r = isF() ? exF.call(document) : reqF.call(de); if (r && r.catch) r.catch(() => { fb.textContent = 'Not allowed'; setTimeout(() => { fb.textContent = isF() ? 'Exit' : 'Fullscreen'; }, 1800); }); } catch { /* not allowed here */ } };
+      const sync = () => { fb.textContent = isF() ? 'Exit' : 'Fullscreen'; fb.setAttribute('aria-label', isF() ? 'Exit full screen' : 'Full screen'); };
       document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync); } } }
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => setPanel('none'));
   $('look-save').onclick = saveLook;
