@@ -663,6 +663,51 @@ let _travHelpT0 = 0; let _travHelpTimer = 0; let _travTick = 0; /* #252 module-s
    only the active one is allowed on screen. Before this, finishing the stamp put two open tasks in front of the
    player at once, with different instructions and no priority: the goal pill said "find the little traveler" while
    the daily line said "collect 5 items", and the collectibles sit behind the spawn while the spire is ahead. */
+/* #328 where the active objective actually is, in world coordinates, so the HUD can point at it. */
+function missionTarget() {
+  const step = missionStep();
+  if (!step) return null;
+  if (step === 'stamp') return { x: 0, z: -26, kind: 'stamp' };
+  if (step === 'traveler' && state._trav) return { x: state._trav.x, z: state._trav.z, kind: 'traveler' };
+  if (step === 'collect' && player) {
+    let best = null, bd = 1e9;
+    for (const q of pickups) { if (!q.alive) continue; const d = Math.hypot(q.x - player.x, q.z - player.z); if (d < bd) { bd = d; best = q; } }
+    if (best) return { x: best.x, z: best.z, kind: 'collect' };
+  }
+  return null;
+}
+let missionBeam = null;
+const _mv3 = new Vector3();
+/* The beam is the marker in the world: a soft orange column on the target, tall enough to see over the plaza
+   from the spawn. The chevron is the same marker when the target is off screen. Both are driven by the one
+   active objective, so they can never disagree with the pill. */
+function updateMissionMarker() {
+  const t = (state.stage === 'play' && !state.transit) ? missionTarget() : null;
+  const arrow = document.getElementById('mission-arrow');
+  if (!t || !player) { if (missionBeam) missionBeam.visible = false; if (arrow) arrow.hidden = true; return; }
+  const gy = (worldData && typeof worldData.groundY === 'function') ? worldData.groundY(t.x, t.z) : 0.62;
+  if (!missionBeam) {
+    try {
+      const m = new Mesh(new CylinderGeometry(0.5, 0.5, 16, 10, 1, true), new MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: .3, side: DoubleSide, depthWrite: false }));
+      m.frustumCulled = false; missionBeam = m; scene.add(m);
+    } catch (e) { missionBeam = null; }
+  }
+  if (missionBeam) { missionBeam.visible = true; missionBeam.position.set(t.x, gy + 8, t.z); }
+  if (!arrow) return;
+  _mv3.set(t.x, gy + 2.2, t.z).project(camera);
+  const off = Math.abs(_mv3.x) > 0.9 || Math.abs(_mv3.y) > 0.9 || _mv3.z > 1;
+  if (!off) { arrow.hidden = true; return; }
+  const w = innerWidth, h = innerHeight;
+  const ax = _mv3.x, ay = _mv3.y;
+  const ang = Math.atan2(ay, ax);
+  const cx = Math.cos(ang), cy = Math.sin(ang);
+  const rx = (w / 2 - 34), ry = (h / 2 - 34);
+  const k = Math.min(Math.abs(rx / (cx || 1e-6)), Math.abs(ry / (cy || 1e-6)));
+  arrow.style.left = (w / 2 + cx * k) + 'px';
+  arrow.style.top = (h / 2 - cy * k) + 'px';
+  arrow.style.transform = 'rotate(' + (-ang * 180 / Math.PI + 90) + 'deg)';
+  arrow.hidden = false;
+}
 function missionStep() {
   if (!player || state.stage !== 'play' || state.transit) return null;
   if (!(state._passport && state._passport[state.city])) return 'stamp';
@@ -3307,6 +3352,7 @@ function loop(t) {
      never the player's position: the spawn drifts by itself and a position check retired the cue untouched.
      It runs whether or not the card is still up, so a player who taps the world first and then walks still counts. */
   if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
+  if (t - (state._mmT || 0) > 120) { state._mmT = t; try { updateMissionMarker(); } catch (e) { /* a marker must never break a frame */ } } /* #328 */
   { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city]; if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; if (mb) mb.hidden = true; const t = 'Prague (proto) · local dev preview · schematic geography · no stamps or points in preview'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; if (mb) mb.hidden = true; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (!nm && !state.transit && !state._protoPrague && LABEL_ONLY_LANDMARKS[state.city] && player && state.stage === 'play') { /* Lagos Island: the built landmark gets its name pill only. Not in LANDMARK_NAMES on purpose: no meet link, no stamp or passport star, no trail entry. */ lh.hidden = false; { const fgl = $('first-goal'); if (fgl) fgl.hidden = true; } /* #184 no stamp here, so no stale 'Stamp the ...' goal pill */ if (mb) mb.hidden = true; const t = LABEL_ONLY_LANDMARKS[state.city] + ' · ' + Math.round(Math.hypot(player.x, player.z + 26)) + ' m'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (nm && player && state.stage === 'play') { lh.hidden = false; if (mb) mb.hidden = !(state._online > 1); /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · ☺ little traveler met' : ' · ☺ find the little traveler') : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '')); if (lht && lht.textContent !== t) lht.textContent = t;
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); }
