@@ -1,4 +1,4 @@
-time: Fri Dec 11 07:58:19 IST 2026
-current item: #301 hub spawn framing (closer camera, less downward)
-next step: #302 landmark form on the X Layer spire: rim/gradient so the black slabs read as a built thing
-last main commit: b9fb976 #301 hub spawn framing: closer and less downward so the first frame shows the plaza and the city ahead instead of bare ground
+time: Fri Dec 11 08:14:01 IST 2026
+current item: #302 #303 spire form + plaza paving
+next step: two-player meeting verified; next: shared-taxi QA waits on Render grant, and the next stranger-path item
+last main commit: 3926d7d #302 #303 spire form (stacked gradient shaft, lit fin rims) and plaza paving (joint rings, radial joints, kerb) so the first frame reads as a built place

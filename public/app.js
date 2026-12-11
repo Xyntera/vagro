@@ -2314,12 +2314,26 @@ function pauseCollectingRate(){
 async function resyncPoints() { // applies only if it is still the latest resync requested, so an older response can never clobber a newer score
   const sq = (state._ptsSeq = (state._ptsSeq || 0) + 1);
   const account=state.account;
-  try { const me = await boundedRead('/players/' + account.playerId); if(account!==state.account||sq!==state._ptsSeq)return false;setPoints(me.player.points);return true; } catch {return false;}
+  try { const me = await boundedRead('/players/' + account.playerId); if(account!==state.account||sq!==state._ptsSeq)return false;setPoints(me.player.points);if(me.visit)showVisit(me.visit);return true; } catch {return false;}
 }
 // #134: the boot resync is the only thing that lifts the pill off its hardcoded
 // 15-point default, and it used to run exactly once — a cold free host (10s abort)
 // left the pill at 15 for the whole session while the board showed the true total.
 // Retry with backoff until one lands, and never let a stale retry clobber a newer score.
+/* #304 visit streak: the server counts the days, this only shows them. A streak of one is not worth a badge,
+   so the pill appears from the second day. On a return visit one line says what is true: how many days in a row,
+   and the goal that is actually on screen. Nothing is invented if nothing changed. */
+function showVisit(v) {
+  try {
+    const pill = $('streak-pill');
+    if (pill) { const n = Number(v && v.streak) || 0; if (n >= 2) { pill.textContent = n + ' day streak'; pill.hidden = false; } else pill.hidden = true; }
+    if (v && v.returned && Number(v.streak) >= 2) {
+      const g = $('first-goal'), next = g && !g.hidden ? String(g.textContent || '').replace(/\s+\d+\s*m\s*$/, '').trim() : '';
+      pushToast('Day ' + v.streak + ' in a row' + (next ? ' · next: ' + next : ''), 'streak', true);
+    }
+  } catch { /* a streak line is never worth an error */ }
+}
+
 async function resyncPointsRetry(attempts = 5, delay = 2000) {
   const account = state.account;
   for (let i = 0; i < attempts; i++) {

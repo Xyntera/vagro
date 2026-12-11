@@ -19,6 +19,7 @@ const path = require('path');
 const crypto = require('crypto');
 const Ludo = require('./ludo');
 const Echo = require('./echo');
+const { visitStreak, dayOf } = require('./streak');
 const Freeze = require('./freeze');
 const Events = require('./events');
 const Safety = require('./safety');
@@ -137,7 +138,9 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS city text not null default 'kerala'`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS facts jsonb not null default '{}'`); // server-verified facts for badge rules (Pilot badge, Dec 4)
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS wallet text`); // Dec 4 chain pass: wallet link + verification must survive reloads; putPlayer never wrote them before
-  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS test_marker text`); // #247 test players: a durable marker so cleanup is one statement. Never sent to a client and never shown in the game.
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS test_marker text`);
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS streak integer not null default 0`); // #304 consecutive days visited
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS last_day text`); // #304 the UTC day the streak was last counted // #247 test players: a durable marker so cleanup is one statement. Never sent to a client and never shown in the game.
   /* #248 Founder numbers are frozen on the row instead of being recomputed from join order.
      Until now a player's number was their position in the join order, so excluding test players (or deleting them later)
      would have renumbered real people. The one-time backfill below writes down exactly the numbers players already have,
@@ -225,20 +228,21 @@ async function initPostgres(databaseUrl) {
       return shows.map(row => ({ show: row, signups: byShow[row.id] || [] }));
     },
     async getPlayer(id) {
-      const r = await pool.query('SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen" FROM players WHERE id=$1', [id]);
+      const r = await pool.query('SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen", streak, last_day AS "lastDay" FROM players WHERE id=$1', [id]);
       return r.rows[0] || null;
     },
     async putPlayer(p) {
-      await pool.query(`INSERT INTO players (id, token, name, district, points, look, auth, joined_at, last_seen, pos, city)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-        ON CONFLICT (id) DO UPDATE SET name=$3, district=$4, look=$6, last_seen=$9, pos=$10, city=$11`, /* points deliberately NOT overwritten: only addPoints/payLudo change them, atomically */
-        [p.id, p.token, p.name, p.district, p.points, p.look, p.auth, p.joinedAt, p.lastSeen, p.pos || {}, p.city || 'kerala']);
+      await pool.query(`INSERT INTO players (id, token, name, district, points, look, auth, joined_at, last_seen, pos, city, streak, last_day)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+        ON CONFLICT (id) DO UPDATE SET name=$3, district=$4, look=$6, last_seen=$9, pos=$10, city=$11`, /* points deliberately NOT overwritten: only addPoints/payLudo change them, atomically; the streak is written by setStreak alone */
+        [p.id, p.token, p.name, p.district, p.points, p.look, p.auth, p.joinedAt, p.lastSeen, p.pos || {}, p.city || 'kerala', Number(p.streak) || 0, p.lastDay || null]);
     },
     async setToken(id, hashed, expectedOld) { await pool.query('UPDATE players SET token=$2 WHERE id=$1 AND token=$3', [id, hashed, expectedOld]); },
     async findByName(name) { const r = await pool.query('SELECT id, name, handle FROM players WHERE lower(name)=lower($1) LIMIT 3', [name]); return r.rows; }, /* #195 friends: exact name lookup */
     async findByHandle(handle) { const r = await pool.query('SELECT id, name, handle FROM players WHERE handle IS NOT NULL AND lower(handle)=lower($1) LIMIT 3', [handle]); return r.rows; }, /* #242 handles: exact handle lookup, unique by index */
     async setHandle(id, handle) { await pool.query('UPDATE players SET handle=$2 WHERE id=$1', [id, handle || null]); }, /* #242 handles: the one write path for the column, used by the claim screen */
-    async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2 WHERE id=$1', [id, marker || null]); }, /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
+    async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2 WHERE id=$1', [id, marker || null]); },
+    async setStreak(id, streak, day) { await pool.query('UPDATE players SET streak=$2, last_day=$3 WHERE id=$1', [id, streak, day]); }, /* #304 the one write path for the streak columns */ /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
     async setPlayerFact(id, key, val) { await pool.query('UPDATE players SET facts = facts || jsonb_build_object($2::text, $3::jsonb) WHERE id=$1', [id, key, JSON.stringify(val)]); },
     async setWallet(id, address, verified) { await pool.query('UPDATE players SET wallet=$2, wallet_verified=$3 WHERE id=$1', [id, address, !!verified]); },
     async founderRows() { const r = await pool.query('SELECT id, founder_no FROM players WHERE founder_no IS NOT NULL AND founder_no <= 1000 ORDER BY founder_no'); return r.rows.map(x => ({ id: x.id, no: x.founder_no })); },
@@ -424,6 +428,7 @@ function initJson(file) {
     kind: 'json-file (development only - not durable on Heroku)',
     async getPlayer(id) { return data.players[id] || null; },
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) p.testMarker = marker; else delete p.testMarker; save(); },
+    async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, /* #304 */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1126,7 +1131,12 @@ async function handleApi(req, res, url, parts) {
     const player = await store.getPlayer(parts[2]);
     if (!player) return send(res, 404, { error: 'player not found' });
     const action = parts[3] || '';
-    if (req.method === 'GET' && !action) return send(res, 200, { player: publicPlayer(player) });
+    if (req.method === 'GET' && !action) {
+      /* #304 a visit counts once per UTC day, whichever device they come back on. The client shows the number; it never decides it. */
+      const today = dayOf(Date.now()), v = visitStreak(player.streak, player.lastDay, today);
+      if (v.changed) { player.streak = v.streak; player.lastDay = today; try { await store.setStreak(player.id, v.streak, today); } catch { /* a streak write must never fail a session */ } }
+      return send(res, 200, { player: publicPlayer(player), visit: { streak: v.streak, returned: v.returned } });
+    }
     const authRes = checkToken(player.token, req.headers.authorization);
     if (!authRes) return send(res, 401, { error: 'missing or invalid bearer token' });
     if (HASH_TOKENS && authRes === 'legacy') { const h = hashToken(String(req.headers.authorization).slice(7)); await store.setToken(player.id, h, player.token); player.token = h; }
