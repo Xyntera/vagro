@@ -1,4 +1,4 @@
-time: Fri Dec 11 15:27:08 IST 2026
-current item: second city verified to the traveler step (Paris: stamp -> traveler, one instruction, chevron on); hardware GL unavailable (swiftshader only); band watch note written
-next step: next: Paris collect step, then the 300,636 pointerdown probe
-last main commit: 6e10429 #349 probe removed after the band sweep
+time: Fri Dec 11 16:17:05 IST 2026
+current item: #354 mission ends when its last step is done (HUD hands back to the next goal); #355 compact landmark chip clears the City goal bar
+next step: prove chip-vs-goal-bar non-intersection in one frame where the bar renders; catch the band on a hardware-GL context
+last main commit: 8cb1b58 #354 the mission ends when its last step is done: the HUD hands straight back to the daily goals; #355 the compact landmark chip clears the City goal bar instead of sitting under it
