@@ -1,4 +1,4 @@
-time: Fri Dec 11 17:05:42 IST 2026
-current item: #363 label-only district hands the HUD to the daily goals (Lagos Island had no instruction at all)
-next step: verify the next daily goal steps up in a district after 5 items; check whether the traveler step exists in a label-only district
-last main commit: 9f01779 #363 a label-only district hands the HUD to the daily goals: no landmark to stamp there, so the queue stops suppressing both lines
+time: Fri Dec 11 17:26:33 IST 2026
+current item: cold start split measured (190 ms network / 912 ms build); joins today counted
+next step: guarded city-build prewarm behind the gate (needs live join verification); bundle split behind dynamic imports
+last main commit: 0088005 #364 the district chip names its subject with a label that fits, and can never run under the rail
