@@ -1,4 +1,4 @@
-time: Fri Dec 11 13:16:42 IST 2026
-current item: #319/#321 thumb cue live (press+drag loop, bottom-left, retires on first real walk); #320 deploy.sh now rebuilds style.min.css, which is the file the page actually loads
-next step: report: cue frames + look-swallow bug over the Run/Jump strip; cohort at n>=30
-last main commit: caebb99 #321 the thumb cue reads as a drag: trail, bigger pad, tighter loop
+time: Fri Dec 11 13:38:43 IST 2026
+current item: #319/#322/#323 thumb cue + ride-bar gaps live; first-mission playthrough started: stamp done in one 0.9s push, then two competing goals with no direction
+next step: continue playthrough: collect-5 and traveler; probe the 300,636 touch hole
+last main commit: 71938ec #323 the ride bar's gaps no longer eat camera drags; buttons keep their taps
