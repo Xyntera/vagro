@@ -622,12 +622,14 @@ function renderSettings() {
 const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]]; /* #33 daily route challenge: distance on any ride, bike, car, boat or aircraft */
 function goalDay() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function goalState() { try { const s = JSON.parse(localStorage.getItem('vagro.goals') || '{}'); if (s.day === goalDay()) return s; } catch { /* fresh day */ } return { day: goalDay(), n: {}, cities: [] }; }
+let _goalsFast = null, _goalsFastT = 0; /* #354 missionStep() runs every frame and now needs the collect count, so read the goals once per half second instead of once per frame */
+function goalStateFast() { const t = Date.now(); if (!_goalsFast || t - _goalsFastT > 500) { _goalsFast = goalState(); _goalsFastT = t; } return _goalsFast; }
 function bumpGoal(key, city, amt, opts) {
   try {
     const s = goalState(), g = GOALS.find(x => x[0] === key); if (!g) return false;
     const before = s.n[key] || 0; if (before >= g[2]) return false;
     if (key === 'city') { if (!city || s.cities.includes(city)) return; s.cities.push(city); s.n.city = s.cities.length; } else s.n[key] = Math.min(g[2], before + (amt || 1));
-    localStorage.setItem('vagro.goals', JSON.stringify(s));
+    localStorage.setItem('vagro.goals', JSON.stringify(s)); _goalsFast = null;
     if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) { prefSet('fgoal', '1'); state._fgNext = true; } syncFirstGoal(); } /* #326 the pill cached _fgNext as false at the first sync of the session, so finishing the stamp left it reading "Done" with no next step: set it here, at the moment the stamp lands */ /* #163 #209 once stamped, the welcome goal never comes back */
     if (s.n[key] >= g[2]) { /* #249 a caller that shows the news itself (the arrival card) passes quiet, so the player sees one element instead of a card and a toast stacked under it */
       if (!(opts && opts.quiet)) pushToast('Goal done: ' + g[1], 'goal');
@@ -715,6 +717,8 @@ function missionStep() {
   if (!player || state.stage !== 'play' || state.transit) return null;
   if (!(state._passport && state._passport[state.city])) return 'stamp';
   if (state._trav && !(state._travFound && state._travFound[state.city])) return 'traveler';
+  /* #354 the mission ends when its last step is done. It used to return 'collect' for as long as the city was stamped and the traveler found, finished or not, so a player at 5/5 kept a finished instruction on the daily line while the pill stayed hidden: the reward landed and nothing on screen said what next. Now the HUD hands back to the daily goals and the pill points at the next city. */
+  { const cg = GOALS.find(g => g[0] === 'collect'); if ((goalStateFast().n.collect || 0) >= (cg ? cg[2] : 5)) return null; }
   return 'collect';
 }
 function syncFirstGoal(dist) {
