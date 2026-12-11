@@ -1,4 +1,4 @@
-time: Fri Dec 11 16:26:44 IST 2026
-current item: #356 one instruction at a time past the mission: pill owns the screen, daily line stands down (verified live with a real 5/5 walk)
-next step: catch the City goal bar actually rendering (its display:none rule is unexplained) and the chip+bar co-live frame
-last main commit: edabb3d #356 one instruction at a time past the mission: the goal pill owns the screen whenever it has something to say, and the daily line stands down
+time: Fri Dec 11 16:41:59 IST 2026
+current item: #357 pill follows the marker's queue in a new city; #358 the pill is a button: drawn orange chevron, 44 px tall, role=button + keyboard
+next step: decide whether the stamp step gets its own pill on arrival (collides with #214 retire); derive both place counts from server CITIES at build time; recent-places row never renders
+last main commit: 2b8723e #358 the goal pill is a button and looks like one: drawn orange chevron at its right end, 44 px tall, role=button with keyboard support

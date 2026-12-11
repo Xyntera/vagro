@@ -723,6 +723,7 @@ function missionStep() {
 }
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
+  if (el.dataset.stamp === '1') el.dataset.stamp = ''; /* #359 the chevron rule is per state, so clear it on every pass */
   /* #337 while the mission is on its collect step the daily line carries it, count and all, so the pill stands down:
      two instructions were back on screen the moment the traveler was found, the pill saying "visit another city"
      while the line said "collect 5 items". One at a time, as queued. */
@@ -730,6 +731,21 @@ function syncFirstGoal(dist) {
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
   if (state.city !== 'elysiumhub' && !LANDMARK_NAMES[state.city]) { el.hidden = true; return; } /* #184 label-only districts have no stamp to chase: never show a stale 'Stamp the ...' goal there */
   if (state._fgStamp == null) { try { state._fgStamp = (goalState().n.stamp || 0) >= 1; } catch { state._fgStamp = false; } }
+  /* #359 arriving in a city whose landmark is not stamped yet: the queue's next step speaks at once. #214 retires "Visit another city" after the player travels, but a retired instruction is not an empty screen - the stamp is a different instruction and it is standing right there. The chip stands down on its own because the pill now carries the same distance, and the chevron hides because the landmark is in view. */
+  if (state._fgNext && missionStep() === 'stamp') {
+    const lab = $('first-goal-label'), num = $('first-goal-count');
+    const label = state.city === 'elysiumhub' ? 'Stamp the spire' : 'Stamp the landmark';
+    const d = player ? Math.round(Math.hypot(player.x, player.z + 26)) : null;
+    const ds = d == null ? '' : d + ' m';
+    if (lab && lab.textContent !== label) lab.textContent = label;
+    if (num && num.textContent !== ds) num.textContent = ds;
+    el.dataset.next = ''; el.dataset.trav = ''; el.dataset.welcome = ''; el.dataset.stamp = '1';
+    el.classList.remove('is-done'); el.classList.add('is-live');
+    const al = label + (ds ? ' ' + ds : '') + '. Walk up to the landmark to stamp it.';
+    if (el.getAttribute('aria-label') !== al) el.setAttribute('aria-label', al);
+    if (el.hidden) el.hidden = false;
+    return;
+  }
   /* #217 welcome back takes the slot on a returning visit while today's goals are unfinished */
   { const wb = fgWelcome(); if (wb) {
       const wl = $('first-goal-label'), wn = $('first-goal-count');
@@ -6444,4 +6460,4 @@ async function openHandleClaim() {
   dc.addEventListener('click', go);
   dc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
 } }
-{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fg.click(); } }); /* #358 the pill is role=button, so it must answer the keyboard as well as the thumb */ fg.addEventListener('click', () => { if (fg.dataset.welcome === '1') { setPanel('goals'); return; } if (fg.dataset.trav === '1') { pushToast('The little traveler is hiding close to the spire', 'travhint', true); return; } /* #251 */ if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } if (!state._fgStamp) pushToast('Walk up to the landmark to stamp it'); }); } } { const dl = document.getElementById('daily-line'); if (dl && !dl.dataset.tap) { dl.dataset.tap = '1'; dl.addEventListener('click', () => setPanel('goals')); } } /* #256 the daily line opens the goals list */ /* UX: the goal pill reads as tappable, so say what to do */
+{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fg.click(); } }); /* #358 the pill is role=button, so it must answer the keyboard as well as the thumb */ fg.addEventListener('click', () => { if (fg.dataset.welcome === '1') { setPanel('goals'); return; } if (fg.dataset.trav === '1') { pushToast('The little traveler is hiding close to the spire', 'travhint', true); return; } /* #251 */ if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } pushToast('Walk up to the landmark to stamp it'); /* #359 the stamp pill is live in every city now, so its tap always answers */ }); } } { const dl = document.getElementById('daily-line'); if (dl && !dl.dataset.tap) { dl.dataset.tap = '1'; dl.addEventListener('click', () => setPanel('goals')); } } /* #256 the daily line opens the goals list */ /* UX: the goal pill reads as tappable, so say what to do */
