@@ -761,6 +761,12 @@ function missionStep() {
 }
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
+  /* #378 the second nudge: a player who has not moved for 25 s gets the pill's count turned into a direction. 25 s is chosen
+     against the two beats already on screen - the walk card changes its line at 8 s (#366) - so the hint gets ~17 s alone
+     before the instruction escalates, and both fit inside the 45 s hunt handover. Movement clears it on the next pass. */
+  { const now = Date.now(), px = player ? player.x : 0, pz = player ? player.z : 0;
+    if (state._nudgeX == null || Math.hypot(px - state._nudgeX, pz - state._nudgeZ) > 0.35) { state._nudgeX = px; state._nudgeZ = pz; state._lastMoveAt = now; }
+    state._stuck = (now - (state._lastMoveAt || now)) > 25000; }
   if (el.dataset.stamp === '1') el.dataset.stamp = ''; /* #359 the chevron rule is per state, so clear it on every pass */
   /* #337 while the mission is on its collect step the daily line carries it, count and all, so the pill stands down:
      two instructions were back on screen the moment the traveler was found, the pill saying "visit another city"
@@ -774,9 +780,10 @@ function syncFirstGoal(dist) {
     const lab = $('first-goal-label'), num = $('first-goal-count');
     const label = state.city === 'elysiumhub' ? 'Stamp the spire' : 'Stamp the landmark';
     const d = player ? Math.round(Math.hypot(player.x, player.z + 26)) : null;
-    const ds = d == null ? '' : d + ' m';
+    const ds = d == null ? '' : (state._stuck ? d + ' m that way' : d + ' m'); /* #378 */
     if (lab && lab.textContent !== label) lab.textContent = label;
     if (num && num.textContent !== ds) num.textContent = ds;
+    el.dataset.here = state._stuck ? '1' : '';
     el.dataset.next = ''; el.dataset.trav = ''; el.dataset.welcome = ''; el.dataset.stamp = '1';
     el.classList.remove('is-done'); el.classList.add('is-live');
     const al = label + (ds ? ' ' + ds : '') + '. Walk up to the landmark to stamp it.';
@@ -816,7 +823,8 @@ function syncFirstGoal(dist) {
     if (lab && lab.textContent !== label) lab.textContent = label;
     /* #371 the 20-second hint was only ever in the aria-label, so a sighted player standing still got nothing at 20 s.
        Now the count slot says which side of the spire they are on - two words in a place the player already reads. */
-    const hint = help ? (sameSide ? 'your side' : 'far side') : ds;
+    const hint = help ? (sameSide ? 'your side' : 'far side') : (state._stuck ? ds.replace(/ m$/, ' m that way') : ds); /* #378 the 20 s hint wins over the nudge: one direction at a time */
+    if (!help) el.dataset.here = state._stuck ? '1' : '';
     if (num && num.textContent !== hint) num.textContent = hint;
     if (el.dataset.trav !== '1') { el.dataset.trav = '1'; el.dataset.next = ''; }
     { const al = 'Find the little traveler. They are hiding close to the spire.' + (help ? (sameSide ? ' They are on your side of the spire.' : ' They are on the far side of the spire.') : ''); if (el.getAttribute('aria-label') !== al) el.setAttribute('aria-label', al); }
@@ -824,6 +832,7 @@ function syncFirstGoal(dist) {
     if (el.hidden) el.hidden = false;
     return;
   }
+  if (el.dataset.here === '1') el.dataset.here = '';
   if (el.dataset.trav === '1') { el.dataset.trav = ''; if (el.dataset.next === '1') el.dataset.next = ''; _travHelpT0 = 0; if (_travHelpTimer) { clearTimeout(_travHelpTimer); _travHelpTimer = 0; } if (_travTick) { clearInterval(_travTick); _travTick = 0; } }
   if (state._fgNext && fgNextActive()) {
     const lab = $('first-goal-label'), num = $('first-goal-count');

@@ -1,4 +1,4 @@
-time: Fri Dec 11 19:47:19 IST 2026
-current item: #376 price disclaimer drawn on the board face, HUD caption retired (board face not yet seen in a frame)
-next step: Next: screenshot the board face with the drawn disclaimer; then novice first three minutes
-last main commit: ba7ede6 #376 the price disclaimer lives on the board face, not in the HUD
+time: Fri Dec 11 19:53:22 IST 2026
+current item: #377 day-one streak pill at join; novice first 74s: only the hint changes, instruction never escalates
+next step: Next: second nudge for a player who never moves (design call for main); board face frame still owed
+last main commit: ca2a95f #377 day-one players see their streak at join
