@@ -3599,9 +3599,12 @@ async function meetTraveler(city) {
     const r = await api('/players/' + state.account.playerId + '/traveler', { method: 'POST', body: JSON.stringify({ city }) });
     if (!r || !r.ok) return;
     if (typeof r.points === 'number') setPoints(r.points);
-    const who = r.name + ', from ' + r.fromCity + ', ' + r.fromCountry;
-    if (Number(r.awarded) > 0) pushToast('You met ' + who + ' \u00b7 +' + r.awarded + ' points', 'travmeet', true);
-    else pushToast('You met ' + who + ' again today', 'travmeet', true);
+    /* #382 a real person, or nothing: the last player who actually arrived here, with how long ago */
+    if (r.none) { pushToast('Nobody has walked in here yet', 'travmeet', true); return; }
+    const ago = r.agoMin == null ? '' : (r.agoMin < 60 ? r.agoMin + ' min ago' : r.agoMin < 1440 ? Math.round(r.agoMin / 60) + ' h ago' : Math.round(r.agoMin / 1440) + ' days ago');
+    const who = r.name + (r.country ? ', ' + r.country : '') + (ago ? ' \u00b7 here ' + ago : '');
+    if (Number(r.awarded) > 0) pushToast('Last arrival: ' + who + ' \u00b7 +' + r.awarded + ' points', 'travmeet', true);
+    else pushToast('Last arrival: ' + who + ' \u00b7 met today', 'travmeet', true);
   } catch { pushToast('You found the little traveler!', 'trav', true); /* offline: still tell them they found someone */ }
 }
 /* #380 the first stamp of a landmark pays, and the card says so next to the score: the number moves at the moment they did

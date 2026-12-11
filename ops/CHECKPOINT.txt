@@ -1,4 +1,4 @@
-time: Fri Dec 11 20:08:05 IST 2026
-current item: #380 first stamp of a landmark pays 120 (above the 100 banana), re-stamps pay 0, award shown on the card; proved 15->135 on a fresh guest
-next step: Next: passport could be restored from the new stamps table; board face frame parked
-last main commit: ef30580 #380 the first stamp of a landmark pays 120 points, shown on the arrival card; re-stamps pay nothing
+time: Fri Dec 11 20:16:51 IST 2026
+current item: #381 traveler pays 20-60 by distance from its home city, once per traveler per day; traveler is an NPC, not a player (premise correction sent)
+next step: Next: main's call on the repeatable-traveler ladder and the hub's fixed distance
+last main commit: 1782253 #381c one toast per find: the reward line names them
