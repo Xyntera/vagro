@@ -3652,7 +3652,7 @@ setInterval(() => { try { if (_pcCity === state.city) return; _pcCity = state.ci
    the player is reading; a hint drawn across it is unreadable text on both. */
 setInterval(() => { try { const el = $('landmark-arrival'); document.body.classList.toggle('lk-card-up', !!(el && !el.hidden)); } catch { /* cosmetic */ } }, 400);
 { const lb = $('la-leave-btn'); if (lb && !lb.dataset.on) { lb.dataset.on = '1';
-  lb.addEventListener('click', () => { clearTimeout(arrivalTimer); const c = $('la-compose'); if (c) { c.hidden = false; lb.hidden = true; const i = $('la-text'); if (i) i.focus(); } }); /* #372 one instruction at a time: the button that opened the box stands down while the box is open */
+  lb.addEventListener('click', () => { clearTimeout(arrivalTimer); const c = $('la-compose'); if (c) { c.hidden = false; lb.hidden = true; const i = $('la-text'); if (i) { i.focus(); if (!i.dataset.keep) { i.dataset.keep = '1'; i.addEventListener('input', () => { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 20000); }); } } } arrivalTimer = setTimeout(hideArrival, 20000); }); /* #372 one instruction at a time: the button that opened the box stands down while the box is open. #379 and the card still leaves: opening the composer used to cancel the only timer and nothing restarted it, so a player who opened the box and walked away kept a full-screen card over the world for good. */
 } }
 { const sb = $('la-send'); if (sb && !sb.dataset.on) { sb.dataset.on = '1';
   sb.addEventListener('click', async () => {
