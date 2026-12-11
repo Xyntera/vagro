@@ -3616,6 +3616,8 @@ async function shareCard() {
               if (!m.isMesh || !m.geometry || !m.matrixWorld) return;
               const e = m.matrixWorld.elements, wx = e[12], wy = e[13], wz = e[14];
               if (wy > 46) return; /* the sky and high decoration are never the landmark */
+              const mat = m.material;
+              if (mat && (mat.transparent || mat.opacity < 1)) return; /* light beams and glow cones are not the building */
               if (Math.hypot(wx - cx, wz - cz) > 13) return;
               try {
                 m.geometry.computeBoundingBox(); const gb = m.geometry.boundingBox; if (!gb) return;
@@ -3628,7 +3630,7 @@ async function shareCard() {
             });
             if (box.n > 3 && box.maxY - box.minY > 4) bb = box;
           } catch { bb = null; }
-          const h = bb ? Math.max(8, bb.maxY - bb.minY) : 26;
+          const h = bb ? Math.min(30, Math.max(8, bb.maxY - bb.minY)) : 26; /* a stray tall mesh must not push the camera back */
           const midY = bb ? (bb.minY + bb.maxY) / 2 : 13;
           const midZ = bb ? (bb.minZ + bb.maxZ) / 2 : cz;
           /* the camera's own aspect belongs to the phone; the card renders landscape, so set it for this one frame */
