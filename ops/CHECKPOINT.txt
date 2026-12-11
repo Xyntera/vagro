@@ -1,4 +1,4 @@
-time: Fri Dec 11 21:10:05 IST 2026
-current item: #390 postcard byline is the writer's passport country, not the city the card sits in; no country = name alone
-next step: Next: main's direction
-last main commit: a8dab45 #390 a postcard shows who wrote it and the country they are from
+time: Fri Dec 11 21:21:17 IST 2026
+current item: #391/#392/#393 name tag created hidden; any card owns the screen; card stops repeating the city; test rows marked
+next step: Next: first real postcard line from a real player, then frame to main
+last main commit: a7771b9 #393 the arrival card stops repeating the city: title keeps the place name, description keeps the sentence

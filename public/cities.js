@@ -80,7 +80,7 @@ export const CITY_AIRPORTS = {
 export const LANDMARK_NAMES = {
   mumbai: 'Gateway of India (Mumbai)', delhi: 'India Gate (New Delhi)', dubai: 'Burj Khalifa (Dubai)', london: 'Big Ben, Elizabeth Tower (London)',
   paris: 'Eiffel Tower (Paris)', newyork: 'Statue of Liberty (New York Harbor)', tokyo: 'Tokyo Tower (Tokyo)', sydney: 'Sydney Opera House',
-  rio: 'Christ the Redeemer (Rio)', cairo: 'Giza pyramids (Giza, near Cairo)', capetown: 'Table Mountain (Cape Town)', singapore: 'Supertrees, Gardens by the Bay (Singapore)', istanbul: 'Blue Mosque-inspired mosque (Istanbul)',
+  rio: 'Christ the Redeemer (Rio)', cairo: 'Giza pyramids (Giza, near Cairo)', capetown: 'Table Mountain (Cape Town)', singapore: 'Supertrees, Gardens by the Bay (Singapore)', istanbul: 'Blue Mosque (Istanbul)',
 };
 /* one-line safe flavor facts shown on the landmark arrival moment */
 export const LANDMARK_FACTS = {
@@ -612,9 +612,9 @@ Object.assign(CITY_DEFS, {
 });
 Object.assign(LANDMARK_NAMES, {
   elysiumhub: 'X Layer Spire (X Layer Hub)',
-  rome: 'Colosseum-inspired arena (Rome)', berlin: 'TV tower-inspired spire (Berlin)', moscow: 'Onion-domed cathedral-inspired landmark (Moscow)', beijing: 'Tiered-roof temple-inspired hall (Beijing)',
-  seoul: 'Hilltop tower-inspired landmark (Seoul)', bangkok: 'Wat Arun-inspired riverside prangs (Bangkok)', hongkong: 'Harbour skyline-inspired towers (Hong Kong)', losangeles: 'Hillside letters-inspired sign (Los Angeles)',
-  mexicocity: 'Stepped pyramid-inspired landmark (Mexico City)', buenosaires: 'Obelisk-inspired landmark (Buenos Aires)', lisbon: 'Column monument-inspired landmark (Lisbon)', amsterdam: 'Church tower-inspired landmark (Amsterdam)', madrid: 'Neoclassical gate-inspired landmark (Madrid)', marrakesh: 'Minaret-inspired landmark (Marrakesh)', lima: 'Twin-tower cathedral-inspired landmark (Lima)', nairobi: 'Conference tower-inspired landmark (Nairobi)', jakarta: 'Obelisk-and-flame-inspired landmark (Jakarta)', bogota: 'Hilltop church-inspired landmark (Bogotá)', auckland: 'Needle tower-inspired landmark (Auckland)', lagos: 'Harbour lighthouse-inspired landmark (Lagos)', stockholm: 'City hall tower-inspired landmark (Stockholm)', kualalumpur: 'Twin towers-inspired landmark (Kuala Lumpur)', toronto: 'Needle tower-inspired landmark (Toronto)', athens: 'Columned hilltop temple-inspired landmark (Athens)',
+  rome: 'Colosseum (Rome)', berlin: 'Fernsehturm (Berlin)', moscow: "Saint Basil's Cathedral (Moscow)", beijing: 'Temple of Heaven (Beijing)',
+  seoul: 'N Seoul Tower (Seoul)', bangkok: 'Wat Arun (Bangkok)', hongkong: 'Victoria Harbour (Hong Kong)', losangeles: 'Hollywood Sign (Los Angeles)',
+  mexicocity: 'Templo Mayor (Mexico City)', buenosaires: 'Obelisco (Buenos Aires)', lisbon: 'Marquis of Pombal Monument (Lisbon)', amsterdam: 'Westerkerk (Amsterdam)', madrid: 'Puerta de Alcalá (Madrid)', marrakesh: 'Koutoubia (Marrakesh)', lima: 'Lima Cathedral (Lima)', nairobi: 'Kenyatta Conference Centre (Nairobi)', jakarta: 'Monas (Jakarta)', bogota: 'Monserrate (Bogotá)', auckland: 'Sky Tower (Auckland)', lagos: 'Tarkwa Bay Lighthouse (Lagos)', stockholm: 'Stockholm City Hall (Stockholm)', kualalumpur: 'Petronas Towers (Kuala Lumpur)', toronto: 'CN Tower (Toronto)', athens: 'Parthenon (Athens)',
 });
 Object.assign(STYLE, {
   rome: { roof: 'slant', hmax: 10 }, berlin: { roof: 'flat', hmax: 14, prop: 'vending', pc: '#3a8a5a' }, // Späti-style corner kiosk
