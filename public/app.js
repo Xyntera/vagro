@@ -510,8 +510,6 @@ let player = null, playerVel = new THREE.Vector3();
 const cam = { yaw: Math.PI, pitch: .42, dist: 8.2, fp: false, target: new THREE.Vector3() };
 const keys = {};
 const remotes = new Map();
-/* TEMP probe (#275): read-only position + pill diagnostics for the mission distance jump, one run */
-window.__lkPos = () => { try { return { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), city: state.city, gx: +player.group.position.x.toFixed(1), gz: +player.group.position.z.toFixed(1), pill: (document.getElementById('first-goal-label') || {}).textContent, num: (document.getElementById('first-goal-count') || {}).textContent, camx: +camera.position.x.toFixed(1), camz: +camera.position.z.toFixed(1), nrem: remotes.size, trav: state._trav ? [state._trav.x, state._trav.z] : null }; } catch (e) { return { err: String(e).slice(0, 100) }; } };
 const pickups = [];
 const labelPool = [];
 let rainPts = null, birdsGrp = null;
@@ -3007,7 +3005,7 @@ function placeNameTag(tag,x,y,z,occupied){
  for(const rise of[0,tag.height+6,(tag.height+6)*2]){
   const py=anchorY-rise,r={left:px-tag.width/2,right:px+tag.width/2,top:py-tag.height,bottom:py};
   if(r.bottom>innerHeight-8||occupied.some(q=>r.left<q.right+6&&r.right>q.left-6&&r.top<q.bottom+6&&r.bottom>q.top-6))continue;
-  let op=r.top>=fadeTop?1:(r.top-fadeEnd)/(fadeTop-fadeEnd); if(hudRects.some(q=>r.left<q.right+6&&r.right>q.left-6&&r.top<q.bottom+6&&r.bottom>q.top-6))op=0; if(op<=0)continue;
+  let op=r.top>=fadeTop?1:(r.top-fadeEnd)/(fadeTop-fadeEnd); const hudNear=hudRects.some(q=>r.left<q.right+6&&r.right>q.left-6&&r.top<q.bottom+24&&r.bottom>q.top-24); if(hudRects.some(q=>r.left<q.right+6&&r.right>q.left-6&&r.top<q.bottom+6&&r.bottom>q.top-6))op=0; else if(hudNear)op=Math.min(op,.34); /* #276 two tiers: near the HUD column dims to a third so you keep track of who is in front of you, crossing the pill or the goal line hides */ if(op<=0)continue;
   tag.screen=r;occupied.push(r);tag.el.style.display='block';tag.el.style.opacity=op>=1?'':op.toFixed(2);tag.el.style.left=px+'px';tag.el.style.top=py+'px';return;
  }
  tag.el.style.display='none';
