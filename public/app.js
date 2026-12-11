@@ -3569,6 +3569,55 @@ function camGuard() {
   if (state._snapCb) { const cb = state._snapCb; state._snapCb = null; try { renderer.domElement.toBlob(cb, 'image/png'); } catch { cb(null); } } /* photo mode: read the canvas in the same task as the render, no preserveDrawingBuffer needed */
 }
 
+/* ---------- #399 share card: one picture of one real place, drawn on the player's own screen ---------- */
+function grabFrame() { /* the render loop hands back the canvas in the same task it rendered it, so no preserveDrawingBuffer is needed */
+  return new Promise(resolve => {
+    let done = false;
+    const finish = b => { if (!done) { done = true; resolve(b); } };
+    try { state._snapCb = finish; } catch { finish(null); }
+    setTimeout(() => finish(null), 2500);
+  });
+}
+function shareTitle() {
+  const land = (LANDMARK_NAMES[state.city] || '').replace(/\s*\([^)]*\)\s*$/, '');
+  const city = (CITY_DEFS[state.city] || {}).name || state.city;
+  return land ? land + ' · ' + city : city;
+}
+function shareStreak() { const p = $('streak-pill'); const n = p && !p.hidden ? parseInt((p.textContent || '').replace(/[^0-9]/g, ''), 10) : 0; return Number.isFinite(n) ? n : 0; }
+async function shareCard() {
+  if (!state.account || state.transit) return;
+  const btn = $('la-share-btn'); if (btn) btn.disabled = true;
+  try {
+    const frame = await grabFrame();
+    const W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H);
+    if (frame) { try { const bmp = await createImageBitmap(frame); const sc = Math.max(W / bmp.width, H / bmp.height); const dw = bmp.width * sc, dh = bmp.height * sc; g.drawImage(bmp, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch { /* a card of the place name alone is still true */ } }
+    const grad = g.createLinearGradient(0, H * .38, 0, H); grad.addColorStop(0, 'rgba(7,9,11,0)'); grad.addColorStop(1, 'rgba(7,9,11,.94)');
+    g.fillStyle = grad; g.fillRect(0, H * .38, W, H * .62);
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#ff8a2a'; g.font = '800 30px system-ui, sans-serif'; g.fillText('VAGRO', 56, 84);
+    const land = (LANDMARK_NAMES[state.city] || '').replace(/\s*\([^)]*\)\s*$/, '');
+    const city = (CITY_DEFS[state.city] || {}).name || state.city;
+    g.fillStyle = '#f7f3ec'; g.font = '800 66px system-ui, sans-serif'; g.fillText(land || city, 56, H - 150, W - 112);
+    g.fillStyle = 'rgba(247,243,236,.78)'; g.font = '600 34px system-ui, sans-serif'; g.fillText(city, 56, H - 100, W - 112);
+    const nm = String((state.account.name || '')).trim();
+    const st = shareStreak();
+    g.fillStyle = '#ffd98a'; g.font = '700 30px system-ui, sans-serif';
+    g.fillText(nm + (st > 0 ? ' · ' + st + (st === 1 ? ' day streak' : ' days in a row') : ''), 56, H - 44, W - 112);
+    let b64 = '';
+    for (const q of [0.82, 0.7, 0.6, 0.5]) {
+      const data = c.toDataURL('image/jpeg', q);
+      b64 = data.slice(data.indexOf(',') + 1);
+      if (Math.floor(b64.length * 3 / 4) <= 300 * 1024) break;
+    }
+    const r = await api('/share', { method: 'POST', body: JSON.stringify({ playerId: state.account.playerId, city: state.city, at: MEET_LANDMARKS[state.city] || '', title: shareTitle(), jpeg: b64 }) });
+    if (!r || !r.url) { pushToast('Could not make the card'); return; }
+    const text = shareTitle() + ' - ' + nm + ' in Vagro';
+    if (navigator.share) { try { await navigator.share({ title: text, text, url: r.url }); return; } catch { /* they closed the sheet: fall through to copying */ } }
+    try { await navigator.clipboard.writeText(r.url); pushToast('Card link copied'); } catch { pushToast('Card link: ' + r.url); }
+  } catch { pushToast('Could not make the card'); }
+  finally { if (btn) btn.disabled = false; }
+}
 /* ---------- landmark arrival moment (client-side only; no points, no persistence, no sharing) ---------- */
 let arrivalTimer = 0;
 function showArrival(nm) {
@@ -3702,6 +3751,7 @@ setInterval(() => { try { if (_pcCity === state.city) return; _pcCity = state.ci
 /* #373d one rule, not a patch: while the bottom card is up, the walk hint and the thumb cue are hidden. The card is what
    the player is reading; a hint drawn across it is unreadable text on both. */
 setInterval(() => { try { const el = $('landmark-arrival'); document.body.classList.toggle('lk-card-up', !!(el && !el.hidden)); } catch { /* cosmetic */ } }, 400);
+{ const sb = $('la-share-btn'); if (sb && !sb.dataset.on) { sb.dataset.on = '1'; sb.addEventListener('click', () => { shareCard(); }); } }
 { const lb = $('la-leave-btn'); if (lb && !lb.dataset.on) { lb.dataset.on = '1';
   lb.addEventListener('click', () => { clearTimeout(arrivalTimer); const c = $('la-compose'); if (c) { c.hidden = false; lb.hidden = true; const i = $('la-text'); if (i) { i.focus(); if (!i.dataset.keep) { i.dataset.keep = '1'; i.addEventListener('input', () => { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 20000); }); } } } arrivalTimer = setTimeout(hideArrival, 20000); }); /* #372 one instruction at a time: the button that opened the box stands down while the box is open. #379 and the card still leaves: opening the composer used to cancel the only timer and nothing restarted it, so a player who opened the box and walked away kept a full-screen card over the world for good. */
 } }
