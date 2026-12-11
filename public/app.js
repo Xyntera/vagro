@@ -4098,6 +4098,7 @@ async function loadCityBody(id, gen) {
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('probe')) { window.__pos = () => (player ? [+player.x.toFixed(2), +player.z.toFixed(2), !!player.moving, !!state.runTouch] : null); } /* TEMP PROBE #317: read-only player position for the thumb-gesture run, removed next deploy */
   const _kids = new Set(scene.children);
   worldData = null;
   const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };
