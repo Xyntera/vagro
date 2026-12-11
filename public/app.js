@@ -692,7 +692,10 @@ function updateMissionMarker() {
       m.frustumCulled = false; missionBeam = m; scene.add(m);
     } catch (e) { missionBeam = null; }
   }
-  if (missionBeam) { missionBeam.visible = true; missionBeam.position.set(t.x, gy + 8, t.z); }
+  /* #338 the beam is a far marker: inside 8 m it wraps around the camera and washes the screen, and up close the
+     item is its own marker. The chevron keeps working at any distance. */
+  const nearTarget = Math.hypot(t.x - player.x, t.z - player.z) < 8;
+  if (missionBeam) { missionBeam.visible = !nearTarget; if (!nearTarget) missionBeam.position.set(t.x, gy + 8, t.z); }
   if (!arrow) return;
   _mv3.set(t.x, gy + 2.2, t.z).project(camera);
   const off = Math.abs(_mv3.x) > 0.9 || Math.abs(_mv3.y) > 0.9 || _mv3.z > 1;
