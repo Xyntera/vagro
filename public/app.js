@@ -3602,9 +3602,11 @@ async function shareCard() {
         const cam2 = C.clone();
         /* 46 m out at a 36 degree field of view covers ~30 m of height, so a 26 m landmark fills the frame with a strip of
            sky and a strip of ground; the aim sits a metre above the middle so the base stays clear of the words. */
-        cam2.fov = 36; cam2.aspect = 1200 / 630;
-        cam2.position.set(0, 13, -26 + 46); /* the landmark square is at (0,-26) in every city */
-        cam2.lookAt(0, 14, -26);
+        /* measured off the live frame, not assumed: the Westerkerk stands about 17.5 m to its crown, so 25 m out at 42
+           degrees covers ~19 m of height and the landmark fills the frame with a strip of sky above and ground below. */
+        cam2.fov = 42; cam2.aspect = 1200 / 630;
+        cam2.position.set(0, 9, -26 + 25); /* the landmark square is at (0,-26) in every city */
+        cam2.lookAt(0, 9.5, -26);
         cam2.updateProjectionMatrix();
         if (av0) av0.visible = false;
         S.traverse(o => {
