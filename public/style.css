@@ -1464,7 +1464,7 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 /* #319 first-move cue: one thumb, pressing and dragging a short way on the left half, looping slowly. No words,
    no panel. It says "walk lives here" without adding anything to read, because the card's words were not enough
    for the players who never took a step. Dark and orange like the rest of the HUD, and it never takes a touch. */
-#thumb-cue { position: fixed; left: 16px; bottom: calc(132px + env(safe-area-inset-bottom, 0px)); width: 104px; height: 96px; z-index: 39; pointer-events: none; }
+#thumb-cue { position: fixed; left: 40px; bottom: calc(104px + env(safe-area-inset-bottom, 0px)); width: 104px; height: 96px; z-index: 39; pointer-events: none; } /* #322 clearance: the city label sits above it, so the cue drops 28px and moves right 24px to leave real air instead of reading as part of the name */
 #thumb-cue .lk-tc-ring { position: absolute; left: 7px; top: 25px; width: 50px; height: 50px; border-radius: 50%; border: 2px solid rgba(255, 138, 42, .55); animation: lk-tc-pulse 2.6s ease-out infinite; }
 #thumb-cue .lk-tc-trail { position: absolute; left: 32px; top: 50px; width: 28px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, rgba(255, 138, 42, .12), rgba(255, 138, 42, .8)); transform-origin: 0 50%; transform: rotate(-16deg) scaleX(0); animation: lk-tc-trail 2.6s cubic-bezier(.4, 0, .2, 1) infinite; }
 #thumb-cue .lk-tc-dot { position: absolute; left: 20px; top: 38px; width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #ffe0bd, #ff8a2a 70%); border: 1.5px solid rgba(24, 12, 4, .45); box-shadow: 0 3px 12px rgba(255, 138, 42, .5); animation: lk-tc-drag 2.6s cubic-bezier(.4, 0, .2, 1) infinite; }
