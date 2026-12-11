@@ -1,4 +1,4 @@
-time: Fri Dec 11 21:03:33 IST 2026
-current item: #388 one count on the postcard card (3 of 4 shown), card no longer eats the drag (8.2 m while up); city bar was correctly excluding the rig
-next step: Next: three things on screen at city arrival (welcome toast + postcard card + pill) - one-instruction problem
-last main commit: a9ff699 #388d header and list agree on the arrival card
+time: Fri Dec 11 21:06:20 IST 2026
+current item: #389 arrival screen has one thing on it: postcard card owns the screen (pill/hint/thumb down), no welcome toast, no repeated city header
+next step: Next: main's direction after the arrival clean-up
+last main commit: 340e971 #389 arrival: no welcome toast, no repeated city header, the card owns the screen

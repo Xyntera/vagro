@@ -3641,7 +3641,8 @@ async function postcardsShow(city, opts) {
   const add = (c) => {
     const d = document.createElement('div'); d.className = 'lk-pc'; d.dataset.id = c.id;
     const t = document.createElement('p'); t.textContent = c.text;
-    const w = document.createElement('b'); w.textContent = (c.from_city || 'Somewhere') + (c.from_country ? ', ' + c.from_country : '');
+    /* #390 who wrote it and where they are from, never the city the card is sitting in */
+    const w = document.createElement('b'); w.textContent = (c.author || 'An explorer') + (c.country ? ' \u00b7 ' + c.country : '');
     const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'lk-pc-report'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report this postcard');
     rb.addEventListener('click', async () => { /* #373 one tap: the line goes for this player, and two reports hide it for everyone */
       try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); } else pushToast('Could not report that'); } catch { pushToast('Could not report that'); }
