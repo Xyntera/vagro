@@ -1,4 +1,4 @@
-time: Fri Dec 11 11:04:08 IST 2026
-current item: verified live: #301 spawn, #305 labels, #309 daily hold (69 m walk), #310 glow (0.216 -> 0.549)
-next step: next: the 4:18 chain is fully proven; await main's next slice
-last main commit: 533c0a7 #311 rebuild the served bundle: the page loads dist/app.js, so #301, #305's JS half, #309 and #310 were committed but never ran
+time: Fri Dec 11 11:11:28 IST 2026
+current item: #312 funnel column live + verified; bot split measured; 25s throttle capture found the 12s move-hint retirement
+next step: next: fix move hint to retire on first input and not mark seen without movement
+last main commit: c70716e #312b city2 is reported on a real arrival, not on the first ping, so a join is not counted as a city change
