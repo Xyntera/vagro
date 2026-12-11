@@ -633,7 +633,7 @@ const clientErrRate = new Map(), clientErrors = []; /* #21 */
 // flood on one bucket family cannot evict another family's entries.
 const pingIpRate = new Map(), pingPlayerRate = new Map();
 /* #312 funnel steps a client may report: first-touch timestamps only, no ordering, no payload */
-const FUNNEL_STEPS = new Set(['stamp', 'trav', 'pickup']);
+const FUNNEL_STEPS = new Set(['stamp', 'trav', 'pickup', 'city2']);
 const PING_RL_WIN = Number(process.env.PING_RL_WIN) || 10000, PING_RL_PLAYER = Math.max(5, Number(process.env.PING_RL_PLAYER) || 45), PING_RL_IP = Math.max(20, Number(process.env.PING_RL_IP) || 1000);
 const { hit, clientIpFrom } = require('./ratelimit');
 const clientIp = req => clientIpFrom(req.socket.remoteAddress, req.headers['x-forwarded-for'], process.env.TRUST_PROXY);
@@ -1570,13 +1570,13 @@ async function handleApi(req, res, url, parts) {
         await store.putPlayer(player);
         return send(res, 200, { exploringTogether: await presenceCount(), pvDenied: !!body?.pv, positionSuppressed: true });
       }
-      const cityBefore312 = player.city;
       if (body && CITIES.some(c => c[0] === body.city)) player.city = body.city;
-      /* #312 funnel: first touch only, at most five writes per player for life, nothing sent to the client */
+      /* #312 funnel: first touch only, at most five writes per player for life, nothing sent to the client.
+         city2 is not derived here: the first ping reports the city the player spawned in, so a server-side diff
+         marked every join as a city change. The client reports it when it actually arrives somewhere else. */
       try {
         if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) store.markProgress(player.id, st);
         if (body && body.moving === true) store.markProgress(player.id, 'moved');
-        if (cityBefore312 && body && player.city !== cityBefore312) store.markProgress(player.id, 'city2');
       } catch { /* measurement must never fail a ping */ }
       let dropGot = 0;
       if (body && typeof body === 'object' && isFinite(+body.x) && isFinite(+body.z)) {
