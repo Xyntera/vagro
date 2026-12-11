@@ -3605,8 +3605,8 @@ async function shareCard() {
         /* measured off the live frame, not assumed: the Westerkerk stands about 17.5 m to its crown, so 25 m out at 42
            degrees covers ~19 m of height and the landmark fills the frame with a strip of sky above and ground below. */
         cam2.fov = 42; cam2.aspect = 1200 / 630;
-        cam2.position.set(0, 9, -26 + 25); /* the landmark square is at (0,-26) in every city */
-        cam2.lookAt(0, 9.5, -26);
+        cam2.position.set(0, 9.5, -26 + 30); /* the landmark square is at (0,-26) in every city */
+        cam2.lookAt(0, 9.8, -26);
         cam2.updateProjectionMatrix();
         if (av0) av0.visible = false;
         S.traverse(o => {
