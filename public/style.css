@@ -1364,7 +1364,10 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 @media (max-width: 520px) {
   #landmark-hint:not([hidden]) { top: 112px !important; bottom: auto !important; left: 12px !important; right: auto !important; max-width: none !important; width: auto !important; padding: 0 !important; gap: 8px !important; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; align-items: center; }
   #landmark-hint-text[data-d]:not([data-d=""]) { font-size: 0 !important; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 999px; background: rgba(10, 14, 18, .62); border: 1px solid rgba(255, 140, 40, .7); flex: 0 0 auto !important; }
-  #landmark-hint-text[data-d]:not([data-d=""])::before { content: '\1F4CD  ' attr(data-d) !important; font-size: 12.5px; font-weight: 700; color: #ffd9b0; }
+  /* #343 the pin was an emoji (U+1F4CD) in CSS content, which renders as a tofu box wherever no colour emoji font is
+     installed, and as a red Apple/Google emoji where one is. It is a small orange SVG pin now, so it is the same
+     shape and colour on every device and depends on no font at all. */
+  #landmark-hint-text[data-d]:not([data-d=""])::before { content: attr(data-d) !important; padding-left: 15px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='13' viewBox='0 0 10 13'><path d='M5 0C2.24 0 0 2.24 0 5c0 3.75 5 8 5 8s5-4.25 5-8c0-2.76-2.24-5-5-5zm0 6.6A1.6 1.6 0 1 1 5 3.4a1.6 1.6 0 0 1 0 3.2z' fill='%23ff8a2a'/></svg>"); background-repeat: no-repeat; background-position: 0 50%; background-size: 10px 13px; font-size: 12.5px; font-weight: 700; color: #ffd9b0; }
   #meet-link-btn { font-size: 0 !important; width: 44px; height: 44px; min-width: 44px; padding: 0 !important; border-radius: 50% !important; position: relative; flex: 0 0 auto; }
   #meet-link-btn::before { content: '\1F517'; font-size: 18px; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
   body:has(#football-practice.active) #landmark-hint { display: none !important; }

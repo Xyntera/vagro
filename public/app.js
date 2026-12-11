@@ -694,7 +694,7 @@ function updateMissionMarker() {
   }
   /* #338 the beam is a far marker: inside 8 m it wraps around the camera and washes the screen, and up close the
      item is its own marker. The chevron keeps working at any distance. */
-  const nearTarget = Math.hypot(t.x - player.x, t.z - player.z) < 8;
+  const nearTarget = Math.hypot(t.x - player.x, t.z - player.z) < 8 || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobeam')); /* ?nobeam is the one-run switch for the black-band test */
   if (missionBeam) { missionBeam.visible = !nearTarget; if (!nearTarget) missionBeam.position.set(t.x, gy + 8, t.z); }
   if (!arrow) return;
   _mv3.set(t.x, gy + 2.2, t.z).project(camera);
@@ -4172,7 +4172,6 @@ async function loadCityBody(id, gen) {
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
-  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('probe')) { window.__hits = {}; canvas.addEventListener('pointerdown', e => { const k = Math.round(e.clientX) + ',' + Math.round(e.clientY); window.__hits[k] = (window.__hits[k] || 0) + 1; }, { capture: true, passive: true }); } /* TEMP PROBE #341: does a touch at a given point reach the canvas */
   const _kids = new Set(scene.children);
   worldData = null;
   const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };
