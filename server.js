@@ -1589,7 +1589,13 @@ async function handleApi(req, res, url, parts) {
         await store.putPlayer(player);
         return send(res, 200, { exploringTogether: await presenceCount(), pvDenied: !!body?.pv, positionSuppressed: true });
       }
-      if (body && CITIES.some(c => c[0] === body.city)) { const firstCity = !player.city; player.city = body.city; if (firstCity) store.markArrival(player.id, 'city', body.city).catch(() => {}); } /* #369 a player has no city at join - the first ping is the first time the server knows where they are, so the arrival row learns it there */
+      /* #369 the arrival row learns the city from the first ping and again only when it changes; the players column
+         defaults to 'kerala', so "player.city is empty" is never true and cannot be the first-visit test. */
+      if (body && CITIES.some(c => c[0] === body.city)) {
+        const known = arrivalCity.get(player.id);
+        if (!known || known !== body.city) { arrivalCity.set(player.id, body.city); store.markArrival(player.id, 'city', body.city).catch(() => {}); if (known) store.markArrival(player.id, 'travelled').catch(() => {}); }
+        player.city = body.city;
+      }
       /* #312 funnel: first touch only, at most five writes per player for life, nothing sent to the client.
          city2 is not derived here: the first ping reports the city the player spawned in, so a server-side diff
          marked every join as a city change. The client reports it when it actually arrives somewhere else. */
@@ -1598,7 +1604,6 @@ async function handleApi(req, res, url, parts) {
         if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); store.markArrival(player.id, 'moved').catch(() => {}); } /* #368 same signal, second record: the per-arrival row */
         if (body && body.collected !== undefined) store.markArrival(player.id, 'collected', Number(body.collected) || 0).catch(() => {}); /* #369 the client counts its own pickups; the points column is not that count */
         if (body && body.screen !== undefined) store.markArrival(player.id, 'last_screen', body.screen).catch(() => {});
-        if (body && CITIES.some(c => c[0] === body.city) && body.city !== player.city) store.markArrival(player.id, 'travelled').catch(() => {}); /* #318 the old test sampled the stick at ping time (every 4s) and recorded "never moved" for players who nudged between pings; movedEver is the client's sticky first-real-move flag */
       } catch { /* measurement must never fail a ping */ }
       let dropGot = 0;
       if (body && typeof body === 'object' && isFinite(+body.x) && isFinite(+body.z)) {
@@ -2056,7 +2061,8 @@ function sweepEcho(now) {
     else if (g.status === 'finished' && now - g.phaseAt > Echo.DONE_KEEP_MS) { echoGames.delete(id); for (const p of g.players) if (p && !p.bot) playerEcho.delete(p.pid); }
   }
 }
-const citySeenAt = new Map(); // playerId -> { city, t } of last ping (stage-show host grace is per show city)
+const citySeenAt = new Map();
+const arrivalCity = new Map(); /* #369 what the arrival row currently says for a player: the only honest "first city" test, since the players column is defaulted */ // playerId -> { city, t } of last ping (stage-show host grace is per show city)
 async function eventPresence(now) {
   const ids = new Set();
   for (const e of eventsDb.values()) if (!e.cancelled && e.endsAt > now) { ids.add(e.host.id); for (const id of e.dancers.keys()) ids.add(id); for (const id of e.audience) ids.add(id); }
