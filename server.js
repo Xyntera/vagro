@@ -1576,7 +1576,7 @@ async function handleApi(req, res, url, parts) {
          marked every join as a city change. The client reports it when it actually arrives somewhere else. */
       try {
         if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) store.markProgress(player.id, st);
-        if (body && body.moving === true) store.markProgress(player.id, 'moved');
+        if (body && (body.moving === true || body.movedEver === true)) store.markProgress(player.id, 'moved'); /* #318 the old test sampled the stick at ping time (every 4s) and recorded "never moved" for players who nudged between pings; movedEver is the client's sticky first-real-move flag */
       } catch { /* measurement must never fail a ping */ }
       let dropGot = 0;
       if (body && typeof body === 'object' && isFinite(+body.x) && isFinite(+body.z)) {
