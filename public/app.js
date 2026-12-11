@@ -3615,7 +3615,11 @@ async function shareCard() {
         const SQX = 0, SQZ = -26; /* the landmark square is at (0,-26) in every city */
         let lo = 1e9, hi = -1e9, rad = 0, seen = 0;
         {
-          const bb = new Box3();
+          /* Two passes, because the square also holds the nave, the plaza and the neighbours' roofs: the height comes from
+             everything standing in the square, but the width comes only from the upper mass of the tallest thing there -
+             the tower and not the church it stands on, or the row of buildings behind it. The first version measured the
+             width of everything and pushed the Westerkerk out to 45 m, smaller than the frame it was tuned to. */
+          const bb = new Box3(), cand = [];
           S.traverse(o => {
             if (!o.isMesh || !o.visible || !o.geometry) return;
             bb.setFromObject(o);
@@ -3624,15 +3628,20 @@ async function shareCard() {
             if (Math.hypot(cx - SQX, cz - SQZ) > 16) return;
             if (Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) > 40) return;
             if (bb.max.y < 1.2) return;
-            seen++;
-            lo = Math.min(lo, bb.min.y); hi = Math.max(hi, bb.max.y);
-            for (const px of [bb.min.x, bb.max.x]) for (const pz of [bb.min.z, bb.max.z]) {
+            cand.push({ min: bb.min.clone(), max: bb.max.clone() });
+          });
+          seen = cand.length;
+          for (const c of cand) { lo = Math.min(lo, c.min.y); hi = Math.max(hi, c.max.y); }
+          const top = seen ? hi * 0.55 : 0;
+          for (const c of cand) {
+            if (c.max.y < top) continue;
+            for (const px of [c.min.x, c.max.x]) for (const pz of [c.min.z, c.max.z]) {
               const d = Math.hypot(px - SQX, pz - SQZ); if (d > rad) rad = d;
             }
-          });
+          }
         }
         const LH = seen >= 4 ? Math.max(4, hi - lo) : 19.4; /* nothing measurable: the Westerkerk numbers */
-        const LR = seen >= 4 ? Math.max(3, rad) : 7.5;
+        const LR = seen >= 4 ? Math.max(2.5, rad) : 4;
         const T2 = Math.tan(42 * Math.PI / 360);
         const fitH = (LH / 2) / T2, fitW = LR / (T2 * (1200 / 630));
         const dist = Math.min(120, Math.max(10, Math.max(fitH, fitW) * 1.18));
