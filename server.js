@@ -175,6 +175,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, goal_done boolean not null default false, from_city text, updated_at timestamptz not null default now())`); /* #371 goal_done: did this session finish the five-item goal, as opposed to how many items they picked up */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS from_city text`); /* #382 the city the player was in before this one: the only honest source for how far a traveler actually came */
+  await pool.query(`CREATE TABLE IF NOT EXISTS city_points (player_id text not null, city text not null, points bigint not null default 0, primary key (player_id, city))`); /* #384 points earned per real player per city, recorded from today: the only cumulative city total that can be un-mixed from automation */
   await pool.query(`CREATE TABLE IF NOT EXISTS traveler_meets (player_id text not null, city text not null, day text not null, at timestamptz not null default now(), primary key (player_id, city, day))`); /* #381 once per traveler per player per day */
   await pool.query(`CREATE TABLE IF NOT EXISTS stamps (player_id text not null, city text not null, at timestamptz not null default now(), primary key (player_id, city))`); /* #380 one row per landmark per player: the stamp that pays, and the only thing that decides whether it is the first */
   await pool.query(`CREATE TABLE IF NOT EXISTS postcards (id bigserial primary key, city text not null, player_id text not null, from_city text, from_country text, text text not null, hidden boolean not null default false, at timestamptz not null default now())`); /* #372 one short line left at a landmark; screened on write, read by anyone who lands there */
@@ -374,8 +375,11 @@ async function initPostgres(databaseUrl) {
     async putPrivyLink(privyId, playerId, email) { await pool.query('INSERT INTO privy_links (privy_id, player_id, email) VALUES ($1,$2,$3) ON CONFLICT (privy_id) DO UPDATE SET player_id=$2, email=$3', [privyId, playerId, email]); },
     async privyLinkOfPlayer(playerId) { const r = await pool.query('SELECT privy_id, email FROM privy_links WHERE player_id=$1 LIMIT 1', [playerId]); return r.rows[0] || null; },
     async addPoints(id, delta) {
-      const r = await pool.query('UPDATE players SET points = LEAST($3, points::bigint + $2)::int WHERE id=$1 RETURNING points', [id, delta, POINT_CAP]);
-      return r.rows[0] ? Number(r.rows[0].points) : null;
+      const r = await pool.query(`UPDATE players SET points = LEAST($3, points::bigint + $2)::int WHERE id=$1 RETURNING points, COALESCE(city,'kerala') AS city, test_marker`, [id, delta, POINT_CAP]);
+      const row = r.rows[0]; if (!row) return null;
+      /* #384 a marked account never adds to a city total, so the city bar is a number about people from the day it starts */
+      if (!row.test_marker && Number(delta) > 0) { try { await pool.query('INSERT INTO city_points (player_id, city, points) VALUES ($1,$2,$3) ON CONFLICT (player_id, city) DO UPDATE SET points = city_points.points + $3', [id, row.city, Number(delta)]); } catch { /* a city total never fails a payout */ } }
+      return Number(row.points);
     },
     async bumpDistrict(id, playersDelta, pointsDelta) {
       await pool.query(`INSERT INTO districts (id, points, players) VALUES ($1, LEAST($4::int, $3), $2)
@@ -464,11 +468,9 @@ async function initPostgres(databaseUrl) {
     async deleteGame(id) { await pool.query('DELETE FROM ludo_games WHERE id=$1', [id]); },
     async loadGames() { const r = await pool.query('SELECT data FROM ludo_games WHERE updated_at > $1', [Date.now() - 60 * 60000]); return r.rows.map(x => x.data); },
     async cityRows() {
-      /* #384 the city goal is cumulative - it must never go backwards when someone leaves - and it is about people, so the
-         lifetime accumulator has the points still held by marked automation subtracted from it. Approximation, stated plainly:
-         a marked account's points are assumed to have been earned in the city it is standing in now. */
-      const r = await pool.query(`SELECT s.id, GREATEST(0, s.points - COALESCE(t.points,0))::int AS points
-        FROM city_stats s LEFT JOIN (SELECT COALESCE(city,'kerala') AS id, SUM(points)::bigint AS points FROM players WHERE test_marker IS NOT NULL GROUP BY 1) t ON t.id = s.id`);
+      /* #384 cumulative, per city, from real players only. It starts today and grows from zero: the old accumulator cannot be
+         un-mixed from my automation, so it is retired rather than patched. */
+      const r = await pool.query('SELECT city AS id, COALESCE(SUM(points),0)::int AS points FROM city_points GROUP BY 1');
       return r.rows.map(x => ({ id: x.id, points: Number(x.points) }));
     },
   };
