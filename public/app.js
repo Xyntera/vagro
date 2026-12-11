@@ -4845,7 +4845,11 @@ function boot() {
       /* #364 in a label-only district the chip is the only thing that names the landmark, so it keeps its words: a bare
          "36 m" tells a player a number and not what it is. Cities keep the compact pin and distance, because there the
          top bar and the arrival card already carry the name. */
-      const want = LABEL_ONLY_LANDMARKS[state.city] ? ((LABEL_ONLY_SHORT[state.city] || '') + ' · ' + v) : v;
+      /* #371 a bare "36 m" names nothing. Every chip now carries its subject - the district's short name, or the
+         city's landmark name - so the number always belongs to something. */
+      const nm = LANDMARK_NAMES[state.city];
+      const subject = LABEL_ONLY_SHORT[state.city] || (nm ? nm.replace(/ \([^)]*\)\s*$/, '') : '');
+      const want = subject ? (subject + ' · ' + v) : v;
       if (lht.dataset.d !== want) lht.dataset.d = want; }; new MutationObserver(syncD).observe(lht, { childList: true, characterData: true, subtree: true }); syncD(); } }
   /* #196 Invite (copy meet link) also lives in the Menu, optional */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-friends')) { const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'mmenu-friends'; fb.className = 'lk-icon'; fb.textContent = 'Friends'; fb.onclick = () => openFriends(); mp.append(fb); } } /* #195 */
