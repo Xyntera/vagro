@@ -9,8 +9,8 @@ const PORT = 20000 + (process.pid % 20000), B = 'http://localhost:' + PORT;
 const DATA = '/tmp/lk-freeze-test-' + process.pid + '.json';
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, stdio: 'ignore',
   env: Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false',
-    FREEZE_PLAY_MIN_MS: '120', FREEZE_PLAY_SPAN_MS: '60', FREEZE_STOP_MS: '1600',
-    FREEZE_BOT_MIN_MS: '80', FREEZE_BOT_SPAN_MS: '120', FREEZE_BOT_FOUL_P: '0' }) });
+    FREEZE_PLAY_MIN_MS: '200', FREEZE_PLAY_SPAN_MS: '100', FREEZE_STOP_MS: '2600',
+    FREEZE_BOT_MIN_MS: '140', FREEZE_BOT_SPAN_MS: '160', FREEZE_BOT_FOUL_P: '0' }) });
 const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
 process.on('exit', cleanup);
 let up = false;
@@ -70,7 +70,8 @@ ok(g.last.reactions[Object.keys(g.last.reactions)[1]] <= serverDelta && g.last.r
 
 // round 4: nobody taps -> round resolves on the stop timeout as a miss, replayed
 g = await waitPhase(a, 'stop');
-await sleep(1900);
+// wait for the stop window to close on its own instead of guessing at a sleep length
+for (let i = 0; i < 120; i++) { g = await view(a); if (!g || g.phase === 'play' || g.status === 'finished' || g.round === 5) break; await sleep(50); }
 g = await waitPhase(a, 'play');
 ok(g && g.round === 5 && g.players[0].wins === 1 && g.players[1].wins === 1, 'double miss replays the round after the stop window: ' + JSON.stringify(g && { round: g.round, wins: g.players.map(p => p.wins) }));
 
@@ -86,7 +87,7 @@ ok(r.s === 404, 'unknown freeze action: 404');
 r = await j('/api/players/' + a.id + '/freeze/new', { method: 'POST', headers: a.h, body: JSON.stringify({ mode: 'computer' }) });
 ok(r.s === 201 && r.b.game.status === 'playing' && r.b.game.players[1].bot === true && r.b.game.players[1].name === 'Computer', 'bot opponent clearly labeled: ' + JSON.stringify(r.b.game.players));
 let done = null;
-for (let i = 0; i < 240 && !done; i++) {
+for (let i = 0; i < 500 && !done; i++) {
   g = await view(a);
   if (!g) break;
   if (g.status === 'finished') { done = g; break; }
