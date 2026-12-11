@@ -1,4 +1,4 @@
-time: Fri Dec 11 06:15:56 IST 2026
-current item: #276 tag dim tier (near HUD dims to a third, crossing hides); distance jump not reproduced with two real players
-next step: instrument the pill distance raw value to chase the 191 m; decide if it was the probe
-last main commit: 356f1d1 #276 name tags dim to a third near the HUD column and hide only when they would cross the pill or goal line; #275 probe removed
+time: Fri Dec 11 06:22:30 IST 2026
+current item: #279 leaderboard tabs tablist/tab + aria-selected live; #276 tag dim tier
+next step: instrument fake-player effect on the real player's pill distance; check the pill repaint latch
+last main commit: 5dc39af #279 leaderboard tabs: real tablist/tab roles with aria-selected kept in sync (Jason A-4)
