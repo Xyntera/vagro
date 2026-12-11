@@ -3643,8 +3643,13 @@ async function shareCard() {
         const LH = seen >= 4 ? Math.max(4, hi - lo) : 19.4; /* nothing measurable: the Westerkerk numbers */
         const LR = seen >= 4 ? Math.max(2.5, rad) : 4;
         const T2 = Math.tan(42 * Math.PI / 360);
-        const fitH = (LH / 2) / T2, fitW = LR / (T2 * (1200 / 630));
-        const dist = Math.min(120, Math.max(10, Math.max(fitH, fitW) * 1.18));
+        /* Height decides the distance. Width does not, and that is a measured choice: the card is 1.9:1, so a shot that
+           fits the height already shows about 45 m of city at the Westerkerk's distance and 28 m at the pyramids', which
+           covers every landmark whose width is not several times its height. A width term was tried first and pushed the
+           Westerkerk out to 40 m, smaller than the frame it was tuned to, because the square's neighbours came along in
+           the measurement. LR is kept in the debug record for the day a landmark needs it. */
+        const fitH = (LH / 2) / T2;
+        const dist = Math.min(120, Math.max(10, fitH * 1.18));
         const aimY = seen >= 4 ? lo + LH * 0.45 : 9.2;
         cam2.fov = 42; cam2.aspect = 1200 / 630;
         cam2.position.set(SQX, aimY, SQZ + dist);
