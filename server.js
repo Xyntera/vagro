@@ -316,7 +316,14 @@ async function initPostgres(databaseUrl) {
     async readsSince(playerId, since) { const r = await pool.query('SELECT COUNT(*)::int AS n FROM postcard_reads r JOIN postcards q ON q.id=r.postcard_id WHERE q.player_id=$1 AND r.player_id<>$1 AND r.at > $2', [playerId, since]); return r.rows[0] ? r.rows[0].n : 0; },
     /* #387 how many real lines stand at this landmark, excluding the asker's own and excluding automation */
     async cityPostcardCount(city, excludeId) { const r = await pool.query(`SELECT COUNT(*)::int AS n FROM postcards q JOIN players p ON p.id=q.player_id WHERE q.city=$1 AND NOT q.hidden AND q.player_id<>$2 AND p.test_marker IS NULL`, [city, excludeId]); return r.rows[0] ? r.rows[0].n : 0; },
-    async cityPostcards(city, limit) { const r = await pool.query('SELECT id, city, from_city, from_country, text, at FROM postcards WHERE city=$1 AND NOT hidden ORDER BY at DESC LIMIT $2', [city, Math.max(1, Math.min(10, limit || 3))]); return r.rows; },
+    /* #390 a line is shown with who wrote it and where they are from - their passport country, never the city the card sits in.
+       A writer with no country gets no country: an empty space is honest, a constant is not. */
+    async cityPostcards(city, limit) {
+      const r = await pool.query(`SELECT q.id, q.city, q.text, q.at, p.name AS author, p.district
+        FROM postcards q JOIN players p ON p.id=q.player_id
+        WHERE q.city=$1 AND NOT q.hidden AND p.test_marker IS NULL ORDER BY q.at DESC LIMIT $2`, [city, Math.max(1, Math.min(10, limit || 3))]);
+      return r.rows.map(x => { const d = DISTRICTS.find(t => t[0] === x.district); return { id: x.id, city: x.city, text: x.text, at: x.at, author: x.author || null, country: d ? d[1] : null }; });
+    },
     /* #373 a report is one tap and one row per player per card; the second report hides the card from every reader */
     async reportPostcard(cardId, playerId) {
       await pool.query('INSERT INTO postcard_reports (postcard_id, player_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [cardId, playerId]);
