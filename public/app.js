@@ -510,8 +510,6 @@ let player = null, playerVel = new THREE.Vector3();
 const cam = { yaw: Math.PI, pitch: .42, dist: 8.2, fp: false, target: new THREE.Vector3() };
 const keys = {};
 const remotes = new Map();
-/* TEMP probe (#280): synthetic player through the presence path + real-player position log, one run */
-window.__lkFakeSet = (d) => { window.__lkFakeD = d; if (!window.__lkFakeT) window.__lkFakeT = setInterval(() => { try { const dd = window.__lkFakeD; if (dd == null) return; const key = 'probe_remote'; let R = remotes.get(key); if (!R) { const group = buildAvatar({}); scene.add(group); R = { base: 'ProbePlayer', emote: null, group, veh: null, vkind: null, tag: makeLabel('lk-nametag lk-nametag-remote', 'ProbePlayer'), tx: 0, tz: 0, dir: 0, moving: false }; remotes.set(key, R); } const x = player.x + Math.sin(player.dir) * dd, z = player.z + Math.cos(player.dir) * dd; R.group.position.set(x, worldData.groundY(x, z), z); R.tx = x; R.tz = z; window.__lkLog = window.__lkLog || []; if (window.__lkLog.length < 800) window.__lkLog.push({ t: Date.now() % 100000, px: +player.x.toFixed(1), pz: +player.z.toFixed(1), gx: +player.group.position.x.toFixed(1), gz: +player.group.position.z.toFixed(1), fx: +x.toFixed(1), fz: +z.toFixed(1), pill: (document.getElementById('first-goal-count') || {}).textContent }); } catch (e) {} }, 60); return { ok: 1 }; };
 const pickups = [];
 const labelPool = [];
 let rainPts = null, birdsGrp = null;
@@ -749,6 +747,7 @@ function syncDailyLine() {
   el.hidden = false;
 }
 setInterval(() => { try { syncDailyLine(); } catch (e) {} }, 3000);
+setInterval(() => { try { const fg = $('first-goal'); if (fg && !fg.hidden) syncFirstGoal(); } catch (e) {} }, 700); /* #281 the pill only repainted when the landmark distance changed, so a stale count (a spawn showing 191 m instead of 9 m) could sit there indefinitely */
 function renderGoals() {
   const s = goalState(), ul = $('goal-list'); ul.replaceChildren();
   for (const [k, label, need] of GOALS) {
