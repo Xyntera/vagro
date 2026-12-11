@@ -3592,11 +3592,27 @@ async function shareCard() {
        the picture should show the place, not a window. The player's own view is restored straight after. */
     const camCtl = (window.__lk && window.__lk.cam) || null;
     const dist0 = camCtl && typeof camCtl.dist === 'number' ? camCtl.dist : null;
-    /* cam.dist counts the other way round: a smaller number is the wider shot, measured on the live build */
-    if (dist0 != null) camCtl.dist = Math.max(8, dist0 - 9);
-    await new Promise(r => setTimeout(r, 260));
-    const frame = await grabFrame();
-    if (dist0 != null) camCtl.dist = dist0;
+    /* the stamp happens with the camera against the wall, so the card takes its own postcard shot: the real scene, framed
+       from the landmark square with the whole place in view, at the size the card needs. The player's camera and canvas
+       size are restored in the same task, so nothing on screen changes. */
+    let shot = null;
+    {
+      const R = window.__lk && window.__lk.renderer, S = window.__lk && window.__lk.scene, C = window.__lk && window.__lk.camera;
+      if (R && S && C) {
+        const w0 = R.domElement.width, h0 = R.domElement.height;
+        const p0 = C.position.clone(), q0 = C.quaternion.clone();
+        try {
+          R.setSize(1200, 630, false);
+          const cx = 0, cz = -26; /* every city's landmark stands in the square at (0,-26) */
+          C.position.set(cx, 13, cz + 52); C.lookAt(cx, 13, cz);
+          R.render(S, C);
+          shot = R.domElement.toDataURL('image/jpeg', 0.9); /* same task as the render: no preserveDrawingBuffer needed */
+        } catch { shot = null; }
+        C.position.copy(p0); C.quaternion.copy(q0);
+        try { R.setSize(w0, h0, true); } catch { /* the loop resets it next frame */ }
+      }
+    }
+    const frame = shot ? await (await fetch(shot)).blob() : await grabFrame();
     const W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H);
     if (frame) { try { const bmp = await createImageBitmap(frame); const sc = Math.max(W / bmp.width, H / bmp.height); const dw = bmp.width * sc, dh = bmp.height * sc; g.drawImage(bmp, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch { /* a card of the place name alone is still true */ } }
