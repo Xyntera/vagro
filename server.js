@@ -146,7 +146,8 @@ async function initPostgres(databaseUrl) {
      traffic question could not be answered from data. One row per player row (= one per join), updated as they act. */
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS ua text`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS referrer text`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, updated_at timestamptz not null default now())`); // #312 funnel: first-touch timestamps, one write per step per player for life, never sent to a client
+  await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, goal_done boolean not null default false, updated_at timestamptz not null default now())`); /* #371 goal_done: did this session finish the five-item goal, as opposed to how many items they picked up */
+  await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`); // #312 funnel: first-touch timestamps, one write per step per player for life, never sent to a client
   /* #248 Founder numbers are frozen on the row instead of being recomputed from join order.
      Until now a player's number was their position in the join order, so excluding test players (or deleting them later)
      would have renumbered real people. The one-time backfill below writes down exactly the numbers players already have,
@@ -255,7 +256,7 @@ async function initPostgres(databaseUrl) {
     async recordArrival(playerId, ua, referrer, city) { await pool.query('INSERT INTO arrivals (session_id, player_id, city, ua, referrer) VALUES ($1,$1,$2,$3,$4) ON CONFLICT (session_id) DO NOTHING', [playerId, city||null, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
     /* the only write path for an arrival's actions: four booleans, a high-water mark, and the last screen seen */
     async markArrival(playerId, key, val) {
-      const col = { moved: 'moved', stamped: 'stamped', chat: 'chat', travelled: 'travelled' }[key];
+      const col = { moved: 'moved', stamped: 'stamped', chat: 'chat', travelled: 'travelled', goal_done: 'goal_done' }[key];
       if (col) return pool.query(`UPDATE arrivals SET ${col}=true, updated_at=now() WHERE session_id=$1`, [playerId]);
       if (key === 'collected') return pool.query('UPDATE arrivals SET collected=GREATEST(collected,$2), updated_at=now() WHERE session_id=$1', [playerId, Number(val)||0]);
       if (key === 'last_screen') return pool.query('UPDATE arrivals SET last_screen=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
@@ -1603,6 +1604,7 @@ async function handleApi(req, res, url, parts) {
         if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st); if (st === 'stamp') store.markArrival(player.id, 'stamped').catch(() => {}); else if (st === 'pickup') store.markArrival(player.id, 'collected', Number(player.points) - JOIN_BONUS).catch(() => {}); else if (st === 'chat') store.markArrival(player.id, 'chat').catch(() => {}); }
         if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); store.markArrival(player.id, 'moved').catch(() => {}); } /* #368 same signal, second record: the per-arrival row */
         if (body && body.collected !== undefined) store.markArrival(player.id, 'collected', Number(body.collected) || 0).catch(() => {}); /* #369 the client counts its own pickups; the points column is not that count */
+        if (body && Number(body.goalDone) === 1) store.markArrival(player.id, 'goal_done').catch(() => {}); /* #371 */
         if (body && body.screen !== undefined) store.markArrival(player.id, 'last_screen', body.screen).catch(() => {});
       } catch { /* measurement must never fail a ping */ }
       let dropGot = 0;

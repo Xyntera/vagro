@@ -1,4 +1,4 @@
-time: Fri Dec 11 18:25:47 IST 2026
-current item: #369 arrival city+travelled; collect timed (hub 10s); Amsterdam blocked by queue order; 33m stop = landmark base, no bug
-next step: Waiting on main: queue order pick (a/b/c). Then ship and time Amsterdam 5/5.
-last main commit: 5c7ccaf #369c arrival row city from first ping; travelled means the row's city changed
+time: Fri Dec 11 18:33:23 IST 2026
+current item: #370 queue stamp,collect,traveler + 45s hunt handover; Amsterdam end-to-end 72s (stamp 23s, 5 collected 72s)
+next step: Next: observe the 45s handover firing in a real run; hub regression re-check done
+last main commit: 4e8cb53 #370 queue: stamp, collect, traveler; the hunt hands over at 45s
