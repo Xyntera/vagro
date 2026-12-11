@@ -746,6 +746,9 @@ function missionStep() {
      direction - the chevron and the beam point at the nearest item - so a stranger should meet it second and the hunt
      last. It used to be stamp, traveler, collect, and in a city whose items sit 27 m away that put the hunt in front of
      the only step a player can always follow. */
+  /* #441 after the stamp the next thing a player is told is the trail they are already on, not a chore about items:
+     the landmark they just reached is one stop of a walk through the world, and that walk has a next city in it. */
+  if (state._trailLine && state._trailCity === state.city) return 'trail';
   { const cg = GOALS.find(g => g[0] === 'collect'); if ((goalStateFast().n.collect || 0) < (cg ? cg[2] : 5)) return 'collect'; }
   if (state._trav && !(state._travFound && state._travFound[state.city])) {
     /* #370 the hunt must not hold the screen forever. The step gets its hint at 20 s (#252); if the traveler is still
@@ -774,6 +777,22 @@ function syncFirstGoal(dist) {
   if (missionStep() === 'collect') { el.hidden = true; return; }
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
   if (state.city !== 'elysiumhub' && !LANDMARK_NAMES[state.city]) { el.hidden = true; return; } /* #184 label-only districts have no stamp to chase: never show a stale 'Stamp the ...' goal there */
+  if (missionStep() === 'trail' && state._trailLine) {
+    const L = state._trailLine, lab = $('first-goal-label'), num = $('first-goal-count');
+    const nm = (CITY_DEFS[L.next] || {}).name || L.next;
+    /* the pill's count slot carries the actionable half - where the walk goes next - because that is the one thing a player
+       can act on; the count belongs in the label, where the pill already names its subject. */
+    const n = L.name + ' ' + L.count + ' of ' + L.stops;
+    if (lab && lab.textContent !== n) lab.textContent = n;
+    const nextTxt = 'next ' + nm;
+    if (num && num.textContent !== nextTxt) num.textContent = nextTxt;
+    el.dataset.here = ''; el.dataset.next = ''; el.dataset.trav = ''; el.dataset.welcome = ''; el.dataset.stamp = '';
+    el.classList.remove('is-done'); el.classList.add('is-live');
+    const al = L.name + ', ' + n + '. Next stop: ' + nm + '.';
+    if (el.getAttribute('aria-label') !== al) el.setAttribute('aria-label', al);
+    if (el.hidden) el.hidden = false;
+    return;
+  }
   if (state._fgStamp == null) { try { state._fgStamp = (goalState().n.stamp || 0) >= 1; } catch { state._fgStamp = false; } }
   /* #359 arriving in a city whose landmark is not stamped yet: the queue's next step speaks at once. #214 retires "Visit another city" after the player travels, but a retired instruction is not an empty screen - the stamp is a different instruction and it is standing right there. The chip stands down on its own because the pill now carries the same distance, and the chevron hides because the landmark is in view. */
   if (state._fgNext && missionStep() === 'stamp') {
@@ -3466,7 +3485,7 @@ function loop(t) {
         if (lht && lht.textContent !== st) lht.textContent = st;
       } else { lh.hidden = true; lh.classList.remove('is-share'); if (mb) mb.hidden = true; } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler') : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '')); if (!stampedHere && lht && lht.textContent !== t) lht.textContent = t;
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
-      if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); }
+      if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); if (state._trailCity !== state.city) { state._trailLine = null; state._trailCity = null; } /* #441 a trail line belongs to the city it was stamped in */ }
       if (!state._lmR) { let r = 0; for (const c of (worldData.colliders || [])) if (c.x === 0 && c.z === -26 && !c.off && c.r > r) r = c.r; state._lmR = r || 8; }
       if (!state._lmArrived && dist <= state._lmR + 1.5) { state._lmArrived = true; showArrival(nm); fireSparkles(player.x, 1.1, player.z); } // disc edge + small margin: fires at the walkable boundary for solid landmarks, at the structure base for walk-through towers
       if (state._fgDist !== dist || state._fgCity !== state.city) { state._fgDist = dist; state._fgCity = state.city; syncFirstGoal(dist); } /* #163 */
@@ -3729,7 +3748,20 @@ function showArrival(nm) {
   try { // trail progress toast: tell the player how far each trail has come when this city is a stop on it
     const vis = c => { try { return savedVisit(localStorage, state.account?.playerId, c); } catch { return false; } };
     const wc = window.LWX Layer?.collection?.()?.cities || [];
-    for (const t of trails) if (t.cities.includes(state.city)) { const r = trailProgress(t, state._passport, wc, vis); pushToast(r.next ? t.name + ': ' + r.count + '/' + r.stops.length + ' stops. Next: ' + r.next.charAt(0).toUpperCase() + r.next.slice(1) : t.name + ' complete. Badge earned in your Passport.', 'trail-progress'); }
+    /* #441 the trail line belongs on the card, not in a toast that vanishes: it is the only sentence in that moment about
+       what to do next, so it stays where the player is already reading and the pill takes it over when the card closes. */
+    state._trailLine = null; state._trailCity = null;
+    for (const t of trails) if (t.cities.includes(state.city)) {
+      const r = trailProgress(t, state._passport, wc, vis);
+      if (r.next) { state._trailLine = { name: t.name, count: r.count, stops: r.stops.length, next: r.next }; state._trailCity = state.city; }
+      else pushToast(t.name + ' complete. Badge earned in your Passport.', 'trail-progress');
+      break;
+    }
+    { const tl = $('la-trail'); if (tl) {
+        const L = state._trailLine;
+        tl.textContent = L ? (L.name + ' \u00b7 ' + L.count + ' of ' + L.stops + ' \u00b7 next ' + ((CITY_DEFS[L.next] || {}).name || L.next)) : '';
+        tl.hidden = !L;
+    } }
   } catch { /* toast is cosmetic */ }
   window.LW_SESSION_PASSPORT = state._passport; window.LW_PLAYER_NAME = (state.account && state.account.name) || window.LW_PLAYER_NAME; if (window.LWX Layer && window.LWX Layer.sessionStamp) window.LWX Layer.sessionStamp(state.city);
   if (Object.keys(state._passport).length >= Object.keys(LANDMARK_NAMES).length && !state._passportDone) { state._passportDone = true; for (let i = 1; i <= 3; i++) setTimeout(() => { if (player) fireSparkles(player.x, 1.1 + i * .5, player.z); }, i * 450); } // full passport: one extra sparkle salute, session flag only
