@@ -3603,42 +3603,15 @@ async function shareCard() {
         const p0 = C.position.clone(), q0 = C.quaternion.clone();
         try {
           R.setSize(1200, 630, false);
-          /* every city's landmark stands in the square at (0,-26). Measure the real thing instead of guessing: walk the
-             scene for the group standing there, take its bounding box, and frame its front face to fill the height with a
-             strip of ground left at the bottom for the words. */
-          const cx = 0, cz = -26;
-          let bb = null;
-          try {
-            /* measure only the meshes standing at the landmark square: the city around it is not the subject, and taking
-               the whole group's box was what pulled the camera back until the church was one building among many. */
-            const box = { minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity, n: 0 };
-            S.traverse(m => {
-              if (!m.isMesh || !m.geometry || !m.matrixWorld) return;
-              const e = m.matrixWorld.elements, wx = e[12], wy = e[13], wz = e[14];
-              if (wy > 46) return; /* the sky and high decoration are never the landmark */
-              const mat = m.material;
-              if (mat && (mat.transparent || mat.opacity < 1)) return; /* light beams and glow cones are not the building */
-              if (Math.hypot(wx - cx, wz - cz) > 13) return;
-              try {
-                m.geometry.computeBoundingBox(); const gb = m.geometry.boundingBox; if (!gb) return;
-                for (const p of [gb.min, gb.max]) {
-                  const w = p.clone().applyMatrix4(m.matrixWorld);
-                  box.minY = Math.min(box.minY, w.y); box.maxY = Math.max(box.maxY, w.y);
-                  box.minZ = Math.min(box.minZ, w.z); box.maxZ = Math.max(box.maxZ, w.z); box.n++;
-                }
-              } catch { /* one odd mesh never blocks the shot */ }
-            });
-            if (box.n > 3 && box.maxY - box.minY > 4) bb = box;
-          } catch { bb = null; }
-          const h = bb ? Math.min(30, Math.max(8, bb.maxY - bb.minY)) : 26; /* a stray tall mesh must not push the camera back */
-          const midY = bb ? (bb.minY + bb.maxY) / 2 : 13;
-          const midZ = bb ? (bb.minZ + bb.maxZ) / 2 : cz;
-          /* the camera's own aspect belongs to the phone; the card renders landscape, so set it for this one frame */
+          const cx = 0, cz = -26; /* every city's landmark stands in the square at (0,-26) */
+          /* A fixed, honest postcard framing instead of a measurement: the camera stands in the landmark square 36 m out and
+             9 m up, looking at the building's middle. Measuring the scene's meshes proved unreliable - the box came back
+             with the plaza furniture and pushed the camera out to a cityscape - so the framing is a constant that works for
+             the landmark every city builds in the same square. */
           const aspect0 = C.aspect;
           C.aspect = 1200 / 630; C.updateProjectionMatrix();
-          const dist = (h * 1.02) / (2 * Math.tan((C.fov * Math.PI / 180) / 2)); /* fill the frame height */
-          C.position.set(cx, midY, midZ + dist);
-          C.lookAt(cx, midY + h * 0.06, cz); /* tilt up a touch so the ground stays under the words */
+          C.position.set(cx, 9, cz + 36);
+          C.lookAt(cx, 12, cz);
           const av0 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
           const avWas = av0 ? av0.visible : null;
           if (av0) av0.visible = false; /* the card names the player; their head does not belong in the shot */
