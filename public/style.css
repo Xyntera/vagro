@@ -1639,12 +1639,15 @@ body:has(#ride-menu.open) #first-goal, body:has(#taxi-panel.open) #first-goal { 
 .lk-nametag-remote.lk-tag-tap { pointer-events: auto !important; cursor: pointer; }
 
 /* #290 the market-data caveat lives with the prices: it shows while the player is at a token board and never on arrival */
-#price-note { position: fixed; left: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 30; pointer-events: none; box-sizing: border-box; max-width: min(300px, calc(100vw - 24px)); padding: 6px 10px; border-radius: 10px; background: rgba(8, 11, 15, .82); color: rgba(255, 255, 255, .92); font: 500 11px/1.35 system-ui, sans-serif; text-align: left; }
+/* #375 the price disclaimer belongs under the top bar, not as a box across the bottom of the screen where it reads like another
+   product's footer: same words, one place, out of the way of the thumb pad. */
+#price-note { position: fixed; left: 12px; top: calc(var(--hud-h, 56px) + 8px); z-index: 30; pointer-events: none; box-sizing: border-box; max-width: min(300px, calc(100vw - 24px)); padding: 6px 10px; border-radius: 10px; background: rgba(8, 11, 15, .82); color: rgba(255, 255, 255, .92); font: 500 11px/1.35 system-ui, sans-serif; text-align: left; }
 @media (max-width: 520px) { #price-note { left: 10px; max-width: 236px; font-size: 10.5px; } }
 
 /* #295 the HUD yields to a token board: the goal pill and daily line drop to the bottom-left, clear of the prices, and come back when you walk away */
-body.lk-at-board #first-goal { top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; max-width: calc(100vw - 176px); padding-left: 10px; padding-right: 10px; }
-body.lk-at-board #daily-line { top: auto; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
+/* #375 at the price board the goal pill and daily line stand down rather than drop onto the thumb ring: the board is what
+t   the player is reading, and a pill laid across the thumb cue is unreadable and in the way. */
+body.lk-at-board #first-goal, body.lk-at-board #daily-line { display: none !important; }
 
 /* #372 postcards on the arrival card: one screened line, and who it came from */
 .lk-arrival #la-cards { pointer-events: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }

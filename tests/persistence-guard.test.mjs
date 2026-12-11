@@ -12,8 +12,8 @@ import { readFile } from 'node:fs/promises';
 
 const src = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 
-const selectMatch = src.match(/SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen", streak, last_day AS "lastDay" FROM players/);
-const SELECT_COLS = ['id', 'token', 'name', 'handle', 'district', 'city', 'points', 'look', 'auth', 'pos', 'facts', 'wallet', 'wallet_verified', 'joined_at', 'last_seen', 'streak', 'last_day'];
+const selectMatch = src.match(/SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen", streak, last_day AS "lastDay", tz_offset AS "tzOffset" FROM players/);
+const SELECT_COLS = ['id', 'token', 'name', 'handle', 'district', 'city', 'points', 'look', 'auth', 'pos', 'facts', 'wallet', 'wallet_verified', 'joined_at', 'last_seen', 'streak', 'last_day', 'tz_offset'];
 
 const insertMatch = src.match(/INSERT INTO players \(([^)]+)\)/);
 const INSERT_COLS = insertMatch ? insertMatch[1].split(',').map(s => s.trim()) : [];
@@ -30,6 +30,7 @@ const SETTERS = {
   addPoints: ['points'], // atomic SQL increment; putPlayer deliberately never overwrites points
   payLudo: ['points'],
   setStreak: ['streak', 'last_day'], // #304 consecutive days visited: one write path, counted server side once per UTC day
+  setTz: ['tz_offset'], // #375 the player's own UTC offset, written once and only when it changes
 };
 const SETTER_COLS = Object.values(SETTERS).flat();
 
@@ -41,7 +42,7 @@ test('getPlayer SELECT list stays in sync with the guard (edit both together)', 
 });
 
 test('every player column has an insert path', () => {
-  for (const c of SELECT_COLS) assert.ok(INSERT_COLS.includes(c) || c === 'facts' || c === 'wallet' || c === 'wallet_verified' || c === 'handle' /* set by the migration + setHandle, never by putPlayer */, `${c} missing from putPlayer INSERT (or its default/migration)`);
+  for (const c of SELECT_COLS) assert.ok(INSERT_COLS.includes(c) || c === 'facts' || c === 'wallet' || c === 'wallet_verified' || c === 'handle' /* set by the migration + setHandle, never by putPlayer */ || c === 'tz_offset' /* #375 defaulted at the migration, written only by setTz */, `${c} missing from putPlayer INSERT (or its default/migration)`);
 });
 
 test('every player column has an update path or is static by design', () => {
@@ -63,7 +64,7 @@ test('points is never overwritten by a full-row save (atomic writers only)', () 
 /* Dec 5 list item #2: every property the server reads or writes on a `player` object must map to a
    persisted column. A new `player.foo` with no column is a silent save drop waiting to happen. */
 test('every player.<field> used in server.js maps to a persisted column', () => {
-  const FIELD_TO_COL = { id: 'id', token: 'token', name: 'name', district: 'district', city: 'city', points: 'points', look: 'look', auth: 'auth', pos: 'pos', facts: 'facts', wallet: 'wallet', walletVerified: 'wallet_verified', joinedAt: 'joined_at', lastSeen: 'last_seen', streak: 'streak', lastDay: 'last_day' };
+  const FIELD_TO_COL = { id: 'id', token: 'token', name: 'name', district: 'district', city: 'city', points: 'points', look: 'look', auth: 'auth', pos: 'pos', facts: 'facts', wallet: 'wallet', walletVerified: 'wallet_verified', joinedAt: 'joined_at', lastSeen: 'last_seen', streak: 'streak', lastDay: 'last_day', tzOffset: 'tz_offset' };
   const used = [...new Set([...src.matchAll(/\bplayer\.([a-zA-Z_]+)/g)].map(m => m[1]))];
   for (const f of used) assert.ok(FIELD_TO_COL[f], `player.${f} is used in server.js but has no persisted column - add a column, write path and guard entry`);
   for (const col of Object.values(FIELD_TO_COL)) assert.ok(SELECT_COLS.includes(col), `${col} not in SELECT list`);
