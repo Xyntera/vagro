@@ -1,4 +1,4 @@
-time: Fri Dec 11 16:56:26 IST 2026
-current item: #361 quick-move rail is drawn SVG, not emoji text (four of six were missing-glyph boxes)
-next step: chat quick-reaction pills still emoji; first-mission stamp pill shows a chevron while the arrival one hides it
-last main commit: 016a797 #361 the quick-move rail is drawn SVG, not emoji text: four of the six were rendering as missing-glyph boxes on a renderer without those glyphs
+time: Fri Dec 11 17:00:03 IST 2026
+current item: #362 one chevron rule from the objective (travel only); chat quick reactions drawn, still send the character
+next step: none outstanding on the arrival work; watch for the group post
+last main commit: ce3a32b #362 one chevron rule from the objective: only the travel pill carries it; the chat quick reactions are drawn and still send the character
