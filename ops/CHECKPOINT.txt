@@ -1,4 +1,4 @@
-time: Fri Dec 11 19:00:38 IST 2026
-current item: #373 postcards on arrival + one-tap report with auto-hide + ops cleanup; all test lines hidden; card height 35%
-next step: Next: fix the arrival card overlapping the walk hint and thumb pad (translucent where they cross)
-last main commit: ad3b0fc #373b arrival card survives the city-change hide
+time: Fri Dec 11 19:04:49 IST 2026
+current item: #373d card owns the screen (hint+thumb hidden), header count matches list; Amsterdam cleared of test lines
+next step: Next: visible streak (days in a row on the HUD) + daily goal that changes with the day
+last main commit: 70d0a98 #373d card owns the screen: hint and thumb cue stand down; header count matches the list
