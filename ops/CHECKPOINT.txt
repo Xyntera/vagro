@@ -1,4 +1,4 @@
-time: Fri Dec 11 06:59:20 IST 2026
-current item: #289 proven: pickup label paints facing item, name tag dim tier fires at 0.34 (two real players, same city)
-next step: next: first-stranger moment = Montra market-data toast on arrival; awaiting main's choice of fix (board proximity vs 8s delay) before shipping
-last main commit: 108de6a #289 remove the temporary near-pickup probe
+time: Fri Dec 11 07:20:15 IST 2026
+current item: #290-#293 market-data caveat moved off arrival to a muted line shown within 35 m of a token board; live 8332df8 probe-free
+next step: next: live board frame opportunistically; keep walking the new-player path for the next guess-moment
+last main commit: 8332df8 #293 board note covers the distance the boards are readable from (35 m), still clear of the spawn point

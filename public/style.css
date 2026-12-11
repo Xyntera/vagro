@@ -1593,8 +1593,8 @@ body:has(#ride-menu.open) #first-goal, body:has(#taxi-panel.open) #first-goal { 
 .lk-nametag-remote.lk-tag-tap { pointer-events: auto !important; cursor: pointer; }
 
 /* #290 the market-data caveat lives with the prices: it shows while the player is at a token board and never on arrival */
-#price-note { position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 30; pointer-events: none; text-align: center; font: 400 11px/1.35 system-ui, sans-serif; color: rgba(255, 255, 255, .52); text-shadow: 0 1px 2px rgba(0, 0, 0, .75); }
-@media (max-width: 520px) { #price-note { left: 10px; right: auto; max-width: 236px; text-align: left; font-size: 10.5px; } }
+#price-note { position: fixed; left: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 30; pointer-events: none; box-sizing: border-box; max-width: min(300px, calc(100vw - 24px)); padding: 6px 10px; border-radius: 10px; background: rgba(8, 11, 15, .82); color: rgba(255, 255, 255, .92); font: 500 11px/1.35 system-ui, sans-serif; text-align: left; }
+@media (max-width: 520px) { #price-note { left: 10px; max-width: 236px; font-size: 10.5px; } }
 
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
