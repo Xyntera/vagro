@@ -3629,10 +3629,11 @@ async function postcardsShow(city, opts) {
   const stamped = !!(state._passport && state._passport[city]);
   if (leave) leave.hidden = !stamped || !state.account;
   if (!state.account) return 0;
-  let cards = [];
+  let cards = [], total = 0;
   try {
     const r = await api('/players/' + state.account.playerId + '/postcards?city=' + encodeURIComponent(city));
     cards = (r && r.cards) || [];
+    total = Number(r && r.total) || 0;
   } catch { return 0; }
   /* #387 the passport line belongs on the stamp card even when nobody has left a line here yet */
   if (!cards.length && !(state._passport && state._passport[city])) return 0;
@@ -3653,7 +3654,7 @@ async function postcardsShow(city, opts) {
   /* #387 the stamp's meaning, in the same slot as the reward and only when this city is in their passport */
   { const pl = $('la-passport'); if (pl) {
       if (state._passport && state._passport[city]) {
-        const n = Number(r && r.total) || 0;
+        const n = total;
         pl.textContent = n > 0 ? ('In your passport \u00b7 ' + n + (n === 1 ? ' line' : ' lines') + ' here from other travellers') : 'In your passport \u00b7 the first line here will be yours';
         pl.hidden = false;
       } else { pl.hidden = true; pl.textContent = ''; }
