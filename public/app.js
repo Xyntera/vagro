@@ -9,7 +9,7 @@ import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
 /* Little World - independent 3D game inspired by Little Kerala. Three.js client wired to this app's own /api. */
-import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry} from '/vendor/three.module.js';
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry} from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE } from '/world.js';
 import { createRecoveryNotice } from '/graphics-recovery.js';
 import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES, cityAmbienceKind, loadCities, prefetchCities } from '/cities-lazy.js'; /* #205: the city data now arrives after the join card paints - await loadCities() before reading any of it */
@@ -3600,20 +3600,48 @@ async function shareCard() {
       const hidden = [];
       try {
         const cam2 = C.clone();
-        /* 46 m out at a 36 degree field of view covers ~30 m of height, so a 26 m landmark fills the frame with a strip of
-           sky and a strip of ground; the aim sits a metre above the middle so the base stays clear of the words. */
-        /* measured off the live frame, not assumed: the Westerkerk stands about 17.5 m to its crown, so 25 m out at 42
-           degrees covers ~19 m of height and the landmark fills the frame with a strip of sky above and ground below. */
-        cam2.fov = 42; cam2.aspect = 1200 / 630;
-        cam2.position.set(0, 9.5, -26 + 30); /* the landmark square is at (0,-26) in every city */
-        cam2.lookAt(0, 9.8, -26);
-        cam2.updateProjectionMatrix();
         if (av0) av0.visible = false;
         S.traverse(o => {
           if (!o.isMesh || !o.visible) return;
           const m = o.material;
           if (m && m.transparent && (m.opacity === undefined || m.opacity < 0.6)) { hidden.push(o); o.visible = false; }
         });
+        /* #416 the shot measures the landmark instead of assuming one distance for all of them. The hand-tuned 30 m framed
+           the Westerkerk and left the Giza pyramids sitting in the bottom half of the card under a band of empty sky: a
+           church tower and a pyramid do not share a camera. So the shot unions the landmark's own meshes in the square,
+           then fits their height and width into the card's field of view. Checked against the frame that was tuned by eye:
+           the Westerkerk measures 19.4 m and this returns a 30 m shot with the camera at 9.2 m, which is that frame.
+           Meshes wider than 40 m or shorter than 1.2 m are the ground, the roads and the paving, not the landmark. */
+        const SQX = 0, SQZ = -26; /* the landmark square is at (0,-26) in every city */
+        let lo = 1e9, hi = -1e9, rad = 0, seen = 0;
+        {
+          const bb = new Box3();
+          S.traverse(o => {
+            if (!o.isMesh || !o.visible || !o.geometry) return;
+            bb.setFromObject(o);
+            if (!isFinite(bb.min.y) || bb.max.y - bb.min.y < 0.5) return;
+            const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+            if (Math.hypot(cx - SQX, cz - SQZ) > 16) return;
+            if (Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) > 40) return;
+            if (bb.max.y < 1.2) return;
+            seen++;
+            lo = Math.min(lo, bb.min.y); hi = Math.max(hi, bb.max.y);
+            for (const px of [bb.min.x, bb.max.x]) for (const pz of [bb.min.z, bb.max.z]) {
+              const d = Math.hypot(px - SQX, pz - SQZ); if (d > rad) rad = d;
+            }
+          });
+        }
+        const LH = seen >= 4 ? Math.max(4, hi - lo) : 19.4; /* nothing measurable: the Westerkerk numbers */
+        const LR = seen >= 4 ? Math.max(3, rad) : 7.5;
+        const T2 = Math.tan(42 * Math.PI / 360);
+        const fitH = (LH / 2) / T2, fitW = LR / (T2 * (1200 / 630));
+        const dist = Math.min(120, Math.max(10, Math.max(fitH, fitW) * 1.18));
+        const aimY = seen >= 4 ? lo + LH * 0.45 : 9.2;
+        cam2.fov = 42; cam2.aspect = 1200 / 630;
+        cam2.position.set(SQX, aimY, SQZ + dist);
+        cam2.lookAt(SQX, aimY, SQZ);
+        cam2.updateProjectionMatrix();
+        window.__lkShareCam = { dist: +dist.toFixed(2), aimY: +aimY.toFixed(2), h: +LH.toFixed(2), r: +LR.toFixed(2), meshes: seen };
         if (R) R.setSize(1200, 630, false);
         R.render(S, cam2);
         frame = await (await fetch(R.domElement.toDataURL('image/jpeg', 0.9))).blob();
