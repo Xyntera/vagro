@@ -652,6 +652,11 @@ body.lk-scene-text-hidden.lk-crossing-scene :is(#landmark-hint,.lk-hints){visibi
 .lk-mmenu #menu-close{border:0;background:#286251;min-width:100px}.lk-mmenu #btn-sit{width:auto}
 #ride-bar{top:auto;right:12px;bottom:84px;max-width:250px;max-height:calc(100dvh - 170px);display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;overflow:visible}
 #ride-bar>button{min-height:48px;min-width:70px;padding:10px 12px;border:1px solid #ffffff30;box-shadow:0 3px 10px #0002}
+/* #323 the ride bar is a wrapping flex row, and the container itself was eating drags that were meant for the
+   camera: a drag over the gaps between Run, Jump and the mic did nothing at all. The gaps are transparent to
+   touches now and every button keeps its own tap, so a tap on Run or Jump behaves exactly as before. */
+#ride-bar { pointer-events: none; }
+#ride-bar > * { pointer-events: auto; }
 #ride-menu.open{position:fixed;right:12px;top:100px;bottom:148px;width:min(310px,calc(100vw - 24px));max-height:none;padding:12px;border-radius:18px;background:#103e35f5;box-shadow:0 10px 40px #0005;box-sizing:border-box}
 .lk-mmenu-on .lk-goal{top:66px}.lk-mmenu-on .lk-landmark{top:104px}
 @media(min-width:641px){#ride-bar{bottom:82px}.lk-mmenu{right:16px}.lk-mmenu-on .lk-hints{bottom:36px}.lk-mmenu-on .lk-district-tag{bottom:72px}}
