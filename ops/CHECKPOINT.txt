@@ -1,4 +1,4 @@
-time: Fri Dec 11 16:17:05 IST 2026
-current item: #354 mission ends when its last step is done (HUD hands back to the next goal); #355 compact landmark chip clears the City goal bar
-next step: prove chip-vs-goal-bar non-intersection in one frame where the bar renders; catch the band on a hardware-GL context
-last main commit: 8cb1b58 #354 the mission ends when its last step is done: the HUD hands straight back to the daily goals; #355 the compact landmark chip clears the City goal bar instead of sitting under it
+time: Fri Dec 11 16:26:44 IST 2026
+current item: #356 one instruction at a time past the mission: pill owns the screen, daily line stands down (verified live with a real 5/5 walk)
+next step: catch the City goal bar actually rendering (its display:none rule is unexplained) and the chip+bar co-live frame
+last main commit: edabb3d #356 one instruction at a time past the mission: the goal pill owns the screen whenever it has something to say, and the daily line stands down
