@@ -2427,7 +2427,10 @@ async function pollWorld() {
     if (r.goal) { let mine = 0; try { mine = goalState().n.collect || 0; } catch { mine = 0; }
       document.body.classList.toggle('cg-idle', !(r.goal.points > 0 || mine > 0));
       /* #384 an empty city says so in one line instead of a bar at zero */
-      $('goal-num').textContent = r.goal.points > 0 ? (r.goal.points + '/' + r.goal.target) : 'no score yet'; $('goal-bar').style.width = Math.min(100, r.goal.points / r.goal.target * 100) + '%'; if (state._round !== undefined && r.goal.rounds > state._round && state._roundCity === state.city) { pushToast('City goal reached! ' + ((CITY_DEFS[state.city] || {}).name || 'Kerala') + ' collected 500 points together', null, true); chime([523, 659, 784, 1047], .5); } state._round = r.goal.rounds; state._roundCity = state.city; }
+      /* #397 the bar wraps at the target, so a city that has already finished a round landed on zero and said "no score yet" - a zero that was not true.
+         A city that has collected says which round it is on instead; only a city with nothing collected says there is no score. */
+      $('goal-num').textContent = r.goal.points > 0 ? (r.goal.points + '/' + r.goal.target)
+        : (r.goal.rounds > 0 ? ('round ' + (r.goal.rounds + 1) + ' of ' + r.goal.target) : 'no score yet'); $('goal-bar').style.width = Math.min(100, r.goal.points / r.goal.target * 100) + '%'; if (state._round !== undefined && r.goal.rounds > state._round && state._roundCity === state.city) { pushToast('City goal reached! ' + ((CITY_DEFS[state.city] || {}).name || 'Kerala') + ' collected 500 points together', null, true); chime([523, 659, 784, 1047], .5); } state._round = r.goal.rounds; state._roundCity = state.city; }
     if(recoveringBalls)for(const b of balls){b.owner=null;b.vx=b.vz=0;delete b.tx;delete b.tz;delete b.tvx;delete b.tvz;}
     if (Array.isArray(r.bb) && r.city === state.city) adoptBalls(r.bb,recoveringBalls); // 118v
   } catch {if(_pg===state._cityGen&&_pc===state.city&&_ps>=worldPollApplied&&!state.transit&&!state._protoPrague)worldConnectionStatus(true);} finally {clearTimeout(timeout);}
