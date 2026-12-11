@@ -1,4 +1,4 @@
-time: Sat Dec 12 01:37:14 IST 2026
-current item: #426/#427 read loop proven; own-line frame captured with the card open; code notes in place for marked-visibility and one-shot receipts
-next step: Next: main's call on clearing rig lines from Amsterdam; first real share/postcard watches still 0
-last main commit: 93b544c #427 the postcard count describes the same set the list shows, and the card stops telling a writer the first line will be theirs (#226)
+time: Sat Dec 12 01:48:40 IST 2026
+current item: #428/#429 marked accounts invisible in the world to real players (proven via anonymous /api/world: 2 marked active, 0 returned); header counts own line correctly; rig reads never create receipts for real authors; receipts consumed only by a surface that shows them; all rig content deleted (0 postcards, 0 cards, 0 reads)
+next step: Next: real-to-real world visibility unproven (no real player active); first real card/postcard watches still 0
+last main commit: c9f76f9 #429 a rig read never tells a real author a human read their line, and receipts are only consumed by a surface that shows them (#228)
