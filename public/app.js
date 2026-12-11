@@ -4099,7 +4099,6 @@ async function loadCityBody(id, gen) {
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
-  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('probe')) { window.__dbg = { pos: () => (player ? [+player.x.toFixed(2), +player.z.toFixed(2)] : null), pickups: () => pickups.map(q => ({ x: +q.x.toFixed(1), z: +q.z.toFixed(1), alive: !!q.alive, name: q.type && q.type.name, vis: !!(q.model && q.model.visible) })), goals: () => ({ goal: (document.getElementById('first-goal') || {}).textContent, daily: (document.getElementById('daily-line') || {}).textContent }) }; } /* TEMP PROBE #324: are the near-spawn pickups there and do they die on contact */
   const _kids = new Set(scene.children);
   worldData = null;
   const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };
