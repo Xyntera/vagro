@@ -771,6 +771,7 @@ function syncFirstGoal(dist) {
     if (state._nudgeX == null || Math.hypot(px - state._nudgeX, pz - state._nudgeZ) > 0.35) { state._nudgeX = px; state._nudgeZ = pz; state._lastMoveAt = now; }
     state._stuck = (now - (state._lastMoveAt || now)) > 25000; }
   if (el.dataset.stamp === '1') el.dataset.stamp = ''; /* #359 the chevron rule is per state, so clear it on every pass */
+  if (el.dataset.trail === '1') el.dataset.trail = ''; /* #441 the trail pill may use the wider line; every other state goes back to the normal width */
   /* #337 while the mission is on its collect step the daily line carries it, count and all, so the pill stands down:
      two instructions were back on screen the moment the traveler was found, the pill saying "visit another city"
      while the line said "collect 5 items". One at a time, as queued. */
@@ -787,6 +788,7 @@ function syncFirstGoal(dist) {
     const nextTxt = 'next ' + nm;
     if (num && num.textContent !== nextTxt) num.textContent = nextTxt;
     el.dataset.here = ''; el.dataset.next = ''; el.dataset.trav = ''; el.dataset.welcome = ''; el.dataset.stamp = '';
+    el.dataset.trail = '1';
     el.classList.remove('is-done'); el.classList.add('is-live');
     const al = L.name + ', ' + n + '. Next stop: ' + nm + '.';
     if (el.getAttribute('aria-label') !== al) el.setAttribute('aria-label', al);
