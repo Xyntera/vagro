@@ -3586,9 +3586,23 @@ function showArrival(nm) {
   const panelOpen = state.panel && state.panel !== 'none';
   el.hidden = !!panelOpen; // stamp lands either way; the banner yields to any open side panel
   try { postcardsShow(state.city); state._pcShownAt = Date.now(); } catch { /* a postcard never blocks a stamp */ } /* #372 */
+  try { claimStamp(state.city); } catch { /* a reward must never block a stamp */ } /* #380 */
   if (!panelOpen) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
 }
 function hideArrival() { const el = $('landmark-arrival'); if (el) { el.hidden = true; el.classList.remove('is-cards'); } clearTimeout(arrivalTimer);
+}
+/* #380 the first stamp of a landmark pays, and the card says so next to the score: the number moves at the moment they did
+   the thing. The server decides - the insert into stamps is the test - so a re-stamp of the same landmark pays nothing and
+   two taps in flight cannot pay twice. */
+async function claimStamp(city) {
+  const el = $('la-award'); if (el) { el.hidden = true; el.textContent = ''; }
+  if (!state.account || !state.account.playerId) return;
+  try {
+    const r = await api('/players/' + state.account.playerId + '/stamp', { method: 'POST', body: JSON.stringify({ city }) });
+    if (!r || !r.ok) return;
+    if (typeof r.points === 'number') setPoints(r.points);
+    if (Number(r.awarded) > 0 && el) { el.textContent = '+' + r.awarded + ' points \u00b7 first stamp here'; el.hidden = false; }
+  } catch { /* offline: the stamp still counts in the passport */ }
 }
 /* ---------- #372 postcards: one screened line left at a landmark, read by whoever lands there next ---------- */
 async function postcardsShow(city, opts) {

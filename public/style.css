@@ -1666,6 +1666,8 @@ body.lk-at-board #first-goal, body.lk-at-board #daily-line { display: none !impo
 .lk-arrival #la-send { min-height: 44px; padding: 0 16px; background: #ffa65c; color: #07090b; border-color: #ffa65c; font-weight: 700; }
 .lk-arrival #la-send:disabled { opacity: .6; }
 @media (max-width: 640px) { .lk-pc p { font-size: 12px; } }
+.lk-arrival #la-award { margin-top: 4px; color: #ff8a2a; font-size: 13px; font-weight: 700; }
+.lk-arrival #la-award[hidden] { display: none; }
 .lk-arrival.is-cards { z-index: 60; }
 #panel-goals .gl-item.is-today::after { content: 'TODAY'; position: absolute; right: 0; top: 8px; font-size: 9.5px; letter-spacing: .8px; color: #ffa65c; font-weight: 700; } /* #374 the day's goal is marked in the list */
 #panel-goals .gl-item.is-today { padding-right: 56px; }

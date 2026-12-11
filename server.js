@@ -97,6 +97,10 @@ function seasonTime() {
   return { now, endsAt: SEASON_END, status: now < SEASON_END ? 'active' : 'ended' };
 }
 const JOIN_BONUS = 15;
+/* #380 what the first stamp of a landmark pays, calibrated against the item ladder (flower 5, mango 10, jackfruit 15,
+   umbrella 25, banana 100 by rarity) and the traveler, which pays nothing: the stamp must be the biggest single reward of
+   a first session, so it sits above the rarest item without making that find worthless. */
+const STAMP_POINTS = 120;
 const PRESENCE_TTL_MS = 60 * 1000;
 const PV_CLAIM_TTL_MS = 14 * 1000;
 const pvClaims = new Map();
@@ -149,6 +153,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS referrer text`);
   await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, goal_done boolean not null default false, updated_at timestamptz not null default now())`); /* #371 goal_done: did this session finish the five-item goal, as opposed to how many items they picked up */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS stamps (player_id text not null, city text not null, at timestamptz not null default now(), primary key (player_id, city))`); /* #380 one row per landmark per player: the stamp that pays, and the only thing that decides whether it is the first */
   await pool.query(`CREATE TABLE IF NOT EXISTS postcards (id bigserial primary key, city text not null, player_id text not null, from_city text, from_country text, text text not null, hidden boolean not null default false, at timestamptz not null default now())`); /* #372 one short line left at a landmark; screened on write, read by anyone who lands there */
   await pool.query(`CREATE INDEX IF NOT EXISTS postcards_city_at ON postcards (city, at DESC)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS postcard_reports (postcard_id bigint not null, player_id text not null, at timestamptz not null default now(), primary key (postcard_id, player_id))`); /* #373 one report per player per card; two reports hide it */ // #312 funnel: first-touch timestamps, one write per step per player for life, never sent to a client
@@ -257,6 +262,8 @@ async function initPostgres(databaseUrl) {
     async setTz(id, off) { await pool.query('UPDATE players SET tz_offset=$2 WHERE id=$1 AND tz_offset<>$2', [id, Number(off) || 0]); }, /* #375 one write, only when it changes */ /* #304 the one write path for the streak columns */ /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
     /* #312 the one write path for the funnel column: first touch only, so at most one write per step per player, ever */
     async markProgress(id, step) { await pool.query("UPDATE players SET progress = progress || jsonb_build_object($2::text, $3::bigint) WHERE id=$1 AND NOT (progress ? $2)", [id, step, Date.now()]); },
+    /* #380 the first stamp of a landmark: the insert is the test, so two taps in flight can only pay once */
+    async claimStamp(playerId, city) { const r = await pool.query('INSERT INTO stamps (player_id, city) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city]); return r.rowCount > 0; },
     /* #372 postcards: one line per card, screened before it is written, read newest-first for a city */
     async addPostcard(city, playerId, fromCity, text) {
       const c = CITIES.find(x => x[0] === fromCity);
@@ -469,7 +476,7 @@ function initJson(file) {
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) p.testMarker = marker; else delete p.testMarker; save(); },
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1204,6 +1211,16 @@ async function handleApi(req, res, url, parts) {
       const from = arrivalCity.get(player.id) || player.city || '';
       const card = await store.addPostcard(city, player.id, from, text);
       return send(res, 200, { ok: true, card });
+    }
+    if (action === 'stamp') { /* #380 the first stamp of a landmark pays; every later stamp of the same one pays nothing */
+      if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
+      const body = await readBody(req);
+      const city = String(body.city || '');
+      if (!CITIES.some(c => c[0] === city)) return send(res, 400, { error: 'unknown city' });
+      const first = await store.claimStamp(player.id, city);
+      if (!first) return send(res, 200, { ok: true, awarded: 0, points: Number(player.points) || 0 });
+      const total = await store.addPoints(player.id, STAMP_POINTS);
+      return send(res, 200, { ok: true, awarded: STAMP_POINTS, points: total == null ? Number(player.points) + STAMP_POINTS : total });
     }
     if (action === 'postcards-report') { /* #373 one tap from the card; two reports hide it */
       if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
