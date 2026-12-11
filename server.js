@@ -2208,7 +2208,11 @@ async function handleApi(req, res, url, parts) {
     const pid = String(body.playerId || '');
     const pl = pid ? await store.getPlayer(pid) : null;
     if (!pl || !m || !checkToken(pl.token, req.headers.authorization)) return send(res, 401, { error: 'sign in to your explorer first' });
-    if (pl.test_marker) return send(res, 403, { error: 'test accounts do not publish cards' });
+    /* #419 a probe gets a dry run: the same checks, the same encode, the image handed back and nothing stored. A test
+       account must never be able to publish a card, and a probe must not need an unmarked account for the seconds it
+       takes to share - that window is exactly where a half-finished probe could leave a card behind. */
+    const dry = body.dry === true;
+    if (!dry && pl.test_marker) return send(res, 403, { error: 'test accounts do not publish cards' });
     const city = String(body.city || '').slice(0, 40);
     if (!CITY_LATLON[city]) return send(res, 400, { error: 'unknown city' });
     const atSlug = String(body.at || '').replace(/[^a-z0-9-]/g, '').slice(0, 32);
@@ -2217,6 +2221,7 @@ async function handleApi(req, res, url, parts) {
     let buf;
     try { buf = Buffer.from(b64, 'base64'); } catch { buf = null; }
     if (!buf || buf.length < 2000 || buf.length > 300 * 1024 || buf[0] !== 0xFF || buf[1] !== 0xD8 || buf[2] !== 0xFF) return send(res, 400, { error: 'expected a JPEG under 300 KB' });
+    if (dry) return send(res, 200, { dry: true, city, bytes: buf.length, jpeg: 'data:image/jpeg;base64,' + buf.toString('base64') });
     const id = crypto.randomBytes(8).toString('base64url').replace(/[^A-Za-z0-9]/g, '').slice(0, 10);
     const title = String(body.title || '').replace(/[<>\r\n]/g, ' ').trim().slice(0, 80);
     await store.putShareCard(id, pl.id, city, atSlug, title, buf);
