@@ -9,7 +9,7 @@ import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
 /* Little World - independent 3D game inspired by Little Kerala. Three.js client wired to this app's own /api. */
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry} from '/vendor/three.module.js';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry} from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE } from '/world.js';
 import { createRecoveryNotice } from '/graphics-recovery.js';
 import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES, cityAmbienceKind, loadCities, prefetchCities } from '/cities-lazy.js'; /* #205: the city data now arrives after the join card paints - await loadCities() before reading any of it */
@@ -1251,21 +1251,7 @@ function seedNearSpawn(x, z) {
   for (const [ahead, side] of spots) {
     const px = x + ux * ahead + lx * side, pz = z + uz * ahead + lz * side;
     if (!free(px, pz)) continue;
-    const pk = spawnPickup({ x: px, z: pz }); made++;
-    /* #331 the guided item is the one a brand new player is meant to walk onto first, so it has to read at five
-       metres without being told to look: bigger, lifted off the ground, and carrying the same warm glow the
-       traveler got. The other items keep their own look. */
-    if (made === 1) {
-      try {
-        pk.guided = true;
-        pk.model.scale.setScalar(2.1);
-        pk.model.traverse(o => { if (o.material && o.material.emissiveIntensity !== undefined) o.material.emissiveIntensity = .62; });
-        /* pale and bright on purpose: the spawn faces the orange landmark disc, and an orange item on an orange floor
-           is camouflaged. A warm white core reads against both the disc and the tan pavement. */
-        const glow = new Mesh(new SphereGeometry(1.35, 12, 10), new MeshBasicMaterial({ color: '#fff1d0', transparent: true, opacity: .5, depthWrite: false, blending: AdditiveBlending }));
-        glow.renderOrder = 2; pk.model.add(glow);
-      } catch (e) { /* a bigger cue must never break the seed */ }
-    }
+    spawnPickup({ x: px, z: pz }); made++; /* #340 the guided-item treatment that lived here never ran: pickups are re-synced from the server after the build, which replaces every seeded item, so a flag set at seed time is gone before the player sees it. The marker and the chevron do that job now. */
   }
   return made;
 }
@@ -4186,6 +4172,7 @@ async function loadCityBody(id, gen) {
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('probe')) { window.__hits = {}; canvas.addEventListener('pointerdown', e => { const k = Math.round(e.clientX) + ',' + Math.round(e.clientY); window.__hits[k] = (window.__hits[k] || 0) + 1; }, { capture: true, passive: true }); } /* TEMP PROBE #341: does a touch at a given point reach the canvas */
   const _kids = new Set(scene.children);
   worldData = null;
   const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };
