@@ -1,4 +1,4 @@
-time: Fri Dec 11 21:41:46 IST 2026
-current item: #397 false zero on city bar; #398 corner label stops repeating the city; leaderboard #396 above join bonus
-next step: Next: fix the board-camera rig and get the board face frame
-last main commit: 3e0af99 #398 the corner city label goes when it only repeats the brand bar; it stays for a district or a crossing
+time: Fri Dec 11 22:06:51 IST 2026
+current item: #399 share card live: /s/<id> previews a real JPEG of the real place and drops the visitor into that city
+next step: Next: board face rig camera; then whatever main wants after the share card
+last main commit: 2b93269 #399g the share card frames the landmark tighter: 40 m back, level with the tower
