@@ -1691,6 +1691,10 @@ body.lk-card-up #daily-line { display: none !important; } /* #389 while someone 
 .lk-stamp .lk-share-row .lk-btn { min-height: 44px; padding: 0 16px; }
 /* #426 the receipt on a passport row: one line, in the row where the line lives, in the same quiet voice as the visit count. */
 .lk-stamp .lk-read-receipt { display: block; margin-top: 4px; color: #ffd98a; font-style: normal; font-size: 12px; }
+/* #441 the trail line lives on the card, where the toast used to be: the best sentence the game produces should not be
+   the one that disappears, and the pill takes it over when the card closes. Same quiet voice as the passport line. */
+.lk-arrival #la-trail { margin-top: 4px; color: #ffd98a; font-size: 13px; font-weight: 700; }
+.lk-arrival #la-trail[hidden] { display: none; }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }

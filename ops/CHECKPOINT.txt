@@ -1,4 +1,4 @@
-time: Sat Dec 12 03:22:46 IST 2026
-current item: #438 /api/people now four numbers: peopleSince 0, peopleBeforeCutoff 49 (floor, with evidence sub-counts 3 UA / 36 district / 14 isolated), unknownOlder 352, markedRigs 724; disjoint by construction, test enforces it
-next step: Next: watches idle
-last main commit: a3a6c79 #438 the people number becomes three: certain since the cutoff, a floor before it on recorded evidence, and the unknown remainder that never joins either (#232)
+time: Sat Dec 12 05:08:31 IST 2026
+current item: #440 smoke rig rebuilt (37s, all steps pass); stamp-card finding: card is entirely about what just happened, the only forward-looking line is a toast that vanishes, after it hides the standing instruction is 'Collect 5 items 0/5' plus the share line = two instructions; options A (trail on the card), B (place's next step primary), C (tomorrow line) sent to main
+next step: Next: main picks A/B/C; rigs in /tmp/rec: smokeloop.js, stampcard.js
+last main commit: 310ac26 #439 the people evidence needs a real user agent value and a real district, not an empty string (#233)
