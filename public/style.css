@@ -1681,6 +1681,14 @@ body.lk-card-up #first-goal { display: none !important; }
 /* #392 the empty card has no lines, so it never took the screen: the daily goal line stayed up beside it and the player had two instructions at once. Any card owns the screen now, empty or not. */
 body.lk-card-up #daily-line { display: none !important; } /* #389 while someone else's words are on the card, a distance to a landmark is the wrong thing to be looking at; the pill returns when the card goes */
 @media (max-width: 640px) { .lk-arrival.is-cards { bottom: 128px; max-height: 52vh; overflow-y: auto; } }
+/* #423 the stamped landmark keeps a way back to its card: the landmark line becomes the tap target once the landmark is
+   stamped, and the passport row for the city you are standing in gets a Share button. Both re-open the same card. The line
+   is 44px tall and the card's own Share button is raised to 44px: both are thumb targets on a phone. */
+.lk-landmark.is-share { pointer-events: auto; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; background: rgba(255,138,42,.16); border: 1px solid rgba(255,138,42,.55); color: #ffd98a; }
+.lk-landmark.is-share #landmark-hint-text { color: #ffd98a; font-weight: 600; }
+.lk-arrival #la-share-btn, .lk-arrival #la-leave-btn { min-height: 44px; }
+.lk-stamp .lk-share-row { margin-top: 8px; }
+.lk-stamp .lk-share-row .lk-btn { min-height: 44px; padding: 0 16px; }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
