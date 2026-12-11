@@ -3592,39 +3592,30 @@ async function shareCard() {
        the picture should show the place, not a window. The player's own view is restored straight after. */
     const camCtl = (window.__lk && window.__lk.cam) || null;
     const dist0 = camCtl && typeof camCtl.dist === 'number' ? camCtl.dist : null;
-    /* the stamp happens with the camera against the wall, so the card takes its own postcard shot: the real scene, framed
-       from the landmark square with the whole place in view, at the size the card needs. The player's camera and canvas
-       size are restored in the same task, so nothing on screen changes. */
-    let shot = null;
+    /* The stamp happens with the camera against the wall, so the card takes its own postcard shot: the camera controller is
+       pulled back for one frame, the avatar is hidden, the canvas is sized to the card, and the render loop hands back the
+       pixels. Everything is restored in the same task. */
+    let frame = null;
     {
-      const R = window.__lk && window.__lk.renderer, S = window.__lk && window.__lk.scene, C = window.__lk && window.__lk.camera;
-      if (R && S && C) {
-        const w0 = R.domElement.width, h0 = R.domElement.height;
-        const p0 = C.position.clone(), q0 = C.quaternion.clone();
-        try {
-          R.setSize(1200, 630, false);
-          const cx = 0, cz = -26; /* every city's landmark stands in the square at (0,-26) */
-          /* A fixed, honest postcard framing instead of a measurement: the camera stands in the landmark square 36 m out and
-             9 m up, looking at the building's middle. Measuring the scene's meshes proved unreliable - the box came back
-             with the plaza furniture and pushed the camera out to a cityscape - so the framing is a constant that works for
-             the landmark every city builds in the same square. */
-          const aspect0 = C.aspect;
-          C.aspect = 1200 / 630; C.updateProjectionMatrix();
-          C.position.set(cx, 9, cz + 36);
-          C.lookAt(cx, 12, cz);
-          const av0 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
-          const avWas = av0 ? av0.visible : null;
-          if (av0) av0.visible = false; /* the card names the player; their head does not belong in the shot */
-          R.render(S, C);
-          if (av0 && avWas != null) av0.visible = avWas;
-          try { C.aspect = aspect0; C.updateProjectionMatrix(); } catch { /* the loop re-sets it */ }
-          shot = R.domElement.toDataURL('image/jpeg', 0.9); /* same task as the render: no preserveDrawingBuffer needed */
-        } catch { shot = null; }
-        C.position.copy(p0); C.quaternion.copy(q0);
-        try { R.setSize(w0, h0, true); } catch { /* the loop resets it next frame */ }
-      }
+      const R = window.__lk && window.__lk.renderer, camCtl = window.__lk && window.__lk.cam;
+      const av0 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
+      const dist0 = camCtl && typeof camCtl.dist === 'number' ? camCtl.dist : null;
+      const pitch0 = camCtl && typeof camCtl.pitch === 'number' ? camCtl.pitch : null;
+      const w0 = R ? R.domElement.width : 0, h0 = R ? R.domElement.height : 0;
+      try {
+        if (R) R.setSize(1200, 630, false);
+        if (dist0 != null) camCtl.dist = 6;      /* the controller counts down: smaller is the wider shot */
+        if (pitch0 != null) camCtl.pitch = -0.16; /* tilt up so the tower fits and the ground stays under the words */
+        if (av0) av0.visible = false;
+        await new Promise(r => setTimeout(r, 320));
+        frame = await grabFrame();
+      } catch { frame = null; }
+      if (dist0 != null) camCtl.dist = dist0;
+      if (pitch0 != null) camCtl.pitch = pitch0;
+      if (av0) av0.visible = true;
+      if (R) { try { R.setSize(w0, h0, true); } catch { /* the loop resets it next frame */ } }
     }
-    const frame = shot ? await (await fetch(shot)).blob() : await grabFrame();
+    if (!frame) frame = await grabFrame();
     const W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H);
     if (frame) { try { const bmp = await createImageBitmap(frame); const sc = Math.max(W / bmp.width, H / bmp.height); const dw = bmp.width * sc, dh = bmp.height * sc; g.drawImage(bmp, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch { /* a card of the place name alone is still true */ } }
