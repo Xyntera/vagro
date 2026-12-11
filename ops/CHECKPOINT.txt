@@ -1,4 +1,4 @@
-time: Fri Dec 11 17:00:03 IST 2026
-current item: #362 one chevron rule from the objective (travel only); chat quick reactions drawn, still send the character
-next step: none outstanding on the arrival work; watch for the group post
-last main commit: ce3a32b #362 one chevron rule from the objective: only the travel pill carries it; the chat quick reactions are drawn and still send the character
+time: Fri Dec 11 17:05:42 IST 2026
+current item: #363 label-only district hands the HUD to the daily goals (Lagos Island had no instruction at all)
+next step: verify the next daily goal steps up in a district after 5 items; check whether the traveler step exists in a label-only district
+last main commit: 9f01779 #363 a label-only district hands the HUD to the daily goals: no landmark to stamp there, so the queue stops suppressing both lines
