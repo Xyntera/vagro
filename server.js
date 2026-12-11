@@ -287,8 +287,10 @@ async function initPostgres(databaseUrl) {
         [p.id, p.token, p.name, p.district, p.points, p.look, p.auth, p.joinedAt, p.lastSeen, p.pos || {}, p.city || 'kerala', Number(p.streak) || 0, p.lastDay || null]);
     },
     async setToken(id, hashed, expectedOld) { await pool.query('UPDATE players SET token=$2 WHERE id=$1 AND token=$3', [id, hashed, expectedOld]); },
-    async findByName(name) { const r = await pool.query('SELECT id, name, handle FROM players WHERE lower(name)=lower($1) LIMIT 3', [name]); return r.rows; }, /* #195 friends: exact name lookup */
-    async findByHandle(handle) { const r = await pool.query('SELECT id, name, handle FROM players WHERE handle IS NOT NULL AND lower(handle)=lower($1) LIMIT 3', [handle]); return r.rows; }, /* #242 handles: exact handle lookup, unique by index */
+    /* #430 a real player must not find a rig account by name: a friend request to one is a conversation with nobody.
+       Marked accounts can still find each other, which is how two rigs are paired. */
+    async findByName(name, includeMarked) { const r = await pool.query('SELECT id, name, handle FROM players WHERE lower(name)=lower($1) AND (test_marker IS NULL OR $2::boolean) LIMIT 3', [name, !!includeMarked]); return r.rows; }, /* #195 friends: exact name lookup */
+    async findByHandle(handle, includeMarked) { const r = await pool.query('SELECT id, name, handle FROM players WHERE handle IS NOT NULL AND lower(handle)=lower($1) AND (test_marker IS NULL OR $2::boolean) LIMIT 3', [handle, !!includeMarked]); return r.rows; }, /* #242 handles: exact handle lookup, unique by index */
     async setHandle(id, handle) { await pool.query('UPDATE players SET handle=$2 WHERE id=$1', [id, handle || null]); }, /* #242 handles: the one write path for the column, used by the claim screen */
     async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2 WHERE id=$1', [id, marker || null]); },
     async setStreak(id, streak, day) { await pool.query('UPDATE players SET streak=$2, last_day=$3 WHERE id=$1', [id, streak, day]); },
@@ -1387,7 +1389,7 @@ async function handleApi(req, res, url, parts) {
         const h = String(url.searchParams.get('h') || '').toLowerCase();
         const why = handleWhy(h);
         if (why) return send(res, 200, { ok: false, reason: why });
-        const taken = (await store.findByHandle(h)).filter(x => x.id !== player.id);
+        const taken = (await store.findByHandle(h, true)).filter(x => x.id !== player.id);
         return send(res, 200, taken.length ? { ok: false, reason: 'That handle is taken' } : { ok: true, handle: h });
       }
       if (action === 'handle-claim') {
@@ -1397,7 +1399,7 @@ async function handleApi(req, res, url, parts) {
         const h = String(body.handle || '').toLowerCase().replace(/^@/, '').trim();
         const why = handleWhy(h);
         if (why) return send(res, 400, { error: why });
-        const taken = (await store.findByHandle(h)).filter(x => x.id !== player.id);
+        const taken = (await store.findByHandle(h, true)).filter(x => x.id !== player.id);
         if (taken.length) return send(res, 409, { error: 'That handle is taken' });
         await store.setHandle(player.id, h);
         return send(res, 200, { ok: true, handle: h });
@@ -1415,10 +1417,10 @@ async function handleApi(req, res, url, parts) {
         const nm = String(body.handle || body.name || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().replace(/^@/, '').slice(0, 24);
         if (!nm) return send(res, 400, { error: 'type a username' });
         /* #242 a handle is unique, so it is tried first; a name still works while a player has not claimed one */
-        const byHandle = (await store.findByHandle(nm)).filter(x => x.id !== player.id);
+        const byHandle = (await store.findByHandle(nm, !!player.testMarker)).filter(x => x.id !== player.id);
         let found = byHandle;
         if (!found.length) {
-          const byName = (await store.findByName(nm)).filter(x => x.id !== player.id);
+          const byName = (await store.findByName(nm, !!player.testMarker)).filter(x => x.id !== player.id);
           if (byName.length > 1) return send(res, 409, { error: 'More than one player has that name', matches: byName.map(x => ({ id: x.id, name: x.name, handle: x.handle || null })) });
           found = byName;
         }
