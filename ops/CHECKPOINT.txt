@@ -1,4 +1,4 @@
-time: Fri Dec 11 06:22:30 IST 2026
-current item: #279 leaderboard tabs tablist/tab + aria-selected live; #276 tag dim tier
-next step: instrument fake-player effect on the real player's pill distance; check the pill repaint latch
-last main commit: 5dc39af #279 leaderboard tabs: real tablist/tab roles with aria-selected kept in sync (Jason A-4)
+time: Fri Dec 11 06:27:15 IST 2026
+current item: #281 stale first-goal distance fixed (pill repaints every 700ms), verified live
+next step: next provable thing in the player path; pickup screenshot opportunistic
+last main commit: 7de3a5e #281 first-goal pill repaints on its own every 700ms so a stale landmark distance cannot stick; #280 probe removed
