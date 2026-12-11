@@ -4172,6 +4172,11 @@ async function loadCityBody(id, gen) {
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('probe')) {
+    window.__pos = () => (player ? [+player.x.toFixed(2), +player.z.toFixed(2)] : null);
+    window.__trav = () => (state._trav ? [+state._trav.x.toFixed(2), +state._trav.z.toFixed(2)] : null);
+    window.__near = () => { const out = []; const c = camera.position; scene.traverse(o => { if (!o.isMesh || !o.visible) return; const w = o.getWorldPosition(new Vector3()); const d = w.distanceTo(c); if (d > 25) return; const m = Array.isArray(o.material) ? o.material[0] : o.material; const col = m && m.color ? '#' + m.color.getHexString() : null; out.push({ d: +d.toFixed(1), col, op: m ? m.opacity : null, tr: m ? !!m.transparent : null, geo: o.geometry && o.geometry.type, s: o.scale ? +o.scale.x.toFixed(2) : null }); }); out.sort((a, b) => a.d - b.d); return out.slice(0, 14); };
+  } /* TEMP PROBE #346: nearest meshes to the camera, to name the black band */
   const _kids = new Set(scene.children);
   worldData = null;
   const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };
