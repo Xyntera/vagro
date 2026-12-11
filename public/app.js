@@ -848,7 +848,10 @@ function syncFirstGoal(dist) {
   if (prefGet('fgoal', '0') === '1' && !el.classList.contains('is-live')) { el.hidden = true; return; } /* #209 first session only: once the goal is stamped the pill has done its job for good, not just for today */
   if (dist == null && player) dist = Math.round(Math.hypot(player.x, player.z + 26));
   const label = state.city === 'elysiumhub' ? 'Stamp the spire' : 'Stamp the landmark';
-  const count = state._fgStamp ? 'Done' : (dist == null ? '' : dist + ' m');
+  /* #378 the first-session pill carries the same nudge: this is the branch a brand-new player actually sees, because the
+     stamp branch above only runs once the first mission is done. */
+  const count = state._fgStamp ? 'Done' : (dist == null ? '' : (state._stuck ? dist + ' m that way' : dist + ' m'));
+  el.dataset.here = state._stuck ? '1' : '';
   const lab = $('first-goal-label'), num = $('first-goal-count');
   if (lab && lab.textContent !== label) lab.textContent = label;
   if (num && num.textContent !== count) num.textContent = count;
