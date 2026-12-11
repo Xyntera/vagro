@@ -322,7 +322,9 @@ async function initPostgres(databaseUrl) {
     async recordReads(cardIds, viewerId) { for (const id of cardIds) { try { await pool.query('INSERT INTO postcard_reads (postcard_id, player_id) SELECT $1,$2 WHERE EXISTS (SELECT 1 FROM postcards WHERE id=$1 AND player_id<>$2) ON CONFLICT DO NOTHING', [id, viewerId]); } catch { /* a read is never worth a failed page */ } } },
     async readsSince(playerId, since) { const r = await pool.query('SELECT COUNT(*)::int AS n FROM postcard_reads r JOIN postcards q ON q.id=r.postcard_id WHERE q.player_id=$1 AND r.player_id<>$1 AND r.at > $2', [playerId, since]); return r.rows[0] ? r.rows[0].n : 0; },
     /* #387 how many real lines stand at this landmark, excluding the asker's own and excluding automation */
-    async cityPostcardCount(city, excludeId) { const r = await pool.query(`SELECT COUNT(*)::int AS n FROM postcards q JOIN players p ON p.id=q.player_id WHERE q.city=$1 AND NOT q.hidden AND q.player_id<>$2 AND p.test_marker IS NULL`, [city, excludeId]); return r.rows[0] ? r.rows[0].n : 0; },
+    /* #427 the count must describe the same set the list shows, or the card says "2 of 3 shown" about two different sets.
+       Same filter as cityPostcards: real lines, plus marked ones for a marked reader. */
+    async cityPostcardCount(city, viewerIsTest) { const r = await pool.query(`SELECT COUNT(*)::int AS n FROM postcards q JOIN players p ON p.id=q.player_id WHERE q.city=$1 AND NOT q.hidden AND (p.test_marker IS NULL OR $2::boolean)`, [city, !!viewerIsTest]); return r.rows[0] ? r.rows[0].n : 0; },
     /* #390 a line is shown with who wrote it and where they are from - their passport country, never the city the card sits in.
        A writer with no country gets no country: an empty space is honest, a constant is not. */
     /* #426 a writer sees their own line, marked as theirs, and a marked test account also sees the other marked accounts'
@@ -1307,7 +1309,7 @@ async function handleApi(req, res, url, parts) {
         if (!CITIES.some(c => c[0] === qcity)) return send(res, 400, { error: 'unknown city' });
         const cards = await store.cityPostcards(qcity, 3, player.id, !!player.testMarker);
         let total = cards.length;
-        try { total = await store.cityPostcardCount(qcity, player.id); } catch { /* the count is never worth a failed page */ } /* #387 real lines by other people, for the passport line */
+        try { total = await store.cityPostcardCount(qcity, !!player.testMarker); } catch { /* the count is never worth a failed page */ } /* #387 real lines by other people, for the passport line */
         try { await store.recordReads(cards.map(c => c.id), player.id); } catch { /* reading never fails */ }
         return send(res, 200, { cards, total });
       }
