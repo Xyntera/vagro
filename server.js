@@ -413,14 +413,14 @@ async function initPostgres(databaseUrl) {
           SELECT id, joined_at, lag(joined_at) OVER (ORDER BY joined_at) AS prev, lead(joined_at) OVER (ORDER BY joined_at) AS nxt FROM players),
         g AS (SELECT p.*, LEAST(COALESCE(p.joined_at-t.prev, '1 day'::interval), COALESCE(t.nxt-p.joined_at, '1 day'::interval)) AS gap
           FROM players p JOIN t ON t.id=p.id),
-        e AS (SELECT *, (ua IS NOT NULL OR (district IS NOT NULL AND district NOT IN ('','none')) OR gap > interval '1 hour') AS evidence FROM g)
+        e AS (SELECT *, (NULLIF(btrim(COALESCE(ua,'')),'') IS NOT NULL OR (NULLIF(btrim(COALESCE(district,'')),'') IS NOT NULL AND btrim(district) <> 'none') OR gap > interval '1 hour') AS evidence FROM g)
         SELECT
           count(*) FILTER (WHERE test_marker IS NULL AND joined_at >= $1)::int AS people_since,
           count(*) FILTER (WHERE test_marker IS NULL AND joined_at <  $1 AND evidence)::int AS people_before,
           count(*) FILTER (WHERE test_marker IS NULL AND joined_at <  $1 AND NOT evidence)::int AS unknown_older,
           count(*) FILTER (WHERE test_marker IS NOT NULL)::int AS marked,
-          count(*) FILTER (WHERE test_marker IS NULL AND joined_at < $1 AND ua IS NOT NULL)::int AS ev_ua,
-          count(*) FILTER (WHERE test_marker IS NULL AND joined_at < $1 AND district IS NOT NULL AND district NOT IN ('','none'))::int AS ev_district,
+          count(*) FILTER (WHERE test_marker IS NULL AND joined_at < $1 AND NULLIF(btrim(COALESCE(ua,'')),'') IS NOT NULL)::int AS ev_ua,
+          count(*) FILTER (WHERE test_marker IS NULL AND joined_at < $1 AND NULLIF(btrim(COALESCE(district,'')),'') IS NOT NULL AND btrim(district) <> 'none')::int AS ev_district,
           count(*) FILTER (WHERE test_marker IS NULL AND joined_at < $1 AND gap > interval '1 hour')::int AS ev_isolated
         FROM e`, [since]);
       return r.rows[0] || { people_since: 0, people_before: 0, unknown_older: 0, marked: 0, ev_ua: 0, ev_district: 0, ev_isolated: 0 };

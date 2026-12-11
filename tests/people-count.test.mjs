@@ -26,8 +26,9 @@ test('the people count filters on the cutoff and on the marker', () => {
 test('the evidence behind peopleBeforeCutoff is defined in the query, not asserted later', () => {
   const i = src.indexOf('async peopleCounts(');
   const body = src.slice(i, i + 2200);
-  assert.match(body, /ua IS NOT NULL/, 'a real user agent is one of the signals');
-  assert.match(body, /district IS NOT NULL AND district NOT IN \('','none'\)/, 'a chosen district is one of the signals');
+  assert.ok(body.includes("COALESCE(ua,'')") && body.includes('btrim(COALESCE(ua'), 'a user agent must be trimmed and defaulted, not tested for NULL alone');
+  assert.ok(body.includes("btrim(district) <> 'none'"), 'a chosen district must exclude the literal none');
+  assert.ok(body.includes("NULLIF(btrim(COALESCE(district"), 'a chosen district must exclude empty strings');
   assert.match(body, /gap > interval '1 hour'/, 'isolation in time is one of the signals');
   assert.match(body, /AS evidence/, 'the three signals must combine into one named predicate');
 });
