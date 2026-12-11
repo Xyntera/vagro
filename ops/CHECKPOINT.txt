@@ -1,4 +1,4 @@
-time: Fri Dec 11 12:43:13 IST 2026
-current item: #315 common-set precompile measured and reverted: the load tail is the first draw, not shader compile; bar label kept
-next step: next lever for low-end load is fewer draws on the first frame, needs main go
-last main commit: dccb756 #315 follow-up: the tail is the first draw, not shader compile, so the code comment now says so
+time: Fri Dec 11 12:58:26 IST 2026
+current item: #317 thumb-gesture run: normal drags move the player (1.2-3.9 m), button strip swallows drags, funnel moved flag is a 4s point sample
+next step: waiting on main: movedEver one-line change, and whether to fix the button-strip dead zone
+last main commit: 0613de8 #317 probe removed: thumb gestures measured, movement input works
