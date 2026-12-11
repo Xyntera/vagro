@@ -628,7 +628,7 @@ function bumpGoal(key, city, amt, opts) {
     const before = s.n[key] || 0; if (before >= g[2]) return false;
     if (key === 'city') { if (!city || s.cities.includes(city)) return; s.cities.push(city); s.n.city = s.cities.length; } else s.n[key] = Math.min(g[2], before + (amt || 1));
     localStorage.setItem('vagro.goals', JSON.stringify(s));
-    if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) prefSet('fgoal', '1'); syncFirstGoal(); } /* #163 #209 once stamped, the welcome goal never comes back */
+    if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) { prefSet('fgoal', '1'); state._fgNext = true; } syncFirstGoal(); } /* #326 the pill cached _fgNext as false at the first sync of the session, so finishing the stamp left it reading "Done" with no next step: set it here, at the moment the stamp lands */ /* #163 #209 once stamped, the welcome goal never comes back */
     if (s.n[key] >= g[2]) { /* #249 a caller that shows the news itself (the arrival card) passes quiet, so the player sees one element instead of a card and a toast stacked under it */
       if (!(opts && opts.quiet)) pushToast('Goal done: ' + g[1], 'goal');
       if (GOALS.every(x => (s.n[x[0]] || 0) >= x[2])) setTimeout(() => pushToast('All of today\'s goals done. See you tomorrow.', 'goal'), 1200);
