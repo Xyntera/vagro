@@ -1236,11 +1236,10 @@ function seedNearSpawn(x, z) {
   let ux = x, uz = z + 26; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
   const lx = -uz, lz = ux;
   const free = (px, pz) => !(worldData.colliders || []).some(c => !c.off && (c.hw !== undefined ? (Math.abs(px - c.x) < c.hw + .7 && Math.abs(pz - c.z) < c.hd + .7) : (typeof c.r === 'number' && Math.hypot(px - c.x, pz - c.z) < c.r + .7)));
-  /* #329 the first item sits on the guided path: 1 m ahead and 6 m to the right, which puts it off the avatar's own
-     silhouette, clear of the spire pillars, and outside the orange landmark disc, where an orange item was
-     camouflaged against an orange floor. The rest stay outward, where they were. Before this every near-spawn item was seeded outward,
+  /* #329 the first item sits on the guided path 4 m ahead and 2 m to the right: inside the spawn camera's cone, off the
+     avatar's silhouette, and carrying a pale glow so it reads on the orange landmark disc instead of vanishing into it. The rest stay outward, where they were. Before this every near-spawn item was seeded outward,
      behind the player, while the only objective with a distance pointed the other way. */
-  const spots = [[-1.0, -6.0], [-4.2, 0], [2.2, 0], [3.6, 1.6], [3.0, -1.8], [5.0, 0.4]];
+  const spots = [[-4.0, -2.0], [-4.2, 0], [2.2, 0], [3.6, 1.6], [3.0, -1.8], [5.0, 0.4]];
   let made = 0;
   for (const [ahead, side] of spots) {
     const px = x + ux * ahead + lx * side, pz = z + uz * ahead + lz * side;
@@ -1252,9 +1251,11 @@ function seedNearSpawn(x, z) {
     if (made === 1) {
       try {
         pk.guided = true;
-        pk.model.scale.setScalar(1.9);
+        pk.model.scale.setScalar(2.1);
         pk.model.traverse(o => { if (o.material && o.material.emissiveIntensity !== undefined) o.material.emissiveIntensity = .62; });
-        const glow = new Mesh(new SphereGeometry(1.15, 12, 10), new MeshBasicMaterial({ color: '#ffb066', transparent: true, opacity: .2, depthWrite: false, blending: AdditiveBlending }));
+        /* pale and bright on purpose: the spawn faces the orange landmark disc, and an orange item on an orange floor
+           is camouflaged. A warm white core reads against both the disc and the tan pavement. */
+        const glow = new Mesh(new SphereGeometry(1.35, 12, 10), new MeshBasicMaterial({ color: '#fff1d0', transparent: true, opacity: .5, depthWrite: false, blending: AdditiveBlending }));
         glow.renderOrder = 2; pk.model.add(glow);
       } catch (e) { /* a bigger cue must never break the seed */ }
     }
