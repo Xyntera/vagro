@@ -3121,7 +3121,7 @@ const PLAZA_NOTCH = {
      per 32 m cell so a distant cell still drops out of the camera and the sun shadow
      (one city-wide caster would redraw every lamp). Clouds and butterflies keep moving.
      The clothing pavilion fades per mesh (userData.noMerge). No new random draws, no collider edits. */
-  { const p = beat(0.97, 'Warming up the city'); if (p && typeof p.then === 'function') await p; } /* #314 the last 1.3s of the load is the first frame of the new city (shader compile and buffer upload), not the merge: measured prune 0-2ms, merge 7-52ms, post-build setup 58-421ms. The bar now sits at 97% with a label that says what that second actually is. */
+  { const p = beat(0.97, 'Warming up the city'); if (p && typeof p.then === 'function') await p; } /* #314 the last 1.3s of the load is the first frame of the new city actually being drawn (shadow pass plus the whole city rasterised once), not the merge: measured prune 0-2ms, merge 7-52ms, post-build setup 58-421ms, and a precompiled common material set (#315, reverted) did not shorten it, so it is drawing, not shader compile. The bar sits at 97% with a label that says what that second is. */
   if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies], 32); }
   return {
     sideStreets, clothingVenue, roadGate,
