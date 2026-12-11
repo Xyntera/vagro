@@ -1589,7 +1589,7 @@ async function handleApi(req, res, url, parts) {
         await store.putPlayer(player);
         return send(res, 200, { exploringTogether: await presenceCount(), pvDenied: !!body?.pv, positionSuppressed: true });
       }
-      if (body && CITIES.some(c => c[0] === body.city)) player.city = body.city;
+      if (body && CITIES.some(c => c[0] === body.city)) { const firstCity = !player.city; player.city = body.city; if (firstCity) store.markArrival(player.id, 'city', body.city).catch(() => {}); } /* #369 a player has no city at join - the first ping is the first time the server knows where they are, so the arrival row learns it there */
       /* #312 funnel: first touch only, at most five writes per player for life, nothing sent to the client.
          city2 is not derived here: the first ping reports the city the player spawned in, so a server-side diff
          marked every join as a city change. The client reports it when it actually arrives somewhere else. */
