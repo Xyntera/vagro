@@ -716,6 +716,10 @@ function missionStep() {
 }
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
+  /* #337 while the mission is on its collect step the daily line carries it, count and all, so the pill stands down:
+     two instructions were back on screen the moment the traveler was found, the pill saying "visit another city"
+     while the line said "collect 5 items". One at a time, as queued. */
+  if (missionStep() === 'collect') { el.hidden = true; return; }
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
   if (state.city !== 'elysiumhub' && !LANDMARK_NAMES[state.city]) { el.hidden = true; return; } /* #184 label-only districts have no stamp to chase: never show a stale 'Stamp the ...' goal there */
   if (state._fgStamp == null) { try { state._fgStamp = (goalState().n.stamp || 0) >= 1; } catch { state._fgStamp = false; } }
