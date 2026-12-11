@@ -737,7 +737,16 @@ function syncDailyLine() {
   const el = $('daily-line'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
   const s = goalState(); let pick = null;
-  for (const g of GOALS) if ((s.n[g[0]] || 0) < g[2] && dailyGoalLocal(g)) { pick = g; break; }
+  /* #309 the HUD keeps the goal it first showed. It used to re-pick every 3 s from the goals that can be finished
+     where the player is standing, so a new player who spawned on "Collect 5 items" and walked away from the pickups
+     watched the line silently become "Say hello in chat" without finishing anything. One goal stays put until it is
+     done or the player changes city; only then does the next one step up. */
+  if (state._dailyCity !== state.city) { state._dailyCity = state.city; state._dailyKey = null; }
+  if (state._dailyKey) {
+    const held = GOALS.find(g => g[0] === state._dailyKey);
+    if (held && (s.n[held[0]] || 0) < held[2]) pick = held; else state._dailyKey = null;
+  }
+  if (!pick) { for (const g of GOALS) if ((s.n[g[0]] || 0) < g[2] && dailyGoalLocal(g)) { pick = g; break; } if (pick) state._dailyKey = pick[0]; }
   if (!pick) { el.hidden = true; return; }
   const n = Math.min(s.n[pick[0]] || 0, pick[2]);
   const lab = $('daily-label'), cnt = $('daily-count');
