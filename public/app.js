@@ -329,7 +329,7 @@ function pushToast(text, key, deco) {
   const el = document.createElement('div');
   el.className = 'lk-toast' + (deco ? ' lk-deco' : '') + (key === 'welcome-back' ? ' lk-quiet' : ''); el.textContent = text; if (key) el.dataset.key = key; /* #386 the welcome line is a greeting, not an instruction: visibly lighter than the mission pill */
   $('toasts').appendChild(el); while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
-  setTimeout(() => el.remove(), 3400);
+  setTimeout(() => el.remove(), key === 'welcome-back' ? 5000 : 3400); /* #387 the return line gets five seconds: on a return it is often the only thing worth reading */
 }
 
 /* ---------- stage / panels ---------- */
@@ -3634,7 +3634,8 @@ async function postcardsShow(city, opts) {
     const r = await api('/players/' + state.account.playerId + '/postcards?city=' + encodeURIComponent(city));
     cards = (r && r.cards) || [];
   } catch { return 0; }
-  if (!cards.length) return 0;
+  /* #387 the passport line belongs on the stamp card even when nobody has left a line here yet */
+  if (!cards.length && !(state._passport && state._passport[city])) return 0;
   const setSub = (shown, total) => { const sub = $('la-sub'); if (!sub) return; const base = (sub.dataset.base || (sub.dataset.base = sub.textContent)); if (shown === total) sub.textContent = base; else sub.textContent = shown + ' of ' + total + ' shown'; }; /* #373e the header number must agree with the list under it */
   const add = (c) => {
     const d = document.createElement('div'); d.className = 'lk-pc'; d.dataset.id = c.id;
@@ -3649,6 +3650,14 @@ async function postcardsShow(city, opts) {
   };
   cards.slice(0, 3).forEach(add);
   wrap.hidden = false;
+  /* #387 the stamp's meaning, in the same slot as the reward and only when this city is in their passport */
+  { const pl = $('la-passport'); if (pl) {
+      if (state._passport && state._passport[city]) {
+        const n = Number(r && r.total) || 0;
+        pl.textContent = n > 0 ? ('In your passport \u00b7 ' + n + (n === 1 ? ' line' : ' lines') + ' here from other travellers') : 'In your passport \u00b7 the first line here will be yours';
+        pl.hidden = false;
+      } else { pl.hidden = true; pl.textContent = ''; }
+    } }
   { const host0 = $('landmark-arrival'); if (host0) host0.classList.add('is-cards'); } /* #373c a card with lines lifts clear of the thumb pad and paints over the walk hint instead of being crossed by it */
   /* #373 the card must not swallow the screen: over 40% of the viewport, show two and count the rest */
   const host = $('landmark-arrival');
