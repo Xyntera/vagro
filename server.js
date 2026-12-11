@@ -140,7 +140,8 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS wallet text`); // Dec 4 chain pass: wallet link + verification must survive reloads; putPlayer never wrote them before
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS test_marker text`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS streak integer not null default 0`); // #304 consecutive days visited
-  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS last_day text`); // #304 the UTC day the streak was last counted // #247 test players: a durable marker so cleanup is one statement. Never sent to a client and never shown in the game.
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS last_day text`);
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS tz_offset int not null default 0`); /* #375 the player's own UTC offset in minutes, so a day means their day and the streak turns over at their midnight */ // #304 the UTC day the streak was last counted // #247 test players: a durable marker so cleanup is one statement. Never sent to a client and never shown in the game.
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS progress jsonb not null default '{}'`);
   /* #368 arrival instrumentation: who each arrival was and what they did. ua/referrer were never stored, so the
      traffic question could not be answered from data. One row per player row (= one per join), updated as they act. */
@@ -238,7 +239,7 @@ async function initPostgres(databaseUrl) {
       return shows.map(row => ({ show: row, signups: byShow[row.id] || [] }));
     },
     async getPlayer(id) {
-      const r = await pool.query('SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen", streak, last_day AS "lastDay" FROM players WHERE id=$1', [id]);
+      const r = await pool.query('SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen", streak, last_day AS "lastDay", tz_offset AS "tzOffset" FROM players WHERE id=$1', [id]);
       return r.rows[0] || null;
     },
     async putPlayer(p) {
@@ -252,7 +253,8 @@ async function initPostgres(databaseUrl) {
     async findByHandle(handle) { const r = await pool.query('SELECT id, name, handle FROM players WHERE handle IS NOT NULL AND lower(handle)=lower($1) LIMIT 3', [handle]); return r.rows; }, /* #242 handles: exact handle lookup, unique by index */
     async setHandle(id, handle) { await pool.query('UPDATE players SET handle=$2 WHERE id=$1', [id, handle || null]); }, /* #242 handles: the one write path for the column, used by the claim screen */
     async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2 WHERE id=$1', [id, marker || null]); },
-    async setStreak(id, streak, day) { await pool.query('UPDATE players SET streak=$2, last_day=$3 WHERE id=$1', [id, streak, day]); }, /* #304 the one write path for the streak columns */ /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
+    async setStreak(id, streak, day) { await pool.query('UPDATE players SET streak=$2, last_day=$3 WHERE id=$1', [id, streak, day]); },
+    async setTz(id, off) { await pool.query('UPDATE players SET tz_offset=$2 WHERE id=$1 AND tz_offset<>$2', [id, Number(off) || 0]); }, /* #375 one write, only when it changes */ /* #304 the one write path for the streak columns */ /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
     /* #312 the one write path for the funnel column: first touch only, so at most one write per step per player, ever */
     async markProgress(id, step) { await pool.query("UPDATE players SET progress = progress || jsonb_build_object($2::text, $3::bigint) WHERE id=$1 AND NOT (progress ? $2)", [id, step, Date.now()]); },
     /* #372 postcards: one line per card, screened before it is written, read newest-first for a city */
@@ -465,7 +467,7 @@ function initJson(file) {
     kind: 'json-file (development only - not durable on Heroku)',
     async getPlayer(id) { return data.players[id] || null; },
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) p.testMarker = marker; else delete p.testMarker; save(); },
-    async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, /* #304 */
+    async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
@@ -1088,6 +1090,7 @@ async function handleApi(req, res, url, parts) {
        It is bookkeeping only: never returned by any endpoint and never shown in the game. */
     const ua = String(req.headers['user-agent'] || '');
     const referrer = String(req.headers.referer || req.headers.referrer || '');
+    if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } } /* #375 */
     try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
     const isTestJoin = req.headers['x-vagro-test'] === '1' || /headlesschrome|puppeteer|playwright/i.test(ua);
     if (isTestJoin) {
@@ -1177,7 +1180,7 @@ async function handleApi(req, res, url, parts) {
     const action = parts[3] || '';
     if (req.method === 'GET' && !action) {
       /* #304 a visit counts once per UTC day, whichever device they come back on. The client shows the number; it never decides it. */
-      const today = dayOf(Date.now()), v = visitStreak(player.streak, player.lastDay, today);
+      const today = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), v = visitStreak(player.streak, player.lastDay, today); /* #375 the streak counts the player's own days */
       if (v.changed) { player.streak = v.streak; player.lastDay = today; try { await store.setStreak(player.id, v.streak, today); } catch { /* a streak write must never fail a session */ } }
       return send(res, 200, { player: publicPlayer(player), visit: { streak: v.streak, returned: v.returned } });
     }
@@ -1639,6 +1642,7 @@ async function handleApi(req, res, url, parts) {
       }
       /* #369 the arrival row learns the city from the first ping and again only when it changes; the players column
          defaults to 'kerala', so "player.city is empty" is never true and cannot be the first-visit test. */
+      if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840 && Math.round(+body.tz) !== (Number(player.tzOffset) || 0)) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* a clock is never worth a failed ping */ } } /* #375 */
       if (body && CITIES.some(c => c[0] === body.city)) {
         const known = arrivalCity.get(player.id);
         if (!known || known !== body.city) { arrivalCity.set(player.id, body.city); store.markArrival(player.id, 'city', body.city).catch(() => {}); if (known) store.markArrival(player.id, 'travelled').catch(() => {}); }

@@ -90,7 +90,7 @@ async function recoverStaleSession() {
   sessionRecovery = (async () => {
     try {
       const district = COUNTRIES.some(c => c.id === acc.district) ? acc.district : 'none';
-      const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {} }) });
+      const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset() }) }); /* #375 the player's own clock */
       if (acc !== state.account) return false; // account changed while rejoining; leave the newer one alone
       state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
       saveAccount();
@@ -881,7 +881,7 @@ function syncDailyLine() {
   }
   /* #374 the day's featured goal rotates with the calendar, so a returning player is not handed the same task every
      day. The order is a rotation of the five goals by day number; the local check still decides what is finishable here. */
-  const dayIdx = Math.floor(Date.now() / 86400000) % GOALS.length;
+  const dayIdx = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000) % GOALS.length; /* #375 the day is the player's day: the same midnight the counters reset at */
   const order = GOALS.slice(dayIdx).concat(GOALS.slice(0, dayIdx));
   /* #374 the day's goal is the day's goal: the rotation decides, not what happens to be finishable on this corner. The
      local filter used to drop city and route, so every day landed on chat once the other two were done - the same task
@@ -899,7 +899,7 @@ setInterval(() => { try { syncDailyLine(); } catch (e) {} }, 3000);
 setInterval(() => { try { const fg = $('first-goal'); if (fg && !fg.hidden) syncFirstGoal(); } catch (e) {} }, 700); /* #281 the pill only repainted when the landmark distance changed, so a stale count (a spawn showing 191 m instead of 9 m) could sit there indefinitely */
 function renderGoals() {
   const s = goalState(), ul = $('goal-list'); ul.replaceChildren();
-  const feat = GOALS[Math.floor(Date.now() / 86400000) % GOALS.length][0]; /* #374 the goal the day is about, marked in the list */
+  const feat = GOALS[Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000) % GOALS.length][0]; /* #374 the goal the day is about, marked in the list; #375 on the player's own day */
   for (const [k, label, need] of GOALS) {
     const n = Math.min(s.n[k] || 0, need), li = document.createElement('li'); li.className = 'gl-item' + (n >= need ? ' is-done' : '') + (k === feat ? ' is-today' : '');
     const t = document.createElement('span'); t.textContent = label; const c = document.createElement('b'); c.textContent = n >= need ? 'Done' : n + '/' + need;
@@ -2429,8 +2429,8 @@ async function ping() {
     const pr = await api('/players/' + state.account.playerId + '/ping', {
       method: 'POST',signal:abort.signal,
       body: JSON.stringify((state.transit || state._protoPrague) // 150/170: the broadcast stays the frozen departure snapshot - the origin avatar stands at the gate; transit/preview coords/altitude/vehicle never reach the origin room
-        ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, movedEver: !!state._moved, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0 }
-        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0 }), // 118v / #312 funnel steps ride the existing ping
+        ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, movedEver: !!state._moved, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }
+        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
     });
     if (state.account !== account || pr?.positionAccepted === false) return;
     if (g === state._cityGen && c === state.city) state._positionSuppressed = !!pr?.positionSuppressed;
@@ -3950,7 +3950,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   const rnd = n => Math.floor(Math.random() * n); // new explorers get a random look from the existing options; they can change it any time in Look
   const look = { preset: rnd(8), skin: rnd(8), hair: rnd(8), hairColor: rnd(4) };
   try {
-    const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look }) });
+    const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look, tz: -new Date().getTimezoneOffset() }) }); /* #375 */
     state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district, look: r.player.look };
     saveAccount();
     setPoints(r.player.points);
