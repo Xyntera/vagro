@@ -4799,7 +4799,12 @@ function boot() {
     clearTimeout(b._meetT); b._meetT = setTimeout(() => { b.textContent = prev; }, 2000);
   };
   /* #196 phones: the landmark chip shows only a pin and the distance (data-d); the full text stays in the DOM for screen readers. */
-  { const lht = $('landmark-hint-text'); if (lht) { const syncD = () => { const mm = /(\d+) m\b/.exec(lht.textContent || ''); const v = mm ? mm[1] + ' m' : ''; if (lht.dataset.d !== v) lht.dataset.d = v; }; new MutationObserver(syncD).observe(lht, { childList: true, characterData: true, subtree: true }); syncD(); } }
+  { const lht = $('landmark-hint-text'); if (lht) { const syncD = () => { const mm = /(\d+) m\b/.exec(lht.textContent || ''); const v = mm ? mm[1] + ' m' : '';
+      /* #364 in a label-only district the chip is the only thing that names the landmark, so it keeps its words: a bare
+         "36 m" tells a player a number and not what it is. Cities keep the compact pin and distance, because there the
+         top bar and the arrival card already carry the name. */
+      const want = LABEL_ONLY_LANDMARKS[state.city] ? (lht.textContent || '').trim() : v;
+      if (lht.dataset.d !== want) lht.dataset.d = want; }; new MutationObserver(syncD).observe(lht, { childList: true, characterData: true, subtree: true }); syncD(); } }
   /* #196 Invite (copy meet link) also lives in the Menu, optional */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-friends')) { const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'mmenu-friends'; fb.className = 'lk-icon'; fb.textContent = 'Friends'; fb.onclick = () => openFriends(); mp.append(fb); } } /* #195 */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-invite')) { const ib = document.createElement('button'); ib.type = 'button'; ib.id = 'mmenu-invite'; ib.className = 'lk-icon'; ib.textContent = 'Meet link'; ib.setAttribute('aria-label', 'Copy a meet link for this city\u2019s landmark'); ib.onclick = async () => { const slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark; if (!slug || !LANDMARK_NAMES[state.city]) { pushToast('No invite link in this spot'); return; } try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); pushToast('Invite link copied'); } catch { pushToast('Copy failed'); } }; mp.append(ib); } }
