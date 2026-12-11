@@ -1,4 +1,4 @@
-time: Fri Dec 11 22:06:51 IST 2026
-current item: #399 share card live: /s/<id> previews a real JPEG of the real place and drops the visitor into that city
-next step: Next: board face rig camera; then whatever main wants after the share card
-last main commit: 2b93269 #399g the share card frames the landmark tighter: 40 m back, level with the tower
+time: Fri Dec 11 22:15:42 IST 2026
+current item: #400b share card landscape aspect fixed; framing still overshoots, bbox picks up the whole group
+next step: Next: measure only meshes within 12 m of the landmark square, then re-frame and send 1200 + 300 frames
+last main commit: 76f27a0 #400b the share card sets the camera aspect for its landscape frame and fills the height with the landmark
