@@ -659,6 +659,16 @@ function fgNextActive() {
 }
 /* #163 the hub has no items, so the first goal a new player can finish is the landmark stamp. On a phone that list sits inside Menu. One line, no points. */
 let _travHelpT0 = 0; let _travHelpTimer = 0; let _travTick = 0; /* #252 module-scope so the 20 s clock survives anything that churns state */
+/* #325 one instruction at a time. The first-visit steps run in a fixed order - stamp, traveler, collect - and
+   only the active one is allowed on screen. Before this, finishing the stamp put two open tasks in front of the
+   player at once, with different instructions and no priority: the goal pill said "find the little traveler" while
+   the daily line said "collect 5 items", and the collectibles sit behind the spawn while the spire is ahead. */
+function missionStep() {
+  if (!player || state.stage !== 'play' || state.transit) return null;
+  if (!(state._passport && state._passport[state.city])) return 'stamp';
+  if (state._trav && !(state._travFound && state._travFound[state.city])) return 'traveler';
+  return 'collect';
+}
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
@@ -692,7 +702,7 @@ function syncFirstGoal(dist) {
     }
     const help = Date.now() - _travHelpT0 > 20000;
     const sameSide = player ? (player.x * state._trav.x + (player.z + 26) * (state._trav.z + 26)) > 0 : true;
-    const label = help ? (sameSide ? 'Little traveler · this side' : 'Little traveler · far side') : 'Find the little traveler';
+    const label = 'Find the little traveler'; /* #325 one phrase per objective: the side hint moved to the aria-label, the number does the work as it falls */
     if (lab && lab.textContent !== label) lab.textContent = label;
     if (num && num.textContent !== ds) num.textContent = ds;
     if (el.dataset.trav !== '1') { el.dataset.trav = '1'; el.dataset.next = ''; }
@@ -739,6 +749,13 @@ function dailyGoalLocal(g) {
 function syncDailyLine() {
   const el = $('daily-line'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
+  { const ms = missionStep(); if (ms) {
+      if (ms !== 'collect') { el.hidden = true; return; } /* #325 the pill already carries the stamp or the traveler: a second line here is a second instruction */
+      const cg = GOALS.find(g => g[0] === 'collect'), have = Math.min(goalState().n.collect || 0, cg ? cg[2] : 5);
+      const dl = $('daily-label'), dc = $('daily-count');
+      if (dl && dl.textContent !== (cg ? cg[1] : 'Collect 5 items')) dl.textContent = cg ? cg[1] : 'Collect 5 items';
+      if (dc && dc.textContent !== have + '/' + (cg ? cg[2] : 5)) dc.textContent = have + '/' + (cg ? cg[2] : 5);
+      el.hidden = false; return; } }
   const s = goalState(); let pick = null;
   /* #309 the HUD keeps the goal it first showed. It used to re-pick every 3 s from the goals that can be finished
      where the player is standing, so a new player who spawned on "Collect 5 items" and walked away from the pickups
