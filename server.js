@@ -176,6 +176,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS from_city text`); /* #382 the city the player was in before this one: the only honest source for how far a traveler actually came */
   await pool.query(`CREATE TABLE IF NOT EXISTS postcard_reads (postcard_id bigint not null, player_id text not null, at timestamptz not null default now(), primary key (postcard_id, player_id))`); /* #386 who has seen which postcard: the only way to say "your line was read" truthfully */
+  await pool.query(`ALTER TABLE postcard_reads ADD COLUMN IF NOT EXISTS seen_by_author boolean NOT NULL DEFAULT false`); /* #426 the author has not been told yet */
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS last_open timestamptz`); /* #385 when they last opened the game: the boundary for "what happened while you were away" */
   await pool.query(`CREATE TABLE IF NOT EXISTS city_points (player_id text not null, city text not null, points bigint not null default 0, primary key (player_id, city))`); /* #384 points earned per real player per city, recorded from today: the only cumulative city total that can be un-mixed from automation */
   await pool.query(`CREATE TABLE IF NOT EXISTS traveler_meets (player_id text not null, city text not null, day text not null, at timestamptz not null default now(), primary key (player_id, city, day))`); /* #381 once per traveler per player per day */
@@ -324,11 +325,23 @@ async function initPostgres(databaseUrl) {
     async cityPostcardCount(city, excludeId) { const r = await pool.query(`SELECT COUNT(*)::int AS n FROM postcards q JOIN players p ON p.id=q.player_id WHERE q.city=$1 AND NOT q.hidden AND q.player_id<>$2 AND p.test_marker IS NULL`, [city, excludeId]); return r.rows[0] ? r.rows[0].n : 0; },
     /* #390 a line is shown with who wrote it and where they are from - their passport country, never the city the card sits in.
        A writer with no country gets no country: an empty space is honest, a constant is not. */
-    async cityPostcards(city, limit) {
-      const r = await pool.query(`SELECT q.id, q.city, q.text, q.at, p.name AS author, p.district
+    /* #426 a writer sees their own line, marked as theirs, and a marked test account also sees the other marked accounts'
+       lines: without that, two rig accounts can never prove the read loop, and the first proof of it would have to be a
+       real person. Real players still only ever see real lines. */
+    async cityPostcards(city, limit, viewerId, viewerIsTest) {
+      const r = await pool.query(`SELECT q.id, q.city, q.text, q.at, p.name AS author, p.district, q.player_id
         FROM postcards q JOIN players p ON p.id=q.player_id
-        WHERE q.city=$1 AND NOT q.hidden AND p.test_marker IS NULL ORDER BY q.at DESC LIMIT $2`, [city, Math.max(1, Math.min(10, limit || 3))]);
-      return r.rows.map(x => { const d = DISTRICTS.find(t => t[0] === x.district); return { id: x.id, city: x.city, text: x.text, at: x.at, author: x.author || null, country: d ? d[1] : null }; });
+        WHERE q.city=$1 AND NOT q.hidden AND (p.test_marker IS NULL OR $3::boolean) ORDER BY q.at DESC LIMIT $2`,
+        [city, Math.max(1, Math.min(10, limit || 3)), !!viewerIsTest]);
+      return r.rows.map(x => { const d = DISTRICTS.find(t => t[0] === x.district); return { id: x.id, city: x.city, text: x.text, at: x.at, author: x.author || null, country: d ? d[1] : null, mine: viewerId ? x.player_id === viewerId : false }; });
+    },
+    /* #426 the author's receipts: which cities someone read their line in, handed over once and then marked told */
+    async takeReadReceipts(playerId) {
+      const r = await pool.query(`UPDATE postcard_reads r SET seen_by_author=true FROM postcards q
+        WHERE q.id=r.postcard_id AND q.player_id=$1 AND r.player_id<>$1 AND NOT r.seen_by_author
+        RETURNING q.city`, [playerId]);
+      const cities = [...new Set(r.rows.map(x => x.city))];
+      return { cities, n: r.rows.length };
     },
     /* #399 share cards: store the bytes the phone drew, keep only the newest 20 per player */
     async putShareCard(id, playerId, city, atSlug, title, jpeg) {
@@ -1285,11 +1298,14 @@ async function handleApi(req, res, url, parts) {
     const authRes = checkToken(player.token, req.headers.authorization);
     if (!authRes) return send(res, 401, { error: 'missing or invalid bearer token' });
 
+    if (action === 'postcard-reads' && req.method === 'GET') { /* #426 the author hears that someone read their line, and where */
+      try { return send(res, 200, await store.takeReadReceipts(player.id)); } catch { return send(res, 200, { cities: [], n: 0 }); }
+    }
     if (action === 'postcards') { /* #372 a stamped player leaves one line at a landmark; anyone landing there reads the newest three */
       const qcity = String(url.searchParams.get('city') || player.city || '');
       if (req.method === 'GET') {
         if (!CITIES.some(c => c[0] === qcity)) return send(res, 400, { error: 'unknown city' });
-        const cards = await store.cityPostcards(qcity, 3);
+        const cards = await store.cityPostcards(qcity, 3, player.id, !!player.testMarker);
         let total = cards.length;
         try { total = await store.cityPostcardCount(qcity, player.id); } catch { /* the count is never worth a failed page */ } /* #387 real lines by other people, for the passport line */
         try { await store.recordReads(cards.map(c => c.id), player.id); } catch { /* reading never fails */ }

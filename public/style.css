@@ -1689,6 +1689,8 @@ body.lk-card-up #daily-line { display: none !important; } /* #389 while someone 
 .lk-arrival #la-share-btn, .lk-arrival #la-leave-btn { min-height: 44px; }
 .lk-stamp .lk-share-row { margin-top: 8px; }
 .lk-stamp .lk-share-row .lk-btn { min-height: 44px; padding: 0 16px; }
+/* #426 the receipt on a passport row: one line, in the row where the line lives, in the same quiet voice as the visit count. */
+.lk-stamp .lk-read-receipt { display: block; margin-top: 4px; color: #ffd98a; font-style: normal; font-size: 12px; }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }

@@ -96,7 +96,7 @@ async function recoverStaleSession() {
       saveAccount();
       setPoints(r.player.points);
       if (state.panel === 'board') renderBoard();
-      if (state.panel === 'passport') renderPassport();
+      if (state.panel === 'passport') { renderPassport(); takeReadReceipts(); }
       state._pingAckGen = -1; // collects gate until a ping under the new session acks this city
       if (V.on) voiceCleanup(); // voice was joined under the forgotten id; user taps once to rejoin
       pushToast('The game server slept and forgot this session - you are back as ' + r.player.name + '. Points restart on this free demo host.', 'session-recover');
@@ -480,7 +480,7 @@ function setPanel(p) {
   $('panel-launchpad').hidden = state.panel !== 'launchpad';
   if (state.panel === 'launchpad') loadLaunchpad();
   $('panel-passport').hidden = state.panel !== 'passport';
-  if (state.panel === 'passport') renderPassport();
+  if (state.panel === 'passport') { renderPassport(); takeReadReceipts(); }
   $('panel-games').hidden = state.panel !== 'games';
   $('panel-ludo').hidden = state.panel !== 'ludo';
   $('panel-echo').hidden = state.panel !== 'echo';
@@ -3817,7 +3817,7 @@ async function postcardsShow(city, opts) {
     const d = document.createElement('div'); d.className = 'lk-pc'; d.dataset.id = c.id;
     const t = document.createElement('p'); t.textContent = c.text;
     /* #390 who wrote it and where they are from, never the city the card is sitting in */
-    const w = document.createElement('b'); w.textContent = (c.author || 'An explorer') + (c.country ? ' \u00b7 ' + c.country : '');
+    const w = document.createElement('b'); w.textContent = (c.mine ? 'You' : (c.author || 'An explorer')) + (c.mine ? ' \u00b7 your line' : (c.country ? ' \u00b7 ' + c.country : ''));
     const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'lk-pc-report'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report this postcard');
     rb.addEventListener('click', async () => { /* #373 one tap: the line goes for this player, and two reports hide it for everyone */
       try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); } else pushToast('Could not report that'); } catch { pushToast('Could not report that'); }
@@ -3849,6 +3849,24 @@ async function postcardsShow(city, opts) {
   }
   return total || cards.length; /* #388 the card reports the count that exists */
 }
+/* #426 the author hears it: someone read the line they left, and where. One line, no counts, no likes. The server hands
+   each receipt over once, so it is news the first time and never a number to farm. */
+function takeReadReceipts() {
+  const acc = state.account;
+  if (!acc || !acc.playerId || state._rcBusy) return;
+  if (state._rcAt && Date.now() - state._rcAt < 60000) return;
+  state._rcAt = Date.now(); state._rcBusy = true;
+  boundedRead('/players/' + encodeURIComponent(acc.playerId) + '/postcard-reads').then(r => {
+    state._rcBusy = false;
+    const cities = (r && r.cities) || [];
+    if (!cities.length) return;
+    state._readCities = state._readCities || {};
+    for (const c of cities) state._readCities[c] = (state._readCities[c] || 0) + 1;
+    const here = cities.find(c => c === state.city);
+    if (here) { const nm = (CITY_DEFS[here] || {}).name || here; pushToast('Someone read the line you left in ' + nm); }
+    if (state.panel === 'passport') { try { renderPassport(); } catch { /* the panel repaints next open */ } }
+  }).catch(() => { state._rcBusy = false; });
+}
 /* #373 landing in a city that has postcards shows them, stamp or no stamp: the whole point is seeing that someone was here */
 let _pcCity = null;
 async function postcardsArrive(city) {
@@ -3866,6 +3884,7 @@ async function postcardsArrive(city) {
   clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 9000);
 }
 setInterval(() => { try { if (_pcCity === state.city) return; _pcCity = state.city; if (state.city) postcardsArrive(state.city); } catch { /* never let a postcard break a frame */ } }, 2500);
+setInterval(() => { try { if (state.stage === 'play' && state.account) takeReadReceipts(); } catch { /* a receipt never breaks a frame */ } }, 20000);
 /* #373d one rule, not a patch: while the bottom card is up, the walk hint and the thumb cue are hidden. The card is what
    the player is reading; a hint drawn across it is unreadable text on both. */
 setInterval(() => { try { const el = $('landmark-arrival'); document.body.classList.toggle('lk-card-up', !!(el && !el.hidden)); } catch { /* cosmetic */ } }, 400);
@@ -5008,6 +5027,11 @@ function renderPassport() {
     d.innerHTML = '<strong>' + esc(c.name) + '</strong><span class="lk-mark' + (got[c.id] ? '' : ' is-no') + '">' + (got[c.id] ? '★' : '☆') + '</span><em>' + esc(c.lm) + '</em>' + (state._travFound && state._travFound[c.id] ? '<em>little traveler met</em>' : '') + ((state._visits && state._visits[c.id]) ? '<em>Visited ' + state._visits[c.id] + (state._visits[c.id] === 1 ? ' time' : ' times') + '</em>' : '');
     /* #423 the passport row for the city you are standing in re-opens the same card: the way back for a player who has
        already left the arrival card behind. */
+    /* #426 someone read a line you left here: the row is the receipt */
+    if (state._readCities && state._readCities[c.id]) {
+      const rc = document.createElement('em'); rc.className = 'lk-read-receipt'; rc.textContent = 'Someone read the line you left here';
+      d.append(rc);
+    }
     if (c.id === state.city && got[c.id]) {
       const row = document.createElement('div'); row.className = 'lk-share-row';
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-btn lk-btn-ghost'; b.textContent = 'Share this card';
