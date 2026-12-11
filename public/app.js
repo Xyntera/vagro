@@ -4179,6 +4179,7 @@ async function loadCityBody(id, gen) {
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('probe')) { window.__gd = () => { const g = pickups.find(q => q.guided); if (!g) return { none: true, pickups: pickups.length }; const v = new Vector3(g.x, g.model.position.y, g.z).project(camera); return { x: +g.x.toFixed(2), z: +g.z.toFixed(2), y: +g.model.position.y.toFixed(2), scale: +g.model.scale.x.toFixed(2), vis: !!g.model.visible, ndc: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)], sx: Math.round((v.x * .5 + .5) * innerWidth), sy: Math.round((-v.y * .5 + .5) * innerHeight), player: [+player.x.toFixed(2), +player.z.toFixed(2)] }; }; } /* TEMP PROBE #335: where the guided item actually is and where it lands on screen */
   const _kids = new Set(scene.children);
   worldData = null;
   const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };
