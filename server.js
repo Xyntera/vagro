@@ -453,16 +453,20 @@ async function initPostgres(databaseUrl) {
       const r = await pool.query(`SELECT COALESCE(city, 'kerala') AS city, COUNT(*)::int AS n FROM players WHERE last_seen > $1 AND test_marker IS NULL GROUP BY 1`, [since]);
       const out = {}; for (const row of r.rows) out[row.city] = row.n; return out;
     },
-    async activePlayersInCity(since, city, limit, origin) {
+    /* #428 a marked account is not a person standing in the world: a real player never sees its avatar, name tag or
+       movement. The city count already excluded them, so before this the count said one and the world showed two.
+       A marked viewer still sees marked accounts, which is what lets two rig accounts test the world together. */
+    async activePlayersInCity(since, city, limit, origin, includeMarked) {
       if (origin) {
         const r = await pool.query(`SELECT id,name,district,city,points,look,pos,last_seen AS "lastSeen" FROM players
           WHERE last_seen > $1 AND COALESCE(city, 'kerala') = $2
+          AND (test_marker IS NULL OR $6::boolean)
           AND jsonb_typeof(pos->'x') = 'number' AND jsonb_typeof(pos->'z') = 'number'
           ORDER BY power((pos->>'x')::double precision - $4, 2) + power((pos->>'z')::double precision - $5, 2), id
-          LIMIT $3`, [since, city, limit || 60, origin.x, origin.z]);
+          LIMIT $3`, [since, city, limit || 60, origin.x, origin.z, !!includeMarked]);
         return r.rows;
       }
-      const r = await pool.query('SELECT id,name,district,city,points,look,pos,last_seen AS "lastSeen" FROM players WHERE last_seen > $1 AND COALESCE(city, \'kerala\') = $2 ORDER BY last_seen DESC LIMIT $3', [since, city, limit || 60]);
+      const r = await pool.query('SELECT id,name,district,city,points,look,pos,last_seen AS "lastSeen" FROM players WHERE last_seen > $1 AND COALESCE(city, \'kerala\') = $2 AND (test_marker IS NULL OR $4::boolean) ORDER BY last_seen DESC LIMIT $3', [since, city, limit || 60, !!includeMarked]);
       return r.rows;
     },
     async activePlayersByIds(ids) {
@@ -2094,12 +2098,13 @@ async function handleApi(req, res, url, parts) {
     const counts = await store.activeCityCounts(now - PRESENCE_TTL_MS);
     // Use the caller's already-stored same-city position. No coordinates in URLs
     // or added location storage, and callers cannot choose another player's origin.
-    let origin = null;
+    let origin = null, me0 = null;
     const nearId = url.searchParams.get('near');
-    if (nearId) { const me = await store.getPlayer(nearId);
+    if (nearId) { const me = me0 = await store.getPlayer(nearId);
       if (me && checkToken(me.token, req.headers.authorization) && (me.city || 'kerala') === city && me.pos && Number.isFinite(me.pos.x) && Number.isFinite(me.pos.z)) origin = { x: me.pos.x, z: me.pos.z };
     }
-    const here = (await store.activePlayersInCity(now - PRESENCE_TTL_MS, city, 60, origin)).filter(p => p.pos && isFinite(+p.pos.x));
+    const viewerIsTest = !!(nearId && origin && me0 && me0.testMarker); /* #428 */
+    const here = (await store.activePlayersInCity(now - PRESENCE_TTL_MS, city, 60, origin, viewerIsTest)).filter(p => p.pos && isFinite(+p.pos.x));
     const players = here.map(p => {
       const em = emotes.get(p.id);
       return { id: p.id, name: p.name, district: p.district, city, look: p.look, pos: (p.pos && p.pos.pv && ((pvClaims.get(p.pos.pv) || {}).pid !== p.id || now - (pvClaims.get(p.pos.pv)?.t || 0) > PV_CLAIM_TTL_MS)) ? Object.assign({}, p.pos, { pv: null }) : p.pos, emote: em && now - em.t < (EMOTE_MS[em.e] || 4000) ? em.e : null };

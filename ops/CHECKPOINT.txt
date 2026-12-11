@@ -1,4 +1,4 @@
-time: Sat Dec 12 01:06:17 IST 2026
-current item: #425 verified card deep link lands a stranger 36 m from the landmark in the right city; postcard write path works (toast, row) but a writer never sees their own line - product question raised
-next step: Next: main's call on own-line visibility; keep the first-share watch running
-last main commit: e409101 #424 a crossing no longer inherits the stamped landmark's share line, and the card cannot be reopened over a crossing (#223)
+time: Sat Dec 12 01:37:14 IST 2026
+current item: #426/#427 read loop proven; own-line frame captured with the card open; code notes in place for marked-visibility and one-shot receipts
+next step: Next: main's call on clearing rig lines from Amsterdam; first real share/postcard watches still 0
+last main commit: 93b544c #427 the postcard count describes the same set the list shows, and the card stops telling a writer the first line will be theirs (#226)

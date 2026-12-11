@@ -3831,8 +3831,12 @@ async function postcardsShow(city, opts) {
   /* #387 the stamp's meaning, in the same slot as the reward and only when this city is in their passport */
   { const pl = $('la-passport'); if (pl) {
       if (state._passport && state._passport[city]) {
-        const n = total;
-        pl.textContent = n > 0 ? ('In your passport \u00b7 ' + n + (n === 1 ? ' line' : ' lines') + ' here from other travellers') : 'In your passport \u00b7 the first line here will be yours';
+        /* #428 the total now includes the reader's own line, so it cannot call every one of them another traveller's */
+        const mineN = cards.filter(c2 => c2.mine).length;
+        const others = Math.max(0, total - mineN);
+        pl.textContent = mineN && !others ? 'In your passport \u00b7 your line is here'
+          : others > 0 ? ('In your passport \u00b7 ' + others + (others === 1 ? ' line' : ' lines') + ' here from other travellers')
+          : 'In your passport \u00b7 the first line here will be yours';
         pl.hidden = false;
       } else { pl.hidden = true; pl.textContent = ''; }
     } }
