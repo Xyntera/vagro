@@ -1663,6 +1663,7 @@ body.lk-at-board #daily-line { top: auto; bottom: calc(58px + env(safe-area-inse
 .lk-arrival #la-send:disabled { opacity: .6; }
 @media (max-width: 640px) { .lk-pc p { font-size: 12px; } }
 .lk-arrival.is-cards { z-index: 60; }
+body.lk-card-up #move-hint, body.lk-card-up #thumb-cue { visibility: hidden; } /* #373d the card owns the screen while it is up */
 @media (max-width: 640px) { .lk-arrival.is-cards { bottom: 128px; max-height: 52vh; overflow-y: auto; } }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
