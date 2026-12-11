@@ -381,7 +381,8 @@ async function initPostgres(databaseUrl) {
         [id, playersDelta, pointsDelta, POINT_CAP]);
     },
     async allPlayers() {
-      const r = await pool.query('SELECT id,name,district,city,points,look,auth,pos,joined_at AS "joinedAt",last_seen AS "lastSeen" FROM players ORDER BY points DESC LIMIT 50');
+      /* #383 a leaderboard of people: accounts created by automation are marked on the row and never listed */
+      const r = await pool.query('SELECT id,name,district,city,points,look,auth,pos,joined_at AS "joinedAt",last_seen AS "lastSeen" FROM players WHERE test_marker IS NULL ORDER BY points DESC LIMIT 50');
       return r.rows;
     },
     async districtRows() {
@@ -389,7 +390,8 @@ async function initPostgres(databaseUrl) {
       return r.rows;
     },
     async activeCityCounts(since) {
-      const r = await pool.query(`SELECT COALESCE(city, 'kerala') AS city, COUNT(*)::int AS n FROM players WHERE last_seen > $1 GROUP BY 1`, [since]);
+      /* #383 one row per player, so two tabs are one person; automation never counts as someone here */
+      const r = await pool.query(`SELECT COALESCE(city, 'kerala') AS city, COUNT(*)::int AS n FROM players WHERE last_seen > $1 AND test_marker IS NULL GROUP BY 1`, [since]);
       const out = {}; for (const row of r.rows) out[row.city] = row.n; return out;
     },
     async activePlayersInCity(since, city, limit, origin) {
@@ -460,7 +462,9 @@ async function initPostgres(databaseUrl) {
     async deleteGame(id) { await pool.query('DELETE FROM ludo_games WHERE id=$1', [id]); },
     async loadGames() { const r = await pool.query('SELECT data FROM ludo_games WHERE updated_at > $1', [Date.now() - 60 * 60000]); return r.rows.map(x => x.data); },
     async cityRows() {
-      const r = await pool.query('SELECT id, points FROM city_stats');
+      /* #383 the city goal is a number about people, so it is summed from the real players standing there rather than from
+         the lifetime accumulator, which still carries every point my automation ever paid. */
+      const r = await pool.query(`SELECT COALESCE(city,'kerala') AS id, COALESCE(SUM(points),0)::int AS points FROM players WHERE test_marker IS NULL GROUP BY 1`);
       return r.rows.map(x => ({ id: x.id, points: Number(x.points) }));
     },
   };
