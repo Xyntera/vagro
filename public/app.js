@@ -725,11 +725,12 @@ function syncFirstGoal(dist) {
 }
 /* #258 the rule, not a one-off reorder: a daily goal reaches the HUD only if it can be finished where the player is standing, in any city.
    collect needs a live pickup near enough to walk to; stamp needs a landmark in this city that is not stamped yet.
-   chat, city and route are deliberately not offered yet: chat has not been measured, and city and route cannot be finished on the spot. */
+   chat is offered now that it has been measured (one message finishes it anywhere). City and route stay out: they cannot be finished on the spot. */
 function dailyGoalLocal(g) {
   const k = g[0];
   if (k === 'collect') { if (!player) return false; return pickups.some(p => p.alive !== false && Math.hypot(p.x - player.x, p.z - player.z) < 60); }
   if (k === 'stamp') return !!(LANDMARK_NAMES[state.city] && !(state._passport && state._passport[state.city]));
+  if (k === 'chat') return true; /* #282 measured: one message completes it, and the chat control is on screen in every city, so it is finishable where the player stands. Ranked after collect and stamp by the GOALS order. */
   return false;
 }
 /* #256 the HUD always carries one unfinished daily goal, and it moves on the moment that goal completes. */
