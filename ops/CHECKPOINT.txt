@@ -1,4 +1,4 @@
-time: Fri Dec 11 14:11:04 IST 2026
-current item: #325-#329 mission queue, immediate advance, cue never fades, world beam + edge chevron, first item moved ahead of spawn
-next step: verify the guided-path item reads at a glance; then the 300,636 probe; then collect rule end to end
-last main commit: 0499801 #329 the first collectible sits ahead of the spawn on the guided path, not behind it
+time: Fri Dec 11 14:23:25 IST 2026
+current item: #325-#334 mission queue, cue fade fix, beam+chevron, guided item treatment (not yet visible at spawn)
+next step: probe the guided item's projected screen point, then collect rule end to end, then the 300,636 touch probe
+last main commit: 74c4e78 #334 the guided item gets a pale glow so it reads on the orange disc
