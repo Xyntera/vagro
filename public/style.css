@@ -1233,6 +1233,8 @@ body.lk-recording::after { content: 'REC'; position: fixed; bottom: calc(14px + 
 #daily-line b { color: #fff; font-variant-numeric: tabular-nums; }
 body:is(.lk-panel-open, .lk-gate-open, .lk-menu-open, .lk-photo, .lk-graphics-down, .lk-scene-text-hidden) #daily-line { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #daily-line { transition: none !important; } }
+/* #356 one instruction at a time, past the first mission too: whenever the goal pill has something to say it owns the screen and the daily line stands down. This is the same rule the landmark chip already follows, applied to the other second line, so a finished mission can never hand the player two competing tasks. */
+body:has(#first-goal:not([hidden])) #daily-line { display: none !important; }
 /* #256 toasts sit below the pill and the daily line, sharing their left edge instead of touching the pill */
 @media (max-width: 640px) {
   #toasts { top: calc(var(--hud-h, 56px) + 214px); left: max(12px, env(safe-area-inset-left, 0px)); transform: none; align-items: flex-start; }
