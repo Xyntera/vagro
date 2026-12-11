@@ -3589,7 +3589,7 @@ async function postcardsShow(city) {
   } catch { /* reading cards is never worth an error */ }
 }
 { const lb = $('la-leave-btn'); if (lb && !lb.dataset.on) { lb.dataset.on = '1';
-  lb.addEventListener('click', () => { clearTimeout(arrivalTimer); const c = $('la-compose'); if (c) { c.hidden = false; const i = $('la-text'); if (i) i.focus(); } });
+  lb.addEventListener('click', () => { clearTimeout(arrivalTimer); const c = $('la-compose'); if (c) { c.hidden = false; lb.hidden = true; const i = $('la-text'); if (i) i.focus(); } }); /* #372 one instruction at a time: the button that opened the box stands down while the box is open */
 } }
 { const sb = $('la-send'); if (sb && !sb.dataset.on) { sb.dataset.on = '1';
   sb.addEventListener('click', async () => {
