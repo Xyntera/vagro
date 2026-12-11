@@ -3588,43 +3588,37 @@ async function shareCard() {
   if (!state.account || state.transit) return;
   const btn = $('la-share-btn'); if (btn) btn.disabled = true;
   try {
-    /* the stamp happens with the camera against the wall, so the card pulls the camera back for the one frame it captures:
-       the picture should show the place, not a window. The player's own view is restored straight after. */
-    const camCtl = (window.__lk && window.__lk.cam) || null;
-    const dist0 = camCtl && typeof camCtl.dist === 'number' ? camCtl.dist : null;
-    /* the stamp happens with the camera against the wall, so the card takes its own postcard shot: the real scene, framed
-       from the landmark square with the whole place in view, at the size the card needs. The player's camera and canvas
-       size are restored in the same task, so nothing on screen changes. */
-    let shot = null;
+    /* #410 the share shot gets its own camera. The player's camera is clamped to 4.5-15 units by the phone controls, which is
+       right for walking and useless for a photograph, so the card clones a camera, aims it at the landmark from the square,
+       renders one 1200x630 frame with it, and puts everything back. Markers (the landmark beacon, rain, ribbons) are hidden
+       for that frame: a photograph of a building should not have a light beam brighter than the building in it. */
+    let frame = null;
     {
       const R = window.__lk && window.__lk.renderer, S = window.__lk && window.__lk.scene, C = window.__lk && window.__lk.camera;
-      if (R && S && C) {
-        const w0 = R.domElement.width, h0 = R.domElement.height;
-        const p0 = C.position.clone(), q0 = C.quaternion.clone();
-        try {
-          R.setSize(1200, 630, false);
-          const cx = 0, cz = -26; /* every city's landmark stands in the square at (0,-26) */
-          /* A fixed, honest postcard framing instead of a measurement: the camera stands in the landmark square 36 m out and
-             9 m up, looking at the building's middle. Measuring the scene's meshes proved unreliable - the box came back
-             with the plaza furniture and pushed the camera out to a cityscape - so the framing is a constant that works for
-             the landmark every city builds in the same square. */
-          const aspect0 = C.aspect;
-          C.aspect = 1200 / 630; C.updateProjectionMatrix();
-          C.position.set(cx, 9, cz + 36);
-          C.lookAt(cx, 12, cz);
-          const av0 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
-          const avWas = av0 ? av0.visible : null;
-          if (av0) av0.visible = false; /* the card names the player; their head does not belong in the shot */
-          R.render(S, C);
-          if (av0 && avWas != null) av0.visible = avWas;
-          try { C.aspect = aspect0; C.updateProjectionMatrix(); } catch { /* the loop re-sets it */ }
-          shot = R.domElement.toDataURL('image/jpeg', 0.9); /* same task as the render: no preserveDrawingBuffer needed */
-        } catch { shot = null; }
-        C.position.copy(p0); C.quaternion.copy(q0);
-        try { R.setSize(w0, h0, true); } catch { /* the loop resets it next frame */ }
-      }
+      const av0 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
+      const w0 = R ? R.domElement.width : 0, h0 = R ? R.domElement.height : 0;
+      const hidden = [];
+      try {
+        const cam2 = C.clone();
+        cam2.fov = 42; cam2.aspect = 1200 / 630;
+        cam2.position.set(0, 12.5, -26 + 40); /* the landmark square is at (0,-26) in every city */
+        cam2.lookAt(0, 13, -26);
+        cam2.updateProjectionMatrix();
+        if (av0) av0.visible = false;
+        S.traverse(o => {
+          if (!o.isMesh || !o.visible) return;
+          const m = o.material;
+          if (m && m.transparent && (m.opacity === undefined || m.opacity < 0.6)) { hidden.push(o); o.visible = false; }
+        });
+        if (R) R.setSize(1200, 630, false);
+        R.render(S, cam2);
+        frame = await (await fetch(R.domElement.toDataURL('image/jpeg', 0.9))).blob();
+      } catch { frame = null; }
+      for (const o of hidden) o.visible = true;
+      if (av0) av0.visible = true;
+      if (R) { try { R.setSize(w0, h0, true); } catch { /* the loop resets it next frame */ } }
     }
-    const frame = shot ? await (await fetch(shot)).blob() : await grabFrame();
+    if (!frame) frame = await grabFrame();
     const W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H);
     /* The phone frame is portrait and the card is landscape, so the card takes the middle band of it - and takes it tight:
@@ -3634,10 +3628,11 @@ async function shareCard() {
       const bmp = await createImageBitmap(frame);
       /* a true 1.9:1 slice, 62% of the frame width, centred on the landmark: cropping width and height together is what
          zooms without stretching, and the phone camera cannot pull back past 15 units to do it optically */
-      const bandW = bmp.width * 0.62;
+      const sameAspect = Math.abs(bmp.width / bmp.height - W / H) < 0.05; /* the shot camera already renders the card aspect */
+      const bandW = bmp.width * (sameAspect ? 1 : 0.62);
       const bandH = bandW * (H / W);
       const sx = Math.max(0, (bmp.width - bandW) / 2);
-      const sy = Math.max(0, Math.min(bmp.height - bandH, bmp.height * 0.46 - bandH / 2));
+      const sy = Math.max(0, Math.min(bmp.height - bandH, bmp.height * 0.5 - bandH / 2));
       g.drawImage(bmp, sx, sy, bandW, bandH, 0, 0, W, H);
     } catch { /* a card of the place name alone is still true */ } }
     const grad = g.createLinearGradient(0, H * .38, 0, H); grad.addColorStop(0, 'rgba(7,9,11,0)'); grad.addColorStop(1, 'rgba(7,9,11,.94)');

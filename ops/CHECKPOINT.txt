@@ -1,4 +1,4 @@
-time: Fri Dec 11 22:15:42 IST 2026
-current item: #400b share card landscape aspect fixed; framing still overshoots, bbox picks up the whole group
-next step: Next: measure only meshes within 12 m of the landmark square, then re-frame and send 1200 + 300 frames
-last main commit: 76f27a0 #400b the share card sets the camera aspect for its landscape frame and fills the height with the landmark
+time: Fri Dec 11 23:08:30 IST 2026
+current item: #409 share card crops a true 1.9:1 slice around the landmark; cam.dist clamp 4.5-15 found
+next step: Next: tune the crop window against the real frame (sky, orange beam, nave cut) and check the 300-wide version
+last main commit: 7602b92 #409 the share card crops a true 1.9:1 slice around the landmark instead of stretching a tall band (#209)
