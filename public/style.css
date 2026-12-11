@@ -1597,7 +1597,7 @@ body:has(#ride-menu.open) #first-goal, body:has(#taxi-panel.open) #first-goal { 
 @media (max-width: 520px) { #price-note { left: 10px; max-width: 236px; font-size: 10.5px; } }
 
 /* #295 the HUD yields to a token board: the goal pill and daily line drop to the bottom-left, clear of the prices, and come back when you walk away */
-body.lk-at-board #first-goal { top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 176px); }
+body.lk-at-board #first-goal { top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; max-width: calc(100vw - 176px); padding-left: 10px; padding-right: 10px; }
 body.lk-at-board #daily-line { top: auto; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
 
 /* #41 passport progress ring */
