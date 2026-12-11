@@ -1,7 +1,7 @@
 /* Little World - scenery-only side streets (issue #2, option b). Original code, no external assets.
    Post-pass: runs after the city is generated, draws no random numbers, adds no colliders and moves
    nothing that already exists. A street is kept only where the ground is clear, otherwise skipped. */
-import * as THREE from '/vendor/three.module.js';
+import { Vector3 } from '/vendor/three.module.js';
 import { put, box } from '/world.js';
 
 /* Only the cities that have free ground for it (measured with dev/side-streets-probe.mjs). */
@@ -13,7 +13,7 @@ const MAINS = [{ fix: 'x', c: 0, hw: 4.5 }, { fix: 'z', c: 0, hw: 4.5 }, { fix: 
 
 /* grid of cells that already hold something standing above the ground (merged or not) */
 function occupancy(world) {
-  const occ = new Set(), v = new THREE.Vector3();
+  const occ = new Set(), v = new Vector3();
   world.updateMatrixWorld(true);
   world.traverse(o => {
     const pos = o.isMesh && o.geometry && o.geometry.attributes.position;

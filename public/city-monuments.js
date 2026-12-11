@@ -2,7 +2,7 @@
    not surveyed copies). Dark stone with one orange accent. Materials are shared across
    every mesh of the same colour. A part thinner than 0.5 does not cast a shadow.
    Placement is a post-pass: no RNG draw and no collider. */
-import * as THREE from '/vendor/three.module.js';
+import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, SphereGeometry } from '/vendor/three.module.js';
 import { M } from '/world.js';
 
 const G = 0.62; // city ground
@@ -33,7 +33,7 @@ function thinGeo(geo) {
 }
 function add(g, geo, hex, x, y, z, o) {
   const opt = o || {};
-  const mesh = new THREE.Mesh(geo, lmMat(hex, opt.em, opt.ei));
+  const mesh = new Mesh(geo, lmMat(hex, opt.em, opt.ei));
   mesh.position.set(x, y, z);
   if (opt.rot) mesh.rotation.set(opt.rot[0] || 0, opt.rot[1] || 0, opt.rot[2] || 0);
   if (opt.sy) mesh.scale.y = opt.sy;
@@ -43,10 +43,10 @@ function add(g, geo, hex, x, y, z, o) {
   g.add(mesh);
   return mesh;
 }
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const cyl = (rt, rb, h, n) => new THREE.CylinderGeometry(rt, rb, h, n);
-const sph = (r) => new THREE.SphereGeometry(r, 8, 6);
-const cone = (r, h, n) => new THREE.ConeGeometry(r, h, n || 6);
+const box = (w, h, d) => new BoxGeometry(w, h, d);
+const cyl = (rt, rb, h, n) => new CylinderGeometry(rt, rb, h, n);
+const sph = (r) => new SphereGeometry(r, 8, 6);
+const cone = (r, h, n) => new ConeGeometry(r, h, n || 6);
 
 function torii(g) {
   for (const x of [-2.1, 2.1]) {
@@ -338,7 +338,7 @@ export function addCityMonument(world, id, ctx) {
     if (site) break;
   }
   if (!site) return;
-  const g = new THREE.Group();
+  const g = new Group();
   g.name = 'city-monument';
   g.position.set(site[0], 0, site[1]);
   g.rotation.y = Math.atan2(-site[0], -26 - site[1]);

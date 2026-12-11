@@ -1,5 +1,5 @@
 /* Little Kerala 3D avatar - articulated stylized figure, customizable, procedural walk and run cycles. */
-import * as THREE from '/vendor/three.module.js';
+import { BoxGeometry, BufferGeometry, ConeGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Shape, SphereGeometry, Vector3 } from '/vendor/three.module.js';
 import { dressAvatar, setRidePose } from '/outfits.js';
 
 const SKIN_TONES = ['#f6d7b8', '#eec39a', '#dfa878', '#c98d5c', '#b0703f', '#8d5327', '#6f3d1c', '#4e2a12'];
@@ -10,23 +10,23 @@ const PRESETS = [
   { name: 'Farmer', shirt: '#e8d44d', pants: '#7a5a2e' }, { name: 'Office', shirt: '#dfe6ee', pants: '#3a4149' },
   { name: 'Elder', shirt: '#c9c2b0', pants: '#5c5546' }, { name: 'Sporty', shirt: '#35c46f', pants: '#20242c' },
 ];
-const mat = (color, opts) => new THREE.MeshStandardMaterial(Object.assign({ color, flatShading: true, roughness: .85, metalness: 0 }, opts || {}));
+const mat = (color, opts) => new MeshStandardMaterial(Object.assign({ color, flatShading: true, roughness: .85, metalness: 0 }, opts || {}));
 // Small bevels soften the silhouette without textures or downloaded character assets.
 const soft = (w, h, d, color, radius = .045) => {
-  const r = Math.min(radius, w / 4, h / 4, d / 4), shape = new THREE.Shape();
+  const r = Math.min(radius, w / 4, h / 4, d / 4), shape = new Shape();
   shape.moveTo(-w / 2 + r, -h / 2); shape.lineTo(w / 2 - r, -h / 2);
   shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); shape.lineTo(w / 2, h / 2 - r);
   shape.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); shape.lineTo(-w / 2 + r, h / 2);
   shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); shape.lineTo(-w / 2, -h / 2 + r);
   shape.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth: d - 2 * r, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: r, bevelThickness: r, curveSegments: 2 });
+  const geometry = new ExtrudeGeometry(shape, { depth: d - 2 * r, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: r, bevelThickness: r, curveSegments: 2 });
   // The shape's outline includes the bevel, so restore the requested external dimensions.
-  geometry.computeBoundingBox(); const b = geometry.boundingBox, size = new THREE.Vector3(); b.getSize(size);
+  geometry.computeBoundingBox(); const b = geometry.boundingBox, size = new Vector3(); b.getSize(size);
   geometry.translate(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, -(b.min.z + b.max.z) / 2);
   geometry.scale(w / size.x, h / size.y, d / size.z);
-  const mesh = new THREE.Mesh(geometry, mat(color)); mesh.castShadow = true; return mesh;
+  const mesh = new Mesh(geometry, mat(color)); mesh.castShadow = true; return mesh;
 };
-const bx = (w, h, d, color) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color)); m.castShadow = true; return m; };
+const bx = (w, h, d, color) => { const m = new Mesh(new BoxGeometry(w, h, d), mat(color)); m.castShadow = true; return m; };
 
 // Pack only rigid, opaque pieces at each joint into a vertex-colour mesh. Joints,
 // hidden hair and fold-away hems remain separate so animation and outfits still work.
@@ -43,35 +43,35 @@ function packRigid(root) {
       for(let i=0;i<p.length;i++) {pos.push(p[i]);normal.push(n[i]);color.push(i%3===0?c.r:i%3===1?c.g:c.b);}
       g.dispose();retiredGeometry.add(part.geometry);retiredMaterial.add(part.material);group.remove(part);
     }
-    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normal,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(color,3));geometry.computeBoundingSphere();
-    const mesh=new THREE.Mesh(geometry,mat('#ffffff',{vertexColors:true}));mesh.castShadow=true;group.add(mesh);
+    const geometry=new BufferGeometry();geometry.setAttribute('position',new Float32BufferAttribute(pos,3));geometry.setAttribute('normal',new Float32BufferAttribute(normal,3));geometry.setAttribute('color',new Float32BufferAttribute(color,3));geometry.computeBoundingSphere();
+    const mesh=new Mesh(geometry,mat('#ffffff',{vertexColors:true}));mesh.castShadow=true;group.add(mesh);
   }
   root.traverse(o=>{if(o.geometry)retiredGeometry.delete(o.geometry);if(o.material)retiredMaterial.delete(o.material);});
   retiredGeometry.forEach(g=>g.dispose());retiredMaterial.forEach(m=>m.dispose());
 }
 
 function hairMesh(style, color) {
-  const g = new THREE.Group();
+  const g = new Group();
   const add = (mesh, x, y, z, ry) => { mesh.position.set(x, y, z); if (ry) mesh.rotation.y = ry; g.add(mesh); return mesh; };
   const C = color;
   switch (style) {
     case 1: // Plait
       add(bx(.66, .22, .66, C), 0, .3, 0); add(bx(.18, .9, .18, C), 0, -.35, -.38); break;
     case 2: // Bun
-      add(bx(.66, .2, .66, C), 0, .3, 0); { const b = new THREE.Mesh(new THREE.SphereGeometry(.24, 8, 6), mat(C)); b.castShadow = true; add(b, 0, .42, -.3); } break;
+      add(bx(.66, .2, .66, C), 0, .3, 0); { const b = new Mesh(new SphereGeometry(.24, 8, 6), mat(C)); b.castShadow = true; add(b, 0, .42, -.3); } break;
     case 3: // Mullappoo (plait + jasmine)
       add(bx(.66, .22, .66, C), 0, .3, 0); add(bx(.18, .8, .18, C), 0, -.3, -.38);
-      for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(.07, 6, 5), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .3 })); add(f, 0, .05 - i * .2, -.49); }
+      for (let i = 0; i < 4; i++) { const f = new Mesh(new SphereGeometry(.07, 6, 5), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .3 })); add(f, 0, .05 - i * .2, -.49); }
       break;
     case 4: // Curly
-      for (let i = 0; i < 7; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(.21, 7, 6), mat(C)); s.castShadow = true; add(s, Math.cos(i / 7 * 6.3) * .26, .32 + (i % 2) * .1, Math.sin(i / 7 * 6.3) * .26); }
+      for (let i = 0; i < 7; i++) { const s = new Mesh(new SphereGeometry(.21, 7, 6), mat(C)); s.castShadow = true; add(s, Math.cos(i / 7 * 6.3) * .26, .32 + (i % 2) * .1, Math.sin(i / 7 * 6.3) * .26); }
       add(bx(.5, .18, .5, C), 0, .3, 0); break;
     case 5: // Ponytail
       add(bx(.66, .22, .66, C), 0, .3, 0); { const t = bx(.2, .7, .2, C); t.rotation.x = .5; add(t, 0, .05, -.45); } break;
     case 6: // Long
       add(bx(.66, .22, .66, C), 0, .3, 0); add(bx(.6, .75, .18, C), 0, -.15, -.36); break;
     case 7: // Spiky
-      for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.ConeGeometry(.12, .34, 5), mat(C)); s.castShadow = true; add(s, -.24 + i * .12, .4, 0); }
+      for (let i = 0; i < 5; i++) { const s = new Mesh(new ConeGeometry(.12, .34, 5), mat(C)); s.castShadow = true; add(s, -.24 + i * .12, .4, 0); }
       add(bx(.62, .16, .62, C), 0, .28, 0); break;
     default: // Short
       add(bx(.66, .22, .66, C), 0, .3, 0); add(bx(.66, .14, .2, C), 0, .22, .3);
@@ -85,12 +85,12 @@ export function buildAvatar(look) {
   const hairC = HAIR_COLORS[Math.max(0, Math.min(3, +L.hairColor || 0))];
   const preset = PRESETS[Math.max(0, Math.min(7, +L.preset || 0))];
 
-  const root = new THREE.Group();
-  const body = new THREE.Group(); root.add(body);
+  const root = new Group();
+  const body = new Group(); root.add(body);
 
   // Two-segment limbs retain the original hip/shoulder anchors and overall height.
-  const legL = new THREE.Group(), legR = new THREE.Group();
-  const kneeL = new THREE.Group(), kneeR = new THREE.Group(), ankleL = new THREE.Group(), ankleR = new THREE.Group();
+  const legL = new Group(), legR = new Group();
+  const kneeL = new Group(), kneeR = new Group(), ankleL = new Group(), ankleR = new Group();
   for (const [leg, knee, ankle, x] of [[legL,kneeL,ankleL,-.17],[legR,kneeR,ankleR,.17]]) {
     leg.position.set(x,.78,0); const thigh=soft(.26,.4,.3,preset.pants,.025);thigh.position.y=-.19;leg.add(thigh);
     knee.position.y=-.39;leg.add(knee);const shin=soft(.245,.36,.285,preset.pants,.025);shin.position.y=-.17;knee.add(shin);
@@ -99,7 +99,7 @@ export function buildAvatar(look) {
   }
   const torso = soft(.72,.72,.42,preset.shirt,.065);torso.position.y=1.16;body.add(torso);
   const neck=soft(.22,.18,.22,skin,.035);neck.position.y=1.56;body.add(neck);
-  const armL = new THREE.Group(), armR = new THREE.Group(), elbowL = new THREE.Group(), elbowR = new THREE.Group();
+  const armL = new Group(), armR = new Group(), elbowL = new Group(), elbowR = new Group();
   for (const [arm,elbow,x] of [[armL,elbowL,-.47],[armR,elbowR,.47]]) {
     arm.position.set(x,1.46,0);const sleeve=soft(.2,.36,.22,preset.shirt,.035);sleeve.position.y=-.15;arm.add(sleeve);
     elbow.position.y=-.34;arm.add(elbow);const forearm=soft(.17,.29,.19,skin,.035);forearm.position.y=-.14;elbow.add(forearm);
@@ -107,7 +107,7 @@ export function buildAvatar(look) {
   }
 
   // head
-  const headG = new THREE.Group(); headG.position.y = 1.88;
+  const headG = new Group(); headG.position.y = 1.88;
   const head = soft(.62, .58, .56, skin, .085); headG.add(head);
   const eyeL = bx(.07, .1, .03, '#22180f'); eyeL.position.set(-.13, .03, .29); headG.add(eyeL);
   const eyeR = eyeL.clone(); eyeR.position.x = .13; headG.add(eyeR);

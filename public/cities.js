@@ -1,5 +1,5 @@
 /* Little World - procedural low-poly cities. Original code, no copied assets. */
-import * as THREE from '/vendor/three.module.js';
+import { AdditiveBlending, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, RingGeometry, SRGBColorSpace, Shape, ShapeGeometry, TorusGeometry, Vector3 } from '/vendor/three.module.js';
 import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard } from '/world.js';
 import { buildClothingVenue } from '/clothingvenue.js';
 import { mergeStatic } from '/merge.js';
@@ -291,12 +291,12 @@ const LM = {
     roman.forEach((t,n) => { const a=n*Math.PI/6;c.fillText(t,Math.sin(a)*77,-Math.cos(a)*77); });
     c.lineCap = 'round'; for (const [a,len,w] of [[Math.PI/3,66,7],[-Math.PI/3,47,10]]) { c.save(); c.rotate(a); c.lineWidth=w;c.beginPath();c.moveTo(0,9);c.lineTo(0,-len);c.stroke();c.restore(); }
     c.beginPath();c.arc(0,0,8,0,Math.PI*2);c.fill();
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    londonDialMaterial = new THREE.MeshBasicMaterial({map:tex});
+    const tex = new CanvasTexture(cv); tex.colorSpace = SRGBColorSpace;
+    londonDialMaterial = new MeshBasicMaterial({map:tex});
     londonDialMaterial.userData.shared = true; // module-cached across city reloads: city teardown (disposeVehicleModel) skips shared materials/textures
     }
     const dialMat = londonDialMaterial;
-    for (let k = 0; k < 4; k++) { const a=k*Math.PI/2, face=new THREE.Mesh(new THREE.CircleGeometry(1.45,32),dialMat); // 6.9 m across ~ 2.9 units
+    for (let k = 0; k < 4; k++) { const a=k*Math.PI/2, face=new Mesh(new CircleGeometry(1.45,32),dialMat); // 6.9 m across ~ 2.9 units
       face.position.set(Math.sin(a)*2.92,22.9,Math.cos(a)*2.92); face.rotation.y=a; face.name='london-clock-face'; g.add(face); // dial centres 54.9 m up ~ 22.9 units
     }
     put(g, box(8, 10, 16, '#d4b27a'), 0, 5, 10); /* Update 109: palace wing now runs SOUTH from the tower along the west bank, the real Palace of Westminster arrangement (Elizabeth Tower at its north end); the east-reaching wing's footing stood in the Update-109 river band (band edge 7.6u east of the plaza centre, wing east end at 10) - rotating the wing keeps the sourced course AND a dry footing, no river nudge */
@@ -309,11 +309,11 @@ const LM = {
        without the antenna; four pillars on a 125 m square; floors at 57/115/276 m; pillars 25 m wide at the
        ground; Sauvestre's decorative arches between the pillars below the first floor. H=40 keeps the sourced
        proportions: floor decks at 6.9/13.9/33.5 and the 7.6 base half-width match 57/115/276 m and 125 m. */
-    const H = 40, col = '#5b4b3d', col2 = '#4a3c30', colD = '#6a5a4a', Y = new THREE.Vector3(0, 1, 0);
-    const beam = (a, b, t, c) => { const d = new THREE.Vector3().subVectors(b, a), len = d.length(); const m = box(t, 1, t, c || col); m.scale.y = len; m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.castShadow = true; g.add(m); };
+    const H = 40, col = '#5b4b3d', col2 = '#4a3c30', colD = '#6a5a4a', Y = new Vector3(0, 1, 0);
+    const beam = (a, b, t, c) => { const d = new Vector3().subVectors(b, a), len = d.length(); const m = box(t, 1, t, c || col); m.scale.y = len; m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.castShadow = true; g.add(m); };
     const hw = y => y >= 33.5 ? .55 : 0.9 + 6.7 * Math.pow(1 - y / 33.5, 2.6); // half-width of the frame at height y
     const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
-    const P = (cx, cz, y) => new THREE.Vector3(cx * hw(y), y, cz * hw(y));
+    const P = (cx, cz, y) => new Vector3(cx * hw(y), y, cz * hw(y));
     const levels = [0, 1.4, 2.8, 4.2, 5.6, 6.9, 8.2, 9.5, 11, 12.5, 13.9, 17, 20.5, 24.5, 28.5, 31, 33.5]; // finer steps smooth the parabolic leg curve
     for (let k = 0; k < levels.length - 1; k++) {
       const y0 = levels[k], y1 = levels[k + 1];
@@ -329,15 +329,15 @@ const LM = {
       const rot = f * Math.PI / 2, R = 6.9;
       for (let q = 0; q < 7; q++) {
         const a0 = Math.PI * (q + .02) / 7, a1 = Math.PI * (q + .98) / 7;
-        const A = new THREE.Vector3(Math.cos(a0) * R, Math.sin(a0) * R, -hw(Math.sin(a0) * R)), B = new THREE.Vector3(Math.cos(a1) * R, Math.sin(a1) * R, -hw(Math.sin(a1) * R));
+        const A = new Vector3(Math.cos(a0) * R, Math.sin(a0) * R, -hw(Math.sin(a0) * R)), B = new Vector3(Math.cos(a1) * R, Math.sin(a1) * R, -hw(Math.sin(a1) * R));
         A.applyAxisAngle(Y, rot); B.applyAxisAngle(Y, rot); beam(A, B, .3, colD);
       }
     }
     for (const y of [6.9, 13.9, 33.5]) put(g, box(2 * hw(y) + 1.2, .6, 2 * hw(y) + 1.2, colD), 0, y, 0); // the three floor decks
     put(g, box(2.4, 1.1, 2.4, col), 0, 16.6, 0); // the second floor's housing
     put(g, box(1.5, 1.6, 1.5, col), 0, 34.3, 0); // the top floor's housing
-    beam(new THREE.Vector3(0, 35.1, 0), new THREE.Vector3(0, 37.8, 0), .3, col2); // summit mast
-    beam(new THREE.Vector3(0, 37.8, 0), new THREE.Vector3(0, H, 0), .13, col2); // the antenna: 18 of the 330 m
+    beam(new Vector3(0, 35.1, 0), new Vector3(0, 37.8, 0), .3, col2); // summit mast
+    beam(new Vector3(0, 37.8, 0), new Vector3(0, H, 0), .13, col2); // the antenna: 18 of the 330 m
     return 8;
   },  liberty(g) {
     // Statue-of-Liberty-inspired, grounded in Liberty-Island reference photos (Wikimedia Commons): star-fort
@@ -363,11 +363,11 @@ const LM = {
     return 4;
   },
   redtower(g) { // Tokyo-Tower-inspired OPEN lattice, stylized silhouette not surveyed, sourced key figures (https://en.wikipedia.org/wiki/Tokyo_Tower): lattice tower inspired by the Eiffel Tower, painted white and international orange for air safety, architectural height 333 m, Main Deck 150 m (0.45H), Top Deck 249.6 m (0.75H). Four splayed legs with open gaps and X-braced faces (the eiffel(g) beam idiom) - a 10-29 first pass used solid 4-sided frusta and was rejected on pixels as not lattice. Natural H ~19.5 at scale 1 under the raised tokyo:20 cap (dubai/toronto/berlin/seoul precedent: the tower's identity IS its height; the 10-28 build deliberately stayed at 12.8 to preserve the old squashed disc). Deck placements keep the sourced 0.45/0.75 height ratios; banding is alternating orange/white without a claimed band count.
-    const ORG = '#e8502c', WHT = '#f4f4f4', Y = new THREE.Vector3(0, 1, 0);
-    const beam = (a, b, t, c) => { const d = new THREE.Vector3().subVectors(b, a), len = d.length(); const m = box(t, 1, t, c); m.scale.y = len; m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.castShadow = true; g.add(m); };
+    const ORG = '#e8502c', WHT = '#f4f4f4', Y = new Vector3(0, 1, 0);
+    const beam = (a, b, t, c) => { const d = new Vector3().subVectors(b, a), len = d.length(); const m = box(t, 1, t, c); m.scale.y = len; m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.castShadow = true; g.add(m); };
     const hw = y => y <= 8.8 ? 1.0 + 1.4 * Math.pow(1 - y / 8.8, 1.6) : Math.max(.55, 1.0 - (y - 8.8) * .07); // frame half-width: legs splay to the waist at the Main Deck, slimmer shaft above
     const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
-    const P = (cx, cz, y) => new THREE.Vector3(cx * hw(y), y, cz * hw(y));
+    const P = (cx, cz, y) => new Vector3(cx * hw(y), y, cz * hw(y));
     const band = y => (y >= 4.8 && y < 6.4) || (y >= 11.8 && y < 13.3) ? WHT : ORG; // alternating air-safety bands, count not claimed
     const levels = [0, 1.6, 3.2, 4.8, 6.4, 8.0, 8.8, 10.3, 11.8, 13.3, 14.9];
     for (let k = 0; k < levels.length - 1; k++) {
@@ -394,10 +394,10 @@ const LM = {
     put(g, box(26, 1.2, 14, '#b39a7d'), 0, .6, 0);
     put(g, box(22, 1.2, 11, '#c0a888'), 0, 1.8, 0);
     const sailMat=M('#f6f1e6',{roughness:.5,emissive:'#ffffff',emissiveIntensity:.24});
-    const glassMat=M('#294451',{roughness:.35,metalness:.15,side:THREE.DoubleSide});
+    const glassMat=M('#294451',{roughness:.35,metalness:.15,side:DoubleSide});
     const shell=(x,z,w,h,t,lean,ry,curl)=>{
-      h*=.72;w*=1.28;curl*=.65;const root=new THREE.Group();root.position.set(x,2.15,z);root.rotation.order='YXZ';root.rotation.y=ry;root.rotation.x=lean;g.add(root);
-      const inner=new THREE.Shape();for(let j=0;j<=24;j++){const v=j/24;const x=-w*.43*Math.pow(1-Math.pow(v,1.4),.75),y=.14+(h*.92-.14)*v;j?inner.lineTo(x,y):inner.moveTo(x,y);}for(let j=24;j>=0;j--){const v=j/24;inner.lineTo(w*.43*Math.pow(1-Math.pow(v,1.4),.75),.14+(h*.92-.14)*v);}inner.closePath();const fg=new THREE.ShapeGeometry(inner,16),fp=fg.attributes.position;for(let i=0;i<fp.count;i++){const y=fp.getY(i);fp.setZ(i,-curl*(y/h)**2+.015);}fg.computeVertexNormals();const face=new THREE.Mesh(fg,glassMat);root.add(face);
+      h*=.72;w*=1.28;curl*=.65;const root=new Group();root.position.set(x,2.15,z);root.rotation.order='YXZ';root.rotation.y=ry;root.rotation.x=lean;g.add(root);
+      const inner=new Shape();for(let j=0;j<=24;j++){const v=j/24;const x=-w*.43*Math.pow(1-Math.pow(v,1.4),.75),y=.14+(h*.92-.14)*v;j?inner.lineTo(x,y):inner.moveTo(x,y);}for(let j=24;j>=0;j--){const v=j/24;inner.lineTo(w*.43*Math.pow(1-Math.pow(v,1.4),.75),.14+(h*.92-.14)*v);}inner.closePath();const fg=new ShapeGeometry(inner,16),fp=fg.attributes.position;for(let i=0;i<fp.count;i++){const y=fp.getY(i);fp.setZ(i,-curl*(y/h)**2+.015);}fg.computeVertexNormals();const face=new Mesh(fg,glassMat);root.add(face);
       // Curved mullions follow the mouth instead of floating straight behind its upper edge.
       const mullions=[];
       for(let k=-4;k<=4;k++){
@@ -408,11 +408,11 @@ const LM = {
           mullions.push(xx-.014,y0,z0,xx+.014,y0,z0,xx-.014,y1,z1,xx+.014,y0,z0,xx+.014,y1,z1,xx-.014,y1,z1);
         }
       }
-      const mg=new THREE.BufferGeometry();mg.setAttribute('position',new THREE.Float32BufferAttribute(mullions,3));mg.computeVertexNormals();root.add(new THREE.Mesh(mg,M('#9da8a8',{side:THREE.DoubleSide})));
+      const mg=new BufferGeometry();mg.setAttribute('position',new Float32BufferAttribute(mullions,3));mg.computeVertexNormals();root.add(new Mesh(mg,M('#9da8a8',{side:DoubleSide})));
       // Two curved white roof wings sweep from the arched mouth to a rear keel.
       const pos=[],N=20,K=12,point=(sg,i,j)=>{const v=i/N,u=j/K,profile=w*.5*Math.pow(1-Math.pow(v,1.4),.75),bulge=Math.sin(Math.PI*u)*w*.16*(1-v);return[sg*(profile*(1-u)+bulge),h*v,-u*(h*.85)*(1-v)-curl*v*v];},tri=(a,b,c)=>pos.push(...a,...b,...c);
       for(const sg of[-1,1])for(let i=0;i<N;i++)for(let j=0;j<K;j++){const a=point(sg,i,j),b=point(sg,i+1,j),c=point(sg,i+1,j+1),d=point(sg,i,j+1);tri(a,b,d);tri(b,c,d);}
-      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.computeVertexNormals();const mat=sailMat.clone();mat.side=THREE.DoubleSide;const roof=new THREE.Mesh(geo,mat);roof.castShadow=roof.receiveShadow=true;root.add(roof);
+      const geo=new BufferGeometry();geo.setAttribute('position',new Float32BufferAttribute(pos,3));geo.computeVertexNormals();const mat=sailMat.clone();mat.side=DoubleSide;const roof=new Mesh(geo,mat);roof.castShadow=roof.receiveShadow=true;root.add(roof);
     };
     // Three overlapping shells in the larger hall group and two in the smaller group.
     shell(-5.8, -3.2, 6.4, 10.0, .7, .13, 0, 4.31); shell(-4.2, -.4, 5.4, 7.9, .65, .10, .28, 2.69); shell(-2.8, 2.2, 4.4, 6.1, .55, .07, .55, 1.60);
@@ -428,7 +428,7 @@ const LM = {
     put(g, box(4.2, 3.6, 4.2, '#4a4038'), 0, 10.2, 0); // the 8 m pedestal (~27% of the statue height)
     put(g, cyl(1.5, 2.2, 10.5, 8, '#dcdcd2'), 0, 17.2, 0); // the robed figure, columnar and widening to the base
     for (const y of [13.6, 16.4, 19.4]) put(g, cyl(1.72, 1.92, .35, 8, '#cfcfc2'), 0, y, 0); // the robe's transverse folds
-    const armSide = (sgn) => { const a = new THREE.Group(); a.position.set(0, 23.0, 0); a.rotation.z = sgn * .22; g.add(a); // arms angled gently upward (~13 deg); total span ~0.93x the figure height
+    const armSide = (sgn) => { const a = new Group(); a.position.set(0, 23.0, 0); a.rotation.z = sgn * .22; g.add(a); // arms angled gently upward (~13 deg); total span ~0.93x the figure height
       put(a, box(6.9, 1.2, 1.5, '#dcdcd2'), sgn * 3.4, 0, 0); // the arm, one rigid transform with the hand
       put(a, box(.5, 1.4, 1.3, '#dcdcd2'), sgn * 6.8, -.35, 0); }; // the 3.2 m hand joined at the tip, palm down like the real statue
     armSide(-1); armSide(1);
@@ -698,7 +698,7 @@ Object.assign(LM, {
         if (!(t === 2 && (ruined(a) || ruined(a2))) && gap > .9) {
           const r = gap / 2 - .02, H = r + .3, key = Math.round(gap * 20), W = gap + .12;
           const cache = archCache;
-          if (!cache[key]) { const sh = new THREE.Shape(); sh.moveTo(-W / 2, 0); sh.lineTo(-r, 0); sh.absarc(0, 0, r, Math.PI, 0, true); sh.lineTo(W / 2, 0); sh.lineTo(W / 2, H); sh.lineTo(-W / 2, H); sh.closePath(); const ge = new THREE.ExtrudeGeometry(sh, { depth: .8, bevelEnabled: false, curveSegments: 6 }); ge.translate(0, 0, -.4); cache[key] = ge; }
+          if (!cache[key]) { const sh = new Shape(); sh.moveTo(-W / 2, 0); sh.lineTo(-r, 0); sh.absarc(0, 0, r, Math.PI, 0, true); sh.lineTo(W / 2, 0); sh.lineTo(W / 2, H); sh.lineTo(-W / 2, H); sh.closePath(); const ge = new ExtrudeGeometry(sh, { depth: .8, bevelEnabled: false, curveSegments: 6 }); ge.translate(0, 0, -.4); cache[key] = ge; }
           const m = box(1, 1, 1, band, eB); m.geometry = cache[key]; put(g, m, bx, baseY + 3 - H, bz).rotation.y = -ab + Math.PI / 2; } }
     }
     put(g, cyl(14.1, 14.1, .45, 28, band, eB), 0, 4.35, 0).scale.x = EX; // entablature bands between the tiers
@@ -779,10 +779,10 @@ Object.assign(LM, {
   alcala(g) { // Puerta-de-Alcala-inspired, stylised (not surveyed), sourced key features: neoclassical granite city gate (Francesco Sabatini, inaugurated 1778, gate of the Walls of Philip IV), 19.5 m tall x 43 m wide - a LOW, WIDE monument, real aspect ~2.2:1 - with FIVE bays: three rounded carriage arches in the centre and two smaller linteled rectangular pedestrian doorways at the sides (https://en.wikipedia.org/wiki/Puerta_de_Alcal%C3%A1; https://www.esmadrid.com/en/tourist-information/puerta-alcala; https://madridauthority.com/en/attractions/puerta-de-alcala). Central plaque REGE CAROLO III ANNO MDCCLXXVIII; the two faces are decorated differently. Update-101 rebuild after main's 9:01 review: the Update-100 build kept height (14.3) at the expense of silhouette (~1.23:1); this build fits a PROPORTIONATE SMALLER gate inside the unchanged 9.5 disc - 18.4 cornice width x ~8.3 apex = ~2.2:1, the sourced aspect. Update345 replaces opaque bay insets with true extruded voids above a solid raised plinth; the whole monument sits inside the r9.5 collider disc and players CANNOT walk through it - "openings" here means the visual bay rhythm only. Pilasters on both faces; the faces' distinct sculpture (war trophies vs royal arms) stylised to matching pilasters + plaque blocks, difference stylised away. Natural top ~8.3 < madrid:20, no squash; return 9.5 unchanged - identical effective collider disc; footprint corner 9.22 (base/cornice 9.46) inside it. No R() use.
     put(g, box(18.4, .5, 4.4, '#d8d0bc'), 0, .25, 0);
     // True five-bay depth, still a closed stand-in: solid low plinth across every bay.
-    const body=new THREE.Shape();body.moveTo(-9,.5);body.lineTo(9,.5);body.lineTo(9,5.8);body.lineTo(-9,5.8);body.closePath();
-    for(const x of [-4.8,0,4.8]){const hole=new THREE.Path();hole.moveTo(x-1.3,1.1);hole.lineTo(x-1.3,3.9);hole.absarc(x,3.9,1.3,Math.PI,0,true);hole.lineTo(x+1.3,1.1);hole.closePath();body.holes.push(hole);}
-    for(const x of [-7.7,7.7]){const hole=new THREE.Path();hole.moveTo(x-.75,1.1);hole.lineTo(x-.75,3.5);hole.lineTo(x+.75,3.5);hole.lineTo(x+.75,1.1);hole.closePath();body.holes.push(hole);}
-    const archGeo=new THREE.ExtrudeGeometry(body,{depth:4,bevelEnabled:false,curveSegments:12});archGeo.translate(0,0,-2);const arch=new THREE.Mesh(archGeo,M('#e4dcc4'));arch.castShadow=arch.receiveShadow=true;g.add(arch);
+    const body=new Shape();body.moveTo(-9,.5);body.lineTo(9,.5);body.lineTo(9,5.8);body.lineTo(-9,5.8);body.closePath();
+    for(const x of [-4.8,0,4.8]){const hole=new Path();hole.moveTo(x-1.3,1.1);hole.lineTo(x-1.3,3.9);hole.absarc(x,3.9,1.3,Math.PI,0,true);hole.lineTo(x+1.3,1.1);hole.closePath();body.holes.push(hole);}
+    for(const x of [-7.7,7.7]){const hole=new Path();hole.moveTo(x-.75,1.1);hole.lineTo(x-.75,3.5);hole.lineTo(x+.75,3.5);hole.lineTo(x+.75,1.1);hole.closePath();body.holes.push(hole);}
+    const archGeo=new ExtrudeGeometry(body,{depth:4,bevelEnabled:false,curveSegments:12});archGeo.translate(0,0,-2);const arch=new Mesh(archGeo,M('#e4dcc4'));arch.castShadow=arch.receiveShadow=true;g.add(arch);
     // Shape's uncut lower .6-unit band is the visible continuous raised footing.
     put(g, box(18.4, .5, 4.4, '#bfb69a'), 0, 6.05, 0); put(g, box(8, .7, 3.6, '#e4dcc4'), 0, 6.65, 0);
     { const ped = put(g, cyl(1.3, 1.3, 2.6, 3, '#cfc4a4'), 0, 7.0, 0); ped.rotation.x = -Math.PI / 2; ped.scale.z = .32; } // triangular pediment, apex ~8.3
@@ -793,14 +793,14 @@ Object.assign(LM, {
     put(g, box(6, .8, 6, '#d8c4a0'), 0, .4, 0); // low plinth
     put(g, box(4, 13.5, 4, '#c8805a'), 0, 7.55, 0); // main square shaft (0.8..14.3), ~5:1 silhouette
     // Shallow blind arches backed by the solid shaft. Not openings or accessible rooms.
-    const arch=(w,h,c)=>{const r=w/2,sh=new THREE.Shape();sh.moveTo(-r,0);sh.lineTo(r,0);sh.lineTo(r,h-r);sh.quadraticCurveTo(r,h*.9,0,h);sh.quadraticCurveTo(-r,h*.9,-r,h-r);sh.closePath();return new THREE.Mesh(new THREE.ShapeGeometry(sh,10),M(c,{emissive:c,emissiveIntensity:.16,side:THREE.DoubleSide}));};
+    const arch=(w,h,c)=>{const r=w/2,sh=new Shape();sh.moveTo(-r,0);sh.lineTo(r,0);sh.lineTo(r,h-r);sh.quadraticCurveTo(r,h*.9,0,h);sh.quadraticCurveTo(-r,h*.9,-r,h-r);sh.closePath();return new Mesh(new ShapeGeometry(sh,10),M(c,{emissive:c,emissiveIntensity:.16,side:DoubleSide}));};
     const tiles=[];const quad=(a,b,c,d)=>tiles.push(...a,...b,...d,...b,...c,...d);
     for(let f=0;f<4;f++){const a=f*Math.PI/2,sn=Math.sin(a),cs=Math.cos(a),point=(u,y,d)=>[sn*d+cs*u,y,cs*d-sn*u],panel=(m,u,y,d)=>{m.position.fromArray(point(u,y,d));m.rotation.y=a;g.add(m);};
       for(const [u,y,w,h]of[[-1.1,10,.85,2.65],[0,10,.85,2.65],[1.1,10,.85,2.65],[-.7,6.5,.75,1.8],[.7,6.5,.75,1.8]]){panel(arch(w,h,'#e0a976'),u,y,2.084);panel(arch(w-.18,h-.2,'#8e5539'),u,y+.07,2.096);}
       panel(box(4,.66,.04,'#e6dbc2'),0,13.65,2.03);
       for(let k=0;k<12;k++){const u=-1.82+k*.33,y=13.65,r=.14;quad(point(u,y-r,2.056),point(u+r,y,2.056),point(u,y+r,2.056),point(u-r,y,2.056));}
     }
-    const tileGeo=new THREE.BufferGeometry();tileGeo.setAttribute('position',new THREE.Float32BufferAttribute(tiles,3));tileGeo.computeVertexNormals();g.add(new THREE.Mesh(tileGeo,M('#35765b',{emissive:'#35765b',emissiveIntensity:.18,side:THREE.DoubleSide})));
+    const tileGeo=new BufferGeometry();tileGeo.setAttribute('position',new Float32BufferAttribute(tiles,3));tileGeo.computeVertexNormals();g.add(new Mesh(tileGeo,M('#35765b',{emissive:'#35765b',emissiveIntensity:.18,side:DoubleSide})));
     put(g, box(4.5, .5, 4.5, '#e8d4b0'), 0, 14.55, 0); // open-air platform at the shaft top (14.3..14.8)
     for (const s of [-1, 1]) for (let k = -2; k <= 2; k++) { const h = (k & 1) ? .3 : .5; // stepped merlons crowning the top edge
       put(g, box(.38, h, .38, '#c8805a'), k * .85, 14.8 + h / 2, s * 2.05); put(g, box(.38, h, .38, '#c8805a'), s * 2.05, 14.8 + h / 2, k * .85); }
@@ -817,7 +817,7 @@ Object.assign(LM, {
     for (const x of [-6, 6]) { put(g, box(3.6, 10.2, 4, '#e0b84e'), x, 6.1, 0);
       // Four real belfry openings around a visible hanging bell, not dark pasted rectangles.
       put(g,box(3.6,.5,4,'#e0b84e'),x,11.45,0);put(g,box(3.6,1.1,4,'#e0b84e'),x,14.45,0);
-      for(let face=0;face<4;face++){const width=face%2?4:3.6,shape=new THREE.Shape();shape.moveTo(-width/2,11.7);shape.lineTo(width/2,11.7);shape.lineTo(width/2,13.9);shape.lineTo(-width/2,13.9);shape.closePath();const opening=new THREE.Path();opening.moveTo(-1.12,11.71);opening.lineTo(-1.12,12.72);opening.absarc(0,12.72,1.12,Math.PI,0,true);opening.lineTo(1.12,11.71);opening.closePath();shape.holes.push(opening);const geo=new THREE.ExtrudeGeometry(shape,{depth:.3,bevelEnabled:false,curveSegments:10});geo.translate(0,0,-.15);const frame=new THREE.Mesh(geo,M('#e0b84e'));frame.rotation.y=face*Math.PI/2;frame.position.set(x+Math.sin(face*Math.PI/2)*1.65,0,Math.cos(face*Math.PI/2)*1.85);frame.castShadow=frame.receiveShadow=true;g.add(frame);}
+      for(let face=0;face<4;face++){const width=face%2?4:3.6,shape=new Shape();shape.moveTo(-width/2,11.7);shape.lineTo(width/2,11.7);shape.lineTo(width/2,13.9);shape.lineTo(-width/2,13.9);shape.closePath();const opening=new Path();opening.moveTo(-1.12,11.71);opening.lineTo(-1.12,12.72);opening.absarc(0,12.72,1.12,Math.PI,0,true);opening.lineTo(1.12,11.71);opening.closePath();shape.holes.push(opening);const geo=new ExtrudeGeometry(shape,{depth:.3,bevelEnabled:false,curveSegments:10});geo.translate(0,0,-.15);const frame=new Mesh(geo,M('#e0b84e'));frame.rotation.y=face*Math.PI/2;frame.position.set(x+Math.sin(face*Math.PI/2)*1.65,0,Math.cos(face*Math.PI/2)*1.85);frame.castShadow=frame.receiveShadow=true;g.add(frame);}
       put(g,cyl(.08,.08,1.0,6,'#5b4730'),x,13.6,0);put(g,cyl(.35,.65,.9,10,'#655237'),x,12.75,0);put(g,sph(.12,'#302a24'),x,12.15,0); put(g, box(4, .6, 4.4, '#c8a040'), x, 15.3, 0); put(g, cone(1.9, 3.0, 4, '#8a6a3a'), x, 16.8, 0).rotation.y = Math.PI / 4;
     } // open-sided belfry structure; lower tower remains solid
 
@@ -850,8 +850,8 @@ Object.assign(LM, {
     put(g, box(13, 1, 7.5, '#cfc4ac'), 0, .5, 0); put(g, box(10, 3.8, 6.5, '#ae6044', {emissive:'#ae6044',emissiveIntensity:.16}), 0, 2.9, 1.2);
     put(g, box(5, 11, 5, '#b4583a', {emissive:'#b4583a',emissiveIntensity:.18}), 0, 6.5, -2); put(g, box(4.4, 3.4, 4.4, '#c8b8a0'), 0, 13.7, -2); put(g, box(4.8, .5, 4.8, '#d8d0b8'), 0, 15.65, -2);
     // Schematic nave roof stays inside the existing nave footprint; no surveyed roof pitch.
-    { const verts=[[-5,4.8,-2.05],[5,4.8,-2.05],[-5,6.8,1.2],[5,6.8,1.2],[-5,4.8,4.45],[5,4.8,4.45]],idx=[0,2,1,1,2,3,2,4,3,3,4,5,0,4,2,1,3,5],geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(idx.flatMap(i=>verts[i]),3));geo.computeVertexNormals();const roof=new THREE.Mesh(geo,M('#50636c',{roughness:.85}));roof.castShadow=roof.receiveShadow=true;g.add(roof); }
-    const archPanel=(w,h,c)=>{const shape=new THREE.Shape(),r=w/2;shape.moveTo(-r,0);shape.lineTo(r,0);shape.lineTo(r,h-r);shape.absarc(0,h-r,r,0,Math.PI,false);shape.closePath();return new THREE.Mesh(new THREE.ShapeGeometry(shape,8),M(c,{emissive:c,emissiveIntensity:.22,side:THREE.DoubleSide}));};
+    { const verts=[[-5,4.8,-2.05],[5,4.8,-2.05],[-5,6.8,1.2],[5,6.8,1.2],[-5,4.8,4.45],[5,4.8,4.45]],idx=[0,2,1,1,2,3,2,4,3,3,4,5,0,4,2,1,3,5],geo=new BufferGeometry();geo.setAttribute('position',new Float32BufferAttribute(idx.flatMap(i=>verts[i]),3));geo.computeVertexNormals();const roof=new Mesh(geo,M('#50636c',{roughness:.85}));roof.castShadow=roof.receiveShadow=true;g.add(roof); }
+    const archPanel=(w,h,c)=>{const shape=new Shape(),r=w/2;shape.moveTo(-r,0);shape.lineTo(r,0);shape.lineTo(r,h-r);shape.absarc(0,h-r,r,0,Math.PI,false);shape.closePath();return new Mesh(new ShapeGeometry(shape,8),M(c,{emissive:c,emissiveIntensity:.22,side:DoubleSide}));};
     // Glazed inset panels backed by solid walls, not invented passageways.
     for(const side of[-1,1])for(const x of[-3.6,-1.8,0,1.8,3.6]){
       const frame=archPanel(1.05,2.75,'#d8cbb4');frame.position.set(x,1.6,1.2+side*3.263);frame.rotation.y=side<0?Math.PI:0;g.add(frame);
@@ -863,15 +863,15 @@ Object.assign(LM, {
       for(const u of[-2.25,2.25])decorate(box(.24,10.5,.18,'#cfc2aa'),u,6.55,2.505);
       for(const y of[6.4,11.9])decorate(box(5.04,.22,.18,'#d8cbb4'),0,y,2.505);
     }
-    { const cg = new THREE.CylinderGeometry(.85, .85, .12, 14); cg.rotateX(Math.PI / 2); const cmat = M('#f0ead0'); /* disc geometry pre-rotated: composing rotation.x then .y left the +-x faces edge-on (107d, main 9:49) */
-      for (const a of [0, 1.57, 3.14, 4.71]) { const ck = put(g, new THREE.Mesh(cg, cmat), Math.sin(a) * 2.26, 14.3, -2 + Math.cos(a) * 2.26); ck.rotation.y = a; ck.castShadow = false; } } /* clock faces, four sides */
+    { const cg = new CylinderGeometry(.85, .85, .12, 14); cg.rotateX(Math.PI / 2); const cmat = M('#f0ead0'); /* disc geometry pre-rotated: composing rotation.x then .y left the +-x faces edge-on (107d, main 9:49) */
+      for (const a of [0, 1.57, 3.14, 4.71]) { const ck = put(g, new Mesh(cg, cmat), Math.sin(a) * 2.26, 14.3, -2 + Math.cos(a) * 2.26); ck.rotation.y = a; ck.castShadow = false; } } /* clock faces, four sides */
     for (const a of [0, 1.57, 3.14, 4.71]) { // Update 107b: hands on all four faces (was blank discs, main 9:14 recorded limit) - dark hands proud of the cream face
       const hx = Math.sin(a), hz = Math.cos(a);
       const h1 = put(g, box(.09, .62, .06, '#2a2a30'), hx * 2.38, 14.52, -2 + hz * 2.38); h1.rotation.y = a; h1.castShadow = false; /* minute hand up; .065 proud of the disc face (107d: .025 was near-flush and vanished edge-on, main 9:49) */
       const h2 = put(g, box(.09, .44, .06, '#2a2a30'), hx * 2.38 + hz * .14, 14.28, -2 + hz * 2.38 - hx * .14); h2.rotation.y = a; h2.rotation.z = -2.1; h2.castShadow = false; /* hour hand ~4 o'clock */ }
     put(g, cyl(1.6, 1.9, 1.8, 8, '#3a5a68'), 0, 16.8, -2); put(g, cone(1.7, 1.6, 8, '#2f4a58'), 0, 18.4, -2);
     put(g, cyl(.9, 1, .4, 8, BLUE, { metalness: .3, roughness: .4 }), 0, 19.4, -2); /* the blue imperial crown band */
-    for (const a of [0, Math.PI / 2]) { const arch = put(g, new THREE.Mesh(new THREE.TorusGeometry(.3, .06, 6, 12, Math.PI), M('#e8c050', GOLD)), 0, 19.58, -2); arch.rotation.y = a; arch.castShadow = false; } /* gold crown arches: two crossed half-tori so the arches read from every side (was two flat crossing bars, not clearly readable - main 9:14) */
+    for (const a of [0, Math.PI / 2]) { const arch = put(g, new Mesh(new TorusGeometry(.3, .06, 6, 12, Math.PI), M('#e8c050', GOLD)), 0, 19.58, -2); arch.rotation.y = a; arch.castShadow = false; } /* gold crown arches: two crossed half-tori so the arches read from every side (was two flat crossing bars, not clearly readable - main 9:14) */
     put(g, sph(.1, '#e8c050', GOLD), 0, 19.86, -2); /* orb at the arch crossing; crown top ~19.96 stays under the amsterdam:20 cap, no squash */
     return 7.664233573307855; }, // old effective disc captured live pre-rebuild; natural top ~19.93 < 20 so no squash re-scales it
   monserrate(g) { // Monserrate-inspired, stylised (not surveyed): a rounded green ridge above the city with a small white hilltop church - nave, gable roof, slim bell tower and cross; low-poly trees on the flanks.
@@ -934,8 +934,8 @@ Object.assign(LM, {
     return 4; },
   petronas(g) { // Petronas-Towers-inspired, stylized silhouette not surveyed, sourced key figures (https://en.wikipedia.org/wiki/Petronas_Towers): twin 88-storey towers, architectural height 451.9 m, double-deck skybridge between the 41st and 42nd floors at 170 m (0.376H), 58.4 m long (https://www.guinnessworldrecords.com/world-records/113245-highest-sky-bridge); postmodern Islamic design by Cesar Pelli. Composition kept: identical tapering tiered shafts with ring bands, double-deck bridge at the sourced height ratio with V struts below, ball-and-spire pinnacles; Update346 adds an eight-point shaft cross-section; Update347 adds batched steel floor ribbons and vertical facade mullions; rounded office lobes remain stylized away. Natural H ~19.7 under the raised kualalumpur:20 cap (dubai/toronto/tokyo precedent: the towers' identity IS their height).
     // Eight-point cross section, two interlaced square motifs; rounded office lobes remain simplified.
-    const starTier=(rt,rb,h,color,opt)=>{const ring=(r,y)=>Array.from({length:16},(_,i)=>{const angle=i*Math.PI/8,rad=r*(i%2?Math.cos(Math.PI/4)/Math.cos(Math.PI/8):1);return new THREE.Vector3(Math.cos(angle)*rad,y,Math.sin(angle)*rad);}),lower=ring(rb,-h/2),upper=ring(rt,h/2),positions=[];
-      const tri=(a,b,c)=>positions.push(...a.toArray(),...b.toArray(),...c.toArray());for(let i=0;i<16;i++){const j=(i+1)%16;tri(lower[i],upper[i],lower[j]);tri(lower[j],upper[i],upper[j]);tri(new THREE.Vector3(0,h/2,0),upper[j],upper[i]);tri(new THREE.Vector3(0,-h/2,0),lower[i],lower[j]);}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();return new THREE.Mesh(geo,M(color,opt));};
+    const starTier=(rt,rb,h,color,opt)=>{const ring=(r,y)=>Array.from({length:16},(_,i)=>{const angle=i*Math.PI/8,rad=r*(i%2?Math.cos(Math.PI/4)/Math.cos(Math.PI/8):1);return new Vector3(Math.cos(angle)*rad,y,Math.sin(angle)*rad);}),lower=ring(rb,-h/2),upper=ring(rt,h/2),positions=[];
+      const tri=(a,b,c)=>positions.push(...a.toArray(),...b.toArray(),...c.toArray());for(let i=0;i<16;i++){const j=(i+1)%16;tri(lower[i],upper[i],lower[j]);tri(lower[j],upper[i],upper[j]);tri(new Vector3(0,h/2,0),upper[j],upper[i]);tri(new Vector3(0,-h/2,0),lower[i],lower[j]);}const geo=new BufferGeometry();geo.setAttribute('position',new Float32BufferAttribute(positions,3));geo.computeVertexNormals();return new Mesh(geo,M(color,opt));};
     const tw = (sx) => { // one tower, mirrored at sx
       put(g, starTier(1.75, 1.9, 1.1, '#b8c8cc', { metalness: .2, roughness: .5 }), sx * 2.92, .55, 0); // podium ring
       put(g, starTier(1.5, 1.65, 5.2, '#718f9c', { metalness: .35, roughness: .38, emissive: '#718f9c', emissiveIntensity: .22 }), sx * 2.92, 3.7, 0); // lower shaft
@@ -960,7 +960,7 @@ Object.assign(LM, {
       for(let k=1;k<bands;k++){const y=yc-h/2+k*h/bands;for(let i=0;i<16;i++)quad(point(i,y-.026),point(i+1,y-.026),point(i+1,y+.026),point(i,y+.026));}
       for(let i=0;i<16;i++){const lo=point(i,yc-h/2+.025),hi=point(i,yc+h/2-.025),nlo=point(i+1,yc-h/2+.025),nhi=point(i+1,yc+h/2-.025);const mix=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);quad(lo,mix(lo,nlo,.035),mix(hi,nhi,.035),hi);}
     }
-    const trimGeo=new THREE.BufferGeometry();trimGeo.setAttribute('position',new THREE.Float32BufferAttribute(trim,3));trimGeo.computeVertexNormals();const trimMesh=new THREE.Mesh(trimGeo,M('#dce7eb',{metalness:.4,roughness:.42,emissive:'#cbdce2',emissiveIntensity:.32}));g.add(trimMesh);
+    const trimGeo=new BufferGeometry();trimGeo.setAttribute('position',new Float32BufferAttribute(trim,3));trimGeo.computeVertexNormals();const trimMesh=new Mesh(trimGeo,M('#dce7eb',{metalness:.4,roughness:.42,emissive:'#cbdce2',emissiveIntensity:.32}));g.add(trimMesh);
     // double-deck skybridge at 0.376H (sourced 170 m of 451.9 m): two decks with a gap between
     put(g, box(6.9, .3, 1.05, '#c4d2d6', { metalness: .2, roughness: .5 }), 0, 7.25, 0);
     put(g, box(6.9, .3, 1.05, '#c4d2d6', { metalness: .2, roughness: .5 }), 0, 8.05, 0);
@@ -970,7 +970,7 @@ Object.assign(LM, {
     put(g, box(5, 10.8, 5, '#a85838'), 0, 5.3, 0); /* base embedded .1 under the walk surface (local 0 = world .7): the old shaft bottomed at local .7 and floated ~.7 above the ground (found in the 98 base view). -.1 bottom keeps bbox hgt 20.87 under the 21 cap */
     put(g, box(5.6, .8, 5.6, '#8a4828'), 0, 10.9, 0); /* corbel band */
     put(g,box(4.4,.4,4.4,'#b86848'),0,11.5,0);put(g,box(4.4,.6,4.4,'#b86848'),0,14.4,0);
-    for(let face=0;face<4;face++){const shape=new THREE.Shape();shape.moveTo(-2.2,11.7);shape.lineTo(2.2,11.7);shape.lineTo(2.2,14.1);shape.lineTo(-2.2,14.1);shape.closePath();for(const x of[-.8,.8]){const hole=new THREE.Path();hole.moveTo(x-.45,11.71);hole.lineTo(x-.45,13.2);hole.absarc(x,13.2,.45,Math.PI,0,true);hole.lineTo(x+.45,11.71);hole.closePath();shape.holes.push(hole);}const geo=new THREE.ExtrudeGeometry(shape,{depth:.35,bevelEnabled:false,curveSegments:8});geo.translate(0,0,-.175);const frame=new THREE.Mesh(geo,M('#b86848'));frame.position.set(Math.sin(face*Math.PI/2)*2.025,0,Math.cos(face*Math.PI/2)*2.025);frame.rotation.y=face*Math.PI/2;frame.castShadow=frame.receiveShadow=true;g.add(frame);}
+    for(let face=0;face<4;face++){const shape=new Shape();shape.moveTo(-2.2,11.7);shape.lineTo(2.2,11.7);shape.lineTo(2.2,14.1);shape.lineTo(-2.2,14.1);shape.closePath();for(const x of[-.8,.8]){const hole=new Path();hole.moveTo(x-.45,11.71);hole.lineTo(x-.45,13.2);hole.absarc(x,13.2,.45,Math.PI,0,true);hole.lineTo(x+.45,11.71);hole.closePath();shape.holes.push(hole);}const geo=new ExtrudeGeometry(shape,{depth:.35,bevelEnabled:false,curveSegments:8});geo.translate(0,0,-.175);const frame=new Mesh(geo,M('#b86848'));frame.position.set(Math.sin(face*Math.PI/2)*2.025,0,Math.cos(face*Math.PI/2)*2.025);frame.rotation.y=face*Math.PI/2;frame.castShadow=frame.receiveShadow=true;g.add(frame);}
     for(const x of[-.8,.8]){put(g,cyl(.07,.07,.9,6,'#61442e'),x,13.5,0);put(g,cyl(.23,.4,.7,8,'#4b3e29'),x,12.8,0);} // decorative hanging bells, no invented chime/audio
 
     put(g, cyl(2.4, 2.9, 2, 8, '#4a8a6a'), 0, 15.7, 0); /* copper lantern */
@@ -1009,7 +1009,7 @@ Object.assign(LM, {
     put(g, cyl(3.95, 3.95, .45, 24, rim), 0, .225, 0);
     put(g, cyl(3.5, 3.5, .7, 24, '#d8d4c8'), 0, .8, 0);
     put(g, cyl(3.05, 3.05, .14, 24, water, { roughness: .2, metalness: .1, emissive: '#1b4f7c', emissiveIntensity: .2 }), 0, .86, 0).castShadow = false;
-    const fg = new THREE.Group();
+    const fg = new Group();
     put(fg, box(2.3, .45, .95, '#f2f2ea'), 0, .22, 0);
     put(fg, box(2.35, .18, 1.0, '#2f8f5a', { emissive: '#2f8f5a', emissiveIntensity: .15 }), 0, .53, 0);
     put(fg, box(1.7, .42, .8, '#f2f2ea'), 0, .83, 0);
@@ -1191,7 +1191,7 @@ export const facadeOf = id => Object.keys(FACADE).find(k => FACADE[k].includes(i
 // Update 162: facade batching - facade elements are static axis-aligned boxes; collect them per material group during building placement and merge into ONE mesh per group per city (finalizeFacades), instead of one Mesh + one MeshStandardMaterial per element. Same shapes, same positions, same materials, same shadow flags; visual output must be pixel-identical. Reversible: flip facadePut back to put().
 const FACADE_BATCH = new Map(); // material key 'colorHex/emissiveHex/emissiveIntensity' -> [[w,h,d,x,y,z], ...]
 const _hex = new Map();
-function colHex(c) { let h = _hex.get(c); if (h) return h; h = new THREE.Color(c).getHexString(); _hex.set(c, h); return h; }
+function colHex(c) { let h = _hex.get(c); if (h) return h; h = new Color(c).getHexString(); _hex.set(c, h); return h; }
 /* A real BoxGeometry per window dominated city build time. Record the box args; finalizeFacades stamps one unit box. */
 function facadeStub(w, h, d, color, opts) {
   const o = opts || {};
@@ -1212,7 +1212,7 @@ function facadePut(mesh, x, y, z) {
 let _unitBox = null;
 function unitBox() {
   if (_unitBox) return _unitBox;
-  const g = new THREE.BoxGeometry(1, 1, 1);
+  const g = new BoxGeometry(1, 1, 1);
   _unitBox = { p: g.attributes.position.array.slice(), n: g.attributes.normal.array.slice(), u: g.attributes.uv.array.slice(), i: Array.from(g.index.array) };
   g.dispose();
   return _unitBox;
@@ -1236,14 +1236,14 @@ function finalizeFacadeBatch(world) {
       uv.set(U.u, uo);
       for (let i = 0; i < icount; i++) idx[io + i] = U.i[i] + base;
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    const mat = new THREE.MeshStandardMaterial({ color: '#' + col, flatShading: true, roughness: .9, metalness: 0 });
-    if (emi !== '000000') { mat.emissive = new THREE.Color('#' + emi); mat.emissiveIntensity = +eint; }
-    const merged = new THREE.Mesh(geo, mat);
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new BufferAttribute(norm, 3));
+    geo.setAttribute('uv', new BufferAttribute(uv, 2));
+    geo.setIndex(new BufferAttribute(idx, 1));
+    const mat = new MeshStandardMaterial({ color: '#' + col, flatShading: true, roughness: .9, metalness: 0 });
+    if (emi !== '000000') { mat.emissive = new Color('#' + emi); mat.emissiveIntensity = +eint; }
+    const merged = new Mesh(geo, mat);
     merged.castShadow = false; merged.receiveShadow = true; // matches the per-element flags the call sites set via put() + .castShadow = false
     world.add(merged);
     if (typeof window !== 'undefined' && window.__fc) window.__fc.groups = (window.__fc.groups || 0) + 1;
@@ -1322,8 +1322,8 @@ function tokyoFarShore(world, S, ground) {
   const lim = 345, cl = v => Math.max(-lim, Math.min(lim, v));
   const pts = TOKYO_FAR.map(([lo, la]) => [cl(S - 6 + (lo - 139.757) * 546), cl(-26 - (la - 35.6586) * 1105.7)]);
   const poly = [[pts[0][0], -lim], ...pts, [lim, lim], [lim, -lim]];
-  const sh = new THREE.Shape(); poly.forEach(([x, z], i) => i ? sh.lineTo(x, -z) : sh.moveTo(x, -z)); sh.closePath();
-  const ge = new THREE.ShapeGeometry(sh); ge.rotateX(-Math.PI / 2);
+  const sh = new Shape(); poly.forEach(([x, z], i) => i ? sh.lineTo(x, -z) : sh.moveTo(x, -z)); sh.closePath();
+  const ge = new ShapeGeometry(sh); ge.rotateX(-Math.PI / 2);
   const m = box(1, 1, 1, ground, { roughness: .9 }); m.geometry = ge; m.castShadow = false; m.receiveShadow = false; put(world, m, 0, 1.02, 0);
   // low port and city skyline on the far shore (deterministic, no RNG): blocks every ~9 units along the coast, heights 6 to 21, taller towards the Chiba end
   let n = 0;
@@ -1337,8 +1337,8 @@ function tokyoFarShore(world, S, ground) {
     }
   }
   const rim = pts.map(([x, z]) => [x, z]); // lighter shallow-water margin hugging the far coast
-  const sh2 = new THREE.Shape(); [[pts[0][0] - 6, -lim], ...pts.map(([x, z]) => [x - 6, z]), [lim, lim], [lim, -lim]].forEach(([x, z], i) => i ? sh2.lineTo(x, -z) : sh2.moveTo(x, -z)); sh2.closePath();
-  const g2 = new THREE.ShapeGeometry(sh2); g2.rotateX(-Math.PI / 2); const m2 = box(1, 1, 1, '#5fbadb', { roughness: .2 }); m2.geometry = g2; m2.castShadow = false; m2.receiveShadow = false; put(world, m2, 0, 1.01, 0);
+  const sh2 = new Shape(); [[pts[0][0] - 6, -lim], ...pts.map(([x, z]) => [x - 6, z]), [lim, lim], [lim, -lim]].forEach(([x, z], i) => i ? sh2.lineTo(x, -z) : sh2.moveTo(x, -z)); sh2.closePath();
+  const g2 = new ShapeGeometry(sh2); g2.rotateX(-Math.PI / 2); const m2 = box(1, 1, 1, '#5fbadb', { roughness: .2 }); m2.geometry = g2; m2.castShadow = false; m2.receiveShadow = false; put(world, m2, 0, 1.01, 0);
 }
 // Hong Kong Island across Victoria Harbour (render-only, Hong Kong only, SUPPORT for the Tsim Sha Tsui waterfront, not playable geography). The map's anchor is the Kowloon promenade (Star Ferry Pier 22.2940N 114.1686E; water to the south), so the far shore is the Hong Kong Island north coast with Victoria Peak behind it. Coast points: Natural Earth 10m land (public domain), north shore of the Hong Kong Island polygon, Kennedy Town to Shau Kei Wan, coarse. Gameplay scale: 60 units per km, so the real 1.7 km harbour is stretched and the shore is held at least 46 units beyond the playable edge. Skyline blocks are deterministic hand-set heights (not surveyed), taller toward Central and Wan Chai.
 const HK_FAR = [[114.1205,22.2817],[114.1291,22.2856],[114.1391,22.2887],[114.1499,22.2856],[114.1571,22.2817],[114.1657,22.2794],[114.1789,22.2794],[114.1882,22.2872],[114.1968,22.2919],[114.2064,22.2882],[114.2156,22.2856]];
@@ -1346,12 +1346,12 @@ function hkFarShore(world, S, ground) {
   const lim = 345, cl = v => Math.max(-lim, Math.min(lim, v)), edge = S - 6;
   const pts = HK_FAR.map(([lo, la]) => [cl((lo - 114.171) * 6180), Math.max(edge + 46, Math.min(lim, edge + (22.2935 - la) * 6672))]);
   const poly = [[pts[0][0], lim], ...pts, [pts[pts.length - 1][0], lim]];
-  const sh = new THREE.Shape(); poly.forEach(([x, z], i) => i ? sh.lineTo(x, -z) : sh.moveTo(x, -z)); sh.closePath();
-  const ge = new THREE.ShapeGeometry(sh); ge.rotateX(-Math.PI / 2);
+  const sh = new Shape(); poly.forEach(([x, z], i) => i ? sh.lineTo(x, -z) : sh.moveTo(x, -z)); sh.closePath();
+  const ge = new ShapeGeometry(sh); ge.rotateX(-Math.PI / 2);
   const m = box(1, 1, 1, ground, { roughness: .9 }); m.geometry = ge; m.castShadow = false; m.receiveShadow = false; put(world, m, 0, 1.02, 0);
   const rim = [[pts[0][0], lim], ...pts.map(([x, z]) => [x, z - 6]), [pts[pts.length - 1][0], lim]];
-  const sh2 = new THREE.Shape(); rim.forEach(([x, z], i) => i ? sh2.lineTo(x, -z) : sh2.moveTo(x, -z)); sh2.closePath();
-  const g2 = new THREE.ShapeGeometry(sh2); g2.rotateX(-Math.PI / 2); const m2 = box(1, 1, 1, '#5fbadb', { roughness: .2 }); m2.geometry = g2; m2.castShadow = false; m2.receiveShadow = false; put(world, m2, 0, 1.01, 0);
+  const sh2 = new Shape(); rim.forEach(([x, z], i) => i ? sh2.lineTo(x, -z) : sh2.moveTo(x, -z)); sh2.closePath();
+  const g2 = new ShapeGeometry(sh2); g2.rotateX(-Math.PI / 2); const m2 = box(1, 1, 1, '#5fbadb', { roughness: .2 }); m2.geometry = g2; m2.castShadow = false; m2.receiveShadow = false; put(world, m2, 0, 1.01, 0);
   // Victoria Peak (552 m, 22.2759N 114.1455E) behind Central
   for (const [rr, hh, dx, dz, col] of [[78, 34, -6, 34, '#5f7d68'], [58, 52, 0, 40, '#6f8a74'], [30, 60, -2, 44, '#7d9880'], [44, 40, 40, 36, '#688a70']]) { const pk = cone(rr, hh, 11, col, { roughness: .95 }); pk.castShadow = false; put(world, pk, (114.1455 - 114.171) * 6180 + dx, 1 + hh / 2, edge + (22.2935 - 22.2759) * 6672 + dz); }
   let n = 0;
@@ -1529,7 +1529,7 @@ function extrasLosAngeles(world, colliders, places, roadAsphalt) {
     { name: 'Dolby Theatre-inspired hall', lon: -118.340278, lat: 34.102778, hw: 7, hd: 5, rad: 18, pin: [14.26, -16.59], /* Dec 3: pinned at the verified free BUILD site (label (14.26,-9.59) sits hd+2 north); transform (3.8,-31.6), 12.5u off - dense Hollywood Blvd fabric */ /* sourced Wikipedia API coords 34.102778, -118.340278 (2026-12-03) */ build: (x, z, nm) => { put(world, box(13, 6, 8, '#d8c8a8'), x, 1.1 + 3, z); for (const dx of [-4.5, -1.5, 1.5, 4.5]) put(world, cyl(.5, .55, 5, 10, '#e8dcc0'), x + dx, 1.1 + 2.5, z + 4.2); nm(put(world, box(13.5, 1.1, 1.6, '#b8302e', { emissive: '#b8302e', emissiveIntensity: .35 }), x, 1.1 + 6.3, z + 3.4)); nm(put(world, box(13.4, .5, 8.4, '#c9b489'), x, 1.1 + 6.2, z)); } },
     { name: 'Hollywood Roosevelt-inspired hotel', lon: -118.34167, lat: 34.10111, hw: 8, hd: 4, rad: 30, pin: [24.71, -42.96], /* Dec 3: pinned at the verified free BUILD site (label (24.71,-36.96)); transform (-3.8,-20.5), 34.4u off - centre fabric */ /* sourced geo-dec 34.10111 N 118.34167 W (en.wikipedia article geo tag, 2026-12-03); transform (-3.8,-20.5) */ build: (x, z, nm) => { put(world, box(16, 5, 7, '#d8c49a'), x, 1.1 + 2.5, z); put(world, box(5, 8, 6, '#cbb488'), x - 4, 1.1 + 4, z); nm(put(world, box(16.4, .6, 7.4, '#b39a6a'), x, 1.1 + 5.3, z)); nm(put(world, box(10, 1, .4, '#2e6e4e', { emissive: '#2e6e4e', emissiveIntensity: .4 }), x, 1.1 + 6, z + 3.6)); } },
     { name: 'Capitol Records-inspired round tower', lon: -118.326189, lat: 34.103085, hw: 3.5, hd: 3.5, rad: 20, pin: [87.17, -29.64], /* Dec 3: pinned at the verified free BUILD site (label (87.17,-24.14)); transform (80.2,-33.6), 8.2u off */ /* sourced Wikipedia API coords 34.103085, -118.326189 (2026-12-03) */ build: (x, z, nm) => { put(world, box(8, 2, 8, '#d8d0c0'), x, 1.1 + 1, z); put(world, cyl(3, 3, 10, 20, '#e8e4d8'), x, 1.1 + 2 + 5, z); for (let k = 0; k < 4; k++) nm(put(world, cyl(3.15, 3.15, .35, 20, '#c9c2b0'), x, 1.1 + 4 + k * 2.4, z)); nm(put(world, cyl(.18, .18, 2.6, 8, '#b03030', { emissive: '#b03030', emissiveIntensity: .5 }), x, 1.1 + 13.3, z)); }, r2: 3.5 },
-    { name: 'Hollywood Bowl-inspired bandshell', lon: -118.338889, lat: 34.112778, hw: 6, hd: 5, rad: 30, pin: [33.8, -98.31], /* Dec 3: pinned at the verified free BUILD site (label (33.8,-91.31)); transform (11.3,-98.3), 22.5u east - the exact transform row is road-blocked */ /* sourced Wikipedia API coords 34.112778, -118.338889 (2026-12-03) */ build: (x, z, nm) => { put(world, box(11, .8, 7, '#c9bda0'), x, 1.1 + .4, z); for (const [r, h] of [[4.6, 4.6], [3.4, 3.6], [2.3, 2.7]]) { const sh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24, 1, true, 0, Math.PI), M('#e8e0cc', { side: 2 })); sh.rotation.y = Math.PI; nm(put(world, sh, x, 1.1 + .8 + h / 2, z - 1)); } nm(put(world, box(6, .6, 3, '#8a7a5a'), x, 1.1 + 1.1, z + 1.5)); } },
+    { name: 'Hollywood Bowl-inspired bandshell', lon: -118.338889, lat: 34.112778, hw: 6, hd: 5, rad: 30, pin: [33.8, -98.31], /* Dec 3: pinned at the verified free BUILD site (label (33.8,-91.31)); transform (11.3,-98.3), 22.5u east - the exact transform row is road-blocked */ /* sourced Wikipedia API coords 34.112778, -118.338889 (2026-12-03) */ build: (x, z, nm) => { put(world, box(11, .8, 7, '#c9bda0'), x, 1.1 + .4, z); for (const [r, h] of [[4.6, 4.6], [3.4, 3.6], [2.3, 2.7]]) { const sh = new Mesh(new CylinderGeometry(r, r, h, 24, 1, true, 0, Math.PI), M('#e8e0cc', { side: 2 })); sh.rotation.y = Math.PI; nm(put(world, sh, x, 1.1 + .8 + h / 2, z - 1)); } nm(put(world, box(6, .6, 3, '#8a7a5a'), x, 1.1 + 1.1, z + 1.5)); } },
   ]);
 }
 
@@ -1716,7 +1716,7 @@ async function buildCityInner(scene, id, pace) {
     const pr = cyl((palm ? .8 : 1.15) * sc, (palm ? .75 : .95) * sc, (palm ? 2.2 : 2.4) * sc, 6, '#000');
     pr.position.set(t.position.x, .6 + (palm ? 3.1 : 1.9) * sc, t.position.z); pr.updateMatrix(); pr.matrixWorld.copy(pr.matrix);
     occluders.push(pr); };
-  const world = new THREE.Group(); scene.add(world);
+  const world = new Group(); scene.add(world);
   const S = CITY_SIZE;
   const PROMSET = new Set(['rio', 'dubai', 'capetown', 'losangeles', 'buenosaires', 'tokyo', 'sydney', 'istanbul', 'auckland', 'lagos', 'stockholm', 'newyork', 'singapore', 'athens', 'lisbon', 'bangkok']); /* Update 105 batch 1: the six flat east-shore cities join the pilot (the 'later pass' deferred at Update 41) */ /* Update 106 batch 2: five west/south flat-shore cities; hongkong EXCLUDED - extrasHK already hand-builds the sourced Tsim Sha Tsui waterfront (Star Ferry terminal etc.) at the shore, the generic walk would cut through it */ /* buenosaires added Update 92: the sourced Puerto Madero docklands promenade on the Rio de la Plata (east) bank - dev/HK-SOURCES.md */ /* waterfront promenade pilot (row 15): a paved walk, railing, lamps and benches along the flat shoreline - gameplay arrangement after seaside promenades, not a mapped place */
   const SHORE_IN = def.shoreIn || 0; // per-city landward shore inset in units (default 0 = the edge shore at S-6); gameplay arrangement, not surveyed geography
@@ -1742,12 +1742,12 @@ async function buildCityInner(scene, id, pace) {
     const wm = put(world, box(w[2], 1.4, w[3], '#2f9fd0', { roughness: .2, metalness: .05 }), w[0], .05, w[1]); wm.castShadow = false; wm.position.y = .3;
     if (id === 'hongkong') hkFarShore(world, S, def.ground);
     if (SHORE_ON && def.water === 'south') {
-      if (def.shorePoly) { const sh = new THREE.Shape(); sh.moveTo(-S - 12, shoreAt(-S - 12)); for (let x = -S; x <= S; x += 4) sh.lineTo(x, shoreAt(x)); sh.lineTo(S + 12, shoreAt(S + 12)); sh.lineTo(S + 12, S + 12); sh.lineTo(-S - 12, S + 12); sh.closePath();
-        const ov = put(world, box(1, 1, 1, '#2f9fd0', { roughness: .2, metalness: .05 }), 0, 1.0, 0); ov.geometry = new THREE.ExtrudeGeometry(sh, { depth: 1.4, bevelEnabled: false }); ov.rotation.x = Math.PI / 2; ov.castShadow = false; }
+      if (def.shorePoly) { const sh = new Shape(); sh.moveTo(-S - 12, shoreAt(-S - 12)); for (let x = -S; x <= S; x += 4) sh.lineTo(x, shoreAt(x)); sh.lineTo(S + 12, shoreAt(S + 12)); sh.lineTo(S + 12, S + 12); sh.lineTo(-S - 12, S + 12); sh.closePath();
+        const ov = put(world, box(1, 1, 1, '#2f9fd0', { roughness: .2, metalness: .05 }), 0, 1.0, 0); ov.geometry = new ExtrudeGeometry(sh, { depth: 1.4, bevelEnabled: false }); ov.rotation.x = Math.PI / 2; ov.castShadow = false; }
       else { const z0 = S - 6 - SHORE_IN, z1 = S + 12, ov = put(world, box(S * 2 + 24, 1.4, z1 - z0, '#2f9fd0', { roughness: .2, metalness: .05 }), 0, .3, (z0 + z1) / 2); ov.castShadow = false; }
     }
-    if (ESH) { const sh = new THREE.Shape(); sh.moveTo(shoreX(-S - 12), -S - 12); for (let z = -S; z <= S; z += 4) sh.lineTo(shoreX(z), z); sh.lineTo(shoreX(S + 12), S + 12); sh.lineTo(S + 12, S + 12); sh.lineTo(S + 12, -S - 12); sh.closePath();
-      const ov = put(world, box(1, 1, 1, '#2f9fd0', { roughness: .2, metalness: .05 }), 0, 1.0, 0); ov.geometry = new THREE.ExtrudeGeometry(sh, { depth: 1.4, bevelEnabled: false }); ov.rotation.x = Math.PI / 2; ov.castShadow = false; }
+    if (ESH) { const sh = new Shape(); sh.moveTo(shoreX(-S - 12), -S - 12); for (let z = -S; z <= S; z += 4) sh.lineTo(shoreX(z), z); sh.lineTo(shoreX(S + 12), S + 12); sh.lineTo(S + 12, S + 12); sh.lineTo(S + 12, -S - 12); sh.closePath();
+      const ov = put(world, box(1, 1, 1, '#2f9fd0', { roughness: .2, metalness: .05 }), 0, 1.0, 0); ov.geometry = new ExtrudeGeometry(sh, { depth: 1.4, bevelEnabled: false }); ov.rotation.x = Math.PI / 2; ov.castShadow = false; }
     if (def.landSurround) { // water only on the bay side: open water to the far shore, land on every other side
       const x0 = S + 12, x1 = 345, wb = put(world, box(x1 - x0, 1.4, 690, '#2f9fd0', { roughness: .2, metalness: .05 }), (x0 + x1) / 2, .3, 0); wb.castShadow = false;
       tokyoFarShore(world, S, def.ground);
@@ -1760,7 +1760,7 @@ async function buildCityInner(scene, id, pace) {
     if (def.water === 'south' && z > (SHORE_ON ? shoreAt(x) : S - 6)) return false;
     return true;
   };
-  if (RIVERW) { let reachK = 0; for (const pts of riverReaches(RIVERW)) { if (pts.length < 2) continue; const reachY = .635 + reachK++ * .004; /* confluence overlap: later reaches stack 4mm higher - no coplanar pair, no z-fight, sub-pixel step; the FULL course stays drawn (no trim) */ const out = bandOutline(pts, 4, (id === 'bangkok' || id === 'nairobi') ? { start: false, end: false } : undefined /* 118s: nairobi terminals also squared - flush at the +-122 land edge (extensions removed, see the nairobi river comment) */); /* Update 118p (Main 16:03 open cosmetic limitation): bangkok's course terminals sit exactly on the +-122 land edge abutting the sea-colored base; the semicircle caps bulged 4u past the edge as a differently colored ROUNDED TONGUE. Squared off bangkok-only: the band now ends flush AT the shoreline (drawn subset of the h=4 predicate tube at the terminals - nothing sites past the land edge, inLand-gated). CAP-HIDING RENDERING REPAIR, not verified geography (Main 16:57 distinction retained); the course/predicate/other cities are untouched */ mapRivers.push(out); const sh = new THREE.Shape(); sh.moveTo(out[0][0], -out[0][1]); for (let k = 1; k < out.length; k++) sh.lineTo(out[k][0], -out[k][1]); sh.closePath(); const bg = new THREE.ShapeGeometry(sh); bg.rotateX(-Math.PI / 2); const wm = new THREE.Mesh(bg, M('#3f8fbf', { roughness: .3, side: THREE.DoubleSide })); wm.position.y = reachY; wm.castShadow = false; world.add(wm); } } /* Update 118c (Main 14:32: the drawn-vs-predicate mismatch is implementation debt, not protected state): the band now renders EXACTLY the inRiver h=4 tube - exact-length boxes + r=4 discs at every vertex (joints AND terminal caps) - replacing the (len+7) box approximation (Kerala bend precedent) whose square caps and joint overhang reached ~1-3.5u past the predicate (118b audit: lima avenue end sat inside drawn-only water). Predicate untouched: streams/placements/colliders/bridges unchanged, placement effects zero by construction; visual effect = slight narrowing at bend outsides and terminal ends in all river cities. 118d (Main 14:37 pixel review: dotted dark seams in the cap/segment overlap): the discs were COPLANAR with the boxes (top .635) and z-fought in the overlap - BISECT-CONFIRMED (boxes-only capture still showed the strokes): the carriers are ADJACENT BOXES overlapping coplanar in a wedge on each bend's inside (8-wide strips meeting at an angle; shortening cannot remove the wedge, which extends ~4/sin(angle) from the vertex). Fix: every water element (box or disc) gets its own epsilon height - cyclic 8 levels x 1.5mm, spread 12mm, sub-pixel at gameplay zoom - so no two overlapping pieces are ever coplanar; draw-adjacent (hence overlap-capable) elements always differ. Discs render as 48-gons (max chord deviation ~9mm from the mathematical r=4 tube - rendered = approximation of the tube, not the tube itself). Update 110: band surface at .635, BELOW the arm/ring asphalt top (.68) - the continuous asphalt reads as the bridge deck, rails+posts below */
+  if (RIVERW) { let reachK = 0; for (const pts of riverReaches(RIVERW)) { if (pts.length < 2) continue; const reachY = .635 + reachK++ * .004; /* confluence overlap: later reaches stack 4mm higher - no coplanar pair, no z-fight, sub-pixel step; the FULL course stays drawn (no trim) */ const out = bandOutline(pts, 4, (id === 'bangkok' || id === 'nairobi') ? { start: false, end: false } : undefined /* 118s: nairobi terminals also squared - flush at the +-122 land edge (extensions removed, see the nairobi river comment) */); /* Update 118p (Main 16:03 open cosmetic limitation): bangkok's course terminals sit exactly on the +-122 land edge abutting the sea-colored base; the semicircle caps bulged 4u past the edge as a differently colored ROUNDED TONGUE. Squared off bangkok-only: the band now ends flush AT the shoreline (drawn subset of the h=4 predicate tube at the terminals - nothing sites past the land edge, inLand-gated). CAP-HIDING RENDERING REPAIR, not verified geography (Main 16:57 distinction retained); the course/predicate/other cities are untouched */ mapRivers.push(out); const sh = new Shape(); sh.moveTo(out[0][0], -out[0][1]); for (let k = 1; k < out.length; k++) sh.lineTo(out[k][0], -out[k][1]); sh.closePath(); const bg = new ShapeGeometry(sh); bg.rotateX(-Math.PI / 2); const wm = new Mesh(bg, M('#3f8fbf', { roughness: .3, side: DoubleSide })); wm.position.y = reachY; wm.castShadow = false; world.add(wm); } } /* Update 118c (Main 14:32: the drawn-vs-predicate mismatch is implementation debt, not protected state): the band now renders EXACTLY the inRiver h=4 tube - exact-length boxes + r=4 discs at every vertex (joints AND terminal caps) - replacing the (len+7) box approximation (Kerala bend precedent) whose square caps and joint overhang reached ~1-3.5u past the predicate (118b audit: lima avenue end sat inside drawn-only water). Predicate untouched: streams/placements/colliders/bridges unchanged, placement effects zero by construction; visual effect = slight narrowing at bend outsides and terminal ends in all river cities. 118d (Main 14:37 pixel review: dotted dark seams in the cap/segment overlap): the discs were COPLANAR with the boxes (top .635) and z-fought in the overlap - BISECT-CONFIRMED (boxes-only capture still showed the strokes): the carriers are ADJACENT BOXES overlapping coplanar in a wedge on each bend's inside (8-wide strips meeting at an angle; shortening cannot remove the wedge, which extends ~4/sin(angle) from the vertex). Fix: every water element (box or disc) gets its own epsilon height - cyclic 8 levels x 1.5mm, spread 12mm, sub-pixel at gameplay zoom - so no two overlapping pieces are ever coplanar; draw-adjacent (hence overlap-capable) elements always differ. Discs render as 48-gons (max chord deviation ~9mm from the mathematical r=4 tube - rendered = approximation of the tube, not the tube itself). Update 110: band surface at .635, BELOW the arm/ring asphalt top (.68) - the continuous asphalt reads as the bridge deck, rails+posts below */
   { const p = beat(0.12, 'Laying the roads'); if (p && typeof p.then === 'function') await p; }
   // roads: a cross plus ring
   const HOT_ROOFS = new Set(['mumbai', 'delhi', 'dubai', 'cairo', 'rio', 'capetown', 'singapore', 'bangkok', 'jakarta', 'nairobi', 'lima', 'mexicocity', 'marrakesh', 'losangeles', 'athens', 'lisbon', 'madrid', 'kualalumpur']); // water-tank / solar rooftops (design inspiration)
@@ -1805,22 +1805,22 @@ async function buildCityInner(scene, id, pace) {
   const arcAng = (x, z) => (Math.atan2(z - ARC.cz, x - ARC.cx) + 2 * Math.PI) % (2 * Math.PI);
   const inArc = (x, z, hw) => ARC && Math.abs(Math.hypot(x - ARC.cx, z - ARC.cz) - ARC.r) < hw && arcAng(x, z) >= ARC.a0 && arcAng(x, z) <= ARC.a1;
   for (let i = -S + 4; i < S; i += 8) { if (!inRoadCut('x', i) && !(CIRC && circD(i, 0) < CIRC.r1 + 2)) put(world, box(3, .1, .5, lane), i, .7, 0).castShadow = false; if (!inRoadCut('z', i) && !(CIRC && circD(0, i) < CIRC.r1 + 2)) put(world, box(.5, .1, 3, lane), 0, .7, i).castShadow = false; }
-  if (CIRC) { const ring = new THREE.Mesh(new THREE.RingGeometry(CIRC.r0, CIRC.r1, 64), M(road)); ring.rotation.x = -Math.PI / 2; ring.position.y = .66; ring.receiveShadow = true; world.add(ring);
+  if (CIRC) { const ring = new Mesh(new RingGeometry(CIRC.r0, CIRC.r1, 64), M(road)); ring.rotation.x = -Math.PI / 2; ring.position.y = .66; ring.receiveShadow = true; world.add(ring);
     for (let k = 0; k < 20; k++) { const an = k / 20 * 2 * Math.PI, rr = (CIRC.r0 + CIRC.r1) / 2; if (Math.abs(Math.cos(an)) > .86 || Math.abs(Math.sin(an)) > .86) continue; const dm = put(world, box(3, .1, .5, lane), Math.cos(an) * rr, .72, Math.sin(an) * rr); dm.rotation.y = -an - Math.PI / 2; dm.castShadow = false; }
     put(world, cyl(CIRC.r0, CIRC.r0, .14, 48, '#b3a87e'), 0, .65, 0).castShadow = false; } // the island disc: visibly not road, above the cut asphalt
   const CRING = def.canalRing || null; /* gracht-inspired concentric canal ring: fact - Amsterdam's 17th-century canal belt runs concentric around the old centre (en.wikipedia.org/wiki/Canals_of_Amsterdam); the in-game radius is a gameplay arrangement, not surveyed geometry */
   if (CRING) { const rr = (CRING.r0 + CRING.r1) / 2, GAPS = [[0, .11], [Math.PI / 2, .11], [Math.PI, .11], [-Math.PI / 2, .11], [2.448, .09], [-2.448, .09]], QG = GAPS.concat([[.879, .09], [2.263, .09]]); /* GAPS: road bridge crossings - centre arms at angles 0, pi/2, pi, -pi/2 and the x=-40 arm at atan2(33.2,-40)=+-2.448; QG adds the two z=40 canal junctions at atan2(40,+-33.2) where quays gap but water continues */
     const inGap = (a, gs) => gs.some(([c, h]) => { const d = Math.abs(((a - c) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return d < h; });
     for (let a = 0; a < 2 * Math.PI; a += .05) { const th = -a; /* rotation.x=-pi/2 maps ring theta to world angle -theta */
-      if (!inGap(a, GAPS)) { const wseg = new THREE.Mesh(new THREE.RingGeometry(CRING.r0, CRING.r1, 3, 1, th - .025, .05), M('#3f8fb8', { roughness: .15, metalness: .05 })); wseg.rotation.x = -Math.PI / 2; wseg.position.y = .61; wseg.receiveShadow = true; world.add(wseg); } /* .61: just under the z=40 canal arm water (.62) so coplanar overlap cannot z-fight */
-      if (!inGap(a, QG)) for (const re of [CRING.r0, CRING.r1]) { const qseg = new THREE.Mesh(new THREE.RingGeometry(re - .35, re + .35, 3, 1, th - .025, .05), M('#8a6a52')); qseg.rotation.x = -Math.PI / 2; qseg.position.y = .8; world.add(qseg); } }
+      if (!inGap(a, GAPS)) { const wseg = new Mesh(new RingGeometry(CRING.r0, CRING.r1, 3, 1, th - .025, .05), M('#3f8fb8', { roughness: .15, metalness: .05 })); wseg.rotation.x = -Math.PI / 2; wseg.position.y = .61; wseg.receiveShadow = true; world.add(wseg); } /* .61: just under the z=40 canal arm water (.62) so coplanar overlap cannot z-fight */
+      if (!inGap(a, QG)) for (const re of [CRING.r0, CRING.r1]) { const qseg = new Mesh(new RingGeometry(re - .35, re + .35, 3, 1, th - .025, .05), M('#8a6a52')); qseg.rotation.x = -Math.PI / 2; qseg.position.y = .8; world.add(qseg); } }
     { const GS = GAPS.map(([c, h]) => [c - h, c + h]).sort((p, q) => p[0] - q[0]); /* span-walked disc colliders: first disc tangent to each water-gap edge (flush coverage, no walkable-water collar) and .058 rad keeps every disc fully off the bridge decks (deck corner > 3 = r away) */
       for (let i = 0; i < GS.length; i++) { const e0 = GS[i][1], e1 = (i + 1 < GS.length ? GS[i + 1][0] : GS[0][0] + 2 * Math.PI);
         for (let a = e0 + .058; ; a += .076) { const aa = Math.min(a, e1 - .058); colliders.push({ x: Math.cos(aa) * rr, z: Math.sin(aa) * rr, r: 3 }); if (aa >= e1 - .058) break; } } } /* clamped closing disc keeps the trailing edge as flush as the leading edge (uncovered-water slivers at 3 bridge approaches otherwise) */
     for (const [bx, bz, hw2] of [[0, 52, 4.5], [0, -52, 4.5], [52, 0, 4.5], [-52, 0, 4.5], [-40, 33.2, 3], [-40, -33.2, 3]]) { /* bridge rails and posts on each road edge across the band; the road deck itself is the continuous arm asphalt above the water */
       if (bz !== 0) for (const sx of [-1, 1]) { put(world, box(.5, .5, 8.6, '#7a5a42'), bx + sx * (hw2 - .3), 1.05, bz).castShadow = false; for (const ez of [-1, 1]) put(world, box(.5, 1.2, .5, '#7a5a42'), bx + sx * (hw2 - .3), 1.1, bz + ez * 3.6).castShadow = false; }
       else for (const sz of [-1, 1]) { put(world, box(8.6, .5, .5, '#7a5a42'), bx, 1.05, bz + sz * (hw2 - .3)).castShadow = false; for (const ex of [-1, 1]) put(world, box(.5, 1.2, .5, '#7a5a42'), bx + ex * 3.6, 1.1, bz + sz * (hw2 - .3)).castShadow = false; } } }
-  if (ARC) { const ring = new THREE.Mesh(new THREE.RingGeometry(ARC.r - ARC.hw, ARC.r + ARC.hw, 64, 1, Math.PI / 2, Math.PI / 2), M(road)); ring.rotation.x = -Math.PI / 2; ring.position.set(ARC.cx, .66, ARC.cz); ring.receiveShadow = true; world.add(ring);
+  if (ARC) { const ring = new Mesh(new RingGeometry(ARC.r - ARC.hw, ARC.r + ARC.hw, 64, 1, Math.PI / 2, Math.PI / 2), M(road)); ring.rotation.x = -Math.PI / 2; ring.position.set(ARC.cx, .66, ARC.cz); ring.receiveShadow = true; world.add(ring);
     const alen = ARC.a1 - ARC.a0, n = Math.max(2, Math.round(alen * ARC.r / 8));
     for (let k = 0; k < n; k++) { const an = ARC.a0 + (k + .5) / n * alen, qx = ARC.cx + ARC.r * Math.cos(an), qz = ARC.cz + ARC.r * Math.sin(an); if (Math.abs(qx) < 6 || Math.abs(qz) < 6 || Math.abs(qz - 40) < 8 || Math.abs(qx + 40) < 8 || Math.abs(Math.abs(qx) - RING) < 8 || Math.abs(Math.abs(qz) - RING) < 8) continue; // dashes only fully off the grid asphalt (the arc merges tangentially, so endpoints stay bare)
       const dm = put(world, box(3, .1, .5, lane), qx, .72, qz); dm.rotation.y = -(an + Math.PI / 2); dm.castShadow = false; } }
@@ -1834,8 +1834,8 @@ async function buildCityInner(scene, id, pace) {
   for (let di = 1; di < DIAGS.length; di++) { const DA = DIAGS[di - 1], DB = DIAGS[di]; /* Update 131 (Main 10:59: the abrupt 1.5->1.0 shoulder seam needed a coherent taper): flat trapezoid from DA.hw at the shared joint to DB.hw 2.5u into the narrower segment, drawn over the band; same (x,-z)+rotateX flat-shape idiom as the notch/quay pieces, same winding convention */
     if (Math.abs(DA.hw - DB.hw) < .01 || DA.p1[0] !== DB.p0[0] || DA.p1[1] !== DB.p0[1]) continue;
     const tdx = DB.p1[0] - DB.p0[0], tdz = DB.p1[1] - DB.p0[1], tl0 = Math.hypot(tdx, tdz), tux = tdx / tl0, tuz = tdz / tl0, tpx = -tuz, tpz = tux, tL = 2.5, tjx = DB.p0[0], tjz = DB.p0[1];
-    const tsh = new THREE.Shape(); [[tjx + tpx * DA.hw, tjz + tpz * DA.hw], [tjx - tpx * DA.hw, tjz - tpz * DA.hw], [tjx + tux * tL - tpx * DB.hw, tjz + tuz * tL - tpz * DB.hw], [tjx + tux * tL + tpx * DB.hw, tjz + tuz * tL + tpz * DB.hw]].forEach(([tX, tZ], tk) => tk ? tsh.lineTo(tX, -tZ) : tsh.moveTo(tX, -tZ)); tsh.closePath();
-    const tg = new THREE.ShapeGeometry(tsh); tg.rotateX(-Math.PI / 2); const tm = new THREE.Mesh(tg, M(road)); tm.position.y = .668; tm.castShadow = false; world.add(tm); }
+    const tsh = new Shape(); [[tjx + tpx * DA.hw, tjz + tpz * DA.hw], [tjx - tpx * DA.hw, tjz - tpz * DA.hw], [tjx + tux * tL - tpx * DB.hw, tjz + tuz * tL - tpz * DB.hw], [tjx + tux * tL + tpx * DB.hw, tjz + tuz * tL + tpz * DB.hw]].forEach(([tX, tZ], tk) => tk ? tsh.lineTo(tX, -tZ) : tsh.moveTo(tX, -tZ)); tsh.closePath();
+    const tg = new ShapeGeometry(tsh); tg.rotateX(-Math.PI / 2); const tm = new Mesh(tg, M(road)); tm.position.y = .668; tm.castShadow = false; world.add(tm); }
   for (const sg of [-1, 1]) { if (RCUTS.length) { /* Update 118a: ring slabs/dashes break at RCUTS rects (lima rect 3 = the first cut on the ring itself - its z=-77 arm ran parallel over the Rimac band). cutSegs clamped to the old slab extent keeps every other cut city byte-identical (their rects are all off-ring, verified: moscow/madrid/nairobi/mumbai/delhi rects z/x ranges never reach +-RING) */ for (const [u0, u1] of cutSegs('x', sg * RING)) { const a = Math.max(u0, -(RING + 4.5)), b2 = Math.min(u1, RING + 4.5); if (b2 - a > 2) put(world, box(b2 - a, .08, 8, road), (a + b2) / 2, .64, sg * RING).castShadow = false; } for (const [u0, u1] of cutSegs('z', sg * RING)) { const a = Math.max(u0, -(RING + 4.5)), b2 = Math.min(u1, RING + 4.5); if (b2 - a > 2) put(world, box(8, .08, b2 - a, road), sg * RING, .64, (a + b2) / 2).castShadow = false; } } else { put(world, box(RING * 2 + 9, .08, 8, road), 0, .64, sg * RING).castShadow = false; put(world, box(8, .08, RING * 2 + 9, road), sg * RING, .64, 0).castShadow = false; } }
   for (let i = -RING; i <= RING; i += 10) for (const sg of [-1, 1]) { if (!inCut(i, sg * RING)) put(world, box(3, .1, .5, lane), i, .7, sg * RING).castShadow = false; if (!inCut(sg * RING, i)) put(world, box(.5, .1, 3, lane), sg * RING, .7, i).castShadow = false; }
   let PROM = null; /* promenade band for the pilot cities: placement-only keep-clear so buildings and props stay off the walk (players and the taxi grid are untouched) */
@@ -1890,16 +1890,16 @@ const PLAZA_NOTCH = {
   // plaza + landmark
   const pn = PLAZA_NOTCH[id];
   if (pn) { // notched plaza: extruded outline (top at .9 like the cylinder) + flat quay strip along the notch
-    const psh = new THREE.Shape(); pn.outline.forEach(([px, pz], i) => { if (i) psh.lineTo(px, -pz); else psh.moveTo(px, -pz); }); psh.closePath();
-    const pg = new THREE.ExtrudeGeometry(psh, { depth: .3, bevelEnabled: false }); pg.rotateX(-Math.PI / 2);
-    const pm = new THREE.Mesh(pg, M(plaza)); pm.position.y = .6; pm.castShadow = false; world.add(pm);
-    if (pn.quay) { const qsh = new THREE.Shape(); pn.quay.forEach(([px, pz], i) => { if (i) qsh.lineTo(px, -pz); else qsh.moveTo(px, -pz); }); qsh.closePath();
-      const qg = new THREE.ShapeGeometry(qsh); qg.rotateX(-Math.PI / 2);
-      const qm = new THREE.Mesh(qg, M(plaza)); qm.position.y = .92; qm.castShadow = false; world.add(qm); }
+    const psh = new Shape(); pn.outline.forEach(([px, pz], i) => { if (i) psh.lineTo(px, -pz); else psh.moveTo(px, -pz); }); psh.closePath();
+    const pg = new ExtrudeGeometry(psh, { depth: .3, bevelEnabled: false }); pg.rotateX(-Math.PI / 2);
+    const pm = new Mesh(pg, M(plaza)); pm.position.y = .6; pm.castShadow = false; world.add(pm);
+    if (pn.quay) { const qsh = new Shape(); pn.quay.forEach(([px, pz], i) => { if (i) qsh.lineTo(px, -pz); else qsh.moveTo(px, -pz); }); qsh.closePath();
+      const qg = new ShapeGeometry(qsh); qg.rotateX(-Math.PI / 2);
+      const qm = new Mesh(qg, M(plaza)); qm.position.y = .92; qm.castShadow = false; world.add(qm); }
   } else put(world, cyl(20, 20, .3, 24, plaza), 0, .75, -26).castShadow = false;
-  const lm = new THREE.Group(); lm.position.set(0, .7, -26); world.add(lm);
+  const lm = new Group(); lm.position.set(0, .7, -26); world.add(lm);
   let lr = LM[def.landmark](lm);
-  { const bb = new THREE.Box3().setFromObject(lm); const hgt = bb.max.y - bb.min.y; const cap = ({ rio: 20, newyork: 14, dubai: 20, toronto: 20, berlin: 20, seoul: 20, paris: 20, london: 20, buenosaires: 20, bangkok: 19, beijing: 20, athens: 20, nairobi: 20, jakarta: 20, madrid: 20, marrakesh: 20, lima: 20, lisbon: 20, amsterdam: 20, bogota: 20, auckland: 21, lagos: 18, stockholm: 21, kualalumpur: 20, elysiumhub: 22, moscow: 20, tokyo: 20, istanbul: 20 })[id] || 13; if (hgt > cap) { const k = cap / hgt; lm.scale.setScalar(k); lr = lr * k;
+  { const bb = new Box3().setFromObject(lm); const hgt = bb.max.y - bb.min.y; const cap = ({ rio: 20, newyork: 14, dubai: 20, toronto: 20, berlin: 20, seoul: 20, paris: 20, london: 20, buenosaires: 20, bangkok: 19, beijing: 20, athens: 20, nairobi: 20, jakarta: 20, madrid: 20, marrakesh: 20, lima: 20, lisbon: 20, amsterdam: 20, bogota: 20, auckland: 21, lagos: 18, stockholm: 21, kualalumpur: 20, elysiumhub: 22, moscow: 20, tokyo: 20, istanbul: 20 })[id] || 13; if (hgt > cap) { const k = cap / hgt; lm.scale.setScalar(k); lr = lr * k;
     if (id === 'london') colliders.push({ x: 0, z: -26 + 10 * k, hw: 4 * k, hd: 8 * k, h: 10 * k }); } } /* #219 palace wing (local box 8 wide x 16 long x 10 tall at z=10, running south along the bank) now blocks as the box the player can see, not as a disc around it: the old circumscribing disc (r = hypot(8,4)*k = 4.47 at k=.5) reached 2.47 m past each side of the 2 m half-width wing and stopped a walker 9.92 m from the tower, so the 7 m stamp ring was unreachable on a straight approach while nothing visible was in the way. h now scales with the build (5, the wing top) instead of a flat 10 */
   colliders.push({ x: 0, z: -26, r: lr, h: 999 }); // Dec 4 air-blockage: the centre landmark reaches the sky - blocks at any altitude (was the hard-coded overRoofs exception)
   places.push({ name: null, x: 0, z: -26, r: 20 });
@@ -2019,15 +2019,15 @@ const PLAZA_NOTCH = {
     }
     if (ESH) line = shoreX(LAT); else if (SHORE_ON) line = sg * shoreAt(LAT);
     { const q = P(line - sg * 2, LAT); places.push({ name: 'Harbour pier', x: q[0], z: q[1], r: 8 }); hp = q; }
-    const pier = new THREE.Group();
+    const pier = new Group();
     put(pier, box(ax === 'x' ? 14 : 3.2, .3, ax === 'x' ? 3.2 : 14, '#8a6a46'), 0, -.1, 0).castShadow = false;
     for (let k = -3; k <= 3; k++) put(pier, cyl(.18, .18, 1.6, 6, '#5a4630'), ax === 'x' ? k * 2.2 : 1.6, -.5, ax === 'x' ? 1.6 : k * 2.2);
     { const q = PS(5, LAT); pier.position.set(q[0], 1.03, q[1]); pier.rotation.y = SLOPE(LAT); world.add(pier); } /* deck top 1.08, clear of the water surface at 1.0 (was coplanar: z-fighting stripes) */
-    const boatMesh = (hull, cab) => { const g = new THREE.Group(); put(g, box(2.2, .7, 5.4, hull), 0, .1, 0); put(g, cone(1.1, 1.8, 4, hull), 0, .1, 3.5).rotation.set(Math.PI / 2, Math.PI / 4, 0); put(g, box(1.5, .9, 1.8, cab), 0, .85, -.4); return g; };
+    const boatMesh = (hull, cab) => { const g = new Group(); put(g, box(2.2, .7, 5.4, hull), 0, .1, 0); put(g, cone(1.1, 1.8, 4, hull), 0, .1, 3.5).rotation.set(Math.PI / 2, Math.PI / 4, 0); put(g, box(1.5, .9, 1.8, cab), 0, .85, -.4); return g; };
     // moored small boats beside the pier
     [['#d94b3d', '#f2f0e6', 28], ['#2f7fd1', '#f2f0e6', 16]].forEach(b => { const g = boatMesh(b[0], b[1]); const q = PS(5, LAT + b[2] - 22); g.position.set(q[0], 1.0, q[1]); g.rotation.y = (ax === 'x' ? Math.PI / 2 : 0) + SLOPE(LAT + b[2] - 22); g.scale.setScalar(.9); world.add(g); });
     // anchored ship offshore (non-walkable, boats steer round it)
-    const ship = new THREE.Group();
+    const ship = new Group();
     put(ship, box(7, 3, 24, '#27384a'), 0, 1.5, 0); put(ship, box(6.2, 1.2, 20, '#c8402f'), 0, 3.4, 0);
     put(ship, box(5, 2.6, 8, '#f2f0e6'), 0, 5.3, -3); put(ship, box(3, 1.6, 4, '#f2f0e6'), 0, 7.4, -3); put(ship, cyl(.7, .9, 2.6, 8, '#e8b923'), 0, 8.4, -5);
     for (let k = 0; k < 4; k++) put(ship, box(1.2, 1.4, 1.6, '#b4552d'), 0, 4.6, 5 + k * 1.7);
@@ -2132,8 +2132,8 @@ const PLAZA_NOTCH = {
       }
       // roof variants
       if (th.roof === 'gable') { const slope = .32, slabD = (D + 2.4) / 2, roofM = M(th.c1);
-        const r1 = put(world, new THREE.Mesh(new THREE.BoxGeometry(W + 2.4, .16, slabD), roofM), sx, top + 5.4 + Math.tan(slope) * slabD / 2, sz - slabD / 2 + .2); r1.rotation.x = slope;
-        const r2 = put(world, new THREE.Mesh(new THREE.BoxGeometry(W + 2.4, .16, slabD), roofM), sx, top + 5.4 + Math.tan(slope) * slabD / 2, sz + slabD / 2 - .2); r2.rotation.x = -slope; }
+        const r1 = put(world, new Mesh(new BoxGeometry(W + 2.4, .16, slabD), roofM), sx, top + 5.4 + Math.tan(slope) * slabD / 2, sz - slabD / 2 + .2); r1.rotation.x = slope;
+        const r2 = put(world, new Mesh(new BoxGeometry(W + 2.4, .16, slabD), roofM), sx, top + 5.4 + Math.tan(slope) * slabD / 2, sz + slabD / 2 - .2); r2.rotation.x = -slope; }
       else if (th.roof === 'flat') { put(world, box(W + 2.2, .18, D + 2, th.c1), sx, top + 5.3, sz);
         put(world, box(W * .7, .7, .12, th.c2), sx, top + 4.8, sz + D / 2 + 1); }
       else if (th.roof === 'tier') { put(world, box(W + 2.4, .16, D + 2.4, th.c1), sx, top + 5.35, sz);
@@ -2173,7 +2173,7 @@ const PLAZA_NOTCH = {
       // animated light beams (swept in app.js)
       const beams = [];
       [th.c2, th.c1, '#ffffff'].forEach((c, i) => {
-        const bm = new THREE.Mesh(new THREE.ConeGeometry(2, 8.5, 10, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .15, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const bm = new Mesh(new ConeGeometry(2, 8.5, 10, 1, true), new MeshBasicMaterial({ color: c, transparent: true, opacity: .15, side: DoubleSide, depthWrite: false, blending: AdditiveBlending }));
         bm.position.set(sx - 3.5 + i * 3.5, top + 2.6, sz + 1.4); bm.castShadow = false; world.add(bm); beams.push(bm);
       });
       stage.beams = beams;
@@ -2258,8 +2258,8 @@ const PLAZA_NOTCH = {
             for (let j = 0; j <= 6; j++) { const y = Y + j * .4; pts.push(-1.8, y, nz, 1.8, y, nz); }
             for (const sx2 of [-1.8, 1.8]) { pts.push(sx2, Y + 2.4, s * H, sx2, Y + 2.4, nz); for (let k = 0; k <= 3; k++) { const zz = s * (H + k * .4); pts.push(sx2, Y, zz, sx2, Y + 2.4, zz); } }
             for (let i = 0; i <= 8; i++) { const x = -1.8 + i * .45; pts.push(x, Y + 2.4, s * H, x, Y + 2.4, nz); }
-            const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(pts.map((v, i) => i % 3 === 0 ? v + cx : i % 3 === 2 ? v + cz : v), 3));
-            const net = new THREE.LineSegments(ng, new THREE.LineBasicMaterial({ color: '#f4f1e6', transparent: true, opacity: .55 })); net.name = 'goal-net'; world.add(net); } }
+            const ng = new BufferGeometry(); ng.setAttribute('position', new Float32BufferAttribute(pts.map((v, i) => i % 3 === 0 ? v + cx : i % 3 === 2 ? v + cz : v), 3));
+            const net = new LineSegments(ng, new LineBasicMaterial({ color: '#f4f1e6', transparent: true, opacity: .55 })); net.name = 'goal-net'; world.add(net); } }
         places.push({ name: 'Sports ground', x: cx, z: cz, r: 20 });
       } else {
         put(world, cyl(12.5, 12.5, .12, 24, '#d4cdb8'), cx, .7, cz).castShadow = false;
@@ -2618,8 +2618,8 @@ const PLAZA_NOTCH = {
         for (let i = pts.length - 1; i > 0; i--) { const [x0, z0] = pts[i], [x1, z1] = pts[i - 1]; if ((x0 - PW) * (x1 - PW) <= 0 && x0 !== x1) { const t = (PW - x0) / (x1 - x0); pts = pts.slice(0, i).concat([[PW, z0 + (z1 - z0) * t]]); break; } } return pts; };
       const cA = clipRect(corrSide(1)), cB = clipRect(corrSide(-1));
       const corner = [[PW, PN]].concat(cB), main = [cA[0], [PNX0, PN], [PNX0, PNY], [PNX1, PNY], [PNX1, PN], [PE, PN], [PE, PS], [PW, PS], cA[cA.length - 1]].concat(cA.slice(0, -1).reverse());
-      for (const poly of [corner, main]) { const psh = new THREE.Shape(); poly.forEach(([pX, pZ], pk) => pk ? psh.lineTo(pX, -pZ) : psh.moveTo(pX, -pZ)); psh.closePath();
-        const pg = new THREE.ShapeGeometry(psh); pg.rotateX(-Math.PI / 2); const pm = new THREE.Mesh(pg, M(def.ground)); pm.position.y = .7199; pm.castShadow = false; pm.receiveShadow = true; world.add(pm); } }
+      for (const poly of [corner, main]) { const psh = new Shape(); poly.forEach(([pX, pZ], pk) => pk ? psh.lineTo(pX, -pZ) : psh.moveTo(pX, -pZ)); psh.closePath();
+        const pg = new ShapeGeometry(psh); pg.rotateX(-Math.PI / 2); const pm = new Mesh(pg, M(def.ground)); pm.position.y = .7199; pm.castShadow = false; pm.receiveShadow = true; world.add(pm); } }
     /* Update 137: NM forecourt apron - completes the pad/asphalt resolution (Main 00:07). The x=78 ring road is DRAWN hw ~3.5 (asphalt to x 82.0, probe137-raycast) vs predicate hw 3 (to 81) - the ~0.5 bleed slid under the museum's W wall (corrected footprint face 81.5, sourced way 671991295 bbox). Apron in the district pavement tone '#d4cdb8' (matches the existing 0.72 plate E, tucks 0.01 under it; +0.03 over the 0.68 asphalt - no z-fight either side) covers x 81.2..82.25, z 11.9..21.3: the visible road edge moves 82.0 -> 81.2 (predicate 81 - improved rendering/siting agreement, Main 11:31 rule), the wall rises from forecourt pavement with a 0.3u standoff (real: ~8.7m to the road W, reverse-geocode ledgered), and the collider W face (81.3) sits on pavement, not asphalt. Under-building portion hidden (harmless). No slot in the rect (SET_SLOTS scan); lane dashes at x=78 untouched; tree (79.2,6.3) S of the range. Schematic forecourt edge, not a sourced feature */
     put(world, box(1.05, .11, 9.4, '#d4cdb8'), 81.725, .655, 16.6).castShadow = false;
     /* Update 141: E-ring kerb line - closes the 137-retained base-ground micro-seam x 82.0..82.2 (probe141/141d-mapped: the .2 designed kerb gap between the ring asphalt's drawn bleed edge (~81.8-82.0) and the runBand pavement band's W edge (82.2) exposes the .60 base along the band's full length). Kerb in the 137-apron idiom: d4cdb8, top .71 = tucks .01 under the band (.72), +.03 over the asphalt bleed (.68), walkable, no colliders, no slots in the rect (SET_SLOTS scanned: nothing in x 81.95..82.25). Runs = exactly the measured band-presence runs (probe141d: [-72,-48],[-30,-12],[7,15],[21,30],[49,72]) minus the 137 apron z-range (11.9..21.3 - apron already covers the seam there; coplanar overlap avoided). NOT added where the band is absent by design: TBS pad z -11..7, the z=40 road crossing z 31..48 (asphalt there), ring-corner mouth skips z >72/<-72, and the z -47..-31 tree-disc-skip verge (recorded, deferred - a kerb stripe inside a 2u verge reads worse than the uniform verge). render-only, deterministic no-R() */
@@ -2656,7 +2656,7 @@ const PLAZA_NOTCH = {
     if (colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 1.4)) continue;
     itemSpots.push({ x, z });
   }
-  for (let i = 0; i < 6; i++) { const c = new THREE.Group(); const a = sph(3 + R() * 2, '#ffffff', { roughness: 1, flatShading: true }); a.scale.y = .5; c.add(a); c.position.set((R() * 2 - 1) * 160, 70 + R() * 15, (R() * 2 - 1) * 120); world.add(c); clouds.push(c); }
+  for (let i = 0; i < 6; i++) { const c = new Group(); const a = sph(3 + R() * 2, '#ffffff', { roughness: 1, flatShading: true }); a.scale.y = .5; c.add(a); c.position.set((R() * 2 - 1) * 160, 70 + R() * 15, (R() * 2 - 1) * 120); world.add(c); clouds.push(c); }
 
   /* #162: the 0.4 m shadow gate has to run BEFORE the merge. After it, tiny props are
      triangles inside a city-sized caster and the gate can no longer see them, so they
@@ -2755,15 +2755,15 @@ const PLAZA_NOTCH = {
       for (let rr = 46; rr <= 100 && !spot; rr += 3) for (let da = 0; da < 2.4 && !spot; da += .1) for (const sg of [1, -1]) { const a = a0 + sg * da, x = Math.round(Math.cos(a) * rr), z = Math.round(Math.sin(a) * rr); if (okT(x, z)) { spot = [x, z]; break; } }
       if (!spot) continue;
       const [x, z] = spot, glow = { emissive: col, emissiveIntensity: .9 }, face = Math.atan2(0 - x, -26 - z);
-      const tower = new THREE.Group(); tower.position.set(x, 0, z); tower.rotation.y = face; world.add(tower);
+      const tower = new Group(); tower.position.set(x, 0, z); tower.rotation.y = face; world.add(tower);
       put(tower, box(6.4, 11, 5.2, '#1b1f2a'), 0, 6.1, 0);
       put(tower, box(6.8, .5, 5.6, col, glow), 0, 11.7, 0).castShadow = false;
       put(tower, box(6.8, .3, 5.6, col, glow), 0, .8, 0).castShadow = false;
       const coin = put(tower, cyl(1.5, 1.5, .35, 28, col, glow), 0, 13.6, 0); coin.rotation.x = Math.PI / 2; coin.castShadow = false;
       put(tower, cyl(.18, .18, 1.6, 8, '#2c3140'), 0, 12.5, 0);
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 896;
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      const led = new THREE.Mesh(new THREE.PlaneGeometry(6.3, 10.6), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); led.position.set(0, 6.1, 2.7); tower.add(led);
+      const tex = new CanvasTexture(cv); tex.colorSpace = SRGBColorSpace;
+      const led = new Mesh(new PlaneGeometry(6.3, 10.6), new MeshBasicMaterial({ map: tex, toneMapped: false })); led.position.set(0, 6.1, 2.7); tower.add(led);
       const rec = { sym, name, col, cv, tex, row: null, prev: null, pulseAt: 0, pulseDir: 0, born: Math.random() * 1000 };
       const fmtP = v => v >= 100 ? v.toFixed(2) : v >= 1 ? v.toFixed(3) : v >= 0.01 ? v.toFixed(4) : v.toPrecision(3);
       const fmtM = m => typeof m === 'number' ? '$' + (m >= 1e9 ? (m / 1e9).toFixed(2) + 'B' : m >= 1e6 ? (m / 1e6).toFixed(2) + 'M' : m >= 1e3 ? (m / 1e3).toFixed(1) + 'K' : Math.round(m)) : null;
@@ -2828,7 +2828,7 @@ const PLAZA_NOTCH = {
       colliders.push({ x, z, r: 2.6, h: 6 }); places.push({ name: 'Elysium Green (Elysium Hub)', x, z: z + 6, r: 9 }); }
     const sq = find(-1.2, 5, 36, 130);
     if (sq) { const [x, z] = sq, face = Math.atan2(0 - x, -26 - z);
-      const wall = new THREE.Group(); wall.position.set(x, 0, z); wall.rotation.y = face; world.add(wall);
+      const wall = new Group(); wall.position.set(x, 0, z); wall.rotation.y = face; world.add(wall);
       put(wall, box(9, 7, .8, '#12151e'), 0, 5.1, 0);
       for (const [ox, t1, t2, col] of [[-2.2, 'ELYSIUM', 'HUB', '#ff8a2a'], [2.2, 'FLY', 'SAIL', '#6affd0']]) put(wall, textBoard([t1, t2], 4.1, 3.2, col, '#0a0c12', '#0a0c12'), ox, 5.1, .5);
       put(wall, box(9.6, .4, 1.2, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .9 }), 0, 9.8, 0).castShadow = false;
@@ -2840,9 +2840,9 @@ const PLAZA_NOTCH = {
       put(world, cyl(4.8, 4.8, .14, 40, '#1d5fa8', { emissive: '#14407a', emissiveIntensity: .5 }), x, .7, z).castShadow = false;
       for (let k = 0; k < 3; k++) put(world, cyl(1 + k, 1 + k, .03, 32, '#7fd6ff', { emissive: '#5fb8ff', emissiveIntensity: .35 }), x, .79 + k * .01, z).castShadow = false;
       /* #24 harbour bridge: an arched footbridge over the lagoon, visual only (no collider, no RNG draw): twelve deck segments on a parabola, glowing rails, two stone abutments */
-      { const br = new THREE.Group(); br.position.set(x, 0, z); world.add(br); const N = 12, L = 6.4, H = 2.4;
+      { const br = new Group(); br.position.set(x, 0, z); world.add(br); const N = 12, L = 6.4, H = 2.4;
         for (let k = 0; k < N; k++) { const t0 = -1 + 2 * k / N, t1 = -1 + 2 * (k + 1) / N, xa = t0 * L, xb = t1 * L, ya = .8 + H * (1 - t0 * t0), yb = .8 + H * (1 - t1 * t1), len = Math.hypot(xb - xa, yb - ya) + .06;
-          const seg = new THREE.Group(); seg.position.set((xa + xb) / 2, (ya + yb) / 2, 0); seg.rotation.z = Math.atan2(yb - ya, xb - xa); br.add(seg);
+          const seg = new Group(); seg.position.set((xa + xb) / 2, (ya + yb) / 2, 0); seg.rotation.z = Math.atan2(yb - ya, xb - xa); br.add(seg);
           put(seg, box(len, .16, 1.7, '#3a2a22'), 0, 0, 0).castShadow = false;
           for (const sz of [-.8, .8]) { put(seg, box(len, .07, .07, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .8 }), 0, .55, sz).castShadow = false; put(seg, box(.06, .5, .06, '#5a4a40'), 0, .3, sz).castShadow = false; } }
         for (const sx of [-1, 1]) put(br, box(1.2, 1.2, 2.2, '#6a6e7c'), sx * (L + .3), .6, 0).castShadow = false; }
@@ -2853,7 +2853,7 @@ const PLAZA_NOTCH = {
   if (['lima', 'nairobi', 'jakarta', 'lagos', 'madrid', 'auckland', 'lisbon'].includes(id)) {
     const okM = (x, z) => Math.abs(x) < lim - 12 && Math.abs(z) < lim - 12 && !roadAsphalt(x, z, 6) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 3 + c.hw + 1.5 && Math.abs(z - c.z) < 3 + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < 4 + c.r + 1.5);
     let ms = null; for (const rad of [46, 54, 62, 70]) { for (let k = 0; k < 8 && !ms; k++) { const ang = k * Math.PI / 4 + Math.PI / 5, mx = Math.sin(ang) * rad, mz = -26 + Math.cos(ang) * rad; if (okM(mx, mz)) ms = [mx, mz]; } if (ms) break; }
-    if (ms) { const mg = new THREE.Group(); mg.position.set(ms[0], 0, ms[1]); world.add(mg); world.userData.monument = ms;
+    if (ms) { const mg = new Group(); mg.position.set(ms[0], 0, ms[1]); world.add(mg); world.userData.monument = ms;
       put(mg, cyl(3, 3.3, .5, 28, '#8a8f9c'), 0, .87, 0).castShadow = false;
       put(mg, cyl(2.4, 2.4, .12, 28, '#2a7fc4', { emissive: '#1a5a9a', emissiveIntensity: .5 }), 0, 1.15, 0).castShadow = false;
       put(mg, box(1.1, .6, 1.1, '#7a7f8c'), 0, 1.4, 0);
@@ -2863,7 +2863,7 @@ const PLAZA_NOTCH = {
   if (!['lima', 'nairobi', 'jakarta', 'lagos', 'madrid', 'auckland', 'lisbon', 'elysiumhub'].includes(id)) {
     const okT = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 6) && !inSwim(x, z) && !(inRiver && inRiver(x, z, 3)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 3 + c.hw + 1.5 && Math.abs(z - c.z) < 3 + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < 3 + (c.r || 1) + 1.5);
     let ts = null; for (const rad of [42, 50, 58, 66]) { for (let k = 0; k < 8 && !ts; k++) { const ang = k * Math.PI / 4 + Math.PI / 3, tx = Math.sin(ang) * rad, tz = -26 + Math.cos(ang) * rad; if (okT(tx, tz)) ts = [tx, tz]; } if (ts) break; }
-    if (ts) { const tg = new THREE.Group(); tg.position.set(ts[0], 0, ts[1]); world.add(tg); world.userData.clockTower = ts;
+    if (ts) { const tg = new Group(); tg.position.set(ts[0], 0, ts[1]); world.add(tg); world.userData.clockTower = ts;
       put(tg, box(3.2, .5, 3.2, '#8a8f9c'), 0, .87, 0);
       put(tg, box(2, 6.4, 2, '#c9c2b0'), 0, 4.3, 0);
       put(tg, box(2.5, 2.4, 2.5, '#b8b0a0'), 0, 8.7, 0);
@@ -2876,7 +2876,7 @@ const PLAZA_NOTCH = {
   /* #73 group photo spot: POST-PASS, visual only (no collider, no places entry, no RNG draw, nothing existing touched). First clear site from a fixed ring around the landmark; skipped if none is clear. */
   { const okSite = (x, z, m = 6) => Math.abs(x) < lim - 12 && Math.abs(z) < lim - 12 && !roadAsphalt(x, z, m) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < m - 2 + c.hw + 1.5 && Math.abs(z - c.z) < m - 2 + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < m - 1 + c.r + 1.5);
     let site = null; /* #155: New York + Bogota have no site at margin 6 (dense avenue grid), so retry with a tighter 3 m margin before giving up — same pattern as the Marrakesh pavilion retry (#144) */ for (const mm of [6, 3]) { for (const rad of [18, 24, 30, 38]) { for (let k = 0; k < 8 && !site; k++) { const ang = k * Math.PI / 4 + Math.PI / 8, sx = Math.sin(ang) * rad, sz = -26 + Math.cos(ang) * rad; if (okSite(sx, sz, mm)) site = [sx, sz]; } if (site) break; } if (site) break; }
-    if (site) { const [px, pz] = site, ph = new THREE.Group(); ph.position.set(px, 0, pz); world.add(ph); world.userData.photoSpot = site;
+    if (site) { const [px, pz] = site, ph = new Group(); ph.position.set(px, 0, pz); world.add(ph); world.userData.photoSpot = site;
       put(ph, cyl(4.2, 4.2, .06, 40, '#1b1612'), 0, .65, 0).castShadow = false;
       put(ph, cyl(3.8, 3.8, .08, 40, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .55 }), 0, .68, 0).castShadow = false;
       put(ph, cyl(3.3, 3.3, .1, 40, '#1b1612'), 0, .7, 0).castShadow = false;
@@ -2888,7 +2888,7 @@ const PLAZA_NOTCH = {
   if (id === 'lima') {
     const okH = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
     let hs = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !hs; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, hx = Math.sin(ang) * rad, hz = -26 + Math.cos(ang) * rad; if (okH(hx, hz)) hs = [hx, hz]; } if (hs) break; }
-    if (hs) { const hg = new THREE.Group(); hg.position.set(hs[0], 0, hs[1]); world.add(hg); world.userData.huacaPucllana = hs;
+    if (hs) { const hg = new Group(); hg.position.set(hs[0], 0, hs[1]); world.add(hg); world.userData.huacaPucllana = hs;
       for (const [w, d, y] of [[13, 9, .62], [11.2, 7.6, 2.12], [9.4, 6.2, 3.62], [7.6, 4.8, 5.12]]) { put(hg, box(w, 1.5, d, '#e0b27a'), 0, y + .75, 0); put(hg, box(w + .3, .16, d + .3, '#5a3a22'), 0, y + 1.58, 0).castShadow = false; }
       for (let k = -2; k <= 2; k++) put(hg, box(.9, 1.2, .3, '#a8743f'), k * 2.4, 1.2, 4.6).castShadow = false;
       put(hg, box(4.4, .5, 2.6, '#c9a066'), 0, 6.1, 0);
@@ -2899,7 +2899,7 @@ const PLAZA_NOTCH = {
   if (id === 'nairobi') {
     const okG = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
     let gs = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !gs; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, gx = Math.sin(ang) * rad, gz = -26 + Math.cos(ang) * rad; if (okG(gx, gz)) gs = [gx, gz]; } if (gs) break; }
-    if (gs) { const gg = new THREE.Group(); gg.position.set(gs[0], 0, gs[1]); world.add(gg); world.userData.giraffeStatue = gs;
+    if (gs) { const gg = new Group(); gg.position.set(gs[0], 0, gs[1]); world.add(gg); world.userData.giraffeStatue = gs;
       put(gg, cyl(4.4, 4.8, .5, 24, '#8a8f9c'), 0, .87, 0).castShadow = false;
       put(gg, cyl(3.6, 3.6, .1, 24, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .55 }), 0, 1.17, 0).castShadow = false;
       put(gg, box(3.4, 1.7, 1.5, '#e0a64a'), 0, 2.2, 0);
@@ -2915,7 +2915,7 @@ const PLAZA_NOTCH = {
   if (id === 'jakarta') {
     const okW = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
     let ws = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !ws; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, wx = Math.sin(ang) * rad, wz = -26 + Math.cos(ang) * rad; if (okW(wx, wz)) ws = [wx, wz]; } if (ws) break; }
-    if (ws) { const wg = new THREE.Group(); wg.position.set(ws[0], 0, ws[1]); world.add(wg); world.userData.welcomeMonument = ws;
+    if (ws) { const wg = new Group(); wg.position.set(ws[0], 0, ws[1]); world.add(wg); world.userData.welcomeMonument = ws;
       put(wg, cyl(5.2, 5.6, .6, 28, '#8a8f9c'), 0, .92, 0).castShadow = false;
       put(wg, cyl(4.5, 4.5, .12, 28, '#1d5fa8', { emissive: '#14407a', emissiveIntensity: .5 }), 0, 1.28, 0).castShadow = false;
       put(wg, cyl(5.3, 5.3, .08, 28, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .6 }), 0, 1.24, 0).castShadow = false;
@@ -2928,7 +2928,7 @@ const PLAZA_NOTCH = {
   if (id === 'lagos') {
     const okT2 = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
     let ns = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !ns; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, nx = Math.sin(ang) * rad, nz = -26 + Math.cos(ang) * rad; if (okT2(nx, nz)) ns = [nx, nz]; } if (ns) break; }
-    if (ns) { const ng = new THREE.Group(); ng.position.set(ns[0], 0, ns[1]); world.add(ng); world.userData.nationalTheatre = ns;
+    if (ns) { const ng = new Group(); ng.position.set(ns[0], 0, ns[1]); world.add(ng); world.userData.nationalTheatre = ns;
       put(ng, cyl(6.4, 6.8, .6, 32, '#8a8f9c'), 0, .92, 0).castShadow = false;
       put(ng, cyl(4.6, 4.8, 3.6, 24, '#d8d2c0'), 0, 3.0, 0);
       put(ng, cyl(7.2, 5.6, 1.4, 32, '#c9c2b0'), 0, 5.5, 0);
@@ -2956,7 +2956,7 @@ const PLAZA_NOTCH = {
   if (id === 'mexicocity') {
     const okA = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
     let as = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !as; k++) { const ang = k * Math.PI / 12 + Math.PI / 5, ax = Math.sin(ang) * rad, az = -26 + Math.cos(ang) * rad; if (okA(ax, az)) as = [ax, az]; } if (as) break; }
-    if (as) { const ag = new THREE.Group(); ag.position.set(as[0], 0, as[1]); world.add(ag); world.userData.angelColumn = as;
+    if (as) { const ag = new Group(); ag.position.set(as[0], 0, as[1]); world.add(ag); world.userData.angelColumn = as;
       put(ag, cyl(5.2, 5.6, .5, 24, '#8a8f9c'), 0, .87, 0).castShadow = false;
       put(ag, cyl(4.2, 4.2, .1, 24, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .55 }), 0, 1.17, 0).castShadow = false;
       put(ag, box(4.4, .8, 4.4, '#d9d2c3'), 0, 1.6, 0);
@@ -2972,7 +2972,7 @@ const PLAZA_NOTCH = {
   if (id === 'seoul') {
     const okG = (x, z) => Math.abs(x) < lim - 16 && Math.abs(z) < lim - 16 && !roadAsphalt(x, z, 10) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 10 + c.hw && Math.abs(z - c.z) < 10 + c.hd : Math.hypot(x - c.x, z - c.z) < 10 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 14) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 18);
     let gs = null; for (const rad of [32, 40, 48, 56, 64, 72, 80, 88]) { for (let k = 0; k < 24 && !gs; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, gx = Math.sin(ang) * rad, gz = -26 + Math.cos(ang) * rad; if (okG(gx, gz)) gs = [gx, gz]; } if (gs) break; }
-    if (gs) { const gg = new THREE.Group(); gg.position.set(gs[0], 0, gs[1]); world.add(gg); world.userData.gwanghwamunGate = gs;
+    if (gs) { const gg = new Group(); gg.position.set(gs[0], 0, gs[1]); world.add(gg); world.userData.gwanghwamunGate = gs;
       put(gg, box(14, .5, 6, '#8a8f9c'), 0, .87, 0).castShadow = false;
       put(gg, box(12, 3.2, 4.6, '#c9c4b8'), 0, 2.7, 0);
       for (const dx of [-3.6, 0, 3.6]) put(gg, box(2.2, 2.4, 4.8, '#2a2a30'), dx, 2.1, 0).castShadow = false;
@@ -2989,7 +2989,7 @@ const PLAZA_NOTCH = {
   if (id === 'beijing') {
     const okT = (x, z) => Math.abs(x) < lim - 16 && Math.abs(z) < lim - 16 && !roadAsphalt(x, z, 9) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 9 + c.hw && Math.abs(z - c.z) < 9 + c.hd : Math.hypot(x - c.x, z - c.z) < 9 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 18);
     let ts = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86, 94, 102]) { for (let k = 0; k < 48 && !ts; k++) { const ang = k * Math.PI / 24 + Math.PI / 9, tx = Math.sin(ang) * rad, tz = -26 + Math.cos(ang) * rad; if (okT(tx, tz)) ts = [tx, tz]; } if (ts) break; }
-    if (ts) { const tg = new THREE.Group(); tg.position.set(ts[0], 0, ts[1]); world.add(tg); world.userData.heavenHall = ts;
+    if (ts) { const tg = new Group(); tg.position.set(ts[0], 0, ts[1]); world.add(tg); world.userData.heavenHall = ts;
       put(tg, cyl(7.2, 7.6, .5, 28, '#e8e4dc'), 0, .87, 0).castShadow = false;
       put(tg, cyl(5.8, 6.2, .5, 28, '#dedad0'), 0, 1.37, 0);
       put(tg, cyl(4.4, 4.8, .5, 28, '#d4d0c4'), 0, 1.87, 0);
@@ -3001,7 +3001,7 @@ const PLAZA_NOTCH = {
   if (id === 'losangeles') {
     const okO = (x, z) => Math.abs(x) < lim - 16 && Math.abs(z) < lim - 16 && !roadAsphalt(x, z, 9) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 9 + c.hw && Math.abs(z - c.z) < 9 + c.hd : Math.hypot(x - c.x, z - c.z) < 9 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 18);
     let os = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86, 94, 102]) { for (let k = 0; k < 48 && !os; k++) { const ang = k * Math.PI / 24 + Math.PI / 11, ox = Math.sin(ang) * rad, oz = -26 + Math.cos(ang) * rad; if (okO(ox, oz)) os = [ox, oz]; } if (os) break; }
-    if (os) { const og = new THREE.Group(); og.position.set(os[0], 0, os[1]); world.add(og); world.userData.observatoryHall = os;
+    if (os) { const og = new Group(); og.position.set(os[0], 0, os[1]); world.add(og); world.userData.observatoryHall = os;
       put(og, box(18, .5, 8, '#d8d4c8'), 0, .87, 0).castShadow = false;
       put(og, box(16, .5, 6.6, '#e4e0d4'), 0, 1.37, 0);
       put(og, box(13, 3.4, 4.6, '#f2eee4'), 0, 3.3, 0);
@@ -3015,7 +3015,7 @@ const PLAZA_NOTCH = {
   if (id === 'capetown') {
     const okV = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
     let vs = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !vs; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, vx = Math.sin(ang) * rad, vz = -26 + Math.cos(ang) * rad; if (okV(vx, vz)) vs = [vx, vz]; } if (vs) break; }
-    if (vs) { const vg = new THREE.Group(); vg.position.set(vs[0], 0, vs[1]); world.add(vg); world.userData.tableViewpoint = vs;
+    if (vs) { const vg = new Group(); vg.position.set(vs[0], 0, vs[1]); world.add(vg); world.userData.tableViewpoint = vs;
       put(vg, cyl(4.6, 5.0, .5, 24, '#8a8f9c'), 0, .87, 0).castShadow = false;
       put(vg, cyl(4.7, 4.7, .08, 24, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .6 }), 0, 1.17, 0).castShadow = false;
       put(vg, cyl(4.2, 4.2, .1, 24, '#1b1612'), 0, .7, 0).castShadow = false;
@@ -3031,7 +3031,7 @@ const PLAZA_NOTCH = {
   if (id === 'kualalumpur') {
     const okK = (x, z) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 8) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < 8 + c.hw && Math.abs(z - c.z) < 8 + c.hd : Math.hypot(x - c.x, z - c.z) < 8 + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
     let ks = null; for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !ks; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, kx = Math.sin(ang) * rad, kz = -26 + Math.cos(ang) * rad; if (okK(kx, kz)) ks = [kx, kz]; } if (ks) break; }
-    if (ks) { const kg = new THREE.Group(); kg.position.set(ks[0], 0, ks[1]); world.add(kg); world.userData.klLookout = ks;
+    if (ks) { const kg = new Group(); kg.position.set(ks[0], 0, ks[1]); world.add(kg); world.userData.klLookout = ks;
       put(kg, cyl(4.4, 4.8, .5, 24, '#b8c4c0'), 0, .87, 0).castShadow = false;
       put(kg, cyl(4.5, 4.5, .08, 24, '#2a7a6a', { emissive: '#2a7a6a', emissiveIntensity: .5 }), 0, 1.17, 0).castShadow = false;
       put(kg, cyl(4.0, 4.0, .1, 24, '#1b2a26'), 0, .7, 0).castShadow = false;
@@ -3045,7 +3045,7 @@ const PLAZA_NOTCH = {
   if (id === 'marrakesh') {
     const okM = (x, z, m = 8) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, m) && !inSwim(x, z) && !(inRiver && inRiver(x, z)) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < m + c.hw && Math.abs(z - c.z) < m + c.hd : Math.hypot(x - c.x, z - c.z) < m + (c.r || 1)) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 12) && ![world.userData.monument, world.userData.photoSpot, world.userData.clockTower].some(m => m && Math.hypot(x - m[0], z - m[1]) < 16);
     let ms = null; /* the dense medina has no site at margin 8 (measured: 124 of 192 candidates on roads, 53 in colliders), so retry with a tighter 5 m margin before giving up */ for (const mm of [8, 5]) { for (const rad of [30, 38, 46, 54, 62, 70, 78, 86]) { for (let k = 0; k < 24 && !ms; k++) { const ang = k * Math.PI / 12 + Math.PI / 7, mx = Math.sin(ang) * rad, mz = -26 + Math.cos(ang) * rad; if (okM(mx, mz, mm)) ms = [mx, mz]; } if (ms) break; } if (ms) break; }
-    if (ms) { const mg = new THREE.Group(); mg.position.set(ms[0], 0, ms[1]); world.add(mg); world.userData.menaraPavilion = ms;
+    if (ms) { const mg = new Group(); mg.position.set(ms[0], 0, ms[1]); world.add(mg); world.userData.menaraPavilion = ms;
       put(mg, cyl(4.4, 4.8, .5, 8, '#c89a5a'), 0, .87, 0).castShadow = false;
       put(mg, cyl(4.5, 4.5, .08, 8, '#d9802a', { emissive: '#d9802a', emissiveIntensity: .5 }), 0, 1.17, 0).castShadow = false;
       put(mg, cyl(4.0, 4.0, .1, 8, '#7a4a22'), 0, .7, 0).castShadow = false;
@@ -3060,7 +3060,7 @@ const PLAZA_NOTCH = {
     const others = [world.userData.clockTower, world.userData.photoSpot, world.userData.monument, world.userData.menaraPavilion, world.userData.tableViewpoint].filter(Array.isArray);
     const okF = (x, z, m = 4) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 6) && !inSwim(x, z) && !(inRiver && inRiver(x, z, 3)) && !others.some(o => Math.hypot(x - o[0], z - o[1]) < 11) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 9) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < m + c.hw + 1.5 && Math.abs(z - c.z) < m + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < m + (c.r || 1) + 1.5);
     let fs = null; for (const mm of [4, 2]) { for (const rad of [15, 18, 21, 24, 28, 34, 42, 50, 58, 66]) { for (let k = 0; k < 12 && !fs; k++) { const ang = k * Math.PI / 6 + Math.PI * .8, fx = Math.sin(ang) * rad, fz = -26 + Math.cos(ang) * rad; if (okF(fx, fz, mm)) fs = [fx, fz]; } if (fs) break; } if (fs) break; }
-    if (fs) { const fg = new THREE.Group(); fg.position.set(fs[0], 0, fs[1]); world.add(fg); world.userData.plazaFountain = fs;
+    if (fs) { const fg = new Group(); fg.position.set(fs[0], 0, fs[1]); world.add(fg); world.userData.plazaFountain = fs;
       put(fg, cyl(3.2, 3.4, .6, 24, '#a9a395'), 0, .92, 0).castShadow = false;
       put(fg, cyl(2.8, 2.8, .08, 24, '#7ec8e8', { emissive: '#7ec8e8', emissiveIntensity: .45 }), 0, 1.24, 0).castShadow = false;
       put(fg, cyl(.35, .5, 2.2, 10, '#c9c2b0'), 0, 2.3, 0);
@@ -3072,7 +3072,7 @@ const PLAZA_NOTCH = {
     const others2 = [world.userData.clockTower, world.userData.photoSpot, world.userData.monument, world.userData.menaraPavilion, world.userData.tableViewpoint, world.userData.plazaFountain].filter(Array.isArray);
     const okB = (x, z, m = 4) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 6) && !inSwim(x, z) && !(inRiver && inRiver(x, z, 3)) && !others2.some(o => Math.hypot(x - o[0], z - o[1]) < 11) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 9) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < m + c.hw + 1.5 && Math.abs(z - c.z) < m + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < m + (c.r || 1) + 1.5);
     let bs = null; for (const mm of [4, 2]) { for (const rad of [19, 22, 25, 29, 34, 42, 50, 58, 66, 74]) { for (let k = 0; k < 12 && !bs; k++) { const ang = k * Math.PI / 6 + Math.PI * 1.3, bx = Math.sin(ang) * rad, bz = -26 + Math.cos(ang) * rad; if (okB(bx, bz, mm)) bs = [bx, bz]; } if (bs) break; } if (bs) break; }
-    if (bs) { const bg = new THREE.Group(); bg.position.set(bs[0], 0, bs[1]); world.add(bg); world.userData.bandstand = bs;
+    if (bs) { const bg = new Group(); bg.position.set(bs[0], 0, bs[1]); world.add(bg); world.userData.bandstand = bs;
       put(bg, cyl(3.4, 3.6, .5, 6, '#8a8f9c'), 0, .87, 0).castShadow = false;
       for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; put(bg, box(.25, 3.2, .25, '#c9c2b0'), Math.sin(a) * 2.9, 2.7, Math.cos(a) * 2.9); }
       put(bg, cyl(0, 4.1, 1.6, 6, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .25 }), 0, 5.1, 0);
@@ -3083,7 +3083,7 @@ const PLAZA_NOTCH = {
     const others3 = [world.userData.clockTower, world.userData.photoSpot, world.userData.monument, world.userData.menaraPavilion, world.userData.tableViewpoint, world.userData.plazaFountain, world.userData.bandstand].filter(Array.isArray);
     const okS = (x, z, m = 4) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 6) && !inSwim(x, z) && !(inRiver && inRiver(x, z, 3)) && !others3.some(o => Math.hypot(x - o[0], z - o[1]) < 11) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 9) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < m + c.hw + 1.5 && Math.abs(z - c.z) < m + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < m + (c.r || 1) + 1.5);
     let ss = null; for (const mm of [4, 2]) { for (const rad of [17, 20, 23, 27, 32, 40, 50, 60, 70]) { for (let k = 0; k < 12 && !ss; k++) { const ang = k * Math.PI / 6 + Math.PI * .45, ax = Math.sin(ang) * rad, az = -26 + Math.cos(ang) * rad; if (okS(ax, az, mm)) ss = [ax, az]; } if (ss) break; } if (ss) break; }
-    if (ss) { const sg = new THREE.Group(); sg.position.set(ss[0], 0, ss[1]); sg.rotation.y = Math.atan2(-ss[0], -26 - ss[1]); world.add(sg); world.userData.stoneArch = ss;
+    if (ss) { const sg = new Group(); sg.position.set(ss[0], 0, ss[1]); sg.rotation.y = Math.atan2(-ss[0], -26 - ss[1]); world.add(sg); world.userData.stoneArch = ss;
       for (const sx of [-2.2, 2.2]) put(sg, box(1.1, 5.2, 1.1, '#c9c2b0'), sx, 3.3, 0);
       put(sg, box(5.8, .9, 1.4, '#b8b0a0'), 0, 6.3, 0);
       put(sg, box(4.4, .22, .3, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .7 }), 0, 6.3, .78).castShadow = false;
