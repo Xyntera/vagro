@@ -3473,7 +3473,7 @@ function loop(t) {
         tv.group.scale.setScalar(1 + k * .07);
       } else { for (const m of tv.mats) m.emissiveIntensity = 0; tv.group.scale.setScalar(1); }
     }
-    if (!(state._travFound && state._travFound[state.city]) && Math.hypot(player.x - tv.x, player.z - tv.z) < 2.5) { (state._travFound = state._travFound || {})[state.city] = 1; pushToast('You found the little traveler!', 'trav', true); markStep('trav'); fireSparkles(tv.x, 1, tv.z); if (Object.keys(state._travFound).length >= Object.keys(LANDMARK_NAMES).length && !state._travDone) { state._travDone = true; setTimeout(() => pushToast('You met every little traveler in the world!', 'travall', true), 3600); } meetTraveler(state.city); } } // #381 the find pays once per traveler per day; the passport star stays session-only
+    if (!(state._travFound && state._travFound[state.city]) && Math.hypot(player.x - tv.x, player.z - tv.z) < 2.5) { (state._travFound = state._travFound || {})[state.city] = 1; markStep('trav'); /* #381 one voice per event: the reward toast names them, so the plain find toast stands down */ fireSparkles(tv.x, 1, tv.z); if (Object.keys(state._travFound).length >= Object.keys(LANDMARK_NAMES).length && !state._travDone) { state._travDone = true; setTimeout(() => pushToast('You met every little traveler in the world!', 'travall', true), 3600); } meetTraveler(state.city); } } // #381 the find pays once per traveler per day; the passport star stays session-only
   for (const p of pickups) {
     if (!p.alive) { // collect pop-out: quick overshoot then shrink away while rising; ends hidden with scale reset
       if (p.popT !== undefined) { p.popT += dt; const k = p.popT / .3;
@@ -3602,7 +3602,7 @@ async function meetTraveler(city) {
     const who = r.name + ', from ' + r.fromCity + ', ' + r.fromCountry;
     if (Number(r.awarded) > 0) pushToast('You met ' + who + ' \u00b7 +' + r.awarded + ' points', 'travmeet', true);
     else pushToast('You met ' + who + ' again today', 'travmeet', true);
-  } catch { /* offline: the find still counts in the passport */ }
+  } catch { pushToast('You found the little traveler!', 'trav', true); /* offline: still tell them they found someone */ }
 }
 /* #380 the first stamp of a landmark pays, and the card says so next to the score: the number moves at the moment they did
    the thing. The server decides - the insert into stamps is the test - so a re-stamp of the same landmark pays nothing and
