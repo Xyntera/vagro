@@ -182,6 +182,10 @@ async function initPostgres(databaseUrl) {
   await pool.query(`CREATE TABLE IF NOT EXISTS stamps (player_id text not null, city text not null, at timestamptz not null default now(), primary key (player_id, city))`); /* #380 one row per landmark per player: the stamp that pays, and the only thing that decides whether it is the first */
   await pool.query(`CREATE TABLE IF NOT EXISTS postcards (id bigserial primary key, city text not null, player_id text not null, from_city text, from_country text, text text not null, hidden boolean not null default false, at timestamptz not null default now())`); /* #372 one short line left at a landmark; screened on write, read by anyone who lands there */
   await pool.query(`CREATE INDEX IF NOT EXISTS postcards_city_at ON postcards (city, at DESC)`);
+  /* #399 a shared card: the phone draws the picture, the server only stores the bytes and serves one page that previews it.
+     The image is capped at 300 KB by the writer and every player keeps only their newest 20 cards, so the table has a ceiling. */
+  await pool.query(`CREATE TABLE IF NOT EXISTS share_cards (id text primary key, player_id text not null, city text not null, at_slug text, title text, jpeg bytea not null, bytes int not null, created_at timestamptz not null default now())`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS share_cards_player ON share_cards (player_id, created_at DESC)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS postcard_reports (postcard_id bigint not null, player_id text not null, at timestamptz not null default now(), primary key (postcard_id, player_id))`); /* #373 one report per player per card; two reports hide it */ // #312 funnel: first-touch timestamps, one write per step per player for life, never sent to a client
   /* #248 Founder numbers are frozen on the row instead of being recomputed from join order.
      Until now a player's number was their position in the join order, so excluding test players (or deleting them later)
@@ -324,6 +328,12 @@ async function initPostgres(databaseUrl) {
         WHERE q.city=$1 AND NOT q.hidden AND p.test_marker IS NULL ORDER BY q.at DESC LIMIT $2`, [city, Math.max(1, Math.min(10, limit || 3))]);
       return r.rows.map(x => { const d = DISTRICTS.find(t => t[0] === x.district); return { id: x.id, city: x.city, text: x.text, at: x.at, author: x.author || null, country: d ? d[1] : null }; });
     },
+    /* #399 share cards: store the bytes the phone drew, keep only the newest 20 per player */
+    async putShareCard(id, playerId, city, atSlug, title, jpeg) {
+      await pool.query('INSERT INTO share_cards (id, player_id, city, at_slug, title, jpeg, bytes) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, playerId, city, atSlug || null, title || null, jpeg, jpeg.length]);
+      await pool.query(`DELETE FROM share_cards WHERE player_id=$1 AND id NOT IN (SELECT id FROM share_cards WHERE player_id=$1 ORDER BY created_at DESC LIMIT 20)`, [playerId]);
+    },
+    async getShareCard(id) { const r = await pool.query('SELECT id, player_id, city, at_slug, title, jpeg, bytes FROM share_cards WHERE id=$1', [id]); return r.rows[0] || null; },
     /* #373 a report is one tap and one row per player per card; the second report hides the card from every reader */
     async reportPostcard(cardId, playerId) {
       await pool.query('INSERT INTO postcard_reports (postcard_id, player_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [cardId, playerId]);
@@ -2190,6 +2200,28 @@ async function handleApi(req, res, url, parts) {
     }
     return send(res, 404, { error: 'unknown route' });
   }
+  if (req.method === 'POST' && url.pathname === '/api/share') {
+    /* #399 the picture comes from the player's own screen: JPEG only, 300 KB ceiling, real accounts only, one link per card */
+    let body;
+    try { body = await readBody(req, 460000); } catch (e) { return send(res, e && e.message === 'body too large' ? 413 : 400, { error: 'share body too large' }); }
+    const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ''));
+    const pid = String(body.playerId || '');
+    const pl = pid ? await store.getPlayer(pid) : null;
+    if (!pl || !m || !checkToken(pl.token, req.headers.authorization)) return send(res, 401, { error: 'sign in to your explorer first' });
+    if (pl.test_marker) return send(res, 403, { error: 'test accounts do not publish cards' });
+    const city = String(body.city || '').slice(0, 40);
+    if (!CITY_LATLON[city]) return send(res, 400, { error: 'unknown city' });
+    const atSlug = String(body.at || '').replace(/[^a-z0-9-]/g, '').slice(0, 32);
+    const raw = String(body.jpeg || '');
+    const b64 = raw.startsWith('data:image/jpeg;base64,') ? raw.slice(23) : raw;
+    let buf;
+    try { buf = Buffer.from(b64, 'base64'); } catch { buf = null; }
+    if (!buf || buf.length < 2000 || buf.length > 300 * 1024 || buf[0] !== 0xFF || buf[1] !== 0xD8 || buf[2] !== 0xFF) return send(res, 400, { error: 'expected a JPEG under 300 KB' });
+    const id = crypto.randomBytes(8).toString('base64url').replace(/[^A-Za-z0-9]/g, '').slice(0, 10);
+    const title = String(body.title || '').replace(/[<>\r\n]/g, ' ').trim().slice(0, 80);
+    await store.putShareCard(id, pl.id, city, atSlug, title, buf);
+    return send(res, 201, { id, url: 'https://www.vagro.xyz/s/' + id, image: 'https://www.vagro.xyz/s/' + id + '.jpg' });
+  }
   if (req.method === 'GET' && url.pathname === '/api/presence') {
     return send(res, 200, { exploringTogether: await presenceCount() });
   }
@@ -2326,6 +2358,47 @@ async function main() {
           return res.end(Buffer.concat(parts));
         } catch { return send(res, 502, { error: 'elysium proxy failed' }); }
         finally { rpcInflight--; }
+      }
+      /* #399 /s/<id> is the whole share: one page that previews the card for WhatsApp and X, then drops the visitor into
+         the city the card was stamped in. /s/<id>.jpg is the stored picture itself, absolute, https, no login, no redirect. */
+      if ((req.method === 'GET' || req.method === 'HEAD') && parts[0] === 's' && parts.length === 2) {
+        const seg = parts[1];
+        const isImg = /\.jpg$/.test(seg);
+        const id = (isImg ? seg.slice(0, -4) : seg).replace(/[^A-Za-z0-9]/g, '').slice(0, 16);
+        const card = id ? await store.getShareCard(id).catch(() => null) : null;
+        if (!card) return isImg ? send(res, 404, { error: 'not found' }) : serveStatic(req, res, '/index.html'); /* a dead link still lands in the game */
+        if (isImg) {
+          res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': card.jpeg.length, 'Cache-Control': 'public, max-age=31536000, immutable' });
+          return res.end(req.method === 'HEAD' ? undefined : card.jpeg);
+        }
+        const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const cityName = (CITIES.find(c => c[0] === card.city) || [])[1] || card.city;
+        const head = card.title || cityName;
+        const dest = '/play?city=' + encodeURIComponent(card.city) + (card.at_slug ? '&at=' + encodeURIComponent(card.at_slug) : '');
+        const page = '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+          + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+          + '<title>' + esc(head) + ' · Vagro</title>'
+          + '<meta name="description" content="' + esc(head) + ' - a stamp in Vagro.">'
+          + '<meta property="og:type" content="article">'
+          + '<meta property="og:site_name" content="Vagro">'
+          + '<meta property="og:title" content="' + esc(head) + '">'
+          + '<meta property="og:description" content="Someone stamped this place in Vagro. Tap to walk there.">'
+          + '<meta property="og:image" content="https://www.vagro.xyz/s/' + esc(card.id) + '.jpg">'
+          + '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+          + '<meta property="og:url" content="https://www.vagro.xyz/s/' + esc(card.id) + '">'
+          + '<meta name="twitter:card" content="summary_large_image">'
+          + '<meta name="twitter:title" content="' + esc(head) + '">'
+          + '<meta name="twitter:description" content="Someone stamped this place in Vagro. Tap to walk there.">'
+          + '<meta name="twitter:image" content="https://www.vagro.xyz/s/' + esc(card.id) + '.jpg">'
+          + '<meta http-equiv="refresh" content="0;url=' + esc(dest) + '">'
+          + '<style>html,body{margin:0;height:100%;background:#07090b;color:#f1f5f7;font:16px/1.5 system-ui,sans-serif}'
+          + 'main{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:18px;padding:24px;box-sizing:border-box;text-align:center}'
+          + 'img{max-width:100%;height:auto;border-radius:14px;border:1px solid rgba(255,138,42,.35)}'
+          + 'a{display:inline-block;padding:14px 22px;border-radius:12px;background:#ff8a2a;color:#120a02;font-weight:800;text-decoration:none}</style>'
+          + '</head><body><main><img src="/s/' + esc(card.id) + '.jpg" alt="' + esc(head) + '" width="1200" height="630">'
+          + '<a href="' + esc(dest) + '">Walk there in Vagro</a></main></body></html>';
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60' });
+        return res.end(req.method === 'HEAD' ? undefined : page);
       }
       if (parts[0] === 'api') return await handleApi(req, res, url, parts);
       if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res, url.pathname);

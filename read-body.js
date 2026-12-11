@@ -1,7 +1,8 @@
 'use strict';
 // Bound retained request data even when an oversized sender keeps streaming.
 const MAX_BODY_BYTES = 65536;
-function readBody(req) {
+function readBody(req, maxBytes) {
+  const MAX = Number(maxBytes) > 0 ? Number(maxBytes) : MAX_BODY_BYTES;
   return new Promise((resolve, reject) => {
     let chunks = [], bytes = 0, settled = false;
     const timer = setTimeout(() => fail('request timeout'), 30000);
@@ -17,7 +18,7 @@ function readBody(req) {
       if (settled) return;
       const b = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       bytes += b.length;
-      if (bytes > MAX_BODY_BYTES) { fail('body too large'); return; }
+      if (bytes > MAX) { fail('body too large'); return; }
       chunks.push(b);
     });
     req.on('end', () => {

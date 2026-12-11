@@ -1,4 +1,4 @@
-time: Fri Dec 11 21:26:44 IST 2026
-current item: #394 all 25 descriptive landmark names replaced with the real building each one is built from; label-only districts kept plain nouns
-next step: Next: main's read on Hong Kong / Lisbon / Nairobi wording; first real postcard line
-last main commit: a140b04 #394 landmarks take their real names: Colosseum, Westerkerk, N Seoul Tower, CN Tower, Petronas Towers and 20 more; no -inspired descriptions left
+time: Fri Dec 11 21:41:46 IST 2026
+current item: #397 false zero on city bar; #398 corner label stops repeating the city; leaderboard #396 above join bonus
+next step: Next: fix the board-camera rig and get the board face frame
+last main commit: 3e0af99 #398 the corner city label goes when it only repeats the brand bar; it stays for a district or a crossing
