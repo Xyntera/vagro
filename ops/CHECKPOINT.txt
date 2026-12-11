@@ -1,4 +1,4 @@
-time: Fri Dec 11 05:28:42 IST 2026
-current item: #262 toast single award + orange floats live (2e8311f); probe in and out
-next step: pickup screenshot of new toast (calibrated turn); tag fade with the real remote-tag class
-last main commit: 2e8311f #264 TEMP probe removed; #262 single-award toast + orange floats
+time: Fri Dec 11 05:54:28 IST 2026
+current item: #270 freeze-api deterministic, green full suite twice; #262 toast+floats live
+next step: build fake player through pollWorld path for the fade proof; pickup screenshot opportunistic
+last main commit: fbba117 #270 freeze-api test made deterministic: wider server windows, poll for the stop window instead of a fixed sleep, longer bot loop (it flaked 4x today)
