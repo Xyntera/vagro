@@ -3582,13 +3582,14 @@ async function postcardsShow(city, opts) {
     cards = (r && r.cards) || [];
   } catch { return 0; }
   if (!cards.length) return 0;
+  const setSub = (shown, total) => { const sub = $('la-sub'); if (!sub) return; const base = (sub.dataset.base || (sub.dataset.base = sub.textContent)); if (shown === total) sub.textContent = base; else sub.textContent = shown + ' of ' + total + ' shown'; }; /* #373e the header number must agree with the list under it */
   const add = (c) => {
     const d = document.createElement('div'); d.className = 'lk-pc'; d.dataset.id = c.id;
     const t = document.createElement('p'); t.textContent = c.text;
     const w = document.createElement('b'); w.textContent = (c.from_city || 'Somewhere') + (c.from_country ? ', ' + c.from_country : '');
     const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'lk-pc-report'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report this postcard');
     rb.addEventListener('click', async () => { /* #373 one tap: the line goes for this player, and two reports hide it for everyone */
-      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); } else pushToast('Could not report that'); } catch { pushToast('Could not report that'); }
+      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, cards.length); } else pushToast('Could not report that'); } catch { pushToast('Could not report that'); }
     });
     const foot = document.createElement('div'); foot.className = 'lk-pc-foot'; foot.append(w, rb);
     d.append(t, foot); wrap.append(d);
@@ -3603,6 +3604,7 @@ async function postcardsShow(city, opts) {
     if (h > innerHeight * 0.4) {
       const extra = wrap.querySelectorAll('.lk-pc'); if (extra.length > 2) extra[extra.length - 1].remove();
       const more = document.createElement('div'); more.className = 'lk-pc-more'; more.textContent = 'and ' + (cards.length - 2) + ' more here'; wrap.append(more);
+      setSub(2, cards.length);
     }
   }
   return cards.length;
@@ -3624,6 +3626,9 @@ async function postcardsArrive(city) {
   clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 9000);
 }
 setInterval(() => { try { if (_pcCity === state.city) return; _pcCity = state.city; if (state.city) postcardsArrive(state.city); } catch { /* never let a postcard break a frame */ } }, 2500);
+/* #373d one rule, not a patch: while the bottom card is up, the walk hint and the thumb cue are hidden. The card is what
+   the player is reading; a hint drawn across it is unreadable text on both. */
+setInterval(() => { try { const el = $('landmark-arrival'); document.body.classList.toggle('lk-card-up', !!(el && !el.hidden)); } catch { /* cosmetic */ } }, 400);
 { const lb = $('la-leave-btn'); if (lb && !lb.dataset.on) { lb.dataset.on = '1';
   lb.addEventListener('click', () => { clearTimeout(arrivalTimer); const c = $('la-compose'); if (c) { c.hidden = false; lb.hidden = true; const i = $('la-text'); if (i) i.focus(); } }); /* #372 one instruction at a time: the button that opened the box stands down while the box is open */
 } }
