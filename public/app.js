@@ -4182,8 +4182,8 @@ async function loadCityBody(id, gen) {
       const w = o.getWorldPosition(new Vector3()); const d = w.distanceTo(cp); if (d > 25) return;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       const col = m && m.color ? '#' + m.color.getHexString() : null;
-      const bb = new Box3().setFromObject(o); const sz = bb.getSize(new Vector3());
-      out.push({ d: +d.toFixed(1), col, op: m ? m.opacity : null, tr: m ? !!m.transparent : null, size: [+sz.x.toFixed(1), +sz.y.toFixed(1), +sz.z.toFixed(1)], parent: (o.parent && o.parent.type) || null, name: o.name || null }); });
+      const pa = (o.geometry && o.geometry.parameters) || {}; const sc = o.getWorldScale(new Vector3());
+      out.push({ d: +d.toFixed(1), col, op: m ? m.opacity : null, tr: m ? !!m.transparent : null, wh: [+((pa.width || 0) * sc.x).toFixed(1), +((pa.height || 0) * sc.y).toFixed(1)], parent: (o.parent && o.parent.type) || null, name: o.name || null, vis: o.visible }); });
       out.sort((a, b) => a.d - b.d); return out.slice(0, 12); };
   } /* TEMP PROBE #348: plane and billboard meshes near the camera */
   const _kids = new Set(scene.children);
