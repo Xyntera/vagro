@@ -3682,7 +3682,7 @@ async function postcardsArrive(city) {
   const n = await postcardsShow(city); if (!n) return;
   const nm = (CITY_DEFS[city] && CITY_DEFS[city].name) || 'This place';
   const nmEl = $('la-name'), sub = $('la-sub'), goal = $('la-goal');
-  if (nmEl) nmEl.textContent = nm;
+  if (nmEl) nmEl.textContent = ''; /* #389 the card header no longer repeats the city: the brand bar says VAGRO · Amsterdam and the count line carries the news */
   if (sub) { const shown = document.querySelectorAll('#la-cards .lk-pc').length; sub.textContent = shown < n ? (shown + ' of ' + n + ' shown') : (n === 1 ? 'Someone left a postcard here' : n + ' postcards left here'); } /* #388 the header never claims more than the list shows */
   if (goal) { goal.textContent = ''; goal.hidden = true; }
   state._lmCity = city; /* #373 the landmark HUD hides the arrival card on a city change; claim the change first so the card we just showed survives the next frame */
@@ -4429,7 +4429,7 @@ async function enterPlace(id, name) {
   if (id !== state.city) {
     const ok = await loadCity(id);
     if (!ok || state.city !== id) { setPanel('none'); return false; }
-    pushToast('Welcome to ' + name, null, true); chime([392, 523, 659], .35);
+    chime([392, 523, 659], .35); /* #389 no "Welcome to X" toast: the brand bar and the card header already say where you are, and it was the third copy of the same fact */
   }
   try { localStorage.setItem('lk.lastCity', id); } catch {}
   try { const rc = JSON.parse(localStorage.getItem('vagro.pref.recent') || '[]').filter(x => x !== id && x !== 'elysiumhub'); if (id !== 'elysiumhub') rc.unshift(id); localStorage.setItem('vagro.pref.recent', JSON.stringify(rc.slice(0, 4))); } catch {}

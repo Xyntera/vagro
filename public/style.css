@@ -1677,6 +1677,7 @@ body.lk-at-board #first-goal, body.lk-at-board #daily-line { display: none !impo
 #panel-goals .gl-item.is-today::after { content: 'TODAY'; position: absolute; right: 0; top: 8px; font-size: 9.5px; letter-spacing: .8px; color: #ffa65c; font-weight: 700; } /* #374 the day's goal is marked in the list */
 #panel-goals .gl-item.is-today { padding-right: 56px; }
 body.lk-card-up #move-hint, body.lk-card-up #thumb-cue { visibility: hidden; } /* #373d the card owns the screen while it is up */
+body.lk-card-up #first-goal { display: none !important; } /* #389 while someone else's words are on the card, a distance to a landmark is the wrong thing to be looking at; the pill returns when the card goes */
 @media (max-width: 640px) { .lk-arrival.is-cards { bottom: 128px; max-height: 52vh; overflow-y: auto; } }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
