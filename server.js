@@ -274,7 +274,9 @@ async function initPostgres(databaseUrl) {
       return shows.map(row => ({ show: row, signups: byShow[row.id] || [] }));
     },
     async getPlayer(id) {
-      const r = await pool.query('SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen", streak, last_day AS "lastDay", tz_offset AS "tzOffset", last_open AS "lastOpen" FROM players WHERE id=$1', [id]);
+      /* test_marker is selected here because the share guard reads it off this row: it was missing from this projection, so
+         pl.test_marker was always undefined in production and a marked account could publish a card. #419 */
+      const r = await pool.query('SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen", streak, last_day AS "lastDay", tz_offset AS "tzOffset", last_open AS "lastOpen", test_marker AS "testMarker" FROM players WHERE id=$1', [id]);
       return r.rows[0] || null;
     },
     async putPlayer(p) {
@@ -2212,7 +2214,7 @@ async function handleApi(req, res, url, parts) {
        account must never be able to publish a card, and a probe must not need an unmarked account for the seconds it
        takes to share - that window is exactly where a half-finished probe could leave a card behind. */
     const dry = body.dry === true;
-    if (!dry && pl.test_marker) return send(res, 403, { error: 'test accounts do not publish cards' });
+    if (!dry && (pl.testMarker || pl.test_marker)) return send(res, 403, { error: 'test accounts do not publish cards' });
     const city = String(body.city || '').slice(0, 40);
     if (!CITY_LATLON[city]) return send(res, 400, { error: 'unknown city' });
     const atSlug = String(body.at || '').replace(/[^a-z0-9-]/g, '').slice(0, 32);

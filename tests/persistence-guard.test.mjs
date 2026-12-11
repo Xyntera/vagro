@@ -12,8 +12,8 @@ import { readFile } from 'node:fs/promises';
 
 const src = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 
-const selectMatch = src.match(/SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen", streak, last_day AS "lastDay", tz_offset AS "tzOffset", last_open AS "lastOpen" FROM players/);
-const SELECT_COLS = ['id', 'token', 'name', 'handle', 'district', 'city', 'points', 'look', 'auth', 'pos', 'facts', 'wallet', 'wallet_verified', 'joined_at', 'last_seen', 'streak', 'last_day', 'tz_offset', 'last_open'];
+const selectMatch = src.match(/SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen", streak, last_day AS "lastDay", tz_offset AS "tzOffset", last_open AS "lastOpen", test_marker AS "testMarker" FROM players/);
+const SELECT_COLS = ['id', 'token', 'name', 'handle', 'district', 'city', 'points', 'look', 'auth', 'pos', 'facts', 'wallet', 'wallet_verified', 'joined_at', 'last_seen', 'streak', 'last_day', 'tz_offset', 'last_open', 'test_marker'];
 
 const insertMatch = src.match(/INSERT INTO players \(([^)]+)\)/);
 const INSERT_COLS = insertMatch ? insertMatch[1].split(',').map(s => s.trim()) : [];
@@ -32,6 +32,7 @@ const SETTERS = {
   setStreak: ['streak', 'last_day'], // #304 consecutive days visited: one write path, counted server side once per UTC day
   setTz: ['tz_offset'], // #375 the player's own UTC offset, written once and only when it changes
   markOpened: ['last_open'], // #385 the moment they last opened the game
+  setTestMarker: ['test_marker'], // #419 the share guard reads it, so the row has to carry it
 };
 const SETTER_COLS = Object.values(SETTERS).flat();
 
@@ -43,7 +44,7 @@ test('getPlayer SELECT list stays in sync with the guard (edit both together)', 
 });
 
 test('every player column has an insert path', () => {
-  for (const c of SELECT_COLS) assert.ok(INSERT_COLS.includes(c) || c === 'facts' || c === 'wallet' || c === 'wallet_verified' || c === 'handle' /* set by the migration + setHandle, never by putPlayer */ || c === 'tz_offset' /* #375 defaulted at the migration, written only by setTz */ || c === 'last_open' /* #385 null at first open, written only by markOpened */, `${c} missing from putPlayer INSERT (or its default/migration)`);
+  for (const c of SELECT_COLS) assert.ok(INSERT_COLS.includes(c) || c === 'facts' || c === 'wallet' || c === 'wallet_verified' || c === 'handle' /* set by the migration + setHandle, never by putPlayer */ || c === 'tz_offset' /* #375 defaulted at the migration, written only by setTz */ || c === 'last_open' /* #385 null at first open, written only by markOpened */ || c === 'test_marker' /* #419 null at the migration, written only by setTestMarker */, `${c} missing from putPlayer INSERT (or its default/migration)`);
 });
 
 test('every player column has an update path or is static by design', () => {
