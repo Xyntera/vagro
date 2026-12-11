@@ -1,4 +1,4 @@
-time: Sat Dec 12 05:08:31 IST 2026
-current item: #440 smoke rig rebuilt (37s, all steps pass); stamp-card finding: card is entirely about what just happened, the only forward-looking line is a toast that vanishes, after it hides the standing instruction is 'Collect 5 items 0/5' plus the share line = two instructions; options A (trail on the card), B (place's next step primary), C (tomorrow line) sent to main
-next step: Next: main picks A/B/C; rigs in /tmp/rec: smokeloop.js, stampcard.js
-last main commit: 310ac26 #439 the people evidence needs a real user agent value and a real district, not an empty string (#233)
+time: Sat Dec 12 05:25:09 IST 2026
+current item: #441 trail line on the stamp card + trail pill live (742e7d4)
+next step: #441b width fix for the trail pill; marked-account name labels still render in the world
+last main commit: 742e7d4 #441b the trail pill may use the full line so the next city never spills past its edge (#235)

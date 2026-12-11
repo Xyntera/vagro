@@ -24,3 +24,12 @@ Measured on the live frame, not assumed: the Westerkerk stands 17.5 m to its cro
 landmark square (0,-26), 9.5 m up, aimed at 9.8 m, with a 42 degree field of view, which covers about 19 m of height and leaves
 a strip of sky above and a strip of ground below. Change one number at a time: narrowing the field of view while backing the
 camera off cancels out, which cost several passes on the first card.
+
+## A required check that fails on a green commit
+
+2026-12-12: PR #235 came back `suite failure` on a commit whose suite was 254 pass / 0 fail locally; a re-run of the same
+commit, no code change, passed and merged. A required check that goes red on green code teaches everyone to press re-run,
+and pressing re-run is how a real failure gets waved through. When it happens: read the failing job's log before re-running.
+If the log shows no failing test, re-run once and record it here. If it happens twice on different commits, the workflow
+itself is wrong (runner image, install step, or the summary grep in suite.yml) and that is a fix, not a re-run. Same class
+as the exit-code bug: a verdict that is not the thing it claims to measure.

@@ -46,3 +46,14 @@ test('the file store applies the same rule as the database', () => {
   const dev = src.slice(src.indexOf('function initJson'), src.indexOf('async function main'));
   assert.ok(/testMarker/.test(dev), 'the file store has no testMarker handling at all');
 });
+
+test('the nearby-players route derives the viewer kind from the viewer, never from a constant', () => {
+  /* #441 the name tag and the avatar come from the same nearby list, so the filter is only as good as the flag the route
+     passes. A marked viewer may see marked accounts (two rigs testing each other); an unmarked viewer must not. A literal
+     true in that call would put every rig's name tag in front of players, which is the failure this pins shut. */
+  const calls = src.match(/activePlayersInCity\([^)]*\)/g) || [];
+  assert.ok(calls.length >= 1, 'the nearby-players call is gone - update this test');
+  for (const c of calls) assert.ok(!/,\s*true\s*\)/.test(c), 'activePlayersInCity must not be called with a literal true: ' + c);
+  assert.match(src, /viewerIsTest\s*=\s*!!\([^)]*testMarker\)/, 'the route must read the viewer kind off the viewer row');
+  assert.match(src, /activePlayersInCity\([^)]*viewerIsTest\)/, 'the nearby list must be asked with that flag, not a default');
+});
