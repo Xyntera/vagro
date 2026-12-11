@@ -1236,10 +1236,11 @@ function seedNearSpawn(x, z) {
   let ux = x, uz = z + 26; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
   const lx = -uz, lz = ux;
   const free = (px, pz) => !(worldData.colliders || []).some(c => !c.off && (c.hw !== undefined ? (Math.abs(px - c.x) < c.hw + .7 && Math.abs(pz - c.z) < c.hd + .7) : (typeof c.r === 'number' && Math.hypot(px - c.x, pz - c.z) < c.r + .7)));
-  /* #329 the first item sits on the guided path: 3.2 m ahead and 3.6 m to the right, so it is off the avatar's own
-     silhouette and clear of the spire pillars from the spawn camera. The rest stay outward, where they were. Before this every near-spawn item was seeded outward,
+  /* #329 the first item sits on the guided path: 1 m ahead and 6 m to the right, which puts it off the avatar's own
+     silhouette, clear of the spire pillars, and outside the orange landmark disc, where an orange item was
+     camouflaged against an orange floor. The rest stay outward, where they were. Before this every near-spawn item was seeded outward,
      behind the player, while the only objective with a distance pointed the other way. */
-  const spots = [[-3.2, -3.6], [-4.2, 0], [2.2, 0], [3.6, 1.6], [3.0, -1.8], [5.0, 0.4]];
+  const spots = [[-1.0, -6.0], [-4.2, 0], [2.2, 0], [3.6, 1.6], [3.0, -1.8], [5.0, 0.4]];
   let made = 0;
   for (const [ahead, side] of spots) {
     const px = x + ux * ahead + lx * side, pz = z + uz * ahead + lz * side;
