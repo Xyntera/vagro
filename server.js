@@ -404,12 +404,26 @@ async function initPostgres(databaseUrl) {
     /* #437 the only honest population number: people since the marker became trustworthy, and everything older as a
        separate unknown bucket that is never summed into it. */
     async peopleCounts(since) {
-      const r = await pool.query(`SELECT
-        count(*) FILTER (WHERE test_marker IS NULL AND joined_at >= $1)::int AS people_since,
-        count(*) FILTER (WHERE test_marker IS NULL AND joined_at <  $1)::int AS unknown_older,
-        count(*) FILTER (WHERE test_marker IS NOT NULL)::int AS marked
-        FROM players`, [since]);
-      return r.rows[0] || { people_since: 0, unknown_older: 0, marked: 0 };
+      /* #438 three people-ish numbers and one rig number, each with its own filter and never summed together:
+         peopleSince is certain (unmarked, created after the marker became trustworthy);
+         peopleBefore is a FLOOR, only accounts carrying evidence recorded when they were classified - a real phone user
+         agent, a district chosen at join, or a join time more than an hour from any other account;
+         unknownOlder is everything else older than the cutoff, and it can never move into either people number. */
+      const r = await pool.query(`WITH t AS (
+          SELECT id, joined_at, lag(joined_at) OVER (ORDER BY joined_at) AS prev, lead(joined_at) OVER (ORDER BY joined_at) AS nxt FROM players),
+        g AS (SELECT p.*, LEAST(COALESCE(p.joined_at-t.prev, '1 day'::interval), COALESCE(t.nxt-p.joined_at, '1 day'::interval)) AS gap
+          FROM players p JOIN t ON t.id=p.id),
+        e AS (SELECT *, (ua IS NOT NULL OR (district IS NOT NULL AND district NOT IN ('','none')) OR gap > interval '1 hour') AS evidence FROM g)
+        SELECT
+          count(*) FILTER (WHERE test_marker IS NULL AND joined_at >= $1)::int AS people_since,
+          count(*) FILTER (WHERE test_marker IS NULL AND joined_at <  $1 AND evidence)::int AS people_before,
+          count(*) FILTER (WHERE test_marker IS NULL AND joined_at <  $1 AND NOT evidence)::int AS unknown_older,
+          count(*) FILTER (WHERE test_marker IS NOT NULL)::int AS marked,
+          count(*) FILTER (WHERE test_marker IS NULL AND joined_at < $1 AND ua IS NOT NULL)::int AS ev_ua,
+          count(*) FILTER (WHERE test_marker IS NULL AND joined_at < $1 AND district IS NOT NULL AND district NOT IN ('','none'))::int AS ev_district,
+          count(*) FILTER (WHERE test_marker IS NULL AND joined_at < $1 AND gap > interval '1 hour')::int AS ev_isolated
+        FROM e`, [since]);
+      return r.rows[0] || { people_since: 0, people_before: 0, unknown_older: 0, marked: 0, ev_ua: 0, ev_district: 0, ev_isolated: 0 };
     },
     /* #20 integrity check: read-only counts of rows that should never exist; never changes data */
     async integrityReport() {
@@ -2303,9 +2317,12 @@ async function handleApi(req, res, url, parts) {
       return send(res, 200, {
         since: PEOPLE_SINCE,
         peopleSince: Number(c.people_since) || 0,
+        peopleBeforeCutoff: Number(c.people_before) || 0,
+        peopleBeforeCutoffIsAFloor: true,
+        peopleBeforeEvidence: { phoneUserAgent: Number(c.ev_ua) || 0, chosenDistrict: Number(c.ev_district) || 0, isolatedJoinTime: Number(c.ev_isolated) || 0 },
         unknownOlder: Number(c.unknown_older) || 0,
         markedRigs: Number(c.marked) || 0,
-        note: 'people counts accounts created after the test marker became trustworthy; accounts older than that are unknown, not people, and are never added to the people number',
+        note: 'peopleSince is certain; peopleBeforeCutoff is a floor - accounts that carry evidence recorded when they were classified, so at least that many people; unknownOlder is neither, and nothing in this response adds the buckets together',
       });
     } catch { return send(res, 200, { since: PEOPLE_SINCE, peopleSince: 0, unknownOlder: 0, markedRigs: 0, note: 'counts unavailable' }); }
   }

@@ -16,10 +16,20 @@ test('there is a cutoff, and it is a real timestamp', () => {
 test('the people count filters on the cutoff and on the marker', () => {
   const i = src.indexOf('async peopleCounts(');
   assert.ok(i > -1, 'peopleCounts is gone');
-  const body = src.slice(i, i + 900);
+  const body = src.slice(i, i + 2200);
   assert.match(body, /test_marker IS NULL AND joined_at >= \$1/, 'people_since must require unmarked AND created after the cutoff');
-  assert.match(body, /test_marker IS NULL AND joined_at <\s*\$1/, 'unknown_older must be the older unmarked rows');
+  assert.match(body, /test_marker IS NULL AND joined_at <\s*\$1 AND evidence/, 'people_before must require evidence, not just age');
+  assert.match(body, /test_marker IS NULL AND joined_at <\s*\$1 AND NOT evidence/, 'unknown_older must be the older unmarked rows WITHOUT evidence');
   assert.match(body, /test_marker IS NOT NULL/, 'marked rigs must be counted separately');
+});
+
+test('the evidence behind peopleBeforeCutoff is defined in the query, not asserted later', () => {
+  const i = src.indexOf('async peopleCounts(');
+  const body = src.slice(i, i + 2200);
+  assert.match(body, /ua IS NOT NULL/, 'a real user agent is one of the signals');
+  assert.match(body, /district IS NOT NULL AND district NOT IN \('','none'\)/, 'a chosen district is one of the signals');
+  assert.match(body, /gap > interval '1 hour'/, 'isolation in time is one of the signals');
+  assert.match(body, /AS evidence/, 'the three signals must combine into one named predicate');
 });
 
 test('the endpoint publishes the two buckets separately and says what they mean', () => {
@@ -27,7 +37,10 @@ test('the endpoint publishes the two buckets separately and says what they mean'
   assert.ok(i > -1, 'the /api/people endpoint is gone');
   const body = src.slice(i, i + 900);
   assert.match(body, /peopleSince:/);
+  assert.match(body, /peopleBeforeCutoff:/);
+  assert.match(body, /peopleBeforeCutoffIsAFloor: true/);
   assert.match(body, /unknownOlder:/);
   assert.match(body, /note:/);
-  assert.ok(!/peopleSince:\s*Number\(c\.people_since\)\s*\+\s*Number\(c\.unknown_older\)/.test(body), 'the endpoint must never add the unknown bucket to people');
+  assert.ok(!/Number\(c\.unknown_older\)\s*\+/.test(body), 'the unknown bucket must never be added to anything');
+  assert.ok(!/peopleBeforeCutoff:\s*Number\(c\.unknown_older\)/.test(body), 'the unknown bucket must never be relabelled as people');
 });
