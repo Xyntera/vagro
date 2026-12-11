@@ -464,9 +464,11 @@ async function initPostgres(databaseUrl) {
     async deleteGame(id) { await pool.query('DELETE FROM ludo_games WHERE id=$1', [id]); },
     async loadGames() { const r = await pool.query('SELECT data FROM ludo_games WHERE updated_at > $1', [Date.now() - 60 * 60000]); return r.rows.map(x => x.data); },
     async cityRows() {
-      /* #383 the city goal is a number about people, so it is summed from the real players standing there rather than from
-         the lifetime accumulator, which still carries every point my automation ever paid. */
-      const r = await pool.query(`SELECT COALESCE(city,'kerala') AS id, COALESCE(SUM(points),0)::int AS points FROM players WHERE test_marker IS NULL GROUP BY 1`);
+      /* #384 the city goal is cumulative - it must never go backwards when someone leaves - and it is about people, so the
+         lifetime accumulator has the points still held by marked automation subtracted from it. Approximation, stated plainly:
+         a marked account's points are assumed to have been earned in the city it is standing in now. */
+      const r = await pool.query(`SELECT s.id, GREATEST(0, s.points - COALESCE(t.points,0))::int AS points
+        FROM city_stats s LEFT JOIN (SELECT COALESCE(city,'kerala') AS id, SUM(points)::bigint AS points FROM players WHERE test_marker IS NOT NULL GROUP BY 1) t ON t.id = s.id`);
       return r.rows.map(x => ({ id: x.id, points: Number(x.points) }));
     },
   };
