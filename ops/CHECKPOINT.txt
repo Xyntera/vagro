@@ -1,4 +1,4 @@
-time: Fri Dec 11 20:25:19 IST 2026
-current item: #383 automation marked (438 rig, 90 burst, 13 api) and excluded from leaderboard/city goal/online; traveler proved with a real arrival (Meera, India, 1 min ago, +35)
-next step: Next: empty-state line for aggregates when they have no real rows; main's call on the 394 join-and-leave accounts
-last main commit: 996b650 #383b the traveler is never an automation account
+time: Fri Dec 11 20:32:12 IST 2026
+current item: #384 city bar = per-player-per-city points from today, real accounts only (proved: stamp 120 -> hub bar 120); empty city says 'no score yet'; Explorer9234 confirmed human (founder #79)
+next step: Next: a reason to come back tomorrow beyond the streak (design); board face frame still parked
+last main commit: c3df4d7 #384 city goal: per-player-per-city points recorded from today, real players only

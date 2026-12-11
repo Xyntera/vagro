@@ -2484,7 +2484,7 @@ function pauseCollectingRate(){
 async function resyncPoints() { // applies only if it is still the latest resync requested, so an older response can never clobber a newer score
   const sq = (state._ptsSeq = (state._ptsSeq || 0) + 1);
   const account=state.account;
-  try { const me = await boundedRead('/players/' + account.playerId); if(account!==state.account||sq!==state._ptsSeq)return false;setPoints(me.player.points);if(me.visit)showVisit(me.visit);return true; } catch {return false;}
+  try { const me = await boundedRead('/players/' + account.playerId); if(account!==state.account||sq!==state._ptsSeq)return false;setPoints(me.player.points);if(me.visit)showVisit(me.visit);if(me.welcome&&me.welcome.line&&!state._welcomed){state._welcomed=1;pushToast(me.welcome.line,'welcome-back',true);}return true; } catch {return false;} /* #385 what happened while they were away, one line, only when something real did */
 }
 // #134: the boot resync is the only thing that lifts the pill off its hardcoded
 // 15-point default, and it used to run exactly once — a cold free host (10s abort)

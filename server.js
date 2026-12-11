@@ -175,6 +175,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, goal_done boolean not null default false, from_city text, updated_at timestamptz not null default now())`); /* #371 goal_done: did this session finish the five-item goal, as opposed to how many items they picked up */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS from_city text`); /* #382 the city the player was in before this one: the only honest source for how far a traveler actually came */
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS last_open timestamptz`); /* #385 when they last opened the game: the boundary for "what happened while you were away" */
   await pool.query(`CREATE TABLE IF NOT EXISTS city_points (player_id text not null, city text not null, points bigint not null default 0, primary key (player_id, city))`); /* #384 points earned per real player per city, recorded from today: the only cumulative city total that can be un-mixed from automation */
   await pool.query(`CREATE TABLE IF NOT EXISTS traveler_meets (player_id text not null, city text not null, day text not null, at timestamptz not null default now(), primary key (player_id, city, day))`); /* #381 once per traveler per player per day */
   await pool.query(`CREATE TABLE IF NOT EXISTS stamps (player_id text not null, city text not null, at timestamptz not null default now(), primary key (player_id, city))`); /* #380 one row per landmark per player: the stamp that pays, and the only thing that decides whether it is the first */
@@ -268,7 +269,7 @@ async function initPostgres(databaseUrl) {
       return shows.map(row => ({ show: row, signups: byShow[row.id] || [] }));
     },
     async getPlayer(id) {
-      const r = await pool.query('SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen", streak, last_day AS "lastDay", tz_offset AS "tzOffset" FROM players WHERE id=$1', [id]);
+      const r = await pool.query('SELECT id, token, name, handle, district, city, points, look, auth, pos, facts, wallet, wallet_verified AS "walletVerified", joined_at AS "joinedAt", last_seen AS "lastSeen", streak, last_day AS "lastDay", tz_offset AS "tzOffset", last_open AS "lastOpen" FROM players WHERE id=$1', [id]);
       return r.rows[0] || null;
     },
     async putPlayer(p) {
@@ -290,6 +291,16 @@ async function initPostgres(databaseUrl) {
     async claimTraveler(playerId, city, day) { const r = await pool.query('INSERT INTO traveler_meets (player_id, city, day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city, day]); return r.rowCount > 0; },
     /* #382 the most recent real arrival in a city, excluding the player asking */
     /* #383 the traveler is a person: an arrival by a marked automation account is not someone a player can meet */
+    /* #385 what changed for this player since a moment, counted from real rows only: real arrivals in their city, real
+       postcards at landmarks they have stamped. Nothing generated, and nothing when nothing happened. */
+    async welcomeSince(playerId, city, since) {
+      const arr = await pool.query(`SELECT COUNT(*)::int AS n FROM arrivals a JOIN players p ON p.id=a.player_id
+        WHERE a.city=$1 AND a.player_id<>$2 AND a.joined_at > $3 AND p.test_marker IS NULL`, [city, playerId, since]);
+      const pc = await pool.query(`SELECT COUNT(*)::int AS n FROM postcards q
+        WHERE q.at > $2 AND q.player_id<>$1 AND NOT q.hidden AND q.city IN (SELECT city FROM stamps WHERE player_id=$1)`, [playerId, since]);
+      return { arrivals: arr.rows[0] ? arr.rows[0].n : 0, postcards: pc.rows[0] ? pc.rows[0].n : 0 };
+    },
+    async markOpened(id) { await pool.query('UPDATE players SET last_open=now() WHERE id=$1', [id]); },
     async recentArrival(city, excludeId) { const r = await pool.query('SELECT a.player_id, a.joined_at, a.from_city FROM arrivals a JOIN players p ON p.id=a.player_id WHERE a.city=$1 AND a.player_id<>$2 AND p.test_marker IS NULL ORDER BY a.joined_at DESC LIMIT 1', [city, excludeId]); return r.rows[0] || null; },
     /* #380 the first stamp of a landmark: the insert is the test, so two taps in flight can only pay once */
     async claimStamp(playerId, city) { const r = await pool.query('INSERT INTO stamps (player_id, city) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city]); return r.rowCount > 0; },
@@ -514,7 +525,7 @@ function initJson(file) {
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) p.testMarker = marker; else delete p.testMarker; save(); },
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async claimTraveler() { return false; }, async recentArrival() { return null; }, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async claimTraveler() { return false; }, async recentArrival() { return null; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1225,9 +1236,21 @@ async function handleApi(req, res, url, parts) {
     const action = parts[3] || '';
     if (req.method === 'GET' && !action) {
       /* #304 a visit counts once per UTC day, whichever device they come back on. The client shows the number; it never decides it. */
+      /* #385 the line is built before last_open moves, from real rows only, and only when they have been away long enough to
+         have missed something. Nothing is invented to fill it. */
+      let welcome = null;
+      try {
+        const prev = player.lastOpen ? Date.parse(player.lastOpen) : 0;
+        if (prev && Date.now() - prev > 30 * 60000) {
+          const w = await store.welcomeSince(player.id, player.city || 'kerala', new Date(prev).toISOString());
+          if (w.arrivals > 0) welcome = { line: w.arrivals + (w.arrivals === 1 ? ' person walked into ' : ' people walked into ') + ((CITIES.find(c => c[0] === (player.city || 'kerala')) || [0, 'your city'])[1]) + ' while you were away' };
+          else if (w.postcards > 0) welcome = { line: w.postcards === 1 ? 'Someone left a line at a landmark you stamped' : w.postcards + ' new lines at landmarks you stamped' };
+        }
+      } catch { /* a welcome line is never worth a failed load */ }
+      try { await store.markOpened(player.id); } catch { /* cosmetic */ }
       const today = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), v = visitStreak(player.streak, player.lastDay, today); /* #375 the streak counts the player's own days */
       if (v.changed) { player.streak = v.streak; player.lastDay = today; try { await store.setStreak(player.id, v.streak, today); } catch { /* a streak write must never fail a session */ } }
-      return send(res, 200, { player: publicPlayer(player), visit: { streak: v.streak, returned: v.returned } });
+      return send(res, 200, { player: publicPlayer(player), visit: { streak: v.streak, returned: v.returned }, welcome });
     }
     const authRes = checkToken(player.token, req.headers.authorization);
     if (!authRes) return send(res, 401, { error: 'missing or invalid bearer token' });
