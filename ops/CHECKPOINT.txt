@@ -1,4 +1,4 @@
-time: Fri Dec 11 17:53:05 IST 2026
-current item: online count seen by arrivals: 4/4 today and 82% yesterday saw '1 online'; peak real concurrent 3 both days
-next step: concurrency query needs last_seen normalised to seconds (ms in the column)
-last main commit: a4146ca #366 the idle glow is driven by the animation's own 8 s delay, so it lands exactly eight seconds after the pad appears
+time: Fri Dec 11 17:57:01 IST 2026
+current item: traffic audit: no UA/referrer stored; all 97 burst sessions guest + auto-named + 0 moved; all-time 488 real sessions, exactly 1 ever moved
+next step: proposed (awaiting main): log UA + referrer on /join so the question is answerable tomorrow
+last main commit: f616916 #367 the online chip never advertises an empty world: hidden when the only person in the city is the one reading it, unchanged from two upwards

@@ -2406,8 +2406,8 @@ async function ping() {
     const pr = await api('/players/' + state.account.playerId + '/ping', {
       method: 'POST',signal:abort.signal,
       body: JSON.stringify((state.transit || state._protoPrague) // 150/170: the broadcast stays the frozen departure snapshot - the origin avatar stands at the gate; transit/preview coords/altitude/vehicle never reach the origin room
-        ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, movedEver: !!state._moved, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0 }
-        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, city: state.city, veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined }), // 118v / #312 funnel steps ride the existing ping
+        ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, movedEver: !!state._moved, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none' }
+        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined }), // 118v / #312 funnel steps ride the existing ping
     });
     if (state.account !== account || pr?.positionAccepted === false) return;
     if (g === state._cityGen && c === state.city) state._positionSuppressed = !!pr?.positionSuppressed;
@@ -2662,7 +2662,7 @@ function updatePlayer(dt) {
   { const tv = taxiStep(dt);taxiStatus(); if (tv) { const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw); ix = sn * tv[1] - cs * tv[0]; iz = sn * tv[0] + cs * tv[1]; } }
   const mag = Math.hypot(ix, iz);
   player.moving = mag > .001; // #172 the stick dead zone lives in shapeStick; 0.12 used to clip that curve. Keys are still ±1.
-  if (player.moving && !state._moved) { state._moved = true; document.body.classList.add('lk-moved'); } /* #213 TAP TO TALK waits for a real first move: the mic button stays, only the words that invite a permission prompt hold back */
+  if (player.moving && !state._moved) { state._moved = true; document.body.classList.add('lk-moved'); try { ping(); } catch (e) { /* #368 send the first-move flag at once instead of waiting for the next 4 s ping, so a player who leaves after one drag is still recorded */ } } /* #213 TAP TO TALK waits for a real first move: the mic button stays, only the words that invite a permission prompt hold back */
   if (state._jumpAt) flushJump();
   shoreGuideUpdate(performance.now()); /* #20 */
   if (!player.moving) player._sp = .35;
@@ -6107,7 +6107,7 @@ function dmWire() {
     $('chat-send').disabled = true;
     try {
       const r = await api('/players/' + state.account.playerId + '/chat', { method: 'POST', body: JSON.stringify({ room: chatRoomKey(), body: text }) });
-      $('chat-input').value = ''; if (r.message) chatAppend([r.message]); chatStatus(''); bumpGoal('chat');
+      $('chat-input').value = ''; if (r.message) chatAppend([r.message]); chatStatus(''); bumpGoal('chat'); markStep('chat'); /* #368 the arrival record learns that this player talked */
     } catch (e) { chatStatus(e.status === 429 ? 'Slow down a little.' : e.message, true); }
     finally { $('chat-send').disabled = false; }
   };
