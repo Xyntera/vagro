@@ -1,4 +1,4 @@
-time: Fri Dec 11 08:40:06 IST 2026
-current item: profile eyebrow PROFILE + travel eyebrow TRAVEL; camera toggle verified
-next step: next: watch remaining panel eyebrows for button/heading drift
-last main commit: 74de119 #306 the profile panel eyebrow now names the button that opens it (PROFILE), same pattern as PASSPORT; the MOVES section keeps its name
+time: Fri Dec 11 08:48:08 IST 2026
+current item: launchpad rename (#307) + near-plane check in first person: clean at 0.45 m
+next step: explore panel eyebrow decision with main; token board name retired
+last main commit: 82c074e #307 the launchpad button now says what the panel does (a launch flow, not a token list), with its title and aria-label in step
