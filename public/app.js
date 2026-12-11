@@ -3992,6 +3992,7 @@ async function arriveTransit() {
   const g = kind === 'air' ? ((worldData.airports && worldData.airports[apIdx || 0]) || worldData.airport) : kind === 'road' ? worldData.roadGate : worldData.ferry;
   if (g) { const [ax, az] = worldData.clamp ? worldData.clamp(g.arrive[0], g.arrive[1]) : g.arrive; player.x = ax; player.z = az; player.group.position.set(ax, worldData.groundY(ax, az), az); if (g.yaw !== undefined) cam.yaw = g.yaw; cam.target.set(ax, 1.5, az); }
   chime([392, 523, 659], .35);
+  markStep('city2'); /* #312 funnel: the player really did arrive somewhere else */
   ping(); pollWorld();
 }
 async function abortTransit() {
