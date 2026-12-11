@@ -3458,7 +3458,7 @@ document.addEventListener('visibilitychange', () => {
 async function renderBoard() {
   const seq=++boardSeq,tab=boardTab;
   resyncPoints(); // #134: the header shares the pill's value — refresh it when the board opens so it can never sit at the boot default while the tabs show the true total
-  document.querySelectorAll('[data-board]').forEach(b=>b.classList.toggle('is-on',b.dataset.board===tab));
+  document.querySelectorAll('[data-board]').forEach(b=>{b.classList.toggle('is-on',b.dataset.board===tab);b.setAttribute('aria-selected',String(b.dataset.board===tab));}); /* Jason A-4: the active leaderboard tab is exposed, not just a CSS class */
   $('board-list').innerHTML='<li class="lk-sub">Loading scores...</li>';
   boardClock.stop();
   $('board-season').hidden = true;
