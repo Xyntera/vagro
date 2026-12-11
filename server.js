@@ -122,6 +122,11 @@ const JOIN_BONUS = 15;
    umbrella 25, banana 100 by rarity) and the traveler, which pays nothing: the stamp must be the biggest single reward of
    a first session, so it sits above the rarest item without making that find worthless. */
 const STAMP_POINTS = 120;
+/* #437 the marker became trustworthy at this moment: from here on a rig is marked at creation (#419/#420) and the guard
+   that refuses a marked account actually fires (#420). An unmarked account created before it is unknown - it may be a
+   person, it may be a rig from before the rule - and unknown is never added to people. IST because that is the day the
+   owner's clock was on when the rule landed. */
+const PEOPLE_SINCE = '2026-12-12T00:00:00+05:30';
 const PRESENCE_TTL_MS = 60 * 1000;
 const PV_CLAIM_TTL_MS = 14 * 1000;
 const pvClaims = new Map();
@@ -396,6 +401,16 @@ async function initPostgres(databaseUrl) {
     },
     async founderIssued() { const r = await pool.query('SELECT count(*)::int AS n FROM players WHERE founder_no IS NOT NULL'); return r.rows[0].n; },
     async playerCount() { const r = await pool.query('SELECT count(*)::int AS n FROM players'); return r.rows[0].n; },
+    /* #437 the only honest population number: people since the marker became trustworthy, and everything older as a
+       separate unknown bucket that is never summed into it. */
+    async peopleCounts(since) {
+      const r = await pool.query(`SELECT
+        count(*) FILTER (WHERE test_marker IS NULL AND joined_at >= $1)::int AS people_since,
+        count(*) FILTER (WHERE test_marker IS NULL AND joined_at <  $1)::int AS unknown_older,
+        count(*) FILTER (WHERE test_marker IS NOT NULL)::int AS marked
+        FROM players`, [since]);
+      return r.rows[0] || { people_since: 0, unknown_older: 0, marked: 0 };
+    },
     /* #20 integrity check: read-only counts of rows that should never exist; never changes data */
     async integrityReport() {
       const r = await pool.query(`SELECT count(*)::int AS players,
@@ -2281,6 +2296,18 @@ async function handleApi(req, res, url, parts) {
   if (req.method === 'GET' && url.pathname === '/api/build') { /* short commit id written into the deploy bundle, so QA can confirm what is live */
     let id = 'dev'; try { id = require('fs').readFileSync(require('path').join(__dirname, 'build-id.txt'), 'utf8').trim().slice(0, 12) || 'dev'; } catch { /* local run */ }
     return send(res, 200, { build: id });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/people') { /* #437 counts only, no names, no ids */
+    try {
+      const c = await store.peopleCounts(PEOPLE_SINCE);
+      return send(res, 200, {
+        since: PEOPLE_SINCE,
+        peopleSince: Number(c.people_since) || 0,
+        unknownOlder: Number(c.unknown_older) || 0,
+        markedRigs: Number(c.marked) || 0,
+        note: 'people counts accounts created after the test marker became trustworthy; accounts older than that are unknown, not people, and are never added to the people number',
+      });
+    } catch { return send(res, 200, { since: PEOPLE_SINCE, peopleSince: 0, unknownOlder: 0, markedRigs: 0, note: 'counts unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     { const cut = Date.now() - 86400000; for (const [k, t] of legacyPlayers) if (t < cut) legacyPlayers.delete(k); }
