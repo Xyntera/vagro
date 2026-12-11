@@ -4974,7 +4974,7 @@ function boot() {
         }
       } catch { b.hidden = true; }
       /* #290 the market-data caveat belongs with the prices. It used to be the first sentence a new player read on arrival, in the toast slot above the goal pill; now it sits under the screen whenever the player is at a token board, and it never appears on arrival. */
-      try { const pn = $('price-note'); if (pn) pn.hidden = !atBoard; document.body.classList.toggle('lk-at-board', atBoard); } catch { /* cosmetic */ } /* #295 at a token board the goal pill and daily line drop to the bottom-left, clear of the board face */
+      try { const pn = $('price-note'); if (pn) pn.hidden = true; document.body.classList.toggle('lk-at-board', atBoard); } catch { /* cosmetic */ } /* #376 the HUD caption is retired: the disclaimer is drawn on the board face itself, so it is only ever up while the prices are. The goal pill and daily line still stand down at a board. */
     }, 500);
     // live price boards: refresh every 30 s while in the Hub; a failed fetch shows "price unavailable", never an old or guessed number
     let lastP = 0, lastLeds = null;
