@@ -1,4 +1,4 @@
-time: Fri Dec 11 19:53:22 IST 2026
-current item: #377 day-one streak pill at join; novice first 74s: only the hint changes, instruction never escalates
-next step: Next: second nudge for a player who never moves (design call for main); board face frame still owed
-last main commit: ca2a95f #377 day-one players see their streak at join
+time: Fri Dec 11 20:00:32 IST 2026
+current item: #378 second nudge at 25s (pill count becomes a direction + chevron, clears on movement); day-one streak proved on a fresh guest
+next step: Next: board face frame + 100s novice frame parked; watch for main's next direction
+last main commit: f33b0c5 #378b the nudge reaches the first-session pill too
