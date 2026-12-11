@@ -3582,9 +3582,11 @@ function showArrival(nm) {
   } catch { /* toast is cosmetic */ }
   window.LW_SESSION_PASSPORT = state._passport; window.LW_PLAYER_NAME = (state.account && state.account.name) || window.LW_PLAYER_NAME; if (window.LWX Layer && window.LWX Layer.sessionStamp) window.LWX Layer.sessionStamp(state.city);
   if (Object.keys(state._passport).length >= Object.keys(LANDMARK_NAMES).length && !state._passportDone) { state._passportDone = true; for (let i = 1; i <= 3; i++) setTimeout(() => { if (player) fireSparkles(player.x, 1.1 + i * .5, player.z); }, i * 450); } // full passport: one extra sparkle salute, session flag only
-  $('la-name').textContent = nm;
-  const fact = LANDMARK_FACTS[state.city];
-  $('la-sub').textContent = (CITY_DEFS[state.city] ? CITY_DEFS[state.city].name : '') + (fact ? ' · ' + fact : '');
+  /* #393 the city is already in the brand bar at the top of the screen, so the card does not say it again: the title keeps the
+     name of the place and the description keeps the sentence about it. A landmark with no fact gets no description line. */
+  $('la-name').textContent = nm.replace(/\s*\([^)]*\)\s*$/, '');
+  const fact = LANDMARK_FACTS[state.city] || '';
+  { const sub = $('la-sub'); if (sub) { sub.textContent = fact; sub.dataset.base = fact; sub.hidden = !fact; } }
   { const gl = $('la-goal'); if (gl) { if (justStamped) { gl.textContent = 'Goal done: Stamp a landmark'; gl.hidden = false; } else { gl.textContent = ''; gl.hidden = true; } } } /* #249 the goal news is part of the arrival, not a second element */
 
   const panelOpen = state.panel && state.panel !== 'none';
