@@ -1,4 +1,4 @@
-time: Fri Dec 11 20:51:35 IST 2026
-current item: #387 stamp card carries the passport line with a real count of lines at that landmark (both versions proved)
-next step: Next: postcard arrival card blocks walking input for 9s - fix so the card does not eat the drag
-last main commit: e9b97ba #387c fix: the passport line referenced a variable out of scope
+time: Fri Dec 11 21:03:33 IST 2026
+current item: #388 one count on the postcard card (3 of 4 shown), card no longer eats the drag (8.2 m while up); city bar was correctly excluding the rig
+next step: Next: three things on screen at city arrival (welcome toast + postcard card + pill) - one-instruction problem
+last main commit: a9ff699 #388d header and list agree on the arrival card
