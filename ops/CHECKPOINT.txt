@@ -1,4 +1,4 @@
-time: Sat Dec 12 03:15:38 IST 2026
-current item: #436 rig-vs-person separation: 49 unmarked accounts defensible as people (3 phone UAs, 36 chosen districts, 14 isolated join times; 22 played), 352 unclassifiable (339 did nothing). Withdrew the '74% never moved' claim as a claim about people: only 17 of the city accounts are in the defensible group
-next step: Next: the only defensible line is the stamp shipped 20:05 and the 2 accounts active since both stamped
-last main commit: 212133f #431 founder numbers reissued in real-join order: marked accounts hold none, the owner keeps number 1, and the old-to-new mapping is committed in ops/ (#230)
+time: Sat Dec 12 03:19:19 IST 2026
+current item: #437 /api/people: peopleSince (unmarked, created after 2026-12-12T00:00+05:30) = 0, unknownOlder = 401, markedRigs = 724, never summed; PEOPLE_SINCE constant + test + ops/PEOPLE-COUNT.md
+next step: Next: watches idle; founder/Zay7 question with Glaqz
+last main commit: 4c9eb63 #437 the people number is people since 12 Dec, with an older unknown bucket that is never added to it; /api/people and a test that keeps them apart (#231)
