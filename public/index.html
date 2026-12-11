@@ -16,7 +16,7 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
 <meta property="og:image" content="https://www.vagro.xyz/hero.jpg" />
 <title>Vagro - Explore together</title>
 <meta name="description" content="Vagro - a small multiplayer world in the browser. Walk, ride and collect across cities." />
-<link rel="stylesheet" href="/style.css" />
+<link rel="stylesheet" href="/style.min.css" />
 <script>/* #207: offline page only - see /sw.js, which caches nothing but /offline.html */
 if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });</script>
 </head>
@@ -547,6 +547,6 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
  <p id="collect-recovery-status"></p>
  <button id="collect-retry" type="button">Retry collecting</button>
 </aside>
-<script type="module" src="/app.js"></script>
+<script type="module" src="/app.bundle.js"></script>
 </body>
 </html>

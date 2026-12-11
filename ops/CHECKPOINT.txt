@@ -1,4 +1,4 @@
-time: Fri Dec 11 07:20:15 IST 2026
-current item: #290-#293 market-data caveat moved off arrival to a muted line shown within 35 m of a token board; live 8332df8 probe-free
-next step: next: live board frame opportunistically; keep walking the new-player path for the next guess-moment
-last main commit: 8332df8 #293 board note covers the distance the boards are readable from (35 m), still clear of the spawn point
+time: Fri Dec 11 07:31:44 IST 2026
+current item: #294-#297 board note is a readable dark pill (12.21:1, worst case 8.08:1) and the HUD drops to the bottom-left at a board
+next step: cold start: bundle+minify, then lazy city data, then trim three.js; baseline 75 files / 2488 KB decoded / 4264 ms tap-to-frame
+last main commit: 9cae02c #297 keep the board-time goal pill clear of the Run button
