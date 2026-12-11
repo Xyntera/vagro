@@ -1,4 +1,4 @@
-time: Sat Dec 12 03:19:19 IST 2026
-current item: #437 /api/people: peopleSince (unmarked, created after 2026-12-12T00:00+05:30) = 0, unknownOlder = 401, markedRigs = 724, never summed; PEOPLE_SINCE constant + test + ops/PEOPLE-COUNT.md
-next step: Next: watches idle; founder/Zay7 question with Glaqz
-last main commit: 4c9eb63 #437 the people number is people since 12 Dec, with an older unknown bucket that is never added to it; /api/people and a test that keeps them apart (#231)
+time: Sat Dec 12 03:22:46 IST 2026
+current item: #438 /api/people now four numbers: peopleSince 0, peopleBeforeCutoff 49 (floor, with evidence sub-counts 3 UA / 36 district / 14 isolated), unknownOlder 352, markedRigs 724; disjoint by construction, test enforces it
+next step: Next: watches idle
+last main commit: a3a6c79 #438 the people number becomes three: certain since the cutoff, a floor before it on recorded evidence, and the unknown remainder that never joins either (#232)
