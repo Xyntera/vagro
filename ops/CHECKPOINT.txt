@@ -1,4 +1,4 @@
-time: Fri Dec 11 20:16:51 IST 2026
-current item: #381 traveler pays 20-60 by distance from its home city, once per traveler per day; traveler is an NPC, not a player (premise correction sent)
-next step: Next: main's call on the repeatable-traveler ladder and the hub's fixed distance
-last main commit: 1782253 #381c one toast per find: the reward line names them
+time: Fri Dec 11 20:19:51 IST 2026
+current item: #382 fake traveler removed: real last-arrival trace with name/country/ago and real distance; human-surface audit sent (1 invented, now gone; test accounts pollute leaderboard/city points/presence)
+next step: Next: prove the traveler with two real sessions (player A arrives in Amsterdam, fresh guest meets them); decide on test-account pollution
+last main commit: 6d81c25 #382 the traveler is the last real player who arrived here, by name and country and time; nobody means no reward
