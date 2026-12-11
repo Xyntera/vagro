@@ -3632,10 +3632,12 @@ async function shareCard() {
        the subject instead of one object in a cityscape. */
     if (frame) { try {
       const bmp = await createImageBitmap(frame);
-      const bandH = Math.min(bmp.height, bmp.width * (H / W) * 1.55); /* 1.55 = how much taller than a plain fit we keep */
-      const sy = Math.max(0, Math.min(bmp.height - bandH, bmp.height * 0.46 - bandH / 2));
-      const bandW = Math.min(bmp.width, bandH * (W / H));
+      /* a true 1.9:1 slice, 62% of the frame width, centred on the landmark: cropping width and height together is what
+         zooms without stretching, and the phone camera cannot pull back past 15 units to do it optically */
+      const bandW = bmp.width * 0.62;
+      const bandH = bandW * (H / W);
       const sx = Math.max(0, (bmp.width - bandW) / 2);
+      const sy = Math.max(0, Math.min(bmp.height - bandH, bmp.height * 0.46 - bandH / 2));
       g.drawImage(bmp, sx, sy, bandW, bandH, 0, 0, W, H);
     } catch { /* a card of the place name alone is still true */ } }
     const grad = g.createLinearGradient(0, H * .38, 0, H); grad.addColorStop(0, 'rgba(7,9,11,0)'); grad.addColorStop(1, 'rgba(7,9,11,.94)');
