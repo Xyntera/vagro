@@ -3612,29 +3612,33 @@ async function shareCard() {
             S.traverse(o => {
               if (bb || !o.isGroup || !o.children || !o.children.length) return;
               if (Math.abs(o.position.x - cx) > 0.6 || Math.abs(o.position.z - cz) > 0.6) return;
-              const box = { minY: Infinity, maxY: -Infinity, maxZ: -Infinity, n: 0 };
+              const box = { minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity, n: 0 };
               o.traverse(m => {
                 if (!m.isMesh || !m.geometry) return;
                 try { m.geometry.computeBoundingBox(); const gb = m.geometry.boundingBox; if (!gb) return;
                   m.updateWorldMatrix(true, false);
                   const v = [gb.min, gb.max];
-                  for (const p of v) { const w = p.clone().applyMatrix4(m.matrixWorld); box.minY = Math.min(box.minY, w.y); box.maxY = Math.max(box.maxY, w.y); box.maxZ = Math.max(box.maxZ, w.z); box.n++; }
+                  for (const p of v) { const w = p.clone().applyMatrix4(m.matrixWorld); box.minY = Math.min(box.minY, w.y); box.maxY = Math.max(box.maxY, w.y); box.minZ = Math.min(box.minZ, w.z); box.maxZ = Math.max(box.maxZ, w.z); box.n++; }
                 } catch { /* one odd mesh never blocks the shot */ }
               });
               if (box.n > 3 && box.maxY - box.minY > 4) bb = box;
             });
           } catch { bb = null; }
           const h = bb ? Math.max(8, bb.maxY - bb.minY) : 26;
-          const front = bb ? bb.maxZ : cz + 4.5;
-          const dist = (h * 1.0) / (2 * Math.tan(27.5 * Math.PI / 180)); /* fov 55: fill the frame height */
           const midY = bb ? (bb.minY + bb.maxY) / 2 : 13;
-          C.position.set(cx, midY, front + dist);
-          C.lookAt(cx, midY, cz);
+          const midZ = bb ? (bb.minZ + bb.maxZ) / 2 : cz;
+          /* the camera's own aspect belongs to the phone; the card renders landscape, so set it for this one frame */
+          const aspect0 = C.aspect;
+          C.aspect = 1200 / 630; C.updateProjectionMatrix();
+          const dist = (h * 1.02) / (2 * Math.tan((C.fov * Math.PI / 180) / 2)); /* fill the frame height */
+          C.position.set(cx, midY, midZ + dist);
+          C.lookAt(cx, midY + h * 0.06, cz); /* tilt up a touch so the ground stays under the words */
           const av0 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
           const avWas = av0 ? av0.visible : null;
           if (av0) av0.visible = false; /* the card names the player; their head does not belong in the shot */
           R.render(S, C);
           if (av0 && avWas != null) av0.visible = avWas;
+          try { C.aspect = aspect0; C.updateProjectionMatrix(); } catch { /* the loop re-sets it */ }
           shot = R.domElement.toDataURL('image/jpeg', 0.9); /* same task as the render: no preserveDrawingBuffer needed */
         } catch { shot = null; }
         C.position.copy(p0); C.quaternion.copy(q0);
