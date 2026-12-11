@@ -1651,7 +1651,9 @@ t   the player is reading, and a pill laid across the thumb cue is unreadable an
 body.lk-at-board #first-goal, body.lk-at-board #daily-line { display: none !important; }
 
 /* #372 postcards on the arrival card: one screened line, and who it came from */
-.lk-arrival #la-cards { pointer-events: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+/* #388 the card must not own the thumb: touches fall through it to the world, and only the buttons take a tap */
+.lk-arrival #la-cards { pointer-events: none; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.lk-arrival .lk-pc-report, .lk-arrival #la-leave, .lk-arrival #la-compose { pointer-events: auto; }
 .lk-arrival #la-cards[hidden] { display: none; }
 .lk-pc { background: rgba(255,166,92,0.10); border-left: 2px solid #ffa65c; border-radius: 8px; padding: 6px 9px; text-align: left; }
 .lk-pc p { margin: 0; color: #eef7fb; font-size: 12.5px; line-height: 1.35; }

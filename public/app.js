@@ -3644,7 +3644,7 @@ async function postcardsShow(city, opts) {
     const w = document.createElement('b'); w.textContent = (c.from_city || 'Somewhere') + (c.from_country ? ', ' + c.from_country : '');
     const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'lk-pc-report'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report this postcard');
     rb.addEventListener('click', async () => { /* #373 one tap: the line goes for this player, and two reports hide it for everyone */
-      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, cards.length); } else pushToast('Could not report that'); } catch { pushToast('Could not report that'); }
+      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); } else pushToast('Could not report that'); } catch { pushToast('Could not report that'); }
     });
     const foot = document.createElement('div'); foot.className = 'lk-pc-foot'; foot.append(w, rb);
     d.append(t, foot); wrap.append(d);
@@ -3662,12 +3662,12 @@ async function postcardsShow(city, opts) {
   { const host0 = $('landmark-arrival'); if (host0) host0.classList.add('is-cards'); } /* #373c a card with lines lifts clear of the thumb pad and paints over the walk hint instead of being crossed by it */
   /* #373 the card must not swallow the screen: over 40% of the viewport, show two and count the rest */
   const host = $('landmark-arrival');
-  if (host && cards.length > 2) {
+  if (host && (total || cards.length) > 2) {
     const h = host.getBoundingClientRect().height;
     if (h > innerHeight * 0.4) {
       const extra = wrap.querySelectorAll('.lk-pc'); if (extra.length > 2) extra[extra.length - 1].remove();
-      const more = document.createElement('div'); more.className = 'lk-pc-more'; more.textContent = 'and ' + (cards.length - 2) + ' more here'; wrap.append(more);
-      setSub(2, cards.length);
+      const more = document.createElement('div'); more.className = 'lk-pc-more'; more.textContent = 'and ' + Math.max(0, (total || cards.length) - 2) + ' more here'; wrap.append(more);
+      setSub(2, total || cards.length); /* #388 one number on the card: the count that exists, not the count that fit */
     }
   }
   return cards.length;
