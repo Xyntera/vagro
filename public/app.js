@@ -4098,6 +4098,7 @@ async function loadCityBody(id, gen) {
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
+  if (typeof location!=='undefined' && new URLSearchParams(location.search).has('noshadow')) { try { sun.castShadow = false; } catch (e) {} } /* TEMP PROBE #316: shadows off for one measurement run, removed next deploy */
   const _kids = new Set(scene.children);
   worldData = null;
   const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };

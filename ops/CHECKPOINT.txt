@@ -1,4 +1,4 @@
-time: Fri Dec 11 11:31:15 IST 2026
-current item: #313 drag cue retires only on a real walk (seenmove keyed to player.moving), #314 loading bar labels its last second honestly; probe removed
-next step: scope the first-frame shader-compile cost for low-end phones if main wants the 8-9s cut
-last main commit: 881152e #314 remove the probe, the loading bar now says what its last second is
+time: Fri Dec 11 12:43:13 IST 2026
+current item: #315 common-set precompile measured and reverted: the load tail is the first draw, not shader compile; bar label kept
+next step: next lever for low-end load is fewer draws on the first frame, needs main go
+last main commit: dccb756 #315 follow-up: the tail is the first draw, not shader compile, so the code comment now says so
