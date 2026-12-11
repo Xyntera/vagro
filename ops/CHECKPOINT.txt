@@ -1,4 +1,4 @@
-time: Sat Dec 12 00:02:16 IST 2026
-current item: #418-share-shot + two risk landmarks shot (Opera House, Table Mountain) neither crops; rule: height sets distance, width recorded not used
-next step: Next: dry-run share path so probe accounts are marked at creation and can still be probed
-last main commit: 15afe79 #418 the shot's distance comes from the landmark's height; width is recorded, not assumed (#218)
+time: Sat Dec 12 00:18:10 IST 2026
+current item: #419/#420 share dry run live and proven; the test-account 403 had never fired because the player row did not select test_marker - fixed, card deleted, guard test updated
+next step: Next: audit other guards that read a field off the player row; finish the board face frame
+last main commit: e848a57 #420 a marked account could publish a card: the player row never selected test_marker, so the share guard was always false (#220)
