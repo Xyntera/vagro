@@ -1,4 +1,4 @@
-time: Fri Dec 11 20:19:51 IST 2026
-current item: #382 fake traveler removed: real last-arrival trace with name/country/ago and real distance; human-surface audit sent (1 invented, now gone; test accounts pollute leaderboard/city points/presence)
-next step: Next: prove the traveler with two real sessions (player A arrives in Amsterdam, fresh guest meets them); decide on test-account pollution
-last main commit: 6d81c25 #382 the traveler is the last real player who arrived here, by name and country and time; nobody means no reward
+time: Fri Dec 11 20:25:19 IST 2026
+current item: #383 automation marked (438 rig, 90 burst, 13 api) and excluded from leaderboard/city goal/online; traveler proved with a real arrival (Meera, India, 1 min ago, +35)
+next step: Next: empty-state line for aggregates when they have no real rows; main's call on the 394 join-and-leave accounts
+last main commit: 996b650 #383b the traveler is never an automation account
