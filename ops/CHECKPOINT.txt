@@ -1,4 +1,4 @@
-time: Fri Dec 11 11:11:28 IST 2026
-current item: #312 funnel column live + verified; bot split measured; 25s throttle capture found the 12s move-hint retirement
-next step: next: fix move hint to retire on first input and not mark seen without movement
-last main commit: c70716e #312b city2 is reported on a real arrival, not on the first ping, so a join is not counted as a city change
+time: Fri Dec 11 11:31:15 IST 2026
+current item: #313 drag cue retires only on a real walk (seenmove keyed to player.moving), #314 loading bar labels its last second honestly; probe removed
+next step: scope the first-frame shader-compile cost for low-end phones if main wants the 8-9s cut
+last main commit: 881152e #314 remove the probe, the loading bar now says what its last second is
