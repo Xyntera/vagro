@@ -1,4 +1,4 @@
-time: Fri Dec 11 20:36:19 IST 2026
-current item: #385 welcome-back line on return: real arrivals in their city or real postcards at their stamped landmarks, nothing when nothing happened
-next step: Next: record postcard reads if main wants 'your postcard was read' in the line
-last main commit: 1ac96f6 #385 welcome back: one line about real people who arrived or left a line while they were away
+time: Fri Dec 11 20:39:17 IST 2026
+current item: #386 postcard reads recorded, 'someone read your line' leads the welcome back, greeting styled quieter than the pill
+next step: Next (proposed to main): one line on the stamp card saying what the stamp did for them (passport + lines at that landmark)
+last main commit: b9107be #386 postcard reads recorded; 'someone read your line' leads the welcome back; the greeting is quieter than the pill
