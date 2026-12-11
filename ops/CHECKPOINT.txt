@@ -1,4 +1,4 @@
-time: Fri Dec 11 08:27:49 IST 2026
-current item: #304 streak pill only (return line removed)
-next step: menu label rename proposals
-last main commit: 82e314a #304 keep the streak pill, remove the return line: it repeated the pill and the goal pill
+time: Fri Dec 11 08:31:26 IST 2026
+current item: #305 menu labels renamed to say what the button does
+next step: walk a player's first ten minutes with the new menu; taxi QA waits on the Render grant
+last main commit: 29f86bd #305 menu labels say what the button does: Token board, Travel, Area map, Camera, Record, Screenshot, Profile, Passport, Fullscreen
