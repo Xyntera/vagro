@@ -510,7 +510,6 @@ let player = null, playerVel = new THREE.Vector3();
 const cam = { yaw: Math.PI, pitch: .42, dist: 8.2, fp: false, target: new THREE.Vector3() };
 const keys = {};
 const remotes = new Map();
-window.__lkFakeRemote = (dx, dz) => { try { const key = '__probe'; let R = remotes.get(key); if (!R) { R = { base: 'ProbePlayer', emote: null, group: { position: new THREE.Vector3(0, 1, 0), visible: true }, veh: null, vkind: null, tag: makeLabel('lk-nametag lk-nametag-remote', 'ProbePlayer'), tx: 0, tz: 0, dir: 0, moving: false }; remotes.set(key, R); } R.group.position.set(player.x + dx, 1, player.z + dz); return { px: player.x, pz: player.z, dir: player.dir }; } catch (e) { return { err: String(e).slice(0, 80) }; } }; // TEMP probe (#268 fade proof, one run)
 const pickups = [];
 const labelPool = [];
 let rainPts = null, birdsGrp = null;
