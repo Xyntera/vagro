@@ -4177,6 +4177,7 @@ async function loadCityBody(id, gen) {
     window.__trav = () => (state._trav ? [+state._trav.x.toFixed(2), +state._trav.z.toFixed(2)] : null);
     window.__items = () => pickups.filter(q => q.alive).map(q => [+q.x.toFixed(1), +q.z.toFixed(1)]);
     window.__tp = (x, z) => { if (!player) return null; player.x = x; player.z = z; return [+player.x.toFixed(2), +player.z.toFixed(2)]; };
+    window.__hits = {}; canvas.addEventListener('pointerdown', e => { const k = Math.round(e.clientX) + ',' + Math.round(e.clientY); window.__hits[k] = (window.__hits[k] || 0) + 1; }, { capture: true, passive: true });
     window.__hud = () => ({ pill: (document.getElementById('first-goal') || {}).textContent, pillHidden: (document.getElementById('first-goal') || {}).hidden, daily: (document.getElementById('daily-line') || {}).textContent, dailyHidden: (document.getElementById('daily-line') || {}).hidden, arrow: !document.getElementById('mission-arrow').hidden });
   } /* TEMP PROBE #350: position, traveler, items and a teleport for the Paris collect check */
   const _kids = new Set(scene.children);
