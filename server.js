@@ -1068,7 +1068,7 @@ async function handleApi(req, res, url, parts) {
        It is bookkeeping only: never returned by any endpoint and never shown in the game. */
     const ua = String(req.headers['user-agent'] || '');
     const referrer = String(req.headers.referer || req.headers.referrer || '');
-    try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, null); } catch { /* measurement must never fail a join */ } /* #368 */
+    try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
     const isTestJoin = req.headers['x-vagro-test'] === '1' || /headlesschrome|puppeteer|playwright/i.test(ua);
     if (isTestJoin) {
       try { await store.setTestMarker(player.id, 'rig'); } catch { /* a marker failure must never fail a join */ }
@@ -1596,6 +1596,7 @@ async function handleApi(req, res, url, parts) {
       try {
         if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st); if (st === 'stamp') store.markArrival(player.id, 'stamped').catch(() => {}); else if (st === 'pickup') store.markArrival(player.id, 'collected', Number(player.points) - JOIN_BONUS).catch(() => {}); else if (st === 'chat') store.markArrival(player.id, 'chat').catch(() => {}); }
         if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); store.markArrival(player.id, 'moved').catch(() => {}); } /* #368 same signal, second record: the per-arrival row */
+        if (body && body.collected !== undefined) store.markArrival(player.id, 'collected', Number(body.collected) || 0).catch(() => {}); /* #369 the client counts its own pickups; the points column is not that count */
         if (body && body.screen !== undefined) store.markArrival(player.id, 'last_screen', body.screen).catch(() => {});
         if (body && CITIES.some(c => c[0] === body.city) && body.city !== player.city) store.markArrival(player.id, 'travelled').catch(() => {}); /* #318 the old test sampled the stick at ping time (every 4s) and recorded "never moved" for players who nudged between pings; movedEver is the client's sticky first-real-move flag */
       } catch { /* measurement must never fail a ping */ }
