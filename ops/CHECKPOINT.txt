@@ -1,4 +1,4 @@
-time: Fri Dec 11 08:36:58 IST 2026
-current item: ten-minute stranger walk with new labels + travel eyebrow
-next step: watch for label/panel heading mismatches on the remaining panels
-last main commit: 831b0b5 #305 the travel panel eyebrow now says TRAVEL, matching the button that opens it
+time: Fri Dec 11 08:40:06 IST 2026
+current item: profile eyebrow PROFILE + travel eyebrow TRAVEL; camera toggle verified
+next step: next: watch remaining panel eyebrows for button/heading drift
+last main commit: 74de119 #306 the profile panel eyebrow now names the button that opens it (PROFILE), same pattern as PASSPORT; the MOVES section keeps its name
