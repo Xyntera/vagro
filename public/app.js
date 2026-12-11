@@ -2327,14 +2327,9 @@ function showVisit(v) {
   try {
     const pill = $('streak-pill');
     if (pill) { const n = Number(v && v.streak) || 0; if (n >= 2) { pill.textContent = n + ' day streak'; pill.hidden = false; } else pill.hidden = true; }
-    if (v && v.returned && Number(v.streak) >= 2) {
-      /* the goal pill is filled once the city is up, which is after this call: if it is not there yet,
-         wait for it rather than printing a line that says less than the truth allows */
-      const say = () => { if (state._visitLine) return; state._visitLine = 1; const g = $('first-goal'), next = g && !g.hidden ? String(g.textContent || '').replace(/\s*\d+\s*m\s*$/, '').trim() : '';
-        pushToast('Day ' + v.streak + ' in a row' + (next ? ' · next: ' + next : ''), 'streak', true); };
-      const g0 = $('first-goal');
-      if (g0 && !g0.hidden && String(g0.textContent || '').trim()) say(); else setTimeout(say, 4500);
-    }
+    /* #304 (main, 8:25am): no return line for now. The pill already says the streak and the goal pill already
+       says what is next, so a line repeating both is noise. It comes back only when the game can say something
+       true that is not already on screen - someone else stamped here, a goal reset, a new item. */
   } catch { /* a streak line is never worth an error */ }
 }
 
