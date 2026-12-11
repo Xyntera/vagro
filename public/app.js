@@ -715,6 +715,10 @@ function updateMissionMarker() {
 }
 function missionStep() {
   if (!player || state.stage !== 'play' || state.transit) return null;
+  /* #363 a label-only district has no landmark to stamp, so the queue cannot ask for a stamp there. Returning 'stamp'
+     suppressed both the pill and the daily line, and a player who arrived was left with a place label and nothing to do.
+     Null hands the screen to the daily goals, which pick a goal that can actually be finished where they stand. */
+  if (state.city !== 'elysiumhub' && !LANDMARK_NAMES[state.city]) return null;
   if (!(state._passport && state._passport[state.city])) return 'stamp';
   if (state._trav && !(state._travFound && state._travFound[state.city])) return 'traveler';
   /* #354 the mission ends when its last step is done. It used to return 'collect' for as long as the city was stamped and the traveler found, finished or not, so a player at 5/5 kept a finished instruction on the daily line while the pill stayed hidden: the reward landed and nothing on screen said what next. Now the HUD hands back to the daily goals and the pill points at the next city. */
