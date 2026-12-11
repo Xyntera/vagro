@@ -2821,6 +2821,9 @@ const PLAZA_NOTCH = {
         g.shadowColor = col; g.shadowBlur = 36; g.lineWidth = 14; g.strokeStyle = col; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
         g.lineWidth = 4; g.strokeStyle = '#ffffff99'; g.beginPath(); g.arc(cx, cy, r - 22, t % 6.28, (t % 6.28) + 2.2); g.stroke();
         g.shadowBlur = 0; g.drawImage(rec._em, 0, 0);
+        /* #376 the disclaimer lives on the board face, under the market cap and above the ticker: it is about these prices, and
+           it is only on screen while the prices are. The HUD no longer carries it. */
+        g.font = '500 20px system-ui,sans-serif'; g.fillStyle = 'rgba(255,255,255,0.5)'; g.textAlign = 'center'; g.fillText('Live market data \u00b7 not advice', 256, 782); g.textAlign = 'left';
         // ticker: only live rows, only tokens with a price
         const rows = (world.userData.rows || []).filter(x => typeof x.usd === 'number');
         const txt = rows.length ? rows.map(x => x.sym + ' $' + fmtP(x.usd) + (typeof x.change24hPct === 'number' ? (x.change24hPct >= 0 ? ' ▲' : ' ▼') : '')).join('   •   ') + '   •   ' : 'live prices loading...   •   ';

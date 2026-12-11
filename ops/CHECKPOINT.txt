@@ -1,4 +1,4 @@
-time: Fri Dec 11 19:33:19 IST 2026
-current item: #374 streak on the HUD from day one; the day's goal rotates and is tagged TODAY; local-vs-UTC day mismatch noted
-next step: Next: align goal rotation with local midnight (needs main's go); then novice first-three-minutes check
-last main commit: 86b190c #374c goals list marks today's goal
+time: Fri Dec 11 19:41:15 IST 2026
+current item: #375 streak+rotation on the player's local day (tz_offset stored); board: pill/daily stand down, price note moved under the top bar
+next step: Next: novice first three minutes with new queue order, streak and postcards live
+last main commit: e93e3d1 #375 streak and day on the player's own clock; board note moved off the thumb pad
