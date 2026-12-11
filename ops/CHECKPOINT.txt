@@ -1,4 +1,4 @@
-time: Sat Dec 12 00:18:10 IST 2026
-current item: #419/#420 share dry run live and proven; the test-account 403 had never fired because the player row did not select test_marker - fixed, card deleted, guard test updated
-next step: Next: audit other guards that read a field off the player row; finish the board face frame
-last main commit: e848a57 #420 a marked account could publish a card: the player row never selected test_marker, so the share guard was always false (#220)
+time: Sat Dec 12 00:33:11 IST 2026
+current item: #422 board whole face frame (16 m, camera 14, pitch .10); share tap path measured: 1 tap inside a 6.7 s one-shot window, 38 px button, no other entry point
+next step: Next: main's call on where the persistent share affordance lives; first unmarked share watch is live
+last main commit: 3cc9225 #421 a test that fails when a guard reads a player column the query does not return (#221)
