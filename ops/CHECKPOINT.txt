@@ -1,4 +1,4 @@
-time: Fri Dec 11 16:41:59 IST 2026
-current item: #357 pill follows the marker's queue in a new city; #358 the pill is a button: drawn orange chevron, 44 px tall, role=button + keyboard
-next step: decide whether the stamp step gets its own pill on arrival (collides with #214 retire); derive both place counts from server CITIES at build time; recent-places row never renders
-last main commit: 2b8723e #358 the goal pill is a button and looks like one: drawn orange chevron at its right end, 44 px tall, role=button with keyboard support
+time: Fri Dec 11 16:50:39 IST 2026
+current item: #359 stamp step speaks on arrival in a new city; #360 landing place count derived from server CITIES at deploy time
+next step: verify recent row with three entries; check the arrival pill in a label-only district (Lagos Island) which has no stamp
+last main commit: 9088e82 #360 the landing place count is derived from the server CITIES list at deploy time, so it cannot drift from the travel panel

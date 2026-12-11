@@ -290,6 +290,10 @@ body { overflow: hidden; background: #04181c; }
 .lk-icon { width: auto !important; min-width: 40px; padding: 0 12px; font-size: 12px; font-weight: 600; letter-spacing: .02em; border-radius: 999px !important; }
 .lk-emotes button { width: auto; min-width: 54px; height: 36px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #e8f4fa; border: 1px solid rgba(255,255,255,.25); }
 .lk-emote { font-weight: 600; color: #6fcde8; }
+/* #361 the quick-move rail is drawn, not typed. All six buttons were emoji characters in the button's own text node
+   (U+1F44B, U+1F604, U+1F57A, U+1F389, U+2764 FE0F, U+2728). On a renderer without those glyphs four of them drew
+   the missing-glyph box: pixel-identical to U+FFFF, measured. Drawn SVG needs no emoji font on any device. */
+.lk-emotes button svg { width: 22px; height: 22px; display: block; margin: 0 auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; color: #fff; }
 @media (max-width: 640px) { .lk-emotes { flex-direction: row; flex-wrap: wrap; justify-content: center; right: 8px; left: 8px; bottom: 112px; transform: none; } .lk-icon { padding: 0 8px; font-size: 11px; min-width: 34px; } }
 
 .lk-ludo-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
