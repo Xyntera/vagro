@@ -511,6 +511,8 @@ const cam = { yaw: Math.PI, pitch: .42, dist: 8.2, fp: false, target: new THREE.
 const keys = {};
 const remotes = new Map();
 const pickups = [];
+/* TEMP probe (#283): why pickup labels are not visible, read-only, one run */
+window.__lkItems = () => { try { return pickups.filter(p => p.alive !== false).map(p => { const dx = p.x - camera.position.x, dz = p.z - camera.position.z; const v = new THREE.Vector3(p.x, p.model.position.y + 1.05, p.z).project(camera); return { t: p.type && p.type.name, camd: +Math.hypot(dx, dz).toFixed(1), pd: +Math.hypot(p.x - player.x, p.z - player.z).toFixed(1), nx: +v.x.toFixed(2), ny: +v.y.toFixed(2), nz: +v.z.toFixed(2), disp: p.label.el.style.display, w: p.label.el.offsetWidth, inDom: document.body.contains(p.label.el) }; }); } catch (e) { return { err: String(e).slice(0, 100) }; } };
 const labelPool = [];
 let rainPts = null, birdsGrp = null;
 

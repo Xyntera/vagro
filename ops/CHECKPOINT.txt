@@ -1,4 +1,4 @@
-time: Fri Dec 11 06:27:15 IST 2026
-current item: #281 stale first-goal distance fixed (pill repaints every 700ms), verified live
-next step: next provable thing in the player path; pickup screenshot opportunistic
-last main commit: 7de3a5e #281 first-goal pill repaints on its own every 700ms so a stale landmark distance cannot stick; #280 probe removed
+time: Fri Dec 11 06:32:01 IST 2026
+current item: #282 chat joins the daily line after collect and stamp, verified live
+next step: next provable thing in the player path; consider an all-done line for the daily HUD
+last main commit: f62ebaf #282 daily goal line can offer chat, ranked after collect and stamp (measured: one message completes it anywhere)
