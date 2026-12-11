@@ -3627,7 +3627,17 @@ async function shareCard() {
     const frame = shot ? await (await fetch(shot)).blob() : await grabFrame();
     const W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H);
-    if (frame) { try { const bmp = await createImageBitmap(frame); const sc = Math.max(W / bmp.width, H / bmp.height); const dw = bmp.width * sc, dh = bmp.height * sc; g.drawImage(bmp, (W - dw) / 2, (H - dh) / 2, dw, dh); } catch { /* a card of the place name alone is still true */ } }
+    /* The phone frame is portrait and the card is landscape, so the card takes the middle band of it - and takes it tight:
+       the third-person camera cannot pull back past 15 units (cam.dist is clamped), so cropping is what makes the landmark
+       the subject instead of one object in a cityscape. */
+    if (frame) { try {
+      const bmp = await createImageBitmap(frame);
+      const bandH = Math.min(bmp.height, bmp.width * (H / W) * 1.55); /* 1.55 = how much taller than a plain fit we keep */
+      const sy = Math.max(0, Math.min(bmp.height - bandH, bmp.height * 0.46 - bandH / 2));
+      const bandW = Math.min(bmp.width, bandH * (W / H));
+      const sx = Math.max(0, (bmp.width - bandW) / 2);
+      g.drawImage(bmp, sx, sy, bandW, bandH, 0, 0, W, H);
+    } catch { /* a card of the place name alone is still true */ } }
     const grad = g.createLinearGradient(0, H * .38, 0, H); grad.addColorStop(0, 'rgba(7,9,11,0)'); grad.addColorStop(1, 'rgba(7,9,11,.94)');
     g.fillStyle = grad; g.fillRect(0, H * .38, W, H * .62);
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
