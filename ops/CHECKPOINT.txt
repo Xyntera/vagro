@@ -1,4 +1,4 @@
-time: Sat Dec 12 16:49:34 IST 2026
-current item: #256 loading screen built, not shipped
-next step: measured: boot screen paints by 2s with the bundle aborted, but with the bundle present the first paint waits for its execution (6.2-6.7s) under 6x CPU; NOT deployed; uncommitted in the tree; next: ship 2 (renderer off the join card path) then re-measure
-last main commit: 6e5d1d0 #254 Codex finding on #272: the static-cache assertion checked /favicon.ico, which does not exist, so its fallback made it pass without testing anything; it now checks the real /favicon.png and requires a 200 before reading the header (#273)
+time: Sat Dec 12 14:47:17 IST 2026
+current item: #253 css revalidation + #250 landscape cue
+next step: live 780de48 (PR #272); cue clean in portrait and landscape, both settings, measured on live with a cache-busting sheet fetch; CSS now no-cache+ETag; #239 close wake 22:45
+last main commit: 780de48 #253 the stylesheet revalidates like the bundle (a 5-minute CSS cache could pair with fresh JS), and #250 the thumb cue drops into the bottom band on a landscape phone where it was sitting on the welcome goal pill (#272)
