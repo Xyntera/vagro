@@ -4744,6 +4744,10 @@ async function loadCityBody(id, gen) {
           try { if (state.panel && state.panel !== 'none') setPanel('none'); } catch (_) {}
           if (!state.monsoon) { try { scene.background.set(prov.sky || DUSK_SKY); scene.fog.color.set(prov.fog || DUSK_FOG); } catch (_) {} }
           try { sun.color.set(prov.sun ? prov.sun[0] : '#ffc98f'); sun.intensity = state.monsoon ? .8 : (prov.sun ? prov.sun[1] : 1.72); } catch (_) {}
+          /* #290 the camera eases toward its framing every frame, so at the handoff it is still where the loader left it
+             (25 m behind and low on the hub) and the first frames are shot from there: near items fill the corners.
+             Run the same update a few times with a coarse step so the first playable frame is the intended view. */
+          try { for (let i = 0; i < 8; i++) updateCamera(0.4); } catch (_) {}
         } earlyHandedOff = true; hideCityLoad(); state._cityBusy = false; state._cityReveal = 0; window.__earlyPlayAt = Math.round(performance.now()); setStage('play'); } catch (e) { window.__earlyErr = String(e).slice(0, 120); } } : null;
     const built = id === 'kerala' ? buildWorld(scene) : await buildCity(scene, id, pace, early);
     if (!alive()) throw cityLoadStop();
