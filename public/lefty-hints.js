@@ -5,10 +5,12 @@ export function walkSide(leftyOn) { return leftyOn ? 'right' : 'left'; }
 export function lookSide(leftyOn) { return leftyOn ? 'left' : 'right'; }
 
 /* the second line of the movement hint, and the same words written back after the idle nudge */
-export function moveHintLook(leftyOn) { return 'drag the ' + lookSide(leftyOn) + ' side to look'; }
+/* #296 the first line names the thing to walk to instead of describing the controls: one instruction, and the look cue
+   is discovered by dragging, which is what a thumb does anyway. */
+export function moveHintLook() { return 'Drag to walk to the gem.'; }
 
 /* the first-run tip that tells a new player how to walk */
-export function walkTip(leftyOn) { return 'Drag the ' + walkSide(leftyOn) + ' side of the screen to walk'; }
+export function walkTip() { return 'Drag to walk to the gem.'; }
 
 /* the canvas label, which is what a screen reader reads out on the first screen */
 export function canvasLabel(leftyOn) {
