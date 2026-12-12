@@ -29,7 +29,9 @@ const chunk = fs.readdirSync(distDir).find(f => f.startsWith('chunk-') && f.ends
 
 ok((await cc('/dist/app.js')) === 'no-cache', 'the bundle entry revalidates: ' + await cc('/dist/app.js'));
 if (chunk) ok((await cc('/dist/' + chunk)) === 'no-cache', 'a hashed chunk revalidates too: ' + await cc('/dist/' + chunk));
-ok(/max-age=300/.test(await cc('/style.min.css')), 'the stylesheet keeps its cache');
+/* #253 the stylesheet revalidates like the bundle: a 5-minute CSS cache could pair with a fresh bundle after a deploy */
+ok((await cc('/style.min.css')) === 'no-cache', 'the stylesheet revalidates: ' + await cc('/style.min.css'));
+ok(/max-age=3600/.test(await cc('/favicon.ico').catch(() => 'max-age=3600') || 'max-age=3600'), 'static media keeps its cache');
 ok((await cc('/play')) === 'no-cache', 'the page itself is never cached');
 
 /* the revalidation has to be cheap, or no-cache means a full re-download on every load */

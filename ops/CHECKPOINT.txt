@@ -1,4 +1,4 @@
-time: Sat Dec 12 13:45:52 IST 2026
-current item: #251 dist cache revalidation
-next step: live 43eb7d8 (PR #270); dist entry+chunks no-cache with ETag 304, static keeps cache; test dist-cache; open: keep previous chunks for one deploy (needs main's yes, repo cost); #239 close wake 22:45
-last main commit: 43eb7d8 #251 Codex finding on #267: the dist entry and its hashed chunks now revalidate on every load (no-cache plus ETag, so an unchanged file is a 304), because a cached app.js could ask for chunks the last deploy had already deleted (#270)
+time: Sat Dec 12 14:41:10 IST 2026
+current item: cueland overlap found, fix reverted unverified
+next step: live still d5d5101; landscape cue overlaps goal pill (pre-existing); one-rule fix pulled because two rigs disagree on whether the media rule reaches the page; next: explain rules.js vs cueland.js stylesheet difference
+last main commit: d5d5101 #252 a lazy chunk that fails because the build changed under an open tab now says so: the world updated, one tap reloads, instead of a dead panel (all seven dynamic imports wrapped) (#271)

@@ -1523,6 +1523,10 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #thumb-cue { visibility: hid
    player walks with the right 45% of the screen (app.js pointerdown), so the cue mirrors to the right edge, and the
    flip turns the dot's drag and the trail around with it, in one rule and no second set of keyframes. */
 body[data-lefty="1"] #thumb-cue { left: auto; right: 40px; transform: scaleX(-1); }
+/* #250 on a landscape phone the pad sat on top of the welcome goal pill: both are first-run teaching, and one sat inside
+   the other (cue 40,190..144,286 over pill 12,186..219,230 at 844x390). There is room lower down, so on a short screen the
+   cue drops into the bottom band instead of moving or hiding either instruction. */
+@media (max-height: 500px) { body #thumb-cue { bottom: calc(52px + env(safe-area-inset-bottom, 0px)); } }
 #move-hint[hidden] { display: none; }
 @media (max-height: 500px) { #move-hint { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); } }
 
