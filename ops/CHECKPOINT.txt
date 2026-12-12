@@ -1,4 +1,4 @@
-time: Sat Dec 12 12:24:42 IST 2026
-current item: #242/#243/#244 done here and closed (24a8b63, 7a7393b, c7b05b2); all five codex issues now closed by me
-next step: open: #239 close-warning posted; watches quiet
-last main commit: c7b05b2 #244 pin the pickup slot invariants: id is the index, spots are unique, a collected slot comes back with a future ready time; construction moved to pickup-slots.js to be testable (#263)
+time: Sat Dec 12 12:39:54 IST 2026
+current item: #245 #198 volume row + 3 cues
+next step: live at bf6d812 (PR #264); Volume row verified on live through menu > Settings; next: #198 remaining cues if any, watch #239
+last main commit: bf6d812 #245 #198 volume: one master level for the world's sound in three steps (Low, Mid, Full) on the shared output gain, so every world sound scales at once and a saved clip keeps full level; new cues for a chat send, voice join and leave, and the rain starting (#264)
