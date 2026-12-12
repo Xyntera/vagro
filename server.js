@@ -1102,7 +1102,8 @@ function send(res, status, body, headers) {
 
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { readBody } = require('./read-body');
-const { markerFor } = require('./test-marker'); /* #449 test-account marker: who counts as a test, and under what name */
+const { markerFor } = require('./test-marker');
+const { recordCollectTotals } = require('./collect-totals'); /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
 
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
@@ -2056,9 +2057,9 @@ async function handleApi(req, res, url, parts) {
       if (newTotal === null) return send(res, 404, { error: 'player not found' });
       player.points = newTotal;
       await store.putPlayer(player); // no longer touches points
-      if (player.district !== 'none') await store.bumpDistrict(player.district, 0, value);
-      await store.bumpCity(cityId, value);
-      await store.bumpCityWeek(weekKey(), cityId, value).catch(() => {});
+      /* #240 the points are already paid at this line: a failed total must not turn that into a 500. recordCollectTotals
+         runs each write on its own and logs what failed, which is the behaviour the funnel and arrival writes already had. */
+      await recordCollectTotals(store, player, cityId, value, weekKey(), m => console.log(m));
       return send(res, 200, Object.assign({ player: publicPlayer(player), gained: value }, slotInfo || {}));
     }
     if (req.method === 'POST' && action === 'badges' && parts[4] === 'attest') { /* short-lived signed permission to claim a badge with the verified wallet; no gas, no funds */
