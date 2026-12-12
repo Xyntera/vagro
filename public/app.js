@@ -10,6 +10,7 @@ import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
 import { volGain, VOL_DEFAULT } from '/sound-volume.js'; /* #198 one master level for the world's sound */
+import { moveHintLook, walkTip, canvasLabel } from '/lefty-hints.js'; /* #238 every movement hint says the side the controls are really on */
 /* Little World - independent 3D game inspired by Little Kerala. Three.js client wired to this app's own /api. */
 import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry} from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE } from '/world.js';
@@ -397,6 +398,13 @@ let moveHintTimer = null;
 let moveHintWant = false;
 let moveHintTried = false;
 function moveHintEl() { return document.getElementById('move-hint'); }
+const leftyOn = () => prefGet('lefty', '0') === '1';
+function syncSideHints() { /* #238 the movement hint and the canvas label both say which side does what, so both follow the Left-handed setting from one place */
+  const sp = moveHintEl() && moveHintEl().querySelector('span');
+  if (sp && sp.textContent !== 'drag anywhere to walk') sp.textContent = moveHintLook(leftyOn());
+  const cv = document.getElementById('canvas');
+  if (cv && cv.setAttribute) cv.setAttribute('aria-label', canvasLabel(leftyOn()));
+}
 /* #208: the cue is armed when the play stage opens, but it can only be shown once the player exists
    and the city has finished building, so the frame loop calls this until it has had its one try. */
 function maybeShowMoveHint() {
@@ -432,7 +440,7 @@ function idleNudgeOn() {
 function idleNudgeOff() {
   const tc = document.getElementById('thumb-cue'); if (tc) tc.classList.remove('is-idle');
   const sp = moveHintEl() && moveHintEl().querySelector('span');
-  if (sp && sp.textContent !== 'drag the right side to look') sp.textContent = 'drag the right side to look';
+  const want = moveHintLook(leftyOn()); if (sp && sp.textContent !== want) sp.textContent = want; /* #238 */
 }
 function armIdleNudge() {
   if (state._idleArmed || state._mvSeen || prefGet('seenmove', '') === '1') return;
@@ -665,7 +673,7 @@ function prefSet(k, v) { try { localStorage.setItem('vagro.pref.' + k, v); } cat
 /* #11 one short helper for reduced motion (was three scattered matchMedia checks) */
 function reducedMotion() { try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; } }
 function speedUnit() { return prefGet('speedunit', 'kmh') === 'mph' ? 'mph' : 'kmh'; } /* #125 display only: the speedometer converts km/h, gameplay speeds are untouched */
-function applySpeedo() { const u = document.querySelector('#speedo .lk-spu'); if (u) u.textContent = speedUnit() === 'mph' ? 'mph' : 'km/h'; state._spV = undefined; document.body.dataset.speedo = prefGet('speedo', 'dark'); document.body.dataset.lefty = prefGet('lefty', '0'); }
+function applySpeedo() { const u = document.querySelector('#speedo .lk-spu'); if (u) u.textContent = speedUnit() === 'mph' ? 'mph' : 'km/h'; state._spV = undefined; document.body.dataset.speedo = prefGet('speedo', 'dark'); document.body.dataset.lefty = prefGet('lefty', '0'); syncSideHints(); } /* #238 */
 function applyTextScale() { applySpeedo(); document.documentElement.style.setProperty('--ui-scale', prefGet('text', '1')); document.documentElement.style.fontSize = (Number(prefGet('text', '1')) * 100) + '%'; }
 function renderSettings() {
   const q = prefGet('quality', defQuality()), t = prefGet('text', '1'), ds = prefGet('dragspeed', '1');
@@ -5209,7 +5217,7 @@ function startPresence() {
   try { // first-run tips, shown once per device, never blocking: movement, collecting, menu
     if (!localStorage.getItem('vagro.tips1')) {
       localStorage.setItem('vagro.tips1', '1');
-      const tips = ['Start at the Hub. Pick a place on the map and travel by walking, taxi, ferry or plane', 'Drag the left side of the screen to walk', 'Walk into glowing items to collect points', 'Open Menu for chat, map, goals and settings'];
+      const tips = ['Start at the Hub. Pick a place on the map and travel by walking, taxi, ferry or plane', walkTip(leftyOn()), 'Walk into glowing items to collect points', 'Open Menu for chat, map, goals and settings'];
       if (prefGet('hints', 'off') === 'on') tips.forEach((t, i) => setTimeout(() => pushToast(t, 'tip', true), 2500 + i * 4200));
     }
   } catch { /* storage blocked: skip tips */ }
