@@ -39,6 +39,7 @@ assert.ok(iCss > -1 && iCss < css.indexOf('/* #41 '), 'the boot rules come befor
 /* never stuck: the inline script finishes on the real first interactive moment and has a failure path */
 assert.ok(/mod\.addEventListener\('load', function\(\)\{ pct\(80\); \}\)/.test(html), 'the bundle loading alone does not close the screen');
 assert.ok(/vis\(document\.getElementById\('onboard'\)\)/.test(html), 'the screen closes when the join card is really on screen');
+assert.ok(/vis\(document\.getElementById\('intro'\)\)/.test(html), 'and when a returning player lands on the intro card');
 assert.ok(/st==='play'/.test(html), 'or when the world is playing');
 assert.ok(/if\(boot && boot\.isConnected\) boot\.remove\(\)/.test(html), 'the screen removes itself');
 assert.ok(/boot\.classList\.add\('is-done'\)/.test(html), 'it closes itself');

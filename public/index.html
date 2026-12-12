@@ -617,7 +617,9 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     var t=setInterval(function(){
       var vis=function(el){ return !!el && !el.hidden && el.getBoundingClientRect().width>0; };
       var st=window.__lk && window.__lk.state && window.__lk.state.stage;
-      if(vis(document.getElementById('onboard')) || vis(document.getElementById('play')) || st==='play'){ clearInterval(t); twoFrames(finish); }
+      /* #276 a returning player lands on the intro card, not the join card, so it counts too: without it the screen
+         waited out its 25 s give-up over a world that was already drawn. */
+      if(vis(document.getElementById('intro')) || vis(document.getElementById('onboard')) || vis(document.getElementById('play')) || st==='play'){ clearInterval(t); twoFrames(finish); }
     }, 200);
   }); }, holdMs);
 })();
