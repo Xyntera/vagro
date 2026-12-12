@@ -20,17 +20,7 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
 <script>/* #207: offline page only - see /sw.js, which caches nothing but /offline.html */
 if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });</script>
 </head>
-<body class="cg-idle">
-<!-- #256 the first six seconds on a slow phone were an empty dark screen. This is painted from the HTML and the
-     stylesheet alone, so something is on screen before any script runs. It reveals itself after 350 ms through a CSS
-     animation, so a fast connection never sees it flash, and the inline script at the end of the page closes it the
-     moment the join card is ready, or says so if the load failed. -->
-<div id="boot" role="status" aria-live="polite">
-  <div class="boot-word">VAGRO</div>
-  <div class="boot-line" id="boot-line">Loading the world</div>
-  <div class="boot-bar"><i id="boot-fill"></i></div>
-  <button id="boot-retry" type="button" hidden>Try again</button>
-</div> <!-- #250b the city goal bar starts hidden and the poll reveals it, so a zero is never on screen uninvited -->
+<body class="cg-idle"> <!-- #250b the city goal bar starts hidden and the poll reveals it, so a zero is never on screen uninvited -->
 <div class="lk-root" id="root">
 
   <div class="lk-overlay" id="intro" hidden>
@@ -565,62 +555,6 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
  <p id="collect-recovery-status"></p>
  <button id="collect-retry" type="button">Retry collecting</button>
 </aside>
-<script>
-/* #256 the loading screen's own script, and the reason it is inline: nothing may stand in front of the first paint.
-   Measured on 6x CPU and 3G, the bundle's parse and execution held the main thread and the first paint did not happen
-   until it finished, so the loading screen's markup sat in the DOM, styled and invisible, for six seconds. So the module
-   is added here, after two painted frames, instead of in the markup: the screen paints first, then the world loads behind
-   it. The screen closes only when the bundle has run and two more frames have painted, which is the first moment the join
-   card is really on screen. A failed bundle says so and offers one button. */
-(function(){
-  var boot=document.getElementById('boot'), line=document.getElementById('boot-line'), fill=document.getElementById('boot-fill'), retry=document.getElementById('boot-retry');
-  var done=false;
-  function pct(v){ if(fill) fill.style.width=v+'%'; }
-  var slow=setTimeout(function(){ if(!done && line) line.textContent='Still loading. This can take a while on a slow connection.'; }, 9000);
-  var fail=setTimeout(function(){ if(!done){ if(line) line.textContent='The world did not load.'; if(retry) retry.hidden=false; } }, 25000);
-  function finish(){
-    if(done) return; done=true; clearTimeout(slow); clearTimeout(fail); pct(100);
-    if(!boot) return;
-    boot.classList.add('is-done');
-    setTimeout(function(){ if(boot && boot.isConnected) boot.remove(); }, 400);
-  }
-  if(retry) retry.onclick=function(){ location.reload(); };
-  var link=document.querySelector('link[rel="stylesheet"]');
-  if(link){ if(link.sheet) pct(35); else link.addEventListener('load', function(){ pct(35); }); }
-  function twoFrames(fn){ requestAnimationFrame(function(){ requestAnimationFrame(fn); }); }
-  /* Wait for a paint that has actually committed, not just two frames: two rAF callbacks run before the first commit,
-     so the bundle's parse and execution still landed in front of the first paint and the screen stayed dark for six
-     seconds. The paint entry fires when the browser has really drawn something, and the timeout is the fallback for a
-     browser that never reports it. */
-  function afterFirstPaint(fn){
-    var fired=false, go=function(){ if(fired) return; fired=true; fn(); };
-    try { var po=new PerformanceObserver(function(list){ if(list.getEntries().length) go(); }); po.observe({type:'paint', buffered:true}); } catch (e) {}
-    if (performance.getEntriesByType && performance.getEntriesByType('paint').length) go();
-    requestAnimationFrame(function(){ setTimeout(go, 0); }); /* the classic paint yield: the frame commits between the rAF and this task */
-    setTimeout(go, 1500);
-  }
-  /* On a device that reports itself as small (4 GB of RAM or four cores, which is what a mid-range Android says), hold the
-     bundle for a moment so the screen can be painted before the bundle's parse and execution take the main thread. Measured
-     on 6x CPU: the first commit does not happen until ~1.5 s of style and layout, and a module added before that starves
-     the compositor, so the screen stays dark no matter how it is styled. A fast device gets no delay at all. */
-  var small = (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
-  var holdMs = small ? 900 : 0;
-  setTimeout(function(){ afterFirstPaint(function(){
-    var mod=document.createElement('script');
-    mod.type='module'; mod.src='/dist/app.js'; mod.id='app-module';
-    mod.addEventListener('load', function(){ pct(80); });
-    mod.addEventListener('error', function(){ if(line) line.textContent='The world did not load.'; if(retry) retry.hidden=false; });
-    document.body.appendChild(mod);
-    /* The screen closes when the card or the world is really on screen, not when a stage is merely set: measured on a
-       local build, the stage read 'intro' while both the intro and the join card were still hidden, so closing on any
-       stage would have put the blank screen back. */
-    var t=setInterval(function(){
-      var vis=function(el){ return !!el && !el.hidden && el.getBoundingClientRect().width>0; };
-      var st=window.__lk && window.__lk.state && window.__lk.state.stage;
-      if(vis(document.getElementById('onboard')) || vis(document.getElementById('play')) || st==='play'){ clearInterval(t); twoFrames(finish); }
-    }, 200);
-  }); }, holdMs);
-})();
-</script>
+<script type="module" src="/dist/app.js"></script>
 </body>
 </html>
