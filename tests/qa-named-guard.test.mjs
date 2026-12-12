@@ -29,3 +29,10 @@ test('nothing filters on the name: this is a count, not a person surface', () =>
   const surfaces = src.match(/test_marker IS NULL AND name ILIKE/g) || [];
   assert.equal(surfaces.length, 2, 'the QA name must appear only in the two counts, never in a person query');
 });
+
+test('the count is cached: /api/health is fetched by every browser on startup', () => {
+  /* an unanchored ILIKE has no index to use, so a scan on that path would be paid by players to answer a question that
+     only changes when someone creates a QA account */
+  assert.match(src, /let qaNamedCache = \{ at: 0, n: null \}/, 'the cache declaration is missing');
+  assert.match(src, /qaNamedCache\.n !== null && now - qaNamedCache\.at < 10 \* 60 \* 1000/, 'the cached value must be reused inside its window');
+});

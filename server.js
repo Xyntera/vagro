@@ -440,8 +440,16 @@ async function initPostgres(databaseUrl) {
       const d = await pool.query('SELECT coalesce(sum(players),0)::int AS dp FROM districts');
       return { ...r.rows[0], district_player_sum: d.rows[0].dp };
     },
-    /* #448 one cheap count for the status endpoint; the nightly line carries the same number */
-    async unmarkedQaNamed() { const r = await pool.query("SELECT count(*)::int AS n FROM players WHERE test_marker IS NULL AND name ILIKE '%qa%'"); return r.rows[0] ? r.rows[0].n : 0; },
+    /* #448 the count behind the nightly line and /api/health. Cached for ten minutes because /api/health is fetched by
+       every browser on startup and an unanchored ILIKE has no index to use: a scan on that path would be paid by players
+       to answer a question that only changes when someone creates a QA account. */
+    async unmarkedQaNamed() {
+      const now = Date.now();
+      if (qaNamedCache.n !== null && now - qaNamedCache.at < 10 * 60 * 1000) return qaNamedCache.n;
+      const r = await pool.query("SELECT count(*)::int AS n FROM players WHERE test_marker IS NULL AND name ILIKE '%qa%'");
+      qaNamedCache = { at: now, n: r.rows[0] ? r.rows[0].n : 0 };
+      return qaNamedCache.n;
+    },
     async awardDrop(day, pid, reward) {
       const result = await pool.query(`WITH claim AS (
         INSERT INTO drop_claims (day, player_id) SELECT $1, id FROM players WHERE id=$2
@@ -1089,6 +1097,7 @@ function send(res, status, body, headers) {
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
 }
 
+let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { readBody } = require('./read-body');
 
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.webp': 'image/webp', '.woff2': 'font/woff2' };
