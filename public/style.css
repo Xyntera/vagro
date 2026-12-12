@@ -1508,6 +1508,10 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #mission-arrow { visibility:
    whole way round and only the ring and the trail breathe, which is where the press-and-drag reads anyway. */
 @media (prefers-reduced-motion: reduce) { #thumb-cue .lk-tc-ring, #thumb-cue .lk-tc-dot, #thumb-cue .lk-tc-trail { animation: none; opacity: .95; } #thumb-cue .lk-tc-trail { transform: rotate(-16deg) scaleX(1); } }
 body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #thumb-cue { visibility: hidden; }
+/* #238 the thumb cue teaches where the stick lives, so it has to sit on the side the stick is really on. A left-handed
+   player walks with the right 45% of the screen (app.js pointerdown), so the cue mirrors to the right edge, and the
+   flip turns the dot's drag and the trail around with it, in one rule and no second set of keyframes. */
+body[data-lefty="1"] #thumb-cue { left: auto; right: 40px; transform: scaleX(-1); }
 #move-hint[hidden] { display: none; }
 @media (max-height: 500px) { #move-hint { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); } }
 
