@@ -1510,6 +1510,21 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #mission-arrow { visibility:
 body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #thumb-cue { visibility: hidden; }
 /* #252 the reload card: a lazy part of the world could not load because the build changed under an open tab. Dark and
    orange like the rest, one sentence and one 44px tap, above the ride bar and never in the middle of the world. */
+/* #256 the loading screen. Dark, the wordmark, one line, an orange bar: the game's own colours, nothing cute, and it
+   needs no JavaScript to appear (the reveal is a CSS animation with a 350 ms delay, so a fast connection never sees it
+   flash). The inline script in index.html only moves the bar on real milestones and closes it. */
+#boot { position: fixed; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 14px;
+  background: #07090b; text-align: center; opacity: 1; animation: boot-in .2s linear .35s both; }
+#boot .boot-word { font: 800 30px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .22em; color: #f2f6f8; text-indent: .22em; }
+#boot .boot-line { font: 400 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #93a2ab; max-width: 260px; }
+#boot .boot-bar { width: 172px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .13); overflow: hidden; }
+#boot .boot-bar i { display: block; width: 8%; height: 100%; border-radius: 2px; background: #ff8a2a; transition: width .45s cubic-bezier(.2, .7, .3, 1); }
+#boot button { margin-top: 6px; min-height: 44px; min-width: 120px; border: 0; border-radius: 12px; background: #ff8a2a; color: #1a1006; font: 700 15px/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
+#boot.is-done { opacity: 0; animation: none; transition: opacity .18s linear; pointer-events: none; }
+/* the base opacity is 1 and the animation only fades in: if anything cancels the animation the screen stays visible
+   instead of vanishing, which is the failure mode that matters on a slow phone. */
+@keyframes boot-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #boot { animation: none; opacity: 1; } #boot .boot-bar i { transition: none; } }
 #update-card { position: fixed; left: 12px; right: 12px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 60;
   display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 12px 14px; border-radius: 16px;
   background: rgba(10, 14, 18, .94); border: 1px solid rgba(255, 138, 42, .5); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
