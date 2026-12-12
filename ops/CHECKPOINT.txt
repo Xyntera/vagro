@@ -1,4 +1,4 @@
-time: Sat Dec 12 17:39:04 IST 2026
-current item: #278 failure message stays put; blocked-renderer proof on live (ebc3a49)
-next step: #256 work is closed: loader, boot fix, returning player, blocked renderer all measured on live
-last main commit: ebc3a49 #278 a failed bundle keeps its failure message instead of flipping back to still loading (#278)
+time: Sat Dec 12 18:07:28 IST 2026
+current item: #279 join card shown before the bundle (703c3ba)
+next step: watch real sessions: does an early card change joining; revisit option A only if the card is still late on a real phone
+last main commit: 703c3ba #279 the join card is shown by the page while the bundle is still downloading (#279)

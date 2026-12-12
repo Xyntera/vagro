@@ -5663,6 +5663,8 @@ gamesWire();
   spawnPlayer(-20, districtZone(3).zc + 8);
   requestAnimationFrame(loop);
   setStage(loadAccount()?.playerId ? 'intro' : 'onboard'); /* #163 new players already chose Play on the landing page */
+  /* #280 the loading screen closes here, on this stack, rather than from a poll that waits behind the world build */
+  try { if (window.__bootCardReady) window.__bootCardReady(); } catch {}
 }
 /* ---------- Voice (WebRTC mesh, opt-in) ---------- */
 const ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }]; // fallback until /api/voice-ice answers; the endpoint adds TURN relays so mobile/carrier-grade NAT pairs can connect
