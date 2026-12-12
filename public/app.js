@@ -854,7 +854,10 @@ function syncFirstGoal(dist) {
     if (state._nudgeX == null || Math.hypot(px - state._nudgeX, pz - state._nudgeZ) > 0.35) { state._nudgeX = px; state._nudgeZ = pz; state._lastMoveAt = now; }
     state._stuck = (now - (state._lastMoveAt || now)) > 25000; }
   /* #296 the fallback fires once: 30 s of walking, nothing collected, nothing stamped yet. */
-  { if (state._fgT0 == null) state._fgT0 = Date.now();
+  { if (state._fgT0 == null) { state._fgT0 = Date.now();
+      /* #296 the fallback needs its own clock: syncFirstGoal otherwise runs on distance changes and during the traveler
+         mission only, so a player walking with nothing collected could reach 30 s without a single pass. */
+      if (!state._fgTick) state._fgTick = setInterval(() => { try { syncFirstGoal(); } catch (e) {} }, 1000); }
     if (!state._gemNudge && !state._fgStamp && (state._collected || 0) < 1 && state._moved &&
         state.stage === 'play' && !state.transit && (Date.now() - state._fgT0) > 30000) {
       state._gemNudge = true; try { showGemNudge(); } catch (e) {}
