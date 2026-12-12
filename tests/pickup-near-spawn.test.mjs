@@ -45,3 +45,18 @@ test('the server has a spawn point for the hub and a default for every other cit
   assert.match(src, /const SPAWN_AT = \{ elysiumhub: \[0, -16\.6\], kerala: \[-20, -216\], default: \[0, 10\] \}/);
   assert.match(src, /nearestSpots\(city, NEAR_SPAWN\)/, 'slot construction asks for the nearest spots');
 });
+
+test('the near slots are ahead of the spawn, inside the forward cone, not beside it', () => {
+  const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  assert.match(src, /function inForwardCone/, 'the forward cone exists');
+  assert.match(src, /dz > -2\) return false/, 'a spot at or behind the player is not preferred');
+  assert.match(src, /Math\.abs\(dx\) <= Math\.abs\(dz\) \* 0\.6/, 'the cone is about 31 degrees either side');
+  assert.match(src, /inForwardCone\(p\[0\], p\[1\], sp\) \? d : d \+ 1e4/, 'cone spots win before distance decides');
+});
+
+test('the hub has spots ahead of the spawn so a new player has something to walk toward', () => {
+  const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+  assert.match(src, /out\.push\(\[0, -19\], \[-1\.8, -20\.4\], \[1\.8, -20\.4\]\)/, 'three plaza-path spots exist');
+  const spawnZ = -16.6;
+  for (const z of [-19, -20.4]) assert.ok(z < spawnZ - 2, 'each is in front of the player, not beside');
+});

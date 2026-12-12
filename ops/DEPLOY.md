@@ -15,6 +15,22 @@ deploy with the old script, and fix the loop before turning it back on.
 - The check named `suite` (GitHub Actions, `.github/workflows/suite.yml`) must pass on the head commit.
 - Force pushes and branch deletion are off.
 
+## Reviews before merging
+Every pull request gets its Codex review read before it merges, including the ones this agent opens itself. The review lands a
+few minutes after the PR opens; read `pulls/<n>/comments` for inline findings and the issue comments for the review state,
+fix anything real, and push again before merging. A review that lands after a merge is an incident: it gets fixed in the next
+ship, with a note to the maintainer.
+
+### When the reviewer is unavailable
+A change may merge without its review only when all three hold:
+- it is small and mechanical,
+- it fixes a finding the reviewer itself raised,
+- the full suite covers it and is green on that commit.
+
+Anything bigger waits for the review to be available. When the exception is used, post the full diff in the PR with a
+line-by-line note on what each line changes and why, so a written self-review is on the record, and run the review on that
+commit when the reviewer is available again. If it then finds something, that is an incident under the rule above.
+
 ## If the loop is ever blocked
 Turn the pull-request requirement off on `main`, deploy with `/home/sandbox/deploy.sh`, and turn it back on once the cause is fixed.
 A blocked loop is worse than a sloppy merge, so the fallback is written down here rather than remembered.
