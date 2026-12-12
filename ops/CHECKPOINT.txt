@@ -1,4 +1,4 @@
-time: Sun Dec 13 02:47:38 IST 2026
-current item: #298 first-touch funnel live
-next step: report first real numbers once sessions accumulate (query in RIG-NOTES); prove first_stamp_ms with a real stamp; review debt on 4 merged commits
-last main commit: 1d08604 funnel: first-touch times on arrivals, additive and write-once (#298) (#295)
+time: Sun Dec 13 04:19:30 IST 2026
+current item: #299 return line live
+next step: review debt on 949392ee, f21969fb, 1d086047; chip before/after frame; funnel numbers once real sessions exist
+last main commit: 241461e onboarding: the line a first session ends on (#299) (#296)
