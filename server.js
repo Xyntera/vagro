@@ -297,7 +297,10 @@ async function initPostgres(databaseUrl) {
     async findByName(name, includeMarked) { const r = await pool.query('SELECT id, name, handle FROM players WHERE lower(name)=lower($1) AND (test_marker IS NULL OR $2::boolean) LIMIT 3', [name, !!includeMarked]); return r.rows; }, /* #195 friends: exact name lookup */
     async findByHandle(handle, includeMarked) { const r = await pool.query('SELECT id, name, handle FROM players WHERE handle IS NOT NULL AND lower(handle)=lower($1) AND (test_marker IS NULL OR $2::boolean) LIMIT 3', [handle, !!includeMarked]); return r.rows; }, /* #242 handles: exact handle lookup, unique by index */
     async setHandle(id, handle) { await pool.query('UPDATE players SET handle=$2 WHERE id=$1', [id, handle || null]); }, /* #242 handles: the one write path for the column, used by the claim screen */
-    async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2 WHERE id=$1', [id, marker || null]); },
+    /* #450 marking a row clears any Founder number it took by accident, in the same statement: there is no window where a
+       row is marked and still numbered. Unmarking leaves the number alone - nothing is ever reissued or renumbered, so a
+       gap in the sequence is the only cost, and a gap is honest where a rig holding a number is not. */
+    async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2, founder_no = CASE WHEN $2::text IS NULL THEN founder_no ELSE NULL END WHERE id=$1', [id, marker || null]); },
     async setStreak(id, streak, day) { await pool.query('UPDATE players SET streak=$2, last_day=$3 WHERE id=$1', [id, streak, day]); },
     async setTz(id, off) { await pool.query('UPDATE players SET tz_offset=$2 WHERE id=$1 AND tz_offset<>$2', [id, Number(off) || 0]); }, /* #375 one write, only when it changes */ /* #304 the one write path for the streak columns */ /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
     /* #312 the one write path for the funnel column: first touch only, so at most one write per step per player, ever */
@@ -617,7 +620,7 @@ function initJson(file) {
   return {
     kind: 'json-file (development only - not durable on Heroku)',
     async getPlayer(id) { return data.players[id] || null; },
-    async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) p.testMarker = marker; else delete p.testMarker; save(); },
+    async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async claimTraveler() { return false; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
