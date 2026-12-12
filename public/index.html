@@ -609,7 +609,9 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     var mod=document.createElement('script');
     mod.type='module'; mod.src='/dist/app.js'; mod.id='app-module';
     mod.addEventListener('load', function(){ pct(80); });
-    mod.addEventListener('error', function(){ if(line) line.textContent='The world did not load.'; if(retry) retry.hidden=false; });
+    /* #278 measured with the bundle request blocked: the failure showed at 1.5 s and then the 9 s "still loading" timer
+       replaced it with reassurance. Once it has failed, it stays failed. */
+    mod.addEventListener('error', function(){ clearTimeout(slow); clearTimeout(fail); if(line) line.textContent='The world did not load.'; if(retry) retry.hidden=false; });
     document.body.appendChild(mod);
     /* The screen closes when the card or the world is really on screen, not when a stage is merely set: measured on a
        local build, the stage read 'intro' while both the intro and the join card were still hidden, so closing on any
