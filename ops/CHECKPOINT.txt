@@ -1,4 +1,4 @@
-time: Sat Dec 12 23:24:29 IST 2026
-current item: #290 camera starts at its framing (live 1a38121)
-next step: server-owned item slots near spawn; remove local seeding for every player; assert every world item has a slot id
-last main commit: 1a38121 #290 the camera starts at its framing: snap it at the handoff instead of easing in from 25 m behind (#289)
+time: Sun Dec 13 02:27:01 IST 2026
+current item: #296 first-two-minutes copy live
+next step: items 1-3 from main: hide city-goal and streak until first collect; name chips only when the avatar is in frame; funnel numbers (time to first move/collect/stamp, share within 10 s)
+last main commit: 949392e onboarding: one instruction at spawn, pill waits for the spire (#296) (#293)
