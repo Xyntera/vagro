@@ -395,6 +395,9 @@ function pushToast(text, key, deco) {
 /* ---------- stage / panels ---------- */
 function setStage(s) {
   if(s!=='play')closeRideSheets();
+  /* #298 the clock the first-touch numbers are measured from starts when play does, not at the first touch: measured from
+     the first touch, every first touch is zero. */
+  if (s === 'play' && state._sessionT0 == null) state._sessionT0 = Date.now();
   state.stage = s;
   $('intro').hidden = s !== 'intro';
   $('play').hidden = s === 'intro';
@@ -840,6 +843,18 @@ function landmarkOnScreen() {
 }
 /* #297 the first collect is the handover: before it the walk hint is the only instruction, after it the pill is. */
 function firstCollected() { return (state._collected || 0) >= 1; }
+/* #298 first-touch times, measured on the client and sent as numbers: the server stores them once per session and never
+   overwrites, so the funnel can say how long each step took, not only whether it happened. Milliseconds from the
+   session start, which is the join. */
+function touch(key) { if (state[key] == null) { if (state._sessionT0 == null) state._sessionT0 = Date.now(); state[key] = Date.now() - state._sessionT0; } return state[key]; }
+function firstTouches() {
+  if (state._sessionT0 == null) return null;
+  const out = {};
+  if (state._firstMoveMs != null) out.firstMoveMs = state._firstMoveMs;
+  if (state._firstCollectMs != null) out.firstCollectMs = state._firstCollectMs;
+  if (state._firstStampMs != null) out.firstStampMs = state._firstStampMs;
+  return Object.keys(out).length ? out : null;
+}
 /* #296 the safety net: one plain instruction for a player who has walked for 30 s and picked nothing up. */
 function showGemNudge() {
   const el = moveHintEl(); if (!el) return;
@@ -2576,8 +2591,8 @@ async function ping() {
     const pr = await api('/players/' + state.account.playerId + '/ping', {
       method: 'POST',signal:abort.signal,
       body: JSON.stringify((state.transit || state._protoPrague) // 150/170: the broadcast stays the frozen departure snapshot - the origin avatar stands at the gate; transit/preview coords/altitude/vehicle never reach the origin room
-        ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, movedEver: !!state._moved, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }
-        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
+        ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }
+        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
     });
     if (state.account !== account || pr?.positionAccepted === false) return;
     if (g === state._cityGen && c === state.city) state._positionSuppressed = !!pr?.positionSuppressed;
@@ -2659,6 +2674,7 @@ async function onCollect(p) {
       /* #297 the first collect is the handover point: the walk hint has been followed, so it retires and the pill takes
          over; the city goal and the streak were held back on the first screen and come back with it. */
       if (state._collected === 1) {
+        try { touch('_firstCollectMs'); } catch (e) {}
         try { hideMoveHint(true); } catch (e) {}
         const tc0 = document.getElementById('thumb-cue'); if (tc0) tc0.hidden = true;
         const gl0 = document.querySelector('.lk-goal'); if (gl0) gl0.style.display = ''; /* the class rule beats [hidden], so the inline display is what holds it back */
@@ -2847,7 +2863,7 @@ function updatePlayer(dt) {
   { const tv = taxiStep(dt);taxiStatus(); if (tv) { const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw); ix = sn * tv[1] - cs * tv[0]; iz = sn * tv[0] + cs * tv[1]; } }
   const mag = Math.hypot(ix, iz);
   player.moving = mag > .001; // #172 the stick dead zone lives in shapeStick; 0.12 used to clip that curve. Keys are still ±1.
-  if (player.moving && !state._moved) { state._moved = true; document.body.classList.add('lk-moved'); try { ping(); } catch (e) { /* #368 send the first-move flag at once instead of waiting for the next 4 s ping, so a player who leaves after one drag is still recorded */ } } /* #213 TAP TO TALK waits for a real first move: the mic button stays, only the words that invite a permission prompt hold back */
+  if (player.moving && !state._moved) { state._moved = true; try { touch('_firstMoveMs'); } catch (e) {} document.body.classList.add('lk-moved'); try { ping(); } catch (e) { /* #368 send the first-move flag at once instead of waiting for the next 4 s ping, so a player who leaves after one drag is still recorded */ } } /* #213 TAP TO TALK waits for a real first move: the mic button stays, only the words that invite a permission prompt hold back */
   if (state._jumpAt) flushJump();
   shoreGuideUpdate(performance.now()); /* #20 */
   if (!player.moving) player._sp = .35;
@@ -3902,7 +3918,7 @@ function showArrival(nm) {
   const el = $('landmark-arrival'); if (!el) return;
   prefSet('fgstampcity', state.city); /* #214 the next-step pill retires once the player reaches a different city */
   if (prefGet('starkey', '') !== '1') { prefSet('starkey', '1'); state._starLegend = true; } /* #215 the star says what it means, in place, for the first stamp only */
-  const justStamped = bumpGoal('stamp', null, 1, { quiet: true }); sfxStamp(); markStep('stamp'); /* #198 batch 2 */
+  const justStamped = bumpGoal('stamp', null, 1, { quiet: true }); sfxStamp(); markStep('stamp'); try { touch('_firstStampMs'); } catch (e) {} /* #198 batch 2 */
   (state._passport = state._passport || {})[state.city] = nm; // session-only landmark stamps; never persisted, no points
   try { recordVisit(localStorage, state.account?.playerId, state.city); } catch { /* Session stamps work without storage. */ }
   try { // trail progress toast: tell the player how far each trail has come when this city is a stop on it
