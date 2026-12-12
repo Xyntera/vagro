@@ -413,8 +413,7 @@ let moveHintTried = false;
 function moveHintEl() { return document.getElementById('move-hint'); }
 const leftyOn = () => prefGet('lefty', '0') === '1';
 function syncSideHints() { /* #238 the movement hint and the canvas label both say which side does what, so both follow the Left-handed setting from one place */
-  const sp = moveHintEl() && moveHintEl().querySelector('span');
-  if (sp && sp.textContent !== 'drag anywhere to walk') sp.textContent = moveHintLook(leftyOn());
+  /* #296 the hint is one line now (the look cue was cut): nothing to rewrite per side */
   const cv = document.getElementById('canvas');
   if (cv && cv.setAttribute) cv.setAttribute('aria-label', canvasLabel(leftyOn()));
 }
@@ -453,7 +452,7 @@ function idleNudgeOn() {
 function idleNudgeOff() {
   const tc = document.getElementById('thumb-cue'); if (tc) tc.classList.remove('is-idle');
   const sp = moveHintEl() && moveHintEl().querySelector('span');
-  const want = moveHintLook(leftyOn()); if (sp && sp.textContent !== want) sp.textContent = want; /* #238 */
+  /* #296 single line, no per-side rewrite */
 }
 function armIdleNudge() {
   if (state._idleArmed || state._mvSeen || prefGet('seenmove', '') === '1') return;
@@ -830,6 +829,22 @@ function missionStep() {
   }
   return null;
 }
+/* #296 the spire has to be on screen before the pill asks a new player to walk to it: a distance to something off
+   frame is noise beside the one instruction already up. Projection only, no new state. */
+const _fgV = new Vector3();
+function landmarkOnScreen() {
+  if (!camera) return false;
+  _fgV.set(0, 5, -26).project(camera);
+  if (_fgV.z > 1) return false;
+  return Math.abs(_fgV.x) < 0.9 && Math.abs(_fgV.y) < 0.9;
+}
+/* #296 the safety net: one plain instruction for a player who has walked for 30 s and picked nothing up. */
+function showGemNudge() {
+  const el = moveHintEl(); if (!el) return;
+  const b = el.querySelector('b'); if (b) b.textContent = 'Walk into the gem.';
+  el.dataset.nudge = '1'; el.hidden = false;
+  setTimeout(() => { if (el.dataset.nudge === '1') { el.dataset.nudge = ''; el.hidden = true; } }, 7000);
+}
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
   /* #378 the second nudge: a player who has not moved for 25 s gets the pill's count turned into a direction. 25 s is chosen
@@ -838,6 +853,15 @@ function syncFirstGoal(dist) {
   { const now = Date.now(), px = player ? player.x : 0, pz = player ? player.z : 0;
     if (state._nudgeX == null || Math.hypot(px - state._nudgeX, pz - state._nudgeZ) > 0.35) { state._nudgeX = px; state._nudgeZ = pz; state._lastMoveAt = now; }
     state._stuck = (now - (state._lastMoveAt || now)) > 25000; }
+  /* #296 the fallback fires once: 30 s of walking, nothing collected, nothing stamped yet. */
+  { if (state._fgT0 == null) { state._fgT0 = Date.now();
+      /* #296 the fallback needs its own clock: syncFirstGoal otherwise runs on distance changes and during the traveler
+         mission only, so a player walking with nothing collected could reach 30 s without a single pass. */
+      if (!state._fgTick) state._fgTick = setInterval(() => { try { syncFirstGoal(); } catch (e) {} }, 1000); }
+    if (!state._gemNudge && !state._fgStamp && (state._collected || 0) < 1 && state._moved &&
+        state.stage === 'play' && !state.transit && (Date.now() - state._fgT0) > 30000) {
+      state._gemNudge = true; try { showGemNudge(); } catch (e) {}
+    } }
   if (el.dataset.stamp === '1') el.dataset.stamp = ''; /* #359 the chevron rule is per state, so clear it on every pass */
   if (el.dataset.trail === '1') el.dataset.trail = ''; /* #441 the trail pill may use the wider line; every other state goes back to the normal width */
   /* #337 while the mission is on its collect step the daily line carries it, count and all, so the pill stands down:
@@ -866,6 +890,9 @@ function syncFirstGoal(dist) {
   if (state._fgStamp == null) { try { state._fgStamp = (goalState().n.stamp || 0) >= 1; } catch { state._fgStamp = false; } }
   /* #359 arriving in a city whose landmark is not stamped yet: the queue's next step speaks at once. #214 retires "Visit another city" after the player travels, but a retired instruction is not an empty screen - the stamp is a different instruction and it is standing right there. The chip stands down on its own because the pill now carries the same distance, and the chevron hides because the landmark is in view. */
   if (state._fgNext && missionStep() === 'stamp') {
+    /* #296 two states, not three: before the first collect the screen carries the walk hint alone, and after it the
+       pill only speaks once the spire is actually in frame. Returning players (already stamped) keep the old rule. */
+    if (!state._fgStamp && ((state._collected || 0) < 1 || !landmarkOnScreen())) { if (!el.hidden) el.hidden = true; return; }
     const lab = $('first-goal-label'), num = $('first-goal-count');
     const label = state.city === 'elysiumhub' ? 'Stamp the spire' : 'Stamp the landmark';
     const d = player ? Math.round(Math.hypot(player.x, player.z + 26)) : null;
@@ -935,6 +962,9 @@ function syncFirstGoal(dist) {
   if (el.dataset.next === '1') { if (!el.hidden) el.hidden = true; return; } /* #214 the next step is done: the pill has said everything it needs to, so it stays gone */
   if (state._fgStamp && !el.classList.contains('is-live')) { el.hidden = true; return; }
   if (prefGet('fgoal', '0') === '1' && !el.classList.contains('is-live')) { el.hidden = true; return; } /* #209 first session only: once the goal is stamped the pill has done its job for good, not just for today */
+  /* #296 two states, not three: this is the branch a brand-new player sees, so it waits for the first collect and for
+     the spire to be in frame. Nothing collected and nothing stamped means the walk hint has the screen to itself. */
+  if (!state._fgStamp && ((state._collected || 0) < 1 || !landmarkOnScreen())) { if (!el.hidden) el.hidden = true; return; }
   if (dist == null && player) dist = Math.round(Math.hypot(player.x, player.z + 26));
   const label = state.city === 'elysiumhub' ? 'Stamp the spire' : 'Stamp the landmark';
   /* #378 the first-session pill carries the same nudge: this is the branch a brand-new player actually sees, because the
