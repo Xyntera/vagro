@@ -116,7 +116,10 @@ export function idbAdapter(dbName = 'vagro-world-cache') {
 /* #293 turn a built city into something storable: the merged meshes as raw buffers plus the plain-data half of the
    descriptor. Functions are deliberately dropped - they are rebuilt from this data by makeCityDescriptor, so a stored
    city can never carry a closure that disagrees with the data it came from. */
-const PLAIN_FIELDS = ['places', 'colliders', 'itemSpots', 'occluders', 'roads', 'stage', 'plaza', 'airport', 'ferry', 'spawn', 'beachBalls', 'surf', 'pool', 'harbour', 'waterDepth', 'sky', 'fog', 'sun', 'parkRectGuard', 'sideStreets', 'clothingVenue', 'roadGate', 'mapRivers'];
+/* every field a rebuilt city needs and that is plain data. Anything generated during a build but not derivable from the
+   city definition belongs here, or a cache hit would have to invent it. Functions are never stored; they are rebuilt. */
+const PLAIN_FIELDS = ['places', 'colliders', 'itemSpots', 'occluders', 'roads', 'stage', 'plaza', 'airport', 'ferry', 'spawn', 'beachBalls', 'surf', 'pool', 'harbour', 'waterDepth', 'sky', 'fog', 'sun', 'parkRectGuard', 'sideStreets', 'clothingVenue', 'roadGate', 'mapRivers',
+  'boatColliders', 'hasPool', 'boatData', 'shoreData', 'scalars'];
 
 export function serializeDescriptor(desc) {
   if (!desc || !desc.group) return null;
@@ -136,6 +139,12 @@ export function serializeDescriptor(desc) {
   });
   const data = {};
   for (const k of PLAIN_FIELDS) if (desc[k] !== undefined) data[k] = desc[k];
+  /* the boat object carries methods, so only its data half is storable */
+  if (desc.boat && typeof desc.boat === 'object') data.boatData = { ax: desc.boat.ax, line: desc.boat.line, sg: desc.boat.sg, colliders: desc.boat.colliders };
+  if (desc.harbour && typeof desc.harbour === 'object') data.shoreData = { ax: desc.harbour.ax, line: desc.harbour.line, sg: desc.harbour.sg };
+  /* the scalars the rebuilt functions close over: a hit must not have to guess any of them */
+  data.scalars = {};
+  for (const k of ['S', 'lim', 'SHORE_ON', 'ESH', 'SWIM_OUT', 'BALL_OUT', 'RING', 'shoreMax', 'stageH', 'circR1', 'rcuts']) if (desc[k] !== undefined) data.scalars[k] = desc[k];
   return { meshes, data };
 }
 

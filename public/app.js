@@ -4678,6 +4678,44 @@ function showCityLoad(text, frac) {
   if (el.hidden) el.hidden = false;
 }
 function hideCityLoad() { const el = $('city-load'); if (el) el.hidden = true; }
+
+/* #295 a build that fails used to leave an empty world and nothing else: the error went into a console the player never
+   sees and the fault containment swallowed it. Every caught build failure now leaves a record (error, message, stack,
+   city, when), shows one plain sentence with a retry, and keeps the last five for the next report. */
+const BUILD_FAIL_KEY = 'lk.buildfail.v1';
+function recordBuildFailure(err, city, where) {
+  const rec = {
+    at: new Date().toISOString(),
+    city: city || (state && state.city) || null,
+    where: where || 'build',
+    message: String((err && err.message) || err || 'unknown').slice(0, 300),
+    stack: String((err && err.stack) || '').slice(0, 1500),
+    stage: state && state.stage,
+    ua: (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent.slice(0, 120) : '',
+  };
+  try { window.__lkBuildFailures = ((window.__lkBuildFailures || []).concat([rec])).slice(-5); } catch (_) {}
+  try { const prev = JSON.parse(localStorage.getItem(BUILD_FAIL_KEY) || '[]'); prev.push(rec); localStorage.setItem(BUILD_FAIL_KEY, JSON.stringify(prev.slice(-5))); } catch (_) {}
+  try { console.error('city build failed', rec.city, rec.where, rec.message, rec.stack); } catch (_) {}
+  return rec;
+}
+function showBuildFailure(rec) {
+  const el = $('city-load'), msg = $('city-load-fail-msg'), box = $('city-load-fail');
+  if (!el || !box) return;
+  el.classList.add('is-failed');
+  if (msg) msg.textContent = 'That city could not open. Try again, or send this to support: ' + (rec && rec.message ? rec.message : 'unknown error');
+  box.hidden = false;
+  el.hidden = false;
+  const line = $('city-load-text'); if (line) line.textContent = 'Could not open the city';
+  const retry = $('city-load-retry');
+  if (retry && !retry._wired) { retry._wired = 1; retry.onclick = () => { hideBuildFailure(); try { location.reload(); } catch (_) {} }; }
+  const copy = $('city-load-copy');
+  if (copy && !copy._wired) { copy._wired = 1; copy.onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(window.__lkBuildFailures || [], null, 1)); pushToast('Details copied'); } catch (_) { pushToast('Could not copy'); } }; }
+}
+function hideBuildFailure() {
+  const el = $('city-load'), box = $('city-load-fail');
+  if (el) el.classList.remove('is-failed');
+  if (box) box.hidden = true;
+}
 function cityLoadPaint(force) {
   const now = performance.now();
   if (!force && now - cityLoadPaintedAt < 180) return null;
@@ -4751,19 +4789,21 @@ async function loadCityBody(id, gen) {
              (25 m behind and low on the hub) and the first frames are shot from there: near items fill the corners.
              Run the same update a few times with a coarse step so the first playable frame is the intended view. */
           try { for (let i = 0; i < 8; i++) updateCamera(0.4); } catch (_) {}
-        } earlyHandedOff = true; hideCityLoad(); state._cityBusy = false; state._cityReveal = 0; window.__earlyPlayAt = Math.round(performance.now()); setStage('play'); } catch (e) { window.__earlyErr = String(e).slice(0, 120); } } : null;
+        } earlyHandedOff = true; hideCityLoad(); state._cityBusy = false; state._cityReveal = 0; window.__earlyPlayAt = Math.round(performance.now()); setStage('play'); } catch (e) { window.__earlyErr = String(e).slice(0, 120); recordBuildFailure(e, id, 'early-handoff'); } } : null;
     const built = id === 'kerala' ? buildWorld(scene) : await buildCity(scene, id, pace, early);
     if (!alive()) throw cityLoadStop();
     worldData = applyDuskGrade(built); pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */
     try { state._matMerged = dedupeMaterials(built && built.group ? built.group : scene); } catch (e) {} /* #285 identical materials become one instance */
   }
   catch (err) { if (earlyHandedOff) { earlyHandedOff = false; state._cityBusy = true; } /* #288 the early handoff cleared the guard; a city that fails after it must hand the guard and the loader back before the Hub fallback loads */
+    /* #295 the failure is recorded before anything is repaired, so the record survives the fallback */
+    const _fail = recordBuildFailure(err, id, 'loadCityBody');
     /* fault containment: a broken city builder must not leave an empty scene. Drop whatever it half-added, then fall back to the Hub (or rethrow if the Hub itself fails) */
     for (const c of [...scene.children]) if (!_kids.has(c)) { scene.remove(c); disposeVehicleModel(c); }
     worldData = null;
     if (err && err.cityLoadStop) return false;
     console.error('city build failed', id, err);
-    if (id === 'elysiumhub' || id === 'kerala') { hideCityLoad(); state._cityBusy = false; state._cityReveal = 0; throw err; }
+    if (id === 'elysiumhub' || id === 'kerala') { state._cityBusy = false; state._cityReveal = 0; showBuildFailure(_fail); throw err; /* #295 the screen stays up with a retry rather than an empty world */ }
     pushToast('That city could not load. Taking you to the Hub.', null, true);
     return loadCityBody('elysiumhub', gen);
   }
@@ -4784,6 +4824,7 @@ async function loadCityBody(id, gen) {
   syncPickups();
   { const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     camera.position.set(cam.target.x - Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z - Math.cos(cam.yaw) * cp * cam.dist); camera.lookAt(cam.target); }
+  hideBuildFailure(); /* #295 a good load clears the previous failure */
   state._trav = null; if (id !== 'kerala' && LANDMARK_NAMES[id]) spawnTraveler(id);
   $('brand-city').textContent = id === 'kerala' ? 'Kerala' : (innerWidth <= 520 && CITY_DEFS[id].name.includes(' - ') ? CITY_DEFS[id].name.split(' - ').pop() : CITY_DEFS[id].name); /* phones: the long district title pushed the pts pill to a second row, show only the district */
   if (!alive()) return false;

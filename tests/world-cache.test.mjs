@@ -107,3 +107,15 @@ test('an empty or broken descriptor serialises to null rather than throwing', ()
   assert.equal(serializeDescriptor(null), null);
   assert.equal(serializeDescriptor({}), null);
 });
+
+test('the payload carries the plain data a hit cannot recompute, and the scalars the functions close over', () => {
+  const g = new fakeThree.Group();
+  const desc = { group: g, colliders: [], stage: { x: 0, z: -26, w: 4, d: 3, h: 1, ramp: 2 }, harbour: { ax: 'z', line: 90, sg: -1 }, boat: { ax: 'z', line: 90, sg: -1, colliders: [], nearShore() { return true; } }, boatColliders: [{ x: 1 }], hasPool: true, pool: { x0: 0, z0: 0, x1: 1, z1: 1 }, S: 120, lim: 115, SHORE_ON: true, ESH: false, SWIM_OUT: 12, BALL_OUT: 6, RING: 90, shoreMax: 100 };
+  const st = serializeDescriptor(desc);
+  assert.ok(st.data.stage, 'stage is stored');
+  assert.deepEqual(st.data.shoreData, { ax: 'z', line: 90, sg: -1 });
+  assert.deepEqual(st.data.boatData, { ax: 'z', line: 90, sg: -1, colliders: [] }, 'the boat keeps its data, not its methods');
+  assert.equal(st.data.scalars.lim, 115);
+  assert.equal(st.data.scalars.SWIM_OUT, 12);
+  assert.equal(JSON.stringify(st).includes('nearShore'), false, 'no method leaks into the payload');
+});

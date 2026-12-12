@@ -1747,6 +1747,13 @@ body.lk-card-up #daily-line { display: none !important; } /* #389 while someone 
    that cannot go stale as more HUD pieces are added. */
 #root.boot-early #play > :not(#onboard), #root.boot-early #toasts { visibility: hidden; }
 
+/* #295 the failure state of the city loader: one plain sentence, a retry, and a copy button, all 44px */
+#city-load-fail { display: flex; flex-direction: column; gap: 10px; align-items: stretch; margin-top: 14px; }
+#city-load-fail[hidden] { display: none !important; }
+#city-load-fail-msg { margin: 0; text-align: center; color: #f3d9c6; font-size: 14px; line-height: 1.35; }
+#city-load-fail .lk-btn { min-height: 44px; }
+#city-load.is-failed .city-load-track { display: none; }
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
