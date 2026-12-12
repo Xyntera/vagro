@@ -1,4 +1,4 @@
-time: Sat Dec 12 05:25:09 IST 2026
-current item: #441 trail line on the stamp card + trail pill live (742e7d4)
-next step: #441b width fix for the trail pill; marked-account name labels still render in the world
-last main commit: 742e7d4 #441b the trail pill may use the full line so the next city never spills past its edge (#235)
+time: Sat Dec 12 05:28:45 IST 2026
+current item: #441c route-level person-surface test + ops note on the flaky required check (f821ac6)
+next step: next: nothing open from main; watches running
+last main commit: f821ac6 #441c the nearby-players route must ask for marked accounts with the viewer's own kind, pinned by a test; ops note on a required check that fails on green code (#236)
