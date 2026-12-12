@@ -1,0 +1,44 @@
+/* #251 the bundle entry names its chunks by content hash and every deploy deletes the previous build's chunks, so a
+   cached entry must never outlive its chunks. The dist files have to revalidate on every load; the rest of the static
+   files keep their cache. This spawns the real server, because a header that ships and is never run is the #311 hole. */
+import { spawn } from 'child_process';
+import { fileURLToPath } from 'url';
+import path from 'path';
+import fs from 'fs';
+import net from 'net';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const freePort = () => new Promise(res => { const s = net.createServer(); s.once('error', () => res(0)); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const PORT = await freePort();
+const DATA = '/tmp/lk-distcache-' + process.pid + '.json';
+const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, stdio: 'ignore', env: Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' }) });
+const cleanup = () => { try { srv.kill('SIGKILL'); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
+process.on('exit', cleanup);
+
+const base = 'http://127.0.0.1:' + PORT;
+let up = false;
+for (let i = 0; i < 100 && !up; i++) { await new Promise(r => setTimeout(r, 100)); up = await fetch(base + '/api/health').then(r => r.ok).catch(() => false); }
+if (!up) { console.log('FAIL server did not start'); cleanup(); process.exit(1); }
+
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
+const cc = async p => (await fetch(base + p)).headers.get('cache-control') || '';
+
+const distDir = path.join(ROOT, 'public', 'dist');
+const chunk = fs.readdirSync(distDir).find(f => f.startsWith('chunk-') && f.endsWith('.js'));
+
+ok((await cc('/dist/app.js')) === 'no-cache', 'the bundle entry revalidates: ' + await cc('/dist/app.js'));
+if (chunk) ok((await cc('/dist/' + chunk)) === 'no-cache', 'a hashed chunk revalidates too: ' + await cc('/dist/' + chunk));
+ok(/max-age=300/.test(await cc('/style.min.css')), 'the stylesheet keeps its cache');
+ok((await cc('/play')) === 'no-cache', 'the page itself is never cached');
+
+/* the revalidation has to be cheap, or no-cache means a full re-download on every load */
+const first = await fetch(base + '/dist/app.js');
+const etag = first.headers.get('etag');
+ok(!!etag, 'the entry carries an ETag');
+const again = await fetch(base + '/dist/app.js', { headers: { 'if-none-match': etag } });
+ok(again.status === 304, 'an unchanged entry answers 304, not the whole file: ' + again.status);
+
+console.log('dist cache: ' + pass + ' passed, ' + fail + ' failed');
+cleanup();
+process.exit(fail ? 1 : 0);

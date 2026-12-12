@@ -1227,7 +1227,12 @@ function serveStatic(req, res, pathname) {
         STATIC_CACHE.set(file, entry);
       } catch { send(res, 404, { error: 'not found' }); return; }
     }
-    const cacheControl = ext === '.html' ? 'no-cache' : GZIP_EXTS.has(ext) ? 'public, max-age=300' : 'public, max-age=3600';
+    /* #251 the bundle entry names its chunks by content hash, and every deploy removes the previous build's chunks. A
+       browser that kept app.js for its 300 s cache window would then ask for a chunk that no longer exists, so a lazy
+       import (Launchpad, football) failed with a 404 until the cache expired. The dist files now revalidate every load
+       (ETag, so an unchanged file costs a 304) and a reload can never pair an old entry with new chunks. */
+    const inDist = relative.startsWith('dist' + path.sep);
+    const cacheControl = ext === '.html' || inDist ? 'no-cache' : GZIP_EXTS.has(ext) ? 'public, max-age=300' : 'public, max-age=3600';
     if (req.headers['if-none-match'] === entry.etag) { res.writeHead(304, { 'ETag': entry.etag, 'Cache-Control': cacheControl }); res.end(); return; }
     const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cacheControl, 'ETag': entry.etag, 'Vary': 'Accept-Encoding' };
     const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
