@@ -4744,7 +4744,8 @@ async function loadCityBody(id, gen) {
     worldData = applyDuskGrade(built); pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */
     try { state._matMerged = dedupeMaterials(built && built.group ? built.group : scene); } catch (e) {} /* #285 identical materials become one instance */
   }
-  catch (err) { /* fault containment: a broken city builder must not leave an empty scene. Drop whatever it half-added, then fall back to the Hub (or rethrow if the Hub itself fails) */
+  catch (err) { if (earlyHandedOff) { earlyHandedOff = false; state._cityBusy = true; } /* #288 the early handoff cleared the guard; a city that fails after it must hand the guard and the loader back before the Hub fallback loads */
+    /* fault containment: a broken city builder must not leave an empty scene. Drop whatever it half-added, then fall back to the Hub (or rethrow if the Hub itself fails) */
     for (const c of [...scene.children]) if (!_kids.has(c)) { scene.remove(c); disposeVehicleModel(c); }
     worldData = null;
     if (err && err.cityLoadStop) return false;

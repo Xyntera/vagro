@@ -2783,6 +2783,9 @@ const PLAZA_NOTCH = {
      triangles inside a city-sized caster and the gate can no longer see them, so they
      were still rendered into the sun shadow. Same threshold, same look, fewer shadow triangles. */
   if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies]); }
+  /* #288 the merge is the last long synchronous stretch before the extras and the side streets, so a second frame
+     goes out here: the player is walking, and every pass after this one starts from a screen that has been drawn. */
+  if (onEarly) { try { await new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0))); } catch (_) {} }
   const lim = S - 5;
   if (id === 'hongkong') extrasHK(world, colliders, places, S, roadAsphalt);
   if (id === 'dubai') extrasDubai(world, colliders, places, roadAsphalt);
