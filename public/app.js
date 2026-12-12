@@ -376,18 +376,17 @@ function hideMoveHint(remember) {
   if (el && !el.hidden) el.hidden = true;
   if (remember) prefSet('seenmove', '1');
 }
-/* #366 the idle nudge: eight seconds with no movement and the thumb ring gives one slow glow, then one every ten
-   seconds for as long as the player still has not moved. On the first glow the walk card's second line swaps to
-   "drag anywhere to walk". Same ring, same card, no new element, no extra text, and all of it stops on the first move. */
-let idleNudgeT = 0;
-function idleNudgeOn() {
-  const sp = moveHintEl() && moveHintEl().querySelector('span');
-  if (sp && sp.textContent !== 'drag anywhere to walk') sp.textContent = 'drag anywhere to walk';
+function updateTouchInstructions(idle = false) {
+  const lefty = document.body.dataset.lefty === '1';
+  const moveSide = lefty ? 'right' : 'left';
+  const lookSide = lefty ? 'left' : 'right';
+  const hint = moveHintEl()?.querySelector('span');
+  if (hint) hint.textContent = idle ? 'drag the ' + moveSide + ' side to walk' : 'drag the ' + lookSide + ' side to look';
+  $('canvas').setAttribute('aria-label', 'Vagro 3D world. Use WASD or arrow keys to walk. On touchscreens, drag on the ' + moveSide + ' to walk. Drag or pinch on the ' + lookSide + ' to look or zoom.');
 }
 function idleNudgeOff() {
   const tc = document.getElementById('thumb-cue'); if (tc) tc.classList.remove('is-idle');
-  const sp = moveHintEl() && moveHintEl().querySelector('span');
-  if (sp && sp.textContent !== 'drag the right side to look') sp.textContent = 'drag the right side to look';
+  updateTouchInstructions();
 }
 function armIdleNudge() {
   if (state._idleArmed || state._mvSeen || prefGet('seenmove', '') === '1') return;
@@ -395,7 +394,7 @@ function armIdleNudge() {
   const tc = document.getElementById('thumb-cue'); if (!tc) return;
   tc.classList.add('is-idle'); /* the CSS animation carries the 8 s delay, so the first glow lands exactly eight seconds after the pad appears */
   const ring = tc.querySelector('.lk-tc-ring');
-  if (ring) ring.addEventListener('animationstart', ev => { if (ev.animationName === 'lk-tc-idle' && !state._mvSeen) idleNudgeOn(); });
+  if (ring) ring.addEventListener('animationstart', ev => { if (ev.animationName === 'lk-tc-idle' && !state._mvSeen) updateTouchInstructions(true); });
 }
 /* #208: the cue retires on the first real input - a touch on the world or a movement key - not on
    the player's position, because the spawn settles by itself and that would retire it untouched. */
@@ -620,7 +619,7 @@ function prefSet(k, v) { try { localStorage.setItem('vagro.pref.' + k, v); } cat
 /* #11 one short helper for reduced motion (was three scattered matchMedia checks) */
 function reducedMotion() { try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; } }
 function speedUnit() { return prefGet('speedunit', 'kmh') === 'mph' ? 'mph' : 'kmh'; } /* #125 display only: the speedometer converts km/h, gameplay speeds are untouched */
-function applySpeedo() { const u = document.querySelector('#speedo .lk-spu'); if (u) u.textContent = speedUnit() === 'mph' ? 'mph' : 'km/h'; state._spV = undefined; document.body.dataset.speedo = prefGet('speedo', 'dark'); document.body.dataset.lefty = prefGet('lefty', '0'); }
+function applySpeedo() { const u = document.querySelector('#speedo .lk-spu'); if (u) u.textContent = speedUnit() === 'mph' ? 'mph' : 'km/h'; state._spV = undefined; document.body.dataset.speedo = prefGet('speedo', 'dark'); document.body.dataset.lefty = prefGet('lefty', '0'); updateTouchInstructions(); }
 function applyTextScale() { applySpeedo(); document.documentElement.style.setProperty('--ui-scale', prefGet('text', '1')); document.documentElement.style.fontSize = (Number(prefGet('text', '1')) * 100) + '%'; }
 function renderSettings() {
   const q = prefGet('quality', defQuality()), t = prefGet('text', '1'), ds = prefGet('dragspeed', '1');

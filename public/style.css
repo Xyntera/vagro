@@ -1488,6 +1488,7 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
    no panel. It says "walk lives here" without adding anything to read, because the card's words were not enough
    for the players who never took a step. Dark and orange like the rest of the HUD, and it never takes a touch. */
 #thumb-cue { position: fixed; left: 40px; bottom: calc(104px + env(safe-area-inset-bottom, 0px)); width: 104px; height: 96px; z-index: 39; pointer-events: none; } /* #322 clearance: the city label sits above it, so the cue drops 28px and moves right 24px to leave real air instead of reading as part of the name */
+body[data-lefty="1"] #thumb-cue { left: auto; right: max(40px, env(safe-area-inset-right, 0px)); transform: scaleX(-1); }
 #thumb-cue .lk-tc-ring { position: absolute; left: 7px; top: 25px; width: 50px; height: 50px; border-radius: 50%; border: 2px solid rgba(255, 138, 42, .55); animation: lk-tc-pulse 2.6s ease-out infinite; }
 /* #366 the idle glow: the same ring, brighter for about a second, once every ten seconds while the player has not
    moved. A separate box-shadow animation so it never fights the ring's own pulse, and no new element on the screen. */
