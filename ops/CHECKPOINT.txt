@@ -1,4 +1,4 @@
-time: Sat Dec 12 12:39:54 IST 2026
-current item: #245 #198 volume row + 3 cues
-next step: live at bf6d812 (PR #264); Volume row verified on live through menu > Settings; next: #198 remaining cues if any, watch #239
-last main commit: bf6d812 #245 #198 volume: one master level for the world's sound in three steps (Low, Mid, Full) on the shared output gain, so every world sound scales at once and a saved clip keeps full level; new cues for a chat send, voice join and leave, and the rain starting (#264)
+time: Sat Dec 12 12:44:54 IST 2026
+current item: #246 #198 batch 6b cues
+next step: live 6172db9 (PR #265); clip shutter verified on live by counting audio nodes (2 start, 1 stop); next: watch #239 for close
+last main commit: 6172db9 #246 #198 batch 6b: a camera click when a clip starts and a softer one when it stops, a send blip when a postcard is left, and the ball thud now respects Low data like every other cue (#265)
