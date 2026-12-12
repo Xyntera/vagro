@@ -33,3 +33,19 @@ and pressing re-run is how a real failure gets waved through. When it happens: r
 If the log shows no failing test, re-run once and record it here. If it happens twice on different commits, the workflow
 itself is wrong (runner image, install step, or the summary grep in suite.yml) and that is a fix, not a re-run. Same class
 as the exit-code bug: a verdict that is not the thing it claims to measure.
+
+## Check main's head before you deploy (2026-12-12)
+
+The gate deploys the merge of its own PR. That is not the same as deploying main. On 2026-12-12 PR #237 was merged by
+the glaqz account 94 seconds after it opened, without review, and the site kept running the older commit for over an
+hour: the chunks that PR added returned 404 from www.vagro.xyz. The fix is one check before every deploy:
+
+    git fetch origin main && git log --oneline -1 origin/main
+
+If main is ahead of the sha you are about to deploy, do not deploy on top of it blind. Read the commits that landed
+(diff them), rebuild the served bundle from main's source rather than trusting any committed dist, deploy that, then
+verify the new code is really in the served file (grep a string from the change in the live bundle) and boot the site.
+That is what #441d did, merged as d41483a.
+
+A merge from a write-level collaborator can also land while a deploy is in flight, so re-check main's head between
+half one and half two, not only at the start.
