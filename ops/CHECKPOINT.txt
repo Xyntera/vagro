@@ -1,4 +1,4 @@
-time: Sat Dec 12 20:32:37 IST 2026
-current item: #283 join card fits a landscape phone (d506c62)
-next step: look at the join card on a 320-wide phone and with large text
-last main commit: d506c62 #283 the join card fits a landscape phone instead of hiding its heading above the fold (#283)
+time: Sat Dec 12 20:47:52 IST 2026
+current item: #284 join card fits a 320-wide phone (b18b9ea)
+next step: large-text check on the join card; then the real-device run
+last main commit: b18b9ea #284 the join card stays inside the screen on a 320-wide phone (#284)
