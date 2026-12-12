@@ -838,6 +838,8 @@ function landmarkOnScreen() {
   if (_fgV.z > 1) return false;
   return Math.abs(_fgV.x) < 0.9 && Math.abs(_fgV.y) < 0.9;
 }
+/* #297 the first collect is the handover: before it the walk hint is the only instruction, after it the pill is. */
+function firstCollected() { return (state._collected || 0) >= 1; }
 /* #296 the safety net: one plain instruction for a player who has walked for 30 s and picked nothing up. */
 function showGemNudge() {
   const el = moveHintEl(); if (!el) return;
@@ -2631,7 +2633,8 @@ function showVisit(v) {
     const pill = $('streak-pill');
     /* #374 the streak is shown from the first day: day one is the day the routine starts, and a player who never sees
        a number never learns there is one. Two days upward is unchanged. */
-    if (pill) { const n = Number(v && v.streak) || 0; if (n >= 1) { pill.textContent = n + ' day streak'; pill.title = n === 1 ? 'Day one of a streak. Come back tomorrow to keep it.' : n + ' days in a row. Come back tomorrow to keep it.'; pill.hidden = false; } else pill.hidden = true; }
+    if (pill) { const n = Number(v && v.streak) || 0; state._streakN = n; /* #297 held back until the first collect, then shown by the pickup itself */
+      if (n >= 1 && firstCollected()) { pill.textContent = n + ' day streak'; pill.title = n === 1 ? 'Day one of a streak. Come back tomorrow to keep it.' : n + ' days in a row. Come back tomorrow to keep it.'; pill.hidden = false; } else pill.hidden = true; }
     /* #304 (main, 8:25am): no return line for now. The pill already says the streak and the goal pill already
        says what is next, so a line repeating both is noise. It comes back only when the game can say something
        true that is not already on screen - someone else stamped here, a goal reset, a new item. */
@@ -2652,7 +2655,15 @@ async function onCollect(p) {
   const collectSeq=state._collectSeq=(state._collectSeq||0)+1;
   const cty = state.city, gen = state._cityGen, sync = pickupSetId; // pinned: response handlers must not touch a city the player has since left
   p.alive = false; p.popT = 0; p.label.el.style.display = 'none'; // pop-out below replaces the old instant vanish; label still hides at once
-  fireSparkles(p.x, worldData.groundY() + 1.25, p.z); if (bumpGoal('collect')) state._goalDone = 1; /* #371 goal_done is this session's fifth pickup, not today's total: a player who finished the goal in an earlier session must not read as done here */ state._collected = (state._collected || 0) + 1; markStep('pickup'); /* #369 the arrival record counts pickups here, at the pickup itself: the points the server holds are not the same number (pickups are awarded client-side), so deriving a count from them read 0 for a player who collected five */
+  fireSparkles(p.x, worldData.groundY() + 1.25, p.z); if (bumpGoal('collect')) state._goalDone = 1; /* #371 goal_done is this session's fifth pickup, not today's total: a player who finished the goal in an earlier session must not read as done here */ state._collected = (state._collected || 0) + 1;
+      /* #297 the first collect is the handover point: the walk hint has been followed, so it retires and the pill takes
+         over; the city goal and the streak were held back on the first screen and come back with it. */
+      if (state._collected === 1) {
+        try { hideMoveHint(true); } catch (e) {}
+        const tc0 = document.getElementById('thumb-cue'); if (tc0) tc0.hidden = true;
+        const gl0 = document.querySelector('.lk-goal'); if (gl0) gl0.style.display = ''; /* the class rule beats [hidden], so the inline display is what holds it back */
+        try { showVisit({ streak: state._streakN || 0 }); } catch (e) {}
+      } markStep('pickup'); /* #369 the arrival record counts pickups here, at the pickup itself: the points the server holds are not the same number (pickups are awarded client-side), so deriving a count from them read 0 for a player who collected five */
   if (p.slot === null) setTimeout(() => { if (account===state.account && sync===pickupSetId && pickups.includes(p) && state.city === cty && gen === state._cityGen) respawnPickup(p); }, rand(16000, 35000));
   const pending = p.slot === null && !!state.account; // slot-less (fallback) collects: the server alone decides the award, so no number until it answers
   if (pending) { popup('···', p.x, p.z); pushToast(itemLabel(p.type) + ' ···', 'collect', true); }
@@ -3346,9 +3357,14 @@ function hudColumnRects() {
   }
   return _hudRects;
 }
+const _v2=new Vector3();
 function placeNameTag(tag,x,y,z,occupied){
  tag.screen=null;_v.set(x,y,z).project(camera);
  if(_v.z>1||_v.z< -1||Math.abs(_v.x)>1.1||Math.abs(_v.y)>1.1){tag.el.style.display='none';return;}
+ /* #297 a chip over nothing looks broken: the head anchor can sit inside the frame while the body under it is below the
+    edge or behind the camera, so the feet have to project into the frame as well before the chip draws. */
+ _v2.set(x,0,z).project(camera);
+ if(_v2.z>1||Math.abs(_v2.y)>1.05){tag.el.style.display='none';return;}
  const text=tag.el.textContent,measureKey=text+'|'+innerWidth;
  if(tag._nameMeasure!==measureKey){
   tag.el.style.display='block';tag.el.style.visibility='hidden';tag.el.style.maxWidth=Math.min(240,innerWidth-16)+'px';
@@ -4781,7 +4797,7 @@ async function loadCityBody(id, gen) {
   //249 a world load positions the camera afresh: no old shoulder offset belongs to the new world.
   cam._sideAmount=0;if(cam._sideOffset)cam._sideOffset.set(0,0,0);
   state._protoPrague = false; /* 168a: the preview flag dies with the world it described - traveling onward restores normal city behavior */
-  { const gl = document.querySelector('.lk-goal'); if (gl) gl.style.display = ''; const hs = document.querySelector('.lk-hints span'); if (hs && state._protoHints) { hs.textContent = state._protoHints; state._protoHints = null; } } /* 175: restore host HUD texts the preview replaced */
+  { const gl = document.querySelector('.lk-goal'); if (gl && firstCollected()) gl.style.display = ''; /* #297 the boot restore must not bring the city goal back before the first collect */ const hs = document.querySelector('.lk-hints span'); if (hs && state._protoHints) { hs.textContent = state._protoHints; state._protoHints = null; } } /* 175: restore host HUD texts the preview replaced */
   if (state._protoPres) { const pn = $('presence-num'); if (pn) { pn.textContent = state._protoPres.n; const dim = pn.parentElement && pn.parentElement.querySelector('.lk-pill-dim'); if (dim && state._protoPres.d) dim.textContent = state._protoPres.d; } state._protoPres = null; } // 170: restore the real presence pill
   showCityLoad('Opening ' + (CITY_DEFS[id] ? CITY_DEFS[id].name : 'this place'), 0.04);
   await cityLoadPaint(true);
