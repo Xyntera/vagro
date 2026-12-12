@@ -1,4 +1,4 @@
-time: Sat Dec 12 18:20:52 IST 2026
-current item: #280 loading screen closes on the app stack (9e2b5a1)
-next step: close directly in the hook, no twoFrames, to take the returning-player gap under a second
-last main commit: 9e2b5a1 #280 the loading screen closes on the app's own stack, not from a poll behind the world build (#280)
+time: Sat Dec 12 18:41:06 IST 2026
+current item: #281 loading screen closes in the app call (7305c01)
+next step: no visible linger remains; next is the real-device run
+last main commit: 7305c01 #281 the loading screen closes in the app's own call, not two frames behind the world build (#281)
