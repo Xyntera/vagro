@@ -612,8 +612,11 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
      A returning player keeps the old path, because their first screen is the intro card, not this one. */
   var rootEl=document.getElementById('root'), playEl=document.getElementById('play'), obEl=document.getElementById('onboard');
   var joinBtn=document.getElementById('ob-join'), nameBox=document.getElementById('ob-name'), adultBox=document.getElementById('ob-adult');
+  /* #279 Codex on the first version: a join that failed leaves an account object in storage with no playerId, and the
+     module treats that session as a new player (loadAccount()?.playerId), so this has to read it the same way or those
+     players would never get the early card. */
   var savedAccount=false;
-  try { savedAccount = !!localStorage.getItem('lk.account.v1'); } catch (e) {}
+  try { var acc=JSON.parse(localStorage.getItem('lk.account.v1')||'null'); savedAccount=!!(acc && acc.playerId); } catch (e) {}
   var earlyCard=false, pendingJoin=false, joinText=joinBtn ? joinBtn.textContent : '';
   function cardReady(){ return !!(window.__lk && window.__lk.state && window.__lk.state.stage); }
   function revealCard(){
@@ -646,6 +649,21 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     if (line) line.textContent='The world did not load.';
     if (retry) retry.hidden=false;
   }
+  /* #280 the app tells the page the moment the card is on screen, instead of the page polling for it: on a slow phone the
+     poll waits behind the world build and the loading screen lingered about 2.4 s over a card that was already drawn
+     (measured on the returning-player path: card at 4.7 s, screen gone at 7.6 s). This runs on the app's own stack. */
+  function handOver(){
+    if (!earlyCard) return;
+    earlyCard=false;
+    if (rootEl) rootEl.classList.remove('boot-early');
+    if (joinBtn) joinBtn.textContent=joinText;
+    if (pendingJoin) { pendingJoin=false; if (joinBtn) joinBtn.disabled=false; try { joinBtn.click(); } catch (e) {} }
+  }
+  window.__bootCardReady=function(){
+    if (done) return;
+    handOver();
+    twoFrames(finish);
+  };
   afterFirstPaint(revealCard);
   setTimeout(function(){ afterFirstPaint(function(){
     var mod=document.createElement('script');
@@ -661,12 +679,7 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     var t=setInterval(function(){
       var vis=function(el){ return !!el && !el.hidden && el.getBoundingClientRect().width>0; };
       var st=window.__lk && window.__lk.state && window.__lk.state.stage;
-      if (earlyCard && st) {
-        /* the module has the stage: hand the card over, then replay a tap that happened while it was still loading */
-        rootEl.classList.remove('boot-early');
-        joinBtn.textContent=joinText;
-        if (pendingJoin) { pendingJoin=false; joinBtn.disabled=false; try { joinBtn.click(); } catch (e) {} }
-      }
+      if (earlyCard && st) handOver(); /* the module has the stage: hand over and replay a tap made while it was loading */
       if (st && (vis(document.getElementById('intro')) || vis(obEl) || vis(playEl) || st==='play')){ clearInterval(t); twoFrames(finish); }
     }, 200);
   }); }, holdMs);
