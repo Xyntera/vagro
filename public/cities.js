@@ -2772,6 +2772,7 @@ const PLAZA_NOTCH = {
     } : (riverBoat || canalBoat),
   });
 
+  const lim = S - 5; /* #288 declared before the handoff: the core descriptor's clamps read it at construction */
   if (onEarly) {
     try { const d = coreDescriptor(); await onEarly(d); } catch (e) { try { window.__earlyErr = String(e).slice(0, 140); } catch (_) {} }
     /* #288 give the browser a real frame with the player standing in the world before the rest of the build runs:
@@ -2786,7 +2787,6 @@ const PLAZA_NOTCH = {
   /* #288 the merge is the last long synchronous stretch before the extras and the side streets, so a second frame
      goes out here: the player is walking, and every pass after this one starts from a screen that has been drawn. */
   if (onEarly) { try { await new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0))); } catch (_) {} }
-  const lim = S - 5;
   if (id === 'hongkong') extrasHK(world, colliders, places, S, roadAsphalt);
   if (id === 'dubai') extrasDubai(world, colliders, places, roadAsphalt);
   if (id === 'mumbai') extrasMumbai(world, colliders, places, roadAsphalt);

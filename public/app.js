@@ -4738,7 +4738,7 @@ async function loadCityBody(id, gen) {
     /* #289 the city hands back a core the moment the world can be stood in, so the player walks while the last of the
        build finishes. ?noearly=1 is the kill switch. */
     const early = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('noearly') === '1')
-      ? async (prov) => { try { if (prov) { worldData = prov; spawnPlayer(prov.spawn ? prov.spawn.x : 0, prov.spawn ? prov.spawn.z : 10);
+      ? async (prov) => { try { if (prov) { worldData = prov; { const sp0 = firstRunSpawn(prov.spawn ? prov.spawn.x : 0, prov.spawn ? prov.spawn.z : 10); spawnPlayer(sp0[0], sp0[1]); }
           /* #288 the three things the rest of the load would have done before play: close the travel panel (an open panel
              refuses movement), and dress the sky, fog and sun for the destination instead of the city the player left. */
           try { if (state.panel && state.panel !== 'none') setPanel('none'); } catch (_) {}
