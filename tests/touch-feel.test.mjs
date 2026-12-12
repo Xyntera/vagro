@@ -26,6 +26,16 @@ test('stick ignores a resting thumb and reaches full walk at the same throw', ()
   assert.ok(Math.abs(past.mag - 1) < 1e-9, 'past the rim stays at full, no extra speed');
 });
 
+test('dragging past the joystick rim keeps the thumb heading at full speed', () => {
+  for (const [dx, dy] of [[120, -60], [-36, 108], [-150, -50], [80, 24]]) {
+    const stick = shapeStick(dx, dy);
+    const length = Math.hypot(dx, dy);
+    assert.equal(stick.mag, 1);
+    assert.ok(Math.abs(stick.x - dx / length) < 1e-10);
+    assert.ok(Math.abs(stick.y - dy / length) < 1e-10);
+  }
+});
+
 test('stick curve is smooth, signed, and calmer than the old linear map', () => {
   let prev = 0;
   for (let px = JOY_DEAD_PX + 1; px <= JOY_RADIUS_PX; px++) {

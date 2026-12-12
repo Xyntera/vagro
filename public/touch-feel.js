@@ -9,13 +9,11 @@ export const RUN_SLOP_PX = 18; // a look-drag that starts on Run is not a hold
 export const JUMP_BUFFER_MS = 140; // press slightly early, jump when the player is stopped
 export const JUMP_HOP_MS = 480; // the visible hop (avatar jump reaches the ground around 0.45s)
 
-function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-
 // Finger offset from the stick origin → movement axes in -1..1.
 // Zero inside the dead zone. Full throw is 1. Diagonal throws do not exceed 1.
 export function shapeStick(dxPx, dyPx, radius = JOY_RADIUS_PX, deadPx = JOY_DEAD_PX, expo = JOY_EXPO) {
-  const nx = clamp(dxPx / radius, -1, 1);
-  const ny = clamp(dyPx / radius, -1, 1);
+  const nx = dxPx / radius;
+  const ny = dyPx / radius;
   const mag = Math.hypot(nx, ny);
   const dead = deadPx / radius;
   if (!(mag > dead)) return { x: 0, y: 0, mag: 0 };
