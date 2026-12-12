@@ -432,10 +432,16 @@ async function initPostgres(databaseUrl) {
         count(*) FILTER (WHERE token IS NULL OR token = '')::int AS missing_token,
         count(*) FILTER (WHERE name IS NULL OR name = '')::int AS missing_name,
         count(*) FILTER (WHERE wallet_verified AND (wallet IS NULL OR wallet = ''))::int AS verified_without_wallet,
-        count(*) FILTER (WHERE points >= ${POINT_CAP})::int AS at_point_cap FROM players`);
+        count(*) FILTER (WHERE points >= ${POINT_CAP})::int AS at_point_cap,
+        /* #448 a QA row that was never marked counts as a person everywhere test_marker is filtered. The name is the only
+           signal left after the fact, so it is surfaced as a count, never used as a filter: nothing here changes what a
+           player sees, it makes the gap visible the day it happens instead of at the next audit. */
+        count(*) FILTER (WHERE test_marker IS NULL AND name ILIKE '%qa%')::int AS unmarked_qa_named FROM players`);
       const d = await pool.query('SELECT coalesce(sum(players),0)::int AS dp FROM districts');
       return { ...r.rows[0], district_player_sum: d.rows[0].dp };
     },
+    /* #448 one cheap count for the status endpoint; the nightly line carries the same number */
+    async unmarkedQaNamed() { const r = await pool.query("SELECT count(*)::int AS n FROM players WHERE test_marker IS NULL AND name ILIKE '%qa%'"); return r.rows[0] ? r.rows[0].n : 0; },
     async awardDrop(day, pid, reward) {
       const result = await pool.query(`WITH claim AS (
         INSERT INTO drop_claims (day, player_id) SELECT $1, id FROM players WHERE id=$2
@@ -2328,7 +2334,7 @@ async function handleApi(req, res, url, parts) {
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     { const cut = Date.now() - 86400000; for (const [k, t] of legacyPlayers) if (t < cut) legacyPlayers.delete(k); }
-    return send(res, 200, { ok: true, storage: store.kind, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, legacyPlayers24h: legacyPlayers.size });
+    return send(res, 200, { ok: true, storage: store.kind, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, legacyPlayers24h: legacyPlayers.size });
   }
   return send(res, 404, { error: 'not found' });
 }
@@ -2366,7 +2372,7 @@ async function main() {
   Events.setBootAt(Date.now());
   store = process.env.DATABASE_URL ? await initPostgres(process.env.DATABASE_URL) : initJson(DATA_FILE);
   if (store.integrityReport) { /* #20 nightly integrity log: one line, counts only (no names, ids or tokens) */
-    const runIntegrity = async () => { try { const r = await store.integrityReport(); const bad = r.negative_points + r.missing_token + r.missing_name + r.verified_without_wallet; console.log('[integrity] ' + (bad ? 'ATTENTION ' : 'ok ') + JSON.stringify(r)); } catch (e) { console.log('[integrity] check failed: ' + String(e && e.message || e).slice(0, 120)); } };
+    const runIntegrity = async () => { try { const r = await store.integrityReport(); const bad = r.negative_points + r.missing_token + r.missing_name + r.verified_without_wallet + (r.unmarked_qa_named || 0); /* #448 an unmarked QA row is a person to every count, so the line says ATTENTION */ console.log('[integrity] ' + (bad ? 'ATTENTION ' : 'ok ') + JSON.stringify(r)); } catch (e) { console.log('[integrity] check failed: ' + String(e && e.message || e).slice(0, 120)); } };
     setTimeout(runIntegrity, 60 * 1000).unref(); setInterval(runIntegrity, 24 * 60 * 60 * 1000).unref();
   }
   Events.setChangeSink(ch => {
