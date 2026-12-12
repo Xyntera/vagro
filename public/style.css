@@ -116,6 +116,10 @@
     box-sizing: border-box; /* content-box made 92%-width side panels bleed ~19px offscreen left on phones */
 }
 .lk-onboard { width: min(420px, 100%); }
+/* #284 measured at 320x568: the card is 573 px tall and the wrapper centres it, so both ends sat 2 px outside the screen.
+   The cap is unconditional because on a tall phone the card never reaches it; on a short one it keeps the card inside the
+   screen and scrolls the overflow instead of clipping the rounded corners. */
+.lk-onboard { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; } /* #284 Codex: the vh line is the fallback for a browser without dvh */
 .lk-panel-icon { font-size: 22px; margin-bottom: 6px; }
 .lk-side {
     position: absolute; top: 0; right: 0; bottom: 0; z-index: 25;

@@ -1,4 +1,4 @@
-time: Sat Dec 12 20:14:41 IST 2026
-current item: #282 only the card behind the loading backdrop (60b4410)
-next step: check the early card on a landscape phone and a tablet width
-last main commit: 60b4410 #282 nothing but the card behind the loading backdrop, on every viewport (#282)
+time: Sat Dec 12 20:32:37 IST 2026
+current item: #283 join card fits a landscape phone (d506c62)
+next step: look at the join card on a 320-wide phone and with large text
+last main commit: d506c62 #283 the join card fits a landscape phone instead of hiding its heading above the fold (#283)
