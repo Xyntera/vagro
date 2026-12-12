@@ -1,3 +1,4 @@
+import { effectiveThrustTime, slideAlongContact } from '/drive-drag.js';
 import { trails, recordVisit, savedVisit, anyVisit, trailProgress } from '/passport-trails.js';
 import { trailBadge } from '/trail-art.js';
 import { seasonClock } from '/season-clock.js';
@@ -31,7 +32,7 @@ import { OUTFITS } from '/outfits.js';
 import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_BOARD_EMPTY, EVENTS_BOARD_ERROR } from '/events-states.js';
 import { parseMeetLink, meetLinkUrl, MEET_SPOT } from '/meet-link.js'; // #49 meet at the landmark: deep link + copy button
 import { pruneSmallShadowCasters } from '/shadow-gate.js'; // #130 perf: tiny props stop paying the sun shadow pass
-import { shapeStick, stepRunHold, jumpDecision, jumpFromClick, jumpHopActive, RUN_ARM_MS, JOY_RADIUS_PX } from '/touch-feel.js'; // #172 stick curve, Run arming, jump buffer
+import { shapeStick, stepRunHold, jumpDecision, jumpFromClick, jumpHopActive, RUN_ARM_MS } from '/touch-feel.js'; // #172 stick curve, Run arming, jump buffer
 import { watchHelpControls, helpUsesTouch } from '/help-controls.js'; // #179 Help copy: pointer coarse / maxTouchPoints, not the user agent
 watchHelpControls(typeof document !== 'undefined' ? document.documentElement : null);
 
@@ -1820,7 +1821,11 @@ function setVehicle(holder, kind, seed, existingModel=null) {
 
   if (holder.vkind === kind && !(holder === player && holder.pk && !kind)) return;
   if (holder === player && holder.pk) releaseParked(kind);
-  if (holder === player) player.alt = 0;
+  if (holder === player) {
+    player.alt = 0;
+    player._vx = player._vz = 0;
+    player._px = player._pz = player._pd = undefined;
+  }
   if (holder.veh) { scene.remove(holder.veh); disposeVehicleModel(holder.veh); holder.veh = null; }
   holder.vkind = kind || null;
   holder.group.visible = true;
@@ -2638,7 +2643,7 @@ function bindInput() {
       if(pinch)return;
       if(drag){
         if(e.pointerType!=='touch'||drag.type!=='touch')return;
-        pinch={a:drag,b:{id:e.pointerId,x:e.clientX,y:e.clientY},dist:cam.dist};
+        pinch={a:drag,b:{id:e.pointerId,type:e.pointerType,x:e.clientX,y:e.clientY},dist:cam.dist};
         pinch.gap=pinchGap(pinch);drag=null;
       }else drag = { id: e.pointerId, type:e.pointerType, x: e.clientX, y: e.clientY };
     }
@@ -2659,11 +2664,15 @@ function bindInput() {
     } else if (joy && e.pointerId === joy.id) {
       const shaped = shapeStick(e.clientX - joy.x0, e.clientY - joy.y0); // #172 dead zone, then a curve up to full walk
       joy.dx = shaped.x; joy.dy = shaped.y;
-      joyKnob.style.transform = 'translate(' + clamp((e.clientX - joy.x0) / JOY_RADIUS_PX, -1, 1) * 30 + 'px,' + clamp((e.clientY - joy.y0) / JOY_RADIUS_PX, -1, 1) * 30 + 'px)';
+      joyKnob.style.transform = 'translate(' + shaped.x * 30 + 'px,' + shaped.y * 30 + 'px)';
     }
   });
   const end = e => {
-    if(pinch&&(e.pointerId===pinch.a.id||e.pointerId===pinch.b.id))pinch=null; // remaining finger cannot jump the view; lift and start again
+    if (pinch && (e.pointerId === pinch.a.id || e.pointerId === pinch.b.id)) {
+      // Resume looking from the surviving finger's latest position.
+      drag = e.pointerId === pinch.a.id ? pinch.b : pinch.a;
+      pinch = null;
+    }
     if (drag && e.pointerId === drag.id) drag = null;
     if (joy && e.pointerId === joy.id) { joy = null; joyBase.hidden = true; joyKnob.style.transform = ''; }
   };
@@ -2746,11 +2755,13 @@ function updatePlayer(dt) {
       ix /= Math.max(1, mag); iz /= Math.max(1, mag);
       const dx = sinM * iz - cosM * ix, dz = cosM * iz + sinM * ix;
       const rate = (vx * dx + vz * dz) < -0.5 ? ph.brake : ph.accel; // input against the motion brakes hard
-      vx += dx * rate * dt; vz += dz * rate * dt;
-      vx -= vx * Math.min(1, ph.drag * dt); vz -= vz * Math.min(1, ph.drag * dt); // aero+rolling drag caps the approach to top speed
+      const thrustTime = effectiveThrustTime(ph.drag, dt);
+      vx += (dx * rate - ph.drag * vx) * thrustTime;
+      vz += (dz * rate - ph.drag * vz) * thrustTime;
       const sp = Math.hypot(vx, vz); if (sp > top) { vx *= top / sp; vz *= top / sp; }
     } else {
-      vx -= vx * Math.min(1, ph.coast * dt); vz -= vz * Math.min(1, ph.coast * dt); // released: inertia carries the roll, drag eats it
+      const retention = Math.exp(-ph.coast * dt);
+      vx *= retention; vz *= retention; // released: inertia carries the roll, drag eats it
       if (Math.hypot(vx, vz) < .15) vx = vz = 0;
     }
     player._vx = vx; player._vz = vz;
@@ -2781,7 +2792,7 @@ function updatePlayer(dt) {
     const targetDir = Math.atan2(vx, vz);
     let d = targetDir - player.dir;
     while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
-    player.dir += d * Math.min(1, dt * (player.vkind ? 5 : 12));
+    player.dir += d * -Math.expm1(-dt * (player.vkind ? 5 : 12));
     // banking: lean the vehicle (and rider) into turns, proportional to the turn being made; two-wheelers lean most
     { const leanK = ({ scooter: .3, bike: .3, bicycle: .25, boat: .12, plane: .22, heli: .18 })[player.vkind] || (player.vkind ? .08 : 0);
       /* #75 boats: roll 3 to 8 degrees (about 0.115 rad at most) as soon as a real turn starts, 0 when straight, none under reduced motion; same exponential easing as every other vehicle */
@@ -2835,13 +2846,27 @@ function updatePlayer(dt) {
       if (c.hw) { // box footprint (buildings): expand by body margin and push out along the least-penetrated axis, so corners are covered as tightly as faces
         const bdx = player.x - c.x, bdz = player.z - c.z, ex = c.hw + pr, ez = c.hd + pr;
         if (Math.abs(bdx) < ex && Math.abs(bdz) < ez) {
-          if (ex - Math.abs(bdx) < ez - Math.abs(bdz)) player.x = c.x + Math.sign(bdx || 1) * ex; else player.z = c.z + Math.sign(bdz || 1) * ez;
+          if (ex - Math.abs(bdx) < ez - Math.abs(bdz)) {
+            const normal = Math.sign(bdx || 1);
+            player.x = c.x + normal * ex;
+            if (usePhys) slideAlongContact(player, normal, 0);
+          } else {
+            const normal = Math.sign(bdz || 1);
+            player.z = c.z + normal * ez;
+            if (usePhys) slideAlongContact(player, 0, normal);
+          }
           roofToast(c);
         }
         continue;
       }
       const dx = player.x - c.x, dz = player.z - c.z, dist = Math.hypot(dx, dz), min = c.r + pr;
-      if (dist < min && dist > .0001) { player.x = c.x + dx / dist * min; player.z = c.z + dz / dist * min; roofToast(c); }
+      if (dist < min) {
+        const nx = dist ? dx / dist : 1, nz = dist ? dz / dist : 0;
+        player.x = c.x + nx * min;
+        player.z = c.z + nz * min;
+        if (usePhys) slideAlongContact(player, nx, nz);
+        roofToast(c);
+      }
     } };
     for (let pass = 0; pass < 4; pass++) { push(); [player.x, player.z] = clampFn(player.x, player.z); }
     if (player._px !== undefined && Array.from(scanCols(.3)).some(c => !c.wallEast && !c.off && !airClear(c) && (c.hw ? (Math.abs(player.x - c.x) < c.hw + .3 && Math.abs(player.z - c.z) < c.hd + .3) : Math.hypot(player.x - c.x, player.z - c.z) < c.r + .3))) { player.x = player._px; player.z = player._pz; if (usePhys) { player._vx = 0; player._vz = 0; } } // the stuck-revert ignores colliders the aircraft already clears; a real stop kills momentum
@@ -2935,13 +2960,23 @@ function occRestore() {
 //248 reusable scratch for optional shoulder checks, never shared with centered camera scratch.
 let observationCardRect=null;
 const shoulderBase=new Vector3(),shoulderSide=new Vector3(),shoulderCandidate=new Vector3(),shoulderMid={x:0,z:0};
+const sunOffset = new Vector3(-68, 64, -36);
+const shadowRight = new Vector3().crossVectors(new Vector3(0, 1, 0), sunOffset).normalize();
+const shadowAxes = [shadowRight, new Vector3().crossVectors(sunOffset, shadowRight).normalize()];
+
 function updateCamera(dt) {
   if (!player || window.__lkFreeCam) return;
   if(camera.zoom!==1){camera.zoom=1;camera.updateProjectionMatrix();}
   //247 remove only the previous optional side offset before the unchanged centered camera update.
   if(cam._sideOffset){camera.position.sub(cam._sideOffset);cam._sideOffset.set(0,0,0);}
-  { const tgt = player.moving ? Math.min(1, ((player.vkind && VEH[player.vkind] ? VEH[player.vkind].speed : (keys['shift'] || state.runTouch) ? 8.4 : 5.4)) / 21) : 0; // speed-feel signal: normalized to fastest vehicle so on-foot stays subtle
-    cam._spd = (cam._spd || 0) + (tgt - (cam._spd || 0)) * Math.min(1, dt * 3); }
+  // Ground vehicles pull the view back as they accelerate and ease it in while coasting.
+  const vehicle = player.vkind && VEH[player.vkind];
+  const manualDrive = vehicle && !FLYK.has(player.vkind) && !state.transit &&
+    !(player.vkind === 'taxi' && state.taxi?.phase === 'drive');
+  const speed = manualDrive ? Math.hypot(player._vx || 0, player._vz || 0) :
+    vehicle ? vehicle.speed : (keys.shift || state.runTouch ? 8.4 : 5.4);
+  const targetSpeed = player.moving ? Math.min(1, speed / 21) : 0;
+  cam._spd = targetSpeed + ((cam._spd || 0) - targetSpeed) * Math.exp(-3 * dt);
   const vk = player.vkind, big = vk && vk !== 'scooter' && vk !== 'bicycle', vm = (vk === "plane" || vk === "heli" ? 2.1 : big ? 1.3 : 1), dd = cam.dist * (cam._vm = cam._vm == null ? 1 : cam._vm + (vm - cam._vm) * Math.min(1, dt * (reducedMotion() ? 1e9 : 8))) * (1 + (reducedMotion() ? 0 : (vk && !FLYK.has(vk) ? .12 : .18)) * (cam._spd || 0)); /* #77 ground vehicles pull back at most 12% with speed, none under reduced motion; first person ignores dd */ /* #145 the vehicle distance multiplier ramps in under ~400 ms on every mode switch (rate 8/s) instead of jumping; first mount starts at x1 (was: snapped straight to the vehicle multiplier); under reduced motion it snaps, no animation */ // pull back slightly with speed
   const swimNow = !vk && worldData.inSwim && worldData.inSwim(player.x, player.z); // 118t // avatar rides .45 lower while swimming; keep the eye with it
   if (state._ride) { /* #72 ride along: your avatar sits in a friend's ground vehicle and goes where it goes */
@@ -3059,7 +3094,7 @@ function updateCamera(dt) {
     //614 lower the ordinary on-foot aim; preserve the settled stage aim and vehicle/FP branches.
     { const oc = cam._occ || 0, ahead = oc * 1.2, stageLower=!vk&&state.city!=='kerala'&&onStage(player.x,player.z)?.5:0;cam._stageLower=(cam._stageLower||0)+(stageLower-(cam._stageLower||0))*Math.min(1,dt*6);camera.lookAt(cam.target.x + Math.sin(cam.yaw) * ahead, cam.target.y + (state.city === 'kerala' ? 0 : vk ? 1.1 : .6) - cam._stageLower - oc * 1.0, cam.target.z + Math.cos(cam.yaw) * ahead); }
   }
-  { const fovT = (state._protoPrague&&!fpMode&&innerWidth<640?72:55) * (1 + .1 * (cam._spd || 0)); // mild speed FOV stretch, smoothed
+  { const fovT = (state._protoPrague&&!fpMode&&innerWidth<640?72:55) * (1 + (reducedMotion() ? 0 : .1 * cam._spd)); // mild speed FOV stretch, smoothed
     if (Math.abs(camera.fov - fovT) > .02) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
   //623 Keep the on-stage body above its own card when there is clear space below the HUD.
   // Cache the card geometry until its content, action lane or viewport changes. No camera position,
@@ -3137,8 +3172,15 @@ function updateCamera(dt) {
   } else { cam._visibleOccBlocked = false; cam._visibleOccWorld = null; cam._visibleOccWait = 0; }
   if (cam._shake > .002) { camera.position.y += Math.sin(performance.now() * .06) * cam._shake; cam._shake *= Math.exp(-dt * 7); } else cam._shake = 0; /* #88 landing jolt decays in about half a second */
   worldData.clothingVenue?.cameraCutaway(camera,player,!fpMode&&!vk,dt);
-  sun.position.set(cam.target.x - 68, 64, cam.target.z - 36);
+  // Align the orthographic shadow map to whole texels as the camera follows the player.
+  const shadowCam = sun.shadow.camera;
+  const texel = (shadowCam.right - shadowCam.left) / sun.shadow.mapSize.x;
   sun.target.position.copy(cam.target);
+  for (const axis of shadowAxes) {
+    const projected = cam.target.dot(axis);
+    sun.target.position.addScaledVector(axis, Math.round(projected / texel) * texel - projected);
+  }
+  sun.position.copy(sun.target.position).add(sunOffset);
 }
 function recenterView(){
  if(!player||state.stage!=='play')return;

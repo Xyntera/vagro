@@ -8,10 +8,22 @@ export function stepBall(b, dt) {
   b.bounce = 0;
   const air = b.y > 0 || b.vy > 0;
   if (air) {
-    b.vy -= GRAVITY * dt; b.y += b.vy * dt;
-    if (b.y <= 0) {
+    const nextHeight = b.y + b.vy * dt - .5 * GRAVITY * dt * dt;
+    if (nextHeight > 0) {
+      b.y = nextHeight;
+      b.vy -= GRAVITY * dt;
+    } else {
+      const impact = Math.sqrt(b.vy * b.vy + 2 * GRAVITY * b.y);
+      const afterImpact = Math.max(0, dt - (b.vy + impact) / GRAVITY);
       b.y = 0;
-      if (b.vy < -1.2) { b.bounce = -b.vy; b.vy = -b.vy * BOUNCE; b.vx *= .92; b.vz *= .92; b.spin *= .6; } else b.vy = 0;
+      b.vy = 0;
+      if (impact > 1.2) {
+        b.bounce = impact;
+        b.vy = impact * BOUNCE;
+        b.y = Math.max(0, b.vy * afterImpact - .5 * GRAVITY * afterImpact * afterImpact);
+        b.vy -= GRAVITY * afterImpact;
+        b.vx *= .92; b.vz *= .92; b.spin *= .6;
+      }
     }
   }
   const sp = Math.hypot(b.vx, b.vz);

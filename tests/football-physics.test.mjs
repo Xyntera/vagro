@@ -36,3 +36,15 @@ test('the physics module touches no network, storage or DOM', () => {
   for (const w of ['fetch(', 'localStorage', 'document.', 'window.', 'WebSocket']) assert.equal(src.includes(w), false);
 });
 import { readFileSync } from 'node:fs';
+
+test('vertical flight and rebound agree across frame rates', () => {
+  const sample = hz => {
+    const ball = mk({vy: 4});
+    for (let frame = 0; frame < hz; frame++) stepBall(ball, 1 / hz);
+    return ball;
+  };
+  const slow = sample(20), fast = sample(120);
+  assert.ok(slow.y > 0 && slow.vy > 0);
+  assert.ok(Math.abs(slow.y - fast.y) < 1e-9);
+  assert.ok(Math.abs(slow.vy - fast.vy) < 1e-9);
+});
