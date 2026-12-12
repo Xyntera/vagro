@@ -1,4 +1,4 @@
-time: Sun Dec 13 02:33:53 IST 2026
-current item: #297 one instruction at a time, live
-next step: item 2 chip gating needs a two-rig frame (unverified); item 3 funnel numbers: time to first move/collect/stamp + share within 10 s; review merged commits 7283eaf0 and 949392ee when Codex quota resets
-last main commit: f21969f onboarding: hint clears on the first collect, numbers wait for it (#297) (#294)
+time: Sun Dec 13 02:47:38 IST 2026
+current item: #298 first-touch funnel live
+next step: report first real numbers once sessions accumulate (query in RIG-NOTES); prove first_stamp_ms with a real stamp; review debt on 4 merged commits
+last main commit: 1d08604 funnel: first-touch times on arrivals, additive and write-once (#298) (#295)
