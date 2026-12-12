@@ -1,4 +1,4 @@
-time: Sat Dec 12 13:40:58 IST 2026
-current item: #250 thumb cue mirrored for lefty
-next step: live 93d58d3 (PR #269); measured both settings on live with the mic visible: cue inside the walk zone, no control overlaps; #239 close wake 22:45
-last main commit: 93d58d3 #250 #238 mirror the thumb cue for a left-handed player: it teaches where the stick lives, so it moves to the right edge with the drag animation turned around, instead of sitting on the mic button (#269)
+time: Sat Dec 12 13:45:52 IST 2026
+current item: #251 dist cache revalidation
+next step: live 43eb7d8 (PR #270); dist entry+chunks no-cache with ETag 304, static keeps cache; test dist-cache; open: keep previous chunks for one deploy (needs main's yes, repo cost); #239 close wake 22:45
+last main commit: 43eb7d8 #251 Codex finding on #267: the dist entry and its hashed chunks now revalidate on every load (no-cache plus ETag, so an unchanged file is a 304), because a cached app.js could ask for chunks the last deploy had already deleted (#270)

@@ -151,6 +151,19 @@ function clipAudioTrack() { /* #99 one live track carrying the game sound, made 
   if (!ac._clipDest) { ac._clipDest = ac.createMediaStreamDestination(); ac._bus.connect(ac._clipDest); }
   return ac._clipDest.stream.getAudioTracks()[0] || null;
 }
+/* #252 a lazy chunk can be gone: a tab that stays open across a deploy asks for a file the deploy deleted, and the
+   panel that needed it stayed dead with nothing on screen. Now the failed load tells the player the world updated and
+   gives them one tap that reloads. The import stays a literal at every call site so the bundler still splits it. */
+let _updateShown = false;
+function worldUpdated() {
+  if (_updateShown) return; _updateShown = true;
+  const el = document.createElement('div'); el.id = 'update-card'; el.setAttribute('role', 'alert');
+  const b = document.createElement('b'); b.textContent = 'The world updated';
+  const sp = document.createElement('span'); sp.textContent = 'This part needs a fresh copy. One tap reloads it.';
+  const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'Reload'; btn.onclick = () => location.reload();
+  el.appendChild(b); el.appendChild(sp); el.appendChild(btn); document.body.appendChild(el);
+}
+function loadChunk(promise) { return promise.catch(err => { worldUpdated(); throw err; }); }
 function chime(freqs, dur, type) {
   if (state.muted) return; const ac = audio(); if (!ac) return;
   freqs.forEach((f, i) => {
@@ -3464,7 +3477,7 @@ async function pollLiveShow() {
   try { const d = await boundedRead('/events?city=' + encodeURIComponent(city || 'kerala')); if(seq!==liveShowSeq||city!==state.city||gen!==state._cityGen||state.transit||state._protoPrague)return;liveShow = d.stage ? (d.events.find(e => e.status === 'live') || null) : null; } catch { if(seq===liveShowSeq&&city===state.city&&gen===state._cityGen)liveShow = null; }finally{liveShowPending=false;}
 }
 
-let drivePractice=null,drivePracticeLoad=null;function drivePracticeTick(dt){if(!drivePractice){if(!drivePracticeLoad)drivePracticeLoad=import('/drive-practice.js').then(m=>{drivePractice=m.createDrivePractice({onMap:()=>setPanel('localmap'),getWorld:()=>worldData,getPlayer:()=>player,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!state._protoPrague,blocked:taxiBlockedAt,segmentClear:taxiClearLine,scene:()=>scene});}).catch(()=>{drivePracticeLoad=null;});return;}drivePractice.tick(dt);
+let drivePractice=null,drivePracticeLoad=null;function drivePracticeTick(dt){if(!drivePractice){if(!drivePracticeLoad)drivePracticeLoad=loadChunk(import('/drive-practice.js')).then(m=>{drivePractice=m.createDrivePractice({onMap:()=>setPanel('localmap'),getWorld:()=>worldData,getPlayer:()=>player,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!state._protoPrague,blocked:taxiBlockedAt,segmentClear:taxiClearLine,scene:()=>scene});}).catch(()=>{drivePracticeLoad=null;});return;}drivePractice.tick(dt);
  /* #83 best time: when a practice run finishes, keep the fastest run on this device (no points, no server) */
  {const sn=drivePractice.snapshot;if(sn.done&&!state._dpDone){state._dpDone=true;const t=Math.round(sn.elapsed*10)/10;let best=0;try{best=+localStorage.getItem('lk.dp.best.'+sn.kind)||0;}catch{}if(t>0){const nb=!best||t<best;if(nb)try{localStorage.setItem('lk.dp.best.'+sn.kind,String(t));}catch{}pushToast('Run time '+t+' s'+(nb?' - new best!':' (best '+best+' s)'),'dprace');}}else if(!sn.done)state._dpDone=false;}
 }
@@ -3472,7 +3485,7 @@ const clothingAction=document.createElement('button');clothingAction.id='btn-ven
 function nearClothingVenue(){const q=worldData?.clothingVenue;return q&&player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!state._protoPrague&&!player.vkind&&(player.alt||0)<.3&&Math.hypot(player.x-q.x,player.z-q.z)<5;}
 clothingAction.onclick=()=>{if(nearClothingVenue()&&!worldInputOwned()){setPanel('look');outing.record('fitting');}};
 function clothingVenueTick(){const h=!nearClothingVenue()||worldInputOwned();if(clothingAction.hidden!==h)clothingAction.hidden=h;} /* #204: only write when it changes */
-let football=null,footballLoad=null;function footballTick(dt){if(!football){if(!footballLoad)footballLoad=import('/football.js').then(m=>{football=m.createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state._protoPrague,scene:()=>scene,onGoal:field=>{footballVisit.recordGoal(field);goalBurstAtEnd(field);chime([523,659,784,1047],.35);},onKick:()=>sfxThud(),onCelebrate:(field,sg)=>goalBurstEnd(field,sg),onMessage:t=>pushToast(t,'football')});}).catch(()=>{footballLoad=null;});return;}football.tick(dt);}
+let football=null,footballLoad=null;function footballTick(dt){if(!football){if(!footballLoad)footballLoad=loadChunk(import('/football.js')).then(m=>{football=m.createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state._protoPrague,scene:()=>scene,onGoal:field=>{footballVisit.recordGoal(field);goalBurstAtEnd(field);chime([523,659,784,1047],.35);},onKick:()=>sfxThud(),onCelebrate:(field,sg)=>goalBurstEnd(field,sg),onMessage:t=>pushToast(t,'football')});}).catch(()=>{footballLoad=null;});return;}football.tick(dt);}
 
 /* ---------- main loop ---------- */
 let lastT = 0,discoveryCollectionView=false;
@@ -5043,7 +5056,7 @@ async function renderTravel() {
   const NS = 'http://www.w3.org/2000/svg', svg = $('world-map'); svg.innerHTML = '';
   const mk = (t, a, par) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (par || svg).appendChild(e); return e; };
   mk('rect', { x: 0, y: 0, width: 360, height: 180, fill: '#12394a' });
-  const { LAND_PATH } = await import('/worldmap.js'); // #64 lazy: land outlines load on first map open, not at startup
+  const { LAND_PATH } = await loadChunk(import('/worldmap.js')); // #64 lazy: land outlines load on first map open, not at startup
   if(seq!==travelSeq||state.panel!=='travel')return;
   mk('path', { d: LAND_PATH, fill: '#3b6b55', stroke: 'none' });
   for (const c of rows) {
@@ -5122,7 +5135,7 @@ function renderTrails() {
 }
 window.addEventListener('vagro-passport-wallet', () => { if (state.panel === 'passport') renderTrails(); });
 let elysiumLoad = null; // P2-7: ethers + the Elysium panel load on first passport open, not at join
-function loadElysium() { if (!elysiumLoad) elysiumLoad = import('/elysium.js').catch(() => { elysiumLoad = null; }); return elysiumLoad; }
+function loadElysium() { if (!elysiumLoad) elysiumLoad = loadChunk(import('/elysium.js')).catch(() => { elysiumLoad = null; }); return elysiumLoad; }
 function renderPassport() {
   loadElysium();
   renderBadges();
@@ -6750,7 +6763,7 @@ async function loadLaunchpad() {
   f.onsubmit = async e => {
     e.preventDefault(); if (!ack.checked) return; go.disabled = true; msg.textContent = 'Starting...';
     try {
-      const m = await import('/montra-launch.js');
+      const m = await loadChunk(import('/montra-launch.js'));
       const r = await m.launchToken({ name: nm.value, symbol: sy.value, description: ds.value, imageBlob: await art() }, t => { msg.textContent = t; });
       if (r.token) try { const mine = JSON.parse(localStorage.getItem('lp-yours') || '[]'); if (!mine.some(x => String(x).toLowerCase() === r.token.toLowerCase())) { mine.push(r.token); localStorage.setItem('lp-yours', JSON.stringify(mine.slice(-40))); } } catch {} /* tag it "Yours" in the list */
       msg.replaceChildren(); const a = document.createElement('a'); a.href = 'https://montramarkets.xyz/token/' + encodeURIComponent(r.token || ''); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Launched. View your token on Montra'; msg.append(a);
@@ -6840,7 +6853,7 @@ async function renderBadges() {
         try {
           const att = await api('/players/' + state.account.playerId + '/badges/attest', { method: 'POST', body: JSON.stringify({ badgeId: b.id }) });
           if (att && att.error) throw new Error(att.error);
-          const m = await import('/badges.js'); const hash = await m.claimBadge(att, t => { msg.textContent = t; });
+          const m = await loadChunk(import('/badges.js')); const hash = await m.claimBadge(att, t => { msg.textContent = t; });
           claimedMap[b.id] = hash; try { localStorage.setItem('vagroClaimed', JSON.stringify(claimedMap)); } catch {}
           renderBadges().then(() => { const c = ul.querySelector('[data-badge="' + b.id + '"]'); if (c) c.classList.add('lk-mintcard-minted'); }); /* re-render from the persisted record: a passport refresh can land during the mint and rebuild the rows */
           msg.textContent = 'Minted ' + b.name + '. Transaction ' + hash.slice(0, 12) + '...';
@@ -6873,7 +6886,7 @@ async function renderBadges() {
       else btn.onclick = async () => { btn.disabled = true; btn.textContent = 'Publishing...'; msg.textContent = 'Preparing your record...';
         try {
           const att = await api('/players/' + state.account.playerId + '/season/checkpoint', { method: 'POST', body: '{}' });
-          const m = await import('/badges.js'); const hash = await m.publishSeason(att, t => { msg.textContent = t; });
+          const m = await loadChunk(import('/badges.js')); const hash = await m.publishSeason(att, t => { msg.textContent = t; });
           try { localStorage.setItem('vagroSeasonPub', JSON.stringify({ points: att.points, hash })); } catch {}
           renderBadges(); /* re-render from the persisted record, same race reason as badge mints */
           msg.textContent = 'Published ' + att.points + ' points. Transaction ' + hash.slice(0, 12) + '...';
