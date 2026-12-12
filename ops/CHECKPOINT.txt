@@ -1,4 +1,4 @@
-time: Sat Dec 12 09:42:05 IST 2026
-current item: #449 named test marker at creation (c7d8549); QA rows relabelled qa-jason/qa-probe/qa-verify
-next step: open: founder number not released when a QA row is marked late - awaiting main
-last main commit: c7d8549 #449 the test marker carries a name: x-vagro-test: qa-vesper marks the row qa-vesper at creation, bare 1 stays rig, anything else is stored as rig (#254)
+time: Sat Dec 12 09:45:53 IST 2026
+current item: #450 marker clears founder_no atomically (9974542); 17 marked rows cleared, 386 real holders unchanged
+next step: open: end-to-end probe of the marking path if main wants it; PR #239 still awaiting glaqz
+last main commit: 9974542 #450 marking a row clears its Founder number in the same statement: a test account can never hold a number it took by accident, and nothing is ever renumbered (#255)
