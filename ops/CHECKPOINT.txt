@@ -1,4 +1,4 @@
-time: Sat Dec 12 05:28:45 IST 2026
-current item: #441c route-level person-surface test + ops note on the flaky required check (f821ac6)
-next step: next: nothing open from main; watches running
-last main commit: f821ac6 #441c the nearby-players route must ask for marked accounts with the viewer's own kind, pinned by a test; ops note on a required check that fails on green code (#236)
+time: Sat Dec 12 07:33:28 IST 2026
+current item: #441d rebuild+deploy of main after #237 (d41483a); live matches main, smoke clean
+next step: open: PR #239 needs rebuilt dist + lefty tip line; branch protection decision with main
+last main commit: d41483a #441d rebuild the served bundle from main after #237: live was two commits behind main and the merged bundle was hand-edited (#245)
