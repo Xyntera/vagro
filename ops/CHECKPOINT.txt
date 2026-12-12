@@ -1,4 +1,4 @@
-time: Sat Dec 12 09:45:53 IST 2026
-current item: #450 marker clears founder_no atomically (9974542); 17 marked rows cleared, 386 real holders unchanged
-next step: open: end-to-end probe of the marking path if main wants it; PR #239 still awaiting glaqz
-last main commit: 9974542 #450 marking a row clears its Founder number in the same statement: a test account can never hold a number it took by accident, and nothing is ever renumbered (#255)
+time: Sat Dec 12 11:06:36 IST 2026
+current item: #240 paid collect never 500s on a failed total (5d1ead9); probe qa-probe-e2e done, pattern widened #449b
+next step: open: #239 close-warning at ~11:59 if untouched
+last main commit: 5d1ead9 #240 a paid collect never answers 500 because a city or district total failed: each write is guarded and logged, five tests drive a throwing store (#257)
