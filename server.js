@@ -17,6 +17,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { newSlot: slotNewSlot, buildCitySlots: slotBuild } = require('./pickup-slots'); /* #244 slot invariants, testable */
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { recordCollectTotals } = require('./collect-totals');
 const { createLegacyCounter } = require('./legacy-collects'); /* #243 who is using the legacy collect path, bounded, counts only */ /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
@@ -913,15 +914,9 @@ function spotsOf(city) {
 /* #259 the hub has no spots in spots.json (it has no stage), so a logged-in player in the hub was served zero pickups and could not collect anything. Fallback plaza spots keep the first city playable. */
 const HUB_SPOTS = (() => { const out = []; for (const r of [13.5, 16.5]) for (let k = 0; k < 6; k++) { const a = (k * 60 + 15) * Math.PI / 180; out.push([Math.round(Math.sin(a) * r * 100) / 100, Math.round((-26 + Math.cos(a) * r) * 100) / 100]); } return out; })();
 function citySpots(city) { const l = spotsOf(city); return (l && l.length) ? l : (city === 'elysiumhub' ? HUB_SPOTS : (l || [])); }
-function newSlot(id, now, delayMs, city, taken) {
-  const n = citySpots(city).length; let spot = Math.floor(Math.random() * n);
-  if (taken && taken.has(spot)) { // never assign a taken spot: pick uniformly among the free ones
-    const free = [];
-    for (let i = 0; i < n; i++) if (!taken.has(i)) free.push(i);
-    if (free.length) spot = free[Math.floor(Math.random() * free.length)];
-  }
-  return { id, item: rollItem(), spot, ready: now + delayMs };
-}
+/* #244 slot construction lives in pickup-slots.js so its invariants (id is the index, spots are unique, a collected slot
+   is replaced with a future ready time) can be tested without a server. */
+function newSlot(id, now, delayMs, city, taken) { return slotNewSlot(id, now, delayMs, citySpots(city).length, taken); }
 function slotView(sl, city) { const p = citySpots(city)[sl.spot] || [0, 0]; return { id: sl.id, item: sl.item, points: ITEMS[sl.item], spot: sl.spot, x: p[0], z: p[1] }; }
 function slotsFor(pid, city, now) {
   let e = pickupSlots.get(pid);
@@ -929,7 +924,7 @@ function slotsFor(pid, city, now) {
   e.touched = now;
   if (!e.byCity[city]) {
     const taken = new Set(), count = Math.min(SLOT_COUNT, citySpots(city).length), arr = [];
-    for (let i = 0; i < count; i++) { const sl = newSlot(i, now, 0, city, taken); taken.add(sl.spot); arr.push(sl); }
+    for (const sl of slotBuild(count, citySpots(city).length, now, Math.random, rollItem)) { taken.add(sl.spot); arr.push(sl); }
     e.byCity[city] = arr; // kept per city, so switching city cannot refresh cooldowns
   }
   if (pickupSlots.size > 5000) for (const [k, v] of pickupSlots) if (v.touched < now - 3600000) { pickupSlots.delete(k); tracks.delete(k); }
