@@ -19,7 +19,7 @@ test('a named header is stored as its own label', () => {
 });
 
 test('anything that does not match is still a test, but is not echoed into the column', () => {
-  for (const junk of ['QA_VESPER', 'qa-', 'qa-thisnameiswaytoolongforacolumn', "qa-'; DROP TABLE players; --", 'yes', 'true', '2', 'qa-a-b-c-d-e', 'qa-' + 'b'.repeat(40)]) {
+  for (const junk of ['QA_VESPER', 'qa-', 'qa-thisnameiswaytoolongforacolumn', "qa-'; DROP TABLE players; --", 'yes', 'true', '2', 'qa-a-b-c', 'qa-a-b-c-d-e', 'qa-' + 'b'.repeat(40)]) {
     const r = markerFor(junk, 'Mozilla/5.0');
     assert.equal(r.isTest, true, junk + ' must still count as a test');
     assert.equal(r.marker, 'rig', junk + ' must be stored as plain rig');
