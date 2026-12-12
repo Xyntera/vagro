@@ -912,17 +912,37 @@ function spotsOf(city) {
   spotsFiltered.set(city, f); return f;
 }
 /* #259 the hub has no spots in spots.json (it has no stage), so a logged-in player in the hub was served zero pickups and could not collect anything. Fallback plaza spots keep the first city playable. */
-const HUB_SPOTS = (() => { const out = []; for (const r of [13.5, 16.5]) for (let k = 0; k < 6; k++) { const a = (k * 60 + 15) * Math.PI / 180; out.push([Math.round(Math.sin(a) * r * 100) / 100, Math.round((-26 + Math.cos(a) * r) * 100) / 100]); } return out; })();
+const HUB_SPOTS = (() => {
+  const out = [];
+  for (const r of [13.5, 16.5]) for (let k = 0; k < 6; k++) { const a = (k * 60 + 15) * Math.PI / 180; out.push([Math.round(Math.sin(a) * r * 100) / 100, Math.round((-26 + Math.cos(a) * r) * 100) / 100]); }
+  /* #294 the ring spots all sit beside the spawn, never ahead of it, so a new player had nothing in front of them to walk
+     toward. Three spots on the plaza path between the spawn and the spire ring: positions only, no geometry, no colliders. */
+  out.push([0, -19], [-1.8, -20.4], [1.8, -20.4]);
+  return out;
+})();
 /* #291 where a player starts in each city: the hub puts them on the ring edge south of the spire, every other city
    spawns at the descriptor spawn (0, 10). Used only to order the slots, never to place anything. */
 const SPAWN_AT = { elysiumhub: [0, -16.6], kerala: [-20, -216], default: [0, 10] }; /* kerala spawns at (-20, districtZone(3).zc + 8) = (-20, -216), not at the descriptor spawn */
 const NEAR_SPAWN = 4;
 const nearCache = new Map();
+/* #294 an item behind the player's shoulder is not "near the spawn" in the way that matters: the spawn camera looks
+   from behind the player toward the city, so a new player needs something AHEAD to walk toward. Spots inside a forward
+   cone from the spawn are preferred; distance only decides inside that preference. */
+function inForwardCone(sx, sz, sp) {
+  const dz = sz - sp[1], dx = sx - sp[0];
+  if (dz > -2) return false;                 /* must be in front of the player, not beside or behind */
+  return Math.abs(dx) <= Math.abs(dz) * 0.6; /* about a 31 degree half-cone, the width of the phone view ahead */
+}
 function nearestSpots(city, k) {
   const key = city + ':' + k;
   let hit = nearCache.get(key); if (hit) return hit;
   const spots = citySpots(city), sp = SPAWN_AT[city] || SPAWN_AT.default;
-  const idx = spots.map((p, i) => [i, Math.hypot(p[0] - sp[0], p[1] - sp[1])]).sort((a, b) => a[1] - b[1]).slice(0, Math.max(0, k | 0)).map(q => q[0]);
+  const scored = spots.map((p, i) => {
+    const d = Math.hypot(p[0] - sp[0], p[1] - sp[1]);
+    return [i, inForwardCone(p[0], p[1], sp) ? d : d + 1e4, d];
+  });
+  scored.sort((a, b) => (a[1] - b[1]) || (a[2] - b[2]));
+  const idx = scored.slice(0, Math.max(0, k | 0)).map(q => q[0]);
   nearCache.set(key, idx); return idx;
 }
 function citySpots(city) { const l = spotsOf(city); return (l && l.length) ? l : (city === 'elysiumhub' ? HUB_SPOTS : (l || [])); }
@@ -938,7 +958,8 @@ function slotsFor(pid, city, now) {
     const count = Math.min(SLOT_COUNT, citySpots(city).length), arr = [];
     /* #291 the first NEAR_SPAWN slots are the spots closest to where the player actually starts, so a brand new player
        always has items within a few steps without the client ever inventing an item of its own. */
-    for (const sl of slotBuildNear(count, citySpots(city).length, now, nearestSpots(city, NEAR_SPAWN), Math.random, rollItem)) arr.push(sl);
+    const _near = nearestSpots(city, NEAR_SPAWN);
+    for (const sl of slotBuildNear(count, citySpots(city).length, now, _near, Math.random, rollItem)) arr.push(sl);
     e.byCity[city] = arr; // kept per city, so switching city cannot refresh cooldowns
   }
   if (pickupSlots.size > 5000) for (const [k, v] of pickupSlots) if (v.touched < now - 3600000) { pickupSlots.delete(k); tracks.delete(k); }
