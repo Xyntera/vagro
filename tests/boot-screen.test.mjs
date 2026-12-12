@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
 /* the markup: wordmark, one line, a bar, one retry button, all inside the page itself */
 assert.ok(/<div id="boot" role="status" aria-live="polite">/.test(html), 'the boot screen is in the HTML');
@@ -45,10 +46,14 @@ assert.ok(/vis\(obEl\)/.test(html), 'or the join card');
    can fail that the world code cannot: the card is the same DOM (so typing survives), a tap before ready is remembered
    and replayed, a double tap cannot fire two joins, and a bundle that never arrives drops back to the failure screen. */
 assert.ok(/playEl\.hidden=false; obEl\.hidden=false;/.test(html), 'the card is revealed, not rebuilt');
+assert.ok(/savedAccount=!!\(acc && acc\.playerId\);/.test(html), 'a stored account with no playerId is a new player, the same test the module makes');
+assert.ok(/window\.__bootCardReady=function\(\)\{/.test(html), 'the app can tell the page the card is up, instead of the page polling for it');
+assert.ok(/try \{ if \(window\.__bootCardReady\) window\.__bootCardReady\(\); \} catch \{\}/.test(app), 'and the app calls it the moment the stage is set');
 assert.ok(!/createElement\('input'\)/.test(html), 'no second name field is created, so a typed name cannot be lost');
 assert.ok(/pendingJoin=true; joinBtn\.disabled=true; joinBtn\.textContent='Starting\.\.\.';/.test(html), 'the first tap locks the button and says it is starting');
-assert.ok(/if \(cardReady\(\) \|\| pendingJoin\) return;/.test(html), 'a second tap does nothing');
-assert.ok(/if \(pendingJoin\) \{ pendingJoin=false; joinBtn\.disabled=false; try \{ joinBtn\.click\(\); \} catch \(e\) \{\} \}/.test(html), 'the remembered tap is replayed once the module has the stage');
+assert.ok(/if \(replaying \|\| cardReady\(\) \|\| pendingJoin\) return;/.test(html), 'a second tap does nothing');
+assert.ok(/if \(!cardReady\(\)\) return;/.test(html), 'the remembered tap waits until the module has published itself');
+assert.ok(/replaying=true;/.test(html), 'the replay is marked so the capture listener lets it through');
 assert.ok(/function abortCard\(\)/.test(html), 'there is a way out of the early card');
 assert.ok(/clearTimeout\(slow\); clearTimeout\(fail\); abortCard\(\);/.test(html), 'a failed bundle drops the early card');
 assert.ok(/if \(typeof abortCard === 'function'\) abortCard\(\);/.test(html), 'and so does the 25 s give-up');
