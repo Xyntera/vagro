@@ -1232,7 +1232,10 @@ function serveStatic(req, res, pathname) {
        import (Launchpad, football) failed with a 404 until the cache expired. The dist files now revalidate every load
        (ETag, so an unchanged file costs a 304) and a reload can never pair an old entry with new chunks. */
     const inDist = relative.startsWith('dist' + path.sep);
-    const cacheControl = ext === '.html' || inDist ? 'no-cache' : GZIP_EXTS.has(ext) ? 'public, max-age=300' : 'public, max-age=3600';
+    /* #253 the stylesheet revalidates too: with deploys every ten minutes, a five-minute CSS cache could pair a fresh
+       bundle with an old sheet - the same class of mismatch as the hashed chunks in #251, one file over. Images, fonts and
+       media keep their cache; an unchanged .css costs a 304. */
+    const cacheControl = ext === '.html' || ext === '.css' || inDist ? 'no-cache' : GZIP_EXTS.has(ext) ? 'public, max-age=300' : 'public, max-age=3600';
     if (req.headers['if-none-match'] === entry.etag) { res.writeHead(304, { 'ETag': entry.etag, 'Cache-Control': cacheControl }); res.end(); return; }
     const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cacheControl, 'ETag': entry.etag, 'Vary': 'Accept-Encoding' };
     const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
