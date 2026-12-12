@@ -940,7 +940,7 @@ function trackPos(pid, city, x, z, now) {
   if (Math.hypot(x - t.x, z - t.z) > MAX_SPEED * dt + SPEED_SLACK) return 'too-fast';
   t.x = x; t.z = z; t.t = now; return 'ok';
 }
-let legacyCollects = 0; const rejects = { near: 0, fast: 0, ping: 0 };
+let legacyCollects = 0; const rejects = { near: 0, fast: 0, ping: 0, city: 0 }; /* #242 city: a collect whose posted city is not the player's - measured, never rejected */
 let voiceDiagN = 0;
 const dmHits = new Map(), reportHits = new Map(), blockHits = new Map(), friendHits = new Map(), handleHits = new Map();
 const postcardHits = new Map(); /* #372 five postcards an hour per player */
@@ -2065,6 +2065,9 @@ async function handleApi(req, res, url, parts) {
     if (req.method === 'POST' && action === 'collect') {
       try { store.markProgress(player.id, 'pickup'); } catch { /* measurement must never fail a collect */ }
       const body = await readBody(req);
+      /* #242 measurement only: how often does a collect name a city the player is not in? The endpoint accepts it today,
+         and this counts it without changing the answer, the payout or the client. Nothing here rejects anything. */
+      try { const posted = body && CITIES.some(c => c[0] === body.city) ? body.city : null; if (posted && player.city && posted !== player.city) rejects.city++; } catch { /* a counter never fails a collect */ }
       let value, slotInfo = null;
       if (body && body.slot !== undefined) {
         const now = Date.now();
@@ -2397,7 +2400,7 @@ async function handleApi(req, res, url, parts) {
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     { const cut = Date.now() - 86400000; for (const [k, t] of legacyPlayers) if (t < cut) legacyPlayers.delete(k); }
-    return send(res, 200, { ok: true, storage: store.kind, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, legacyPlayers24h: legacyPlayers.size });
+    return send(res, 200, { ok: true, rejects, storage: store.kind, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, legacyPlayers24h: legacyPlayers.size });
   }
   return send(res, 404, { error: 'not found' });
 }
