@@ -1099,6 +1099,7 @@ function send(res, status, body, headers) {
 
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { readBody } = require('./read-body');
+const { markerFor } = require('./test-marker'); /* #449 test-account marker: who counts as a test, and under what name */
 
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
@@ -1244,9 +1245,13 @@ async function handleApi(req, res, url, parts) {
     const referrer = String(req.headers.referer || req.headers.referrer || '');
     if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } } /* #375 */
     try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
-    const isTestJoin = req.headers['x-vagro-test'] === '1' || /headlesschrome|puppeteer|playwright/i.test(ua);
+    /* #449 the header carries a name, not just a yes: x-vagro-test: qa-vesper marks the row qa-vesper at creation, so a
+       collaborator's QA account is labelled without a later UPDATE. The bare 1 still means rig, and anything that does not
+       match the pattern is stored as rig rather than echoed into the column. markerFor holds that rule and is tested. */
+    const { isTest, marker: testMarker } = markerFor(req.headers['x-vagro-test'], ua);
+    const isTestJoin = isTest;
     if (isTestJoin) {
-      try { await store.setTestMarker(player.id, 'rig'); } catch { /* a marker failure must never fail a join */ }
+      try { await store.setTestMarker(player.id, testMarker); } catch { /* a marker failure must never fail a join */ }
     }
     /* #248 a test player never takes a Founder number: the 1000 slots are for players who are actually here */
     if (!isTestJoin) { try { const no = await store.issueFounderNo(player.id); if (no) founderCache.at = 0; } catch { /* a number is never worth failing a join for */ } }
