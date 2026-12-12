@@ -183,7 +183,12 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS referrer text`);
   await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, goal_done boolean not null default false, from_city text, updated_at timestamptz not null default now())`); /* #371 goal_done: did this session finish the five-item goal, as opposed to how many items they picked up */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
-  await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS from_city text`); /* #382 the city the player was in before this one: the only honest source for how far a traveler actually came */
+  await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS from_city text`);
+  /* #298 first-touch times: additive, nullable, no backfill. Null means the step never happened in that session, and a
+     null is the honest value for every row written before this shipped. */
+  await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS first_move_ms int`);
+  await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS first_collect_ms int`);
+  await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS first_stamp_ms int`); /* #382 the city the player was in before this one: the only honest source for how far a traveler actually came */
   await pool.query(`CREATE TABLE IF NOT EXISTS postcard_reads (postcard_id bigint not null, player_id text not null, at timestamptz not null default now(), primary key (postcard_id, player_id))`); /* #386 who has seen which postcard: the only way to say "your line was read" truthfully */
   await pool.query(`ALTER TABLE postcard_reads ADD COLUMN IF NOT EXISTS seen_by_author boolean NOT NULL DEFAULT false`); /* #426 the author has not been told yet */
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS last_open timestamptz`); /* #385 when they last opened the game: the boundary for "what happened while you were away" */
@@ -430,6 +435,12 @@ async function initPostgres(databaseUrl) {
       if (key === 'last_screen') return pool.query('UPDATE arrivals SET last_screen=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
       if (key === 'city') return pool.query('UPDATE arrivals SET city=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
       if (key === 'from_city') return pool.query('UPDATE arrivals SET from_city=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
+      /* #298 write once: COALESCE keeps the first value, so a later ping can never move a first-touch time */
+      if (key === 'first_move_ms' || key === 'first_collect_ms' || key === 'first_stamp_ms') {
+        const n = Math.round(Number(val));
+        if (!Number.isFinite(n) || n < 0) return;
+        return pool.query(`UPDATE arrivals SET ${key}=COALESCE(${key},$2), updated_at=now() WHERE session_id=$1`, [playerId, n]);
+      }
     },
     async setPlayerFact(id, key, val) { await pool.query('UPDATE players SET facts = facts || jsonb_build_object($2::text, $3::jsonb) WHERE id=$1', [id, key, JSON.stringify(val)]); },
     async setWallet(id, address, verified) { await pool.query('UPDATE players SET wallet=$2, wallet_verified=$3 WHERE id=$1', [id, address, !!verified]); },
@@ -1950,6 +1961,11 @@ async function handleApi(req, res, url, parts) {
          marked every join as a city change. The client reports it when it actually arrives somewhere else. */
       try {
         if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st); if (st === 'stamp') store.markArrival(player.id, 'stamped').catch(() => {}); else if (st === 'pickup') store.markArrival(player.id, 'collected', Number(player.points) - JOIN_BONUS).catch(() => {}); else if (st === 'chat') store.markArrival(player.id, 'chat').catch(() => {}); }
+        if (body && body.first && typeof body.first === 'object') { /* #298 the client sends each first-touch once, already in ms from its session start */
+          if (Number.isFinite(body.first.firstMoveMs)) store.markArrival(player.id, 'first_move_ms', body.first.firstMoveMs).catch(() => {});
+          if (Number.isFinite(body.first.firstCollectMs)) store.markArrival(player.id, 'first_collect_ms', body.first.firstCollectMs).catch(() => {});
+          if (Number.isFinite(body.first.firstStampMs)) store.markArrival(player.id, 'first_stamp_ms', body.first.firstStampMs).catch(() => {});
+        }
         if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); store.markArrival(player.id, 'moved').catch(() => {}); } /* #368 same signal, second record: the per-arrival row */
         if (body && body.collected !== undefined) store.markArrival(player.id, 'collected', Number(body.collected) || 0).catch(() => {}); /* #369 the client counts its own pickups; the points column is not that count */
         if (body && Number(body.goalDone) === 1) store.markArrival(player.id, 'goal_done').catch(() => {}); /* #371 */
