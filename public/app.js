@@ -4702,7 +4702,8 @@ function showBuildFailure(rec) {
   const el = $('city-load'), msg = $('city-load-fail-msg'), box = $('city-load-fail');
   if (!el || !box) return;
   el.classList.add('is-failed');
-  if (msg) msg.textContent = 'That city could not open. Try again, or send this to support: ' + (rec && rec.message ? rec.message : 'unknown error');
+  /* #295 a player never sees an error string: the sentence is fixed, the detail lives behind Copy details */
+  if (msg) msg.textContent = 'Try again, or copy the details and send them to us.';
   box.hidden = false;
   el.hidden = false;
   const line = $('city-load-text'); if (line) line.textContent = 'Could not open the city';

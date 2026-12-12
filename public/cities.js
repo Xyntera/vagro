@@ -1715,7 +1715,8 @@ export async function buildCity(scene, id, pace, onEarly) {
 async function buildCityInner(scene, id, pace, onEarly) {
   const _tBuild0 = performance.now();
   /* #295 scaffolding so the failure path can be proved end to end: ?failbuild=1 throws here on purpose */
-  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('failbuild') === '1') throw new Error('test build failure'); /* this build's own clock: __cityLoadMark is overwritten by later loads */
+  /* #295 only a browser carrying the local test flag can trigger it, so a shared link cannot make the game look broken */
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('failbuild') === '1' && (() => { try { return localStorage.getItem('lk.testhook') === '1'; } catch (_) { return false; } })()) throw new Error('test build failure'); /* this build's own clock: __cityLoadMark is overwritten by later loads */
   /* #287 scaffolding for the per-tile work, in the same spirit as ?nomerge: ?defer=N holds every prop whose tile is more
      than N tiles from the spawn tile and flushes them at the end, which must produce an identical city. */
   try { const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null; const dq = q && q.get('defer');
