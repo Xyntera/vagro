@@ -306,7 +306,28 @@ async function initPostgres(databaseUrl) {
     /* #312 the one write path for the funnel column: first touch only, so at most one write per step per player, ever */
     async markProgress(id, step) { await pool.query("UPDATE players SET progress = progress || jsonb_build_object($2::text, $3::bigint) WHERE id=$1 AND NOT (progress ? $2)", [id, step, Date.now()]); },
     /* #381 the day a traveler was met is the player's own day, the same clock the streak uses */
-    async claimTraveler(playerId, city, day) { const r = await pool.query('INSERT INTO traveler_meets (player_id, city, day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city, day]); return r.rowCount > 0; },
+    async claimTraveler(playerId, city, day) { const r = await pool.query('INSERT INTO traveler_meets (player_id, city, day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city, day]); return r.rowCount > 0; },    async claimTraveler(playerId, city, day) { const r = await pool.query('INSERT INTO traveler_meets (player_id, city, day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city, day]); return r.rowCount > 0; },
+    /* #241b the same fix one surface over: the traveler meet row and its payout move together, so a met traveler can never
+       be recorded with no points. Taken as part of the #241 work rather than as its own issue. */
+    async claimTravelerPaid(playerId, city, day, points) {
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        const ins = await c.query('INSERT INTO traveler_meets (player_id, city, day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city, day]);
+        if (!ins.rowCount) {
+          const p = await c.query('SELECT points FROM players WHERE id=$1', [playerId]);
+          await c.query('COMMIT');
+          return { first: false, total: p.rows[0] ? Number(p.rows[0].points) : null };
+        }
+        const up = await c.query('UPDATE players SET points = LEAST($3, points::bigint + $2)::int WHERE id=$1 RETURNING points, COALESCE(city, \'kerala\') AS city, test_marker', [playerId, points, POINT_CAP]);
+        if (!up.rows[0]) { await c.query('ROLLBACK'); return { first: false, total: null }; }
+        if (!up.rows[0].test_marker && Number(points) > 0) {
+          await c.query('INSERT INTO city_points (player_id, city, points) VALUES ($1,$2,$3) ON CONFLICT (player_id, city) DO UPDATE SET points = city_points.points + $3', [playerId, up.rows[0].city, Number(points)]);
+        }
+        await c.query('COMMIT');
+        return { first: true, total: Number(up.rows[0].points) };
+      } catch (e) { try { await c.query('ROLLBACK'); } catch { /* best effort */ } throw e; } finally { c.release(); }
+    },
     /* #382 the most recent real arrival in a city, excluding the player asking */
     /* #383 the traveler is a person: an arrival by a marked automation account is not someone a player can meet */
     /* #385 what changed for this player since a moment, counted from real rows only: real arrivals in their city, real
@@ -645,7 +666,7 @@ function initJson(file) {
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1425,10 +1446,11 @@ async function handleApi(req, res, url, parts) {
       const km = last.from_city ? kmBetween(last.from_city, city) : null;
       const pts = km == null ? 20 : travelerReward(km);
       const day = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000);
-      const first = await store.claimTraveler(player.id, city + ':' + last.player_id, day);
-      if (!first) return send(res, 200, { ok: true, awarded: 0, points: Number(player.points) || 0, name, country, agoMin, km });
-      const total = await store.addPoints(player.id, pts);
-      return send(res, 200, { ok: true, awarded: pts, points: total == null ? (Number(player.points) || 0) + pts : total, name, country, agoMin, km });
+      /* #241b one call, one transaction: the meet row and its payout cannot come apart, so a met traveler is never
+         recorded with no points. Same fix as the stamp, one surface over. */
+      const claim = await store.claimTravelerPaid(player.id, city + ':' + last.player_id, day, pts);
+      if (!claim.first) return send(res, 200, { ok: true, awarded: 0, points: claim.total == null ? (Number(player.points) || 0) : claim.total, name, country, agoMin, km });
+      return send(res, 200, { ok: true, awarded: pts, points: claim.total == null ? (Number(player.points) || 0) + pts : claim.total, name, country, agoMin, km });
     }
     if (action === 'stamp') { /* #380 the first stamp of a landmark pays; every later stamp of the same one pays nothing */
       if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
