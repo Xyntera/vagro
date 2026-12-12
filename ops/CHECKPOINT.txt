@@ -1,4 +1,4 @@
-time: Sat Dec 12 18:41:06 IST 2026
-current item: #281 loading screen closes in the app call (7305c01)
-next step: no visible linger remains; next is the real-device run
-last main commit: 7305c01 #281 the loading screen closes in the app's own call, not two frames behind the world build (#281)
+time: Sat Dec 12 20:14:41 IST 2026
+current item: #282 only the card behind the loading backdrop (60b4410)
+next step: check the early card on a landscape phone and a tablet width
+last main commit: 60b4410 #282 nothing but the card behind the loading backdrop, on every viewport (#282)
