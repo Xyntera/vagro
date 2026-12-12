@@ -23,4 +23,22 @@ function buildCitySlots(count, spotsCount, now, roll = Math.random, makeItem = (
   return arr;
 }
 
-module.exports = { newSlot, buildCitySlots };
+/* #291 a brand new player must have something within a few steps, and every item must be a server slot. This variant
+   fills the first slots from a caller-supplied list of spot indices (the ones nearest the spawn) before falling back to
+   the same uniform random pick, keeping both invariants: id is the index, and no spot is used twice. */
+function buildCitySlotsNear(count, spotsCount, now, near, roll = Math.random, makeItem = () => null) {
+  const n = Math.max(0, spotsCount | 0);
+  const total = Math.min(count, n);
+  const taken = new Set(), arr = [];
+  const first = Array.isArray(near) ? near : [];
+  for (let i = 0; i < total; i++) {
+    let spot = -1;
+    for (const idx of first) { const k = idx | 0; if (k >= 0 && k < n && !taken.has(k)) { spot = k; break; } }
+    if (spot < 0) { const sl = newSlot(i, now, 0, n, taken, roll); spot = sl.spot; }
+    taken.add(spot);
+    arr.push({ id: i, item: makeItem(), spot, ready: now });
+  }
+  return arr;
+}
+
+module.exports = { newSlot, buildCitySlots, buildCitySlotsNear };
