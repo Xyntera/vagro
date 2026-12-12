@@ -1,4 +1,4 @@
-time: Sat Dec 12 08:31:45 IST 2026
-current item: #447 protection final: one approval, admins bypass, auto-approve workflow removed
-next step: next: prove the full deploy loop under the new protection
-last main commit: 928d9b9 #447 remove the auto-approve workflow (#250)
+time: Sat Dec 12 08:35:13 IST 2026
+current item: #447 protection final: 1 review, admins bypass, workflow removed; deploy loop proven (114fec live)
+next step: open: empirical 405 from the Codex account; PR #239 needs rebuilt dist + lefty tip
+last main commit: 114fece #447 prove the deploy loop under the new protection: bundle and ops notes only (#251)
