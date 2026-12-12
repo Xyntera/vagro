@@ -4732,12 +4732,13 @@ async function loadCityBody(id, gen) {
   clearParked();
   const _kids = new Set(scene.children);
   worldData = null;
-  const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };
+  let earlyHandedOff = false; /* #288 once the player is walking, the tail of the build must not put the loader back up */
+  const pace = (done, text) => { if (!alive()) throw cityLoadStop(); if (!earlyHandedOff) showCityLoad(text, done); return earlyHandedOff ? Promise.resolve() : cityLoadPaint(false); };
   try {
     /* #289 the city hands back a core the moment the world can be stood in, so the player walks while the last of the
        build finishes. ?noearly=1 is the kill switch. */
     const early = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('noearly') === '1')
-      ? async (prov) => { try { if (prov) { worldData = prov; spawnPlayer(prov.spawn ? prov.spawn.x : 0, prov.spawn ? prov.spawn.z : 10); } hideCityLoad(); state._cityBusy = false; state._cityReveal = 0; window.__earlyPlayAt = Math.round(performance.now()); setStage('play'); } catch (e) { window.__earlyErr = String(e).slice(0, 120); } } : null;
+      ? async (prov) => { try { if (prov) { worldData = prov; spawnPlayer(prov.spawn ? prov.spawn.x : 0, prov.spawn ? prov.spawn.z : 10); } earlyHandedOff = true; hideCityLoad(); state._cityBusy = false; state._cityReveal = 0; window.__earlyPlayAt = Math.round(performance.now()); setStage('play'); } catch (e) { window.__earlyErr = String(e).slice(0, 120); } } : null;
     const built = id === 'kerala' ? buildWorld(scene) : await buildCity(scene, id, pace, early);
     if (!alive()) throw cityLoadStop();
     worldData = applyDuskGrade(built); pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */

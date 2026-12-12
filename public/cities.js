@@ -2772,7 +2772,12 @@ const PLAZA_NOTCH = {
     } : (riverBoat || canalBoat),
   });
 
-  if (onEarly) { try { const d = coreDescriptor(); await onEarly(d); } catch (e) { try { window.__earlyErr = String(e).slice(0, 140); } catch (_) {} } }
+  if (onEarly) {
+    try { const d = coreDescriptor(); await onEarly(d); } catch (e) { try { window.__earlyErr = String(e).slice(0, 140); } catch (_) {} }
+    /* #288 give the browser a real frame with the player standing in the world before the rest of the build runs:
+       a microtask is not enough, the flush, merge, extras and side streets are synchronous after this point. */
+    try { await new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0))); } catch (_) {}
+  }
   flushProps();
   /* #162: the 0.4 m shadow gate has to run BEFORE the merge. After it, tiny props are
      triangles inside a city-sized caster and the gate can no longer see them, so they
