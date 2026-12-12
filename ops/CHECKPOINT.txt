@@ -1,4 +1,4 @@
-time: Sat Dec 12 14:47:17 IST 2026
-current item: #253 css revalidation + #250 landscape cue
-next step: live 780de48 (PR #272); cue clean in portrait and landscape, both settings, measured on live with a cache-busting sheet fetch; CSS now no-cache+ETag; #239 close wake 22:45
-last main commit: 780de48 #253 the stylesheet revalidates like the bundle (a 5-minute CSS cache could pair with fresh JS), and #250 the thumb cue drops into the bottom band on a landscape phone where it was sitting on the welcome goal pill (#272)
+time: Sat Dec 12 17:16:32 IST 2026
+current item: #256 loading screen + boot fix (cb36b44)
+next step: blocked-renderer case on live, then re-run the cold profile to confirm the 4.5s/6s numbers hold
+last main commit: cb36b44 #256 loading screen, and boot runs when the document is already ready (#276)
