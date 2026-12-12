@@ -1,4 +1,4 @@
-time: Sun Dec 13 02:27:01 IST 2026
-current item: #296 first-two-minutes copy live
-next step: items 1-3 from main: hide city-goal and streak until first collect; name chips only when the avatar is in frame; funnel numbers (time to first move/collect/stamp, share within 10 s)
-last main commit: 949392e onboarding: one instruction at spawn, pill waits for the spire (#296) (#293)
+time: Sun Dec 13 02:33:53 IST 2026
+current item: #297 one instruction at a time, live
+next step: item 2 chip gating needs a two-rig frame (unverified); item 3 funnel numbers: time to first move/collect/stamp + share within 10 s; review merged commits 7283eaf0 and 949392ee when Codex quota resets
+last main commit: f21969f onboarding: hint clears on the first collect, numbers wait for it (#297) (#294)
