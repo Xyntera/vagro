@@ -208,7 +208,21 @@ const cone = (r, h, seg, color, opts) => new Mesh(sharedGeo('n|' + r + '|' + h +
    so the assembly step can later merge tile by tile instead of merging the whole city at once. */
 const TILE = 40;
 const tileOf = (x, z) => Math.floor(x / TILE) + ':' + Math.floor(z / TILE);
-const put = (parent, mesh, x, y, z, ry) => { mesh.position.set(x, y, z); if (ry) mesh.rotation.y = ry; mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh; };
+/* #287 step 2 plumbing: a prop whose tile is not wanted yet is held instead of added, and flushed later in the same
+   order. Nothing is generated differently - the mesh and its geometry already exist by the time put() sees it - so this
+   changes no number today. It is the mechanism that lets assembly (and later generation) run per tile, and it is proved
+   lossless by flushing before the merge and comparing the city's counts. */
+const deferredProps = { on: false, want: null, list: [] };
+export function deferProps(want) { deferredProps.on = true; deferredProps.want = want; deferredProps.list.length = 0; }
+export function flushProps() {
+  const n = deferredProps.list.length;
+  for (const it of deferredProps.list) it.parent.add(it.mesh);
+  deferredProps.list.length = 0; deferredProps.on = false; deferredProps.want = null;
+  return n;
+}
+const put = (parent, mesh, x, y, z, ry) => { mesh.position.set(x, y, z); if (ry) mesh.rotation.y = ry; mesh.castShadow = true; mesh.receiveShadow = true;
+  if (deferredProps.on && deferredProps.want && !deferredProps.want(tileOf(x, z))) { deferredProps.list.push({ parent, mesh }); return mesh; }
+  parent.add(mesh); return mesh; };
 /* #286 Codex: x and z in put() are parent-local, so a prop added under a translated group would be stamped with the wrong
    tile. The stamp is therefore taken in world space, in one pass over the finished city, where the matrices are already
    up to date. Still metadata only: it adds a string to userData and changes nothing that is built or drawn. */
