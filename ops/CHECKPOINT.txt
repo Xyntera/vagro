@@ -1,4 +1,4 @@
-time: Sat Dec 12 14:41:10 IST 2026
-current item: cueland overlap found, fix reverted unverified
-next step: live still d5d5101; landscape cue overlaps goal pill (pre-existing); one-rule fix pulled because two rigs disagree on whether the media rule reaches the page; next: explain rules.js vs cueland.js stylesheet difference
-last main commit: d5d5101 #252 a lazy chunk that fails because the build changed under an open tab now says so: the world updated, one tap reloads, instead of a dead panel (all seven dynamic imports wrapped) (#271)
+time: Sat Dec 12 14:47:17 IST 2026
+current item: #253 css revalidation + #250 landscape cue
+next step: live 780de48 (PR #272); cue clean in portrait and landscape, both settings, measured on live with a cache-busting sheet fetch; CSS now no-cache+ETag; #239 close wake 22:45
+last main commit: 780de48 #253 the stylesheet revalidates like the bundle (a 5-minute CSS cache could pair with fresh JS), and #250 the thumb cue drops into the bottom band on a landscape phone where it was sitting on the welcome goal pill (#272)
