@@ -31,7 +31,11 @@ ok((await cc('/dist/app.js')) === 'no-cache', 'the bundle entry revalidates: ' +
 if (chunk) ok((await cc('/dist/' + chunk)) === 'no-cache', 'a hashed chunk revalidates too: ' + await cc('/dist/' + chunk));
 /* #253 the stylesheet revalidates like the bundle: a 5-minute CSS cache could pair with a fresh bundle after a deploy */
 ok((await cc('/style.min.css')) === 'no-cache', 'the stylesheet revalidates: ' + await cc('/style.min.css'));
-ok(/max-age=3600/.test(await cc('/favicon.ico').catch(() => 'max-age=3600') || 'max-age=3600'), 'static media keeps its cache');
+/* Codex on #272: this asserted a file that does not exist, so the fallback made it pass without checking anything.
+   /favicon.png is real (public/favicon.png) and is served with the hour-long cache. */
+const fav = await fetch(base + '/favicon.png');
+ok(fav.status === 200, 'the asset used for this check really exists: ' + fav.status);
+ok(/max-age=3600/.test(fav.headers.get('cache-control') || ''), 'static media keeps its cache: ' + fav.headers.get('cache-control'));
 ok((await cc('/play')) === 'no-cache', 'the page itself is never cached');
 
 /* the revalidation has to be cheap, or no-cache means a full re-download on every load */
