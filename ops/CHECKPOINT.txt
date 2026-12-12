@@ -1,4 +1,4 @@
-time: Sat Dec 12 11:06:36 IST 2026
-current item: #240 paid collect never 500s on a failed total (5d1ead9); probe qa-probe-e2e done, pattern widened #449b
-next step: open: #239 close-warning at ~11:59 if untouched
-last main commit: 5d1ead9 #240 a paid collect never answers 500 because a city or district total failed: each write is guarded and logged, five tests drive a throwing store (#257)
+time: Sat Dec 12 12:03:33 IST 2026
+current item: #241 stamp row + payout in one transaction (19a5c65); live probe: first stamp +120, second 0
+next step: open: traveler claim-then-pay same class; #242/#243/#244 unclaimed; #239 warned
+last main commit: 19a5c65 #241 the stamp row and the payout are one transaction: a failed payout can no longer leave a stamped city that paid nothing (#259)
