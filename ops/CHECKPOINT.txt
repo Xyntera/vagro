@@ -1,4 +1,4 @@
-time: Sat Dec 12 12:51:00 IST 2026
-current item: #247 freeze-api flake fixed, gate retry removed
-next step: live d4854eb (PR #266); gate now strict: no retry-until-pass in deploy-pr.sh or deploy-gated.sh (main's order 12:45); #239 close wake at 22:45
-last main commit: d4854eb #247 freeze-api: assert what the server promises (a small reported reaction is stored as reported, never above it) instead of exactly 5ms, which failed whenever a loaded box measured a smaller server delta and passed alone (#266)
+time: Sat Dec 12 13:12:29 IST 2026
+current item: #248 sound inventory doc
+next step: live bee1a28 (PR #267); ops/SOUND.md is the coverage record for #198; gate strict since #247, green on 266 and 267; #239 close wake 22:45
+last main commit: bee1a28 #248 #198 the sound inventory: what plays at every moment, what is deliberately silent and why, the switches and the volume, and the one gap that needs a real phone (ops/SOUND.md, docs only) (#267)
