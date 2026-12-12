@@ -16,7 +16,9 @@ test('no static import of the lazy modules', () => {
 });
 
 test('world map outlines load on first map open', () => {
-  assert.ok(app.includes(`await import('/worldmap.js')`), 'renderTravel awaits the worldmap import');
+  /* #252 the import is wrapped in loadChunk() so a missing chunk tells the player to reload; the guarantee this test
+     protects is that the map still awaits its outlines at first open, not the exact spelling */
+  assert.ok(/await (loadChunk\()?import\('\/worldmap\.js'\)/.test(app), 'renderTravel awaits the worldmap import');
   assert.ok(app.includes('LAND_PATH'), 'LAND_PATH still drawn');
 });
 
