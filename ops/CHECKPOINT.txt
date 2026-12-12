@@ -1,4 +1,4 @@
-time: Sat Dec 12 12:03:33 IST 2026
-current item: #241 stamp row + payout in one transaction (19a5c65); live probe: first stamp +120, second 0
-next step: open: traveler claim-then-pay same class; #242/#243/#244 unclaimed; #239 warned
-last main commit: 19a5c65 #241 the stamp row and the payout are one transaction: a failed payout can no longer leave a stamped city that paid nothing (#259)
+time: Sat Dec 12 12:24:42 IST 2026
+current item: #242/#243/#244 done here and closed (24a8b63, 7a7393b, c7b05b2); all five codex issues now closed by me
+next step: open: #239 close-warning posted; watches quiet
+last main commit: c7b05b2 #244 pin the pickup slot invariants: id is the index, spots are unique, a collected slot comes back with a future ready time; construction moved to pickup-slots.js to be testable (#263)

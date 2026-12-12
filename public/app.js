@@ -9,6 +9,7 @@ import { clearVehicleExit } from '/vehicle-exit.js';
 import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
+import { volGain, VOL_DEFAULT } from '/sound-volume.js'; /* #198 one master level for the world's sound */
 /* Little World - independent 3D game inspired by Little Kerala. Three.js client wired to this app's own /api. */
 import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry} from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE } from '/world.js';
@@ -136,7 +137,10 @@ function audio() {
     try {
       AC = new (window.AudioContext || window.webkitAudioContext)();
       /* #99 master bus: every game sound connects to ac.destination, which is now a gain node feeding the real output, so a clip can tap the same sound */
-      const bus = AC.createGain(); bus.connect(AC.destination); Object.defineProperty(AC, 'destination', { value: bus, configurable: true }); AC._bus = bus;
+      /* #198 volume: the bus feeds one output gain and only that gain reaches the speakers, so the Volume row scales every world sound at once. A clip taps the bus itself, before the volume, so a saved clip keeps its full level even when the player has turned the game down. */
+      const bus = AC.createGain(), out = AC.createGain(); out.gain.value = volGain(prefGet('vol', VOL_DEFAULT));
+      bus.connect(out); out.connect(AC.destination); /* the real destination: the override below runs after this line */
+      Object.defineProperty(AC, 'destination', { value: bus, configurable: true }); AC._bus = bus; AC._out = out;
     } catch { /* no audio: the game stays silent */ }
   }
   return AC;
@@ -207,6 +211,36 @@ function sfxTaxi(kind) { /* #198 batch 5: taxi cues - hail chirp, cab-arrived do
   notes.forEach(([f, d, len, ty, v]) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t + d); if (f < 200) o.frequency.exponentialRampToValueAtTime(60, t + d + len);
     g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(v, t + d + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d + len);
     o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t + d); o.stop(t + d + len + .04); });
+}
+function applyVol() { /* #198: the Volume row takes effect on the next sound; the tap that changes it is heard at the new level */
+  const ac = audio(); if (!ac || !ac._out) return; const g = volGain(prefGet('vol', VOL_DEFAULT));
+  try { ac._out.gain.setTargetAtTime(g, ac.currentTime, .02); } catch { ac._out.gain.value = g; }
+}
+function sfxSend() { /* #198 batch 6: a soft outgoing blip when your line posts in chat or a message. Original synth, quiet, off when muted or low data. */
+  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  [[880, 0, .07, 'sine', .045], [1180, .05, .1, 'sine', .035]].forEach(([f, d, len, ty, v]) => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t + d);
+    g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(v, t + d + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d + len);
+    o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t + d); o.stop(t + d + len + .04);
+  });
+}
+function sfxVoice(on) { /* #198 batch 6: a two-note rise when you join voice, the same shape falling when you leave. Original synth, quiet. */
+  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const N = on ? [[520, 0, .1, 'triangle', .06], [780, .09, .16, 'triangle', .055]] : [[780, 0, .1, 'triangle', .05], [520, .09, .16, 'triangle', .055]];
+  N.forEach(([f, d, len, ty, v]) => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t + d);
+    g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(v, t + d + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d + len);
+    o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t + d); o.stop(t + d + len + .04);
+  });
+}
+function sfxThunder() { /* #198 batch 6: a low rolling rumble when the rain starts. Filtered noise, no samples. */
+  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const len = Math.floor(ac.sampleRate * 1.4), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf;
+  f.type = 'lowpass'; f.Q.value = .6; f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(90, t + 1.2);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.26, t + .12); g.gain.exponentialRampToValueAtTime(.0001, t + 1.35);
+  src.connect(f).connect(g).connect(ac.destination); src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); }; src.start(t);
 }
 addEventListener('pointerdown', e => { const t = e.target; if (t && t.closest && t.closest('button')) sfxTick(); }, { capture: true, passive: true });
 let stepBuf = null;
@@ -641,6 +675,7 @@ function renderSettings() {
   { const on = lowData(); const b = $('st-lowdata'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; b.classList.toggle('is-on', on); } }
   const hb = $('st-hints'); if (hb) { const on = prefGet('hints', 'off') === 'on'; hb.textContent = on ? 'On' : 'Off'; hb.setAttribute('aria-pressed', String(on)); hb.classList.toggle('is-on', on); }
   const s = $('st-sound'); s.textContent = state.muted ? 'Off' : 'On'; s.setAttribute('aria-pressed', String(!state.muted)); s.classList.toggle('is-on', !state.muted);
+  { const v = prefGet('vol', VOL_DEFAULT); document.querySelectorAll('#panel-settings [data-vol]').forEach(b => { const on = b.dataset.vol === v; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }); } /* #198 */
 }
 const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]]; /* #33 daily route challenge: distance on any ride, bike, car, boat or aircraft */
 function goalDay() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
@@ -4048,6 +4083,7 @@ function setMonsoon(on) {
   sun.intensity = on ? .8 : (worldData.sun ? worldData.sun[1] : 1.72); hemi.intensity = on ? .55 : .95;
   $('btn-monsoon').classList.toggle('is-on', on);
   rainSound(on);
+  if (on) sfxThunder(); /* #198 batch 6 */
   if (on) pushToast('Monsoon rain!', null, true);
 }
 
@@ -5370,6 +5406,7 @@ function boot() {
   document.querySelectorAll('#panel-settings [data-cl]').forEach(b => b.onclick = () => { prefSet('cliplen', b.dataset.cl); renderSettings(); });
   document.querySelectorAll('#panel-settings [data-ds]').forEach(b => b.onclick = () => { prefSet('dragspeed', b.dataset.ds); renderSettings(); });
   document.querySelectorAll('#panel-settings [data-t]').forEach(b => b.onclick = () => { prefSet('text', b.dataset.t); applyTextScale(); renderSettings(); });
+  document.querySelectorAll('#panel-settings [data-vol]').forEach(b => b.onclick = () => { prefSet('vol', b.dataset.vol); applyVol(); renderSettings(); chime([660, 880], .18); }); /* #198: you hear the level you picked */
   applyTextScale();
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && state.transit) { ev.preventDefault(); abortTransit(); } }); // escape hatch: Esc always turns a crossing back
   document.addEventListener('pointerdown', e => { if (!document.body.classList.contains('lk-ride-open')) return; const t = e.target; if (t && t.closest && t.closest('#ride-menu, #taxi-panel, #btn-ride')) return; closeRideSheets(); }, true); /* #118: tap outside the vehicle list closes it */
@@ -5702,7 +5739,7 @@ async function voiceJoin(listenOnly) {
   if(session!==voiceSession)return;
   if (jr && jr.hear) { V.hearSet = new Set(jr.hear); V.inSet = new Set(jr.inbound || []); } if (jr && jr.room) V.room = jr.room;
   try { if (!V.ac && (window.AudioContext || window.webkitAudioContext)) { V.ac = new (window.AudioContext || window.webkitAudioContext)(); const ac=V.ac;ac.onstatechange=()=>{if(V.ac===ac&&V.on)voiceRender();};if (V.ac.state === 'suspended') V.ac.resume().catch(() => {}); } } catch {}
-  V.on = true; $('voice-intro').hidden = true; $('voice-live').hidden = false; voiceScopeRender();
+  V.on = true; $('voice-intro').hidden = true; $('voice-live').hidden = false; voiceScopeRender(); sfxVoice(true); /* #198 batch 6 */
   if (V.transport === 'livekit') { try { await voiceLiveKitJoin(session, listenOnly); } catch (e) { if (session === voiceSession) { const msg = /resting/.test(String(e && e.message)) ? 'Voice is resting for this month.' : 'Voice service unavailable. Try again soon.'; voiceCleanup(); pushToast(msg); return; } } } /* no peer-to-peer fallback: that path exposed player IP addresses */
   if (V.stream) voiceLevelWatch(V.stream, session);
   clearInterval(V.timer); V.timer = setInterval(voicePoll, 1000); clearInterval(V.st); V.st = setInterval(voiceStats, 2000); voicePoll();
@@ -5790,7 +5827,7 @@ function voiceCleanup() {
   if (V.stream) { V.stream.getTracks().forEach(t => t.stop()); V.stream = null; }
   $('voice-intro').hidden = false; $('voice-live').hidden = true; $('btn-voice').textContent = 'Voice'; micBtnRender();voiceJoinUi();
 }
-async function voiceLeave() { if(V.leaving)return;const pending=voicePendingJoin;V.leaving=true;voiceCleanup();try { if(pending){try{await pending;}catch{}}await vApi('/leave', {}); } catch {}finally{V.leaving=false;voiceJoinUi();} }
+async function voiceLeave() { if(V.leaving)return;const pending=voicePendingJoin,wasOn=V.on;V.leaving=true;voiceCleanup();if(wasOn)sfxVoice(false); /* #198 batch 6 */try { if(pending){try{await pending;}catch{}}await vApi('/leave', {}); } catch {}finally{V.leaving=false;voiceJoinUi();} }
 let voiceGenSeq = 0;
 function voiceAttach(id, p, stream) { /* global voice (Dec 1): every audible peer plays at full level. Playback is a plain <audio> element: Web Audio MediaStreamSource->destination is silent on iOS Safari and some mobile browsers even with a running AudioContext, which was the Dec 1 silent-voice bug (ICE connected, rx flowed, nothing heard). */
   if(!V.on||V.peers.get(id)!==p)return;
@@ -6299,7 +6336,7 @@ function ludoRender() {
 }
 document.addEventListener('DOMContentLoaded', boot);
 { const cl = document.getElementById('credits-link'); if (cl) cl.onclick = e => { e.preventDefault(); setPanel('help'); }; }
-window.__lk = { sfxMount, sfxEmote, sfxTaxi, get player(){return player;}, get cam(){return cam;}, get worldData(){return worldData;}, showArrival, sfxStamp, goalBurst, toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, get cityAmbience() { return { kind: cityBed ? cityBed.kind : null, unlocked: audioUnlocked, on: !!(cityBed && cityBed._open) }; }, /* #173 */ /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateDustPuffs(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get dust() { return dustPool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
+window.__lk = { sfxMount, get soundLevel() { const ac = AC; return ac && ac._out ? +ac._out.gain.value.toFixed(2) : null; }, /* #198 the Volume row's real effect, for a rig to read back */ sfxEmote, sfxTaxi, get player(){return player;}, get cam(){return cam;}, get worldData(){return worldData;}, showArrival, sfxStamp, goalBurst, toggleRide, updatePlayer, keys, bumpGoal, footballVisit, outing, get drivePractice(){return drivePractice;}, get football(){return football;}, discovery, loadTransit, abortTransit, arriveTransit, pollWorld, setVehicle, get transitSound() { return transitNode ? { kind: transitNode.kind, gain: +transitNode.g.gain.value.toFixed(3), ac: audio() && audio().state } : null; }, get cityAmbience() { return { kind: cityBed ? cityBed.kind : null, unlocked: audioUnlocked, on: !!(cityBed && cityBed._open) }; }, /* #173 */ /* 150i */ /* 150 */ occDebug: () => ({ xr: occStash.size, hold: +(cam._occX || 0).toFixed(2) }), /* 149 */ voice: V, ping, cam, taxiRoute, taxiDropoff, taxiCurbPoints, taxiGrid, get worldData() { return worldData; }, remotes, beatNow, FLY, splashes, parkSpotClearLand, buildVehicle, scene, camera, parked, enterParked, useParkedButton, loadCity, startTaxi, taxiPlaces, openTaxiPanel, step(dt) { updatePlayer(dt); footballTick(dt);drivePracticeTick(dt); discovery.tick(); updateRemotes(dt); updateCamera(dt); updateBalls(dt); updateWaves(dt); updateBoatWake(dt); updateDustPuffs(dt); updateLabels(); } /* 118v 118x */, get remotes() { return remotes; }, state, pickups, cam, get balls() { return balls; }, get waves() { return waves; }, get wake() { return wakePool; }, get dust() { return dustPool; }, get player() { return player; }, get scene() { return scene; }, get camera() { return camera; }, get world() { return worldData; }, get renderer() { return renderer; }, respawnPickup, get sparks() { return sparks; }, get freeze() { return { g: freezeG, beat: !!freezeBeatIt, sound: freezeSound, actx: freezeActx ? freezeActx.state : null }; } };
 
 /* ---- social DMs / server block / report (SOCIAL flag; every path below is unreachable when SOCIAL_ON is false) ---- */
 var SOCIAL_ON = false, PAIR_UI_ON=false;
@@ -6559,7 +6596,7 @@ function dmWire() {
     $('chat-send').disabled = true;
     try {
       const r = await api('/players/' + state.account.playerId + '/chat', { method: 'POST', body: JSON.stringify({ room: chatRoomKey(), body: text }) });
-      $('chat-input').value = ''; if (r.message) chatAppend([r.message]); chatStatus(''); bumpGoal('chat'); markStep('chat'); /* #368 the arrival record learns that this player talked */
+      $('chat-input').value = ''; if (r.message) chatAppend([r.message]); chatStatus(''); bumpGoal('chat'); markStep('chat'); sfxSend(); /* #198 batch 6 */ /* #368 the arrival record learns that this player talked */
     } catch (e) { chatStatus(e.status === 429 ? 'Slow down a little.' : e.message, true); }
     finally { $('chat-send').disabled = false; }
   };
@@ -6570,7 +6607,7 @@ function dmWire() {
     ev.preventDefault(); const text = $('dm-input').value.trim(); const gen = DM.gen, id = DM.peer && DM.peer.id; if (!text || !id) return;
     const rev0 = DM.rev[id] || 0; // input revision at click: any typing afterwards (even identical text) means the box holds a NEW draft
     $('dm-send').disabled = true;
-    try { await dmApi('/dm', { to: id, body: text }); if ((DM.rev[id] || 0) === rev0) { if (DM.peerShown === id && DM.peer && DM.peer.id === id && state.panel === 'dm' && $('dm-input').value.trim() === text) $('dm-input').value = ''; if (DM.drafts[id] === text) delete DM.drafts[id]; } /* untouched since the click: clear what was sent; edited since: keep it */ if (dmLive(gen, id)) { $('dm-send').disabled = false; dmPoll(); } }
+    try { await dmApi('/dm', { to: id, body: text }); sfxSend(); /* #198 batch 6 */ if ((DM.rev[id] || 0) === rev0) { if (DM.peerShown === id && DM.peer && DM.peer.id === id && state.panel === 'dm' && $('dm-input').value.trim() === text) $('dm-input').value = ''; if (DM.drafts[id] === text) delete DM.drafts[id]; } /* untouched since the click: clear what was sent; edited since: keep it */ if (dmLive(gen, id)) { $('dm-send').disabled = false; dmPoll(); } }
     catch (e) { if (dmLive(gen, id)) { dmMsg(e.status === 403 ? 'You cannot message this person.' : e.message); $('dm-send').disabled = e.status === 403; $('dm-unblock').hidden = e.status !== 403; } }
   };
   $('dm-block').onclick = async () => {
