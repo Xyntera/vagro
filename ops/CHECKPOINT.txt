@@ -1,4 +1,4 @@
-time: Sat Dec 12 21:24:24 IST 2026
-current item: #286 step 1 build split: world-space tile stamp, city numbers identical (bea9f15)
-next step: step 2: make box/cyl/sph/cone lazy descriptors so far tiles are never generated; then per-tile assembly + early stage play
-last main commit: bea9f15 #286 step 1 of the build split: every prop put() adds records its tile, nothing else changes (#286)
+time: Sat Dec 12 21:36:50 IST 2026
+current item: #287 deferral plumbing, proved lossless with ?defer=1 (78d77e7)
+next step: next: held props must also skip geometry creation, then stage play can move before the flush
+last main commit: 78d77e7 #287 step 2 plumbing: props for a tile can be held and flushed, proved identical with ?defer=N (#287)

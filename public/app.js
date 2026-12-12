@@ -4732,14 +4732,26 @@ async function loadCityBody(id, gen) {
   clearParked();
   const _kids = new Set(scene.children);
   worldData = null;
-  const pace = (done, text) => { if (!alive()) throw cityLoadStop(); showCityLoad(text, done); return cityLoadPaint(false); };
+  let earlyHandedOff = false; /* #288 once the player is walking, the tail of the build must not put the loader back up */
+  const pace = (done, text) => { if (!alive()) throw cityLoadStop(); if (!earlyHandedOff) showCityLoad(text, done); return earlyHandedOff ? Promise.resolve() : cityLoadPaint(false); };
   try {
-    const built = id === 'kerala' ? buildWorld(scene) : await buildCity(scene, id, pace);
+    /* #289 the city hands back a core the moment the world can be stood in, so the player walks while the last of the
+       build finishes. ?noearly=1 is the kill switch. */
+    const early = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('noearly') === '1')
+      ? async (prov) => { try { if (prov) { worldData = prov; { const sp0 = firstRunSpawn(prov.spawn ? prov.spawn.x : 0, prov.spawn ? prov.spawn.z : 10); spawnPlayer(sp0[0], sp0[1]); }
+          /* #288 the three things the rest of the load would have done before play: close the travel panel (an open panel
+             refuses movement), and dress the sky, fog and sun for the destination instead of the city the player left. */
+          try { if (state.panel && state.panel !== 'none') setPanel('none'); } catch (_) {}
+          if (!state.monsoon) { try { scene.background.set(prov.sky || DUSK_SKY); scene.fog.color.set(prov.fog || DUSK_FOG); } catch (_) {} }
+          try { sun.color.set(prov.sun ? prov.sun[0] : '#ffc98f'); sun.intensity = state.monsoon ? .8 : (prov.sun ? prov.sun[1] : 1.72); } catch (_) {}
+        } earlyHandedOff = true; hideCityLoad(); state._cityBusy = false; state._cityReveal = 0; window.__earlyPlayAt = Math.round(performance.now()); setStage('play'); } catch (e) { window.__earlyErr = String(e).slice(0, 120); } } : null;
+    const built = id === 'kerala' ? buildWorld(scene) : await buildCity(scene, id, pace, early);
     if (!alive()) throw cityLoadStop();
     worldData = applyDuskGrade(built); pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */
     try { state._matMerged = dedupeMaterials(built && built.group ? built.group : scene); } catch (e) {} /* #285 identical materials become one instance */
   }
-  catch (err) { /* fault containment: a broken city builder must not leave an empty scene. Drop whatever it half-added, then fall back to the Hub (or rethrow if the Hub itself fails) */
+  catch (err) { if (earlyHandedOff) { earlyHandedOff = false; state._cityBusy = true; } /* #288 the early handoff cleared the guard; a city that fails after it must hand the guard and the loader back before the Hub fallback loads */
+    /* fault containment: a broken city builder must not leave an empty scene. Drop whatever it half-added, then fall back to the Hub (or rethrow if the Hub itself fails) */
     for (const c of [...scene.children]) if (!_kids.has(c)) { scene.remove(c); disposeVehicleModel(c); }
     worldData = null;
     if (err && err.cityLoadStop) return false;
@@ -4755,7 +4767,7 @@ async function loadCityBody(id, gen) {
     const zc = districtZone(state.account && state.account.district >= 0 ? state.account.district : 3).zc;
     spawnPlayer(-20, zc + 8); seedPickups(-20, zc + 8, 10, 26); parkAirportAircraft(); // Dec 3 (Main 1:07): kerala skips street parking but its four airports still get their aircraft
   } else {
-    { const sp = firstRunSpawn(worldData.spawn.x, worldData.spawn.z); spawnPlayer(sp[0], sp[1]); seedNearSpawn(sp[0], sp[1]); /* #258 items within sight of the spawn */ } seedPickups(null, null, 40, 0); buildParked(); buildBalls(); buildWaves(); /* 118v, 118x; #249 first-run spawn */
+    { const sp = firstRunSpawn(worldData.spawn.x, worldData.spawn.z); if (!earlyHandedOff) spawnPlayer(sp[0], sp[1]); /* #288 a player who already walked during the tail keeps where they are */ seedNearSpawn(sp[0], sp[1]); /* #258 items within sight of the spawn */ } seedPickups(null, null, 40, 0); buildParked(); buildBalls(); buildWaves(); /* 118v, 118x; #249 first-run spawn */
   }
   state._cityGen = (state._cityGen || 0) + 1; state._pickupsReady = false; // generation guard: responses from before this load must not touch this city
   resetBoatWake(); // #16: no stale foam at the old city's water

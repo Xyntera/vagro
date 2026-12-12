@@ -190,7 +190,21 @@ function sharedGeo(key, make) {
   if (g) return g;
   g = make(); g.userData.shared = true; _geo.set(key, g); return g;
 }
-const box = (w, h, d, color, opts) => new Mesh(sharedGeo('b|' + w + '|' + h + '|' + d, () => new BoxGeometry(w, h, d)), M(color, opts));
+/* #288 a held prop does not pay for its geometry: the mesh is real, the geometry is built the first time anything asks
+   for it (the merge, the renderer, a reader). With no hold active this is exactly the old path. */
+let _holdGeometry = 0;
+export function holdGeometry(on) { _holdGeometry = on ? 1 : 0; }
+function prim(key, make, color, opts) {
+  const mat = M(color, opts);
+  if (!_holdGeometry) return new Mesh(sharedGeo(key, make), mat);
+  let real = null;
+  const mesh = new Mesh(new BufferGeometry(), mat);
+  Object.defineProperty(mesh, 'geometry', { configurable: true,
+    get() { if (!real) real = sharedGeo(key, make); return real; },
+    set(v) { real = v; } });
+  return mesh;
+}
+const box = (w, h, d, color, opts) => prim('b|' + w + '|' + h + '|' + d, () => new BoxGeometry(w, h, d), color, opts);
 const flatQuad = (corners, color) => { // flush ground-tint quad from [[x,z] NW,NE,SE,SW]; same shape-space y=-z convention as the land slab
   const sh = new Shape();
   corners.forEach(([x, z], k) => (k ? sh.lineTo(x, -z) : sh.moveTo(x, -z)));
@@ -199,10 +213,10 @@ const flatQuad = (corners, color) => { // flush ground-tint quad from [[x,z] NW,
   g.rotateX(-Math.PI / 2);
   return new Mesh(g, M(color));
 };
-const cyl = (rt, rb, h, seg, color, opts) => new Mesh(sharedGeo('c|' + rt + '|' + rb + '|' + h + '|' + seg, () => new CylinderGeometry(rt, rb, h, seg)), M(color, opts));
-const sph = (r, color, opts, ws, hs) => new Mesh(sharedGeo('s|' + r + '|' + (ws || 10) + '|' + (hs || 8), () => new SphereGeometry(r, ws || 10, hs || 8)), M(color, opts));
+const cyl = (rt, rb, h, seg, color, opts) => prim('c|' + rt + '|' + rb + '|' + h + '|' + seg, () => new CylinderGeometry(rt, rb, h, seg), color, opts);
+const sph = (r, color, opts, ws, hs) => prim('s|' + r + '|' + (ws || 10) + '|' + (hs || 8), () => new SphereGeometry(r, ws || 10, hs || 8), color, opts);
 const sphLo = (r, color, opts) => sph(r, color, opts, 6, 5); // tiny/distant decoration spheres: 48 tris vs 140
-const cone = (r, h, seg, color, opts) => new Mesh(sharedGeo('n|' + r + '|' + h + '|' + seg, () => new ConeGeometry(r, h, seg)), M(color, opts));
+const cone = (r, h, seg, color, opts) => prim('n|' + r + '|' + h + '|' + seg, () => new ConeGeometry(r, h, seg), color, opts);
 /* #286 step 1 of the build split: every prop added through put() is stamped with the tile it stands in. This changes
    nothing that is built or drawn - the numbers before and after are identical - it only records where each mesh belongs,
    so the assembly step can later merge tile by tile instead of merging the whole city at once. */

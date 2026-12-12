@@ -1,6 +1,6 @@
 /* Little World - procedural low-poly cities. Original code, no copied assets. */
 import { AdditiveBlending, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, RingGeometry, SRGBColorSpace, Shape, ShapeGeometry, TorusGeometry, Vector3 } from '/vendor/three.module.js';
-import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard, ownMaterial, stampTiles, deferProps, flushProps, tileOf } from '/world.js';
+import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard, ownMaterial, stampTiles, deferProps, flushProps, tileOf, holdGeometry } from '/world.js';
 import { buildClothingVenue } from '/clothingvenue.js';
 import { mergeStatic } from '/merge.js';
 import { pruneSmallShadowCasters } from '/shadow-gate.js';
@@ -1703,20 +1703,21 @@ function extrasSingapore(world, colliders, places, roadAsphalt) {
     { name: 'Esplanade-inspired domes', lon: 103.85528, lat: 1.28972, hw: 6, hd: 3.5, rad: 18, build: (x, z, nm) => { put(world, box(12, 2.4, 6, '#b8c4c8'), x, 1.1 + 1.2, z); for (const dx of [-3, 3]) nm(put(world, cone(3, 2.8, 10, '#9aa8a0', { roughness: .4, metalness: .1 }), x + dx, 1.1 + 3.8, z)); } },
   ]);
 }
-export async function buildCity(scene, id, pace) {
+export async function buildCity(scene, id, pace, onEarly) {
   /* #162: addFacade records into a module-level map that finalizeFacades clears.
      If this build throws before that clear, loadCity falls back to the Hub and the
      aborted city's windows would be stamped into the Hub. Always drop the batch.
      pace, when passed, hears each real phase. A promise from pace is awaited so the
      bar can paint. With no pace the body does not wait, and no extra random numbers are drawn. */
-  try { return await buildCityInner(scene, id, pace); }
+  try { return await buildCityInner(scene, id, pace, onEarly); }
   finally { FACADE_BATCH.clear(); }
 }
-async function buildCityInner(scene, id, pace) {
+async function buildCityInner(scene, id, pace, onEarly) {
+  const _tBuild0 = performance.now(); /* this build's own clock: __cityLoadMark is overwritten by later loads */
   /* #287 scaffolding for the per-tile work, in the same spirit as ?nomerge: ?defer=N holds every prop whose tile is more
      than N tiles from the spawn tile and flushes them at the end, which must produce an identical city. */
   try { const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null; const dq = q && q.get('defer');
-    if (dq) { const N = Math.max(0, Number(dq) || 0); deferProps(t => { const [tx, tz] = t.split(':').map(Number); const [sx, sz] = tileOf(0, 0).split(':').map(Number); return Math.max(Math.abs(tx - sx), Math.abs(tz - sz)) <= N; }); }
+    if (dq) { const N = Math.max(0, Number(dq) || 0); holdGeometry(Number(q.get('hold') || 0) ? 1 : 0); deferProps(t => { const [tx, tz] = t.split(':').map(Number); const [sx, sz] = tileOf(0, 0).split(':').map(Number); return Math.max(Math.abs(tx - sx), Math.abs(tz - sz)) <= N; }); }
   } catch (e) {}
   const beat = (done, text) => (typeof pace === 'function' ? pace(done, text) : null);
   const def = CITY_DEFS[id];
@@ -2683,11 +2684,109 @@ const PLAZA_NOTCH = {
   }
   for (let i = 0; i < 6; i++) { const c = new Group(); const a = sph(3 + R() * 2, '#ffffff', { roughness: 1, flatShading: true }); a.scale.y = .5; c.add(a); c.position.set((R() * 2 - 1) * 160, 70 + R() * 15, (R() * 2 - 1) * 120); world.add(c); clouds.push(c); }
 
+  /* #288 the held props land here, before the main merge, in the order they were made: with deferral off this is a
+     no-op, and with it on the city is identical because the order and the geometry are the same. The timer records how
+     much of the build happened before they landed, which is the part that stage play would have to wait for. */
+  try { (window.__buildToFlushMs = window.__buildToFlushMs || []).push({ id, ms: Math.round(performance.now() - _tBuild0) }); } catch (e) {}
+  /* #289 experiment: the point where the world could first be walked, if the rest came after. ?early=1 asks the caller
+     to take over here, so the cost of everything below can be measured against the cost of getting here. */
+  /* #289 the descriptor is split: everything that exists at the flush goes in the core, and the three values the
+     post-pass creates are filled in when the build finishes. The core is what play can stand in. */
+  const coreDescriptor = () => ({
+    sideStreets: null, clothingVenue: null, roadGate: null,
+    parkRectGuard: RCUTS.length > 0, noPark: CIRC ? ((x, z) => circD(x, z) < CIRC.r1 + 2) : null, /* the roundabout island is ground, not road: keep generated parked vehicles off it */ group: world, places, colliders, itemSpots, clouds, butterflies, sky: def.sky, fog: def.fog, sun: def.sun, stage, onRoad, roadAsphalt, plaza: { x: 0, z: -26, r: 20 },
+    roads: [{ ax: 'z', c: 0, from: -S, to: S }, { ax: 'x', c: 0, from: -S, to: S }, { ax: 'z', c: 40, from: -S, to: S }, { ax: 'x', c: -40, from: -S, to: S },
+      { ax: 'z', c: RING, from: -RING, to: RING }, { ax: 'z', c: -RING, from: -RING, to: RING }, { ax: 'x', c: RING, from: -RING, to: RING }, { ax: 'x', c: -RING, from: -RING, to: RING }].filter(r => !(r.ax === 'z' && r.c > shoreMax)),
+    occluders, airport, ferry: hp ? { x: hp[0], z: hp[1], arrive: [hp[0], hp[1]], r: 11 } : null,
+    groundY: (x, z) => {
+      if (x === undefined || !stage) return .62;
+      const onPlat = Math.abs(x - stage.x) < stage.w / 2 && Math.abs(z - stage.z) < stage.d / 2;
+      if (onPlat) return .62 + stage.h;
+      const rz = z - (stage.z + stage.d / 2);
+      if (Math.abs(x - stage.x) < 2 && rz >= 0 && rz <= stage.ramp) return .62 + stage.h * (1 - rz / stage.ramp);
+      return .62;
+    },
+    clamp(x, z) {
+      x = Math.max(-lim, Math.min(lim, x)); z = Math.max(-lim, Math.min(lim, z));
+      if (def.water === 'west') x = Math.max(-S + 8, x); if (def.water === 'east') x = Math.min(ESH ? shoreX(z) - 2 : S - 8, x);
+      if (def.water === 'north') z = Math.max(-S + 8, z); if (def.water === 'south') z = Math.min(SHORE_ON ? shoreAt(x) - 2 : S - 8, z);
+      return [x, z];
+    },
+    clampSwim(x, z) { // 118t: ON-FOOT-ONLY relaxed clamp - the water side lets a walking player wade SWIM_OUT units past the waterline (beach swimming); vehicles and taxis keep clamp(), so they never enter the swim band
+      let x0 = Math.max(-lim, Math.min(lim, x)), z0 = Math.max(-lim, Math.min(lim, z)); // 118t: lateral/land sides keep the +-lim cap...
+      if (def.water === 'west') x0 = Math.min(lim, Math.max(-(S - 4) - SWIM_OUT, x)); // ...but the water side relaxes PAST +-lim to waterline+SWIM_OUT (the cap would strangle a plain shore's band to 1u - 118t probe fix)
+      if (def.water === 'east') x0 = Math.max(-lim, Math.min((ESH ? shoreX(z) : S - 4) + SWIM_OUT, x));
+      if (def.water === 'north') z0 = Math.min(lim, Math.max(-(S - 4) - SWIM_OUT, z));
+      if (def.water === 'south') z0 = Math.max(-lim, Math.min((SHORE_ON ? shoreAt(x) : S - 4) + SWIM_OUT, z));
+      return [x0, z0];
+    },
+    clampBall(x, z) { // 148: ball-specific water clamp - same as clampSwim but the water side relaxes to waterline + BALL_OUT (soak zone); land/lateral sides identical
+      let x0 = Math.max(-lim, Math.min(lim, x)), z0 = Math.max(-lim, Math.min(lim, z));
+      if (def.water === 'west') x0 = Math.min(lim, Math.max(-(S - 4) - BALL_OUT, x));
+      if (def.water === 'east') x0 = Math.max(-lim, Math.min((ESH ? shoreX(z) : S - 4) + BALL_OUT, x));
+      if (def.water === 'north') z0 = Math.min(lim, Math.max(-(S - 4) - BALL_OUT, z));
+      if (def.water === 'south') z0 = Math.max(-lim, Math.min((SHORE_ON ? shoreAt(x) : S - 4) + BALL_OUT, z));
+      return [x0, z0];
+    },
+    spawn: { x: 0, z: 10 },
+    beachBalls: (() => { // 118v: playable beach balls on the sand band - FIXED coords derived from the shore defs (no seeded stream consumed); a spot blocked by a collider is dropped
+      if (!def.water) return [];
+      const out = []; let n = 0;
+      for (const a of [-42, 0, 42]) {
+        let x, z;
+        if (def.water === 'south') { x = a; z = (SHORE_ON ? shoreAt(a) : S - 6) - 3; }
+        else if (def.water === 'east') { x = (ESH ? shoreX(a) : S - 6) - 3; z = a; }
+        else if (def.water === 'west') { x = -(S - 6) + 3; z = a; }
+        else { x = a; z = -(S - 6) + 3; } // north
+        if (colliders.some(cc => !cc.off && (cc.hw !== undefined ? Math.abs(x - cc.x) < cc.hw + .8 && Math.abs(z - cc.z) < cc.hd + .8 : Math.hypot(x - cc.x, z - cc.z) < cc.r + .8))) continue;
+        out.push({ id: 'bb' + n++, x: Math.round(x * 2) / 2, z: Math.round(z * 2) / 2 });
+      }
+      return out;
+    })(),
+    surf: (() => { // 118x: stylized animated surf ribbons - FIXED geometry derived from the authored shore defs (no seeded stream consumed); ambient visual only, NOT bathymetry/wave data
+      if (!def.water) return null;
+      // 118x-rev3: the surf renders against the DRAWN water edge, not the S-6 predicate line - for flat (non-poly) shores the drawn sea slab is the 16-wide box centered +-S+4, so its landward edge is +-(S-4), TWO units seaward of the S-6 predicate (slabprobe: no slab coverage x in [104,106] on flat-east sydney, asphalt/sand drawn there - the rev2 foam at 104-106 painted over it, Main 19:11 pixel verdict). Poly shores (shoreAt/shoreX) already match their drawn polygons. The S-6 swim predicate mismatch itself is pre-existing (118t) and NOT changed here.
+      if (def.water === 'south') return { ori: 's', lim, at: x => SHORE_ON ? shoreAt(x) : S - 4 };
+      if (def.water === 'east') return { ori: 'e', lim, at: z => ESH ? shoreX(z) : S - 4 };
+      if (def.water === 'west') return { ori: 'w', lim, at: () => -(S - 4) };
+      return { ori: 'n', lim, at: () => -(S - 4) };
+    })(),
+    mapRivers, //326 same outline arrays consumed by river meshes, read-only map display
+    inPool, inSwim, inSea, inSeaOpen, inRiver, pool: hasPool ? POOL : null, harbour: shore,
+    waterDepth: 0,
+    // boats: only in coastal cities. t = distance out to sea from the coastline.
+    /* Boat boarding reach: beachfront towers stand up to ~35 m from the shoreline and block the road ends (Dubai, 97 m from the landmark, QA repro), so the 26 m reach left walkers stuck on the road side with the sea in view. 45 m: boarding still places the boat at the shore (toWater), so nothing else moves. */
+    boat: shore ? {
+      nearShore(x, z) { if (ESH) return Math.abs(x - shoreX(z)) < 45; if (SHORE_ON) return Math.abs(z - shoreAt(x)) < 45; const v = shore.ax === 'x' ? x : z; return Math.abs(v - shore.line) < 45; },
+      toWater(x, z) { if (ESH) return [shoreX(z) + 2.5, z]; if (SHORE_ON) return [x, shoreAt(x) + 2.5]; const v = shore.ax === 'x' ? x : z; const nv = shore.line + shore.sg * 2.5; return shore.ax === 'x' ? [nv, z] : [x, nv]; },
+      toLand(x, z) { if (ESH) return [shoreX(z) - 1.5, z]; if (SHORE_ON) return [x, shoreAt(x) - 1.5]; const v = shore.ax === 'x' ? x : z; const nv = shore.line - shore.sg * 1.5; return shore.ax === 'x' ? [nv, z] : [x, nv]; },
+      clamp(x, z) {
+        if (ESH) { z = Math.max(-lim, Math.min(lim, z)); return [shoreX(z) + Math.max(1, Math.min(60, x - shoreX(z))), z]; }
+        if (SHORE_ON) { x = Math.max(-lim, Math.min(lim, x)); return [x, shoreAt(x) + Math.max(1, Math.min(60, z - shoreAt(x)))]; } // sloped shore: water depth measured from the local shoreline
+        let a = shore.ax === 'x' ? x : z, l = shore.ax === 'x' ? z : x;
+        l = Math.max(-lim, Math.min(lim, l));
+        const t = (a - shore.line) * shore.sg; a = shore.line + shore.sg * Math.max(1, Math.min(60, t));
+        return shore.ax === 'x' ? [a, l] : [l, a];
+      },
+      colliders: boatColliders,
+    } : (riverBoat || canalBoat),
+  });
+
+  const lim = S - 5; /* #288 declared before the handoff: the core descriptor's clamps read it at construction */
+  if (onEarly) {
+    try { const d = coreDescriptor(); await onEarly(d); } catch (e) { try { window.__earlyErr = String(e).slice(0, 140); } catch (_) {} }
+    /* #288 give the browser a real frame with the player standing in the world before the rest of the build runs:
+       a microtask is not enough, the flush, merge, extras and side streets are synchronous after this point. */
+    try { await new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0))); } catch (_) {}
+  }
+  flushProps();
   /* #162: the 0.4 m shadow gate has to run BEFORE the merge. After it, tiny props are
      triangles inside a city-sized caster and the gate can no longer see them, so they
      were still rendered into the sun shadow. Same threshold, same look, fewer shadow triangles. */
   if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies]); }
-  const lim = S - 5;
+  /* #288 the merge is the last long synchronous stretch before the extras and the side streets, so a second frame
+     goes out here: the player is walking, and every pass after this one starts from a screen that has been drawn. */
+  if (onEarly) { try { await new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0))); } catch (_) {} }
   if (id === 'hongkong') extrasHK(world, colliders, places, S, roadAsphalt);
   if (id === 'dubai') extrasDubai(world, colliders, places, roadAsphalt);
   if (id === 'mumbai') extrasMumbai(world, colliders, places, roadAsphalt);
@@ -3133,86 +3232,10 @@ const PLAZA_NOTCH = {
   { const p = beat(0.97, 'Warming up the city'); if (p && typeof p.then === 'function') await p; } /* #314 the last 1.3s of the load is the first frame of the new city actually being drawn (shadow pass plus the whole city rasterised once), not the merge: measured prune 0-2ms, merge 7-52ms, post-build setup 58-421ms, and a precompiled common material set (#315, reverted) did not shorten it, so it is drawing, not shader compile. The bar sits at 97% with a label that says what that second is. */
   /* #287 the held props land here, in the order they were made, before anything is stamped or merged: with deferral off
      this is a no-op, and with it on the result is identical because the order is preserved. */
-  flushProps();
+  try { (window.__buildTotalMs = window.__buildTotalMs || []).push({ id, ms: Math.round(performance.now() - _tBuild0) }); } catch (e) {}
   stampTiles(world); /* #286 world-space tile stamp, metadata only: the merge below is unchanged */
   if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies], 32); }
-  return {
-    sideStreets, clothingVenue, roadGate,
-    parkRectGuard: RCUTS.length > 0, noPark: CIRC ? ((x, z) => circD(x, z) < CIRC.r1 + 2) : null, /* the roundabout island is ground, not road: keep generated parked vehicles off it */ group: world, places, colliders, itemSpots, clouds, butterflies, sky: def.sky, fog: def.fog, sun: def.sun, stage, onRoad, roadAsphalt, plaza: { x: 0, z: -26, r: 20 },
-    roads: [{ ax: 'z', c: 0, from: -S, to: S }, { ax: 'x', c: 0, from: -S, to: S }, { ax: 'z', c: 40, from: -S, to: S }, { ax: 'x', c: -40, from: -S, to: S },
-      { ax: 'z', c: RING, from: -RING, to: RING }, { ax: 'z', c: -RING, from: -RING, to: RING }, { ax: 'x', c: RING, from: -RING, to: RING }, { ax: 'x', c: -RING, from: -RING, to: RING }].filter(r => !(r.ax === 'z' && r.c > shoreMax)),
-    occluders, airport, ferry: hp ? { x: hp[0], z: hp[1], arrive: [hp[0], hp[1]], r: 11 } : null,
-    groundY: (x, z) => {
-      if (x === undefined || !stage) return .62;
-      const onPlat = Math.abs(x - stage.x) < stage.w / 2 && Math.abs(z - stage.z) < stage.d / 2;
-      if (onPlat) return .62 + stage.h;
-      const rz = z - (stage.z + stage.d / 2);
-      if (Math.abs(x - stage.x) < 2 && rz >= 0 && rz <= stage.ramp) return .62 + stage.h * (1 - rz / stage.ramp);
-      return .62;
-    },
-    clamp(x, z) {
-      x = Math.max(-lim, Math.min(lim, x)); z = Math.max(-lim, Math.min(lim, z));
-      if (def.water === 'west') x = Math.max(-S + 8, x); if (def.water === 'east') x = Math.min(ESH ? shoreX(z) - 2 : S - 8, x);
-      if (def.water === 'north') z = Math.max(-S + 8, z); if (def.water === 'south') z = Math.min(SHORE_ON ? shoreAt(x) - 2 : S - 8, z);
-      return [x, z];
-    },
-    clampSwim(x, z) { // 118t: ON-FOOT-ONLY relaxed clamp - the water side lets a walking player wade SWIM_OUT units past the waterline (beach swimming); vehicles and taxis keep clamp(), so they never enter the swim band
-      let x0 = Math.max(-lim, Math.min(lim, x)), z0 = Math.max(-lim, Math.min(lim, z)); // 118t: lateral/land sides keep the +-lim cap...
-      if (def.water === 'west') x0 = Math.min(lim, Math.max(-(S - 4) - SWIM_OUT, x)); // ...but the water side relaxes PAST +-lim to waterline+SWIM_OUT (the cap would strangle a plain shore's band to 1u - 118t probe fix)
-      if (def.water === 'east') x0 = Math.max(-lim, Math.min((ESH ? shoreX(z) : S - 4) + SWIM_OUT, x));
-      if (def.water === 'north') z0 = Math.min(lim, Math.max(-(S - 4) - SWIM_OUT, z));
-      if (def.water === 'south') z0 = Math.max(-lim, Math.min((SHORE_ON ? shoreAt(x) : S - 4) + SWIM_OUT, z));
-      return [x0, z0];
-    },
-    clampBall(x, z) { // 148: ball-specific water clamp - same as clampSwim but the water side relaxes to waterline + BALL_OUT (soak zone); land/lateral sides identical
-      let x0 = Math.max(-lim, Math.min(lim, x)), z0 = Math.max(-lim, Math.min(lim, z));
-      if (def.water === 'west') x0 = Math.min(lim, Math.max(-(S - 4) - BALL_OUT, x));
-      if (def.water === 'east') x0 = Math.max(-lim, Math.min((ESH ? shoreX(z) : S - 4) + BALL_OUT, x));
-      if (def.water === 'north') z0 = Math.min(lim, Math.max(-(S - 4) - BALL_OUT, z));
-      if (def.water === 'south') z0 = Math.max(-lim, Math.min((SHORE_ON ? shoreAt(x) : S - 4) + BALL_OUT, z));
-      return [x0, z0];
-    },
-    spawn: { x: 0, z: 10 },
-    beachBalls: (() => { // 118v: playable beach balls on the sand band - FIXED coords derived from the shore defs (no seeded stream consumed); a spot blocked by a collider is dropped
-      if (!def.water) return [];
-      const out = []; let n = 0;
-      for (const a of [-42, 0, 42]) {
-        let x, z;
-        if (def.water === 'south') { x = a; z = (SHORE_ON ? shoreAt(a) : S - 6) - 3; }
-        else if (def.water === 'east') { x = (ESH ? shoreX(a) : S - 6) - 3; z = a; }
-        else if (def.water === 'west') { x = -(S - 6) + 3; z = a; }
-        else { x = a; z = -(S - 6) + 3; } // north
-        if (colliders.some(cc => !cc.off && (cc.hw !== undefined ? Math.abs(x - cc.x) < cc.hw + .8 && Math.abs(z - cc.z) < cc.hd + .8 : Math.hypot(x - cc.x, z - cc.z) < cc.r + .8))) continue;
-        out.push({ id: 'bb' + n++, x: Math.round(x * 2) / 2, z: Math.round(z * 2) / 2 });
-      }
-      return out;
-    })(),
-    surf: (() => { // 118x: stylized animated surf ribbons - FIXED geometry derived from the authored shore defs (no seeded stream consumed); ambient visual only, NOT bathymetry/wave data
-      if (!def.water) return null;
-      // 118x-rev3: the surf renders against the DRAWN water edge, not the S-6 predicate line - for flat (non-poly) shores the drawn sea slab is the 16-wide box centered +-S+4, so its landward edge is +-(S-4), TWO units seaward of the S-6 predicate (slabprobe: no slab coverage x in [104,106] on flat-east sydney, asphalt/sand drawn there - the rev2 foam at 104-106 painted over it, Main 19:11 pixel verdict). Poly shores (shoreAt/shoreX) already match their drawn polygons. The S-6 swim predicate mismatch itself is pre-existing (118t) and NOT changed here.
-      if (def.water === 'south') return { ori: 's', lim, at: x => SHORE_ON ? shoreAt(x) : S - 4 };
-      if (def.water === 'east') return { ori: 'e', lim, at: z => ESH ? shoreX(z) : S - 4 };
-      if (def.water === 'west') return { ori: 'w', lim, at: () => -(S - 4) };
-      return { ori: 'n', lim, at: () => -(S - 4) };
-    })(),
-    mapRivers, //326 same outline arrays consumed by river meshes, read-only map display
-    inPool, inSwim, inSea, inSeaOpen, inRiver, pool: hasPool ? POOL : null, harbour: shore,
-    waterDepth: 0,
-    // boats: only in coastal cities. t = distance out to sea from the coastline.
-    /* Boat boarding reach: beachfront towers stand up to ~35 m from the shoreline and block the road ends (Dubai, 97 m from the landmark, QA repro), so the 26 m reach left walkers stuck on the road side with the sea in view. 45 m: boarding still places the boat at the shore (toWater), so nothing else moves. */
-    boat: shore ? {
-      nearShore(x, z) { if (ESH) return Math.abs(x - shoreX(z)) < 45; if (SHORE_ON) return Math.abs(z - shoreAt(x)) < 45; const v = shore.ax === 'x' ? x : z; return Math.abs(v - shore.line) < 45; },
-      toWater(x, z) { if (ESH) return [shoreX(z) + 2.5, z]; if (SHORE_ON) return [x, shoreAt(x) + 2.5]; const v = shore.ax === 'x' ? x : z; const nv = shore.line + shore.sg * 2.5; return shore.ax === 'x' ? [nv, z] : [x, nv]; },
-      toLand(x, z) { if (ESH) return [shoreX(z) - 1.5, z]; if (SHORE_ON) return [x, shoreAt(x) - 1.5]; const v = shore.ax === 'x' ? x : z; const nv = shore.line - shore.sg * 1.5; return shore.ax === 'x' ? [nv, z] : [x, nv]; },
-      clamp(x, z) {
-        if (ESH) { z = Math.max(-lim, Math.min(lim, z)); return [shoreX(z) + Math.max(1, Math.min(60, x - shoreX(z))), z]; }
-        if (SHORE_ON) { x = Math.max(-lim, Math.min(lim, x)); return [x, shoreAt(x) + Math.max(1, Math.min(60, z - shoreAt(x)))]; } // sloped shore: water depth measured from the local shoreline
-        let a = shore.ax === 'x' ? x : z, l = shore.ax === 'x' ? z : x;
-        l = Math.max(-lim, Math.min(lim, l));
-        const t = (a - shore.line) * shore.sg; a = shore.line + shore.sg * Math.max(1, Math.min(60, t));
-        return shore.ax === 'x' ? [a, l] : [l, a];
-      },
-      colliders: boatColliders,
-    } : (riverBoat || canalBoat),
-  };
+  const full = coreDescriptor();
+  full.sideStreets = sideStreets; full.clothingVenue = clothingVenue; full.roadGate = roadGate;
+  return full;
 }
