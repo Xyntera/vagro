@@ -130,7 +130,58 @@ const inRiver = (x, z, m) => RIVER.some(r => inRect(x, z, r, m || 0)) || RIVER_C
   return false; });
 const inWater = (x, z, m) => inLake(x, z, m) || inRiver(x, z, m);
 
-const M = (color, opts) => new MeshStandardMaterial(Object.assign({ color, flatShading: true, roughness: .9, metalness: 0 }, opts || {}));
+/* #285 measured: 502 meshes carried 485 distinct materials, so nothing could batch and every one cost its own setup and
+   its own garbage. Identical colour plus identical flags is the same material, so they share one instance now. Nothing
+   about the look changes: the parameters handed to three are the same values. Anything that later changes a material per
+   object has to call ownMaterial() first, or the change would land on every mesh that shares it. */
+const _mat = new Map();
+const M = (color, opts) => {
+  const o = Object.assign({ color, flatShading: true, roughness: .9, metalness: 0 }, opts || {});
+  let key;
+  try { key = JSON.stringify(o); } catch { return new MeshStandardMaterial(o); }
+  let m = _mat.get(key);
+  if (!m) { m = new MeshStandardMaterial(o); m.userData.shared = true; _mat.set(key, m); }
+  return m;
+};
+/* #285 a second pass for the materials the builders make directly rather than through M(): two materials with the same
+   parameters render identically, so the scene keeps the first and points every mesh at it. Measured on the Hub: 487
+   mesh-material references, 398 instances, 194 distinct parameter sets, so half of them were duplicates. Nothing is
+   disposed here: a builder may hold one in a closure and use it again. */
+export function dedupeMaterials(root) {
+  if (!root || !root.traverse) return 0;
+  /* #285 Codex: emissive is part of what a material looks like, so it is part of the key; two materials that differ only
+     in glow are not the same material. */
+  const sig = m => [m.type, m.color && m.color.getHexString(), m.roughness, m.metalness, m.flatShading ? 1 : 0,
+    m.transparent ? 1 : 0, m.opacity, m.side, m.depthWrite ? 1 : 0, m.blending, m.vertexColors ? 1 : 0,
+    m.emissive ? m.emissive.getHexString() : '', m.emissiveIntensity, m.emissiveMap ? m.emissiveMap.uuid : '',
+    m.map ? m.map.uuid : '', m.alphaTest || 0].join('|');
+  const canon = new Map(); let merged = 0;
+  root.traverse(o => {
+    if (!o.isMesh && !o.isPoints && !o.isLine) return;
+    const isArr = Array.isArray(o.material);
+    const arr = isArr ? o.material : [o.material];
+    const next = arr.map(m => {
+      if (!m || m.map || (m.userData && m.userData.keep)) return m;
+      const k = sig(m);
+      const c = canon.get(k);
+      if (!c) { canon.set(k, m); return m; } /* #285 Codex: not marked shared - a city's own materials must still be freed when the city unloads */
+      if (c !== m) merged++;
+      return c;
+    });
+    o.material = isArr ? next : next[0];
+  });
+  return merged;
+}
+/* the copy-on-write path for a shared material: hand this mesh its own copy before changing it */
+export function ownMaterial(mesh) {
+  const m = mesh && mesh.material;
+  if (!m) return null;
+  if (!m.userData || !m.userData.shared) return m;
+  const c = m.clone();
+  c.userData = Object.assign({}, m.userData, { shared: false });
+  mesh.material = c;
+  return c;
+}
 /* Identical primitives share one geometry. Merge copies vertices out and must not dispose these:
    the next lamp, tree and the next city load reuse them. Look is unchanged (same vertex data). */
 const _geo = new Map();

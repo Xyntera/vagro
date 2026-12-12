@@ -1,6 +1,6 @@
 /* Little World - procedural low-poly cities. Original code, no copied assets. */
 import { AdditiveBlending, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, RingGeometry, SRGBColorSpace, Shape, ShapeGeometry, TorusGeometry, Vector3 } from '/vendor/three.module.js';
-import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard } from '/world.js';
+import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard, ownMaterial } from '/world.js';
 import { buildClothingVenue } from '/clothingvenue.js';
 import { mergeStatic } from '/merge.js';
 import { pruneSmallShadowCasters } from '/shadow-gate.js';
@@ -2516,7 +2516,8 @@ const PLAZA_NOTCH = {
         else put(world, box(1.1, .75, .8, '#b8bcc0'), px, ry + .38, pz);
       }
     }
-    if (st.colorful && R() < .5) b.material.color.set(['#f0c870', '#e8845a', '#7fc4b0', '#e86a8a'][Math.floor(R() * 4)]);
+    /* #285 this building picks its own colour, so it takes its own copy of a shared material first */
+    if (st.colorful && R() < .5) ownMaterial(b).color.set(['#f0c870', '#e8845a', '#7fc4b0', '#e86a8a'][Math.floor(R() * 4)]);
     if (st.roof !== 'neon') addFacade(world, facadeOf(id), seeded(([...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) ^ (i * 2654435761)) >>> 0), rx, rz, rw, rd, h); // regional skin; own RNG - placement stream untouched
     if (qc) { // silhouette details per district theme
       const dk = '#2d2a28', ac = ['#e8553a', '#3a8ae8', '#e8c43a', '#4ab870', '#b84ae8'][Math.floor(R() * 5)];

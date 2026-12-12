@@ -13,7 +13,7 @@ import { volGain, VOL_DEFAULT } from '/sound-volume.js'; /* #198 one master leve
 import { moveHintLook, walkTip, canvasLabel } from '/lefty-hints.js'; /* #238 every movement hint says the side the controls are really on */
 /* Little World - independent 3D game inspired by Little Kerala. Three.js client wired to this app's own /api. */
 import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry} from '/vendor/three.module.js';
-import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE } from '/world.js';
+import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE, dedupeMaterials } from '/world.js';
 import { createRecoveryNotice } from '/graphics-recovery.js';
 import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES, cityAmbienceKind, loadCities, prefetchCities } from '/cities-lazy.js'; /* #205: the city data now arrives after the join card paints - await loadCities() before reading any of it */
 import { CITY_COUNT } from '/city-count.js'; /* #205: the landing share line needs the count before the city data loads; a test keeps it honest */
@@ -4737,6 +4737,7 @@ async function loadCityBody(id, gen) {
     const built = id === 'kerala' ? buildWorld(scene) : await buildCity(scene, id, pace);
     if (!alive()) throw cityLoadStop();
     worldData = applyDuskGrade(built); pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */
+    try { state._matMerged = dedupeMaterials(built && built.group ? built.group : scene); } catch (e) {} /* #285 identical materials become one instance */
   }
   catch (err) { /* fault containment: a broken city builder must not leave an empty scene. Drop whatever it half-added, then fall back to the Hub (or rethrow if the Hub itself fails) */
     for (const c of [...scene.children]) if (!_kids.has(c)) { scene.remove(c); disposeVehicleModel(c); }

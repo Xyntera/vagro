@@ -17,6 +17,10 @@ export function buildClothingVenue(world,colliders,places,id){
  // View-only treatment. Geometry and walking solids stay unchanged.
  group.updateMatrixWorld(true);
  const overhead=[roof,sign],bounds=overhead.map(o=>new Box3().setFromObject(o).expandByScalar(.05)),hold=[0,0],ray=new Raycaster(),sample=new Vector2(),hits=[];
+ /* #285 each pavilion surface fades on its own during the cutaway, so each takes its own copy of a material that would
+    otherwise be shared with every same-coloured mesh in the city (Codex). */
+ for (const o of surfaces) { if (o && o.material) { const mm = o.material.clone(); mm.userData = Object.assign({}, mm.userData, { shared: false, keep: true }); o.material = mm; } }
+ if (roof && roof.material) { const mm = roof.material.clone(); mm.userData = Object.assign({}, mm.userData, { shared: false, keep: true }); roof.material = mm; }
  const surfaceBounds=surfaces.map(o=>new Box3().setFromObject(o).expandByScalar(.12)),fadeHold=surfaces.map(()=>0),surfaceHit=new Vector3(),surfaceTarget=new Vector3();
  // A 22-unit ground-level vicinity covers the pavilion footprint plus the normal
  // 15-unit zoom range. Only its own camera solids are skipped, never walking solids.
