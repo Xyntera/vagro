@@ -10,7 +10,8 @@ import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
 import { volGain, VOL_DEFAULT } from '/sound-volume.js'; /* #198 one master level for the world's sound */
-import { moveHintLook, walkTip, canvasLabel } from '/lefty-hints.js'; /* #238 every movement hint says the side the controls are really on */
+import { moveHintLook, walkTip, canvasLabel } from '/lefty-hints.js';
+import { rememberLine } from '/remember-line.js'; /* #299 the one source of the line a first session ends on */ /* #238 every movement hint says the side the controls are really on */
 /* Little World - independent 3D game inspired by Little Kerala. Three.js client wired to this app's own /api. */
 import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry} from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE, dedupeMaterials } from '/world.js';
@@ -1010,6 +1011,12 @@ function dailyGoalLocal(g) {
 function syncDailyLine() {
   const el = $('daily-line'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
+  /* #299 while the return line is up it owns this slot; opening a panel ends it, and it never comes back in this session */
+  if (state._remember && state.panel && state.panel !== 'none') state._remember = null;
+  if (state._remember) { const rl = $('daily-label'), rc = $('daily-count'), t = rememberLine(state._streakN);
+    if (rl && rl.textContent !== t) rl.textContent = t;
+    if (rc && rc.textContent !== '') rc.textContent = '';
+    el.hidden = false; return; }
   { const ms = missionStep(); if (ms) {
       if (ms !== 'collect') { el.hidden = true; return; } /* #325 the pill already carries the stamp or the traveler: a second line here is a second instruction */
       const cg = GOALS.find(g => g[0] === 'collect'), have = Math.min(goalState().n.collect || 0, cg ? cg[2] : 5);
@@ -3918,7 +3925,13 @@ function showArrival(nm) {
   const el = $('landmark-arrival'); if (!el) return;
   prefSet('fgstampcity', state.city); /* #214 the next-step pill retires once the player reaches a different city */
   if (prefGet('starkey', '') !== '1') { prefSet('starkey', '1'); state._starLegend = true; } /* #215 the star says what it means, in place, for the first stamp only */
-  const justStamped = bumpGoal('stamp', null, 1, { quiet: true }); sfxStamp(); markStep('stamp'); try { touch('_firstStampMs'); } catch (e) {} /* #198 batch 2 */
+  const justStamped = bumpGoal('stamp', null, 1, { quiet: true }); sfxStamp(); markStep('stamp'); try { touch('_firstStampMs'); } catch (e) {}
+  /* #299 the line a first session ends on. It is armed only when the player arrived with no stamp at all, in any city:
+     the rule is about the session, not about which spire. The number is the streak the server returned for this visit. */
+  if (justStamped && !state._remember && (goalState().n.stamp || 0) === 1) { state._remember = { at: Date.now() }; try { syncDailyLine(); } catch (e) {} }
+  /* #299 the test is the total stamp count after the claim, not _fgStamp: that flag is written lazily by the first pill sync,
+     which can run after the stamp, and it read true for a brand-new player the first time this was measured. One stamped
+     city means this was the first stamp ever, in any city; two means they arrived with one and get no line. */ /* #198 batch 2 */
   (state._passport = state._passport || {})[state.city] = nm; // session-only landmark stamps; never persisted, no points
   try { recordVisit(localStorage, state.account?.playerId, state.city); } catch { /* Session stamps work without storage. */ }
   try { // trail progress toast: tell the player how far each trail has come when this city is a stop on it
