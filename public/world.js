@@ -208,7 +208,18 @@ const cone = (r, h, seg, color, opts) => new Mesh(sharedGeo('n|' + r + '|' + h +
    so the assembly step can later merge tile by tile instead of merging the whole city at once. */
 const TILE = 40;
 const tileOf = (x, z) => Math.floor(x / TILE) + ':' + Math.floor(z / TILE);
-const put = (parent, mesh, x, y, z, ry) => { mesh.position.set(x, y, z); if (ry) mesh.rotation.y = ry; mesh.castShadow = true; mesh.receiveShadow = true; if (mesh.userData) mesh.userData.tile = tileOf(x, z); parent.add(mesh); return mesh; };
+const put = (parent, mesh, x, y, z, ry) => { mesh.position.set(x, y, z); if (ry) mesh.rotation.y = ry; mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh; };
+/* #286 Codex: x and z in put() are parent-local, so a prop added under a translated group would be stamped with the wrong
+   tile. The stamp is therefore taken in world space, in one pass over the finished city, where the matrices are already
+   up to date. Still metadata only: it adds a string to userData and changes nothing that is built or drawn. */
+export function stampTiles(root) {
+  if (!root || !root.updateMatrixWorld) return 0;
+  root.updateMatrixWorld(true);
+  let n = 0;
+  root.traverse(o => { if (!o.isMesh && !o.isPoints) return; const e = o.matrixWorld.elements;
+    if (o.userData) { o.userData.tile = tileOf(e[12], e[14]); n++; } });
+  return n;
+}
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 /* ---------- text board (canvas texture) ---------- */
