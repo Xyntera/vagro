@@ -670,7 +670,10 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
   window.__bootCardReady=function(){
     if (done) return;
     handOver();
-    twoFrames(finish);
+    /* #281 close in this call, not two frames later: the card is painted by the time the app sets the stage, and on a
+       6x-throttled phone the two frames queued behind the world build and held the screen up about 1.3 s longer than
+       the card needed (measured: card 4.34 s, screen gone 6.36 s). */
+    finish();
   };
   afterFirstPaint(revealCard);
   setTimeout(function(){ afterFirstPaint(function(){
