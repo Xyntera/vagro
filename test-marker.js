@@ -4,10 +4,10 @@
    header therefore carries a name as well as a yes: "x-vagro-test: qa-vesper" marks the row qa-vesper at creation, and
    the bare "1" keeps its old meaning of rig. Anything that does not match the pattern still counts as a test (the caller
    said so), but is stored as plain rig rather than being echoed into a database column. */
-/* up to three hyphen-separated segments, each 1-16 of [a-z0-9], and 32 characters overall: qa-vesper, qa-probe-e2e and
+/* at most three segments in total (prefix plus two), each 1-16 of [a-z0-9], and 32 characters overall: qa-vesper, qa-probe-e2e and
    rig-cluster all pass, while anything with a quote, a space, a slash or a capital falls back to plain rig. The first
    version allowed only one segment, and a name like qa-probe-e2e silently became rig - found by running the probe. */
-const MARKER_RE = /^(qa|rig)(-[a-z0-9]{1,16}){0,3}$/;
+const MARKER_RE = /^(qa|rig)(-[a-z0-9]{1,16}){0,2}$/;
 const AUTOMATION_UA = /headlesschrome|puppeteer|playwright/i;
 
 function markerFor(headerValue, userAgent) {
