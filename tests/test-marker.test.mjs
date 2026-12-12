@@ -15,10 +15,11 @@ test('a named header is stored as its own label', () => {
   assert.deepEqual(markerFor('qa-vesper', 'Mozilla/5.0'), { isTest: true, marker: 'qa-vesper' });
   assert.deepEqual(markerFor('qa-helixer', ''), { isTest: true, marker: 'qa-helixer' });
   assert.deepEqual(markerFor('rig-cluster', ''), { isTest: true, marker: 'rig-cluster' });
+  assert.deepEqual(markerFor('qa-probe-e2e', ''), { isTest: true, marker: 'qa-probe-e2e' }, 'a multi-segment name is still a name');
 });
 
 test('anything that does not match is still a test, but is not echoed into the column', () => {
-  for (const junk of ['QA_VESPER', 'qa-', 'qa-thisnameiswaytoolongforacolumn', "qa-'; DROP TABLE players; --", 'yes', 'true', '2']) {
+  for (const junk of ['QA_VESPER', 'qa-', 'qa-thisnameiswaytoolongforacolumn', "qa-'; DROP TABLE players; --", 'yes', 'true', '2', 'qa-a-b-c-d-e', 'qa-' + 'b'.repeat(40)]) {
     const r = markerFor(junk, 'Mozilla/5.0');
     assert.equal(r.isTest, true, junk + ' must still count as a test');
     assert.equal(r.marker, 'rig', junk + ' must be stored as plain rig');
