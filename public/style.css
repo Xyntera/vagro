@@ -1738,7 +1738,10 @@ body.lk-card-up #daily-line { display: none !important; } /* #389 while someone 
    backdrop rather than replacing it: the root rises above #boot, and the empty stage and the HUD stay invisible until
    the module takes the stage over. Nothing about the card itself changes; it is the same DOM the module adopts. */
 #root.boot-early { position: relative; z-index: 95; }
-#root.boot-early #stage, #root.boot-early .lk-hud, #root.boot-early #toasts { visibility: hidden; }
+/* #282 measured on a desktop viewport: hiding the stage and the HUD still left the goal pill, the landmark hint and the
+   speed readout faintly visible behind the card. Everything inside #play except the card itself goes, which is the rule
+   that cannot go stale as more HUD pieces are added. */
+#root.boot-early #play > :not(#onboard), #root.boot-early #toasts { visibility: hidden; }
 
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }

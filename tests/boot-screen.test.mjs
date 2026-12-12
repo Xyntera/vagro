@@ -59,7 +59,7 @@ assert.ok(/function abortCard\(\)/.test(html), 'there is a way out of the early 
 assert.ok(/clearTimeout\(slow\); clearTimeout\(fail\); abortCard\(\);/.test(html), 'a failed bundle drops the early card');
 assert.ok(/if \(typeof abortCard === 'function'\) abortCard\(\);/.test(html), 'and so does the 25 s give-up');
 assert.ok(/#root\.boot-early \{ position: relative; z-index: 95; \}/.test(css), 'the card sits over the loading backdrop, not on an empty screen');
-assert.ok(/#root\.boot-early #stage, #root\.boot-early \.lk-hud, #root\.boot-early #toasts \{ visibility: hidden; \}/.test(css), 'the empty stage and the HUD stay hidden until the module takes over');
+assert.ok(/#root\.boot-early #play > :not\(#onboard\), #root\.boot-early #toasts \{ visibility: hidden; \}/.test(css), 'everything behind the card stays hidden until the module takes over, not just the stage and the HUD');
 assert.ok(/st==='play'/.test(html), 'or when the world is playing');
 assert.ok(/mod\.addEventListener\('error', function\(\)\{ clearTimeout\(slow\); clearTimeout\(fail\);/.test(html), 'a failed bundle clears the still-loading and give-up timers, so the message cannot flip back');
 assert.ok(/if\(boot && boot\.isConnected\) boot\.remove\(\)/.test(html), 'the screen removes itself');
