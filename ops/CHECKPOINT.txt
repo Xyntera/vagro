@@ -1,4 +1,4 @@
-time: Sat Dec 12 18:07:28 IST 2026
-current item: #279 join card shown before the bundle (703c3ba)
-next step: watch real sessions: does an early card change joining; revisit option A only if the card is still late on a real phone
-last main commit: 703c3ba #279 the join card is shown by the page while the bundle is still downloading (#279)
+time: Sat Dec 12 18:20:52 IST 2026
+current item: #280 loading screen closes on the app stack (9e2b5a1)
+next step: close directly in the hook, no twoFrames, to take the returning-player gap under a second
+last main commit: 9e2b5a1 #280 the loading screen closes on the app's own stack, not from a poll behind the world build (#280)

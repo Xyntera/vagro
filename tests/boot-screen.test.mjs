@@ -49,6 +49,7 @@ assert.ok(/playEl\.hidden=false; obEl\.hidden=false;/.test(html), 'the card is r
 assert.ok(/savedAccount=!!\(acc && acc\.playerId\);/.test(html), 'a stored account with no playerId is a new player, the same test the module makes');
 assert.ok(/window\.__bootCardReady=function\(\)\{/.test(html), 'the app can tell the page the card is up, instead of the page polling for it');
 assert.ok(/try \{ if \(window\.__bootCardReady\) window\.__bootCardReady\(\); \} catch \{\}/.test(app), 'and the app calls it the moment the stage is set');
+assert.ok(/handOver\(\);\n    \/\* #281 close in this call/.test(html), 'the hook closes in the same call, without waiting for frames');
 assert.ok(!/createElement\('input'\)/.test(html), 'no second name field is created, so a typed name cannot be lost');
 assert.ok(/pendingJoin=true; joinBtn\.disabled=true; joinBtn\.textContent='Starting\.\.\.';/.test(html), 'the first tap locks the button and says it is starting');
 assert.ok(/if \(replaying \|\| cardReady\(\) \|\| pendingJoin\) return;/.test(html), 'a second tap does nothing');
