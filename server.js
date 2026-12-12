@@ -875,7 +875,7 @@ const clientIp = req => clientIpFrom(req.socket.remoteAddress, req.headers['x-fo
 // ---- server-owned pickup supply: the server decides what each slot is worth ----
 const ITEM_WEIGHTS = [['flower', .42], ['mango', .3], ['jackfruit', .16], ['umbrella', .09], ['banana', .03]];
 const pickupSlots = new Map(); // playerId -> { city, slots: [{ id, item, spot, jx, jz, ready }] }
-const legacyPlayers = new Map();
+const legacyCounter = createLegacyCounter(); /* #243 bounded per-player legacy collect counts, counts only */
 const SLOT_COUNT = 40, LEGACY_MODE = process.env.LEGACY_COLLECT || 'full'; // full = existing behaviour (default until a communicated transition). flat: old clients still score but only LEGACY_FLAT points, whatever item they claim; off: 410; full: old behaviour (never default)
 const LEGACY_FLAT = 5
 function rollItem() { let r = Math.random(), t = ITEM_WEIGHTS.reduce((a, b) => a + b[1], 0); r *= t; for (const [n, w] of ITEM_WEIGHTS) { r -= w; if (r <= 0) return n; } return 'flower'; }
@@ -1146,7 +1146,8 @@ function send(res, status, body, headers) {
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { readBody } = require('./read-body');
 const { markerFor } = require('./test-marker');
-const { recordCollectTotals } = require('./collect-totals'); /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
+const { recordCollectTotals } = require('./collect-totals');
+const { createLegacyCounter } = require('./legacy-collects'); /* #243 who is using the legacy collect path, bounded, counts only */ /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
 
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
@@ -2089,7 +2090,7 @@ async function handleApi(req, res, url, parts) {
         slotInfo = { next: slotView(nxt, cityId0), readyIn: delay };
       } else {
       // Count authenticated legacy attempts even when off rejects them, so cutover monitoring cannot hide old tabs.
-      legacyCollects++; legacyPlayers.set(player.id, Date.now()); if (legacyCollects % 20 === 1) console.log('legacy-collect count=' + legacyCollects);
+      legacyCollects++; const legacyN = legacyCounter.record(player.id); if (legacyCollects % 20 === 1) console.log('legacy-collect count=' + legacyCollects + ' by one account ' + legacyN);
       if (LEGACY_MODE === 'off') return send(res, 410, { error: 'please reload the game' });
       if (!ITEMS[String(body.item || '')]) return send(res, 400, { error: 'unknown item', items: Object.keys(ITEMS) });
       value = LEGACY_MODE === 'full' ? ITEMS[String(body.item)] : LEGACY_FLAT; // old clients cannot choose the value any more
@@ -2399,8 +2400,8 @@ async function handleApi(req, res, url, parts) {
     } catch { return send(res, 200, { since: PEOPLE_SINCE, peopleSince: 0, unknownOlder: 0, markedRigs: 0, note: 'counts unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
-    { const cut = Date.now() - 86400000; for (const [k, t] of legacyPlayers) if (t < cut) legacyPlayers.delete(k); }
-    return send(res, 200, { ok: true, rejects, storage: store.kind, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, legacyPlayers24h: legacyPlayers.size });
+    legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
+    return send(res, 200, { ok: true, rejects, storage: store.kind, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
   }
   return send(res, 404, { error: 'not found' });
 }
