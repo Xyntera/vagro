@@ -19,7 +19,9 @@ assert.ok(/state\._remember = \{ at: Date\.now\(\) \}/.test(app), 'the line is a
 assert.ok(/rememberLine\(state\._streakN\)/.test(app), 'the number is the streak the server returned, not a client count');
 assert.ok(/state\._streakN = n;/.test(app), 'that value is stored straight from the visit payload');
 assert.ok(/justStamped && !state\._remember && \(goalState\(\)\.n\.stamp \|\| 0\) === 1/.test(app), 'only the first stamp ever, in any city, arms the line');
-assert.ok(/state\.panel && state\.panel !== 'none'\) state\._remember = null/.test(app), 'opening a panel ends the line');
+assert.ok(/state\._remember\.shownAt && \(Date\.now\(\) - state\._remember\.shownAt\) > 12000/.test(app), 'twelve seconds, counted from the first frame the line is actually visible');
+assert.ok(/state\._remember\.shownAt = Date\.now\(\)/.test(app), 'the clock starts when the slot stops being covered');
+assert.ok(/if \(stampedHere && state\._remember\) \{ lh\.hidden = true; \}/.test(app), 'the share pill yields to the return line while it is up');
 /* a player who arrives with a stamp in any city is excluded: _fgStamp is the count of stamped cities at join, not this city */
 /* a player who arrives with a stamp in a different city claims a second one, so the count is 2 and the line never arms */
 assert.ok(/=== 1\)/.test(app), 'the exclusion is account-wide, not per city');
