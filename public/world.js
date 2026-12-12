@@ -149,8 +149,11 @@ const M = (color, opts) => {
    disposed here: a builder may hold one in a closure and use it again. */
 export function dedupeMaterials(root) {
   if (!root || !root.traverse) return 0;
+  /* #285 Codex: emissive is part of what a material looks like, so it is part of the key; two materials that differ only
+     in glow are not the same material. */
   const sig = m => [m.type, m.color && m.color.getHexString(), m.roughness, m.metalness, m.flatShading ? 1 : 0,
     m.transparent ? 1 : 0, m.opacity, m.side, m.depthWrite ? 1 : 0, m.blending, m.vertexColors ? 1 : 0,
+    m.emissive ? m.emissive.getHexString() : '', m.emissiveIntensity, m.emissiveMap ? m.emissiveMap.uuid : '',
     m.map ? m.map.uuid : '', m.alphaTest || 0].join('|');
   const canon = new Map(); let merged = 0;
   root.traverse(o => {
@@ -161,7 +164,7 @@ export function dedupeMaterials(root) {
       if (!m || m.map || (m.userData && m.userData.keep)) return m;
       const k = sig(m);
       const c = canon.get(k);
-      if (!c) { m.userData = Object.assign({}, m.userData, { shared: true }); canon.set(k, m); return m; }
+      if (!c) { canon.set(k, m); return m; } /* #285 Codex: not marked shared - a city's own materials must still be freed when the city unloads */
       if (c !== m) merged++;
       return c;
     });
