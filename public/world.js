@@ -203,7 +203,12 @@ const cyl = (rt, rb, h, seg, color, opts) => new Mesh(sharedGeo('c|' + rt + '|' 
 const sph = (r, color, opts, ws, hs) => new Mesh(sharedGeo('s|' + r + '|' + (ws || 10) + '|' + (hs || 8), () => new SphereGeometry(r, ws || 10, hs || 8)), M(color, opts));
 const sphLo = (r, color, opts) => sph(r, color, opts, 6, 5); // tiny/distant decoration spheres: 48 tris vs 140
 const cone = (r, h, seg, color, opts) => new Mesh(sharedGeo('n|' + r + '|' + h + '|' + seg, () => new ConeGeometry(r, h, seg)), M(color, opts));
-const put = (parent, mesh, x, y, z, ry) => { mesh.position.set(x, y, z); if (ry) mesh.rotation.y = ry; mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh; };
+/* #286 step 1 of the build split: every prop added through put() is stamped with the tile it stands in. This changes
+   nothing that is built or drawn - the numbers before and after are identical - it only records where each mesh belongs,
+   so the assembly step can later merge tile by tile instead of merging the whole city at once. */
+const TILE = 40;
+const tileOf = (x, z) => Math.floor(x / TILE) + ':' + Math.floor(z / TILE);
+const put = (parent, mesh, x, y, z, ry) => { mesh.position.set(x, y, z); if (ry) mesh.rotation.y = ry; mesh.castShadow = true; mesh.receiveShadow = true; if (mesh.userData) mesh.userData.tile = tileOf(x, z); parent.add(mesh); return mesh; };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 /* ---------- text board (canvas texture) ---------- */
@@ -995,4 +1000,4 @@ export function buildWorld(scene) {
   };
 }
 
-export { palm, leafyTree, textBoard, signboard, put, box, cyl, sph, cone, M };
+export { palm, leafyTree, textBoard, signboard, put, box, cyl, sph, cone, M, tileOf, TILE };

@@ -1,4 +1,4 @@
-time: Sat Dec 12 20:47:52 IST 2026
-current item: #284 join card fits a 320-wide phone (b18b9ea)
-next step: large-text check on the join card; then the real-device run
-last main commit: b18b9ea #284 the join card stays inside the screen on a 320-wide phone (#284)
+time: Sat Dec 12 21:11:36 IST 2026
+current item: #285 material sharing (3cb76a6): 456->389 materials, tap->play 4994->4595ms
+next step: next: instance the repeated shapes (450 geometries for 502 meshes); re-measure tap->play twice to firm the number
+last main commit: 3cb76a6 #285 identical materials share one instance: a cache in the material factory and a dedupe pass over the built city (#285)
