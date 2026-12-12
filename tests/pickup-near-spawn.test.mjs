@@ -42,6 +42,6 @@ test('the client never creates an item without a server slot', () => {
 
 test('the server has a spawn point for the hub and a default for every other city', () => {
   const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-  assert.match(src, /const SPAWN_AT = \{ elysiumhub: \[0, -16\.6\], default: \[0, 10\] \}/);
+  assert.match(src, /const SPAWN_AT = \{ elysiumhub: \[0, -16\.6\], kerala: \[-20, -216\], default: \[0, 10\] \}/);
   assert.match(src, /nearestSpots\(city, NEAR_SPAWN\)/, 'slot construction asks for the nearest spots');
 });

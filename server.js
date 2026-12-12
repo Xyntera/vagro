@@ -915,7 +915,7 @@ function spotsOf(city) {
 const HUB_SPOTS = (() => { const out = []; for (const r of [13.5, 16.5]) for (let k = 0; k < 6; k++) { const a = (k * 60 + 15) * Math.PI / 180; out.push([Math.round(Math.sin(a) * r * 100) / 100, Math.round((-26 + Math.cos(a) * r) * 100) / 100]); } return out; })();
 /* #291 where a player starts in each city: the hub puts them on the ring edge south of the spire, every other city
    spawns at the descriptor spawn (0, 10). Used only to order the slots, never to place anything. */
-const SPAWN_AT = { elysiumhub: [0, -16.6], default: [0, 10] };
+const SPAWN_AT = { elysiumhub: [0, -16.6], kerala: [-20, -216], default: [0, 10] }; /* kerala spawns at (-20, districtZone(3).zc + 8) = (-20, -216), not at the descriptor spawn */
 const NEAR_SPAWN = 4;
 const nearCache = new Map();
 function nearestSpots(city, k) {
