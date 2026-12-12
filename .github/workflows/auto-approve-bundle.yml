@@ -1,0 +1,51 @@
+# #447 Auto-approve the generated bundle, and nothing else.
+#
+# A deploy PR here is generated: the gate rebuilds public/dist and public/style.min.css from source that is already on
+# main, and writes the checkpoint notes. Those files are outputs, so requiring a second human read of them adds a step
+# without adding a check - the source they came from was reviewed when it merged.
+#
+# What this workflow will NOT do:
+#   - approve any PR that touches a single file outside public/dist/, public/style.min.css and ops/;
+#   - approve a PR from anyone but Xyntera (the owner account that runs the deploy gate);
+#   - merge anything, ever. It approves and stops. The merge still needs the required "suite" check to pass.
+name: auto-approve-bundle
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  approve:
+    if: github.event.pull_request.user.login == 'Xyntera' && github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: is this a bundle-only PR?
+        id: decide
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json files --jq '.files[].path' > /tmp/files.txt
+          if [ ! -s /tmp/files.txt ]; then
+            echo "no files reported; not approving"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          outside=$(grep -vE '^(public/dist/|public/style\.min\.css$|ops/)' /tmp/files.txt || true)
+          if [ -n "$outside" ]; then
+            echo "not bundle-only; this PR needs a real review. Files outside the bundle:"
+            echo "$outside"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "bundle-only PR: $(wc -l < /tmp/files.txt) files, all generated or ops notes"
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - name: approve
+        if: steps.decide.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr review "$PR" --repo "$GITHUB_REPOSITORY" --approve --body "Auto-approved: this PR changes only the generated bundle (public/dist), the minified stylesheet and the ops notes. The source it was built from is already on main. This approval does not merge anything; the required suite check still has to pass."

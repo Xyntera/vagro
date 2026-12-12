@@ -1,4 +1,4 @@
-time: Sat Dec 12 07:33:28 IST 2026
-current item: #441d rebuild+deploy of main after #237 (d41483a); live matches main, smoke clean
-next step: open: PR #239 needs rebuilt dist + lefty tip line; branch protection decision with main
-last main commit: d41483a #441d rebuild the served bundle from main after #237: live was two commits behind main and the merged bundle was hand-edited (#245)
+time: Sat Dec 12 08:07:15 IST 2026
+current item: #441e build rewrite narrowed to module specifiers; /vendor/livekit-client.umd.min.js root-relative again (494bc69)
+next step: open: PR #239 rebuild+tip; branch protection awaiting user
+last main commit: 494bc69 #441e build: rewrite only module specifiers, so a root-relative script URL like /vendor/livekit-client.umd.min.js stays absolute (Codex finding on #245) (#246)
