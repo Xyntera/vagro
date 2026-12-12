@@ -1,6 +1,6 @@
 /* Little World - procedural low-poly cities. Original code, no copied assets. */
 import { AdditiveBlending, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, RingGeometry, SRGBColorSpace, Shape, ShapeGeometry, TorusGeometry, Vector3 } from '/vendor/three.module.js';
-import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard, ownMaterial, stampTiles } from '/world.js';
+import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard, ownMaterial, stampTiles, deferProps, flushProps, tileOf } from '/world.js';
 import { buildClothingVenue } from '/clothingvenue.js';
 import { mergeStatic } from '/merge.js';
 import { pruneSmallShadowCasters } from '/shadow-gate.js';
@@ -1713,6 +1713,11 @@ export async function buildCity(scene, id, pace) {
   finally { FACADE_BATCH.clear(); }
 }
 async function buildCityInner(scene, id, pace) {
+  /* #287 scaffolding for the per-tile work, in the same spirit as ?nomerge: ?defer=N holds every prop whose tile is more
+     than N tiles from the spawn tile and flushes them at the end, which must produce an identical city. */
+  try { const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null; const dq = q && q.get('defer');
+    if (dq) { const N = Math.max(0, Number(dq) || 0); deferProps(t => { const [tx, tz] = t.split(':').map(Number); const [sx, sz] = tileOf(0, 0).split(':').map(Number); return Math.max(Math.abs(tx - sx), Math.abs(tz - sz)) <= N; }); }
+  } catch (e) {}
   const beat = (done, text) => (typeof pace === 'function' ? pace(done, text) : null);
   const def = CITY_DEFS[id];
   // Tokyo layout salt 1: the static pickup slots in spots.json (server contract) must all stay collectible; salt 0 put a building over slot 39. Chosen by dev/harness/spotgate.mjs.
@@ -3126,6 +3131,9 @@ const PLAZA_NOTCH = {
      (one city-wide caster would redraw every lamp). Clouds and butterflies keep moving.
      The clothing pavilion fades per mesh (userData.noMerge). No new random draws, no collider edits. */
   { const p = beat(0.97, 'Warming up the city'); if (p && typeof p.then === 'function') await p; } /* #314 the last 1.3s of the load is the first frame of the new city actually being drawn (shadow pass plus the whole city rasterised once), not the merge: measured prune 0-2ms, merge 7-52ms, post-build setup 58-421ms, and a precompiled common material set (#315, reverted) did not shorten it, so it is drawing, not shader compile. The bar sits at 97% with a label that says what that second is. */
+  /* #287 the held props land here, in the order they were made, before anything is stamped or merged: with deferral off
+     this is a no-op, and with it on the result is identical because the order is preserved. */
+  flushProps();
   stampTiles(world); /* #286 world-space tile stamp, metadata only: the merge below is unchanged */
   if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies], 32); }
   return {
