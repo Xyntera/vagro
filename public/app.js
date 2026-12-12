@@ -172,7 +172,7 @@ function sfxTick() {
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .09);
 }
 function sfxThud() {
-  if (state.muted) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime; /* #198: every cue respects Low data, this one did not */
   const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(55, t + .14);
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .2);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .24);
@@ -231,6 +231,17 @@ function sfxVoice(on) { /* #198 batch 6: a two-note rise when you join voice, th
     const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t + d);
     g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(v, t + d + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d + len);
     o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t + d); o.stop(t + d + len + .04);
+  });
+}
+function sfxShutter(on) { /* #198 batch 6: a camera click when a clip starts, a softer one when it stops. Filtered noise ticks, no samples. */
+  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const hits = on ? [[0, .05, 2400, .09], [.06, .07, 1600, .07]] : [[0, .06, 1900, .06]];
+  hits.forEach(([d, len, freq, v]) => {
+    const n = Math.floor(ac.sampleRate * len), buf = ac.createBuffer(1, n, ac.sampleRate), dd = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) dd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf;
+    f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.1; g.gain.value = v;
+    src.connect(f).connect(g).connect(ac.destination); src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); }; src.start(t + d);
   });
 }
 function sfxThunder() { /* #198 batch 6: a low rolling rumble when the rain starts. Filtered noise, no samples. */
@@ -4015,7 +4026,7 @@ setInterval(() => { try { const el = $('landmark-arrival'); document.body.classL
     sb.disabled = true;
     try {
       const r = await api('/players/' + state.account.playerId + '/postcards', { method: 'POST', body: JSON.stringify({ city: state.city, text }) });
-      if (r && r.ok) { if (i) i.value = ''; const c = $('la-compose'); if (c) c.hidden = true; pushToast('Postcard left here');
+      if (r && r.ok) { sfxSend(); /* #198 batch 6 */ if (i) i.value = ''; const c = $('la-compose'); if (c) c.hidden = true; pushToast('Postcard left here');
         /* #427 the card said "the first line here will be yours" to the person who has just written one. Once the line is
            in, the passport line says what is true. */
         { const sub = $('la-sub'); if (sub) { sub.dataset.base = 'In your passport \u00b7 your line is here'; sub.textContent = sub.dataset.base; } }
@@ -5607,11 +5618,11 @@ gamesWire();
           if (how === 'preview') { showClipPreview(pfile, pblob); return; }
           if (how === 'saved') pushToast('Clip saved to your device', 'clip', true);
           else if (how === 'shared') pushToast('Clip shared', 'clip', true); }, clipLen * 1000, prefGet('clipstyle', 'cine'), prefGet('clippreview', '0') === '1');
-        if (ok) { $('btn-clip').classList.add('lk-on'); document.body.classList.add('lk-recording');
+        if (ok) { sfxShutter(true); /* #198 batch 6 */ $('btn-clip').classList.add('lk-on'); document.body.classList.add('lk-recording');
           const ct0 = Date.now();
           clipTicker = setInterval(() => { const left = clipLen - Math.floor((Date.now() - ct0) / 1000); $('btn-clip').textContent = left > 0 ? left + 's' : 'Record'; if (left <= 0) clearInterval(clipTicker); }, 500);
           pushToast('Recording ' + clipLen + 's clip - cinematic shots on', 'clip', true); }
-      } else clipRec.stop();
+      } else { sfxShutter(false); clipRec.stop(); } /* #198 batch 6 */
     };
     window.__lkClip = clipRec; }
   if (prefGet('muted', '0') === '1' && !state.muted) $('btn-mute').onclick();
