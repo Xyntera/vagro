@@ -1,4 +1,4 @@
-time: Sat Dec 12 21:36:50 IST 2026
-current item: #287 deferral plumbing, proved lossless with ?defer=1 (78d77e7)
-next step: next: held props must also skip geometry creation, then stage play can move before the flush
-last main commit: 78d77e7 #287 step 2 plumbing: props for a tile can be held and flushed, proved identical with ?defer=N (#287)
+time: Sat Dec 12 23:24:29 IST 2026
+current item: #290 camera starts at its framing (live 1a38121)
+next step: server-owned item slots near spawn; remove local seeding for every player; assert every world item has a slot id
+last main commit: 1a38121 #290 the camera starts at its framing: snap it at the handoff instead of easing in from 25 m behind (#289)

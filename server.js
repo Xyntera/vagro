@@ -17,7 +17,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { newSlot: slotNewSlot, buildCitySlots: slotBuild } = require('./pickup-slots'); /* #244 slot invariants, testable */
+const { newSlot: slotNewSlot, buildCitySlots: slotBuild, buildCitySlotsNear: slotBuildNear } = require('./pickup-slots'); /* #244 slot invariants, testable */
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { recordCollectTotals } = require('./collect-totals');
 const { createLegacyCounter } = require('./legacy-collects'); /* #243 who is using the legacy collect path, bounded, counts only */ /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
@@ -913,6 +913,18 @@ function spotsOf(city) {
 }
 /* #259 the hub has no spots in spots.json (it has no stage), so a logged-in player in the hub was served zero pickups and could not collect anything. Fallback plaza spots keep the first city playable. */
 const HUB_SPOTS = (() => { const out = []; for (const r of [13.5, 16.5]) for (let k = 0; k < 6; k++) { const a = (k * 60 + 15) * Math.PI / 180; out.push([Math.round(Math.sin(a) * r * 100) / 100, Math.round((-26 + Math.cos(a) * r) * 100) / 100]); } return out; })();
+/* #291 where a player starts in each city: the hub puts them on the ring edge south of the spire, every other city
+   spawns at the descriptor spawn (0, 10). Used only to order the slots, never to place anything. */
+const SPAWN_AT = { elysiumhub: [0, -16.6], kerala: [-20, -216], default: [0, 10] }; /* kerala spawns at (-20, districtZone(3).zc + 8) = (-20, -216), not at the descriptor spawn */
+const NEAR_SPAWN = 4;
+const nearCache = new Map();
+function nearestSpots(city, k) {
+  const key = city + ':' + k;
+  let hit = nearCache.get(key); if (hit) return hit;
+  const spots = citySpots(city), sp = SPAWN_AT[city] || SPAWN_AT.default;
+  const idx = spots.map((p, i) => [i, Math.hypot(p[0] - sp[0], p[1] - sp[1])]).sort((a, b) => a[1] - b[1]).slice(0, Math.max(0, k | 0)).map(q => q[0]);
+  nearCache.set(key, idx); return idx;
+}
 function citySpots(city) { const l = spotsOf(city); return (l && l.length) ? l : (city === 'elysiumhub' ? HUB_SPOTS : (l || [])); }
 /* #244 slot construction lives in pickup-slots.js so its invariants (id is the index, spots are unique, a collected slot
    is replaced with a future ready time) can be tested without a server. */
@@ -923,8 +935,10 @@ function slotsFor(pid, city, now) {
   if (!e) { e = { byCity: {}, touched: now }; pickupSlots.set(pid, e); }
   e.touched = now;
   if (!e.byCity[city]) {
-    const taken = new Set(), count = Math.min(SLOT_COUNT, citySpots(city).length), arr = [];
-    for (const sl of slotBuild(count, citySpots(city).length, now, Math.random, rollItem)) { taken.add(sl.spot); arr.push(sl); }
+    const count = Math.min(SLOT_COUNT, citySpots(city).length), arr = [];
+    /* #291 the first NEAR_SPAWN slots are the spots closest to where the player actually starts, so a brand new player
+       always has items within a few steps without the client ever inventing an item of its own. */
+    for (const sl of slotBuildNear(count, citySpots(city).length, now, nearestSpots(city, NEAR_SPAWN), Math.random, rollItem)) arr.push(sl);
     e.byCity[city] = arr; // kept per city, so switching city cannot refresh cooldowns
   }
   if (pickupSlots.size > 5000) for (const [k, v] of pickupSlots) if (v.touched < now - 3600000) { pickupSlots.delete(k); tracks.delete(k); }
@@ -2077,13 +2091,15 @@ async function handleApi(req, res, url, parts) {
         const now = Date.now();
         if (!hit(collectRate, player.id + ':s', now, 1000, 6) || !hit(collectRate, player.id + ':m', now, 60000, 90)) return send(res, 429, { error: 'collecting too fast' });
         const cityId0 = CITIES.some(c => c[0] === body.city) ? body.city : (player.city || 'kerala');
-        if (!spotsOf(cityId0).length) return send(res, 409, { error: 'pickups out of date' });
+        /* #291 the hub has no spots in spots.json, so spotsOf is empty there and every hub collect was refused with
+           "pickups out of date". citySpots is the list the slots were actually built from (hub plaza fallback included). */
+        if (!citySpots(cityId0).length) return send(res, 409, { error: 'pickups out of date' });
         const sl = slotsFor(player.id, cityId0, now)[+body.slot];
         if (!sl) return send(res, 409, { error: 'pickups out of date' });
         if (now < sl.ready) return send(res, 409, { error: 'not available yet' });
         const cx = +body.x, cz = +body.z;
         if (!isFinite(cx) || !isFinite(cz)) return send(res, 400, { error: 'position required' });
-        const sp = spotsOf(cityId0)[sl.spot];
+        const sp = citySpots(cityId0)[sl.spot];
         if (Math.hypot(cx - sp[0], cz - sp[1]) > PICK_RADIUS) { rejects.near++; return send(res, 409, { error: 'too far from that pickup' }); }
         if (trackPos(player.id, cityId0, cx, cz, now) === 'too-fast') { rejects.fast++; return send(res, 409, { error: 'moving too fast' }); }
         value = ITEMS[sl.item];
