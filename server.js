@@ -322,6 +322,28 @@ async function initPostgres(databaseUrl) {
     async recentArrival(city, excludeId) { const r = await pool.query('SELECT a.player_id, a.joined_at, a.from_city FROM arrivals a JOIN players p ON p.id=a.player_id WHERE a.city=$1 AND a.player_id<>$2 AND p.test_marker IS NULL ORDER BY a.joined_at DESC LIMIT 1', [city, excludeId]); return r.rows[0] || null; },
     /* #380 the first stamp of a landmark: the insert is the test, so two taps in flight can only pay once */
     async claimStamp(playerId, city) { const r = await pool.query('INSERT INTO stamps (player_id, city) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city]); return r.rowCount > 0; },
+    /* #241 the stamp row and the points move together or not at all. The old order inserted the row and paid afterwards, so
+       a failed payout left a stamped city with no points, and the retry paid nothing because the row was already there -
+       there is no DELETE for a stamp anywhere, so that loss was permanent. One transaction, both writes, same reward. */
+    async claimStampPaid(playerId, city, points) {
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        const ins = await c.query('INSERT INTO stamps (player_id, city) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city]);
+        if (!ins.rowCount) {
+          const p = await c.query('SELECT points FROM players WHERE id=$1', [playerId]);
+          await c.query('COMMIT');
+          return { first: false, total: p.rows[0] ? Number(p.rows[0].points) : null };
+        }
+        const up = await c.query('UPDATE players SET points = LEAST($3, points::bigint + $2)::int WHERE id=$1 RETURNING points, COALESCE(city, \'kerala\') AS city, test_marker', [playerId, points, POINT_CAP]);
+        if (!up.rows[0]) { await c.query('ROLLBACK'); return { first: false, total: null }; }
+        if (!up.rows[0].test_marker && Number(points) > 0) {
+          await c.query('INSERT INTO city_points (player_id, city, points) VALUES ($1,$2,$3) ON CONFLICT (player_id, city) DO UPDATE SET points = city_points.points + $3', [playerId, up.rows[0].city, Number(points)]);
+        }
+        await c.query('COMMIT');
+        return { first: true, total: Number(up.rows[0].points) };
+      } catch (e) { try { await c.query('ROLLBACK'); } catch { /* best effort; the throw below is the truth */ } throw e; } finally { c.release(); }
+    },
     /* #372 postcards: one line per card, screened before it is written, read newest-first for a city */
     async addPostcard(city, playerId, fromCity, text) {
       const c = CITIES.find(x => x[0] === fromCity);
@@ -623,7 +645,7 @@ function initJson(file) {
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async claimTraveler() { return false; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1413,10 +1435,11 @@ async function handleApi(req, res, url, parts) {
       const body = await readBody(req);
       const city = String(body.city || '');
       if (!CITIES.some(c => c[0] === city)) return send(res, 400, { error: 'unknown city' });
-      const first = await store.claimStamp(player.id, city);
-      if (!first) return send(res, 200, { ok: true, awarded: 0, points: Number(player.points) || 0 });
-      const total = await store.addPoints(player.id, STAMP_POINTS);
-      return send(res, 200, { ok: true, awarded: STAMP_POINTS, points: total == null ? Number(player.points) + STAMP_POINTS : total });
+      /* #241 one call: the row and the payout are the same transaction, so a failed payout can never leave a stamped city
+         that paid nothing. A retry after a real failure now pays, because the row was rolled back with it. */
+      const claim = await store.claimStampPaid(player.id, city, STAMP_POINTS);
+      if (!claim.first) return send(res, 200, { ok: true, awarded: 0, points: claim.total == null ? (Number(player.points) || 0) : claim.total });
+      return send(res, 200, { ok: true, awarded: STAMP_POINTS, points: claim.total == null ? Number(player.points) + STAMP_POINTS : claim.total });
     }
     if (action === 'postcards-report') { /* #373 one tap from the card; two reports hide it */
       if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
