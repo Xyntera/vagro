@@ -1748,10 +1748,13 @@ body.lk-card-up #daily-line { display: none !important; } /* #389 while someone 
 #root.boot-early #play > :not(#onboard), #root.boot-early #toasts { visibility: hidden; }
 
 /* #295 the failure state of the city loader: one plain sentence, a retry, and a copy button, all 44px */
-#city-load-fail { display: flex; flex-direction: column; gap: 10px; align-items: stretch; margin-top: 14px; }
+#city-load-fail { display: flex; flex-direction: column; gap: 14px; align-items: center; margin-top: 16px; text-align: center; }
 #city-load-fail[hidden] { display: none !important; }
-#city-load-fail-msg { margin: 0; text-align: center; color: #f3d9c6; font-size: 14px; line-height: 1.35; }
-#city-load-fail .lk-btn { min-height: 44px; }
+#city-load-fail-msg { margin: 0; max-width: 34ch; color: #f3d9c6; font-size: 15px; line-height: 1.4; text-align: center; }
+#city-load-fail .city-load-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 340px; }
+#city-load-fail .lk-btn { min-height: 44px; width: 100%; margin: 0; }
+#city-load.is-failed { text-align: center; }
+#city-load.is-failed #city-load-text { text-align: center; }
 #city-load.is-failed .city-load-track { display: none; }
 
 /* #41 passport progress ring */
