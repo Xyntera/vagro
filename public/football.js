@@ -1,4 +1,4 @@
-import { BoxGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry } from '/vendor/three.module.js';
+import { Color, Vector3, BufferAttribute, BoxGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry } from '/vendor/three.module.js';
 import { createMatch, clockText, fullTimeText, botFullTimeText } from '/football-match.js';
 import { botStep } from '/football-bot.js';
 import { stepBall, kickVelocity, angleDiff, CROSSBAR } from '/football-physics.js';
@@ -14,6 +14,31 @@ export function footballGoalCrossing(oldU,oldV,u,v,half,mouth){
  if(!delta)return false;
  const t=(line-oldU)/delta;
  return t>=0&&t<=1&&Math.abs(oldV+(v-oldV)*t)<mouth-.38;
+}
+function makeMatchBall() {
+ const radius = .38;
+ const geometry = new IcosahedronGeometry(radius, 2);
+ const corners = new IcosahedronGeometry(radius, 0);
+ const points = geometry.attributes.position;
+ const colors = [];
+ const face = new Color('#efe9d8'), panel = new Color('#17303a');
+ const vertex = new Vector3(), corner = new Vector3();
+ // The five corner triangles around each original vertex form a dark pentagon.
+ for (let i = 0; i < points.count; i += 3) {
+   let dark = false;
+   for (let j = 0; j < 3 && !dark; j++) {
+     vertex.fromBufferAttribute(points, i + j);
+     for (let k = 0; k < corners.attributes.position.count; k++) {
+       corner.fromBufferAttribute(corners.attributes.position, k);
+       if (vertex.distanceToSquared(corner) < 1e-10) { dark = true; break; }
+     }
+   }
+   const color = dark ? panel : face;
+   for (let j = 0; j < 3; j++) colors.push(color.r, color.g, color.b);
+ }
+ corners.dispose();
+ geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
+ return new Mesh(geometry, new MeshStandardMaterial({vertexColors:true, roughness:.78}));
 }
 const BOTSPD=2.8,BOTCD=2;
 export function createFootball({getWorld,getPlayer,getCity,isPlaying,scene,onMessage,onGoal,onCelebrate,onKick}){
@@ -36,7 +61,7 @@ export function createFootball({getWorld,getPlayer,getCity,isPlaying,scene,onMes
  function center(){placeBot();dive=null;diveT=1;kickWait=0;by=vy=spin=0;x=active.x;z=active.z;vx=vz=0;if(ball)ball.position.set(x,gY(x,z)+.38,z);lastPlayer=null;}
  function eligible(){const p=getPlayer();return isPlaying()&&p&&!p.vkind;}
  function nearby(){const p=getPlayer();if(!p||!eligible())return null;return practiceFields(getWorld(),getCity()).find(f=>Math.abs(p.x-f.x)<(f.along==='x'?f.half:f.wide)+5&&Math.abs(p.z-f.z)<(f.along==='z'?f.half:f.wide)+5);}
- function startPractice(expected){const f=nearby();if(!f||(expected&&(f.name!==expected.name||f.x!==expected.x||f.z!==expected.z)))return false;dispose();world=getWorld();active=f;tally=0;expanded=false;panel.classList.remove('expanded');options.setAttribute('aria-expanded','false');ball=new Mesh(new IcosahedronGeometry(.38,1),new MeshStandardMaterial({color:'#f4eee0',flatShading:true,roughness:.8}));ball.castShadow=true;scene().add(ball);const shape=new Shape();shape.moveTo(-.08,0);shape.lineTo(.08,0);shape.lineTo(.08,.8);shape.lineTo(.24,.8);shape.lineTo(0,1.2);shape.lineTo(-.24,.8);shape.lineTo(-.08,.8);shape.closePath();aim=new Mesh(new ShapeGeometry(shape),new MeshBasicMaterial({color:'#ffdc58',side:DoubleSide,depthWrite:false}));aim.name='football-kick-direction';aim.rotation.x=Math.PI/2;scene().add(aim);center();render();return true;}
+ function startPractice(expected){const f=nearby();if(!f||(expected&&(f.name!==expected.name||f.x!==expected.x||f.z!==expected.z)))return false;dispose();world=getWorld();active=f;tally=0;expanded=false;panel.classList.remove('expanded');options.setAttribute('aria-expanded','false');ball=makeMatchBall();ball.castShadow=true;scene().add(ball);const shape=new Shape();shape.moveTo(-.08,0);shape.lineTo(.08,0);shape.lineTo(.08,.8);shape.lineTo(.24,.8);shape.lineTo(0,1.2);shape.lineTo(-.24,.8);shape.lineTo(-.08,.8);shape.closePath();aim=new Mesh(new ShapeGeometry(shape),new MeshBasicMaterial({color:'#ffdc58',side:DoubleSide,depthWrite:false}));aim.name='football-kick-direction';aim.rotation.x=Math.PI/2;scene().add(aim);center();render();return true;}
  start.onclick=()=>startPractice();
  function doKick(ch){const p=getPlayer();if(!active||world!==getWorld()||!eligible()||kickWait>0||Math.hypot(x-p.x,z-p.z)>1.8)return;const k=kickVelocity(ch,p.dir,turnRate);vx=k.vx;vz=k.vz;vy=k.vy;by=Math.max(by,k.vy>0?.01:0);spin=k.spin;kickWait=.35;if(onKick)onKick(ch);renderKey=null;render();}
  function endCharge(fire){if(!charging)return;charging=false;kick.textContent='Kick ball';if(fire){pointerKicked=true;doKick(chargeT);}chargeT=0;}
