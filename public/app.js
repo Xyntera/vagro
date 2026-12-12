@@ -1388,6 +1388,9 @@ function updateDustPuffs(dt) {
   }
 }
 function spawnPickup(spot, forcedType, slot) {
+  /* #291 an item the server does not own is free points: it pays on collect and comes back on a timer. Only a slot from
+     /players/<id>/pickups may become an item, so anything without one is refused here rather than drawn and forgotten. */
+  if (slot === undefined || slot === null) { try { window.__pickupNoSlot = (window.__pickupNoSlot || 0) + 1; } catch (_) {} return null; }
   const total = ITEM_TYPES.reduce((s, t) => s + t.w, 0);
   let r = Math.random() * total, type = ITEM_TYPES[0];
   for (const t of ITEM_TYPES) { r -= t.w; if (r <= 0) { type = t; break; } }
@@ -4370,7 +4373,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   state.districtIdx = -1;
   const { zc } = districtZone(3); // the country pick no longer moves the Kerala spawn (Ernakulam default)
   spawnPlayer(-20, zc + 8);
-  seedPickups(-20, zc + 8, 10, 26); syncPickups();
+  syncPickups(); /* #291 items come only from the server's slots */
   setStage('play');
   startPresence();
   pushToast('Welcome! +15 points', null, true);
@@ -4769,9 +4772,9 @@ async function loadCityBody(id, gen) {
   sun.color.set(worldData.sun ? worldData.sun[0] : '#ffc98f'); sun.intensity = state.monsoon ? .8 : (worldData.sun ? worldData.sun[1] : 1.72); // per-city climate tint (design inspiration), monsoon override preserved
   if (id === 'kerala') {
     const zc = districtZone(state.account && state.account.district >= 0 ? state.account.district : 3).zc;
-    spawnPlayer(-20, zc + 8); seedPickups(-20, zc + 8, 10, 26); parkAirportAircraft(); // Dec 3 (Main 1:07): kerala skips street parking but its four airports still get their aircraft
+    spawnPlayer(-20, zc + 8); parkAirportAircraft(); /* #291 the server's slots are the only items */ // Dec 3 (Main 1:07): kerala skips street parking but its four airports still get their aircraft
   } else {
-    { const sp = firstRunSpawn(worldData.spawn.x, worldData.spawn.z); if (!earlyHandedOff) spawnPlayer(sp[0], sp[1]); /* #288 a player who already walked during the tail keeps where they are */ seedNearSpawn(sp[0], sp[1]); /* #258 items within sight of the spawn */ } seedPickups(null, null, 40, 0); buildParked(); buildBalls(); buildWaves(); /* 118v, 118x; #249 first-run spawn */
+    { const sp = firstRunSpawn(worldData.spawn.x, worldData.spawn.z); if (!earlyHandedOff) spawnPlayer(sp[0], sp[1]); /* #288 a player who already walked during the tail keeps where they are */ } buildParked(); /* #291 near-spawn items are server slots now, not local ones */ buildBalls(); buildWaves(); /* 118v, 118x; #249 first-run spawn */
   }
   state._cityGen = (state._cityGen || 0) + 1; state._pickupsReady = false; // generation guard: responses from before this load must not touch this city
   resetBoatWake(); // #16: no stale foam at the old city's water
@@ -5345,7 +5348,7 @@ function boot() {
       state.districtIdx = -1;
       const { zc } = districtZone(3); // Dec 1: country pick no longer moves the spawn
       spawnPlayer(-20, zc + 8);
-      seedPickups(-20, zc + 8, 10, 26); syncPickups();
+      syncPickups();
       setStage('play');
       startPresence();
       enterWorld();
@@ -5676,7 +5679,7 @@ gamesWire();
   $('look-motion').onclick=e=>{const b=e.target.closest('[data-preview-motion]');if(!b)return;lookMotion=b.dataset.previewMotion;for(const btn of $('look-motion').children){const on=btn===b;btn.classList.toggle('is-on',on);btn.setAttribute('aria-pressed',String(on));}};
 
   // ambient world behind intro: spawn a temp camera focus mid-map
-  seedPickups(null, null, 48, 0);
+  /* #291 no local items: every collectible is a server slot */
   spawnPlayer(-20, districtZone(3).zc + 8);
   requestAnimationFrame(loop);
   setStage(loadAccount()?.playerId ? 'intro' : 'onboard'); /* #163 new players already chose Play on the landing page */
