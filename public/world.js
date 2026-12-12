@@ -221,7 +221,14 @@ export function flushProps() {
   return n;
 }
 const put = (parent, mesh, x, y, z, ry) => { mesh.position.set(x, y, z); if (ry) mesh.rotation.y = ry; mesh.castShadow = true; mesh.receiveShadow = true;
-  if (deferredProps.on && deferredProps.want && !deferredProps.want(tileOf(x, z))) { deferredProps.list.push({ parent, mesh }); return mesh; }
+  if (deferredProps.on && deferredProps.want) {
+    /* #287 Codex: x and z here are parent-local, so the tile has to be taken in world space or a prop under a translated
+       group is judged against the wrong tile. The parent's world matrix is used when it has one. */
+    const e = parent && parent.matrixWorld ? parent.matrixWorld.elements : null;
+    const wx = e ? e[0] * x + e[4] * y + e[8] * z + e[12] : x;
+    const wz = e ? e[2] * x + e[6] * y + e[10] * z + e[14] : z;
+    if (!deferredProps.want(tileOf(wx, wz))) { deferredProps.list.push({ parent, mesh }); return mesh; }
+  }
   parent.add(mesh); return mesh; };
 /* #286 Codex: x and z in put() are parent-local, so a prop added under a translated group would be stamped with the wrong
    tile. The stamp is therefore taken in world space, in one pass over the finished city, where the matrices are already
