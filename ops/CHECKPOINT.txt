@@ -1,4 +1,4 @@
-time: Sat Dec 12 12:44:54 IST 2026
-current item: #246 #198 batch 6b cues
-next step: live 6172db9 (PR #265); clip shutter verified on live by counting audio nodes (2 start, 1 stop); next: watch #239 for close
-last main commit: 6172db9 #246 #198 batch 6b: a camera click when a clip starts and a softer one when it stops, a send blip when a postcard is left, and the ball thud now respects Low data like every other cue (#265)
+time: Sat Dec 12 12:51:00 IST 2026
+current item: #247 freeze-api flake fixed, gate retry removed
+next step: live d4854eb (PR #266); gate now strict: no retry-until-pass in deploy-pr.sh or deploy-gated.sh (main's order 12:45); #239 close wake at 22:45
+last main commit: d4854eb #247 freeze-api: assert what the server promises (a small reported reaction is stored as reported, never above it) instead of exactly 5ms, which failed whenever a loaded box measured a smaller server delta and passed alone (#266)
