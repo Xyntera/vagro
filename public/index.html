@@ -631,7 +631,7 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     /* first tap starts it and locks the button, so a double tap cannot fire two joins. Before the module is up its own
        handler does not exist yet, so the tap is remembered and replayed once the module takes the stage. */
     joinBtn.addEventListener('click', function(ev){
-      if (cardReady() || pendingJoin) return;
+      if (replaying || cardReady() || pendingJoin) return;
       if (!(adultBox.checked && nameBox.value.trim())) return;
       ev.preventDefault(); ev.stopImmediatePropagation();
       pendingJoin=true; joinBtn.disabled=true; joinBtn.textContent='Starting...';
@@ -652,12 +652,20 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
   /* #280 the app tells the page the moment the card is on screen, instead of the page polling for it: on a slow phone the
      poll waits behind the world build and the loading screen lingered about 2.4 s over a card that was already drawn
      (measured on the returning-player path: card at 4.7 s, screen gone at 7.6 s). This runs on the app's own stack. */
+  var replaying=false;
+  /* #280 Codex: the replay has to wait until the app has published window.__lk, because the capture listener above is what
+     decides whether a click is the module's or an early one. Replaying inside boot(), before that assignment, meant the
+     click was captured again and swallowed, and the player was left on "Starting...". So the replay waits for cardReady()
+     and the poll retries it; the replaying flag keeps the capture listener out of the way while it happens. */
   function handOver(){
-    if (!earlyCard) return;
-    earlyCard=false;
     if (rootEl) rootEl.classList.remove('boot-early');
-    if (joinBtn) joinBtn.textContent=joinText;
-    if (pendingJoin) { pendingJoin=false; if (joinBtn) joinBtn.disabled=false; try { joinBtn.click(); } catch (e) {} }
+    if (joinBtn && joinBtn.textContent !== joinText) joinBtn.textContent=joinText;
+    if (!pendingJoin) { earlyCard=false; return; }
+    if (!cardReady()) return; /* the module has not published yet: the 200 ms poll tries again */
+    pendingJoin=false; earlyCard=false;
+    if (joinBtn) joinBtn.disabled=false;
+    replaying=true;
+    try { joinBtn.click(); } finally { replaying=false; }
   }
   window.__bootCardReady=function(){
     if (done) return;
@@ -679,7 +687,7 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     var t=setInterval(function(){
       var vis=function(el){ return !!el && !el.hidden && el.getBoundingClientRect().width>0; };
       var st=window.__lk && window.__lk.state && window.__lk.state.stage;
-      if (earlyCard && st) handOver(); /* the module has the stage: hand over and replay a tap made while it was loading */
+      if ((earlyCard || pendingJoin) && st) handOver(); /* the module has the stage: hand over and replay a tap made while it was loading */
       if (st && (vis(document.getElementById('intro')) || vis(obEl) || vis(playEl) || st==='play')){ clearInterval(t); twoFrames(finish); }
     }, 200);
   }); }, holdMs);

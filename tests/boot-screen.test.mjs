@@ -51,8 +51,9 @@ assert.ok(/window\.__bootCardReady=function\(\)\{/.test(html), 'the app can tell
 assert.ok(/try \{ if \(window\.__bootCardReady\) window\.__bootCardReady\(\); \} catch \{\}/.test(app), 'and the app calls it the moment the stage is set');
 assert.ok(!/createElement\('input'\)/.test(html), 'no second name field is created, so a typed name cannot be lost');
 assert.ok(/pendingJoin=true; joinBtn\.disabled=true; joinBtn\.textContent='Starting\.\.\.';/.test(html), 'the first tap locks the button and says it is starting');
-assert.ok(/if \(cardReady\(\) \|\| pendingJoin\) return;/.test(html), 'a second tap does nothing');
-assert.ok(/if \(pendingJoin\) \{ pendingJoin=false; if \(joinBtn\) joinBtn\.disabled=false; try \{ joinBtn\.click\(\); \} catch \(e\) \{\} \}/.test(html), 'the remembered tap is replayed once the module has the stage');
+assert.ok(/if \(replaying \|\| cardReady\(\) \|\| pendingJoin\) return;/.test(html), 'a second tap does nothing');
+assert.ok(/if \(!cardReady\(\)\) return;/.test(html), 'the remembered tap waits until the module has published itself');
+assert.ok(/replaying=true;/.test(html), 'the replay is marked so the capture listener lets it through');
 assert.ok(/function abortCard\(\)/.test(html), 'there is a way out of the early card');
 assert.ok(/clearTimeout\(slow\); clearTimeout\(fail\); abortCard\(\);/.test(html), 'a failed bundle drops the early card');
 assert.ok(/if \(typeof abortCard === 'function'\) abortCard\(\);/.test(html), 'and so does the 25 s give-up');
