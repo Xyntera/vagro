@@ -4738,7 +4738,13 @@ async function loadCityBody(id, gen) {
     /* #289 the city hands back a core the moment the world can be stood in, so the player walks while the last of the
        build finishes. ?noearly=1 is the kill switch. */
     const early = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('noearly') === '1')
-      ? async (prov) => { try { if (prov) { worldData = prov; spawnPlayer(prov.spawn ? prov.spawn.x : 0, prov.spawn ? prov.spawn.z : 10); } earlyHandedOff = true; hideCityLoad(); state._cityBusy = false; state._cityReveal = 0; window.__earlyPlayAt = Math.round(performance.now()); setStage('play'); } catch (e) { window.__earlyErr = String(e).slice(0, 120); } } : null;
+      ? async (prov) => { try { if (prov) { worldData = prov; spawnPlayer(prov.spawn ? prov.spawn.x : 0, prov.spawn ? prov.spawn.z : 10);
+          /* #288 the three things the rest of the load would have done before play: close the travel panel (an open panel
+             refuses movement), and dress the sky, fog and sun for the destination instead of the city the player left. */
+          try { if (state.panel && state.panel !== 'none') setPanel('none'); } catch (_) {}
+          if (!state.monsoon) { try { scene.background.set(prov.sky || DUSK_SKY); scene.fog.color.set(prov.fog || DUSK_FOG); } catch (_) {} }
+          try { sun.color.set(prov.sun ? prov.sun[0] : '#ffc98f'); sun.intensity = state.monsoon ? .8 : (prov.sun ? prov.sun[1] : 1.72); } catch (_) {}
+        } earlyHandedOff = true; hideCityLoad(); state._cityBusy = false; state._cityReveal = 0; window.__earlyPlayAt = Math.round(performance.now()); setStage('play'); } catch (e) { window.__earlyErr = String(e).slice(0, 120); } } : null;
     const built = id === 'kerala' ? buildWorld(scene) : await buildCity(scene, id, pace, early);
     if (!alive()) throw cityLoadStop();
     worldData = applyDuskGrade(built); pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */
@@ -4761,7 +4767,7 @@ async function loadCityBody(id, gen) {
     const zc = districtZone(state.account && state.account.district >= 0 ? state.account.district : 3).zc;
     spawnPlayer(-20, zc + 8); seedPickups(-20, zc + 8, 10, 26); parkAirportAircraft(); // Dec 3 (Main 1:07): kerala skips street parking but its four airports still get their aircraft
   } else {
-    { const sp = firstRunSpawn(worldData.spawn.x, worldData.spawn.z); spawnPlayer(sp[0], sp[1]); seedNearSpawn(sp[0], sp[1]); /* #258 items within sight of the spawn */ } seedPickups(null, null, 40, 0); buildParked(); buildBalls(); buildWaves(); /* 118v, 118x; #249 first-run spawn */
+    { const sp = firstRunSpawn(worldData.spawn.x, worldData.spawn.z); if (!earlyHandedOff) spawnPlayer(sp[0], sp[1]); /* #288 a player who already walked during the tail keeps where they are */ seedNearSpawn(sp[0], sp[1]); /* #258 items within sight of the spawn */ } seedPickups(null, null, 40, 0); buildParked(); buildBalls(); buildWaves(); /* 118v, 118x; #249 first-run spawn */
   }
   state._cityGen = (state._cityGen || 0) + 1; state._pickupsReady = false; // generation guard: responses from before this load must not touch this city
   resetBoatWake(); // #16: no stale foam at the old city's water
