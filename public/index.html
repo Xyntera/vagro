@@ -577,7 +577,7 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
   var done=false;
   function pct(v){ if(fill) fill.style.width=v+'%'; }
   var slow=setTimeout(function(){ if(!done && line) line.textContent='Still loading. This can take a while on a slow connection.'; }, 9000);
-  var fail=setTimeout(function(){ if(!done){ if(line) line.textContent='The world did not load.'; if(retry) retry.hidden=false; } }, 25000);
+  var fail=setTimeout(function(){ if(!done){ if (typeof abortCard === 'function') abortCard(); if(line) line.textContent='The world did not load.'; if(retry) retry.hidden=false; } }, 25000);
   function finish(){
     if(done) return; done=true; clearTimeout(slow); clearTimeout(fail); pct(100);
     if(!boot) return;
@@ -605,13 +605,55 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
      the compositor, so the screen stays dark no matter how it is styled. A fast device gets no delay at all. */
   var small = (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
   var holdMs = small ? 900 : 0;
+
+  /* #279 the join card is already in this page, so show it now instead of waiting for the bundle: the player is waiting
+     for the card, not for the renderer. The module adopts this same DOM when it arrives, which is why a typed name, a
+     ticked box and the wallet or email choice survive: nothing is copied or re-created, the card is only revealed.
+     A returning player keeps the old path, because their first screen is the intro card, not this one. */
+  var rootEl=document.getElementById('root'), playEl=document.getElementById('play'), obEl=document.getElementById('onboard');
+  var joinBtn=document.getElementById('ob-join'), nameBox=document.getElementById('ob-name'), adultBox=document.getElementById('ob-adult');
+  var savedAccount=false;
+  try { savedAccount = !!localStorage.getItem('lk.account.v1'); } catch (e) {}
+  var earlyCard=false, pendingJoin=false, joinText=joinBtn ? joinBtn.textContent : '';
+  function cardReady(){ return !!(window.__lk && window.__lk.state && window.__lk.state.stage); }
+  function revealCard(){
+    if (earlyCard || savedAccount || !rootEl || !playEl || !obEl || !joinBtn || !nameBox || !adultBox) return;
+    earlyCard=true;
+    playEl.hidden=false; obEl.hidden=false;
+    rootEl.classList.add('boot-early'); /* the dark loading backdrop stays behind the card: this only raises the card over it */
+    var sync=function(){ if (!pendingJoin) joinBtn.disabled = !(adultBox.checked && nameBox.value.trim()); };
+    nameBox.addEventListener('input', sync);
+    adultBox.addEventListener('change', sync);
+    sync();
+    /* first tap starts it and locks the button, so a double tap cannot fire two joins. Before the module is up its own
+       handler does not exist yet, so the tap is remembered and replayed once the module takes the stage. */
+    joinBtn.addEventListener('click', function(ev){
+      if (cardReady() || pendingJoin) return;
+      if (!(adultBox.checked && nameBox.value.trim())) return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      pendingJoin=true; joinBtn.disabled=true; joinBtn.textContent='Starting...';
+    }, true);
+  }
+  /* if the bundle never arrives, the card must not be the last thing on screen: drop back to the loading screen's own
+     failure state, which is the one #278 measured. */
+  function abortCard(){
+    if (!earlyCard) return;
+    earlyCard=false; pendingJoin=false;
+    if (playEl) playEl.hidden=true;
+    if (obEl) obEl.hidden=true;
+    if (rootEl) rootEl.classList.remove('boot-early');
+    if (joinBtn) { joinBtn.textContent=joinText; joinBtn.disabled=true; }
+    if (line) line.textContent='The world did not load.';
+    if (retry) retry.hidden=false;
+  }
+  afterFirstPaint(revealCard);
   setTimeout(function(){ afterFirstPaint(function(){
     var mod=document.createElement('script');
     mod.type='module'; mod.src='/dist/app.js'; mod.id='app-module';
     mod.addEventListener('load', function(){ pct(80); });
-    /* #278 measured with the bundle request blocked: the failure showed at 1.5 s and then the 9 s "still loading" timer
+    /* #278 measured with the bundle blocked: the failure showed at 1.5 s and then the 9 s "still loading" timer
        replaced it with reassurance. Once it has failed, it stays failed. */
-    mod.addEventListener('error', function(){ clearTimeout(slow); clearTimeout(fail); if(line) line.textContent='The world did not load.'; if(retry) retry.hidden=false; });
+    mod.addEventListener('error', function(){ clearTimeout(slow); clearTimeout(fail); abortCard(); if(line) line.textContent='The world did not load.'; if(retry) retry.hidden=false; });
     document.body.appendChild(mod);
     /* The screen closes when the card or the world is really on screen, not when a stage is merely set: measured on a
        local build, the stage read 'intro' while both the intro and the join card were still hidden, so closing on any
@@ -619,9 +661,13 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     var t=setInterval(function(){
       var vis=function(el){ return !!el && !el.hidden && el.getBoundingClientRect().width>0; };
       var st=window.__lk && window.__lk.state && window.__lk.state.stage;
-      /* #276 a returning player lands on the intro card, not the join card, so it counts too: without it the screen
-         waited out its 25 s give-up over a world that was already drawn. */
-      if(vis(document.getElementById('intro')) || vis(document.getElementById('onboard')) || vis(document.getElementById('play')) || st==='play'){ clearInterval(t); twoFrames(finish); }
+      if (earlyCard && st) {
+        /* the module has the stage: hand the card over, then replay a tap that happened while it was still loading */
+        rootEl.classList.remove('boot-early');
+        joinBtn.textContent=joinText;
+        if (pendingJoin) { pendingJoin=false; joinBtn.disabled=false; try { joinBtn.click(); } catch (e) {} }
+      }
+      if (st && (vis(document.getElementById('intro')) || vis(obEl) || vis(playEl) || st==='play')){ clearInterval(t); twoFrames(finish); }
     }, 200);
   }); }, holdMs);
 })();

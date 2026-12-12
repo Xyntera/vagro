@@ -38,8 +38,22 @@ assert.ok(iCss > -1 && iCss < css.indexOf('/* #41 '), 'the boot rules come befor
 
 /* never stuck: the inline script finishes on the real first interactive moment and has a failure path */
 assert.ok(/mod\.addEventListener\('load', function\(\)\{ pct\(80\); \}\)/.test(html), 'the bundle loading alone does not close the screen');
-assert.ok(/vis\(document\.getElementById\('onboard'\)\)/.test(html), 'the screen closes when the join card is really on screen');
-assert.ok(/vis\(document\.getElementById\('intro'\)\)/.test(html), 'and when a returning player lands on the intro card');
+assert.ok(/vis\(document\.getElementById\('intro'\)\)/.test(html), 'the screen closes when the intro card is really on screen');
+assert.ok(/vis\(obEl\)/.test(html), 'or the join card');
+
+/* #279 the page reveals the real join card before the bundle runs. Four things must hold, and each one is a way this
+   can fail that the world code cannot: the card is the same DOM (so typing survives), a tap before ready is remembered
+   and replayed, a double tap cannot fire two joins, and a bundle that never arrives drops back to the failure screen. */
+assert.ok(/playEl\.hidden=false; obEl\.hidden=false;/.test(html), 'the card is revealed, not rebuilt');
+assert.ok(!/createElement\('input'\)/.test(html), 'no second name field is created, so a typed name cannot be lost');
+assert.ok(/pendingJoin=true; joinBtn\.disabled=true; joinBtn\.textContent='Starting\.\.\.';/.test(html), 'the first tap locks the button and says it is starting');
+assert.ok(/if \(cardReady\(\) \|\| pendingJoin\) return;/.test(html), 'a second tap does nothing');
+assert.ok(/if \(pendingJoin\) \{ pendingJoin=false; joinBtn\.disabled=false; try \{ joinBtn\.click\(\); \} catch \(e\) \{\} \}/.test(html), 'the remembered tap is replayed once the module has the stage');
+assert.ok(/function abortCard\(\)/.test(html), 'there is a way out of the early card');
+assert.ok(/clearTimeout\(slow\); clearTimeout\(fail\); abortCard\(\);/.test(html), 'a failed bundle drops the early card');
+assert.ok(/if \(typeof abortCard === 'function'\) abortCard\(\);/.test(html), 'and so does the 25 s give-up');
+assert.ok(/#root\.boot-early \{ position: relative; z-index: 95; \}/.test(css), 'the card sits over the loading backdrop, not on an empty screen');
+assert.ok(/#root\.boot-early #stage, #root\.boot-early \.lk-hud, #root\.boot-early #toasts \{ visibility: hidden; \}/.test(css), 'the empty stage and the HUD stay hidden until the module takes over');
 assert.ok(/st==='play'/.test(html), 'or when the world is playing');
 assert.ok(/mod\.addEventListener\('error', function\(\)\{ clearTimeout\(slow\); clearTimeout\(fail\);/.test(html), 'a failed bundle clears the still-loading and give-up timers, so the message cannot flip back');
 assert.ok(/if\(boot && boot\.isConnected\) boot\.remove\(\)/.test(html), 'the screen removes itself');
