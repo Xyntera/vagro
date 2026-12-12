@@ -1734,6 +1734,12 @@ body.lk-card-up #daily-line { display: none !important; } /* #389 while someone 
 #first-goal[data-trail="1"] { max-width: calc(100vw - 24px); }
 #first-goal[data-trail="1"] #first-goal-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #first-goal[data-trail="1"] b { flex: 0 0 auto; }
+/* #279 the page reveals the real join card while the bundle is still downloading, so the card sits over the loading
+   backdrop rather than replacing it: the root rises above #boot, and the empty stage and the HUD stay invisible until
+   the module takes the stage over. Nothing about the card itself changes; it is the same DOM the module adopts. */
+#root.boot-early { position: relative; z-index: 95; }
+#root.boot-early #stage, #root.boot-early .lk-hud, #root.boot-early #toasts { visibility: hidden; }
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }

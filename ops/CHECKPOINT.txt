@@ -1,4 +1,4 @@
-time: Sat Dec 12 17:21:25 IST 2026
-current item: #277 Codex: loader dismisses for a returning player (4dbdefd)
-next step: re-run the cold profile on #277 for the first-time path; blocked-renderer failure case on live
-last main commit: 4dbdefd #276 Codex: the loader must also dismiss for a returning player on the intro card (#277)
+time: Sat Dec 12 17:39:04 IST 2026
+current item: #278 failure message stays put; blocked-renderer proof on live (ebc3a49)
+next step: #256 work is closed: loader, boot fix, returning player, blocked renderer all measured on live
+last main commit: ebc3a49 #278 a failed bundle keeps its failure message instead of flipping back to still loading (#278)
