@@ -28,3 +28,18 @@ bucket into the people number.
 
 If the date ever has to move, it moves forward only, and the accounts between the old date and the new one join the
 unknown bucket. A bucket that can be re-labelled later is not a bucket.
+
+## QA accounts that were never marked (2026-12-12)
+Two unmarked accounts active on 2026-12-12, "Explorer7191Jason QA" and "Explorer3724Jason QA", were Jason's QA runs,
+not people: the number a player reads would have counted them as two arrivals today. Marking them exposed the same
+class from 2026-12-10, fifteen more rows with the same name pattern.
+
+Marked 17 rows in total with `test_marker = 'qa-jason'`:
+    UPDATE players SET test_marker = 'qa-jason' WHERE test_marker IS NULL AND name ILIKE '%Jason QA%';
+Unmarked total went 403 -> 386. Unmarked rows whose name matches QA: 0.
+
+The gap is closed at the source two ways:
+1. #448 makes it visible: the nightly integrity line counts `unmarked_qa_named` and says ATTENTION while it is non-zero,
+   and /api/health reports the same number as `unmarkedQaNamed`. It is a count, never a filter - filtering on a name
+   would be inventing data rather than flagging it.
+2. QA accounts must be created with the marker already set, on the QA side. Marking after the fact is the patch, not the fix.
