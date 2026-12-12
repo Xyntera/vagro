@@ -1,4 +1,4 @@
-time: Sat Dec 12 08:07:15 IST 2026
-current item: #441e build rewrite narrowed to module specifiers; /vendor/livekit-client.umd.min.js root-relative again (494bc69)
-next step: open: PR #239 rebuild+tip; branch protection awaiting user
-last main commit: 494bc69 #441e build: rewrite only module specifiers, so a root-relative script URL like /vendor/livekit-client.umd.min.js stays absolute (Codex finding on #245) (#246)
+time: Sat Dec 12 08:26:56 IST 2026
+current item: #447 protection live: one approval required, admins included; testing the bundle-only auto-approve path
+next step: next: confirm a real deploy PR merges end to end
+last main commit: 191c911 #447 auto-approve the generated bundle only: dist, style.min.css and ops notes, from Xyntera, approve and stop (#247)
