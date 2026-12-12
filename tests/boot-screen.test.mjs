@@ -41,6 +41,7 @@ assert.ok(/mod\.addEventListener\('load', function\(\)\{ pct\(80\); \}\)/.test(h
 assert.ok(/vis\(document\.getElementById\('onboard'\)\)/.test(html), 'the screen closes when the join card is really on screen');
 assert.ok(/vis\(document\.getElementById\('intro'\)\)/.test(html), 'and when a returning player lands on the intro card');
 assert.ok(/st==='play'/.test(html), 'or when the world is playing');
+assert.ok(/mod\.addEventListener\('error', function\(\)\{ clearTimeout\(slow\); clearTimeout\(fail\);/.test(html), 'a failed bundle clears the still-loading and give-up timers, so the message cannot flip back');
 assert.ok(/if\(boot && boot\.isConnected\) boot\.remove\(\)/.test(html), 'the screen removes itself');
 assert.ok(/boot\.classList\.add\('is-done'\)/.test(html), 'it closes itself');
 assert.ok(/if\(line\) line\.textContent='The world did not load\.'; if\(retry\) retry\.hidden=false;/.test(html), 'a failed load says so and offers the button');
