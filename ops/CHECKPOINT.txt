@@ -1,4 +1,4 @@
-time: Sat Dec 12 17:16:32 IST 2026
-current item: #256 loading screen + boot fix (cb36b44)
-next step: blocked-renderer case on live, then re-run the cold profile to confirm the 4.5s/6s numbers hold
-last main commit: cb36b44 #256 loading screen, and boot runs when the document is already ready (#276)
+time: Sat Dec 12 17:21:25 IST 2026
+current item: #277 Codex: loader dismisses for a returning player (4dbdefd)
+next step: re-run the cold profile on #277 for the first-time path; blocked-renderer failure case on live
+last main commit: 4dbdefd #276 Codex: the loader must also dismiss for a returning player on the intro card (#277)
