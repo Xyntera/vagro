@@ -64,7 +64,9 @@ const runOnce = async (index) => {
       const n = document.getElementById('ob-name'); if (n) { n.value = 'LoadProbe'; n.dispatchEvent(new Event('input', { bubbles: true })); }
       const j = document.getElementById('ob-join'); if (j) j.click(); });
     /* the first frame after the player can move */
-    for (let i = 0; i < 600; i++) { await sleep(50); if (await p.evaluate(() => !!(window.__lk && window.__lk.state && window.__lk.state.stage === 'play'))) break; }
+    /* "the player can move" is stage play AND no city load in flight: since #362 the build can start behind the card, and a
+       stage that flips to play before the city is ready is not a movable frame. */
+    for (let i = 0; i < 900; i++) { await sleep(50); if (await p.evaluate(() => !!(window.__lk && window.__lk.state && window.__lk.state.stage === 'play' && !window.__lk.state._cityBusy))) break; }
     /* the callback's own timestamp is the frame's START, which can precede the moment the city became playable, so the first
        frame is timed with performance.now() INSIDE the callback. The old version compared a frame-start timestamp with a
        performance.now() mark and produced a negative gap that was silently clamped to zero. */
