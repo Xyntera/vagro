@@ -912,7 +912,13 @@ function syncFirstGoal(dist) {
   if (state._fgStamp == null) { try { state._fgStamp = (Number(state._stampsEver) || 0) >= 1; } catch { state._fgStamp = false; } }
   /* #304 the phone stand-down sits HERE, below the nudge block and below the flag init: at the top of the function it
      returned before the 30-second gem nudge could ever arm, which killed the only text fallback a phone player had. */
-  if (!state._fgStamp && window.matchMedia('(max-width: 520px)').matches) { if (!el.hidden) el.hidden = true; return; }
+  /* #307 the stand-down is keyed on the instruction this pill is carrying, not on whether the player has ever stamped: with
+     lifetime stamps the pill came back after the first stamp, and on a phone two CSS rules then cancelled the pill AND the
+     chip's text at once, so a returning player had no instruction at all. When the current step is "stamp this landmark",
+     the phone chip carries it and the pill stands down. */
+  { const phoneNow = window.matchMedia('(max-width: 520px)').matches;
+    const stampInstruction = missionStep() === 'stamp' && !(state._passport && state._passport[state.city]);
+    if (phoneNow && stampInstruction) { if (!el.hidden) el.hidden = true; return; } }
   /* #359 arriving in a city whose landmark is not stamped yet: the queue's next step speaks at once. #214 retires "Visit another city" after the player travels, but a retired instruction is not an empty screen - the stamp is a different instruction and it is standing right there. The chip stands down on its own because the pill now carries the same distance, and the chevron hides because the landmark is in view. */
   if (state._fgNext && missionStep() === 'stamp') {
     /* #296 two states, not three: before the first collect the screen carries the walk hint alone, and after it the
@@ -2650,7 +2656,7 @@ function pauseCollectingRate(){
 async function resyncPoints() { // applies only if it is still the latest resync requested, so an older response can never clobber a newer score
   const sq = (state._ptsSeq = (state._ptsSeq || 0) + 1);
   const account=state.account;
-  try { const me = await boundedRead('/players/' + account.playerId); if(account!==state.account||sq!==state._ptsSeq)return false;setPoints(me.player.points);if(me.visit)showVisit(me.visit);if(me.welcome&&me.welcome.line&&!state._welcomed){state._welcomed=1;pushToast(me.welcome.line,'welcome-back',true);}return true; } catch {return false;} /* #385 what happened while they were away, one line, only when something real did */
+  try { const me = await boundedRead('/players/' + account.playerId); if(account!==state.account||sq!==state._ptsSeq)return false;setPoints(me.player.points);if(Number.isFinite(Number(me.player.stampsEver))){state._stampsEver=Number(me.player.stampsEver);if(state._fgStamp===false&&state._stampsEver>=1)state._fgStamp=true;} /* #307 a returning player's flag arrives after the first pill sync, so it is corrected here rather than left false */ /* #307 a returning player restores from localStorage and never sees the join payload, so the lifetime count has to arrive here too */ if(me.visit)showVisit(me.visit);if(me.welcome&&me.welcome.line&&!state._welcomed){state._welcomed=1;pushToast(me.welcome.line,'welcome-back',true);}return true; } catch {return false;} /* #385 what happened while they were away, one line, only when something real did */
 }
 // #134: the boot resync is the only thing that lifts the pill off its hardcoded
 // 15-point default, and it used to run exactly once — a cold free host (10s abort)
@@ -3684,11 +3690,11 @@ function loop(t) {
            The chip shows once the first collect has happened, only on the narrow screens where the pill is hidden, and
            stays out of the way while the return line owns the slot. On a desktop the pill is the instruction, so the
            chip stays out of it. */
-        if (phoneHud && firstCollected() && !state._remember) {
+        if (phoneHud && !state._remember && (firstCollected() || state._fgStamp)) {
           lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;
         }
         else { lh.hidden = true; lh.classList.remove('is-share'); if (mb) mb.hidden = true; }
-      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler') : ((phoneHud && firstCollected() && !state._remember) ? 'Stamp · ' + nmShort + ' · ' + dist + ' m' : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : ''))); if (!stampedHere && lht && lht.textContent !== t) lht.textContent = t;
+      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler') : ((phoneHud && !state._remember && (firstCollected() || state._fgStamp)) ? 'Stamp · ' + nmShort + ' · ' + dist + ' m' : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : ''))); if (!stampedHere && lht && lht.textContent !== t) lht.textContent = t;
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); if (state._trailCity !== state.city) { state._trailLine = null; state._trailCity = null; } /* #441 a trail line belongs to the city it was stamped in */ }
       if (!state._lmR) { let r = 0; for (const c of (worldData.colliders || [])) if (c.x === 0 && c.z === -26 && !c.off && c.r > r) r = c.r; state._lmR = r || 8; }
@@ -5515,7 +5521,7 @@ function boot() {
       /* #302 incident 1: when the text is the stamp instruction (first collect, phone HUD) the chip has to render the words,
          not just the distance, or the only instruction on screen is a bare number. */
       const txt = (lht.textContent || '');
-      const want = LABEL_ONLY_LANDMARKS[state.city] ? ((LABEL_ONLY_SHORT[state.city] || '') + ' · ' + v) : (/^Stamp · /.test(txt) ? txt : v);
+      const want = LABEL_ONLY_LANDMARKS[state.city] ? ((LABEL_ONLY_SHORT[state.city] || '') + ' · ' + v) : (/^Stamp · /.test(txt) ? txt : v); /* #307 the chip renders the words whenever they are the instruction */
       if (lht.dataset.d !== want) lht.dataset.d = want; }; new MutationObserver(syncD).observe(lht, { childList: true, characterData: true, subtree: true }); syncD(); } }
   /* #196 Invite (copy meet link) also lives in the Menu, optional */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-friends')) { const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'mmenu-friends'; fb.className = 'lk-icon'; fb.textContent = 'Friends'; fb.onclick = () => openFriends(); mp.append(fb); } } /* #195 */
