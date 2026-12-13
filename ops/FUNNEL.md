@@ -76,3 +76,23 @@ FROM (SELECT session_id, row_number() OVER (PARTITION BY player_id ORDER BY star
 ```
 
 If the two splits disagree by more than a few percent, say so in the report rather than picking one.
+
+## Why `%:anon` is excluded
+`SID_OF` returns `anon` when a request carries no well-formed session id. Those rows can only come from a request that did
+not name a session, so their first-touch columns are meaningless and they would read as sessions that never moved, diluting
+every denominator. The filter stays in the report query even though the ping normalises the sid, because a future caller can
+always send a bad one.
+
+## Weekly check: a play path that lost its t0
+The removed fallback means a load that reaches play without a tap records nothing rather than a wrong number. That is
+visible only if something looks for it: a player who moved but has no funnel row is the signature.
+
+```sql
+SELECT a.player_id, a.moved, a.joined_at
+FROM arrivals a
+WHERE a.moved
+  AND NOT EXISTS (SELECT 1 FROM funnel_sessions f WHERE f.player_id = a.player_id)
+ORDER BY a.joined_at DESC LIMIT 50;
+```
+
+Run it weekly. Any row is a play path with no tap clock, and it gets investigated rather than explained away.

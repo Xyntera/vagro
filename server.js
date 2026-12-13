@@ -440,32 +440,19 @@ async function initPostgres(databaseUrl) {
     async funnelInsert(playerId, sid, city) {
       await pool.query('INSERT INTO funnel_sessions (session_id, player_id, city) VALUES ($1,$2,$3) ON CONFLICT (session_id) DO NOTHING',
         [playerId + ':' + String(sid || '').slice(0, 24), playerId, city || null]);
-      /* #310 one sweeper per cluster, not one per dyno: an advisory lock decides, the delete is awaited, and a statement
-         timeout keeps it from sitting on the shared pool. */
-      if (!funnelSweptAt || Date.now() - funnelSweptAt > 3600000) {
-        funnelSweptAt = Date.now();
-        try {
-          const c = await pool.connect();
-          try {
-            const l = await c.query('SELECT pg_try_advisory_lock(730110) AS ok');
-            if (l.rows[0] && l.rows[0].ok) {
-              await c.query('SET LOCAL statement_timeout = 5000');
-              await c.query(`DELETE FROM funnel_sessions WHERE started_at < now() - interval '${FUNNEL_RETENTION_DAYS} days'`);
-              await c.query('SELECT pg_advisory_unlock(730110)');
-            }
-          } finally { c.release(); }
-        } catch { /* a sweep is never worth failing an insert */ }
-      }
+      /* #310 the retention sweep is not a login's job: it runs on its own timer (see funnelSweep below), so the request that
+         happens to cross the hour never pays for it. */
     },
     async funnelMark(playerId, sid, key, val, city) {
       if (!{ first_move_ms: 1, first_collect_ms: 1, first_stamp_ms: 1 }[key]) return;
       const n = Math.round(Number(val));
       if (!Number.isFinite(n) || n < 0) return;
       const sk = playerId + ':' + sid;
-      /* #310 the row is created here if the login's insert has not landed yet (slow or failed GET): an UPDATE-only path
-         silently lost the whole load, which is the one thing the funnel cannot afford. */
-      await pool.query('INSERT INTO funnel_sessions (session_id, player_id, city) VALUES ($1,$2,$3) ON CONFLICT (session_id) DO NOTHING', [sk, playerId, city || null]);
-      await pool.query(`UPDATE funnel_sessions SET ${key}=COALESCE(${key},$2) WHERE session_id=$1`, [sk, n]);
+      /* #310 one statement: create the row if the login's insert has not landed yet (a slow or failed GET used to lose the
+         whole load) and keep the first value when it has. The ping is authenticated and rate-limited, and started_at
+         defaults to now(), which FUNNEL.md already says is the insert time and not t0. */
+      await pool.query(`INSERT INTO funnel_sessions (session_id, player_id, city, ${key}) VALUES ($1,$2,$3,$4)
+        ON CONFLICT (session_id) DO UPDATE SET ${key} = COALESCE(funnel_sessions.${key}, EXCLUDED.${key})`, [sk, playerId, city || null, n]);
     },
     /* the only write path for an arrival's actions: four booleans, a high-water mark, and the last screen seen */
     async markArrival(playerId, key, val) {
@@ -2532,7 +2519,25 @@ const citySeenAt = new Map();
 /* #309 a session key the client carries: <player>:<sid>. It survives a restart because nothing about it lives in this
    process, and a request without a well-formed sid falls back to the player id exactly as before. */
 const SID_OF = (req) => { const v = String((req && req.headers && req.headers['x-vagro-session']) || ''); return /^[a-z0-9]{6,24}$/i.test(v) ? v : 'anon'; };
-const FUNNEL_RETENTION_DAYS = 30; let funnelSweptAt = 0; /* #310 the funnel only needs recent sessions; rows older than this go */
+const FUNNEL_RETENTION_DAYS = 30; /* #310 the funnel only needs recent sessions; rows older than this go */
+/* #310 one sweeper per cluster, on its own clock, not on a login's. The lock is transaction-scoped so it is released on
+   commit or rollback whatever happens, and SET LOCAL only means anything inside that transaction - outside one Postgres
+   ignores it, which is how the first version of this both ignored the timeout and could strand the lock. */
+let funnelSweepTimer = setInterval(() => { funnelSweep().catch(() => {}); }, 3600000); if (funnelSweepTimer.unref) funnelSweepTimer.unref(); /* #310 hourly, off the request path */
+async function funnelSweep() {
+  let c = null;
+  try {
+    c = await pool.connect();
+    await c.query('BEGIN');
+    const l = await c.query('SELECT pg_try_advisory_xact_lock(730110) AS ok');
+    if (l.rows[0] && l.rows[0].ok) {
+      await c.query('SET LOCAL statement_timeout = 5000');
+      await c.query(`DELETE FROM funnel_sessions WHERE started_at < now() - interval '${FUNNEL_RETENTION_DAYS} days'`);
+    }
+    await c.query('COMMIT');
+  } catch { try { if (c) await c.query('ROLLBACK'); } catch { /* the release in finally is what matters */ } }
+  finally { if (c) { try { c.release(); } catch { /* already released */ } } }
+}
 const arrivalCity = new Map(); /* #369 what the arrival row currently says for a player: the only honest "first city" test, since the players column is defaulted */ // playerId -> { city, t } of last ping (stage-show host grace is per show city)
 async function eventPresence(now) {
   const ids = new Set();
