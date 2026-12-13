@@ -1,4 +1,4 @@
-time: Sun Dec 13 18:36:08 IST 2026
-current item: real-session watch created (30-min, DB poll); gap found: tapMs/build never reach the server, first_move_ms is a different measure
-next step: next: await main's yes on uploading the load sample; standing watch otherwise
-last main commit: 59e6f2a #370 preload live number measured five runs a side (#367)
+time: Sun Dec 13 21:27:47 IST 2026
+current item: side-street regression: frame-budget harness cannot compare across days (pose depends on frame rate); fixed-pose A/B shows worst city +1,343 tris/+25 calls, 28 of 40 cheaper, ceiling 105k/259 calls
+next step: next: ship the fixed-pose probe into dev/ if main says yes; standing watch
+last main commit: 3754117 #371 load sample reaches the database; funnel drops machines by construction (#369)
