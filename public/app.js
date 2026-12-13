@@ -1058,6 +1058,10 @@ function syncDailyLine() {
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
   /* #299 while the return line is up it owns this slot; opening a panel ends it, and it never comes back in this session */
   if (state._remember && state.panel && state.panel !== 'none') state._remember = null; /* #300 a panel ends it */
+  /* #321 the return line is about the spire the player just stamped, not about the city they arrive in next. A player who
+     travels inside the line's twelve seconds used to land with BOTH the pill (stand-down) and the chip (!_remember) hidden
+     until it expired - up to about fifteen seconds with no instruction in a city they had never seen. Travelling ends it. */
+  if (state._remember && state._remember.city && state._remember.city !== state.city) state._remember = null;
   if (state._remember && state._remember.shownAt && (Date.now() - state._remember.shownAt) > 12000) state._remember = null; /* #300 the twelve seconds run from when the line is actually on screen, not from the stamp: the arrival card covers this slot for the first seconds, and a clock started at the stamp had already run out before the card retired */
   if (state._remember) { const rl = $('daily-label'), rc = $('daily-count'), t = rememberLine(state._streakN);
     if (rl && rl.textContent !== t) rl.textContent = t;
@@ -4111,7 +4115,7 @@ async function claimStamp(city) {
     if (typeof r.points === 'number') setPoints(r.points);
     /* #303 incident 2: the line is for a genuinely first-ever stamp, and only the server knows that: goalState().n.stamp
        counts today's goals, so a returning player stamping on a new day used to get the line. */
-    if (r.stampsEver === 1 && Number(r.awarded) > 0 && !state._remember) { state._remember = { at: Date.now() }; try { syncDailyLine(); } catch (e) {} } /* awarded > 0: this stamp was new, so a repeat visit to the same spire cannot arm it again */
+    if (r.stampsEver === 1 && Number(r.awarded) > 0 && !state._remember) { state._remember = { at: Date.now(), city: state.city }; try { syncDailyLine(); } catch (e) {} } /* awarded > 0: this stamp was new, so a repeat visit to the same spire cannot arm it again */
     if (Number(r.awarded) > 0 && el) { el.textContent = '+' + r.awarded + ' points \u00b7 first stamp here'; el.hidden = false; }
   } catch { /* offline: the stamp still counts in the passport */ }
 }

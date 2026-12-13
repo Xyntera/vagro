@@ -1777,7 +1777,7 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
    (#discovery-hud at top 138px, the chip at top 150px on <=520px) and covers it, so the first screen carried the chip, the
    walk card and this paragraph at once. Hints on a phone means the chip shows the words, which is what the toggle promises;
    the paragraph itself is desktop-only. */
-@media (max-width: 520px) { #discovery-hud { display: none !important; } }
+@media (max-width: 640px) { #discovery-hud { display: none !important; } } /* #320 the same collision reaches 521-640 (foldables, portrait tablets): the paragraph at top 138 touches the chip at top 114 */
 
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
