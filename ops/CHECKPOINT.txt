@@ -1,4 +1,4 @@
-time: Sun Dec 13 15:31:11 IST 2026
-current item: #357 city-size probe live: 4x ground = 3x geometry, 2x heap, wait doubles; nothing near a crash
-next step: hold; the larger-map decision now has a number
-last main commit: 82805d8 #357 city-size probe: what a bigger city costs to build (heap, build time, geometry) (#350)
+time: Sun Dec 13 15:40:48 IST 2026
+current item: #358 load timing live: 13.4 s cold on slow3g - 40% bytes, 38% boot, 17% city build; no phase owns the wait
+next step: report the phases and the two named costs; no fix made
+last main commit: 23a636e #358 load-timing probe: where the wait goes, cold cache, phases as a share of the total (#351)
