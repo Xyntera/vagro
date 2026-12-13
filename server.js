@@ -2080,7 +2080,10 @@ async function handleApi(req, res, url, parts) {
       }
       citySeenAt.set(player.id, { city: player.city || 'kerala', t: Date.now() });
       await store.putPlayer(player);
-      return send(res, 200, { exploringTogether: await presenceCount(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined });
+      /* #313 tell the client which first-touch keys this ping carried, so it can stop sending them: with COALESCE they were
+         harmless but they were up to three no-op writes per player per ping, for the life of the page. */
+      const firstGot = (body && body.first && typeof body.first === 'object') ? Object.keys(body.first).filter(k => Number.isFinite(body.first[k])) : null;
+      return send(res, 200, { exploringTogether: await presenceCount(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, firstGot });
     }
     if (action === 'events') {
       const now = Date.now(), eid = parts[4] || '', sub = parts[5] || '';
