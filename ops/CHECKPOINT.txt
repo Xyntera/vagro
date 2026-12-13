@@ -1,4 +1,4 @@
-time: Sun Dec 13 11:16:34 IST 2026
-current item: #343 one funnel clock; #344 positions table live; #345 corrected the two-clocks claim (my arithmetic error); #346 the divergence section
-next step: watch for player 3; re-read the divergence section against the next real session
-last main commit: 72b4996 #346 what the two real players had on screen at the moment they diverged (#338)
+time: Sun Dec 13 11:20:37 IST 2026
+current item: #347 the trail queries written down and run (live 04a3b8f); positions verified live
+next step: watch for player 3; the next item from the list
+last main commit: 04a3b8f #347 how to read the new trail, as three queries player 3 costs a paste (#339)
