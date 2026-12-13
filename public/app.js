@@ -5621,7 +5621,7 @@ function startPresence() {
     const bar = document.createElement('div'); bar.id = 'net-banner'; bar.setAttribute('role', 'status'); bar.hidden = true; bar.textContent = 'You are offline. Reconnecting...'; document.body.appendChild(bar);
     const set = off => { bar.hidden = !off; };
     window.addEventListener('offline', () => set(true));
-    window.addEventListener('online', () => { set(false); state.apiDown = false; pollWorld(); ping(); pushToast('Back online', 'net'); });
+    window.addEventListener('online', () => { set(false); state.apiDown = false; pollWorld(); ping(); /* #350 a returning player who opens the game offline, or whose five resync attempts all miss on a bad connection, kept an empty passport - and so was told to stamp a spire they had already stamped - until they opened the board or collected. The player read is what seeds the passport (#349), and nothing re-ran it on reconnect: ping carries drop and position flags, not the player record. */ try { resyncPointsRetry(); } catch (e) { /* the next online event or the board will retry */ } pushToast('Back online', 'net'); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { set(navigator.onLine === false); pollWorld(); } });
     set(navigator.onLine === false);
   }

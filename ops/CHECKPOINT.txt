@@ -1,4 +1,4 @@
-time: Sun Dec 13 11:26:13 IST 2026
-current item: #348 the streak pill shows from the first frame for a returning player (live 2ffe58d)
-next step: second session: what else a returning player gets; watch for a real day-2 player
-last main commit: 2ffe58d #348 the streak pill shows from the first frame for a player who has stamped before (#340)
+time: Sun Dec 13 11:34:30 IST 2026
+current item: #349 the returning player's mission skips a spire they already stamped (live 1535013); #341 alone did not work because a resumed session never calls /join
+next step: second session: intro card on a return, streak at day 2, watch for a real day-2 player
+last main commit: 1535013 #349 seed the passport on the resumed session too: a returning player makes no join request (#342)
