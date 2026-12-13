@@ -1,4 +1,4 @@
-time: Sun Dec 13 16:15:28 IST 2026
-current item: #362 prebuild measured 2,022 -> 532 ms tap-to-playable but NOT shipped: it breaks the play-clock bookkeeping
-next step: next: define playable properly, then redo the prebuild
-last main commit: f2aabe3 #362 could the build start behind the card? measured: 1.5 s saved, not shipped, playable definition tightened (#354)
+time: Sun Dec 13 16:37:31 IST 2026
+current item: load measured four ways: 521 KB br on the path, brotli already live, hero already WebP and off the path, unused requests 12 KB; modulepreload buys 1.06 s on 1.6 Mbps and 0 at 4 Mbps (not shipped, awaiting yes)
+next step: next: ship the modulepreload PR if main says yes; else load work is closed
+last main commit: 377e8fd #363 play clock defined, prebuild measured: 2.0 s -> 0.17 s, not shipped because the tap cannot acknowledge during a blocking build (#355)
