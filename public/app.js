@@ -1086,7 +1086,12 @@ function syncDailyLine() {
      until it expired - up to about fifteen seconds with no instruction in a city they had never seen. Travelling ends it. */
   if (state._remember && state._remember.city && state._remember.city !== state.city) state._remember = null;
   if (state._remember && state._remember.shownAt && (Date.now() - state._remember.shownAt) > 12000) state._remember = null; /* #300 the twelve seconds run from when the line is actually on screen, not from the stamp: the arrival card covers this slot for the first seconds, and a clock started at the stamp had already run out before the card retired */
-  if (state._remember) { const rl = $('daily-label'), rc = $('daily-count'), t = rememberLine(state._streakN);
+  /* #329 the return line is a sentence about the spire behind the player; the collect step is the gem in front of them. While the
+     collect step has a live target this slot belongs to the direction, so the return line waits - and it can wait without losing
+     its twelve seconds, because shownAt only starts once the line is actually on screen. Same rule as the chip and the daily line:
+     one slot, one instruction, and the step with a target wins it. */
+  const collectHasTarget = () => { try { return missionStep() === 'collect' && !!missionTarget(); } catch (e) { return false; } };
+  if (state._remember && !collectHasTarget()) { const rl = $('daily-label'), rc = $('daily-count'), t = rememberLine(state._streakN);
     if (rl && rl.textContent !== t) rl.textContent = t;
     if (rc && rc.textContent !== '') rc.textContent = '';
     el.hidden = false;
