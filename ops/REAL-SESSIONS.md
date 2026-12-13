@@ -133,3 +133,17 @@ inserted at most once every 5 s per player and pruned to 14 days. That single ta
 above - where a player went, how long they stood still, whether they ever got near the spire, and whether a long
 first-stamp is exploration or a stuck player. It is the cheapest retention evidence the game could keep, and without
 it every future session is a start, an end and a guess about the middle.
+
+## What a returning session should look like (#368)
+
+Fixed before the session arrives, so the reading is not invented afterwards. The number is `tapMs` from
+`window.__cityLoadSamples`: the tap to the first frame the player can move.
+
+| | tap -> playable | city build (`ms`) | the tap itself |
+| --- | --- | --- | --- |
+| good | under 1,000 ms | under 2,400 ms | paints an acknowledgement before the build starts |
+| between | 1,000-2,000 ms | 2,400-3,000 ms | the band the prebuild was built to remove, and the band that decides whether the chunked build is ever worth three to five days |
+| bad | over 2,000 ms | over 3,000 ms | a tap with no visible response |
+
+For reference on the throttled profile (CPU 4x, 1.6 Mbps, cold): city build 2,380-2,470 ms, first visit to playable
+8,100-8,600 ms. A real phone on a good connection should come in under both.
