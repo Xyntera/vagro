@@ -2787,7 +2787,11 @@ async function onCollect(p) {
     setPoints(state.points + p.type.points);
     popup('+' + p.type.points, p.x, p.z);
     { const now = Date.now(), nm = p.type.name; // identical pickups in a burst aggregate into one refreshing toast instead of stacking duplicates
-      pushToast(praiseText, 'collect'); }
+      pushToast(praiseText, 'collect');
+      /* #332 the line is stamped with the pickup it belongs to: pushToast deletes every toast carrying its key, so a lost race
+         that compared words would delete whatever the slot holds - and two pickups of the same item push identical words. */
+      const tel = p.slot == null ? null : document.querySelector('#toasts .lk-toast[data-key="collect"]');
+      if (tel) tel.dataset.slot = String(p.slot); }
   }
   { /* #93 pickup sound: pitch climbs a step with each pickup inside 2.5 s (pentatonic, max 5 steps), valuable items get a sparkle on top */
     const now = Date.now(), st = state._pkStreak && now - state._pkStreak.at < 2500 ? Math.min(4, state._pkStreak.n + 1) : 0; state._pkStreak = { at: now, n: st };
@@ -2816,8 +2820,8 @@ async function onCollect(p) {
          The correction may only replace the line it is correcting: if this pickup's own praise is still the thing in the slot the
          player reads why, once; if anything else has taken the slot - a later pickup, a goal, a hint - the sentence is dropped and
          the score does the talking, because interrupting a player who has moved on is worse than silence. */
-      const tslot = document.querySelector('#toasts .lk-toast[data-key="collect"]');
-      if (tslot && praiseText && tslot.textContent === praiseText) pushToast('Someone got there first', 'collect', true); } /* the resync below still drops the points the server did not award */
+      const tslot = p.slot == null ? null : document.querySelector('#toasts .lk-toast[data-key="collect"]');
+      if (tslot && tslot.dataset.slot === String(p.slot)) pushToast('Someone got there first', 'collect', true); } /* the resync below still drops the points the server did not award */
     else if (st !== 429) state.apiDown = true;
     await resyncPoints(); // drop the optimistic points the server did not accept (latest-resync-wins, safe across travel)
   }
