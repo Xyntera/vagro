@@ -3742,9 +3742,14 @@ function loop(t) {
       const stampedHere = !!(state._passport && state._passport[state.city]);
       const phoneHud = window.matchMedia('(max-width: 520px)').matches; /* #302 the same breakpoint style.css uses to hide the pill */
       if (stampedHere && state._remember) { lh.hidden = true; } /* #300 one line at a time for the whole first session: the share pill waits until the return line has had its moment */
-      else if (stampedHere) { lh.hidden = false; lh.classList.add('is-share'); if (mb) mb.hidden = true;
-        const st = nm.replace(/ \([^)]*\)\s*$/, '') + ' ★ · Share this card';
-        setChip(st, true); /* #318 the share line is an instruction too */
+      else if (stampedHere) { lh.hidden = false; if (mb) mb.hidden = true;
+        /* #324 once the spire is stamped this chip used to say "Share this card" while the mission had already moved on to
+           collect or the traveler - the one instruction on a phone pointing at a place the player had finished with. Every
+           mission step points somewhere now: while collect or the traveler is the current step the chip names it and its
+           distance to the nearest live target, and the share line comes back only when there is no such step. */
+        const stepNow = missionStep(), tgt = (stepNow === 'collect' || stepNow === 'traveler') ? missionTarget() : null;
+        if (tgt) { lh.classList.remove('is-share'); const d = Math.round(Math.hypot(tgt.x - player.x, tgt.z - player.z)); setChip((stepNow === 'collect' ? 'Gem' : 'Traveler') + ' · ' + d + ' m', true); }
+        else { lh.classList.add('is-share'); setChip(nm.replace(/ \([^)]*\)\s*$/, '') + ' ★ · Share this card', true); }
       } else {
         /* #302 incident 1: on a phone the Stamp pill is hidden by CSS (#187) and this chip is meant to carry the stamp
            instruction. Hiding it here too left a player who collected a gem away from the spire with nothing to read.
