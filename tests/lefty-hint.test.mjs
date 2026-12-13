@@ -12,14 +12,14 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 assert.equal(walkSide(false), 'left');
 assert.equal(lookSide(false), 'right');
 /* #296 one instruction, and it names the thing to walk to: the same sentence for either hand */
-assert.equal(moveHintLook(false), 'Drag to walk to the gem.');
-assert.equal(walkTip(false), 'Drag to walk to the gem.');
+assert.equal(moveHintLook(false), 'Drag the pad to walk.');
+assert.equal(walkTip(false), 'Drag the pad to walk.');
 
 /* left-handed flips both sides, and nothing else */
 assert.equal(walkSide(true), 'right');
 assert.equal(lookSide(true), 'left');
-assert.equal(moveHintLook(true), 'Drag to walk to the gem.');
-assert.equal(walkTip(true), 'Drag to walk to the gem.');
+assert.equal(moveHintLook(true), 'Drag the pad to walk.');
+assert.equal(walkTip(true), 'Drag the pad to walk.');
 
 /* the canvas label is the sentence a screen reader reads out; it must flip too */
 assert.match(canvasLabel(false), /drag left to walk, right to look, or pinch on the right to zoom/);
