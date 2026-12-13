@@ -2779,7 +2779,11 @@ function showVisit(v) {
     /* #374 the streak is shown from the first day: day one is the day the routine starts, and a player who never sees
        a number never learns there is one. Two days upward is unchanged. */
     if (pill) { const n = Number(v && v.streak) || 0; state._streakN = n; /* #297 held back until the first collect, then shown by the pickup itself */
-      if (n >= 1 && firstCollected()) { pill.textContent = n + ' day streak'; pill.title = n === 1 ? 'Day one of a streak. Come back tomorrow to keep it.' : n + ' days in a row. Come back tomorrow to keep it.'; pill.hidden = false; } else pill.hidden = true; }
+      /* #348 a returning player's first screen held one chip and nothing else: measured on the live domain, the same account in
+         a second session resumed, and the streak pill - the only thing on that screen that says they were here before - waited for
+         their first pickup. It now shows from the first frame for a player who has stamped before this session (_fgStamp), which is
+         the same flag the phone chip already reads for exactly this case. No new words: the pill and its sentence already exist. */
+      if (n >= 1 && (firstCollected() || state._fgStamp)) { pill.textContent = n + ' day streak'; pill.title = n === 1 ? 'Day one of a streak. Come back tomorrow to keep it.' : n + ' days in a row. Come back tomorrow to keep it.'; pill.hidden = false; } else pill.hidden = true; }
     /* #304 (main, 8:25am): no return line for now. The pill already says the streak and the goal pill already
        says what is next, so a line repeating both is noise. It comes back only when the game can say something
        true that is not already on screen - someone else stamped here, a goal reset, a new item. */
