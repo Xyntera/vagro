@@ -67,9 +67,68 @@ export function planSideStreets(ctx) {
   return out;
 }
 
+/* #355 the other fourteen cities. The planner above only knows four fixed roads, which is why Paris, New York, Sydney, Rome
+   and ten more got nothing: their roads are diagonals, rivers or a tight cluster and none of them lie along x=0, z=0, z=40 or
+   x=-40. This planner asks the city where its own roads are, through the same roadAsphalt predicate the driving code uses, and
+   puts a stub beside any road edge with room for it. Deterministic: fixed grid, fixed order, no random numbers, no colliders,
+   nothing moved that already exists. */
+export const SIDE_STREET_ROAD_CITIES = new Set(['delhi', 'paris', 'newyork', 'sydney', 'rio', 'capetown', 'istanbul', 'rome',
+  'moscow', 'athens', 'madrid', 'jakarta', 'kualalumpur', 'elysiumhub']);
+
+export function planSideStreetsFromRoads(ctx, maxStubs = 10) {
+  const { ground, roadAsphalt, colliders, places, itemSpots, occ } = ctx;
+  const hit = (x, z) => {
+    if (!ground(x, z)) return true;
+    if (Math.hypot(x, z + 26) < 24) return true; /* the spawn plaza */
+    for (const c of colliders) {
+      if (c.hw !== undefined ? Math.abs(x - c.x) < c.hw + 2.5 && Math.abs(z - c.z) < c.hd + 2.5 : Math.hypot(x - c.x, z - c.z) < (c.r || 0) + 2.5) return true;
+    }
+    for (const p of places) if (Math.hypot(x - p.x, z - p.z) < (p.r || 0) * .5 + 2) return true;
+    for (const s of itemSpots) if (Math.hypot(x - s.x, z - s.z) < 3) return true;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (occ.has((Math.round(x / CELL) + dx) + ',' + (Math.round(z / CELL) + dz))) return true;
+    return false;
+  };
+  const isRoad = (x, z) => roadAsphalt(x, z, .5);
+  const R = 88, STEP = 2, out = [];
+  const clear = (cx, cz, ax) => {
+    /* the whole footprint, plus a margin, must be clear and off every road */
+    const hx = ax === 'x' ? LEN / 2 : HW, hz = ax === 'x' ? HW : LEN / 2;
+    for (let dx = -hx; dx <= hx; dx += CELL) for (let dz = -hz; dz <= hz; dz += CELL) {
+      const x = cx + dx, z = cz + dz;
+      if (hit(x, z)) return false;
+      if (roadAsphalt(x, z, 1.2)) return false; /* never touch another road */
+    }
+    return true;
+  };
+  for (let z = -R; z <= R && out.length < maxStubs; z += STEP) {
+    for (let x = -R; x <= R && out.length < maxStubs; x += STEP) {
+      if (isRoad(x, z)) continue;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (out.length >= maxStubs) break;
+        const rx = x + dx * STEP, rz = z + dz * STEP;
+        if (!isRoad(rx, rz)) continue; /* only where a road edge is next door */
+        /* the road must run ACROSS the neighbour direction, or a stub built square to it would graze the road:
+           for a road to the +x/-x side the road has to run along z, and the stub then runs along x. */
+        const alongZ = isRoad(rx, rz + 6) && isRoad(rx, rz - 6);
+        const alongX = isRoad(rx + 6, rz) && isRoad(rx - 6, rz);
+        const ax = dx ? 'x' : 'z';
+        if (dx ? !alongZ : !alongX) continue; /* a diagonal or a corner: leave it alone */
+        if (dx && (alongX && !alongZ)) continue;
+        if (dz && (alongZ && !alongX)) continue;
+        const cx = x - dx * (LEN / 2 + .6), cz = z - dz * (LEN / 2 + .6); /* away from the road, not across it */
+        if (!clear(cx, cz, ax)) continue;
+        if (out.some(o => Math.hypot(o.x - cx, o.z - cz) < LEN)) continue; /* keep stubs apart */
+        out.push({ x: cx, z: cz, ax, len: LEN });
+      }
+    }
+  }
+  return out;
+}
+
 export function buildSideStreets(world, id, ctx) {
-  if (!SIDE_STREET_CITIES.has(id)) return 0;
-  const stubs = planSideStreets({ ...ctx, occ: occupancy(world) });
+  const fromRoads = SIDE_STREET_ROAD_CITIES.has(id);
+  if (!SIDE_STREET_CITIES.has(id) && !fromRoads) return 0;
+  const stubs = fromRoads ? planSideStreetsFromRoads({ ...ctx, occ: occupancy(world) }) : planSideStreets({ ...ctx, occ: occupancy(world) });
   for (const s of stubs) {
     const w = s.ax === 'x' ? s.len : HW * 2, d = s.ax === 'x' ? HW * 2 : s.len;
     put(world, box(w, .08, d, '#33353c'), s.x, .646, s.z).castShadow = false;

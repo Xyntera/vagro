@@ -1,4 +1,4 @@
-time: Sun Dec 13 14:48:31 IST 2026
-current item: camera clipping reproduction withdrawn: the 72 hits were the player's own car; with it excluded 0 of 655 frames, nearest world geometry 8.99u
-next step: build a close-pass route past a known tower before claiming either way
-last main commit: bc04b1d #352 side streets in every city that has room for them (measured all 40) (#345)
+time: Sun Dec 13 14:58:22 IST 2026
+current item: item 3 closed with evidence: camera stays outside on close passes in 3 cities (ops/CAMERA-CLIPPING.md)
+next step: remainder of #23: side streets in the 14 cities that got none, off each city's own road network
+last main commit: 8c630f7 #354 camera clipping: measured on a named building in three cities, camera stays outside; item closed with its limit (#347)
