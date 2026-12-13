@@ -11,12 +11,16 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 /* the words this pickup put in the slot are kept per pickup, not per session */
 assert.ok(app.includes("const praiseText = pending ? null : ('+' + p.type.points + ' points · ' + itemLabel(p.type));"),
   'each pickup remembers the exact line it pushed');
-assert.ok(app.includes("pushToast(praiseText, 'collect'); }"), 'and pushes exactly that line, so the comparison cannot drift');
+assert.ok(app.includes("pushToast(praiseText, 'collect');"), 'and pushes exactly that line');
 /* the correction reads the slot and only speaks when its own line is still there */
-assert.ok(app.includes("const tslot = document.querySelector('#toasts .lk-toast[data-key=\"collect\"]');"),
+assert.ok(app.includes("const tel = p.slot == null ? null : document.querySelector('#toasts .lk-toast[data-key=\"collect\"]');"),
+  'the optimistic line is stamped with the pickup it belongs to');
+assert.ok(app.includes("if (tel) tel.dataset.slot = String(p.slot); }"), 'the stamp is the slot id, not the words');
+assert.ok(app.includes("const tslot = p.slot == null ? null : document.querySelector('#toasts .lk-toast[data-key=\"collect\"]');"),
   'the 409 looks at what is actually in the slot');
-assert.ok(app.includes("if (tslot && praiseText && tslot.textContent === praiseText) pushToast('Someone got there first', 'collect', true); }"),
-  'and replaces only its own praise, dropping the sentence when the player has moved on');
+assert.ok(app.includes("if (tslot && tslot.dataset.slot === String(p.slot)) pushToast('Someone got there first', 'collect', true); }"),
+  'and replaces only a toast carrying its own stamp, dropping the sentence when the player has moved on');
+assert.ok(!/tslot\.textContent === praiseText/.test(app), 'the word comparison is gone: two identical pickups push identical words');
 assert.ok(!/if \(p\.slot !== null && st === 409\) \{ removePickup\(p\); syncPickups\(\); pushToast\('Someone got there first'/.test(app),
   'the unconditional replace from #331 is gone');
 /* the score still corrects whether or not the sentence is spoken */
