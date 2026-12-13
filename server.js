@@ -192,6 +192,9 @@ async function initPostgres(databaseUrl) {
   /* #310 one row per page load, and only for the funnel (see ops/FUNNEL.md). Indexed for the report that is actually run: sessions in a window,
      newest first, grouped by player. Retention is swept on insert (see funnelInsert). */
   await pool.query(`CREATE TABLE IF NOT EXISTS funnel_sessions (session_id text primary key, player_id text not null, city text, started_at timestamptz not null default now(), first_move_ms int, first_collect_ms int, first_stamp_ms int)`);
+  /* #371 the city-load sample the client measures: the build and the player's own tap-to-playable wait, plus the source
+     of the tap so a machine's row can be excluded by construction rather than by guessing from its name. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text`);
   await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_player_started ON funnel_sessions (player_id, started_at)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_started ON funnel_sessions (started_at)`);
   /* #344 where a player actually went. The two real sessions of 2026-12-13 left a 153-second hole between the first pickup and
@@ -467,6 +470,23 @@ async function initPostgres(databaseUrl) {
       /* #310 the retention sweep is not a login's job: it runs on its own timer (see funnelSweep below), so the request that
          happens to cross the hour never pays for it. */
     },
+    /* #371 one row per page load, first city only: the sample the client measured for the load it started in. The source
+       is part of the row so the funnel can read tap_source = 'input' and drop rigs, synthetic clicks and boot replays by
+       construction, on top of the test_marker exclusion that already keeps machines out. */
+    async loadMark(playerId, sid, city, ms, tapMs, src) {
+      const clamp = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Math.max(0, Math.min(600000, Math.round(Number(v))));
+      const a = clamp(ms);
+      if (a === null) return false;
+      if (!['input', 'synthetic', 'boot-replay'].includes(src)) return false;
+      const sk = playerId + ':' + String(sid || '').slice(0, 24);
+      const r = await pool.query(`INSERT INTO funnel_sessions (session_id, player_id, city, load_ms, load_tap_ms, load_tap_source) VALUES ($1,$2,$3,$4,$5,$6)
+        ON CONFLICT (session_id) DO UPDATE SET city = COALESCE(funnel_sessions.city, EXCLUDED.city),
+          load_ms = COALESCE(funnel_sessions.load_ms, EXCLUDED.load_ms),
+          load_tap_ms = COALESCE(funnel_sessions.load_tap_ms, EXCLUDED.load_tap_ms),
+          load_tap_source = COALESCE(funnel_sessions.load_tap_source, EXCLUDED.load_tap_source)
+        WHERE funnel_sessions.load_ms IS NULL`, [sk, playerId, city || null, a, clamp(tapMs), src]);
+      return r.rowCount > 0;
+    },
     async funnelMark(playerId, sid, key, val, city) {
       if (!{ first_move_ms: 1, first_collect_ms: 1, first_stamp_ms: 1 }[key]) return;
       const n = Math.round(Number(val));
@@ -733,7 +753,7 @@ function initJson(file) {
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressClock(id, key, ms) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = Math.round(Number(ms) || 0); save(); } } }, /* #343 the client's clock, same guard */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async funnelInsert() {}, async funnelMark() {}, async recordPosition() {}, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async funnelInsert() {}, async funnelMark() {}, async recordPosition() {}, async loadMark() { return false; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -2040,6 +2060,12 @@ async function handleApi(req, res, url, parts) {
           if (Number.isFinite(body.first.firstMoveMs)) { try { await store.funnelMark(player.id, sid, 'first_move_ms', body.first.firstMoveMs, body.city); await store.markProgressClock(player.id, 'firstMoveMs', body.first.firstMoveMs); firstGot.push('firstMoveMs'); } catch { /* the client keeps sending it */ } }
           if (Number.isFinite(body.first.firstCollectMs)) { try { await store.funnelMark(player.id, sid, 'first_collect_ms', body.first.firstCollectMs, body.city); await store.markProgressClock(player.id, 'firstCollectMs', body.first.firstCollectMs); firstGot.push('firstCollectMs'); } catch { /* retried next ping */ } }
           if (Number.isFinite(body.first.firstStampMs)) { try { await store.funnelMark(player.id, sid, 'first_stamp_ms', body.first.firstStampMs, body.city); await store.markProgressClock(player.id, 'firstStampMs', body.first.firstStampMs); firstGot.push('firstStampMs'); } catch { /* retried next ping */ } }
+        }
+        /* #371 the load sample rides the authenticated ping, so a measurement never gets its own unauthenticated door and
+           never sits in front of anything the player can feel. Echoed only when the write resolved, like the three above. */
+        if (body && body.first && body.first.load && typeof body.first.load === 'object') {
+          const L = body.first.load;
+          try { if (await store.loadMark(player.id, sid, L.city, Number(L.ms), L.tapMs === null || L.tapMs === undefined ? null : Number(L.tapMs), String(L.tapSource || ''))) firstGot.push('load'); } catch { /* the client keeps sending it */ }
         }
         if (body && Number.isFinite(Number(body.x)) && Number.isFinite(Number(body.z))) { try { await store.recordPosition(player.id, body.city || player.city, body.x, body.z); } catch { /* a position is never worth failing a ping */ } } /* #344 */
         if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); mark('moved'); } /* #368 same signal, second record: the per-arrival row */
