@@ -19,8 +19,8 @@ assert.ok(app.includes("const heldTooLong = !!(state._remember && state._remembe
 assert.ok(app.includes("if (state._remember && (!collectHasTarget() || heldTooLong)) {"),
   'and the guard is the OR of the two, so the line can never be starved');
 /* the twelve seconds still run from when the line is actually on screen */
-assert.ok(app.includes("if (!state._remember.shownAt && getComputedStyle(el).display !== 'none') state._remember.shownAt = Date.now();"),
-  'the twelve seconds still start on the first visible frame');
+assert.ok(app.includes("if (!state._remember.shownAt) state._remember.shownAt = Date.now();"),
+  'the twelve seconds start when the line first claims the slot (#336: a visible-frame clock never started while the pill was up)');
 /* clearing on travel and on a panel is untouched */
 assert.ok(app.includes("if (state._remember && state._remember.city && state._remember.city !== state.city) state._remember = null;"),
   'travel still ends it');
