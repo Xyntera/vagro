@@ -402,9 +402,6 @@ function pushToast(text, key, deco) {
 /* ---------- stage / panels ---------- */
 function setStage(s) {
   if(s!=='play')closeRideSheets();
-  /* #298 the clock the first-touch numbers are measured from starts when play does, not at the first touch: measured from
-     the first touch, every first touch is zero. */
-  if (s === 'play' && state._sessionT0 == null) state._sessionT0 = Date.now();
   state.stage = s;
   $('intro').hidden = s !== 'intro';
   $('play').hidden = s === 'intro';
@@ -853,7 +850,13 @@ function firstCollected() { return (state._collected || 0) >= 1; }
 /* #298 first-touch times, measured on the client and sent as numbers: the server stores them once per session and never
    overwrites, so the funnel can say how long each step took, not only whether it happened. Milliseconds from the
    session start, which is the join. */
-function touch(key) { if (state[key] == null) { if (state._sessionT0 == null) state._sessionT0 = Date.now(); state[key] = Date.now() - state._sessionT0; } return state[key]; }
+function touch(key) {
+  /* #310 the clock is the tap and only the tap. There is no fallback: a load that reached play without a tap (a future deep
+     link, an auto-resume) records nothing rather than quietly measuring from play start and looking normal in the data. */
+  if (state._sessionT0 == null) return null;
+  if (state[key] == null) state[key] = Date.now() - state._sessionT0;
+  return state[key];
+}
 function firstTouches() {
   if (state._sessionT0 == null) return null;
   const out = {};

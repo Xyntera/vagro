@@ -35,3 +35,44 @@ world finishes loading, so the intro and the world load are inside the number. T
   first move time, which would flatter the numbers if folded in.
 - **A row is a page load, not a person.** Any per-player figure is a `GROUP BY player_id` over the window, and any per-person
   rate states which denominator it used.
+
+## Report query
+
+Sessions in a window, newest first, with the cohorts separated. `started_at` is the **insert time** (when the login or
+resume call wrote the row), not t0. Never subtract it from `first_*_ms`; t0 is the player's tap and it is not stored.
+
+```sql
+WITH s AS (
+  SELECT f.*, p.joined_at,
+         LAG(f.started_at) OVER (PARTITION BY f.player_id ORDER BY f.started_at) AS prev_start
+  FROM funnel_sessions f JOIN players p ON p.id = f.player_id
+  WHERE p.test_marker IS NULL
+), w AS (
+  SELECT *, (started_at - joined_at) < interval '1 hour' AS is_new,
+            (prev_start IS NOT NULL AND started_at - prev_start < interval '60 seconds') AS is_reload
+  FROM s
+  WHERE started_at >= now() - interval '7 days'   -- filter AFTER the LAG, so a reload whose previous session sits just
+                                                  -- outside the window is still flagged
+    AND player_id NOT IN (SELECT player_id FROM funnel_sessions WHERE session_id LIKE '%:anon')
+)
+SELECT CASE WHEN is_new THEN 'new' ELSE 'returning' END AS cohort,
+       is_reload,
+       count(*) AS sessions,
+       count(first_move_ms) AS moved_n,
+       percentile_cont(0.5) WITHIN GROUP (ORDER BY first_move_ms) AS move_p50,
+       percentile_cont(0.9) WITHIN GROUP (ORDER BY first_move_ms) AS move_p90,
+       count(first_collect_ms) AS collected_n,
+       percentile_cont(0.5) WITHIN GROUP (ORDER BY first_collect_ms) AS collect_p50,
+       count(first_stamp_ms) AS stamped_n,
+       percentile_cont(0.5) WITHIN GROUP (ORDER BY first_stamp_ms) AS stamp_p50
+FROM w GROUP BY 1, 2 ORDER BY 1, 2;
+```
+
+**Cross-check for the cohort split:** `nth = 1` over the player's full history, independent of `joined_at`:
+
+```sql
+SELECT count(*) FILTER (WHERE rn = 1) AS first_ever_sessions, count(*) AS all_sessions
+FROM (SELECT session_id, row_number() OVER (PARTITION BY player_id ORDER BY started_at) AS rn FROM funnel_sessions) t;
+```
+
+If the two splits disagree by more than a few percent, say so in the report rather than picking one.
