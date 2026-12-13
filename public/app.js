@@ -68,10 +68,14 @@ const state = {
 };
 
 /* ---------- API ---------- */
+/* #309 the funnel's session key. It lives in sessionStorage, so it survives a server restart and needs no map on the
+   server, and it is new per browser tab session: a returning player gets a new key on their next visit, which is what
+   "a session" means for the funnel. */
+const SESSION_SID = (() => { try { let v = sessionStorage.getItem('vagro.sid'); if (!v) { v = Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 6); sessionStorage.setItem('vagro.sid', v); } return v; } catch { return ''; } })();
 async function api(path, opts) {
   const account = state.account;
   const res = await fetch('/api' + path, Object.assign({
-    headers: Object.assign({ 'Content-Type': 'application/json' },
+    headers: Object.assign({ 'Content-Type': 'application/json', 'x-vagro-session': SESSION_SID },
       state.account && state.account.token ? { Authorization: 'Bearer ' + state.account.token } : {}),
   }, opts || {}));
   if (!res.ok) {

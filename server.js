@@ -429,20 +429,21 @@ async function initPostgres(databaseUrl) {
       return { reports: n, hidden: n >= 2 };
     },
     async setArrivalInfo(id, ua, referrer) { await pool.query('UPDATE players SET ua=$2, referrer=$3 WHERE id=$1', [id, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
-    async recordArrival(playerId, ua, referrer, city) { await pool.query('INSERT INTO arrivals (session_id, player_id, city, ua, referrer) VALUES ($1,$1,$2,$3,$4) ON CONFLICT (session_id) DO NOTHING', [playerId, city||null, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
+    async recordArrival(sessionId, playerId, ua, referrer, city) { await pool.query('INSERT INTO arrivals (session_id, player_id, city, ua, referrer) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (session_id) DO NOTHING', [sessionId, playerId, city||null, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
     /* the only write path for an arrival's actions: four booleans, a high-water mark, and the last screen seen */
-    async markArrival(playerId, key, val) {
+    async markArrival(playerId, key, val, sid) {
+      const sk = sessionKey(playerId, sid); /* #309 this session's row when the client named one */
       const col = { moved: 'moved', stamped: 'stamped', chat: 'chat', travelled: 'travelled', goal_done: 'goal_done' }[key];
-      if (col) return pool.query(`UPDATE arrivals SET ${col}=true, updated_at=now() WHERE session_id=$1`, [playerId]);
-      if (key === 'collected') return pool.query('UPDATE arrivals SET collected=GREATEST(collected,$2), updated_at=now() WHERE session_id=$1', [playerId, Number(val)||0]);
-      if (key === 'last_screen') return pool.query('UPDATE arrivals SET last_screen=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
-      if (key === 'city') return pool.query('UPDATE arrivals SET city=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
-      if (key === 'from_city') return pool.query('UPDATE arrivals SET from_city=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
+      if (col) return pool.query(`UPDATE arrivals SET ${col}=true, updated_at=now() WHERE session_id=$1`, [sk]);
+      if (key === 'collected') return pool.query('UPDATE arrivals SET collected=GREATEST(collected,$2), updated_at=now() WHERE session_id=$1', [sk, Number(val)||0]);
+      if (key === 'last_screen') return pool.query('UPDATE arrivals SET last_screen=$2, updated_at=now() WHERE session_id=$1', [sk, String(val||'').slice(0,40)]);
+      if (key === 'city') return pool.query('UPDATE arrivals SET city=$2, updated_at=now() WHERE session_id=$1', [sk, String(val||'').slice(0,40)]);
+      if (key === 'from_city') return pool.query('UPDATE arrivals SET from_city=$2, updated_at=now() WHERE session_id=$1', [sk, String(val||'').slice(0,40)]);
       /* #298 write once: COALESCE keeps the first value, so a later ping can never move a first-touch time */
       if (key === 'first_move_ms' || key === 'first_collect_ms' || key === 'first_stamp_ms') {
         const n = Math.round(Number(val));
         if (!Number.isFinite(n) || n < 0) return;
-        return pool.query(`UPDATE arrivals SET ${key}=COALESCE(${key},$2), updated_at=now() WHERE session_id=$1`, [playerId, n]);
+        return pool.query(`UPDATE arrivals SET ${key}=COALESCE(${key},$2), updated_at=now() WHERE session_id=$1`, [sk, n]);
       }
     },
     async setPlayerFact(id, key, val) { await pool.query('UPDATE players SET facts = facts || jsonb_build_object($2::text, $3::jsonb) WHERE id=$1', [id, key, JSON.stringify(val)]); },
@@ -1344,7 +1345,7 @@ async function handleApi(req, res, url, parts) {
     const ua = String(req.headers['user-agent'] || '');
     const referrer = String(req.headers.referer || req.headers.referrer || '');
     if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } } /* #375 */
-    try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
+    try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(sessionKey(player.id, req.headers['x-vagro-session']), player.id, ua, referrer, player.city || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
     /* #449 the header carries a name, not just a yes: x-vagro-test: qa-vesper marks the row qa-vesper at creation, so a
        collaborator's QA account is labelled without a later UPDATE. The bare 1 still means rig, and anything that does not
        match the pattern is stored as rig rather than echoed into the column. markerFor holds that rule and is tested. */
@@ -1454,6 +1455,9 @@ async function handleApi(req, res, url, parts) {
       try { await store.markOpened(player.id); } catch { /* cosmetic */ }
       const today = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), v = visitStreak(player.streak, player.lastDay, today); /* #375 the streak counts the player's own days */
       if (v.changed) { player.streak = v.streak; player.lastDay = today; try { await store.setStreak(player.id, v.streak, today); } catch { /* a streak write must never fail a session */ } }
+      /* #309 a returning player's login is a session: record its row under the key the client carries, so the funnel sees
+         their onboarding and not only their first ever visit. */
+      try { await store.recordArrival(sessionKey(player.id, req.headers['x-vagro-session']), player.id, String(req.headers['user-agent'] || ''), String(req.headers.referer || req.headers.referrer || ''), player.city || null); } catch { /* measurement must never fail a login */ }
       /* #304 the lifetime stamp count at login: the client cannot tell a first-ever stamp from a first-of-the-day one, and
          both the gem nudge and the return line need the lifetime answer. One read, once per session. */
       let stampsEver = 0; try { stampsEver = await store.stampsCount(player.id); } catch { /* a count never blocks a login */ }
@@ -1947,6 +1951,8 @@ async function handleApi(req, res, url, parts) {
     if (req.method === 'POST' && action === 'ping') {
       if (!hit(pingPlayerRate, player.id, Date.now(), PING_RL_WIN, PING_RL_PLAYER)) return send(res, 429, { error: 'pinging too fast' });
       const body = await readBody(req);
+      const sid = req.headers['x-vagro-session'] || (body && body.sid); /* #309 the session this ping belongs to */
+      const mark = (k, v) => store.markArrival(player.id, k, v, sid).catch(() => {});
       player.lastSeen = Date.now();
       // While another tab owns this account's live vehicle claim, it also owns
       // the advertised driver position/city. A background tab cannot move that driver.
@@ -1960,23 +1966,23 @@ async function handleApi(req, res, url, parts) {
       if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840 && Math.round(+body.tz) !== (Number(player.tzOffset) || 0)) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* a clock is never worth a failed ping */ } } /* #375 */
       if (body && CITIES.some(c => c[0] === body.city)) {
         const known = arrivalCity.get(player.id);
-        if (!known || known !== body.city) { arrivalCity.set(player.id, body.city); store.markArrival(player.id, 'city', body.city).catch(() => {}); if (known) { store.markArrival(player.id, 'travelled').catch(() => {}); store.markArrival(player.id, 'from_city', known).catch(() => {}); } } /* #382 remember where they came from */
+        if (!known || known !== body.city) { arrivalCity.set(player.id, body.city); mark('city', body.city); if (known) { mark('travelled'); mark('from_city', known); } } /* #382 remember where they came from */
         player.city = body.city;
       }
       /* #312 funnel: first touch only, at most five writes per player for life, nothing sent to the client.
          city2 is not derived here: the first ping reports the city the player spawned in, so a server-side diff
          marked every join as a city change. The client reports it when it actually arrives somewhere else. */
       try {
-        if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st); if (st === 'stamp') store.markArrival(player.id, 'stamped').catch(() => {}); else if (st === 'pickup') store.markArrival(player.id, 'collected', Number(player.points) - JOIN_BONUS).catch(() => {}); else if (st === 'chat') store.markArrival(player.id, 'chat').catch(() => {}); }
+        if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st); if (st === 'stamp') mark('stamped'); else if (st === 'pickup') mark('collected', Number(player.points) - JOIN_BONUS); else if (st === 'chat') mark('chat'); }
         if (body && body.first && typeof body.first === 'object') { /* #298 the client sends each first-touch once, already in ms from its session start */
-          if (Number.isFinite(body.first.firstMoveMs)) store.markArrival(player.id, 'first_move_ms', body.first.firstMoveMs).catch(() => {});
-          if (Number.isFinite(body.first.firstCollectMs)) store.markArrival(player.id, 'first_collect_ms', body.first.firstCollectMs).catch(() => {});
-          if (Number.isFinite(body.first.firstStampMs)) store.markArrival(player.id, 'first_stamp_ms', body.first.firstStampMs).catch(() => {});
+          if (Number.isFinite(body.first.firstMoveMs)) mark('first_move_ms', body.first.firstMoveMs);
+          if (Number.isFinite(body.first.firstCollectMs)) mark('first_collect_ms', body.first.firstCollectMs);
+          if (Number.isFinite(body.first.firstStampMs)) mark('first_stamp_ms', body.first.firstStampMs);
         }
-        if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); store.markArrival(player.id, 'moved').catch(() => {}); } /* #368 same signal, second record: the per-arrival row */
-        if (body && body.collected !== undefined) store.markArrival(player.id, 'collected', Number(body.collected) || 0).catch(() => {}); /* #369 the client counts its own pickups; the points column is not that count */
-        if (body && Number(body.goalDone) === 1) store.markArrival(player.id, 'goal_done').catch(() => {}); /* #371 */
-        if (body && body.screen !== undefined) store.markArrival(player.id, 'last_screen', body.screen).catch(() => {});
+        if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); mark('moved'); } /* #368 same signal, second record: the per-arrival row */
+        if (body && body.collected !== undefined) mark('collected', Number(body.collected) || 0); /* #369 the client counts its own pickups; the points column is not that count */
+        if (body && Number(body.goalDone) === 1) mark('goal_done'); /* #371 */
+        if (body && body.screen !== undefined) mark('last_screen', body.screen);
       } catch { /* measurement must never fail a ping */ }
       let dropGot = 0;
       if (body && typeof body === 'object' && isFinite(+body.x) && isFinite(+body.z)) {
@@ -2483,6 +2489,9 @@ function sweepEcho(now) {
   }
 }
 const citySeenAt = new Map();
+/* #309 a session key the client carries: <player>:<sid>. It survives a restart because nothing about it lives in this
+   process, and a request without a well-formed sid falls back to the player id exactly as before. */
+const sessionKey = (pid, sid) => { const v = String(sid || ''); return /^[a-z0-9]{6,24}$/i.test(v) ? pid + ':' + v : pid; };
 const arrivalCity = new Map(); /* #369 what the arrival row currently says for a player: the only honest "first city" test, since the players column is defaulted */ // playerId -> { city, t } of last ping (stage-show host grace is per show city)
 async function eventPresence(now) {
   const ids = new Set();
