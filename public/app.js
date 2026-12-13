@@ -882,14 +882,25 @@ function syncFirstGoal(dist) {
   { const now = Date.now(), px = player ? player.x : 0, pz = player ? player.z : 0;
     if (state._nudgeX == null || Math.hypot(px - state._nudgeX, pz - state._nudgeZ) > 0.35) { state._nudgeX = px; state._nudgeZ = pz; state._lastMoveAt = now; }
     state._stuck = (now - (state._lastMoveAt || now)) > 25000; }
-  /* #296 the fallback fires once: 30 s of walking, nothing collected, nothing stamped yet. */
-  { if (state._fgT0 == null) { state._fgT0 = Date.now();
-      /* #296 the fallback needs its own clock: syncFirstGoal otherwise runs on distance changes and during the traveler
-         mission only, so a player walking with nothing collected could reach 30 s without a single pass. */
-      if (!state._fgTick) state._fgTick = setInterval(() => { try { syncFirstGoal(); } catch (e) {} }, 1000); }
-    if (!state._gemNudge && !state._fgStamp && (state._collected || 0) < 1 && state._moved &&
-        state.stage === 'play' && !state.transit && (Date.now() - state._fgT0) > 30000) {
+  /* #304 the flag means "this player had already stamped a landmark before this session". It is initialised HERE, above the
+     nudge that reads it: the early returns below (the collect step, the trail step, a label-only city) used to skip the
+     init, so a returning player whose current step was collect walked in with _fgStamp still null, the fallback read that
+     as "never stamped", and the beginner line fired at a player who had stamped days ago. */
+  if (state._fgStamp == null) { try { state._fgStamp = (Number(state._stampsEver) || 0) >= 1; } catch { state._fgStamp = false; } }
+  /* #296 the fallback fires once: 30 s of WALKING, nothing collected, nothing stamped yet. #313 the clock starts at the
+     player's first step, not at play start: it was armed on the first pass of this function, which runs the moment the
+     world loads, so a player who read the walk card for ten seconds and then walked was already ten seconds in. */
+  { if (state._moved && state._fgT0 == null) state._fgT0 = Date.now();
+    /* #313 the fallback can only ever fire once, and only for a new player who has collected nothing. When it is dead the
+       1 s clock has nothing left to watch, so it stops instead of running for the life of the page. */
+    const fallbackDead = !!state._gemNudge || !!state._fgStamp || (state._collected || 0) >= 1;
+    if (fallbackDead) { if (state._fgTick) { clearInterval(state._fgTick); state._fgTick = 0; } }
+    /* #296 the fallback needs its own clock: syncFirstGoal otherwise runs on distance changes and during the traveler
+       mission only, so a player walking with nothing collected could reach 30 s without a single pass. */
+    else if (state._fgT0 != null && !state._fgTick) state._fgTick = setInterval(() => { try { syncFirstGoal(); } catch (e) {} }, 1000);
+    if (!fallbackDead && state._fgT0 != null && state.stage === 'play' && !state.transit && (Date.now() - state._fgT0) > 30000) {
       state._gemNudge = true; try { showGemNudge(); } catch (e) {}
+      if (state._fgTick) { clearInterval(state._fgTick); state._fgTick = 0; } /* it fired; it never fires twice */
     } }
   if (el.dataset.stamp === '1') el.dataset.stamp = ''; /* #359 the chevron rule is per state, so clear it on every pass */
   if (el.dataset.trail === '1') el.dataset.trail = ''; /* #441 the trail pill may use the wider line; every other state goes back to the normal width */
@@ -916,10 +927,6 @@ function syncFirstGoal(dist) {
     if (el.hidden) el.hidden = false;
     return;
   }
-  /* #304 the flag means "this player had already stamped a landmark before this session". The goal store answers a
-     different question (today's goals) and read true for a brand-new player, which killed the gem nudge for everyone.
-     The server's lifetime count is the honest answer, sent with the account at login. */
-  if (state._fgStamp == null) { try { state._fgStamp = (Number(state._stampsEver) || 0) >= 1; } catch { state._fgStamp = false; } }
   /* #304 the phone stand-down sits HERE, below the nudge block and below the flag init: at the top of the function it
      returned before the 30-second gem nudge could ever arm, which killed the only text fallback a phone player had. */
   /* #307 the stand-down is keyed on the instruction this pill is carrying, not on whether the player has ever stamped: with
