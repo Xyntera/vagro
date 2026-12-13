@@ -45,10 +45,11 @@ carried that step. It lags the player's own action by up to one ping interval.
 the client's **milliseconds from the tap**, measured where the thing happened. That is the clock a player
 experiences.
 
-Measured on the two real sessions of 2026-12-13, the receipt clock lags the client clock by 0.2-0.4 s for the first
-move and the first stamp, which is exactly one ping. For Dinkan's first pickup the two disagree by 20.3 s (7.4 s on
-the receipt clock, 28.2 s on the client clock) and no code path in the current client produces that from a single
-collect, so that one row is unexplained rather than explained - do not average it into anything.
+Measured on the two real sessions of 2026-12-13, the receipt clock lags the client clock by 0.2-0.4 s on all three
+events for both players - the first move, the first collect and the first stamp - which is exactly one ping. There is
+no larger disagreement anywhere in those rows. (An earlier version of this section claimed a 20.3 s gap for Dinkan's
+first pickup. That was my arithmetic error on an epoch-millisecond value, not a property of the data: the two clocks
+agree there too, within 0.28 s. Corrected 2026-12-13.)
 
 **Use the client clock for every "when".** Since #343 the server also copies the client's three numbers into
 `progress.firstMoveMs`, `progress.firstCollectMs` and `progress.firstStampMs`, first touch only, so a query that only

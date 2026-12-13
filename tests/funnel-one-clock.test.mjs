@@ -20,5 +20,6 @@ assert.ok(server.includes("WHERE id=$1 AND NOT (progress ? $2)\", [id, key, Math
 assert.ok(server.includes('async markProgressClock(id, key, ms) { const p = data.players[id];'), 'the memory store implements it too');
 /* and the doc says which clock to use */
 assert.ok(doc.includes('**Use the client clock for every "when".**'), 'FUNNEL.md names the honest clock');
-assert.ok(doc.includes('do not average it into anything'), 'and says what to do with the unexplained row');
+assert.ok(doc.includes('no larger disagreement anywhere in those rows'), 'and records that the two clocks agree within one ping');
+assert.ok(!/disagree by 20\.3 s/.test(doc), 'the arithmetic-error claim is gone from the doc');
 console.log('funnel one clock: ok');
