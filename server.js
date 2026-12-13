@@ -193,7 +193,13 @@ async function initPostgres(databaseUrl) {
      newest first, grouped by player. Retention is swept on insert (see funnelInsert). */
   await pool.query(`CREATE TABLE IF NOT EXISTS funnel_sessions (session_id text primary key, player_id text not null, city text, started_at timestamptz not null default now(), first_move_ms int, first_collect_ms int, first_stamp_ms int)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_player_started ON funnel_sessions (player_id, started_at)`);
-  await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_started ON funnel_sessions (started_at)`); /* #310 the retention sweep and the window filter both need this */ /* #382 the city the player was in before this one: the only honest source for how far a traveler actually came */
+  await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_started ON funnel_sessions (started_at)`);
+  /* #344 where a player actually went. The two real sessions of 2026-12-13 left a 153-second hole between the first pickup and
+     the first stamp that no row could fill, because players.pos keeps one coordinate and pings were never stored. This is the
+     cheapest evidence the game can keep: one row per player per five seconds while they are online, pruned with the funnel. */
+  await pool.query(`CREATE TABLE IF NOT EXISTS positions (player_id text not null, ts timestamptz not null default now(), city text, x real, z real)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS positions_player_ts ON positions (player_id, ts)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS positions_ts ON positions (ts)`); /* #310 the retention sweep and the window filter both need this */ /* #382 the city the player was in before this one: the only honest source for how far a traveler actually came */
   await pool.query(`CREATE TABLE IF NOT EXISTS postcard_reads (postcard_id bigint not null, player_id text not null, at timestamptz not null default now(), primary key (postcard_id, player_id))`); /* #386 who has seen which postcard: the only way to say "your line was read" truthfully */
   await pool.query(`ALTER TABLE postcard_reads ADD COLUMN IF NOT EXISTS seen_by_author boolean NOT NULL DEFAULT false`); /* #426 the author has not been told yet */
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS last_open timestamptz`); /* #385 when they last opened the game: the boundary for "what happened while you were away" */
@@ -325,6 +331,12 @@ async function initPostgres(databaseUrl) {
        sessions: Dinkan's first pickup is 7.4 s on the receipt clock and 28.2 s on the client clock. So the client's number is
        copied into progress under its own key, first touch only, and every table that says "when" can read one clock. */
     async markProgressClock(id, key, ms) { await pool.query("UPDATE players SET progress = progress || jsonb_build_object($2::text, $3::bigint) WHERE id=$1 AND NOT (progress ? $2)", [id, key, Math.round(Number(ms) || 0)]); },
+    /* #344 one position row per player per five seconds, and the guard is in the statement rather than in memory: a restart or a
+       second dyno cannot double-write, and the (player_id, ts) index makes the check a single index probe. */
+    async recordPosition(id, city, x, z) {
+      await pool.query(`INSERT INTO positions (player_id, city, x, z) SELECT $1,$2,$3,$4 WHERE NOT EXISTS (SELECT 1 FROM positions WHERE player_id=$1 AND ts > now() - interval '5 seconds')`,
+        [id, city || null, Number(x) || 0, Number(z) || 0]);
+    },
     /* #381 the day a traveler was met is the player's own day, the same clock the streak uses */
     async claimTraveler(playerId, city, day) { const r = await pool.query('INSERT INTO traveler_meets (player_id, city, day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city, day]); return r.rowCount > 0; },    async claimTraveler(playerId, city, day) { const r = await pool.query('INSERT INTO traveler_meets (player_id, city, day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city, day]); return r.rowCount > 0; },
     /* #241b the same fix one surface over: the traveler meet row and its payout move together, so a met traveler can never
@@ -718,7 +730,7 @@ function initJson(file) {
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressClock(id, key, ms) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = Math.round(Number(ms) || 0); save(); } } }, /* #343 the client's clock, same guard */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async funnelInsert() {}, async funnelMark() {}, /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async funnelInsert() {}, async funnelMark() {}, async recordPosition() {}, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -2025,6 +2037,7 @@ async function handleApi(req, res, url, parts) {
           if (Number.isFinite(body.first.firstCollectMs)) { try { await store.funnelMark(player.id, sid, 'first_collect_ms', body.first.firstCollectMs, body.city); await store.markProgressClock(player.id, 'firstCollectMs', body.first.firstCollectMs); firstGot.push('firstCollectMs'); } catch { /* retried next ping */ } }
           if (Number.isFinite(body.first.firstStampMs)) { try { await store.funnelMark(player.id, sid, 'first_stamp_ms', body.first.firstStampMs, body.city); await store.markProgressClock(player.id, 'firstStampMs', body.first.firstStampMs); firstGot.push('firstStampMs'); } catch { /* retried next ping */ } }
         }
+        if (body && Number.isFinite(Number(body.x)) && Number.isFinite(Number(body.z))) { try { await store.recordPosition(player.id, body.city || player.city, body.x, body.z); } catch { /* a position is never worth failing a ping */ } } /* #344 */
         if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); mark('moved'); } /* #368 same signal, second record: the per-arrival row */
         if (body && body.collected !== undefined) mark('collected', Number(body.collected) || 0); /* #369 the client counts its own pickups; the points column is not that count */
         if (body && Number(body.goalDone) === 1) mark('goal_done'); /* #371 */
@@ -2553,6 +2566,7 @@ async function funnelSweep() {
     if (l.rows[0] && l.rows[0].ok) {
       await c.query('SET LOCAL statement_timeout = 5000');
       await c.query(`DELETE FROM funnel_sessions WHERE started_at < now() - interval '${FUNNEL_RETENTION_DAYS} days'`);
+      await c.query(`DELETE FROM positions WHERE ts < now() - interval '${FUNNEL_RETENTION_DAYS} days'`); /* #344 same retention, same sweep */
     }
     await c.query('COMMIT');
   } catch { try { if (c) await c.query('ROLLBACK'); } catch { /* the release in finally is what matters */ } }
