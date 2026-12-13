@@ -4,8 +4,13 @@
 import { Vector3 } from '/vendor/three.module.js';
 import { put, box } from '/world.js';
 
-/* Only the cities that have free ground for it (measured with dev/side-streets-probe.mjs). */
-export const SIDE_STREET_CITIES = new Set(['lima', 'mexicocity', 'singapore']);
+/* Only the cities that have free ground for it. #352 measured all 40 cities with a rig that records the planner's own
+   output on each city load (/tmp/rec/streets4.js): the four fixed main roads leave room for 4 stubs in Singapore, 3 in Lima,
+   Mexico City, Berlin and Stockholm, 2 in Bangkok, Lisbon, Lagos, Lagos Island, Bogota Downtown and Auckland, and 0 or 1
+   everywhere else. A single orphan stub is not worth a city, so the set is every city at 2 or more. Raising the count in the
+   rest needs stubs placed off the city's own road network rather than the four fixed roads - a different change. */
+export const SIDE_STREET_CITIES = new Set(['lima', 'mexicocity', 'singapore', 'berlin', 'stockholm',
+  'bangkok', 'lisbon', 'lagos', 'lagosisland', 'bogotadowntown', 'auckland']);
 
 const LEN = 14, HW = 1.6, STEP = 8, CELL = 1.5;
 /* the four straight main roads: the coordinate that stays fixed along the road (x=0, z=0, z=40, x=-40), its value, half width */

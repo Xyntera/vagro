@@ -1,4 +1,4 @@
-time: Sun Dec 13 11:43:10 IST 2026
-current item: #350 verified end to end on the live domain (offline retries then reconnect seeds the passport)
-next step: hold for a real returning player; the intro-card change is available on main's word
-last main commit: 33b7b81 #350 seed the passport on reconnect, and stop publishing a player's stamped cities anonymously (#343)
+time: Sun Dec 13 11:59:50 IST 2026
+current item: #351 intro card: a returning player gets one line, not the new-player paragraph (live de02ec6)
+next step: hold; read tomorrow's real returning session
+last main commit: de02ec6 #351 intro card: a returning player gets one line instead of the new-player paragraph (#344)
