@@ -429,21 +429,20 @@ async function initPostgres(databaseUrl) {
       return { reports: n, hidden: n >= 2 };
     },
     async setArrivalInfo(id, ua, referrer) { await pool.query('UPDATE players SET ua=$2, referrer=$3 WHERE id=$1', [id, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
-    async recordArrival(sessionId, playerId, ua, referrer, city) { await pool.query('INSERT INTO arrivals (session_id, player_id, city, ua, referrer) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (session_id) DO NOTHING', [sessionId, playerId, city||null, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
+    async recordArrival(playerId, ua, referrer, city) { await pool.query('INSERT INTO arrivals (session_id, player_id, city, ua, referrer) VALUES ($1,$1,$2,$3,$4) ON CONFLICT (session_id) DO NOTHING', [playerId, city||null, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
     /* the only write path for an arrival's actions: four booleans, a high-water mark, and the last screen seen */
     async markArrival(playerId, key, val) {
-      const sk = arrivalKey(playerId); /* #306 every mark lands on this login's row, not the player's first-ever one */
       const col = { moved: 'moved', stamped: 'stamped', chat: 'chat', travelled: 'travelled', goal_done: 'goal_done' }[key];
-      if (col) return pool.query(`UPDATE arrivals SET ${col}=true, updated_at=now() WHERE session_id=$1`, [sk]);
-      if (key === 'collected') return pool.query('UPDATE arrivals SET collected=GREATEST(collected,$2), updated_at=now() WHERE session_id=$1', [sk, Number(val)||0]);
-      if (key === 'last_screen') return pool.query('UPDATE arrivals SET last_screen=$2, updated_at=now() WHERE session_id=$1', [sk, String(val||'').slice(0,40)]);
-      if (key === 'city') return pool.query('UPDATE arrivals SET city=$2, updated_at=now() WHERE session_id=$1', [sk, String(val||'').slice(0,40)]);
-      if (key === 'from_city') return pool.query('UPDATE arrivals SET from_city=$2, updated_at=now() WHERE session_id=$1', [sk, String(val||'').slice(0,40)]);
+      if (col) return pool.query(`UPDATE arrivals SET ${col}=true, updated_at=now() WHERE session_id=$1`, [playerId]);
+      if (key === 'collected') return pool.query('UPDATE arrivals SET collected=GREATEST(collected,$2), updated_at=now() WHERE session_id=$1', [playerId, Number(val)||0]);
+      if (key === 'last_screen') return pool.query('UPDATE arrivals SET last_screen=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
+      if (key === 'city') return pool.query('UPDATE arrivals SET city=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
+      if (key === 'from_city') return pool.query('UPDATE arrivals SET from_city=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
       /* #298 write once: COALESCE keeps the first value, so a later ping can never move a first-touch time */
       if (key === 'first_move_ms' || key === 'first_collect_ms' || key === 'first_stamp_ms') {
         const n = Math.round(Number(val));
         if (!Number.isFinite(n) || n < 0) return;
-        return pool.query(`UPDATE arrivals SET ${key}=COALESCE(${key},$2), updated_at=now() WHERE session_id=$1`, [sk, n]);
+        return pool.query(`UPDATE arrivals SET ${key}=COALESCE(${key},$2), updated_at=now() WHERE session_id=$1`, [playerId, n]);
       }
     },
     async setPlayerFact(id, key, val) { await pool.query('UPDATE players SET facts = facts || jsonb_build_object($2::text, $3::jsonb) WHERE id=$1', [id, key, JSON.stringify(val)]); },
@@ -1345,7 +1344,7 @@ async function handleApi(req, res, url, parts) {
     const ua = String(req.headers['user-agent'] || '');
     const referrer = String(req.headers.referer || req.headers.referrer || '');
     if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } } /* #375 */
-    try { await store.setArrivalInfo(player.id, ua, referrer); arrivalSid.set(player.id, Date.now().toString(36) + Math.random().toString(36).slice(2, 6)); await store.recordArrival(arrivalKey(player.id), player.id, ua, referrer, player.city || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
+    try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
     /* #449 the header carries a name, not just a yes: x-vagro-test: qa-vesper marks the row qa-vesper at creation, so a
        collaborator's QA account is labelled without a later UPDATE. The bare 1 still means rig, and anything that does not
        match the pattern is stored as rig rather than echoed into the column. markerFor holds that rule and is tested. */
@@ -2484,11 +2483,6 @@ function sweepEcho(now) {
   }
 }
 const citySeenAt = new Map();
-/* #306 incident 3: an arrival row used to be keyed on the player id with ON CONFLICT DO NOTHING, so a player had exactly
-   one row for life and the first-touch columns could only ever record their first ever session. A login is a session:
-   every join mints a new key, and the row's times are that session's times. */
-const arrivalSid = new Map(); // playerId -> session id of the current login
-const arrivalKey = (pid) => arrivalSid.has(pid) ? pid + ':' + arrivalSid.get(pid) : pid;
 const arrivalCity = new Map(); /* #369 what the arrival row currently says for a player: the only honest "first city" test, since the players column is defaulted */ // playerId -> { city, t } of last ping (stage-show host grace is per show city)
 async function eventPresence(now) {
   const ids = new Set();
