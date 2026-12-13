@@ -68,10 +68,15 @@ const state = {
 };
 
 /* ---------- API ---------- */
+/* #309 the funnel's session key: minted in memory on every page load, sent for the life of that page, gone on reload.
+   A row is a page load, not a person and not a tab - first_move_ms is measured from play start, so a load is the honest
+   denominator, and a reload (exactly what a slow first load produces) has to be its own row rather than reuse the last
+   one's write-once times. Anything per-player is a GROUP BY player_id at report time, never a row count. */
+const SESSION_SID = Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 6);
 async function api(path, opts) {
   const account = state.account;
   const res = await fetch('/api' + path, Object.assign({
-    headers: Object.assign({ 'Content-Type': 'application/json' },
+    headers: Object.assign({ 'Content-Type': 'application/json', 'x-vagro-session': SESSION_SID },
       state.account && state.account.token ? { Authorization: 'Bearer ' + state.account.token } : {}),
   }, opts || {}));
   if (!res.ok) {
@@ -397,9 +402,6 @@ function pushToast(text, key, deco) {
 /* ---------- stage / panels ---------- */
 function setStage(s) {
   if(s!=='play')closeRideSheets();
-  /* #298 the clock the first-touch numbers are measured from starts when play does, not at the first touch: measured from
-     the first touch, every first touch is zero. */
-  if (s === 'play' && state._sessionT0 == null) state._sessionT0 = Date.now();
   state.stage = s;
   $('intro').hidden = s !== 'intro';
   $('play').hidden = s === 'intro';
@@ -848,7 +850,13 @@ function firstCollected() { return (state._collected || 0) >= 1; }
 /* #298 first-touch times, measured on the client and sent as numbers: the server stores them once per session and never
    overwrites, so the funnel can say how long each step took, not only whether it happened. Milliseconds from the
    session start, which is the join. */
-function touch(key) { if (state[key] == null) { if (state._sessionT0 == null) state._sessionT0 = Date.now(); state[key] = Date.now() - state._sessionT0; } return state[key]; }
+function touch(key) {
+  /* #310 the clock is the tap and only the tap. There is no fallback: a load that reached play without a tap (a future deep
+     link, an auto-resume) records nothing rather than quietly measuring from play start and looking normal in the data. */
+  if (state._sessionT0 == null) return null;
+  if (state[key] == null) state[key] = Date.now() - state._sessionT0;
+  return state[key];
+}
 function firstTouches() {
   if (state._sessionT0 == null) return null;
   const out = {};
@@ -5443,6 +5451,7 @@ function boot() {
   if (!$('ob-name').value.trim()) { $('ob-name').value = 'Explorer' + String(1000 + Math.floor(Math.random() * 9000)); refreshJoinBtn(); }
   $('ob-join').onclick = async () => {
     audio(); /* #163 the intro Play tap used to unlock sound; new players skip that screen */
+    state._sessionT0 = Date.now(); /* #310 t0 is the tap, not the moment the world finishes loading: the intro and the world load are part of what the player waited for */
     if (joining || !$('ob-adult').checked || !$('ob-name').value.trim()) return;
     joining = true;
     refreshJoinBtn();
@@ -5485,6 +5494,7 @@ function boot() {
   const walletBadgeEl = $('wallet-badge'); if (walletBadgeEl) walletBadgeEl.onclick = () => { if (!state.wallet) walletConnect(); else if (!state.walletVerified) walletSignIn(); };
   $('intro-skip').textContent = loadAccount()?.playerId ? 'Continue adventure' : 'Play';
   $('intro-skip').onclick = () => {
+    state._sessionT0 = Date.now(); /* #310 the resume tap starts the clock too */
     audio(); // unlock audio on gesture
     const acc = loadAccount();
     if (acc && acc.playerId) {
