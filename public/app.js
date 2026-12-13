@@ -5448,6 +5448,7 @@ function boot() {
   if (!$('ob-name').value.trim()) { $('ob-name').value = 'Explorer' + String(1000 + Math.floor(Math.random() * 9000)); refreshJoinBtn(); }
   $('ob-join').onclick = async () => {
     audio(); /* #163 the intro Play tap used to unlock sound; new players skip that screen */
+    state._sessionT0 = Date.now(); /* #310 t0 is the tap, not the moment the world finishes loading: the intro and the world load are part of what the player waited for */
     if (joining || !$('ob-adult').checked || !$('ob-name').value.trim()) return;
     joining = true;
     refreshJoinBtn();
@@ -5490,6 +5491,7 @@ function boot() {
   const walletBadgeEl = $('wallet-badge'); if (walletBadgeEl) walletBadgeEl.onclick = () => { if (!state.wallet) walletConnect(); else if (!state.walletVerified) walletSignIn(); };
   $('intro-skip').textContent = loadAccount()?.playerId ? 'Continue adventure' : 'Play';
   $('intro-skip').onclick = () => {
+    state._sessionT0 = Date.now(); /* #310 the resume tap starts the clock too */
     audio(); // unlock audio on gesture
     const acc = loadAccount();
     if (acc && acc.playerId) {
