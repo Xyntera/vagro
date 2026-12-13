@@ -25,7 +25,8 @@ const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 assert.ok(server.includes('async stampsCount(playerId)'), 'the server counts lifetime stamps');
 assert.ok(/stampsEver, points:/.test(server), 'the stamp route returns it');
 assert.ok(/state\._remember\.shownAt && \(Date\.now\(\) - state\._remember\.shownAt\) > 12000/.test(app), 'twelve seconds, counted from the first frame the line is actually visible');
-assert.ok(/state\._remember\.shownAt = Date\.now\(\)/.test(app), 'the clock starts when the slot stops being covered');
+assert.ok(/if \(!state\._remember\.shownAt\) state\._remember\.shownAt = Date\.now\(\);/.test(app), 'the clock starts when the line first claims the slot, not when it is first laid out (#336: while the pill is up the line is CSS-hidden, so a visible-frame clock never started and the line never expired)');
+assert.ok(!/getComputedStyle\(el\)\.display !== 'none'\) state\._remember\.shownAt/.test(app), 'the visible-frame condition is gone');
 assert.ok(/if \(stampedHere && state\._remember\) \{ lh\.hidden = true; \}/.test(app), 'the share pill yields to the return line while it is up');
 /* a player who arrives with a stamp in any city is excluded: _fgStamp is the count of stamped cities at join, not this city */
 /* a player who arrives with a stamp in a different city claims a second one, so the count is 2 and the line never arms */
