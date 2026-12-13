@@ -1,0 +1,108 @@
+/* Where the loading wait goes. NOT a feature: a measurement.
+   Run: node dev/load-timing-probe.mjs [--city newyork] [--runs 2] [--throttle 4] [--net slow3g|none]
+   Cold navigation to the first frame the player can move, split at real timestamps:
+     wire      navigationStart -> the last script's responseEnd   (every byte of code has arrived)
+     parse+exec+boot  last script responseEnd -> the first screen is visible (the module graph parsed and evaluated; on this
+                      build the intro overlay is shown from the HTML, so this boundary can land at zero and the work shows up
+                      in the next one instead)
+     card+tap  first screen visible -> the tap                     (a scripted tap here, a person reading the card on a phone)
+     build     city load start -> playable                         (the game's own city-load clock)
+     firstframe playable -> the first frame drawn after it
+   Same profile as dev/frame-budget.mjs (CPU throttled, 393x873 at DPR 2.75, software GPU) plus a network throttle, and every
+   run starts from a fresh browser profile so the cache is genuinely cold. --runs 1 --warm reuses the profile for a warm-cache
+   comparison.
+
+   WHAT THIS IS NOT: software GPU, desktop Chrome, and a scripted tap where a person would be reading the card. The bytes and
+   the phase boundaries are real; the human think time is not in here. */
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+let pp;
+for (const dir of [process.env.PUPPETEER_DIR, '/tmp/rec', process.cwd()].filter(Boolean)) {
+  try { pp = createRequire(dir + '/x.js')('puppeteer-core'); break; } catch (e) {}
+}
+if (!pp) { console.error('puppeteer-core not found. npm i --no-save puppeteer-core, or set PUPPETEER_DIR.'); process.exit(2); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
+const CITY = arg('--city') || 'newyork';
+const RUNS = +(arg('--runs') || 2);
+const THROTTLE = +(arg('--throttle') || 4);
+const NET = arg('--net') || 'slow3g';
+const WARM = process.argv.includes('--warm');
+const NETWORKS = { none: null, slow3g: { latency: 150, down: 1.6 * 1024 * 1024 / 8, up: 750 * 1024 / 8 }, fast3g: { latency: 60, down: 4 * 1024 * 1024 / 8, up: 1.5 * 1024 * 1024 / 8 } };
+const PORT = 5700 + Math.floor(Math.random() * 200);
+const sp = spawn('node', ['server.js'], { env: { ...process.env, PORT: String(PORT), DATA_FILE: '/tmp/load-timing-' + PORT + '.json' }, stdio: 'ignore' });
+let b;
+const done = code => { try { sp.kill(); } catch {} process.exit(code); };
+const profile = '/tmp/loadt-' + Date.now();
+const runOnce = async (index) => {
+  const browser = await pp.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new',
+    userDataDir: WARM ? profile : profile + '-' + index,
+    args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'] });
+  try {
+    const p = await browser.newPage();
+    await p.setViewport({ width: 393, height: 873, deviceScaleFactor: 2.75, isMobile: true, hasTouch: true });
+    const cdp = await p.createCDPSession();
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
+    if (!WARM) await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+    const net = NETWORKS[NET];
+    if (net) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: net.latency, downloadThroughput: net.down, uploadThroughput: net.up });
+    /* in-page marks: when the first screen actually became visible, and when the tap happened. A rig-side poll would add its
+       own latency to the phase it is measuring, which is exactly the mistake to avoid here. */
+    await p.evaluateOnNewDocument(() => {
+      window.__tIntro = null; window.__tTap = null;
+      const look = () => { const el = document.getElementById('intro'); if (el && !el.hidden && window.__tIntro === null) window.__tIntro = performance.now(); };
+      new MutationObserver(look).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+      const iv = setInterval(() => { look(); if (window.__tIntro !== null) clearInterval(iv); }, 20);
+    });
+    await p.goto('http://localhost:' + PORT + '/play?ref=loadt', { waitUntil: 'domcontentloaded' });
+    /* wait for the first screen, then tap through the same path a player takes */
+    for (let i = 0; i < 600; i++) { await sleep(100); const ok = await p.evaluate(() => !!(window.__lk && document.getElementById('intro-skip'))); if (ok) break; }
+    await p.evaluate(() => { window.__tTap = performance.now(); document.getElementById('intro-skip').click(); });
+    await sleep(300);
+    await p.evaluate(() => { const c = document.getElementById('ob-adult'); if (c) { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }
+      const n = document.getElementById('ob-name'); if (n) { n.value = 'LoadProbe'; n.dispatchEvent(new Event('input', { bubbles: true })); }
+      const j = document.getElementById('ob-join'); if (j) j.click(); });
+    /* the first frame after the player can move */
+    for (let i = 0; i < 600; i++) { await sleep(50); if (await p.evaluate(() => !!(window.__lk && window.__lk.state && window.__lk.state.stage === 'play'))) break; }
+    const firstFrame = await p.evaluate(() => new Promise(res => requestAnimationFrame(t => res(t))));
+    const data = await p.evaluate(() => {
+      const n = performance.getEntriesByType('navigation')[0] || {};
+      const res = performance.getEntriesByType('resource') || [];
+      const scripts = res.filter(r => /\.js(\?|$)/.test(r.name));
+      const lastScript = scripts.reduce((m, r) => Math.max(m, r.responseEnd || 0), 0);
+      const bytes = res.reduce((s, r) => s + (r.encodedBodySize || 0), 0);
+      const transferred = res.reduce((s, r) => s + (r.transferSize || 0), 0);
+      const top = res.map(r => ({ n: r.name.replace(/^https?:\/\/[^/]+/, ''), kb: +((r.encodedBodySize || 0) / 1024).toFixed(1) })).sort((a, b) => b.kb - a.kb).slice(0, 4);
+      const mk = window.__lk.state._cityLoadMark || null;
+      return { navStart: 0, htmlEnd: n.responseEnd || 0, lastScript, domInteractive: n.domInteractive || 0, loadEnd: n.loadEventEnd || 0,
+        tIntro: window.__tIntro, tTap: window.__tTap,
+        cityStart: mk ? mk.t0 : null, playable: mk ? mk.tPlay : null, bytes, transferred, scriptCount: scripts.length, top,
+        fps: null };
+    });
+    return { ...data, firstFrame };
+  } finally { await browser.close(); }
+};
+try {
+  await sleep(2500);
+  const rows = [];
+  for (let i = 0; i < RUNS; i++) { const r = await runOnce(i); rows.push(r); console.error('run ' + (i + 1) + ' ' + JSON.stringify(r).slice(0, 240)); }
+  const pct = (part, total) => total > 0 ? Math.round(100 * part / total) : 0;
+  const md = ['# Where the loading wait goes - ' + CITY + (WARM ? ' (warm cache)' : ' (cold cache)'), '',
+    'Headless Chrome, CPU ' + THROTTLE + 'x, network ' + NET + ', 393x873 at DPR 2.75, software GPU, fresh browser profile per run.', '',
+    'Boundaries are real timestamps, all taken in the page: last script responseEnd (every byte of code has arrived), the intro overlay becoming visible (MutationObserver), the tap, the city-load start and playable (the game\'s own clock), and the first frame after playable.', '',
+    'The intro overlay is shown from the HTML, so it can become visible before the last script arrives: when that happens the parse+exec column reads 0 and the same work appears in card+tap, which is really "boot" plus the scripted tap.', '',
+    '| run | total ms | wire | parse+exec+boot | card+tap | tap->build | city build | first frame |', '| --- | --- | --- | --- | --- | --- | --- | --- |'];
+  for (const [i, r] of rows.entries()) {
+    const wire = r.lastScript, parse = Math.max(0, (r.tIntro || r.domInteractive) - r.lastScript),
+      card = Math.max(0, (r.tTap || 0) - (r.tIntro || r.domInteractive)),
+      tapToBuild = Math.max(0, (r.cityStart || 0) - (r.tTap || 0)),
+      build = Math.max(0, (r.playable || 0) - (r.cityStart || 0)), frame = Math.max(0, r.firstFrame - (r.playable || 0));
+    const tot = wire + parse + card + tapToBuild + build + frame;
+    md.push(`| ${i + 1} | ${Math.round(tot)} | ${Math.round(wire)} (${pct(wire, tot)}%) | ${Math.round(parse)} (${pct(parse, tot)}%) | ${Math.round(card)} (${pct(card, tot)}%) | ${Math.round(tapToBuild)} | ${Math.round(build)} (${pct(build, tot)}%) | ${Math.round(frame)} (${pct(frame, tot)}%) |`);
+  }
+  md.push('', 'Bytes of code and assets: ' + rows.map(r => (r.bytes / 1024).toFixed(0) + ' KB (' + r.scriptCount + ' scripts)').join(', ') + '.',
+    'Largest resources: ' + (rows[0] ? rows[0].top.map(t => t.n + ' ' + t.kb + ' KB').join(', ') : '') + '.');
+  console.log(md.join('\n'));
+  done(0);
+} catch (e) { console.error('FAIL ' + (e && e.stack || e)); done(1); }
