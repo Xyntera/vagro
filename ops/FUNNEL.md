@@ -12,6 +12,9 @@
 | `first_move_ms` | milliseconds from the tap to the first movement, null if never |
 | `first_collect_ms` | milliseconds from the tap to the first pickup, null if never |
 | `first_stamp_ms` | milliseconds from the tap to the first stamp, null if never |
+| `load_ms` | the city build the client measured for the load this session started in, null if never reported |
+| `load_tap_ms` | the player's own wait, tap to the first frame they could move, null if there was no trustworthy tap |
+| `load_tap_source` | who tapped: `input`, `boot-replay` or `synthetic` |
 
 Index: `(player_id, started_at)`. Retention: rows older than **30 days** are deleted, swept at most once an hour on insert.
 The funnel only needs recent sessions, so it does not keep history.
@@ -19,6 +22,20 @@ The funnel only needs recent sessions, so it does not keep history.
 `arrivals` is a different table with a different meaning: **one row per player**, the social record behind the welcome line
 ("N people walked into your city") and the traveler card (which reads the newest row's `from_city`). It must never be keyed
 per session, and nothing in the funnel writes to it.
+
+## The load sample, and which taps count
+
+`load_ms` and `load_tap_ms` are measured in the browser and ride the next ping; the first sample of a session wins, because
+that is the load the player actually waited for. They are different numbers from `first_move_ms`: `load_tap_ms` is the tap to
+the first frame the player *could* move, `first_move_ms` is the tap to the first movement, so it includes however long the
+player took to press a direction. Read `load_tap_ms` against the bands in `REAL-SESSIONS.md`; read `first_move_ms` as an
+upper bound.
+
+**Read `load_tap_source = 'input'` by default.** `synthetic` is a script's `.click()` and `boot-replay` is the early join the
+inline script replays after the bundle arrives, which carries the player's real tap but not a real first paint of the world.
+Filtering on `input` drops every machine by construction, and it sits on top of the `test_marker` exclusion that already
+keeps rigs out. A row with `load_tap_ms` null is not a zero: it means the tap could not be trusted, and it stays out of any
+average.
 
 ## What t0 is
 The tap. `first_*_ms` are measured from the moment the player taps Join or Continue adventure, not from the moment the

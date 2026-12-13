@@ -907,6 +907,8 @@ function firstTouches() {
   if (state._firstMoveMs != null && !got.firstMoveMs) out.firstMoveMs = state._firstMoveMs;
   if (state._firstCollectMs != null && !got.firstCollectMs) out.firstCollectMs = state._firstCollectMs;
   if (state._firstStampMs != null && !got.firstStampMs) out.firstStampMs = state._firstStampMs;
+  /* #371 the city-load sample goes once, on the next ping, and never in front of anything the player can feel */
+  if (state._loadSample && !got.load) out.load = state._loadSample;
   return Object.keys(out).length ? out : null;
 }
 /* #296 the safety net: one plain instruction for a player who has walked for 30 s and picked nothing up. */
@@ -3804,6 +3806,9 @@ function loop(t) {
       mark.tPlay = performance.now();
       (window.__cityLoadSamples = window.__cityLoadSamples || []).push({ id: mark.id, ms: Math.round(mark.tPlay - mark.t0),
         tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null });
+      /* #371 and the same row goes to the server on the next ping, so a real session's number can be read from the database
+         instead of dying with the tab. First sample of the session wins, which is the load the player actually waited for. */
+      try { state._loadSample = { city: mark.id, ms: Math.round(mark.tPlay - mark.t0), tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null }; } catch (e) { /* measurement only */ }
     }
     state._cityBusy = false;
     state._cityReveal = 0;
