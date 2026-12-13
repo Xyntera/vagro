@@ -1,0 +1,85 @@
+# The two real sessions, 2026-12-13
+
+The first two sessions that pass the human filter in `ops/FUNNEL.md` (unmarked, no ` QA` name, no `curl/`, no
+`HeadlessChrome` UA). Both arrived from `loxleyswap.com` and both ran Android Chrome 158 with tz_offset 330 (IST).
+Everything below is what the database holds. Where a sentence goes beyond a stored row it says so.
+
+The query behind every row: `SELECT` over `players`, `arrivals`, `stamps`, `traveler_meets`, `funnel_sessions`,
+`drop_claims`, `postcard_reads`, filtered to `p.name IN ('Dinkan','Explorer8092')`, ordered by time. Times are UTC.
+
+## Dinkan - p_7b9326aefa7c7afeae
+
+Note on the first two rows: the arrival row lands 0.1 s after the join, so it is the join's own record rather than a
+flight. Why it names delhi with `from_city` elysiumhub is not established by any row here - the stamp and the
+traveler are both in elysiumhub, and the player's final city is delhi.
+
+| time (UTC) | +s | what happened | source |
+|---|---|---|---|
+| 04:27:45.231 | 0 | joined, guest, district `none` | `players.joined_at` |
+| 04:27:45.330 | 0.1 | arrival row written: city **delhi**, `from_city` = elysiumhub | `arrivals` |
+| 04:27:45.333 | 0.1 | funnel session opens | `funnel_sessions.started_at` |
+| 04:27:52.785 | 7.0 | first move | `progress.moved` |
+| 04:27:53.207 | 7.4 | first pickup | `progress.pickup` |
+| 04:28:13.5 | 28.2 | first collect acknowledged by the server | `funnel_sessions.first_collect_ms` |
+| 04:30:46.423 | 181.2 | stamp in **elysiumhub** | `stamps.at` |
+| 04:30:47.760 | 182.5 | met the little traveler in elysiumhub | `traveler_meets.at` |
+| 04:32:00.804 | 255.6 | last ping (session ends) | `players.last_seen` |
+
+Final state: 300 points, streak 1, city `delhi`, position (-24.1, -36.1) moving, `facts.visits.elysiumhub = 2`.
+300 points = 15 welcome + 120 first stamp + **165 from pickups**.
+
+## Explorer8092 - p_ed3335e67a8861e4ad
+
+| time (UTC) | +s | what happened | source |
+|---|---|---|---|
+| 04:33:08.965 | 0 | joined, guest, district `india` | `players.joined_at` |
+| 04:33:08.997 | 0.03 | arrival recorded in elysiumhub, no `from_city` | `arrivals` |
+| 04:33:09.000 | 0.04 | funnel session 1 opens | `funnel_sessions` |
+| 04:33:17.9 | 8.9 | first move | `funnel_sessions.first_move_ms` / `progress.moved` |
+| 04:33:18.0 | 9.0 | first pickup | `progress.pickup` |
+| 04:33:18.7 | 9.8 | stamp in elysiumhub | `stamps.at` |
+| 04:33:48.3 | 39.4 | met the little traveler | `traveler_meets.at` |
+| 04:35:06.307 | 117.3 | funnel session 2 opens (a return visit) | `funnel_sessions` |
+| 04:35:11.3 | 122.4 | session 2 first move (5.0 s into it) | `funnel_sessions.first_move_ms` |
+| 04:35:12.0 | 123.1 | session 2 "first stamp" marker (5.7 s in, no new stamp row) | `funnel_sessions.first_stamp_ms` |
+| 04:36:14.977 | 186.0 | last ping (session ends) | `players.last_seen` |
+
+Final state: 190 points, streak 1, city elysiumhub, position (-14, -39.4) still, `facts.visits.elysiumhub = 2`.
+190 points = 15 welcome + 120 first stamp + **55 from pickups**.
+
+## The gap that matters
+
+Between the first pickup and the first stamp:
+
+- Explorer8092: **0.8 s** (pickup 9.0 s, stamp 9.8 s).
+- Dinkan: **153 s** (pickup 28.2 s by the funnel row, stamp 181.2 s).
+
+What the game was telling them during that gap, read from the client as it stands today: after the first move the
+phone chip reads `Stamp · Elysium Spire · <N> m` and the city goal bar is up, and the chip keeps naming the spire
+until it is stamped. So both players had the same instruction on screen for the whole gap. One followed it in under
+a second; the other spent two and a half minutes collecting, worth 165 points, with the instruction still up.
+
+What that means for the third player, stated as a question rather than a conclusion: the chip is a direction, not a
+command, and at least one of two real players treated the items as the content and the stamp as something to get to
+later. If the third player also collects before stamping, the collect step is not a step at all - it is the game.
+
+## What this data cannot say
+
+- **No position trail.** `players.pos` keeps only the last coordinate; there is no ping log and no `positions`
+  table, so nobody can reconstruct where either player walked, whether they were stuck, or how long they spent
+  within sight of the spire. The 153 s gap is a hole with a start and an end and nothing inside it.
+- **No per-pickup log.** Points are a total, so "165 from pickups" bounds the number of items (at 5-25 points each)
+  without saying which ones or in what order.
+- **Two clocks disagree.** Dinkan's first pickup is 7.4 s after the session in `progress.pickup` and 28.2 s in
+  `funnel_sessions.first_collect_ms`. One of the two is measuring from a different zero (the client's session start
+  versus the row's `started_at`). Until that is settled, funnel seconds and client progress seconds are not
+  interchangeable, and any table that mixes them is wrong.
+- **No intent.** Nothing here says what either player was reading, thinking or trying to do.
+
+## What it would take to keep it next time
+
+One table, written from the ping the client already sends every few seconds: `positions(player_id, ts, city, x, z)`,
+inserted at most once every 5 s per player and pruned to 14 days. That single table would answer every question
+above - where a player went, how long they stood still, whether they ever got near the spire, and whether a long
+first-stamp is exploration or a stuck player. It is the cheapest retention evidence the game could keep, and without
+it every future session is a start, an end and a guess about the middle.
