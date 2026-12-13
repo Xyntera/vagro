@@ -1,0 +1,31 @@
+/* #302 incident 1: after the first collect a new player must always have one instruction on screen. The old gate hid the
+   whole pill unless the spire was in frame, and the walk card had just been retired by the same collect, so a player who
+   collected away from the spire had nothing to read. The instruction stands from the first collect; only its distance
+   waits for the spire to be in view. This test fails on the build that shipped, where both hide conditions carried
+   !landmarkOnScreen(). */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+
+/* the hide conditions: nothing collected yet, and nothing else */
+const hides = [...app.matchAll(/if \(!state\._fgStamp && \(state\._collected \|\| 0\) < 1\) \{ if \(!el\.hidden\) el\.hidden = true; return; \}/g)].map(m => m[0]);
+assert.equal(hides.length, 2, 'both branches that can write the stamp pill carry the gate, and the gate is only the first collect');
+assert.ok(!/if \(!state\._fgStamp && \(\(state\._collected \|\| 0\) < 1 \|\| !landmarkOnScreen/.test(app), 'the instruction never waits for the spire to be in frame');
+/* the distance is the part that waits, in both branches */
+assert.ok(/\(d == null \|\| !landmarkOnScreen\(\)\) \? '' :/.test(app), 'the stamp branch drops the distance when the spire is off frame');
+assert.ok(/\(dist == null \|\| !landmarkOnScreen\(\)\) \? '' :/.test(app), 'the default branch does the same');
+/* and the handover still retires the walk card on the first collect */
+assert.ok(/if \(state\._collected === 1\) \{\s*try \{ touch\('_firstCollectMs'\); \} catch \(e\) \{\}\s*try \{ hideMoveHint\(true\); \} catch \(e\) \{\}/.test(app), 'the walk card still retires at the first collect');
+/* and on the narrow screens where CSS hides the pill (#187), the landmark chip carries the instruction once the first
+   collect has happened, instead of being hidden in an unstamped city */
+assert.ok(app.includes("const phoneHud = window.matchMedia('(max-width: 520px)').matches;"), 'the chip follows the same breakpoint the CSS uses to hide the pill');
+assert.ok(app.includes("if (phoneHud && firstCollected() && !state._remember) {"), 'on a phone the chip is the instruction after the first collect');
+assert.ok(app.includes("lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;"), 'and it is actually shown');
+/* and the pill stands down properly on a phone, so the chip's CSS rule (which keys off the pill's [hidden]) can match */
+assert.ok(app.includes("if (!state._fgStamp && window.matchMedia('(max-width: 520px)').matches) { if (!el.hidden) el.hidden = true; return; }"), 'the pill is hidden by attribute on a phone, not only by CSS');
+/* the chip carries the words, not a bare distance: the CSS prefix only exists while the pill is visible */
+assert.ok(app.includes("'Stamp · ' + nmShort + ' · ' + dist + ' m'"), 'the phone chip names what to do, not just how far');
+/* the phone chip renders attr(data-d), so the instruction has to survive that path too */
+assert.ok(app.includes("/^Stamp · /.test(txt) ? txt : v"), 'the compact phone chip renders the words when the text is the instruction');
+console.log('first goal gate: ok');
