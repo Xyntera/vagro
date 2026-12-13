@@ -17,6 +17,7 @@ window.addEventListener('unhandledrejection', function (e) { try { localStorage.
 <title>Vagro - Explore together</title>
 <meta name="description" content="Vagro - a small multiplayer world in the browser. Walk, ride and collect across cities." />
 <link rel="stylesheet" href="/style.min.css" />
+<link rel="modulepreload" href="/dist/app.js" />
 <script>/* #207: offline page only - see /sw.js, which caches nothing but /offline.html */
 if ("serviceWorker" in navigator) addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });</script>
 </head>
@@ -39,7 +40,7 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
       <div class="lk-intro-hero">
         <picture>
           <source type="image/webp" data-srcset="/hero-800.webp" />
-          <img data-src="/hero-800.jpg" alt="Illustration (not a game screenshot): city islands joined by a road, with stylized landmark towers, a houseboat, a car, a scooter and a waving boy" />
+          <img data-src="/hero-800.jpg" width="800" height="534" alt="Illustration (not a game screenshot): city islands joined by a road, with stylized landmark towers, a houseboat, a car, a scooter and a waving boy" />
         </picture>
         <script>/* #205: the intro illustration ships as an 800px WebP (72 KB) with an 800px JPEG fallback, instead of one 1200px 183 KB JPEG. #365 it is now set on the load event rather than at parse time: at parse time its 72 KB competed with the entry bundle for bandwidth on a slow connection, and the join card is the thing the player is waiting for, not the illustration. */ try{var w=document.currentScript.parentElement;var go=function(){try{if(localStorage.getItem('vagro.pref.lowdata')==='1')return;var s=w.querySelector('source[data-srcset]');if(s){s.srcset=s.dataset.srcset;delete s.dataset.srcset;}var i=w.querySelector('img[data-src]');if(i){i.src=i.dataset.src;delete i.dataset.src;}}catch(e){var i2=w&&w.querySelector&&w.querySelector('img[data-src]');if(i2){i2.src=i2.dataset.src;}}};if(document.readyState==='complete'){setTimeout(go,0);}else{addEventListener('load',function(){setTimeout(go,0);});}}catch(e){}</script>
         <div class="lk-intro-logo">Vagro</div>
