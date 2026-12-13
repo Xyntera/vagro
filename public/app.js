@@ -102,7 +102,7 @@ async function recoverStaleSession() {
       const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset() }) }); /* #375 the player's own clock */
       if (acc !== state.account) return false; // account changed while rejoining; leave the newer one alone
       state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
-      state._stampsEver = Number(r.player.stampsEver) || 0; /* #304 lifetime stamps, from the login payload */
+      state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */ /* #304 lifetime stamps, from the login payload */
       saveAccount();
       setPoints(r.player.points);
       if (state.panel === 'board') renderBoard();
@@ -883,6 +883,11 @@ function landmarkOnScreen() {
    where the three minutes went. The gate is now the first MOVE: one instruction on screen at all times, and its target is
    whatever the mission step is (the spire at spawn, the nearest gem once the stamp is done). */
 function firstCollected() { return (state._collected || 0) >= 1 || !!state._mvSeen; }
+/* #349 the spires this player has already stamped, seeded into the session passport from the login payload. Without it a returning
+   player's mission asked them to walk to a spire they stamped yesterday, which pays nothing (#380): measured on the live domain, a
+   second session resumed with the chip reading "Stamp · Elysium Spire · 9 m" for a city already in the stamps table. Never
+   overwrites a city the session already has, and a payload without the list leaves the mission exactly as it was. */
+function seedPassport(p) { try { if (p && Array.isArray(p.stamped)) { state._passport = state._passport || {}; for (const c of p.stamped) if (c && !state._passport[c]) state._passport[c] = 1; } } catch (e) { /* the mission still works without it */ } }
 /* #298 first-touch times, measured on the client and sent as numbers: the server stores them once per session and never
    overwrites, so the funnel can say how long each step took, not only whether it happened. Milliseconds from the
    session start, which is the join. */
@@ -4667,7 +4672,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   try {
     const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look, tz: -new Date().getTimezoneOffset() }) }); /* #375 */
     state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district, look: r.player.look };
-    state._stampsEver = Number(r.player.stampsEver) || 0;
+    state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */
     saveAccount();
     setPoints(r.player.points);
     window.LW_PLAYER_NAME = r.player.name; if (window.LWElysium && window.LWElysium.sessionStamp) window.LWElysium.sessionStamp(state.city);
@@ -5680,7 +5685,7 @@ function boot() {
           const r = await api('/privy/verify', { method: 'POST', body: JSON.stringify({ mode: 'auto', email: em, code }) });
           if (r.needsJoin) { state.emailTicket = r.ticket; st.textContent = 'Email verified. Now enter your name, tick the 18+ box and tap Join with email.'; $('ob-email-code').hidden = true; $('ob-email-go').hidden = true; $('ob-join').textContent = 'Join with email'; $('ob-name').focus(); return; }
           state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
-      state._stampsEver = Number(r.player.stampsEver) || 0; /* #304 lifetime stamps, from the login payload */
+      state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */ /* #304 lifetime stamps, from the login payload */
           saveAccount(); st.textContent = 'Welcome back, ' + r.player.name + '. Loading...'; setTimeout(() => location.reload(), 700);
         }
       } catch (e) { st.textContent = (e.message && /no explorer/.test(e.message)) ? 'No explorer is saved with this email yet. Play as guest, then tap Email in the menu to save it.' : (e.message || 'Something went wrong. Try again.'); }
@@ -6874,7 +6879,7 @@ async function acctSubmit(ev) {
       if (ACCT.mode === 'link') { st.textContent = 'Saved. This explorer is now linked to ' + r.email + '.'; pushToast('Explorer saved to ' + r.email, 'invite', true); ACCT.step = 'done'; $('acct-code').hidden = true; $('acct-go').hidden = true; }
       else {
         state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
-      state._stampsEver = Number(r.player.stampsEver) || 0; /* #304 lifetime stamps, from the login payload */
+      state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */ /* #304 lifetime stamps, from the login payload */
         saveAccount(); st.textContent = 'Welcome back, ' + r.player.name + '. Reloading...'; setTimeout(() => location.reload(), 900);
       }
     }
