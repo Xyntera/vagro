@@ -3808,7 +3808,13 @@ function loop(t) {
         tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null });
       /* #371 and the same row goes to the server on the next ping, so a real session's number can be read from the database
          instead of dying with the tab. First sample of the session wins, which is the load the player actually waited for. */
-      try { state._loadSample = { city: mark.id, ms: Math.round(mark.tPlay - mark.t0), tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null }; } catch (e) { /* measurement only */ }
+      /* #373 keep the first USABLE sample, never replace it: a travel-triggered city load has no tap, so its sample has no
+         source and the server can never store it - letting that one overwrite a good sample would lose the session's number. */
+      try {
+        const next = { city: mark.id, ms: Math.round(mark.tPlay - mark.t0), tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null };
+        const usable = next.tapSource === 'input' || next.tapSource === 'synthetic' || next.tapSource === 'boot-replay';
+        if (!state._loadSample || (usable && !state._loadSampleUsable)) { state._loadSample = next; state._loadSampleUsable = usable; }
+      } catch (e) { /* measurement only */ }
     }
     state._cityBusy = false;
     state._cityReveal = 0;
