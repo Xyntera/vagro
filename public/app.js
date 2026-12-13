@@ -454,7 +454,9 @@ function hideMoveHint(remember) {
 let idleNudgeT = 0;
 function idleNudgeOn() {
   const sp = moveHintEl() && moveHintEl().querySelector('span');
-  if (sp && sp.textContent !== 'drag anywhere to walk') sp.textContent = 'drag anywhere to walk';
+  /* #341 the nudge used to say "drag anywhere to walk", which the pad measurement contradicts: a drag on the world moves the
+     player 0.00 m and a drag on the pad moves them 3.55 m. The card names the pad in both states now. */
+  if (sp && sp.textContent !== 'drag the pad to walk') sp.textContent = 'drag the pad to walk';
 }
 function idleNudgeOff() {
   const tc = document.getElementById('thumb-cue'); if (tc) tc.classList.remove('is-idle');
@@ -478,7 +480,7 @@ try {
      anywhere - and because the retire path also skipped `seenmove`, the card could come back later. The card now retires where
      the player actually moves (the frame loop, which records seenmove in the same tick) or where they collect, and nowhere else.
      A player who taps and does not walk keeps the instruction that tells them how to walk, and the idle nudge still escalates it
-     to "drag anywhere to walk" at eight seconds. */
+     to "drag the pad to walk" at eight seconds. */
 } catch { /* no listeners: the 12s timer still retires it */ }
 let panelOpener = null;
 function isShown(el) {

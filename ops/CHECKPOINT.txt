@@ -1,4 +1,4 @@
-time: Sun Dec 13 10:46:23 IST 2026
-current item: #339 the stamp card gives way to the player (live 8e3e5ee); first 30 s of a new player measured on live
-next step: decide on writing seenmove wherever the walk cue is dismissed
-last main commit: 8e3e5ee #339 the stamp card gives way to the player: the first pickup closes it, and so does walking off (#331)
+time: Sun Dec 13 10:52:49 IST 2026
+current item: #340 shipped and verified live with a real pad gesture (3.55 m, card retired); the walk card names the verb but not the pad
+next step: main's call on the card wording
+last main commit: 90cdce2 #340 the first instruction appears on the first move, and a tap no longer retires the walk card (#332)
