@@ -1566,6 +1566,7 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #move-hint { visibility: hid
 .lk-goal, #landmark-hint, #first-goal { background: #0e1016 !important; }
 /* #226 one distance number: while the landmark goal pill is on screen it owns the distance, so the standalone distance chip steps aside and comes back the moment that pill goes. The chip keeps its Copy meet link button. */
 body:has(#first-goal:not([hidden])) #landmark-hint-text { display: none; }
+body:has(#daily-line:not([hidden])) #landmark-hint-text{display:none} /* #327 during the collect step the daily line carries "Collect 5 items 0/5", so the chip's no-target line stands down on the same conditions that render it - keyed on the attribute, so the slot can never go blank */
 .lk-hud .lk-brand, .lk-hud .lk-pill, .lk-hud .lk-icon { background: #0e1016 !important; }
 #drop-chip { background: linear-gradient(90deg, #2a1206, #1c0e04) !important; }
 #landmark-hint-text[data-d]:not([data-d=""]) { background: #0e1016; }
