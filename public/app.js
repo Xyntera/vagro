@@ -3415,8 +3415,10 @@ function placeNameTag(tag,x,y,z,occupied,baseY){
     edge or behind the camera, so the feet have to project into the frame as well before the chip draws.
     #312 the feet are at the ground UNDER the avatar, not at world y=0: projecting sea level dropped the chip for anyone
     flying, standing on a hilltop or on a roof, which is the opposite of the defect this guard was added for. */
- _v2.set(x, Number.isFinite(baseY) ? baseY : 0, z).project(camera);
- if(_v2.z>1||Math.abs(_v2.y)>1.05){tag.el.style.display='none';return;}
+ if (Number.isFinite(baseY)) { /* #312 no base height means no feet check: defaulting to sea level would silently drop the chip for anyone above it */
+   _v2.set(x, baseY, z).project(camera);
+   if(_v2.z>1||Math.abs(_v2.y)>1.05){tag.el.style.display='none';return;}
+ }
  const text=tag.el.textContent,measureKey=text+'|'+innerWidth;
  if(tag._nameMeasure!==measureKey){
   tag.el.style.display='block';tag.el.style.visibility='hidden';tag.el.style.maxWidth=Math.min(240,innerWidth-16)+'px';
