@@ -63,6 +63,26 @@ What that means for the third player, stated as a question rather than a conclus
 command, and at least one of two real players treated the items as the content and the stamp as something to get to
 later. If the third player also collects before stamping, the collect step is not a step at all - it is the game.
 
+## What each of them had on screen at the divergence
+
+Read from the client as it stood when they played (before today's #340 and #341), not from memory:
+
+- Until their first pickup, the screen held the walk card and nothing else. The mission chip, the streak pill and the
+  city goal bar were all gated on the first COLLECT (#302/#297), so before that pickup there was one card and no
+  direction.
+- The first pickup is the moment the chip appeared, reading `Stamp · Elysium Spire · <N> m`, with the city goal bar
+  underneath it and the walk card retiring in the same handler.
+- From there the chip named the spire and did not change until the spire was stamped. Nothing else on either screen
+  was an instruction.
+
+So at the moment they diverged, both players were looking at the same three things: the avatar, the spire with its
+distance in the chip, and the city goal bar. Explorer8092 walked to it in 0.8 s. Dinkan kept the same chip up for
+153 s while collecting 165 points of items. The screens did not differ; the behaviour did.
+
+Caveat for the third player: today's build shows that chip from the first MOVE instead of the first collect, and the
+walk card now names the pad. A player who arrives after #340 sees a strictly more instructed screen at this moment
+than these two did, so the comparison for player 3 is against today's build, not against this table.
+
 ## What this data cannot say
 
 - **No position trail.** `players.pos` keeps only the last coordinate; there is no ping log and no `positions`
