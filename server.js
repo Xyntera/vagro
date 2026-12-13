@@ -1517,7 +1517,7 @@ async function handleApi(req, res, url, parts) {
          the leaderboard publishes player ids, so an anonymous caller could walk it and collect them. Only the authenticated
          response carries wallet and walletVerified; the client already sends its bearer token on this call. */
       const pub = Object.assign(publicPlayer(player), { stampsEver, stamped });
-      if (!authed) { delete pub.wallet; delete pub.walletVerified; }
+      if (!authed) { delete pub.wallet; delete pub.walletVerified; delete pub.stamped; } /* #350 the stamped cities are game data, not personal, but the leaderboard publishes player ids: an anonymous caller could read which cities any player has stamped. Same shape as the wallet leak above, smaller. */
       return send(res, 200, { player: pub, visit: { streak: v.streak, returned: v.returned }, welcome });
     }
     const authRes = checkToken(player.token, req.headers.authorization);
