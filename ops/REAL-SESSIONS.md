@@ -97,6 +97,35 @@ than these two did, so the comparison for player 3 is against today's build, not
   an arithmetic error on my side, corrected 2026-12-13.
 - **No intent.** Nothing here says what either player was reading, thinking or trying to do.
 
+## The trail, now that it is kept (#344)
+
+`positions(player_id, ts, city, x, z)` is live: one row per player per five seconds, written from the ping, pruned to
+the funnel retention in the same sweep. Verified on the live domain the day it shipped - a rig walking spawn to the
+spire to the east left four rows over 24 s: `(0, -16.6) -> (0, -20.1) -> (0, -20.1) -> (8.9, -20.9)`.
+
+Three questions it answers, as one query each, so player 3 costs a paste rather than an afternoon:
+
+```sql
+-- how far did they walk, and how long did they stand still
+WITH t AS (SELECT ts, x, z, lag(ts) OVER (ORDER BY ts) pt, lag(x) OVER (ORDER BY ts) px, lag(z) OVER (ORDER BY ts) pz
+           FROM positions WHERE player_id = $1 AND ts::date = current_date)
+SELECT round(sum(sqrt((x-px)^2 + (z-pz)^2))::numeric, 1) AS metres_walked,
+       count(*) FILTER (WHERE sqrt((x-px)^2 + (z-pz)^2) < 0.5) * 5 AS seconds_still,
+       round(max(extract(epoch FROM ts - pt))::numeric, 0) AS longest_gap_s
+FROM t WHERE pt IS NOT NULL;
+
+-- did they ever get near the spire
+SELECT min(round(sqrt(x*x + (z+26)^2)::numeric, 1)) AS closest_to_spire_m FROM positions
+WHERE player_id = $1 AND ts::date = current_date;
+
+-- where were they in the gap between the first pickup and the first stamp
+SELECT to_char(ts, 'HH24:MI:SS') AS at, round(x::numeric,1) AS x, round(z::numeric,1) AS z
+FROM positions WHERE player_id = $1 ORDER BY ts;
+```
+
+The rig trail above is the only one in the table so far and it is a rig, not a player: it proves the mechanism, not a
+behaviour. The first real trail is the one worth reading.
+
 ## What it would take to keep it next time
 
 One table, written from the ping the client already sends every few seconds: `positions(player_id, ts, city, x, z)`,
