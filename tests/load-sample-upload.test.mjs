@@ -9,19 +9,29 @@ const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const doc = readFileSync(new URL('../ops/FUNNEL.md', import.meta.url), 'utf8');
 
 /* client: the sample is kept and sent once, on the ping's existing first-touch channel */
-assert.ok(/state\._loadSample = \{ city: mark\.id, ms: Math\.round\(mark\.tPlay - mark\.t0\), tapMs:/.test(app), 'the client keeps the sample');
+assert.ok(/const next = \{ city: mark\.id, ms: Math\.round\(mark\.tPlay - mark\.t0\), tapMs:/.test(app), 'the client builds the sample');
+assert.ok(/state\._loadSample = next;/.test(app), 'and keeps it');
 assert.ok(/if \(state\._loadSample && !got\.load\) out\.load = state\._loadSample;/.test(app), 'and sends it on the next ping, once');
-assert.ok(app.indexOf('state._loadSample = { city') > app.indexOf('(window.__cityLoadSamples = window.__cityLoadSamples || []).push'), 'it is set after the sample is pushed, never before');
+assert.ok(app.indexOf('const next = { city') > app.indexOf('(window.__cityLoadSamples = window.__cityLoadSamples || []).push'), 'it is set after the sample is pushed, never before');
 
 /* server: one row per session, first sample only, and only for a known tap source */
 assert.ok(/ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text/.test(server), 'the columns exist');
 assert.ok(/async loadMark\(playerId, sid, city, ms, tapMs, src\)/.test(server), 'the store has one write path for it');
 assert.ok(/\['input', 'synthetic', 'boot-replay'\]\.includes\(src\)/.test(server), 'only a known source is stored');
 assert.ok(/WHERE funnel_sessions\.load_ms IS NULL/.test(server), 'the first sample of the session wins');
-assert.ok(/firstGot\.push\('load'\)/.test(server), 'the client is only told it landed when the write resolved');
-assert.ok(/if \(await store\.loadMark\(/.test(server), 'the ping awaits the write before echoing it, like the other first-touch keys');
+assert.ok(/firstGot\.push\('load'\)/.test(server), 'the client is told when the write resolved');
+/* #373 the ack is conclusive, not success-only: a duplicate or an unusable source must stop the retry too, or the client
+   re-sends on every ping for the life of the page, and a lost ack loses the number as well as costing work */
+assert.ok(/return r\.rowCount > 0 \? 'stored' : 'already';/.test(server), 'a duplicate is an outcome, not a failure');
+assert.ok(/if \(a === null\) return 'rejected';/.test(server), 'an unusable value is rejected, not retried');
+assert.ok(/if \(!\['input', 'synthetic', 'boot-replay'\]\.includes\(src\)\) return 'rejected';/.test(server), 'an unusable source is rejected, not retried');
+assert.ok(/if \(st\) firstGot\.push\('load'\);/.test(server), 'and every conclusive outcome is acked');
+/* #373 the client keeps the first usable sample: a travel load has no tap and must not overwrite a good one */
+assert.ok(/const usable = next\.tapSource === 'input'/.test(app), 'the client knows which samples are usable');
+assert.ok(/if \(!state\._loadSample \|\| \(usable && !state\._loadSampleUsable\)\)/.test(app), 'and never replaces a usable sample with an unusable one');
+assert.ok(/const st = await store\.loadMark\(/.test(server), 'the ping awaits the write before echoing it, like the other first-touch keys');
 assert.ok(/body\.first\.load/.test(server), 'the server reads it from the first-touch payload the client sends, not from the top level');
-assert.ok(/async loadMark\(\) \{ return false; \}/.test(server), 'the development store answers too, so a ping cannot throw');
+assert.ok(/async loadMark\(\) \{ return 'rejected'; \}/.test(server), 'the development store answers too, so a ping cannot throw');
 
 /* the reading rule is written where the query is described */
 assert.ok(/Read `load_tap_source = 'input'` by default/.test(doc), 'the funnel says which taps count');
