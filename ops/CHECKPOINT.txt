@@ -1,4 +1,4 @@
-time: Sun Dec 13 11:59:50 IST 2026
-current item: #351 intro card: a returning player gets one line, not the new-player paragraph (live de02ec6)
-next step: hold; read tomorrow's real returning session
-last main commit: de02ec6 #351 intro card: a returning player gets one line instead of the new-player paragraph (#344)
+time: Sun Dec 13 14:48:31 IST 2026
+current item: camera clipping reproduction withdrawn: the 72 hits were the player's own car; with it excluded 0 of 655 frames, nearest world geometry 8.99u
+next step: build a close-pass route past a known tower before claiming either way
+last main commit: bc04b1d #352 side streets in every city that has room for them (measured all 40) (#345)
