@@ -1,4 +1,4 @@
-time: Sun Dec 13 10:10:15 IST 2026
-current item: #333 the return line's wait is capped at ten seconds; #332 the lost-race line matches on the pickup's stamp; post-chain state measured on the live domain (one instruction, then nothing)
-next step: build the last-arrival line if main approves; otherwise next item from the list
-last main commit: 0db2d21 #332 the lost-race line matches on the pickup's stamp, so it can only replace its own toast (#326)
+time: Sun Dec 13 10:25:29 IST 2026
+current item: #335 human filter on the traveler query (live via #327); #336 the return line clock starts when it claims the slot; deploy gate: resume is opt-in and a dirty tree refuses
+next step: the loxleyswap question from main; polish the toast+line duplicate; watch for a second real arrival
+last main commit: 884456c #336 the return line's twelve seconds start when it claims the slot, not when CSS happens to show it (#328)
