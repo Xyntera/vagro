@@ -1,4 +1,4 @@
-time: Sun Dec 13 04:19:30 IST 2026
-current item: #299 return line live
+time: Sun Dec 13 04:28:49 IST 2026
+current item: #300 return line and share pill take turns, live
 next step: review debt on 949392ee, f21969fb, 1d086047; chip before/after frame; funnel numbers once real sessions exist
-last main commit: 241461e onboarding: the line a first session ends on (#299) (#296)
+last main commit: 60a18d2 onboarding: the return line and the share pill take turns (#300) (#297)
