@@ -2783,6 +2783,7 @@ async function resyncPointsRetry(attempts = 5, delay = 2000) {
   return false;
 }
 async function onCollect(p) {
+  try { stampCardGivesWay(); } catch (e) { /* a card must never block a pickup */ }
   const account=state.account;
   const collectSeq=state._collectSeq=(state._collectSeq||0)+1;
   const cty = state.city, gen = state._cityGen, sync = pickupSetId; // pinned: response handlers must not touch a city the player has since left
@@ -3798,6 +3799,7 @@ function loop(t) {
   /* #313 only a real walk records the cue as seen. The walk is player.moving, the same flag the ping sends,
      never the player's position: the spawn drifts by itself and a position check retired the cue untouched.
      It runs whether or not the card is still up, so a player who taps the world first and then walks still counts. */
+  { const ca = state._cardAt; if (ca && player) { const el = $('landmark-arrival'); if (el && !el.hidden && Date.now() - ca.t > 1500 && Math.hypot(player.x - ca.x, player.z - ca.z) > 2.5) hideArrival(); } } /* #339 */
   if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff(); /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
   if (t - (state._mmT || 0) > 120) { state._mmT = t; try { updateMissionMarker(); } catch (e) { /* a marker must never break a frame */ } } /* #328 */
   if (!state._idleArmed && !state._mvSeen) { const _tc = document.getElementById('thumb-cue'); if (_tc && !_tc.hidden) armIdleNudge(); } /* #366 the clock starts on the first frame the player can actually see the pad and move, so the pulse lands 8 s into their session and not 8 s into the page's */
@@ -4162,9 +4164,14 @@ function showArrival(nm) {
   el.hidden = !!panelOpen; // stamp lands either way; the banner yields to any open side panel
   try { postcardsShow(state.city); state._pcShownAt = Date.now(); } catch { /* a postcard never blocks a stamp */ } /* #372 */
   try { claimStamp(state.city); } catch { /* a reward must never block a stamp */ } /* #380 */
-  if (!panelOpen) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
+  if (!panelOpen) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); state._cardAt = player ? { x: player.x, z: player.z, t: Date.now() } : null; }
 }
-function hideArrival() { const el = $('landmark-arrival'); if (el) { el.hidden = true; el.classList.remove('is-cards'); } clearTimeout(arrivalTimer);
+/* #339 the stamp card is a reward, not a wall. A new player stamps, the gems are two metres away and glowing, and the first
+   thing they do is walk into one - behind a modal that says "Goal done: Stamp a landmark". So the card gives way to the player:
+   the first pickup closes it, and so does walking 2.5 m away from where it opened, after a 1.5 s beat so a glance is not a
+   dismissal. A player who stands still and reads keeps the full eight seconds. */
+function stampCardGivesWay() { const el = $('landmark-arrival'); if (el && !el.hidden) { hideArrival(); return true; } return false; }
+function hideArrival() { const el = $('landmark-arrival'); if (el) { el.hidden = true; el.classList.remove('is-cards'); } clearTimeout(arrivalTimer); state._cardAt = null;
 }
 /* #423 the stamp card used to be a one-shot: it hid itself after eight seconds and nothing in that city brought it back.
    The landmark line and the passport row now re-open the same card. Re-opening stamps nothing, awards nothing and records
@@ -4184,6 +4191,7 @@ function reopenStampCard() {
   el.hidden = false;
   try { postcardsShow(state.city); } catch { /* a postcard never blocks the card */ }
   clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000);
+  state._cardAt = player ? { x: player.x, z: player.z, t: Date.now() } : null;
 }
 /* #381 meeting a city's traveler: the server decides the reward and the once-a-day rule, and the toast names the person and
    where they came from, so the reward teaches what it is rewarding. */
