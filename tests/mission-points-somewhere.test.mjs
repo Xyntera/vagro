@@ -9,8 +9,8 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
-assert.ok(app.includes("const stepNow = missionStep(), tgt = (stepNow === 'collect' || stepNow === 'traveler') ? missionTarget() : null;"), 'the chip asks which step is current and where its target is');
-assert.ok(app.includes("setChip((stepNow === 'collect' ? 'Gem' : 'Traveler') + ' · ' + d + ' m', true);"), 'and names the step with its distance');
+assert.ok(app.includes("const stepNow = missionStep(), tgt = stepNow ? missionTarget() : null;"), 'the chip asks which step is current and where its target is');
+assert.ok(app.includes("setChip(d == null ? (STEP_FULL[stepNow] || 'Next') : ((STEP_SHORT[stepNow] || 'Next') + ' · ' + d + ' m'), true);"), 'with a target it names the step and the distance, without one it names the step alone');
 assert.ok(app.includes("else { lh.classList.add('is-share'); setChip(nm.replace(/ \\([^)]*\\)\\s*$/, '') + ' ★ · Share this card', true); }"), 'the share line returns only when no step has a target');
 /* the target itself is the nearest live pickup, which missionTarget already answers for the collect step */
 assert.ok(app.includes("for (const q of pickups) { if (!q.alive) continue;"), 'collect aims at a live pickup, not a dead one');

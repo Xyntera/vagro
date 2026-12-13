@@ -767,6 +767,10 @@ function missionTarget() {
   if (!step) return null;
   if (step === 'stamp') return { x: 0, z: -26, kind: 'stamp' };
   if (step === 'traveler' && state._trav) return { x: state._trav.x, z: state._trav.z, kind: 'traveler' };
+  /* #325 the trail step is the one right after the stamp, and it had no target at all, so the chip fell back to the share
+     line while the pill asked the player to visit another city. The trail's next stop is a city, not a point, so the target
+     is the exit that leads out of this one: the road gate when the city has one. */
+  if (step === 'trail') { const g = worldData && worldData.roadGate; return (g && Number.isFinite(g.x) && Number.isFinite(g.z)) ? { x: g.x, z: g.z, kind: 'trail' } : null; }
   if (step === 'collect' && player) {
     let best = null, bd = 1e9;
     for (const q of pickups) { if (!q.alive) continue; const d = Math.hypot(q.x - player.x, q.z - player.z); if (d < bd) { bd = d; best = q; } }
@@ -3747,8 +3751,17 @@ function loop(t) {
            collect or the traveler - the one instruction on a phone pointing at a place the player had finished with. Every
            mission step points somewhere now: while collect or the traveler is the current step the chip names it and its
            distance to the nearest live target, and the share line comes back only when there is no such step. */
-        const stepNow = missionStep(), tgt = (stepNow === 'collect' || stepNow === 'traveler') ? missionTarget() : null;
-        if (tgt) { lh.classList.remove('is-share'); const d = Math.round(Math.hypot(tgt.x - player.x, tgt.z - player.z)); setChip((stepNow === 'collect' ? 'Gem' : 'Traveler') + ' · ' + d + ' m', true); }
+        /* #325 the rule, not the two cases the reviewer found: the chip names the CURRENT step, always. With a target it
+           adds the distance; without one it names the step alone, because on a phone the pill is CSS-hidden and a hidden
+           chip would leave that player with a blank slot. The share line only appears when there is no step at all. */
+        const stepNow = missionStep(), tgt = stepNow ? missionTarget() : null;
+        const STEP_SHORT = { collect: 'Gem', traveler: 'Traveler', trail: 'Next city', stamp: 'Stamp' };
+        const STEP_FULL = { collect: 'Collect 5 items', traveler: 'Find the traveler', trail: 'Visit another city', stamp: 'Stamp the spire' };
+        if (stepNow) {
+          lh.classList.remove('is-share');
+          const d = tgt ? Math.round(Math.hypot(tgt.x - player.x, tgt.z - player.z)) : null;
+          setChip(d == null ? (STEP_FULL[stepNow] || 'Next') : ((STEP_SHORT[stepNow] || 'Next') + ' · ' + d + ' m'), true);
+        }
         else { lh.classList.add('is-share'); setChip(nm.replace(/ \([^)]*\)\s*$/, '') + ' ★ · Share this card', true); }
       } else {
         /* #302 incident 1: on a phone the Stamp pill is hidden by CSS (#187) and this chip is meant to carry the stamp
