@@ -3727,14 +3727,20 @@ function loop(t) {
   if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff(); /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
   if (t - (state._mmT || 0) > 120) { state._mmT = t; try { updateMissionMarker(); } catch (e) { /* a marker must never break a frame */ } } /* #328 */
   if (!state._idleArmed && !state._mvSeen) { const _tc = document.getElementById('thumb-cue'); if (_tc && !_tc.hidden) armIdleNudge(); } /* #366 the clock starts on the first frame the player can actually see the pad and move, so the pulse lands 8 s into their session and not 8 s into the page's */
-  { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city]; if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true; const t = 'Prague (proto) · local dev preview · schematic geography · no stamps or points in preview'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (!nm && !state.transit && !state._protoPrague && LABEL_ONLY_LANDMARKS[state.city] && player && state.stage === 'play') { /* Lagos Island: the built landmark gets its name pill only. Not in LANDMARK_NAMES on purpose: no meet link, no stamp or passport star, no trail entry. */ lh.hidden = false; lh.classList.remove('is-share'); { const fgl = $('first-goal'); if (fgl) fgl.hidden = true; } /* #184 no stamp here, so no stale 'Stamp the ...' goal pill */ if (mb) mb.hidden = true; const t = LABEL_ONLY_LANDMARKS[state.city] + ' · ' + Math.round(Math.hypot(player.x, player.z + 26)) + ' m'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (nm && player && state.stage === 'play') { /* #371 in a city the chip was a bare "36 m" whenever the pill was not carrying the same distance: a number with no subject, and the second distance on screen when it was. The pill always names its subject, so in cities the chip retires; the label-only districts keep theirs, because there it is the only thing that names the place. */ /* #423 once the landmark is stamped the line comes back as the way to its card: the name and the star, no second
+  { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city];
+    /* #320 one writer for the chip's text and its instruction flag: two of the five branches used to leave the flag from
+       whatever the previous screen wrote, so a stale '1' rendered the legend where a crossing line belonged and a stale ''
+       reduced the crossing line to a bare "40 m". The transit and proto lines are the only text saying where the player is
+       going, so they always render their words. */
+    const setChip = (t, instr) => { if (!lht) return; if (lht.textContent !== t) lht.textContent = t; const f = instr ? '1' : ''; if (lht.dataset.instr !== f) lht.dataset.instr = f; };
+    if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true; setChip('Prague (proto) · local dev preview · schematic geography · no stamps or points in preview', true); } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; setChip(t, true); } else if (!nm && !state.transit && !state._protoPrague && LABEL_ONLY_LANDMARKS[state.city] && player && state.stage === 'play') { /* Lagos Island: the built landmark gets its name pill only. Not in LANDMARK_NAMES on purpose: no meet link, no stamp or passport star, no trail entry. */ lh.hidden = false; lh.classList.remove('is-share'); { const fgl = $('first-goal'); if (fgl) fgl.hidden = true; } /* #184 no stamp here, so no stale 'Stamp the ...' goal pill */ if (mb) mb.hidden = true; setChip(LABEL_ONLY_LANDMARKS[state.city] + ' · ' + Math.round(Math.hypot(player.x, player.z + 26)) + ' m', false); } else if (nm && player && state.stage === 'play') { /* #371 in a city the chip was a bare "36 m" whenever the pill was not carrying the same distance: a number with no subject, and the second distance on screen when it was. The pill always names its subject, so in cities the chip retires; the label-only districts keep theirs, because there it is the only thing that names the place. */ /* #423 once the landmark is stamped the line comes back as the way to its card: the name and the star, no second
          distance, and a tap that re-opens the same card after its eight seconds are gone. */
       const stampedHere = !!(state._passport && state._passport[state.city]);
       const phoneHud = window.matchMedia('(max-width: 520px)').matches; /* #302 the same breakpoint style.css uses to hide the pill */
       if (stampedHere && state._remember) { lh.hidden = true; } /* #300 one line at a time for the whole first session: the share pill waits until the return line has had its moment */
       else if (stampedHere) { lh.hidden = false; lh.classList.add('is-share'); if (mb) mb.hidden = true;
         const st = nm.replace(/ \([^)]*\)\s*$/, '') + ' ★ · Share this card';
-        if (lht) { if (lht.textContent !== st) lht.textContent = st; if (lht.dataset.instr !== '1') lht.dataset.instr = '1'; } /* #318 the share line is an instruction too */
+        setChip(st, true); /* #318 the share line is an instruction too */
       } else {
         /* #302 incident 1: on a phone the Stamp pill is hidden by CSS (#187) and this chip is meant to carry the stamp
            instruction. Hiding it here too left a player who collected a gem away from the spire with nothing to read.
@@ -3745,7 +3751,9 @@ function loop(t) {
           lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;
         }
         else { lh.hidden = true; lh.classList.remove('is-share'); if (mb) mb.hidden = true; }
-      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const phoneInstr = phoneHud && !state._remember && (firstCollected() || state._fgStamp);
+      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); /* #320 on a phone the chip is the instruction, so Hints on does not put the hundred-character legend in it: that player
+         gets the short stamp line like everyone else. The legend keeps its desktop rendering. */
+      const phoneInstr = phoneHud && !state._remember;
       const hintsLine = 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler');
       const plainLine = nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '');
       /* #318 on a phone the chip IS the instruction, so it wins over the verbose Hints line: that line is a legend, and a
@@ -3755,7 +3763,7 @@ function loop(t) {
        the phone rule used to test for a "Stamp · " prefix, so with Hints on - where the text is the long hints line - it read
        the chip as a bare distance and showed a player "17 m" with no words at all. */
       const isInstr = !!discovery.hudHint || phoneInstr || hintsOn;
-      if (!stampedHere && lht) { if (lht.textContent !== t) lht.textContent = t; const f = isInstr ? '1' : ''; if (lht.dataset.instr !== f) lht.dataset.instr = f; }
+      if (!stampedHere) setChip(t, isInstr);
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); if (state._trailCity !== state.city) { state._trailLine = null; state._trailCity = null; } /* #441 a trail line belongs to the city it was stamped in */ }
       if (!state._lmR) { let r = 0; for (const c of (worldData.colliders || [])) if (c.x === 0 && c.z === -26 && !c.off && c.r > r) r = c.r; state._lmR = r || 8; }
@@ -5462,14 +5470,10 @@ function startPresence() {
          phone's first screen, under a mission chip and over a walk card - three instructions at once, which is the thing
          this screen is supposed to stop doing. Each tip is now one short line. */
       const tips = ['Pick a place on the map to travel there', walkTip(leftyOn()), 'Walk into glowing items to collect points', 'Open Menu for chat, map, goals and settings'];
-      /* #319 one thing per slot: while the walk card owns the screen the tips wait for it. The card retires on the first
-         move, so this costs a few seconds; the retry is capped so a player who never moves is not kept in a loop. */
-      const tipWhenClear = (text, delay, tries) => setTimeout(() => {
-        const card = moveHintEl();
-        if (card && !card.hidden && tries > 0) { tipWhenClear(text, 1500, tries - 1); return; }
-        try { pushToast(text, 'tip', true); } catch (e) { /* a tip must never break a frame */ }
-      }, delay);
-      if (prefGet('hints', 'off') === 'on') tips.forEach((t, i) => tipWhenClear(t, 2500 + i * 4200, 20));
+      /* #320 on a phone Hints means "the chip shows the words", which is what the toggle promises: a tip toast would be a
+         second instruction in the same minute as the walk card and then the mission pill. The tips stay on desktop. */
+      const tipsPhone = window.matchMedia('(max-width: 520px)').matches;
+      if (prefGet('hints', 'off') === 'on' && !tipsPhone) tips.forEach((t, i) => setTimeout(() => { try { pushToast(t, 'tip', true); } catch (e) { /* a tip must never break a frame */ } }, 2500 + i * 4200));
     }
   } catch { /* storage blocked: skip tips */ }
   { // connection state: tell the player when they are offline, and refresh at once on return so frozen or ghost players clear
