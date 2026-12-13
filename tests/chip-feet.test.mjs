@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
-assert.ok(app.includes('_v2.set(x, Number.isFinite(baseY) ? baseY : 0, z).project(camera);'), 'the feet project at the given base height');
+assert.ok(app.includes('if (Number.isFinite(baseY)) {'), 'the feet check is skipped when no base height is given, rather than defaulting to sea level');
 assert.ok(!app.includes('_v2.set(x,0,z).project(camera)'), 'sea level is not the feet');
 assert.ok(app.includes('function placeNameTag(tag,x,y,z,occupied,baseY)'), 'the base height is a parameter');
 /* both call sites pass the avatar's own group height */
