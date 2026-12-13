@@ -1106,8 +1106,24 @@ function syncDailyLine() {
     el.hidden = false;
     if (!state._remember.shownAt && getComputedStyle(el).display !== 'none') state._remember.shownAt = Date.now();
     return; }
+  /* #334 the chain ends, the goals are done, and this slot goes dead: the last real arrival in this city is the one thing left
+     worth saying. It is also the one sentence on screen that proves another person exists, and it used to live 3.4 s in a toast.
+     Words first, then the tap that matches them - it opens the travel list, because going is what the line is about. No human
+     arrival means no line at all: an empty slot is honest, a rig name would be a lie the game tells about itself. */
+  const renderLastArrival = () => {
+    const la = state._lastArrival;
+    if (!la || !la.name || la.city !== state.city) { if (el.dataset.travel === '1') delete el.dataset.travel; return false; }
+    const mins = Math.max(0, Math.round((Date.now() - la.at) / 60000));
+    const when = mins < 60 ? mins + ' min ago' : (mins < 1440 ? Math.round(mins / 60) + ' h ago' : Math.round(mins / 1440) + ' days ago');
+    const t2 = la.name + (la.country ? ', ' + la.country : '') + ' was here ' + when;
+    const dl2 = $('daily-label'), dc2 = $('daily-count');
+    if (dl2 && dl2.textContent !== t2) dl2.textContent = t2;
+    if (dc2 && dc2.textContent !== '') dc2.textContent = '';
+    if (el.dataset.travel !== '1') el.dataset.travel = '1';
+    el.hidden = false; return true;
+  };
   { const ms = missionStep(); if (ms) {
-      if (ms !== 'collect') { el.hidden = true; return; } /* #325 the pill already carries the stamp or the traveler: a second line here is a second instruction */
+      if (ms !== 'collect') { if (!renderLastArrival()) el.hidden = true; return; } /* #325 the pill already carries the stamp or the traveler: a second line here is a second instruction */
       const cg = GOALS.find(g => g[0] === 'collect'), have = Math.min(goalState().n.collect || 0, cg ? cg[2] : 5);
       const dl = $('daily-label'), dc = $('daily-count');
       if (dl && dl.textContent !== (cg ? cg[1] : 'Collect 5 items')) dl.textContent = cg ? cg[1] : 'Collect 5 items';
@@ -1131,7 +1147,7 @@ function syncDailyLine() {
      local filter used to drop city and route, so every day landed on chat once the other two were done - the same task
      in different clothes. Every goal in the list is achievable anywhere, so the day picks it and the player does it. */
   if (!pick) { for (const g of order) if ((s.n[g[0]] || 0) < g[2]) { pick = g; break; } if (pick) state._dailyKey = pick[0]; }
-  if (!pick) { el.hidden = true; return; }
+  if (!pick) { if (!renderLastArrival()) el.hidden = true; return; }
   const n = Math.min(s.n[pick[0]] || 0, pick[2]);
   const lab = $('daily-label'), cnt = $('daily-count');
   if (lab && lab.textContent !== pick[1]) lab.textContent = pick[1];
@@ -4174,9 +4190,13 @@ async function meetTraveler(city) {
     if (!r || !r.ok) return;
     if (typeof r.points === 'number') setPoints(r.points);
     /* #382 a real person, or nothing: the last player who actually arrived here, with how long ago */
-    if (r.none) { pushToast('Nobody has walked in here yet', 'travmeet', true); return; }
+    if (r.none) { pushToast('Nobody has walked in here yet', 'travmeet', true); state._lastArrival = null; return; }
     const ago = r.agoMin == null ? '' : (r.agoMin < 60 ? r.agoMin + ' min ago' : r.agoMin < 1440 ? Math.round(r.agoMin / 60) + ' h ago' : Math.round(r.agoMin / 1440) + ' days ago');
     const who = r.name + (r.country ? ', ' + r.country : '') + (ago ? ' \u00b7 here ' + ago : '');
+    /* #334 the only sentence on screen that proves another person exists, kept past the three seconds the toast lives: the slot
+       that goes dead after the chain carries it, and a tap opens the travel list. The server only sends a human arrival, so an
+       empty slot is the honest state when nobody has been here. */
+    state._lastArrival = { name: r.name, country: r.country || null, at: Date.now() - (Number(r.agoMin) || 0) * 60000, city: state.city };
     if (Number(r.awarded) > 0) pushToast('Last arrival: ' + who + ' \u00b7 +' + r.awarded + ' points', 'travmeet', true);
     else pushToast('Last arrival: ' + who + ' \u00b7 met today', 'travmeet', true);
   } catch { pushToast('You found the little traveler!', 'trav', true); /* offline: still tell them they found someone */ }
@@ -7354,4 +7374,4 @@ async function openHandleClaim() {
   dc.addEventListener('click', go);
   dc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
 } }
-{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fg.click(); } }); /* #358 the pill is role=button, so it must answer the keyboard as well as the thumb */ fg.addEventListener('click', () => { if (fg.dataset.welcome === '1') { setPanel('goals'); return; } if (fg.dataset.trav === '1') { pushToast('The little traveler is hiding close to the spire', 'travhint', true); return; } /* #251 */ if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } pushToast('Walk up to the landmark to stamp it'); /* #359 the stamp pill is live in every city now, so its tap always answers */ }); } } { const dl = document.getElementById('daily-line'); if (dl && !dl.dataset.tap) { dl.dataset.tap = '1'; dl.addEventListener('click', () => setPanel('goals')); } } /* #256 the daily line opens the goals list */ /* UX: the goal pill reads as tappable, so say what to do */
+{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fg.click(); } }); /* #358 the pill is role=button, so it must answer the keyboard as well as the thumb */ fg.addEventListener('click', () => { if (fg.dataset.welcome === '1') { setPanel('goals'); return; } if (fg.dataset.trav === '1') { pushToast('The little traveler is hiding close to the spire', 'travhint', true); return; } /* #251 */ if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } pushToast('Walk up to the landmark to stamp it'); /* #359 the stamp pill is live in every city now, so its tap always answers */ }); } } { const dl = document.getElementById('daily-line'); if (dl && !dl.dataset.tap) { dl.dataset.tap = '1'; dl.addEventListener('click', () => { /* #334 the arrival line offers a place to go, so its tap opens travel; the goal line keeps opening goals */ if (dl.dataset.travel === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } setPanel('goals'); }); } } /* #256 the daily line opens the goals list */ /* UX: the goal pill reads as tappable, so say what to do */
