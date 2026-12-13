@@ -80,3 +80,45 @@ one city being built.
 So a per-city split is structurally possible and small in payoff: the data is 15 KB, and splitting the 91 KB of builder code
 per city would mean dynamic per-city modules, which is a refactor of the same function the walkable-first-frame estimate
 priced at three to five days.
+
+## Correction (same day, 2026-12-13)
+
+The wire sizes above are gzip. The origin has served brotli at quality 9 since #61 (`content-encoding: br`, verified on the
+live HTML, the stylesheet and every JS chunk), and brotli is 8-10% smaller on these files: `app.js` 159.6 KB, the world
+chunk 96.4 KB, three.js 125.3 KB. The three JS files are **381 KB on the wire, not 419 KB**.
+
+## Round trips, compression, the illustration, and what nothing needs yet (measured, live 377e8fd)
+
+Profile for all of it: headless Chrome, CPU 4x, cold cache, 393x873; slow3g = 1.6 Mbps / 150 ms, fast3g = 4 Mbps / 60 ms.
+Rig: `reqtrace.js` (a CDP request timeline plus in-page marks), which rejects a run whose marks are missing.
+
+**1. Requests and serialisation.** 35 requests, 24 of them finish before the player can move; 521 KB on the wire before the
+city load starts, 126 KB of it before the entry bundle is even requested. Everything that can be parallel is: the three
+static chunks start within 3 ms of each other and the six boot API calls within 16 ms. Serialised on the network: document
+to stylesheet (272 ms), `app.js` to its chunks (a 23 ms gap, so merging the four JS files into one buys about 23 ms), and
+join to player/pickups/world (one round trip, 150 ms). Connection setup: TCP 125 ms plus TLS 64 ms for the document, and a
+second full handshake (127 ms) opened just for the 1 KB manifest. Two connections in total.
+
+The serialisation that costs time is not the network. The bundle is not requested until ~2.0 s, 1.6 s after the HTML
+arrived, because the boot script holds it 900 ms on the small-device path and then waits for a paint.
+
+**2. Compression.** Already brotli, nothing to gain. See the correction above.
+
+**3. The intro illustration.** Already WebP (71,652 bytes, 800x534) and already off the card's path: requested at 868 ms
+after the load event, finished at 1,434 ms, which is 585 ms before the bundle is requested. AVIF at matched quality would be
+38 KB (q45) or 55 KB (q55), about 32 KB, and it would land in a window where the pipe is idle: worth 0 on the first frame,
+so it is not done.
+
+**4. Requests the first walkable frame never touches.** `favicon.png` 9.5 KB (a 64x64 PNG), `icon-192.png` 1.6 KB, the
+manifest 1 KB plus its own TLS handshake, and six boot API calls (`/api/build` for the settings screen, `/api/voice-ice` for
+voice chat's ICE servers, `/api/health`, `/api/privy/status` twice, `/api/districts`): 2.2 KB in total, all parallel, one
+round trip. Nothing else: no fonts, no textures, no audio. Removing all of it saves about 12 KB and 60 ms of pipe, in
+windows where the pipe is idle.
+
+### The one change these measurements produced
+
+A `<link rel="modulepreload" href="/dist/app.js" />` in the head. It fetches the bundle in parallel with the loading
+screen's paint while the module is still added by the boot script after that paint, so nothing about the first screen
+changes. Measured on the game's own play clock, two runs each: slow3g 8,950 -> 7,890 ms (the bundle's request moves from
+1.87 s to 0.14 s and its last byte from 2.26 s to 0.61 s); fast3g 7,119 -> 7,120 ms, unchanged, because the download
+already fits inside the 900 ms hold there. Cost: the loading screen paints about 40 ms later on slow3g (648 -> 692 ms).
