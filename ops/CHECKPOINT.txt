@@ -1,4 +1,4 @@
-time: Sun Dec 13 14:58:22 IST 2026
-current item: item 3 closed with evidence: camera stays outside on close passes in 3 cities (ops/CAMERA-CLIPPING.md)
-next step: remainder of #23: side streets in the 14 cities that got none, off each city's own road network
-last main commit: 8c630f7 #354 camera clipping: measured on a named building in three cities, camera stays outside; item closed with its limit (#347)
+time: Sun Dec 13 15:07:06 IST 2026
+current item: #355 side streets live in all 25 road cities (live bf25aaa): 14 previously empty cities now have 5-10 stubs each
+next step: next: nothing queued on #23 beyond diagonals; watch for tomorrow's returning session
+last main commit: bf25aaa #355 side streets in the fourteen cities that had none, placed off each city's own road network (#348)
