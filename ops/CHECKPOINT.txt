@@ -1,4 +1,4 @@
-time: Sun Dec 13 15:07:06 IST 2026
-current item: #355 side streets live in all 25 road cities (live bf25aaa): 14 previously empty cities now have 5-10 stubs each
-next step: next: nothing queued on #23 beyond diagonals; watch for tomorrow's returning session
-last main commit: bf25aaa #355 side streets in the fourteen cities that had none, placed off each city's own road network (#348)
+time: Sun Dec 13 15:19:51 IST 2026
+current item: #356 map-scale probe live: a 1.5x layout costs no frame time; angled side streets measured to add nothing and were not shipped
+next step: next instrument if the larger map becomes a decision: load time and memory
+last main commit: e2ece35 #356 map-scale probe: what a larger map costs in frame time, draw calls and triangles (#349)
