@@ -1487,7 +1487,12 @@ async function handleApi(req, res, url, parts) {
       /* #304 the lifetime stamp count at login: the client cannot tell a first-ever stamp from a first-of-the-day one, and
          both the gem nudge and the return line need the lifetime answer. One read, once per session. */
       let stampsEver = 0; try { stampsEver = await store.stampsCount(player.id); } catch { /* a count never blocks a login */ }
-      return send(res, 200, { player: Object.assign(publicPlayer(player), { stampsEver }), visit: { streak: v.streak, returned: v.returned }, welcome });
+      /* #311 the read stays public so player cards work, but a wallet address tied to a game identity is not public data:
+         the leaderboard publishes player ids, so an anonymous caller could walk it and collect them. Only the authenticated
+         response carries wallet and walletVerified; the client already sends its bearer token on this call. */
+      const pub = Object.assign(publicPlayer(player), { stampsEver });
+      if (!authed) { delete pub.wallet; delete pub.walletVerified; }
+      return send(res, 200, { player: pub, visit: { streak: v.streak, returned: v.returned }, welcome });
     }
     const authRes = checkToken(player.token, req.headers.authorization);
     if (!authRes) return send(res, 401, { error: 'missing or invalid bearer token' });

@@ -1,4 +1,4 @@
-time: Sun Dec 13 06:41:16 IST 2026
-current item: #304 nudge ordering fixed locally, not shipped
-next step: find the writer that sets state._fgStamp true for a fresh player (only 2 writers in app.js, init now uses stampsEver=0 yet flag reads true); then ship the nudge PR; then incident 2 (return line lifetime guard) which is already patched locally and needs a repeat-stamp proof
-last main commit: 3512822 incident 1: the first collect never leaves an empty screen (#302) (#298)
+time: Sun Dec 13 07:31:27 IST 2026
+current item: #310 funnel table live
+next step: auth/privacy PR next; then incidents 4,5,6; launchpad overlap; hints-on chip; travel-window both-hidden
+last main commit: 5c57ee7 funnel: a session key the client carries, recorded on resume too (#309) (#303)
