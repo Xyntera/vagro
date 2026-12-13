@@ -3078,7 +3078,7 @@ function updatePlayer(dt) {
   // district detection
   const idx = state.transit ? -2 : districtAt(player.x, player.z); // Update 83: 2D partition lookup (east rectangles + coastal bands); 150: transit coords are not in any city district
   if (state.city !== 'kerala') {
-    if (state.districtIdx !== -2 || state.transit) { state.districtIdx = -2; const cityName = (CITY_DEFS[state.city] || {}).name || state.city; $('dt-en').textContent = state.transit ? ((state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label) : (state._protoPrague ? 'Prague (proto)' : cityName); $('dt-ml').textContent = state._protoPrague ? 'local preview · progress frozen' : ''; /* #398 the corner label is only worth a slot when it says something the brand bar does not: a crossing, or a district name. In a world city it only repeated the city, so it goes. */ const _tag = $('district-tag'); if (_tag && !state.transit && !state._protoPrague && cityName === ($('brand-city') || {}).textContent) _tag.hidden = true; } // 150: crossing label replaces the city tag mid-transit
+    if (state.districtIdx !== -2 || state.transit) { state.districtIdx = -2; const cityName = (CITY_DEFS[state.city] || {}).name || state.city; $('dt-en').textContent = state.transit ? ((state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label) : (state._protoPrague ? 'Prague (proto)' : cityName); $('dt-ml').textContent = state._protoPrague ? 'local preview · progress frozen' : ''; /* #398 the corner label is only worth a slot when it says something the brand bar does not: a crossing, or a district name. In a world city it only repeated the city, so it goes. */ syncDistrictTag(); } // 150: crossing label replaces the city tag mid-transit
   } else if (idx >= 0 && idx < DISTRICTS.length && idx !== state.districtIdx) {
     state.districtIdx = idx;
     const d = DISTRICTS[idx];
@@ -3087,6 +3087,20 @@ function updatePlayer(dt) {
   }
 }
 
+/* #317 the corner label exists to say where you are, and the top bar is already saying it: two identical names on one
+   screen is the thing that makes a game look unfinished. #398 wrote that rule but it only ran on the frame the city name
+   was written, which happens before the top bar has its text, so the comparison failed once and never ran again. This
+   re-checks whenever either side is set. A crossing keeps its label (it names where you are going, not where you are), and
+   a real district or landmark keeps it because the top bar names the city, not the district. */
+function syncDistrictTag() {
+  try {
+    if (state.transit) return;
+    const tag = $('district-tag'), dt = $('dt-en'), bc = $('brand-city');
+    if (!tag || !dt || !bc || tag.hidden) return;
+    const a = (dt.textContent || '').trim(), b = (bc.textContent || '').trim();
+    if (a && b && a === b) tag.hidden = true;
+  } catch { /* cosmetic */ }
+}
 /* ---------- camera ---------- */
 const _cr = new Raycaster(), _cd = new Vector3(), _cr2 = new Raycaster(), _cd2 = new Vector3();
 const _vR = new Vector3(), _dR = new Vector3();
@@ -4954,7 +4968,7 @@ async function loadCityBody(id, gen) {
     camera.position.set(cam.target.x - Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z - Math.cos(cam.yaw) * cp * cam.dist); camera.lookAt(cam.target); }
   hideBuildFailure(); /* #295 a good load clears the previous failure */
   state._trav = null; if (id !== 'kerala' && LANDMARK_NAMES[id]) spawnTraveler(id);
-  $('brand-city').textContent = id === 'kerala' ? 'Kerala' : (innerWidth <= 520 && CITY_DEFS[id].name.includes(' - ') ? CITY_DEFS[id].name.split(' - ').pop() : CITY_DEFS[id].name); /* phones: the long district title pushed the pts pill to a second row, show only the district */
+  $('brand-city').textContent = id === 'kerala' ? 'Kerala' : (innerWidth <= 520 && CITY_DEFS[id].name.includes(' - ') ? CITY_DEFS[id].name.split(' - ').pop() : CITY_DEFS[id].name); syncDistrictTag(); /* phones: the long district title pushed the pts pill to a second row, show only the district */
   if (!alive()) return false;
   state._cityBusy = false; // spawn is in place, so the arrival ping may publish this city
   ping(); pollWorld();
