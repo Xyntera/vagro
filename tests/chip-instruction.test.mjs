@@ -10,10 +10,13 @@ const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8'
 
 /* the decision is made where the text is chosen, and covers every case that carries words */
 assert.ok(app.includes("const isInstr = !!discovery.hudHint || phoneInstr || hintsOn;"), 'the instruction flag covers hints, a discovery hint and the stamp line');
-assert.ok(app.includes("const phoneInstr = phoneHud && !state._remember && (firstCollected() || state._fgStamp);"), 'the phone instruction case is named once');
+assert.ok(app.includes("const phoneInstr = phoneHud && !state._remember;"), 'on a phone the chip is the instruction, Hints or not');
 assert.ok(app.includes("const t = discovery.hudHint || (phoneInstr ? 'Stamp · ' + nmShort + ' · ' + dist + ' m' : (hintsOn ? hintsLine : plainLine));"), 'and on a phone the instruction wins over the verbose Hints line');
-assert.ok(app.includes("if (lht.dataset.instr !== f) lht.dataset.instr = f;"), 'and it is written on the chip');
-assert.ok(app.includes("if (lht.dataset.instr !== '1') lht.dataset.instr = '1'; } /* #318 the share line is an instruction too */"), 'the share line is an instruction as well');
+assert.ok(app.includes("const setChip = (t, instr) => { if (!lht) return; if (lht.textContent !== t) lht.textContent = t; const f = instr ? '1' : ''; if (lht.dataset.instr !== f) lht.dataset.instr = f; };"), 'one writer sets the text and the flag together, so no branch can leave a stale flag');
+for (const call of ["setChip('Prague (proto)", "' · schematic crossing, just you out here'; setChip(t, true);", "setChip(st, true);"]) {
+  assert.ok(app.includes(call), 'every branch goes through it: ' + call.slice(0, 30));
+}
+assert.ok(app.includes("setChip(st, true); /* #318 the share line is an instruction too */"), 'the share line is an instruction as well');
 /* the phone rule reads the flag, not the wording */
 assert.ok(app.includes("(lht.dataset.instr === '1' ? txt : v)"), 'the chip renders the words when the text is an instruction');
 assert.ok(!app.includes("/^Stamp · /.test(txt)"), 'and no longer guesses from a prefix');

@@ -1773,6 +1773,12 @@ body.lk-card-up #daily-line { display: none !important; } /* #389 while someone 
    on foot again. */
 body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility: hidden; }
 
+/* #320 the discovery hints paragraph is a desktop block. On a phone it lands in the same band as the landmark chip
+   (#discovery-hud at top 138px, the chip at top 150px on <=520px) and covers it, so the first screen carried the chip, the
+   walk card and this paragraph at once. Hints on a phone means the chip shows the words, which is what the toggle promises;
+   the paragraph itself is desktop-only. */
+@media (max-width: 520px) { #discovery-hud { display: none !important; } }
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }

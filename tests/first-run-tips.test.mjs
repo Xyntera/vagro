@@ -15,9 +15,13 @@ const tips = [...tipsLine[1].matchAll(/'([^']{1,80})'/g)].map(m => m[1]);
 assert.equal(tips.length, 3, 'the list has the walk tip and two short lines of its own');
 for (const t of tips) assert.ok(t.length <= 60, 'a hint is a sentence, not a paragraph: ' + t);
 
-/* they wait for the walk card, and the wait is capped */
-assert.ok(app.includes('const tipWhenClear = (text, delay, tries) => setTimeout(() => {'), 'tips go through a scheduler that looks at the slot');
-assert.ok(app.includes('if (card && !card.hidden && tries > 0) { tipWhenClear(text, 1500, tries - 1); return; }'), 'a tip waits while the walk card is up');
-assert.ok(app.includes('tips.forEach((t, i) => tipWhenClear(t, 2500 + i * 4200, 20));'), 'and the retry is capped');
-assert.ok(!/tips\.forEach\(\(t, i\) => setTimeout\(\(\) => pushToast\(t, 'tip', true\)/.test(app), 'nothing fires a tip without checking the slot');
+/* the tips fire on their own timer; the pile-up was #discovery-hud covering the chip, not the toast, so there is no
+   deferral here (main's review, 08:41) */
+assert.ok(app.includes("const tipsPhone = window.matchMedia('(max-width: 520px)').matches;"), 'the tips know the phone breakpoint');
+assert.ok(app.includes("if (prefGet('hints', 'off') === 'on' && !tipsPhone) tips.forEach((t, i) => setTimeout("), 'and they do not fire on a phone, where Hints is the chip');
+assert.ok(!app.includes('tipWhenClear'), 'and nothing defers them behind the walk card');
+/* #320 the real block was #discovery-hud landing on the chip's band on a phone; the paragraph is desktop-only now */
+const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+assert.ok(css.includes('@media (max-width: 520px) { #discovery-hud { display: none !important; } }'), 'the hints paragraph is hidden on a phone');
+assert.ok(!/@media \(min-width: 521px\)[^{]*\{[^}]*#discovery-hud[^}]*display: none/.test(css), 'and desktop keeps it');
 console.log('first run tips: ok');
