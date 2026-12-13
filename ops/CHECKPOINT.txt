@@ -1,4 +1,4 @@
-time: Sun Dec 13 10:34:07 IST 2026
-current item: #338 the city goal bar explains itself on tap (live 767c2f1)
-next step: watch the collect step frame by frame on the live domain
-last main commit: 767c2f1 #338 the city goal bar says what it counts on a tap, in the words of what it actually counts (#330)
+time: Sun Dec 13 10:46:23 IST 2026
+current item: #339 the stamp card gives way to the player (live 8e3e5ee); first 30 s of a new player measured on live
+next step: decide on writing seenmove wherever the walk cue is dismissed
+last main commit: 8e3e5ee #339 the stamp card gives way to the player: the first pickup closes it, and so does walking off (#331)
