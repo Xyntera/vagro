@@ -1,4 +1,4 @@
-time: Sun Dec 13 07:31:27 IST 2026
-current item: #310 funnel table live
-next step: auth/privacy PR next; then incidents 4,5,6; launchpad overlap; hints-on chip; travel-window both-hidden
-last main commit: 5c57ee7 funnel: a session key the client carries, recorded on resume too (#309) (#303)
+time: Sun Dec 13 09:52:58 IST 2026
+current item: #329 the return line yields the daily-line slot while the collect step has a target; #330 the offline banner says what the player does now may not be saved; #331 a lost race says why, once
+next step: honest chain re-run on www.vagro.xyz for Glaqz's receipt, then the 409 slot design call from main
+last main commit: 04d633d #331 a collect that loses a race says why, once, in the slot its own congratulation used (#323)

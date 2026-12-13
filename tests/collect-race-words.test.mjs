@@ -1,19 +1,25 @@
-/* #331 a collect that lost a race (409) made the gem disappear with no words at all, while the optimistic toast had already
-   said "+10 points" for a pickup the server never awarded. Measured by answering one collect with a real 409: the gem went,
-   the toast had congratulated, nothing explained it. This test fails on the build that shipped: the 409 branch removes the
-   pickup and resyncs and says nothing. */
+/* #331/#332 a collect that lost a race (409) made the gem disappear with no words while the optimistic toast had already
+   congratulated the player. The first fix replaced the 'collect' slot unconditionally, which on a walk with a pickup every
+   few hundred ms meant the correction landed on a DIFFERENT pickup's praise: measured at 150 ms polling, the Spark praise at
+   1534 ms, the correction at 1661 ms, the next pickup at 1979 ms. Main's rule: replace its own line or say nothing.
+   This test fails on the build that shipped #331 (unconditional replace) and on the build before it (no words at all). */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
-assert.ok(app.includes("if (p.slot !== null && st === 409) { removePickup(p); syncPickups(); pushToast('Someone got there first', 'collect', true); }"),
-  'a lost race says why, once, in the slot its own congratulation used');
-/* the correction must not leave the optimistic points standing */
+/* the words this pickup put in the slot are kept per pickup, not per session */
+assert.ok(app.includes("const praiseText = pending ? null : ('+' + p.type.points + ' points · ' + itemLabel(p.type));"),
+  'each pickup remembers the exact line it pushed');
+assert.ok(app.includes("pushToast(praiseText, 'collect'); }"), 'and pushes exactly that line, so the comparison cannot drift');
+/* the correction reads the slot and only speaks when its own line is still there */
+assert.ok(app.includes("const tslot = document.querySelector('#toasts .lk-toast[data-key=\"collect\"]');"),
+  'the 409 looks at what is actually in the slot');
+assert.ok(app.includes("if (tslot && praiseText && tslot.textContent === praiseText) pushToast('Someone got there first', 'collect', true); }"),
+  'and replaces only its own praise, dropping the sentence when the player has moved on');
+assert.ok(!/if \(p\.slot !== null && st === 409\) \{ removePickup\(p\); syncPickups\(\); pushToast\('Someone got there first'/.test(app),
+  'the unconditional replace from #331 is gone');
+/* the score still corrects whether or not the sentence is spoken */
 assert.ok(app.includes('await resyncPoints(); // drop the optimistic points the server did not accept'),
-  'the resync still follows every collect failure, so the unawarded points are dropped');
-/* the wording carries no blame and no number */
-const m = /pushToast\('Someone got there first', 'collect', true\)/.exec(app);
-assert.ok(m, 'the sentence is the one pinned here');
-assert.ok(!/\+|points|again/i.test(m[0]), 'it does not promise points or tell the player to try again');
+  'the resync still follows every collect failure, so the unawarded points are dropped either way');
 console.log('collect race words: ok');

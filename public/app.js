@@ -2770,12 +2770,15 @@ async function onCollect(p) {
       } markStep('pickup'); /* #369 the arrival record counts pickups here, at the pickup itself: the points the server holds are not the same number (pickups are awarded client-side), so deriving a count from them read 0 for a player who collected five */
   if (p.slot === null) setTimeout(() => { if (account===state.account && sync===pickupSetId && pickups.includes(p) && state.city === cty && gen === state._cityGen) respawnPickup(p); }, rand(16000, 35000));
   const pending = p.slot === null && !!state.account; // slot-less (fallback) collects: the server alone decides the award, so no number until it answers
+  /* #332 the exact words this pickup put in the slot, kept per pickup: a lost race can then tell whether its own praise is
+     still the thing on screen, or whether the player has already moved on to another line. */
+  const praiseText = pending ? null : ('+' + p.type.points + ' points · ' + itemLabel(p.type));
   if (pending) { popup('···', p.x, p.z); pushToast(itemLabel(p.type) + ' ···', 'collect', true); }
   else {
     setPoints(state.points + p.type.points);
     popup('+' + p.type.points, p.x, p.z);
     { const now = Date.now(), nm = p.type.name; // identical pickups in a burst aggregate into one refreshing toast instead of stacking duplicates
-      pushToast('+' + p.type.points + ' points · ' + itemLabel(p.type), 'collect'); }
+      pushToast(praiseText, 'collect'); }
   }
   { /* #93 pickup sound: pitch climbs a step with each pickup inside 2.5 s (pentatonic, max 5 steps), valuable items get a sparkle on top */
     const now = Date.now(), st = state._pkStreak && now - state._pkStreak.at < 2500 ? Math.min(4, state._pkStreak.n + 1) : 0; state._pkStreak = { at: now, n: st };
@@ -2799,7 +2802,13 @@ async function onCollect(p) {
     if(gen!==state._cityGen){await resyncPoints();return;} //287 stale failures cannot remove/sync pickups in a later visit
     if (st === 410) { if(gen!==state._cityGen){await resyncPoints();return;} if(!state._collectRecovery)await recoverCollecting(); return; }
     if(p.slot!==null&&st===429)pauseCollectingRate();
-    if (p.slot !== null && st === 409) { removePickup(p); syncPickups(); pushToast('Someone got there first', 'collect', true); } /* #331 a lost race made the gem vanish with no words while the optimistic toast had already congratulated the player: the correction keeps the 'collect' slot, so it replaces its own praise and the player reads why once. The resync below still drops the points the server did not award. */
+    if (p.slot !== null && st === 409) { removePickup(p); syncPickups();
+      /* #331/#332 a lost race made the gem vanish with no words while the optimistic toast had already congratulated the player.
+         The correction may only replace the line it is correcting: if this pickup's own praise is still the thing in the slot the
+         player reads why, once; if anything else has taken the slot - a later pickup, a goal, a hint - the sentence is dropped and
+         the score does the talking, because interrupting a player who has moved on is worse than silence. */
+      const tslot = document.querySelector('#toasts .lk-toast[data-key="collect"]');
+      if (tslot && praiseText && tslot.textContent === praiseText) pushToast('Someone got there first', 'collect', true); } /* the resync below still drops the points the server did not award */
     else if (st !== 429) state.apiDown = true;
     await resyncPoints(); // drop the optimistic points the server did not accept (latest-resync-wins, safe across travel)
   }
