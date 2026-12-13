@@ -53,3 +53,13 @@ A tap before 800 ms cancels the build and keeps today's path, so fast tappers ar
 **What would make it shippable**: a build that yields to the browser every so often, so a tap can paint its acknowledgement
 between slices. That is the same structural change as the walkable-first-frame split - the one priced at three to five days -
 and it is the reason this change is not in the game.
+
+## The sample carries tap -> playable (#368)
+
+`window.__cityLoadSamples` rows are `{ id, ms, tapMs, tapSource }`. `ms` is the build (city-load start to the first frame the
+player can move); `tapMs` is the player's own wait, from the tap to that frame. The tap is the event's `timeStamp`, taken when
+the input was dispatched, not when the handler ran: the build is one synchronous task, so a tap that arrives during it is
+queued and its handler fires late, and timing from the handler would report a fast load on exactly the session that felt
+dead. `tapSource` is `input` for a real tap, `boot-replay` for the early join the inline script replays after the bundle
+arrives (it carries the player's real tap time, captured before the bundle existed), and `synthetic` for a rig's `.click()`.
+If there is no trustworthy timestamp, `tapMs` is `null` rather than the handler's clock.
