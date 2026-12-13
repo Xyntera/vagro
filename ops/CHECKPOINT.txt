@@ -1,4 +1,4 @@
-time: Sun Dec 13 15:54:23 IST 2026
-current item: #360 pickup-label deferral measured at -2.2% of bytes, reverted per the 10% rule; nothing shipped
-next step: report the numbers and the projection for the gltf deferral
-last main commit: 3021e87 #359 what the download is made of, and what a walkable first frame would cost (docs) (#352)
+time: Sun Dec 13 16:02:44 IST 2026
+current item: #361 load instrument fails loudly (and the first-frame clamp bug fixed); per-city data split measured at max 15 KB = 3%
+next step: report the correction and the blockers to the per-city split
+last main commit: ab1231d #361 load instrument fails loudly on an invalid run; per-city split measured and corrected (#353)
