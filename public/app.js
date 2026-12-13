@@ -473,8 +473,12 @@ function armIdleNudge() {
    the player's position, because the spawn settles by itself and that would retire it untouched. */
 try {
   const _mhStage = document.getElementById('stage');
-  if (_mhStage) _mhStage.addEventListener('pointerdown', () => { const el = moveHintEl(); if (el && !el.hidden) hideMoveHint(false); }, { passive: true });
-  window.addEventListener('keydown', e => { if (/^(Key[WASD]|Arrow)/.test(e.code || '')) { const el = moveHintEl(); if (el && !el.hidden) hideMoveHint(false); } }, { passive: true });
+  /* #340 a pointerdown on the stage is not a walk: measured on the live domain, a real touch drag left the player at the same
+     coordinate (0.00 m moved) and still retired this card, so the one instruction a new player had vanished without them going
+     anywhere - and because the retire path also skipped `seenmove`, the card could come back later. The card now retires where
+     the player actually moves (the frame loop, which records seenmove in the same tick) or where they collect, and nowhere else.
+     A player who taps and does not walk keeps the instruction that tells them how to walk, and the idle nudge still escalates it
+     to "drag anywhere to walk" at eight seconds. */
 } catch { /* no listeners: the 12s timer still retires it */ }
 let panelOpener = null;
 function isShown(el) {
@@ -869,7 +873,14 @@ function landmarkOnScreen() {
   return Math.abs(_fgV.x) < 0.9 && Math.abs(_fgV.y) < 0.9;
 }
 /* #297 the first collect is the handover: before it the walk hint is the only instruction, after it the pill is. */
-function firstCollected() { return (state._collected || 0) >= 1; }
+/* #340 the first instruction must not wait for the first collect. Measured on the live domain: thirty seconds into a new
+   player's session, after a real drag, the walk card had retired and NOTHING had taken its place - no chip, no pill, no daily
+   line, no city goal - until the player happened to walk into a gem. On a phone the pill is hidden by CSS (#187) and the chip
+   is the instruction, but the chip was gated on the first collect (#302), so the world went wordless exactly when the player
+   started moving. Both real players moved at 7-9 s and one of them then took three minutes to reach a stamp: that silence is
+   where the three minutes went. The gate is now the first MOVE: one instruction on screen at all times, and its target is
+   whatever the mission step is (the spire at spawn, the nearest gem once the stamp is done). */
+function firstCollected() { return (state._collected || 0) >= 1 || !!state._mvSeen; }
 /* #298 first-touch times, measured on the client and sent as numbers: the server stores them once per session and never
    overwrites, so the funnel can say how long each step took, not only whether it happened. Milliseconds from the
    session start, which is the join. */
