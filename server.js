@@ -380,6 +380,9 @@ async function initPostgres(databaseUrl) {
     /* #303 incident 2: how many landmarks this player has ever stamped. The daily goal store counts today, so it cannot
        tell a first-ever stamp from a first-of-the-day one, and the return line needs the lifetime answer. */
     async stampsCount(playerId) { const r = await pool.query('SELECT COUNT(*)::int AS n FROM stamps WHERE player_id=$1', [playerId]); return r.rows[0] ? r.rows[0].n : 0; },
+    /* #349 which spires this player has already stamped. The count alone could not answer the question the mission asks - "is this
+       spire done?" - so a returning player was told to walk to one that pays nothing. One indexed read per login. */
+    async stampedCities(playerId) { const r = await pool.query('SELECT city FROM stamps WHERE player_id=$1', [playerId]); return r.rows.map(x => x.city); },
     async claimStamp(playerId, city) { const r = await pool.query('INSERT INTO stamps (player_id, city) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city]); return r.rowCount > 0; },
     /* #241 the stamp row and the points move together or not at all. The old order inserted the row and paid afterwards, so
        a failed payout left a stamped city with no points, and the retry paid nothing because the row was already there -
@@ -730,7 +733,7 @@ function initJson(file) {
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressClock(id, key, ms) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = Math.round(Number(ms) || 0); save(); } } }, /* #343 the client's clock, same guard */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async funnelInsert() {}, async funnelMark() {}, async recordPosition() {}, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async funnelInsert() {}, async funnelMark() {}, async recordPosition() {}, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1509,10 +1512,11 @@ async function handleApi(req, res, url, parts) {
       /* #304 the lifetime stamp count at login: the client cannot tell a first-ever stamp from a first-of-the-day one, and
          both the gem nudge and the return line need the lifetime answer. One read, once per session. */
       let stampsEver = 0; try { stampsEver = await store.stampsCount(player.id); } catch { /* a count never blocks a login */ }
+      let stamped = []; try { stamped = await store.stampedCities(player.id); } catch { /* the list never blocks a login */ } /* #349 */
       /* #311 the read stays public so player cards work, but a wallet address tied to a game identity is not public data:
          the leaderboard publishes player ids, so an anonymous caller could walk it and collect them. Only the authenticated
          response carries wallet and walletVerified; the client already sends its bearer token on this call. */
-      const pub = Object.assign(publicPlayer(player), { stampsEver });
+      const pub = Object.assign(publicPlayer(player), { stampsEver, stamped });
       if (!authed) { delete pub.wallet; delete pub.walletVerified; }
       return send(res, 200, { player: pub, visit: { streak: v.streak, returned: v.returned }, welcome });
     }

@@ -1,4 +1,4 @@
-time: Sun Dec 13 11:20:37 IST 2026
-current item: #347 the trail queries written down and run (live 04a3b8f); positions verified live
-next step: watch for player 3; the next item from the list
-last main commit: 04a3b8f #347 how to read the new trail, as three queries player 3 costs a paste (#339)
+time: Sun Dec 13 11:26:13 IST 2026
+current item: #348 the streak pill shows from the first frame for a returning player (live 2ffe58d)
+next step: second session: what else a returning player gets; watch for a real day-2 player
+last main commit: 2ffe58d #348 the streak pill shows from the first frame for a player who has stamped before (#340)
