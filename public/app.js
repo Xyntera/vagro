@@ -68,10 +68,11 @@ const state = {
 };
 
 /* ---------- API ---------- */
-/* #309 the funnel's session key. It lives in sessionStorage, so it survives a server restart and needs no map on the
-   server, and it is new per browser tab session: a returning player gets a new key on their next visit, which is what
-   "a session" means for the funnel. */
-const SESSION_SID = (() => { try { let v = sessionStorage.getItem('vagro.sid'); if (!v) { v = Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 6); sessionStorage.setItem('vagro.sid', v); } return v; } catch { return ''; } })();
+/* #309 the funnel's session key: minted in memory on every page load, sent for the life of that page, gone on reload.
+   A row is a page load, not a person and not a tab - first_move_ms is measured from play start, so a load is the honest
+   denominator, and a reload (exactly what a slow first load produces) has to be its own row rather than reuse the last
+   one's write-once times. Anything per-player is a GROUP BY player_id at report time, never a row count. */
+const SESSION_SID = Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 6);
 async function api(path, opts) {
   const account = state.account;
   const res = await fetch('/api' + path, Object.assign({
