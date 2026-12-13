@@ -2799,7 +2799,7 @@ async function onCollect(p) {
     if(gen!==state._cityGen){await resyncPoints();return;} //287 stale failures cannot remove/sync pickups in a later visit
     if (st === 410) { if(gen!==state._cityGen){await resyncPoints();return;} if(!state._collectRecovery)await recoverCollecting(); return; }
     if(p.slot!==null&&st===429)pauseCollectingRate();
-    if (p.slot !== null && st === 409) { removePickup(p); syncPickups(); }
+    if (p.slot !== null && st === 409) { removePickup(p); syncPickups(); pushToast('Someone got there first', 'collect', true); } /* #331 a lost race made the gem vanish with no words while the optimistic toast had already congratulated the player: the correction keeps the 'collect' slot, so it replaces its own praise and the player reads why once. The resync below still drops the points the server did not award. */
     else if (st !== 429) state.apiDown = true;
     await resyncPoints(); // drop the optimistic points the server did not accept (latest-resync-wins, safe across travel)
   }
