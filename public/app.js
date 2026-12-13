@@ -3802,7 +3802,8 @@ function loop(t) {
     const mark = state._cityLoadMark;
     if (mark && mark.gen === cityLoadGen && !mark.tPlay) {
       mark.tPlay = performance.now();
-      (window.__cityLoadSamples = window.__cityLoadSamples || []).push({ id: mark.id, ms: Math.round(mark.tPlay - mark.t0) });
+      (window.__cityLoadSamples = window.__cityLoadSamples || []).push({ id: mark.id, ms: Math.round(mark.tPlay - mark.t0),
+        tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null });
     }
     state._cityBusy = false;
     state._cityReveal = 0;
@@ -5040,11 +5041,27 @@ function cityLoadPaint(force) {
   if (typeof scheduler !== 'undefined' && scheduler.yield) return scheduler.yield();
   return new Promise(resolve => setTimeout(resolve, 0));
 }
+/* #368 the tap's own time, not the handler's. A tap that arrives while the city build is running is queued, so the
+   handler runs late; recording the handler's clock would hide exactly the dead-button wait the prebuild was not allowed to
+   ship. An event's timeStamp is on the performance timeline and is when the input was dispatched. A synthetic tap (a rig's
+   .click(), or the boot script replaying an early join) is labelled, and the boot replay carries the player's real tap time
+   that the inline script captured before the bundle existed. If there is no trustworthy timestamp the sample records null
+   rather than substituting the handler's clock. */
+function noteTap(ev) {
+  const own = ev && typeof ev.timeStamp === 'number' && ev.timeStamp > 0 ? ev.timeStamp : null;
+  const boot = typeof window.__bootTapAt === 'number' && window.__bootTapAt > 0 ? window.__bootTapAt : null;
+  const synthetic = !!ev && ev.isTrusted === false;
+  state._tapT = synthetic && boot ? boot : own;
+  state._tapSource = state._tapT === null ? null : (synthetic ? (boot ? 'boot-replay' : 'synthetic') : 'input');
+  try { window.__bootTapAt = null; } catch (e) { /* a page without the boot script still records the tap */ }
+  return state._tapT;
+}
 function loadCity(id) {
   if (id === 'kerala') id = 'elysiumhub'; /* global pass 2 (Glaqz 8-Dec): the Kerala world is retired from play. Old links, saved last-city values and stored rows land at the neutral Hub; the 'kerala' id stays in the code and database untouched. */
   const gen = ++cityLoadGen;
   state._cityBusy = true;
-  state._cityLoadMark = { id, t0: performance.now(), tPlay: 0, gen };
+  state._cityLoadMark = { id, t0: performance.now(), tPlay: 0, gen, tTap: state._tapT || null, tapSource: state._tapSource || null };
+  state._tapT = null; state._tapSource = null; /* the tap belongs to one load */
   window.__cityLoadMark = state._cityLoadMark;
   const job = cityLoadTail.then(() => (gen === cityLoadGen ? loadCityBody(id, gen) : false));
   cityLoadTail = job.then(() => {}, () => {});
@@ -5658,7 +5675,8 @@ function boot() {
   $('ob-name').oninput = refreshJoinBtn;
   /* #45 three taps: skip intro, tick 18+, tap Play. The name box starts with a friendly default the player can overwrite. */
   if (!$('ob-name').value.trim()) { $('ob-name').value = 'Explorer' + String(1000 + Math.floor(Math.random() * 9000)); refreshJoinBtn(); }
-  $('ob-join').onclick = async () => {
+  $('ob-join').onclick = async (ev) => {
+    noteTap(ev);
     audio(); /* #163 the intro Play tap used to unlock sound; new players skip that screen */
     state._sessionT0 = Date.now(); /* #310 t0 is the tap, not the moment the world finishes loading: the intro and the world load are part of what the player waited for */
     if (joining || !$('ob-adult').checked || !$('ob-name').value.trim()) return;
@@ -5712,7 +5730,8 @@ function boot() {
       if (saved) { if (head) head.textContent = 'The world is where you left\u00a0it.'; if (sub) sub.hidden = true; }
       else { if (sub) sub.hidden = false; }
     } catch (e) { /* the card is cosmetic: the load never depends on this */ } }
-  $('intro-skip').onclick = () => {
+  $('intro-skip').onclick = (ev) => {
+    noteTap(ev);
     state._sessionT0 = Date.now(); /* #310 the resume tap starts the clock too */
     audio(); // unlock audio on gesture
     const acc = loadAccount();

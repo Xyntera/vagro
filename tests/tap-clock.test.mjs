@@ -1,0 +1,28 @@
+/* #368 the returning player's wait is tap -> playable, and the tap has to be the player's own moment, not the moment the
+   handler got to run. The build is one synchronous task, so a tap that arrives during it is queued and its handler fires
+   late; timing from the handler would report a fast load on exactly the session that felt dead. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+
+/* the helper reads the event's own timestamp and never the handler's clock */
+const helper = app.slice(app.indexOf('function noteTap(ev)'), app.indexOf('function loadCity(id)'));
+assert.ok(helper.includes('ev.timeStamp'), 'the tap time comes from the event');
+assert.ok(!/performance\.now\(\)/.test(helper), 'the handler clock is never substituted for the tap');
+assert.ok(/state\._tapT = synthetic && boot \? boot : own/.test(helper), 'a replayed tap keeps the real tap time');
+assert.ok(helper.includes('boot-replay'), 'a replayed tap is labelled rather than passed off as an input');
+
+/* both taps that lead to play record it */
+assert.ok(/\$\('intro-skip'\)\.onclick = \(ev\) => \{\n\s+noteTap\(ev\);/.test(app), 'the intro/continue tap notes its own time');
+assert.ok(/\$\('ob-join'\)\.onclick = async \(ev\) => \{\n\s+noteTap\(ev\);/.test(app), 'the join tap notes its own time');
+
+/* the city-load mark carries it, and the sample reports tap -> playable next to the build time */
+assert.ok(/state\._cityLoadMark = \{ id, t0: performance\.now\(\), tPlay: 0, gen, tTap: state\._tapT \|\| null, tapSource: state\._tapSource \|\| null \};/.test(app), 'the mark carries the tap');
+assert.ok(/tapMs: mark\.tTap \? Math\.round\(mark\.tPlay - mark\.tTap\) : null/.test(app), 'the sample carries tap -> playable');
+assert.ok(/tapMs: mark\.tTap \?/.test(app) && /: null \}\)/.test(app), 'and writes null rather than a number when there is no tap');
+assert.ok(/state\._tapT = null; state\._tapSource = null;/.test(app), 'the tap belongs to one city load, not to every later one');
+
+/* the boot script keeps the player's real tap for the replay that happens after the bundle arrives */
+assert.ok(/window\.__bootTapAt = ev\.timeStamp/.test(html), 'the inline script records the early tap');

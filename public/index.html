@@ -634,6 +634,7 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     joinBtn.addEventListener('click', function(ev){
       if (replaying || cardReady() || pendingJoin) return;
       if (!(adultBox.checked && nameBox.value.trim())) return;
+      try { window.__bootTapAt = ev.timeStamp; } catch (e) {} /* #368 the player's real tap, kept for the replay */
       ev.preventDefault(); ev.stopImmediatePropagation();
       pendingJoin=true; joinBtn.disabled=true; joinBtn.textContent='Starting...';
     }, true);
