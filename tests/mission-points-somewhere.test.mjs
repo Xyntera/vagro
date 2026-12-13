@@ -15,7 +15,8 @@ assert.ok(app.includes("const stepNow = missionStep(), tgt = stepNow ? missionTa
 assert.ok(css.includes('body:has(#daily-line:not([hidden])) #landmark-hint-text'), 'the chip stands down when the daily line is rendering');
 assert.ok(css.includes('body:has(#first-goal:not([hidden])) #landmark-hint-text'), 'and when the pill is rendering');
 assert.ok(!app.includes('getComputedStyle(pillEl)'), 'no computed visibility test decides this');
-assert.ok(app.includes("const short = stepNow === 'trail' && tgt && tgt.gate ? ({ air: 'Airport', sea: 'Pier', road: 'Gate' }[tgt.gate] || 'Gate') : (STEP_SHORT[stepNow] || 'Next');"), 'the trail names the gate it points at');
+assert.ok(app.includes("if (stepNow === 'trail') {"), 'the pill keeps the trail step and the chip stands down (#328)');
+assert.ok(app.includes("lh.hidden = true;") , 'so the chip is hidden on that step');
 assert.ok(app.includes("else { lh.hidden = false; lh.classList.add('is-share'); setChip(nm.replace("), 'the share line returns only when there is no step at all');
 /* the target itself is the nearest live pickup, which missionTarget already answers for the collect step */
 assert.ok(app.includes("for (const q of pickups) { if (!q.alive) continue;"), 'collect aims at a live pickup, not a dead one');
