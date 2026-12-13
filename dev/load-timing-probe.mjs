@@ -65,7 +65,10 @@ const runOnce = async (index) => {
       const j = document.getElementById('ob-join'); if (j) j.click(); });
     /* the first frame after the player can move */
     for (let i = 0; i < 600; i++) { await sleep(50); if (await p.evaluate(() => !!(window.__lk && window.__lk.state && window.__lk.state.stage === 'play'))) break; }
-    const firstFrame = await p.evaluate(() => new Promise(res => requestAnimationFrame(t => res(t))));
+    /* the callback's own timestamp is the frame's START, which can precede the moment the city became playable, so the first
+       frame is timed with performance.now() INSIDE the callback. The old version compared a frame-start timestamp with a
+       performance.now() mark and produced a negative gap that was silently clamped to zero. */
+    const firstFrame = await p.evaluate(() => new Promise(res => requestAnimationFrame(() => res(performance.now()))));
     const data = await p.evaluate(() => {
       const n = performance.getEntriesByType('navigation')[0] || {};
       const res = performance.getEntriesByType('resource') || [];
@@ -80,6 +83,16 @@ const runOnce = async (index) => {
         cityStart: mk ? mk.t0 : null, playable: mk ? mk.tPlay : null, bytes, transferred, scriptCount: scripts.length, top,
         fps: null };
     });
+    /* FAIL LOUDLY. An earlier run of this probe reported the city build as 0 and moved seven seconds into the first-frame
+       bucket, because the game's play clock came back as zero on that build. A table built on that would have been plausible
+       and wrong, so the run is now rejected instead of printed. */
+    const bad = [];
+    if (!(data.playable > 0)) bad.push('the game never recorded a play clock (tPlay = ' + data.playable + ')');
+    if (!(data.cityStart > 0)) bad.push('the game never recorded a city-load start (t0 = ' + data.cityStart + ')');
+    if (data.playable > 0 && data.cityStart > 0 && data.playable < data.cityStart) bad.push('play clock is before the city-load start');
+    if (data.playable > 0 && firstFrame < data.playable) bad.push('the first frame is timestamped before the city was playable');
+    if (data.lastScript <= 0) bad.push('no script responseEnd was recorded');
+    if (bad.length) throw new Error('INVALID RUN - ' + bad.join('; ') + '. Raw marks: ' + JSON.stringify({ lastScript: data.lastScript, cityStart: data.cityStart, playable: data.playable, firstFrame }));
     return { ...data, firstFrame };
   } finally { await browser.close(); }
 };
