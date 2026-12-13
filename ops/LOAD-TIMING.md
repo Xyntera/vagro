@@ -5,6 +5,23 @@ player can move, split at timestamps taken inside the page. Profile: headless Ch
 software GPU, and a network throttle as noted. Boundaries: every byte of code has arrived (last script `responseEnd`), the
 intro overlay becomes visible, the tap, the city-load start, playable (the game's own clock), first frame after playable.
 
+## Correction (same day, 2026-12-13)
+
+The totals in this table are inflated by a double count. The probe's in-page intro mark never ran: its injected block
+executed before `document.documentElement` existed, threw, and skipped everything after it, so the card boundary silently
+fell back to `domInteractive` and the "card+tap" bucket overlapped the "bytes over the wire" bucket. The probe is fixed (it
+installs its marks after a frame and rejects a run whose marks are missing).
+
+Measured on the game's own play clock instead (`window.__cityLoadMark`: city-load start to `tPlay`):
+
+| network | city load starts | playable (game's own clock) | city build |
+| --- | --- | --- | --- |
+| slow3g (1.6 Mbps, 150 ms), live | 6,206 ms | 8,586 ms | 2,380 ms |
+| fast3g (4 Mbps, 60 ms), local | 4,664 ms | 7,119 ms | 2,455 ms |
+
+So the first visit is **8.6 s on slow3g and 7.1 s on fast3g**, not 13.4 s and 10.4 s. Everything else below stands: the
+boundaries, the buckets' shape, and the finding that the city build is 2.3-2.8 s of it.
+
 | network | total ms | bytes over the wire | parse+exec+boot | card+tap (scripted) | tap->build | city build | first frame |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | slow3g (1.6 Mbps, 150 ms) | 13,445 | 5,426 (40%) | 0 | 5,099 (38%) | 636 | 2,285 (17%) | ~0 |
