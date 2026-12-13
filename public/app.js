@@ -4115,7 +4115,7 @@ async function claimStamp(city) {
     if (typeof r.points === 'number') setPoints(r.points);
     /* #303 incident 2: the line is for a genuinely first-ever stamp, and only the server knows that: goalState().n.stamp
        counts today's goals, so a returning player stamping on a new day used to get the line. */
-    if (r.stampsEver === 1 && Number(r.awarded) > 0 && !state._remember) { state._remember = { at: Date.now(), city: state.city }; try { syncDailyLine(); } catch (e) {} } /* awarded > 0: this stamp was new, so a repeat visit to the same spire cannot arm it again */
+    if (r.stampsEver === 1 && Number(r.awarded) > 0 && !state._remember) { state._remember = { at: Date.now(), city };  /* #322 the stamped city, not state.city: the response can land after a travel, and the line describes a spire in the old city */ try { syncDailyLine(); } catch (e) {} } /* awarded > 0: this stamp was new, so a repeat visit to the same spire cannot arm it again */
     if (Number(r.awarded) > 0 && el) { el.textContent = '+' + r.awarded + ' points \u00b7 first stamp here'; el.hidden = false; }
   } catch { /* offline: the stamp still counts in the passport */ }
 }
