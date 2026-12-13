@@ -859,10 +859,12 @@ function touch(key) {
 }
 function firstTouches() {
   if (state._sessionT0 == null) return null;
-  const out = {};
-  if (state._firstMoveMs != null) out.firstMoveMs = state._firstMoveMs;
-  if (state._firstCollectMs != null) out.firstCollectMs = state._firstCollectMs;
-  if (state._firstStampMs != null) out.firstStampMs = state._firstStampMs;
+  const out = {}, got = state._firstGot || (state._firstGot = {});
+  /* #313 each key goes once the server says it has it. Before this the ping carried up to three no-op writes per player,
+     per ping, for the life of the page. */
+  if (state._firstMoveMs != null && !got.firstMoveMs) out.firstMoveMs = state._firstMoveMs;
+  if (state._firstCollectMs != null && !got.firstCollectMs) out.firstCollectMs = state._firstCollectMs;
+  if (state._firstStampMs != null && !got.firstStampMs) out.firstStampMs = state._firstStampMs;
   return Object.keys(out).length ? out : null;
 }
 /* #296 the safety net: one plain instruction for a player who has walked for 30 s and picked nothing up. */
@@ -2635,6 +2637,7 @@ async function ping() {
     }
     if (!pr?.positionSuppressed && g === state._cityGen && c === state.city) { state._pingAckGen = g; state.apiDown = false; } if (pr && state._steps && state._steps.size) state._steps.clear(); /* #312 sent */ //294 current authenticated ping restores ordinary world polling after a temporary collecting failure
     const currentPark556=parkSeq556>=parkPingApplied556;if(currentPark556)parkPingApplied556=parkSeq556;
+    if (pr && Array.isArray(pr.firstGot)) { const got = state._firstGot || (state._firstGot = {}); for (const k of pr.firstGot) got[k] = 1; } /* #313 the server has these; stop sending them */
     if (currentPark556 && pr && pr.pvDenied && g === state._cityGen && c === state.city && pk && player.pk === pk && entry === player._parkEntry) { loseParkedClaim('That vehicle is taken.'); }
   } catch {} finally {clearTimeout(timeout);}
 }
@@ -3405,12 +3408,14 @@ function hudColumnRects() {
   return _hudRects;
 }
 const _v2=new Vector3();
-function placeNameTag(tag,x,y,z,occupied){
+function placeNameTag(tag,x,y,z,occupied,baseY){
  tag.screen=null;_v.set(x,y,z).project(camera);
  if(_v.z>1||_v.z< -1||Math.abs(_v.x)>1.1||Math.abs(_v.y)>1.1){tag.el.style.display='none';return;}
  /* #297 a chip over nothing looks broken: the head anchor can sit inside the frame while the body under it is below the
-    edge or behind the camera, so the feet have to project into the frame as well before the chip draws. */
- _v2.set(x,0,z).project(camera);
+    edge or behind the camera, so the feet have to project into the frame as well before the chip draws.
+    #312 the feet are at the ground UNDER the avatar, not at world y=0: projecting sea level dropped the chip for anyone
+    flying, standing on a hilltop or on a roof, which is the opposite of the defect this guard was added for. */
+ _v2.set(x, Number.isFinite(baseY) ? baseY : 0, z).project(camera);
  if(_v2.z>1||Math.abs(_v2.y)>1.05){tag.el.style.display='none';return;}
  const text=tag.el.textContent,measureKey=text+'|'+innerWidth;
  if(tag._nameMeasure!==measureKey){
@@ -3448,9 +3453,9 @@ function updateLabels() {
     const r=el.getBoundingClientRect();if(r.width&&r.height)occupied.push({left:r.left,right:r.right,top:r.top,bottom:r.bottom});
   }
   occupied.push(...labelControlBounds());
-  if(player?.nameTag){const fpNow=cam.fp&&!player.vkind;if(fpNow){player.nameTag.screen=null;player.nameTag.el.style.display='none';}else{const swm=!player.vkind&&worldData.inSwim&&worldData.inSwim(player.x,player.z);placeNameTag(player.nameTag,swm?player.x+Math.sin(player.dir)*.8:player.x,player.group.position.y+(swm?1.7:3.25),swm?player.z+Math.cos(player.dir)*.8:player.z,occupied);}}
+  if(player?.nameTag){const fpNow=cam.fp&&!player.vkind;if(fpNow){player.nameTag.screen=null;player.nameTag.el.style.display='none';}else{const swm=!player.vkind&&worldData.inSwim&&worldData.inSwim(player.x,player.z);placeNameTag(player.nameTag,swm?player.x+Math.sin(player.dir)*.8:player.x,player.group.position.y+(swm?1.7:3.25),swm?player.z+Math.cos(player.dir)*.8:player.z,occupied,player.group.position.y);}}
   const ordered=[...remotes.entries()].sort((a,b)=>{const d=r=>r.group.position.distanceToSquared(camera.position);return d(a[1])-d(b[1])||String(a[0]).localeCompare(String(b[0]));});
-  for(const[,R]of ordered){const sw=!R.vkind&&worldData.inSwim&&worldData.inSwim(R.group.position.x,R.group.position.z);placeNameTag(R.tag,sw?R.group.position.x+Math.sin(R.dir)*.8:R.group.position.x,R.group.position.y+(sw?1.7:3.25),sw?R.group.position.z+Math.cos(R.dir)*.8:R.group.position.z,occupied);}
+  for(const[,R]of ordered){const sw=!R.vkind&&worldData.inSwim&&worldData.inSwim(R.group.position.x,R.group.position.z);placeNameTag(R.tag,sw?R.group.position.x+Math.sin(R.dir)*.8:R.group.position.x,R.group.position.y+(sw?1.7:3.25),sw?R.group.position.z+Math.cos(R.dir)*.8:R.group.position.z,occupied,R.group.position.y);}
   /* #78 speech bubbles: a nearby player's new chat line shows over their head for 6 s (display only) */
   for(const[,R]of remotes){if(!R.bub)continue;if(Date.now()>R.sayT||(player&&Math.hypot(R.group.position.x-player.x,R.group.position.z-player.z)>30)){R.bub.el.remove();R.bub=null;continue;}placeLabel(R.bub,R.group.position.x,R.group.position.y+3.95,R.group.position.z,.82,occupied);}
   // pickup labels: only the 3 nearest within 28 units, and never clipped at the screen edge (they used to pile up and overflow on phones)
