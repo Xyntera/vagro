@@ -775,8 +775,18 @@ function missionTarget() {
      cities the Pacific trail ends in (Tokyo, Sydney, Auckland) have no road gate at all - they are coastal, so the nearest
      gate covers them. The target carries which gate it is, so the chip can name the pier, the airport or the gate. */
   if (step === 'trail') {
+    /* #328 the nearest gate is only useful if its mode can actually reach the trail's next city. openGate filters the
+       destination list by mode: road lists only ROAD_LINKS[city], sea lists coastal cities, air lists everything. In Paris
+       with Berlin next, the road gate walks the player to a list Berlin is not in, and Berlin is not coastal either - only
+       the airport lists it. So: road when the next city is on the road network from here, sea when it is coastal, air
+       otherwise (and air is always included, because it lists every city). */
+    const next = state._trailLine && state._trailLine.next;
+    const canRoad = !!(next && (ROAD_LINKS[state.city] || []).includes(next));
+    const canSea = !!(next && isCoastal(next));
+    const gates = [...((worldData && (worldData.airports || (worldData.airport ? [worldData.airport] : []))) || []).map(a => ['air', a]),
+                   ...(canSea ? [['sea', worldData && worldData.ferry]] : []),
+                   ...(canRoad ? [['road', worldData && worldData.roadGate]] : [])];
     let best = null, bd = 1e9;
-    const gates = [...(worldData && (worldData.airports || (worldData.airport ? [worldData.airport] : [])) || []).map(a => ['air', a]), ['sea', worldData && worldData.ferry], ['road', worldData && worldData.roadGate]];
     for (const [k, g] of gates) if (g && Number.isFinite(g.x) && Number.isFinite(g.z)) { const d = Math.hypot(g.x - player.x, g.z - player.z); if (d < bd) { bd = d; best = { x: g.x, z: g.z, kind: 'trail', gate: k }; } }
     return best;
   }
@@ -3774,11 +3784,16 @@ function loop(t) {
            computed test would say "no pill", put the words in the chip, and the existing CSS would hide the chip's text
            anyway - a blank slot. The chip writes its line; the stylesheet stands it down when the pill or the daily line is
            actually rendering. */
-        if (stepNow) {
+        if (stepNow === 'trail') {
+          /* #328 main's call: the pill already reads "next <city>" on the trail step, which is a better line than a bearing
+             to a gate, so the pill keeps that step and the chip stands down. The gate target above is still what the beam
+             and the chevron point at. */
+          lh.hidden = true;
+        }
+        else if (stepNow) {
           lh.hidden = false; lh.classList.remove('is-share');
           const d = tgt ? Math.round(Math.hypot(tgt.x - player.x, tgt.z - player.z)) : null;
-          const short = stepNow === 'trail' && tgt && tgt.gate ? ({ air: 'Airport', sea: 'Pier', road: 'Gate' }[tgt.gate] || 'Gate') : (STEP_SHORT[stepNow] || 'Next');
-          setChip(d == null ? (STEP_FULL[stepNow] || 'Next') : (short + ' · ' + d + ' m'), true);
+          setChip(d == null ? (STEP_FULL[stepNow] || 'Next') : ((STEP_SHORT[stepNow] || 'Next') + ' · ' + d + ' m'), true);
         }
         else { lh.hidden = false; lh.classList.add('is-share'); setChip(nm.replace(/ \([^)]*\)\s*$/, '') + ' ★ · Share this card', true); }
       } else {
