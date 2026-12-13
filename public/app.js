@@ -5458,8 +5458,18 @@ function startPresence() {
   try { // first-run tips, shown once per device, never blocking: movement, collecting, menu
     if (!localStorage.getItem('vagro.tips1')) {
       localStorage.setItem('vagro.tips1', '1');
-      const tips = ['Start at the Hub. Pick a place on the map and travel by walking, taxi, ferry or plane', walkTip(leftyOn()), 'Walk into glowing items to collect points', 'Open Menu for chat, map, goals and settings'];
-      if (prefGet('hints', 'off') === 'on') tips.forEach((t, i) => setTimeout(() => pushToast(t, 'tip', true), 2500 + i * 4200));
+      /* #319 a hint is a sentence. The first one was a two-clause paragraph that wrapped to four lines in the middle of a
+         phone's first screen, under a mission chip and over a walk card - three instructions at once, which is the thing
+         this screen is supposed to stop doing. Each tip is now one short line. */
+      const tips = ['Pick a place on the map to travel there', walkTip(leftyOn()), 'Walk into glowing items to collect points', 'Open Menu for chat, map, goals and settings'];
+      /* #319 one thing per slot: while the walk card owns the screen the tips wait for it. The card retires on the first
+         move, so this costs a few seconds; the retry is capped so a player who never moves is not kept in a loop. */
+      const tipWhenClear = (text, delay, tries) => setTimeout(() => {
+        const card = moveHintEl();
+        if (card && !card.hidden && tries > 0) { tipWhenClear(text, 1500, tries - 1); return; }
+        try { pushToast(text, 'tip', true); } catch (e) { /* a tip must never break a frame */ }
+      }, delay);
+      if (prefGet('hints', 'off') === 'on') tips.forEach((t, i) => tipWhenClear(t, 2500 + i * 4200, 20));
     }
   } catch { /* storage blocked: skip tips */ }
   { // connection state: tell the player when they are offline, and refresh at once on return so frozen or ghost players clear
