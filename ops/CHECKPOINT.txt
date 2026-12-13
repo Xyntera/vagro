@@ -1,4 +1,4 @@
-time: Sun Dec 13 10:29:41 IST 2026
-current item: #337 the arrival line carries the sentence and the toast stays quiet where the line can show (live 7608cb5)
-next step: watch for a second real arrival; the loxleyswap question; the trail-step toast case is unverified
-last main commit: 7608cb5 #337 the arrival line carries the traveler sentence and the toast stays quiet where the line can show (#329)
+time: Sun Dec 13 10:34:07 IST 2026
+current item: #338 the city goal bar explains itself on tap (live 767c2f1)
+next step: watch the collect step frame by frame on the live domain
+last main commit: 767c2f1 #338 the city goal bar says what it counts on a tap, in the words of what it actually counts (#330)
