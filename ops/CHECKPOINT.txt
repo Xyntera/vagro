@@ -1,4 +1,4 @@
-time: Sun Dec 13 16:02:44 IST 2026
-current item: #361 load instrument fails loudly (and the first-frame clamp bug fixed); per-city data split measured at max 15 KB = 3%
-next step: report the correction and the blockers to the per-city split
-last main commit: ab1231d #361 load instrument fails loudly on an invalid run; per-city split measured and corrected (#353)
+time: Sun Dec 13 16:15:28 IST 2026
+current item: #362 prebuild measured 2,022 -> 532 ms tap-to-playable but NOT shipped: it breaks the play-clock bookkeeping
+next step: next: define playable properly, then redo the prebuild
+last main commit: f2aabe3 #362 could the build start behind the card? measured: 1.5 s saved, not shipped, playable definition tightened (#354)
