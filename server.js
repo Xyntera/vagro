@@ -351,6 +351,9 @@ async function initPostgres(databaseUrl) {
     async markOpened(id) { await pool.query('UPDATE players SET last_open=now() WHERE id=$1', [id]); },
     async recentArrival(city, excludeId) { const r = await pool.query('SELECT a.player_id, a.joined_at, a.from_city FROM arrivals a JOIN players p ON p.id=a.player_id WHERE a.city=$1 AND a.player_id<>$2 AND p.test_marker IS NULL ORDER BY a.joined_at DESC LIMIT 1', [city, excludeId]); return r.rows[0] || null; },
     /* #380 the first stamp of a landmark: the insert is the test, so two taps in flight can only pay once */
+    /* #303 incident 2: how many landmarks this player has ever stamped. The daily goal store counts today, so it cannot
+       tell a first-ever stamp from a first-of-the-day one, and the return line needs the lifetime answer. */
+    async stampsCount(playerId) { const r = await pool.query('SELECT COUNT(*)::int AS n FROM stamps WHERE player_id=$1', [playerId]); return r.rows[0] ? r.rows[0].n : 0; },
     async claimStamp(playerId, city) { const r = await pool.query('INSERT INTO stamps (player_id, city) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city]); return r.rowCount > 0; },
     /* #241 the stamp row and the points move together or not at all. The old order inserted the row and paid afterwards, so
        a failed payout left a stamped city with no points, and the retry paid nothing because the row was already there -
@@ -681,7 +684,7 @@ function initJson(file) {
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1356,7 +1359,7 @@ async function handleApi(req, res, url, parts) {
     try { await store.setHandle(player.id, provisionalHandle(player.id)); } catch { try { await store.setHandle(player.id, 'explorer' + crypto.randomBytes(4).toString('hex')); } catch { /* the claim screen can still set one */ } }
     if (founderCache.map.size < FOUNDER_CAP) founderCache.at = 0;
     if (district !== 'none') await store.bumpDistrict(district, 1, JOIN_BONUS);
-    return send(res, 201, { player: publicPlayer(player), token: rawToken, joinBonus: JOIN_BONUS });
+    return send(res, 201, { player: Object.assign(publicPlayer(player), { stampsEver: 0 }), token: rawToken, joinBonus: JOIN_BONUS });
   }
 
   if (req.method === 'GET' && url.pathname.startsWith('/api/passport-nft/')) { // ERC-721 metadata for the soulbound passport NFT
@@ -1451,7 +1454,10 @@ async function handleApi(req, res, url, parts) {
       try { await store.markOpened(player.id); } catch { /* cosmetic */ }
       const today = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), v = visitStreak(player.streak, player.lastDay, today); /* #375 the streak counts the player's own days */
       if (v.changed) { player.streak = v.streak; player.lastDay = today; try { await store.setStreak(player.id, v.streak, today); } catch { /* a streak write must never fail a session */ } }
-      return send(res, 200, { player: publicPlayer(player), visit: { streak: v.streak, returned: v.returned }, welcome });
+      /* #304 the lifetime stamp count at login: the client cannot tell a first-ever stamp from a first-of-the-day one, and
+         both the gem nudge and the return line need the lifetime answer. One read, once per session. */
+      let stampsEver = 0; try { stampsEver = await store.stampsCount(player.id); } catch { /* a count never blocks a login */ }
+      return send(res, 200, { player: Object.assign(publicPlayer(player), { stampsEver }), visit: { streak: v.streak, returned: v.returned }, welcome });
     }
     const authRes = checkToken(player.token, req.headers.authorization);
     if (!authRes) return send(res, 401, { error: 'missing or invalid bearer token' });
@@ -1510,8 +1516,9 @@ async function handleApi(req, res, url, parts) {
       /* #241 one call: the row and the payout are the same transaction, so a failed payout can never leave a stamped city
          that paid nothing. A retry after a real failure now pays, because the row was rolled back with it. */
       const claim = await store.claimStampPaid(player.id, city, STAMP_POINTS);
-      if (!claim.first) return send(res, 200, { ok: true, awarded: 0, points: claim.total == null ? (Number(player.points) || 0) : claim.total });
-      return send(res, 200, { ok: true, awarded: STAMP_POINTS, points: claim.total == null ? Number(player.points) + STAMP_POINTS : claim.total });
+      let stampsEver = null; try { stampsEver = await store.stampsCount(player.id); } catch { /* the award never depends on a count */ }
+      if (!claim.first) return send(res, 200, { ok: true, awarded: 0, stampsEver, points: claim.total == null ? (Number(player.points) || 0) : claim.total });
+      return send(res, 200, { ok: true, awarded: STAMP_POINTS, stampsEver, points: claim.total == null ? Number(player.points) + STAMP_POINTS : claim.total });
     }
     if (action === 'postcards-report') { /* #373 one tap from the card; two reports hide it */
       if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
