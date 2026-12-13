@@ -887,9 +887,11 @@ function syncFirstGoal(dist) {
      init, so a returning player whose current step was collect walked in with _fgStamp still null, the fallback read that
      as "never stamped", and the beginner line fired at a player who had stamped days ago. */
   if (state._fgStamp == null) { try { state._fgStamp = (Number(state._stampsEver) || 0) >= 1; } catch { state._fgStamp = false; } }
-  /* #296 the fallback fires once: 30 s of WALKING, nothing collected, nothing stamped yet. #313 the clock starts at the
-     player's first step, not at play start: it was armed on the first pass of this function, which runs the moment the
-     world loads, so a player who read the walk card for ten seconds and then walked was already ten seconds in. */
+  /* #296 the fallback fires once: 30 s since the player's FIRST STEP, nothing collected, nothing stamped yet. #313 the clock
+     starts at that step, not at play start: it was armed on the first pass of this function, which runs the moment the world
+     loads, so a player who read the walk card for ten seconds and then walked was already ten seconds in. It is not 30 s of
+     walking - a player who takes one step and stands still still gets the card, which is the point of a fallback for
+     someone stuck. */
   { if (state._moved && state._fgT0 == null) state._fgT0 = Date.now();
     /* #313 the fallback can only ever fire once, and only for a new player who has collected nothing. When it is dead the
        1 s clock has nothing left to watch, so it stops instead of running for the life of the page. */
@@ -898,9 +900,21 @@ function syncFirstGoal(dist) {
     /* #296 the fallback needs its own clock: syncFirstGoal otherwise runs on distance changes and during the traveler
        mission only, so a player walking with nothing collected could reach 30 s without a single pass. */
     else if (state._fgT0 != null && !state._fgTick) state._fgTick = setInterval(() => { try { syncFirstGoal(); } catch (e) {} }, 1000);
-    if (!fallbackDead && state._fgT0 != null && state.stage === 'play' && !state.transit && (Date.now() - state._fgT0) > 30000) {
-      state._gemNudge = true; try { showGemNudge(); } catch (e) {}
-      if (state._fgTick) { clearInterval(state._fgTick); state._fgTick = 0; } /* it fired; it never fires twice */
+    /* #316 the card only speaks when the player can actually walk: not in a vehicle, not in the air, not sitting, not
+       swimming, and not behind a panel or a card that owns the screen. Telling a pilot to drag to walk is the same defect
+       as an instruction that is clipped - it is on screen and it is not true. */
+    const canSpeak = () => { try { const b = document.body;
+      return state.panel === 'none' && !b.classList.contains('lk-card-up') && !b.classList.contains('lk-riding') &&
+             !b.classList.contains('lk-flying') && !b.classList.contains('lk-sitting') && !b.classList.contains('lk-swimming'); }
+      catch { return false; } };
+    if (!fallbackDead && state._fgT0 != null && state.stage === 'play' && !state.transit && canSpeak() && (Date.now() - state._fgT0) > 30000) {
+      try { showGemNudge(); } catch (e) {}
+      /* #307 review: the fallback was spent the moment it was decided, even when the CSS had the card hidden, so a player
+         who was in a menu at the 30 s mark lost the only text they were going to get. It is spent only once it is actually
+         on screen; otherwise the clock keeps running and it fires the next time the player can see it. */
+      let onScreen = false;
+      try { const el2 = moveHintEl(); const cs = el2 && getComputedStyle(el2); onScreen = !!(el2 && !el2.hidden && cs && cs.visibility !== 'hidden' && cs.display !== 'none'); } catch {}
+      if (onScreen) { state._gemNudge = true; if (state._fgTick) { clearInterval(state._fgTick); state._fgTick = 0; } /* it fired and was read; it never fires twice */ }
     } }
   if (el.dataset.stamp === '1') el.dataset.stamp = ''; /* #359 the chevron rule is per state, so clear it on every pass */
   if (el.dataset.trail === '1') el.dataset.trail = ''; /* #441 the trail pill may use the wider line; every other state goes back to the normal width */
@@ -4692,7 +4706,7 @@ function updateParked() {
     const busy = parkedBusy(p); p.mesh.visible = !busy; if(p.col.off!==busy){p.col.off=busy;invalidateTaxiNavigation();}
   }
   if (player.pk) for (const [id, R] of remotes) if (R.pv === player.pk.id && me && id < me) { loseParkedClaim('Someone else got in first.'); break; }
-  { const fl = FLYK.has(player.vkind); document.body.classList.toggle('lk-flying', fl); document.body.classList.toggle('lk-riding', !!player.vkind); document.body.classList.toggle('lk-bike', player.vkind === 'bike'); { const jb = $('btn-jump'); if (jb) { const jt = player.vkind === 'bike' ? 'Wheelie' : 'Jump'; if (jb.textContent !== jt) jb.textContent = jt; } } /* #204: this ran every frame and rewrote the same text, forcing a style pass each time */ { const g = $('gas'); if (g) { g.style.display = fl ? '' : 'none'; if (fl) { const v = Math.round((player.gas == null ? 1 : player.gas) * 100), a = Math.round(player.alt || 0); g.firstElementChild.style.width = v + '%'; const t = v + '% · ' + a + ' m'; if (g.lastElementChild.textContent !== t) g.lastElementChild.textContent = t; g.setAttribute('aria-label', 'Thrust gas ' + v + ' percent, altitude ' + a + ' meters'); g.classList.toggle('low', v < 20); } } } for (const id of ['btn-fup', 'btn-fdown']) { const e = $(id); if (e) e.style.display = fl ? '' : 'none'; } }
+  { const fl = FLYK.has(player.vkind); document.body.classList.toggle('lk-flying', fl); document.body.classList.toggle('lk-riding', !!player.vkind); document.body.classList.toggle('lk-bike', player.vkind === 'bike'); document.body.classList.toggle('lk-sitting', myEmote === 'sit'); document.body.classList.toggle('lk-swimming', !player.vkind && !!worldData.inSwim && worldData.inSwim(player.x, player.z)); /* #316 the walk card stands down in these states too, so the state has to be on the body */ { const jb = $('btn-jump'); if (jb) { const jt = player.vkind === 'bike' ? 'Wheelie' : 'Jump'; if (jb.textContent !== jt) jb.textContent = jt; } } /* #204: this ran every frame and rewrote the same text, forcing a style pass each time */ { const g = $('gas'); if (g) { g.style.display = fl ? '' : 'none'; if (fl) { const v = Math.round((player.gas == null ? 1 : player.gas) * 100), a = Math.round(player.alt || 0); g.firstElementChild.style.width = v + '%'; const t = v + '% · ' + a + ' m'; if (g.lastElementChild.textContent !== t) g.lastElementChild.textContent = t; g.setAttribute('aria-label', 'Thrust gas ' + v + ' percent, altitude ' + a + ' meters'); g.classList.toggle('low', v < 20); } } } for (const id of ['btn-fup', 'btn-fdown']) { const e = $(id); if (e) e.style.display = fl ? '' : 'none'; } }
   const b = $('btn-enter'); if (!b) return;
   const swim = !player.vkind && worldData.inSwim && worldData.inSwim(player.x, player.z); // 118t: pool OR sea swim band
   if (player.pk||player.veh&&player.vkind!=='boat'&&!state.taxi) { markParked(null); b.style.display = ''; b.textContent = 'Get out'; }
