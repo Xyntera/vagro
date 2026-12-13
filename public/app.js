@@ -97,6 +97,7 @@ async function recoverStaleSession() {
       const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset() }) }); /* #375 the player's own clock */
       if (acc !== state.account) return false; // account changed while rejoining; leave the newer one alone
       state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
+      state._stampsEver = Number(r.player.stampsEver) || 0; /* #304 lifetime stamps, from the login payload */
       saveAccount();
       setPoints(r.player.points);
       if (state.panel === 'board') renderBoard();
@@ -865,10 +866,6 @@ function showGemNudge() {
 }
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
-  /* #302 incident 1: on a phone the pill is hidden by CSS (#187) and the landmark chip carries the stamp instruction.
-     Leaving the pill "not [hidden]" while CSS hid it also hid the chip's text (style.css:1568), so both were invisible.
-     Here the pill stands down properly on the narrow screens, which lets the chip's rule match. */
-  if (!state._fgStamp && window.matchMedia('(max-width: 520px)').matches) { if (!el.hidden) el.hidden = true; return; }
   /* #378 the second nudge: a player who has not moved for 25 s gets the pill's count turned into a direction. 25 s is chosen
      against the two beats already on screen - the walk card changes its line at 8 s (#366) - so the hint gets ~17 s alone
      before the instruction escalates, and both fit inside the 45 s hunt handover. Movement clears it on the next pass. */
@@ -909,7 +906,13 @@ function syncFirstGoal(dist) {
     if (el.hidden) el.hidden = false;
     return;
   }
-  if (state._fgStamp == null) { try { state._fgStamp = (goalState().n.stamp || 0) >= 1; } catch { state._fgStamp = false; } }
+  /* #304 the flag means "this player had already stamped a landmark before this session". The goal store answers a
+     different question (today's goals) and read true for a brand-new player, which killed the gem nudge for everyone.
+     The server's lifetime count is the honest answer, sent with the account at login. */
+  if (state._fgStamp == null) { try { state._fgStamp = (Number(state._stampsEver) || 0) >= 1; } catch { state._fgStamp = false; } }
+  /* #304 the phone stand-down sits HERE, below the nudge block and below the flag init: at the top of the function it
+     returned before the 30-second gem nudge could ever arm, which killed the only text fallback a phone player had. */
+  if (!state._fgStamp && window.matchMedia('(max-width: 520px)').matches) { if (!el.hidden) el.hidden = true; return; }
   /* #359 arriving in a city whose landmark is not stamped yet: the queue's next step speaks at once. #214 retires "Visit another city" after the player travels, but a retired instruction is not an empty screen - the stamp is a different instruction and it is standing right there. The chip stands down on its own because the pill now carries the same distance, and the chevron hides because the landmark is in view. */
   if (state._fgNext && missionStep() === 'stamp') {
     /* #296 two states, not three: before the first collect the screen carries the walk hint alone, and after it the
@@ -3947,10 +3950,8 @@ function showArrival(nm) {
   const justStamped = bumpGoal('stamp', null, 1, { quiet: true }); sfxStamp(); markStep('stamp'); try { touch('_firstStampMs'); } catch (e) {}
   /* #299 the line a first session ends on. It is armed only when the player arrived with no stamp at all, in any city:
      the rule is about the session, not about which spire. The number is the streak the server returned for this visit. */
-  if (justStamped && !state._remember && (goalState().n.stamp || 0) === 1) { state._remember = { at: Date.now() }; try { syncDailyLine(); } catch (e) {} }
-  /* #299 the test is the total stamp count after the claim, not _fgStamp: that flag is written lazily by the first pill sync,
-     which can run after the stamp, and it read true for a brand-new player the first time this was measured. One stamped
-     city means this was the first stamp ever, in any city; two means they arrived with one and get no line. */ /* #198 batch 2 */
+  /* #303 the line is armed from the stamp route's answer (stampsEver === 1), not here: the only honest first-ever test is
+     the server's lifetime count, and the local passport and goal store both answer a different question. */ /* #198 batch 2 */
   (state._passport = state._passport || {})[state.city] = nm; // session-only landmark stamps; never persisted, no points
   try { recordVisit(localStorage, state.account?.playerId, state.city); } catch { /* Session stamps work without storage. */ }
   try { // trail progress toast: tell the player how far each trail has come when this city is a stop on it
@@ -4033,6 +4034,9 @@ async function claimStamp(city) {
     const r = await api('/players/' + state.account.playerId + '/stamp', { method: 'POST', body: JSON.stringify({ city }) });
     if (!r || !r.ok) return;
     if (typeof r.points === 'number') setPoints(r.points);
+    /* #303 incident 2: the line is for a genuinely first-ever stamp, and only the server knows that: goalState().n.stamp
+       counts today's goals, so a returning player stamping on a new day used to get the line. */
+    if (r.stampsEver === 1 && Number(r.awarded) > 0 && !state._remember) { state._remember = { at: Date.now() }; try { syncDailyLine(); } catch (e) {} } /* awarded > 0: this stamp was new, so a repeat visit to the same spire cannot arm it again */
     if (Number(r.awarded) > 0 && el) { el.textContent = '+' + r.awarded + ' points \u00b7 first stamp here'; el.hidden = false; }
   } catch { /* offline: the stamp still counts in the passport */ }
 }
@@ -4452,6 +4456,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   try {
     const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look, tz: -new Date().getTimezoneOffset() }) }); /* #375 */
     state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district, look: r.player.look };
+    state._stampsEver = Number(r.player.stampsEver) || 0;
     saveAccount();
     setPoints(r.player.points);
     window.LW_PLAYER_NAME = r.player.name; if (window.LWElysium && window.LWElysium.sessionStamp) window.LWElysium.sessionStamp(state.city);
@@ -5457,6 +5462,7 @@ function boot() {
           const r = await api('/privy/verify', { method: 'POST', body: JSON.stringify({ mode: 'auto', email: em, code }) });
           if (r.needsJoin) { state.emailTicket = r.ticket; st.textContent = 'Email verified. Now enter your name, tick the 18+ box and tap Join with email.'; $('ob-email-code').hidden = true; $('ob-email-go').hidden = true; $('ob-join').textContent = 'Join with email'; $('ob-name').focus(); return; }
           state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
+      state._stampsEver = Number(r.player.stampsEver) || 0; /* #304 lifetime stamps, from the login payload */
           saveAccount(); st.textContent = 'Welcome back, ' + r.player.name + '. Loading...'; setTimeout(() => location.reload(), 700);
         }
       } catch (e) { st.textContent = (e.message && /no explorer/.test(e.message)) ? 'No explorer is saved with this email yet. Play as guest, then tap Email in the menu to save it.' : (e.message || 'Something went wrong. Try again.'); }
@@ -6649,6 +6655,7 @@ async function acctSubmit(ev) {
       if (ACCT.mode === 'link') { st.textContent = 'Saved. This explorer is now linked to ' + r.email + '.'; pushToast('Explorer saved to ' + r.email, 'invite', true); ACCT.step = 'done'; $('acct-code').hidden = true; $('acct-go').hidden = true; }
       else {
         state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
+      state._stampsEver = Number(r.player.stampsEver) || 0; /* #304 lifetime stamps, from the login payload */
         saveAccount(); st.textContent = 'Welcome back, ' + r.player.name + '. Reloading...'; setTimeout(() => location.reload(), 900);
       }
     }

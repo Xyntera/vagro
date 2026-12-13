@@ -23,7 +23,14 @@ assert.ok(app.includes("const phoneHud = window.matchMedia('(max-width: 520px)')
 assert.ok(app.includes("if (phoneHud && firstCollected() && !state._remember) {"), 'on a phone the chip is the instruction after the first collect');
 assert.ok(app.includes("lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;"), 'and it is actually shown');
 /* and the pill stands down properly on a phone, so the chip's CSS rule (which keys off the pill's [hidden]) can match */
-assert.ok(app.includes("if (!state._fgStamp && window.matchMedia('(max-width: 520px)').matches) { if (!el.hidden) el.hidden = true; return; }"), 'the pill is hidden by attribute on a phone, not only by CSS');
+/* #304 the phone stand-down must sit BELOW the gem-nudge block and the _fgStamp init: at the top of the function it
+   returned before the nudge could arm, which killed the only text fallback a phone player had. */
+const standDown = app.indexOf("if (!state._fgStamp && window.matchMedia('(max-width: 520px)').matches)");
+const nudgeBlock = app.indexOf("state._gemNudge = true; try { showGemNudge(); }");
+const flagInit = app.indexOf("state._fgStamp = (Number(state._stampsEver) || 0) >= 1");
+assert.ok(standDown > 0 && nudgeBlock > 0 && flagInit > 0, 'all three pieces exist');
+assert.ok(standDown > nudgeBlock, 'the phone stand-down comes after the gem nudge can arm');
+assert.ok(standDown > flagInit, 'and after the flag it reads is initialised');
 /* the chip carries the words, not a bare distance: the CSS prefix only exists while the pill is visible */
 assert.ok(app.includes("'Stamp · ' + nmShort + ' · ' + dist + ' m'"), 'the phone chip names what to do, not just how far');
 /* the phone chip renders attr(data-d), so the instruction has to survive that path too */

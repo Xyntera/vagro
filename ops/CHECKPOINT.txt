@@ -1,4 +1,4 @@
-time: Sun Dec 13 04:28:49 IST 2026
-current item: #300 return line and share pill take turns, live
-next step: review debt on 949392ee, f21969fb, 1d086047; chip before/after frame; funnel numbers once real sessions exist
-last main commit: 60a18d2 onboarding: the return line and the share pill take turns (#300) (#297)
+time: Sun Dec 13 06:41:16 IST 2026
+current item: #304 nudge ordering fixed locally, not shipped
+next step: find the writer that sets state._fgStamp true for a fresh player (only 2 writers in app.js, init now uses stampsEver=0 yet flag reads true); then ship the nudge PR; then incident 2 (return line lifetime guard) which is already patched locally and needs a repeat-stamp proof
+last main commit: 3512822 incident 1: the first collect never leaves an empty screen (#302) (#298)
