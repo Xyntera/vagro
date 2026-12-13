@@ -1,4 +1,4 @@
-time: Sun Dec 13 15:19:51 IST 2026
-current item: #356 map-scale probe live: a 1.5x layout costs no frame time; angled side streets measured to add nothing and were not shipped
-next step: next instrument if the larger map becomes a decision: load time and memory
-last main commit: e2ece35 #356 map-scale probe: what a larger map costs in frame time, draw calls and triangles (#349)
+time: Sun Dec 13 15:31:11 IST 2026
+current item: #357 city-size probe live: 4x ground = 3x geometry, 2x heap, wait doubles; nothing near a crash
+next step: hold; the larger-map decision now has a number
+last main commit: 82805d8 #357 city-size probe: what a bigger city costs to build (heap, build time, geometry) (#350)
