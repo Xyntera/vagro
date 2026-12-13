@@ -19,8 +19,8 @@ traveler are both in elysiumhub, and the player's final city is delhi.
 | 04:27:45.330 | 0.1 | arrival row written: city **delhi**, `from_city` = elysiumhub | `arrivals` |
 | 04:27:45.333 | 0.1 | funnel session opens | `funnel_sessions.started_at` |
 | 04:27:52.785 | 7.0 | first move | `progress.moved` |
-| 04:27:53.207 | 7.4 | first pickup | `progress.pickup` |
-| 04:28:13.5 | 28.2 | first collect acknowledged by the server | `funnel_sessions.first_collect_ms` |
+| 04:28:13.207 | 27.9 | first pickup, as the server received it (0.3 s before the client's own 28.2 s) | `progress.pickup` |
+| 04:28:13.5 | 28.2 | first collect, client clock from the tap | `funnel_sessions.first_collect_ms` |
 | 04:30:46.423 | 181.2 | stamp in **elysiumhub** | `stamps.at` |
 | 04:30:47.760 | 182.5 | met the little traveler in elysiumhub | `traveler_meets.at` |
 | 04:32:00.804 | 255.6 | last ping (session ends) | `players.last_seen` |
@@ -70,10 +70,11 @@ later. If the third player also collects before stamping, the collect step is no
   within sight of the spire. The 153 s gap is a hole with a start and an end and nothing inside it.
 - **No per-pickup log.** Points are a total, so "165 from pickups" bounds the number of items (at 5-25 points each)
   without saying which ones or in what order.
-- **Two clocks disagree.** Dinkan's first pickup is 7.4 s after the session in `progress.pickup` and 28.2 s in
-  `funnel_sessions.first_collect_ms`. One of the two is measuring from a different zero (the client's session start
-  versus the row's `started_at`). Until that is settled, funnel seconds and client progress seconds are not
-  interchangeable, and any table that mixes them is wrong.
+- **Two clocks, one of them late.** `progress.<step>` is when the server first received the news and
+  `funnel_sessions.first_*_ms` is milliseconds from the tap. On these rows the receipt lags the event by 0.2-0.4 s -
+  one ping - for the move, the collect and the stamp on both players. Use the client clock for every "when"
+  (`ops/FUNNEL.md`). An earlier version of this file claimed a 20.3 s disagreement for Dinkan's first pickup; that was
+  an arithmetic error on my side, corrected 2026-12-13.
 - **No intent.** Nothing here says what either player was reading, thinking or trying to do.
 
 ## What it would take to keep it next time
