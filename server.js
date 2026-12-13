@@ -1984,7 +1984,7 @@ async function handleApi(req, res, url, parts) {
       const body = await readBody(req);
       const sid = SID_OF(req); /* #310 one normaliser: the same validated value the insert uses, so a request without a sid cannot create pid:anon rows that read as sessions that never moved */
       const mark = (k, v) => store.markArrival(player.id, k, v).catch(() => {});
-      const markFirst = (k, v) => store.funnelMark(player.id, sid, k, v, body && body.city).catch(() => {}); /* #310 first-touch lives on the page-load row, never on arrivals */
+      const firstGot = []; /* #313 filled below, at the writes themselves, and echoed to the client */
       player.lastSeen = Date.now();
       // While another tab owns this account's live vehicle claim, it also owns
       // the advertised driver position/city. A background tab cannot move that driver.
@@ -2006,10 +2006,14 @@ async function handleApi(req, res, url, parts) {
          marked every join as a city change. The client reports it when it actually arrives somewhere else. */
       try {
         if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st); if (st === 'stamp') mark('stamped'); else if (st === 'pickup') mark('collected', Number(player.points) - JOIN_BONUS); else if (st === 'chat') mark('chat'); }
-        if (body && body.first && typeof body.first === 'object') { /* #298 the client sends each first-touch once, already in ms from its session start */
-          if (Number.isFinite(body.first.firstMoveMs)) markFirst('first_move_ms', body.first.firstMoveMs);
-          if (Number.isFinite(body.first.firstCollectMs)) markFirst('first_collect_ms', body.first.firstCollectMs);
-          if (Number.isFinite(body.first.firstStampMs)) markFirst('first_stamp_ms', body.first.firstStampMs);
+        /* #298 the client sends each first-touch once, already in ms from its session start. #313 these three are awaited and
+           only echoed when the write RESOLVED: echoing what the body carried would tell the client to stop sending a key the
+           server failed to store, and that session's number would be gone with no retry. Three awaits on the one ping per
+           session that carries them, never on the others. */
+        if (body && body.first && typeof body.first === 'object') {
+          if (Number.isFinite(body.first.firstMoveMs)) { try { await store.funnelMark(player.id, sid, 'first_move_ms', body.first.firstMoveMs, body.city); firstGot.push('firstMoveMs'); } catch { /* the client keeps sending it */ } }
+          if (Number.isFinite(body.first.firstCollectMs)) { try { await store.funnelMark(player.id, sid, 'first_collect_ms', body.first.firstCollectMs, body.city); firstGot.push('firstCollectMs'); } catch { /* retried next ping */ } }
+          if (Number.isFinite(body.first.firstStampMs)) { try { await store.funnelMark(player.id, sid, 'first_stamp_ms', body.first.firstStampMs, body.city); firstGot.push('firstStampMs'); } catch { /* retried next ping */ } }
         }
         if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); mark('moved'); } /* #368 same signal, second record: the per-arrival row */
         if (body && body.collected !== undefined) mark('collected', Number(body.collected) || 0); /* #369 the client counts its own pickups; the points column is not that count */
@@ -2080,9 +2084,7 @@ async function handleApi(req, res, url, parts) {
       }
       citySeenAt.set(player.id, { city: player.city || 'kerala', t: Date.now() });
       await store.putPlayer(player);
-      /* #313 tell the client which first-touch keys this ping carried, so it can stop sending them: with COALESCE they were
-         harmless but they were up to three no-op writes per player per ping, for the life of the page. */
-      const firstGot = (body && body.first && typeof body.first === 'object') ? Object.keys(body.first).filter(k => Number.isFinite(body.first[k])) : null;
+      /* #313 firstGot is built where the writes happen, never from the request body. */
       return send(res, 200, { exploringTogether: await presenceCount(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, firstGot });
     }
     if (action === 'events') {
