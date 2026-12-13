@@ -1,4 +1,4 @@
-time: Sun Dec 13 11:34:30 IST 2026
-current item: #349 the returning player's mission skips a spire they already stamped (live 1535013); #341 alone did not work because a resumed session never calls /join
-next step: second session: intro card on a return, streak at day 2, watch for a real day-2 player
-last main commit: 1535013 #349 seed the passport on the resumed session too: a returning player makes no join request (#342)
+time: Sun Dec 13 11:43:10 IST 2026
+current item: #350 verified end to end on the live domain (offline retries then reconnect seeds the passport)
+next step: hold for a real returning player; the intro-card change is available on main's word
+last main commit: 33b7b81 #350 seed the passport on reconnect, and stop publishing a player's stamped cities anonymously (#343)

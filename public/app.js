@@ -5700,7 +5700,17 @@ function boot() {
   try { const savedWallet = localStorage.getItem('lk.wallet'); if (savedWallet) state.wallet = savedWallet; } catch {}
   walletBadgeRender();
   const walletBadgeEl = $('wallet-badge'); if (walletBadgeEl) walletBadgeEl.onclick = () => { if (!state.wallet) walletConnect(); else if (!state.walletVerified) walletSignIn(); };
-  $('intro-skip').textContent = loadAccount()?.playerId ? 'Continue adventure' : 'Play';
+  /* #351 the intro card pitched a returning player the new-player paragraph: "A little world. A bigger adventure. Discover
+     places around the world. Find a story, try a new look, or take a ride. No account needed." - shown to someone who has an
+     account, and the first thing they saw on their second day. Content only: same markup, same elements, same timing, same tap.
+     A saved account gets one line saying the world is where they left it; a new player sees exactly what they saw before. */
+  { const saved = loadAccount()?.playerId;
+    $('intro-skip').textContent = saved ? 'Continue adventure' : 'Play';
+    try {
+      const head = document.querySelector('.lk-home-copy h1'), sub = document.querySelector('.lk-home-copy p');
+      if (saved) { if (head) head.textContent = 'The world is where you left\u00a0it.'; if (sub) sub.hidden = true; }
+      else { if (sub) sub.hidden = false; }
+    } catch (e) { /* the card is cosmetic: the load never depends on this */ } }
   $('intro-skip').onclick = () => {
     state._sessionT0 = Date.now(); /* #310 the resume tap starts the clock too */
     audio(); // unlock audio on gesture
