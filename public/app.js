@@ -865,6 +865,10 @@ function showGemNudge() {
 }
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
+  /* #302 incident 1: on a phone the pill is hidden by CSS (#187) and the landmark chip carries the stamp instruction.
+     Leaving the pill "not [hidden]" while CSS hid it also hid the chip's text (style.css:1568), so both were invisible.
+     Here the pill stands down properly on the narrow screens, which lets the chip's rule match. */
+  if (!state._fgStamp && window.matchMedia('(max-width: 520px)').matches) { if (!el.hidden) el.hidden = true; return; }
   /* #378 the second nudge: a player who has not moved for 25 s gets the pill's count turned into a direction. 25 s is chosen
      against the two beats already on screen - the walk card changes its line at 8 s (#366) - so the hint gets ~17 s alone
      before the instruction escalates, and both fit inside the 45 s hunt handover. Movement clears it on the next pass. */
@@ -910,11 +914,11 @@ function syncFirstGoal(dist) {
   if (state._fgNext && missionStep() === 'stamp') {
     /* #296 two states, not three: before the first collect the screen carries the walk hint alone, and after it the
        pill only speaks once the spire is actually in frame. Returning players (already stamped) keep the old rule. */
-    if (!state._fgStamp && ((state._collected || 0) < 1 || !landmarkOnScreen())) { if (!el.hidden) el.hidden = true; return; }
+    if (!state._fgStamp && (state._collected || 0) < 1) { if (!el.hidden) el.hidden = true; return; } /* #302 incident 1: the gate hid the whole instruction, so a player who collected a gem away from the spire was left with an empty screen. The instruction stands from the first collect; only its distance waits for the spire to be in view. */
     const lab = $('first-goal-label'), num = $('first-goal-count');
     const label = state.city === 'elysiumhub' ? 'Stamp the spire' : 'Stamp the landmark';
     const d = player ? Math.round(Math.hypot(player.x, player.z + 26)) : null;
-    const ds = d == null ? '' : (state._stuck ? d + ' m that way' : d + ' m'); /* #378 */
+    const ds = (d == null || !landmarkOnScreen()) ? '' : (state._stuck ? d + ' m that way' : d + ' m'); /* #378, #302 the number only when the spire is in frame */
     if (lab && lab.textContent !== label) lab.textContent = label;
     if (num && num.textContent !== ds) num.textContent = ds;
     el.dataset.here = state._stuck ? '1' : '';
@@ -982,12 +986,12 @@ function syncFirstGoal(dist) {
   if (prefGet('fgoal', '0') === '1' && !el.classList.contains('is-live')) { el.hidden = true; return; } /* #209 first session only: once the goal is stamped the pill has done its job for good, not just for today */
   /* #296 two states, not three: this is the branch a brand-new player sees, so it waits for the first collect and for
      the spire to be in frame. Nothing collected and nothing stamped means the walk hint has the screen to itself. */
-  if (!state._fgStamp && ((state._collected || 0) < 1 || !landmarkOnScreen())) { if (!el.hidden) el.hidden = true; return; }
+  if (!state._fgStamp && (state._collected || 0) < 1) { if (!el.hidden) el.hidden = true; return; } /* #302 incident 1 */
   if (dist == null && player) dist = Math.round(Math.hypot(player.x, player.z + 26));
   const label = state.city === 'elysiumhub' ? 'Stamp the spire' : 'Stamp the landmark';
   /* #378 the first-session pill carries the same nudge: this is the branch a brand-new player actually sees, because the
      stamp branch above only runs once the first mission is done. */
-  const count = state._fgStamp ? 'Done' : (dist == null ? '' : (state._stuck ? dist + ' m that way' : dist + ' m'));
+  const count = state._fgStamp ? 'Done' : ((dist == null || !landmarkOnScreen()) ? '' : (state._stuck ? dist + ' m that way' : dist + ' m')); /* #302 the distance waits for the spire; the instruction never does */
   el.dataset.here = state._stuck ? '1' : '';
   const lab = $('first-goal-label'), num = $('first-goal-count');
   if (lab && lab.textContent !== label) lab.textContent = label;
@@ -3666,11 +3670,22 @@ function loop(t) {
   { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city]; if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true; const t = 'Prague (proto) · local dev preview · schematic geography · no stamps or points in preview'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (!nm && !state.transit && !state._protoPrague && LABEL_ONLY_LANDMARKS[state.city] && player && state.stage === 'play') { /* Lagos Island: the built landmark gets its name pill only. Not in LANDMARK_NAMES on purpose: no meet link, no stamp or passport star, no trail entry. */ lh.hidden = false; lh.classList.remove('is-share'); { const fgl = $('first-goal'); if (fgl) fgl.hidden = true; } /* #184 no stamp here, so no stale 'Stamp the ...' goal pill */ if (mb) mb.hidden = true; const t = LABEL_ONLY_LANDMARKS[state.city] + ' · ' + Math.round(Math.hypot(player.x, player.z + 26)) + ' m'; if (lht && lht.textContent !== t) lht.textContent = t; } else if (nm && player && state.stage === 'play') { /* #371 in a city the chip was a bare "36 m" whenever the pill was not carrying the same distance: a number with no subject, and the second distance on screen when it was. The pill always names its subject, so in cities the chip retires; the label-only districts keep theirs, because there it is the only thing that names the place. */ /* #423 once the landmark is stamped the line comes back as the way to its card: the name and the star, no second
          distance, and a tap that re-opens the same card after its eight seconds are gone. */
       const stampedHere = !!(state._passport && state._passport[state.city]);
+      const phoneHud = window.matchMedia('(max-width: 520px)').matches; /* #302 the same breakpoint style.css uses to hide the pill */
       if (stampedHere && state._remember) { lh.hidden = true; } /* #300 one line at a time for the whole first session: the share pill waits until the return line has had its moment */
       else if (stampedHere) { lh.hidden = false; lh.classList.add('is-share'); if (mb) mb.hidden = true;
         const st = nm.replace(/ \([^)]*\)\s*$/, '') + ' \u2605 \u00b7 Share this card';
         if (lht && lht.textContent !== st) lht.textContent = st;
-      } else { lh.hidden = true; lh.classList.remove('is-share'); if (mb) mb.hidden = true; } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler') : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '')); if (!stampedHere && lht && lht.textContent !== t) lht.textContent = t;
+      } else {
+        /* #302 incident 1: on a phone the Stamp pill is hidden by CSS (#187) and this chip is meant to carry the stamp
+           instruction. Hiding it here too left a player who collected a gem away from the spire with nothing to read.
+           The chip shows once the first collect has happened, only on the narrow screens where the pill is hidden, and
+           stays out of the way while the return line owns the slot. On a desktop the pill is the instruction, so the
+           chip stays out of it. */
+        if (phoneHud && firstCollected() && !state._remember) {
+          lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;
+        }
+        else { lh.hidden = true; lh.classList.remove('is-share'); if (mb) mb.hidden = true; }
+      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler') : ((phoneHud && firstCollected() && !state._remember) ? 'Stamp · ' + nmShort + ' · ' + dist + ' m' : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : ''))); if (!stampedHere && lht && lht.textContent !== t) lht.textContent = t;
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); if (state._trailCity !== state.city) { state._trailLine = null; state._trailCity = null; } /* #441 a trail line belongs to the city it was stamped in */ }
       if (!state._lmR) { let r = 0; for (const c of (worldData.colliders || [])) if (c.x === 0 && c.z === -26 && !c.off && c.r > r) r = c.r; state._lmR = r || 8; }
@@ -5491,7 +5506,10 @@ function boot() {
       /* #364 in a label-only district the chip is the only thing that names the landmark, so it keeps its words: a bare
          "36 m" tells a player a number and not what it is. Cities keep the compact pin and distance, because there the
          top bar and the arrival card already carry the name. */
-      const want = LABEL_ONLY_LANDMARKS[state.city] ? ((LABEL_ONLY_SHORT[state.city] || '') + ' · ' + v) : v;
+      /* #302 incident 1: when the text is the stamp instruction (first collect, phone HUD) the chip has to render the words,
+         not just the distance, or the only instruction on screen is a bare number. */
+      const txt = (lht.textContent || '');
+      const want = LABEL_ONLY_LANDMARKS[state.city] ? ((LABEL_ONLY_SHORT[state.city] || '') + ' · ' + v) : (/^Stamp · /.test(txt) ? txt : v);
       if (lht.dataset.d !== want) lht.dataset.d = want; }; new MutationObserver(syncD).observe(lht, { childList: true, characterData: true, subtree: true }); syncD(); } }
   /* #196 Invite (copy meet link) also lives in the Menu, optional */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-friends')) { const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'mmenu-friends'; fb.className = 'lk-icon'; fb.textContent = 'Friends'; fb.onclick = () => openFriends(); mp.append(fb); } } /* #195 */
