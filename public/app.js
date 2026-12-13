@@ -4201,8 +4201,13 @@ async function meetTraveler(city) {
        that goes dead after the chain carries it, and a tap opens the travel list. The server only sends a human arrival, so an
        empty slot is the honest state when nobody has been here. */
     state._lastArrival = { name: r.name, country: r.country || null, at: Date.now() - (Number(r.agoMin) || 0) * 60000, city: state.city };
-    if (Number(r.awarded) > 0) pushToast('Last arrival: ' + who + ' \u00b7 +' + r.awarded + ' points', 'travmeet', true);
-    else pushToast('Last arrival: ' + who + ' \u00b7 met today', 'travmeet', true);
+    /* #337 when the arrival line can carry the sentence it does, and the toast stays quiet: two copies stacked for 3.4 s read as a
+       stutter, and the line is the copy that lasts. The toast keeps its job only where the line cannot show - the goal pill owns the
+       screen there - because there it is the only carrier. */
+    let carried = false;
+    try { syncDailyLine(); const dl0 = $('daily-line'); carried = !!(dl0 && dl0.getBoundingClientRect().width > 0 && / was here /.test(dl0.textContent || '')); } catch (e) {}
+    if (!carried) { if (Number(r.awarded) > 0) pushToast('Last arrival: ' + who + ' \u00b7 +' + r.awarded + ' points', 'travmeet', true);
+    else pushToast('Last arrival: ' + who + ' \u00b7 met today', 'travmeet', true); }
   } catch { pushToast('You found the little traveler!', 'trav', true); /* offline: still tell them they found someone */ }
 }
 /* #380 the first stamp of a landmark pays, and the card says so next to the score: the number moves at the moment they did
