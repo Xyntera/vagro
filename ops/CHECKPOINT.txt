@@ -1,4 +1,4 @@
-time: Sun Dec 13 10:52:49 IST 2026
-current item: #340 shipped and verified live with a real pad gesture (3.55 m, card retired); the walk card names the verb but not the pad
-next step: main's call on the card wording
-last main commit: 90cdce2 #340 the first instruction appears on the first move, and a tap no longer retires the walk card (#332)
+time: Sun Dec 13 10:57:45 IST 2026
+current item: #341 the walk card and the 8s nudge name the pad (live 77d4f8f)
+next step: product question logged: a world drag does nothing; next item from the list
+last main commit: 77d4f8f #341 the walk card names the pad, because dragging the world moves nobody (#333)
