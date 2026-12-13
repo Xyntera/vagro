@@ -1,4 +1,4 @@
-time: Sun Dec 13 10:57:45 IST 2026
-current item: #341 the walk card and the 8s nudge name the pad (live 77d4f8f)
-next step: product question logged: a world drag does nothing; next item from the list
-last main commit: 77d4f8f #341 the walk card names the pad, because dragging the world moves nobody (#333)
+time: Sun Dec 13 11:01:33 IST 2026
+current item: #342 the two real sessions written down in ops/REAL-SESSIONS.md (live 838d297)
+next step: next: the funnel clock disagreement, or the positions table if main approves the schema change
+last main commit: 838d297 #342 the two real sessions written down: timelines, the 153-second gap, and what this data cannot say (#334)
