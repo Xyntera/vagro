@@ -770,7 +770,16 @@ function missionTarget() {
   /* #325 the trail step is the one right after the stamp, and it had no target at all, so the chip fell back to the share
      line while the pill asked the player to visit another city. The trail's next stop is a city, not a point, so the target
      is the exit that leads out of this one: the road gate when the city has one. */
-  if (step === 'trail') { const g = worldData && worldData.roadGate; return (g && Number.isFinite(g.x) && Number.isFinite(g.z)) ? { x: g.x, z: g.z, kind: 'trail' } : null; }
+  /* #327 the trail's next stop is a city, so the target is the way out of this one: the NEAREST gate of the three, not the
+     road gate. A coastal city's ferry is usually nearer and is often the only route to an overseas stop, and the three
+     cities the Pacific trail ends in (Tokyo, Sydney, Auckland) have no road gate at all - they are coastal, so the nearest
+     gate covers them. The target carries which gate it is, so the chip can name the pier, the airport or the gate. */
+  if (step === 'trail') {
+    let best = null, bd = 1e9;
+    const gates = [...(worldData && (worldData.airports || (worldData.airport ? [worldData.airport] : [])) || []).map(a => ['air', a]), ['sea', worldData && worldData.ferry], ['road', worldData && worldData.roadGate]];
+    for (const [k, g] of gates) if (g && Number.isFinite(g.x) && Number.isFinite(g.z)) { const d = Math.hypot(g.x - player.x, g.z - player.z); if (d < bd) { bd = d; best = { x: g.x, z: g.z, kind: 'trail', gate: k }; } }
+    return best;
+  }
   if (step === 'collect' && player) {
     let best = null, bd = 1e9;
     for (const q of pickups) { if (!q.alive) continue; const d = Math.hypot(q.x - player.x, q.z - player.z); if (d < bd) { bd = d; best = q; } }
@@ -3757,12 +3766,21 @@ function loop(t) {
         const stepNow = missionStep(), tgt = stepNow ? missionTarget() : null;
         const STEP_SHORT = { collect: 'Gem', traveler: 'Traveler', trail: 'Next city', stamp: 'Stamp' };
         const STEP_FULL = { collect: 'Collect 5 items', traveler: 'Find the traveler', trail: 'Visit another city', stamp: 'Stamp the spire' };
+        /* #326 who carries the line, not whether a target exists: with no target the pill owns the slot when the pill is on
+           screen, and the chip only speaks when it is not (a phone, where the pill is CSS-hidden). Never two copies of the
+           same sentence stacked. With a target the chip carries the step and the distance. */
+        /* #327 who carries the slot is decided in CSS, keyed on the [hidden] ATTRIBUTES of the pill and the daily line, never
+           on a computed visibility test: on a phone the pill is CSS-hidden while still not [hidden] in a dozen states, so a
+           computed test would say "no pill", put the words in the chip, and the existing CSS would hide the chip's text
+           anyway - a blank slot. The chip writes its line; the stylesheet stands it down when the pill or the daily line is
+           actually rendering. */
         if (stepNow) {
-          lh.classList.remove('is-share');
+          lh.hidden = false; lh.classList.remove('is-share');
           const d = tgt ? Math.round(Math.hypot(tgt.x - player.x, tgt.z - player.z)) : null;
-          setChip(d == null ? (STEP_FULL[stepNow] || 'Next') : ((STEP_SHORT[stepNow] || 'Next') + ' · ' + d + ' m'), true);
+          const short = stepNow === 'trail' && tgt && tgt.gate ? ({ air: 'Airport', sea: 'Pier', road: 'Gate' }[tgt.gate] || 'Gate') : (STEP_SHORT[stepNow] || 'Next');
+          setChip(d == null ? (STEP_FULL[stepNow] || 'Next') : (short + ' · ' + d + ' m'), true);
         }
-        else { lh.classList.add('is-share'); setChip(nm.replace(/ \([^)]*\)\s*$/, '') + ' ★ · Share this card', true); }
+        else { lh.hidden = false; lh.classList.add('is-share'); setChip(nm.replace(/ \([^)]*\)\s*$/, '') + ' ★ · Share this card', true); }
       } else {
         /* #302 incident 1: on a phone the Stamp pill is hidden by CSS (#187) and this chip is meant to carry the stamp
            instruction. Hiding it here too left a player who collected a gem away from the spire with nothing to read.

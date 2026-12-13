@@ -8,10 +8,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
 
 assert.ok(app.includes("const stepNow = missionStep(), tgt = stepNow ? missionTarget() : null;"), 'the chip asks which step is current and where its target is');
-assert.ok(app.includes("setChip(d == null ? (STEP_FULL[stepNow] || 'Next') : ((STEP_SHORT[stepNow] || 'Next') + ' · ' + d + ' m'), true);"), 'with a target it names the step and the distance, without one it names the step alone');
-assert.ok(app.includes("else { lh.classList.add('is-share'); setChip(nm.replace(/ \\([^)]*\\)\\s*$/, '') + ' ★ · Share this card', true); }"), 'the share line returns only when no step has a target');
+/* #327 who carries the slot is CSS, keyed on the [hidden] attributes, not a computed visibility test */
+assert.ok(css.includes('body:has(#daily-line:not([hidden])) #landmark-hint-text'), 'the chip stands down when the daily line is rendering');
+assert.ok(css.includes('body:has(#first-goal:not([hidden])) #landmark-hint-text'), 'and when the pill is rendering');
+assert.ok(!app.includes('getComputedStyle(pillEl)'), 'no computed visibility test decides this');
+assert.ok(app.includes("const short = stepNow === 'trail' && tgt && tgt.gate ? ({ air: 'Airport', sea: 'Pier', road: 'Gate' }[tgt.gate] || 'Gate') : (STEP_SHORT[stepNow] || 'Next');"), 'the trail names the gate it points at');
+assert.ok(app.includes("else { lh.hidden = false; lh.classList.add('is-share'); setChip(nm.replace("), 'the share line returns only when there is no step at all');
 /* the target itself is the nearest live pickup, which missionTarget already answers for the collect step */
 assert.ok(app.includes("for (const q of pickups) { if (!q.alive) continue;"), 'collect aims at a live pickup, not a dead one');
 assert.ok(app.includes("if (step === 'traveler' && state._trav) return { x: state._trav.x, z: state._trav.z, kind: 'traveler' };"), 'and the traveler step aims at the traveler');
