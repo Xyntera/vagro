@@ -147,3 +147,14 @@ Fixed before the session arrives, so the reading is not invented afterwards. The
 
 For reference on the throttled profile (CPU 4x, 1.6 Mbps, cold): city build 2,380-2,470 ms, first visit to playable
 8,100-8,600 ms. A real phone on a good connection should come in under both.
+
+## A known limit of the tap source (#373)
+
+`load_tap_source = 'input'` means the tap carried a trusted event timestamp. It does not mean a person: a rig driving input
+through the browser's own debug protocol produces `isTrusted: true`, so its taps are labelled `input` exactly like a
+player's, and no client-side check can tell them apart. The defence is on the server, where the rigs are already excluded by
+`test_marker` and by their user agent. Read an `input` row as "a real event", and read the account behind it before reading
+it as a player.
+
+A second limit, for the same reason: a session whose sample is rejected or lost is not a zero. The row keeps `load_tap_ms`
+null, and nulls stay out of every average.
