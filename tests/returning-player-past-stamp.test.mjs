@@ -18,6 +18,8 @@ assert.ok(server.includes('Object.assign(publicPlayer(player), { stampsEver, sta
 assert.ok(app.includes('function seedPassport(p) { try { if (p && Array.isArray(p.stamped)) { state._passport = state._passport || {}; for (const c of p.stamped) if (c && !state._passport[c]) state._passport[c] = 1; } }'),
   'the client seeds the passport from the payload, in one helper');
 assert.equal((app.match(/seedPassport\(r\.player\);/g) || []).length, 4, 'and every login path calls it: rejoin, join, email verify, email sign-in');
+assert.ok(app.includes('seedPassport(me.player); /* #349 the resumed session never calls /join'),
+  'the resumed session seeds it from the read it actually makes: a returning profile made no join request at all');
 /* and the mission step reads that passport, which is the whole point */
 assert.ok(app.includes("if (!(state._passport && state._passport[state.city])) return 'stamp';"),
   'the stamp step is skipped for a city the passport already has');
