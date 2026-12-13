@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
 const init = app.indexOf("state._fgStamp = (Number(state._stampsEver) || 0) >= 1");
-const fires = app.indexOf("state._gemNudge = true; try { showGemNudge(); }");
+const fires = app.indexOf("try { showGemNudge(); } catch (e) {}");
 const arm = app.indexOf("state._fgTick = setInterval(");
 const clear = app.indexOf("clearInterval(state._fgTick)");
 assert.ok(init > 0 && fires > 0 && arm > 0 && clear > 0, 'all four pieces exist');
@@ -30,7 +30,7 @@ assert.ok(!app.includes("if (state._fgT0 == null) { state._fgT0 = Date.now();"),
 /* 3. the 1 s clock stops when it can no longer fire, and stops when it has fired */
 assert.ok(app.includes("const fallbackDead = !!state._gemNudge || !!state._fgStamp || (state._collected || 0) >= 1;"), 'the dead condition covers all three ways the fallback ends');
 assert.ok(/if \(fallbackDead\) \{ if \(state\._fgTick\) \{ clearInterval\(state\._fgTick\); state\._fgTick = 0; \} \}/.test(app), 'the clock is cleared once the fallback is dead');
-assert.ok(/state\._gemNudge = true; try \{ showGemNudge\(\); \} catch \(e\) \{\}\s*if \(state\._fgTick\) \{ clearInterval\(state\._fgTick\); state\._fgTick = 0; \}/.test(app), 'the clock is cleared the moment the nudge fires');
+assert.ok(/if \(onScreen\) \{ state\._gemNudge = true; if \(state\._fgTick\) \{ clearInterval\(state\._fgTick\); state\._fgTick = 0; \}/.test(app), 'the clock is cleared once the nudge has actually been shown');
 assert.ok(app.includes("else if (state._fgT0 != null && !state._fgTick) state._fgTick = setInterval("), 'and it is only armed once the clock exists');
 /* the returning player cannot arm it at all: the nudge condition reads the dead flag, not a raw null check */
 assert.ok(app.includes("if (!fallbackDead && state._fgT0 != null && state.stage === 'play' && !state.transit"), 'the nudge fires only while the fallback is alive');

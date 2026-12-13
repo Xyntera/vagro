@@ -26,7 +26,7 @@ assert.ok(app.includes("lh.hidden = false; lh.classList.remove('is-share'); if (
 /* #304 the phone stand-down must sit BELOW the gem-nudge block and the _fgStamp init: at the top of the function it
    returned before the nudge could arm, which killed the only text fallback a phone player had. */
 const standDown = app.indexOf("if (phoneNow && stampInstruction)");
-const nudgeBlock = app.indexOf("state._gemNudge = true; try { showGemNudge(); }");
+const nudgeBlock = app.indexOf("try { showGemNudge(); } catch (e) {}");
 const flagInit = app.indexOf("state._fgStamp = (Number(state._stampsEver) || 0) >= 1");
 assert.ok(standDown > 0 && nudgeBlock > 0 && flagInit > 0, 'all three pieces exist');
 assert.ok(standDown > nudgeBlock, 'the phone stand-down comes after the gem nudge can arm');
