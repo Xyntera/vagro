@@ -1091,7 +1091,16 @@ function syncDailyLine() {
      its twelve seconds, because shownAt only starts once the line is actually on screen. Same rule as the chip and the daily line:
      one slot, one instruction, and the step with a target wins it. */
   const collectHasTarget = () => { try { return missionStep() === 'collect' && !!missionTarget(); } catch (e) { return false; } };
-  if (state._remember && !collectHasTarget()) { const rl = $('daily-label'), rc = $('daily-count'), t = rememberLine(state._streakN);
+  /* #333 the wait above is capped. missionTarget() returns the nearest alive pickup whenever one exists, so in any city with a
+     pickup alive the collect step has a target for as long as the player keeps one on the map: the line never got the slot,
+     shownAt never started, the twelve seconds never ran and _remember stayed set - which also keeps the chip's stamped branch
+     hidden. The return line is about what just happened, not a step in the mission, so after ten seconds of waiting it takes the
+     slot, target or no target, and the collect line resumes when the line expires. */
+  if (state._remember) {
+    if (collectHasTarget()) { if (!state._remember.heldAt) state._remember.heldAt = Date.now(); } else state._remember.heldAt = 0;
+  }
+  const heldTooLong = !!(state._remember && state._remember.heldAt && (Date.now() - state._remember.heldAt) > 10000);
+  if (state._remember && (!collectHasTarget() || heldTooLong)) { const rl = $('daily-label'), rc = $('daily-count'), t = rememberLine(state._streakN);
     if (rl && rl.textContent !== t) rl.textContent = t;
     if (rc && rc.textContent !== '') rc.textContent = '';
     el.hidden = false;

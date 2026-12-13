@@ -14,7 +14,7 @@ assert.ok(!/reward|prize|points|bonus|gift/i.test(rememberLine(4)), 'the line pr
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 assert.ok(/from '\/remember-line\.js'/.test(app), 'app.js imports the one source of the words');
 assert.ok(/state\._remember/.test(app), 'the line has one session flag');
-assert.ok(/if \(state\._remember && !collectHasTarget\(\)\)/.test(app), 'the daily line yields to the return line while it is up, and the return line yields in turn while the collect step has a target to point at (#329)');
+assert.ok(/if \(state\._remember && \(!collectHasTarget\(\) \|\| heldTooLong\)\)/.test(app), 'the daily line yields to the return line while it is up, and the return line yields in turn while the collect step has a target to point at - capped at ten seconds, so a live pickup cannot starve it (#329/#333)');
 assert.ok(/state\._remember = \{ at: Date\.now\(\), city \}/.test(app), 'the line is armed in exactly one place, and it records the STAMPED city it belongs to (#321/#322: state.city can already be the new city if the response lands after a travel)');
 assert.ok(/rememberLine\(state\._streakN\)/.test(app), 'the number is the streak the server returned, not a client count');
 assert.ok(/state\._streakN = n;/.test(app), 'that value is stored straight from the visit payload');

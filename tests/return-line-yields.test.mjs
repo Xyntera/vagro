@@ -1,21 +1,27 @@
-/* #329 the return line took the daily-line slot while the collect step still had a gem to walk to: a player who had just
-   picked one up read "Day 1. The spire remembers you." in the slot that should point at the next pickup, and the slot had no
-   direction in it for the rest of the step. The return line is a sentence about the spire behind them; the collect step is the
-   gem in front of them, so the step with a target wins the slot and the return line waits for it.
-   This test fails on the build that shipped: _remember renders the line with no test for a live collect target. */
+/* #329/#333 the return line yields the daily-line slot while the collect step has a target - but the wait has to be capped.
+   missionTarget() returns the nearest alive pickup whenever one exists, so in any city with a pickup alive the collect step
+   never ends: the line never got the slot, shownAt never started, the twelve seconds never ran and _remember stayed set, which
+   also keeps the chip's stamped branch hidden. Measured and found by main's reviewer on the #321 build.
+   This test fails on both builds: #320 has no guard at all, #321 has the guard with no cap. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
-assert.ok(app.includes('const collectHasTarget = () => { try { return missionStep() === \'collect\' && !!missionTarget(); } catch (e) { return false; } };'),
-  'the collect step is checked for a live target before the slot is given away');
-assert.ok(app.includes('if (state._remember && !collectHasTarget()) {'),
-  'the return line renders only when the collect step has no target to point at');
-/* and the wait must not eat the line: its clock starts when it is on screen, which cannot happen while it is held back */
+/* the guard still exists: a live collect target does not lose the slot to a sentence about the past */
+assert.ok(app.includes("const collectHasTarget = () => { try { return missionStep() === 'collect' && !!missionTarget(); } catch (e) { return false; } };"),
+  'the collect step is checked for a live target');
+/* the wait is capped, and the cap is measured from the first frame the guard held the line back */
+assert.ok(app.includes("if (collectHasTarget()) { if (!state._remember.heldAt) state._remember.heldAt = Date.now(); } else state._remember.heldAt = 0;"),
+  'the first frame the line is held back is recorded, and a collect step that ends clears it');
+assert.ok(app.includes("const heldTooLong = !!(state._remember && state._remember.heldAt && (Date.now() - state._remember.heldAt) > 10000);"),
+  'after ten seconds of waiting the line takes the slot anyway');
+assert.ok(app.includes("if (state._remember && (!collectHasTarget() || heldTooLong)) {"),
+  'and the guard is the OR of the two, so the line can never be starved');
+/* the twelve seconds still run from when the line is actually on screen */
 assert.ok(app.includes("if (!state._remember.shownAt && getComputedStyle(el).display !== 'none') state._remember.shownAt = Date.now();"),
-  'the twelve seconds still start when the line is actually on screen, so waiting for the collect step does not expire it');
-/* falling through has to reach the collect line, not a blank slot */
-assert.ok(app.includes("if (ms !== 'collect') { el.hidden = true; return; }"),
-  'the block below the return line still renders the collect line, so the slot is never left empty');
-console.log('return line yields: ok');
+  'the twelve seconds still start on the first visible frame');
+/* clearing on travel and on a panel is untouched */
+assert.ok(app.includes("if (state._remember && state._remember.city && state._remember.city !== state.city) state._remember = null;"),
+  'travel still ends it');
+console.log('return line yields, capped: ok');
