@@ -1757,6 +1757,16 @@ body.lk-card-up #daily-line { display: none !important; } /* #389 while someone 
 #city-load.is-failed #city-load-text { text-align: center; }
 #city-load.is-failed .city-load-track { display: none; }
 
+/* #315 the place label and the first-session cards share one band at the bottom of a phone screen: the walk card sits at
+   about 244-289px from the bottom and the Hub station button ("Open the Launchpad") at 190-230px, while the label sat at
+   200px with its right end under whichever was up. Measured at 390x844: with the button up the label's tail was 12px wide
+   behind it, with the walk card up 9px. The cards and the button keep their slots - a CTA that slides around is worse than a
+   label that moves - so the label steps above both while either is on screen. */
+@media (max-width: 640px) {
+  body:has(#move-hint:not([hidden])) .lk-district-tag,
+  body:has(#hub-act:not([hidden])) .lk-district-tag { bottom: calc(env(safe-area-inset-bottom, 0px) + 300px) !important; }
+}
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
