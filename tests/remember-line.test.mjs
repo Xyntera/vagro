@@ -18,12 +18,17 @@ assert.ok(/if \(state\._remember\)/.test(app), 'the daily line yields to the ret
 assert.ok(/state\._remember = \{ at: Date\.now\(\) \}/.test(app), 'the line is armed in exactly one place');
 assert.ok(/rememberLine\(state\._streakN\)/.test(app), 'the number is the streak the server returned, not a client count');
 assert.ok(/state\._streakN = n;/.test(app), 'that value is stored straight from the visit payload');
-assert.ok(/justStamped && !state\._remember && \(goalState\(\)\.n\.stamp \|\| 0\) === 1/.test(app), 'only the first stamp ever, in any city, arms the line');
+/* #303 incident 2: the daily goal store counts today, not ever, so the line arms on the server's lifetime count */
+assert.ok(app.includes("if (r.stampsEver === 1 && Number(r.awarded) > 0 && !state._remember)"), 'the line arms on the server lifetime count, and only when the stamp itself was new');
+assert.ok(!/justStamped && !state\._remember/.test(app), 'the daily goal store no longer arms it');
+const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+assert.ok(server.includes('async stampsCount(playerId)'), 'the server counts lifetime stamps');
+assert.ok(/stampsEver, points:/.test(server), 'the stamp route returns it');
 assert.ok(/state\._remember\.shownAt && \(Date\.now\(\) - state\._remember\.shownAt\) > 12000/.test(app), 'twelve seconds, counted from the first frame the line is actually visible');
 assert.ok(/state\._remember\.shownAt = Date\.now\(\)/.test(app), 'the clock starts when the slot stops being covered');
 assert.ok(/if \(stampedHere && state\._remember\) \{ lh\.hidden = true; \}/.test(app), 'the share pill yields to the return line while it is up');
 /* a player who arrives with a stamp in any city is excluded: _fgStamp is the count of stamped cities at join, not this city */
 /* a player who arrives with a stamp in a different city claims a second one, so the count is 2 and the line never arms */
-assert.ok(/=== 1\)/.test(app), 'the exclusion is account-wide, not per city');
+
 assert.ok(!/The spire remembers you/.test(app), 'the words are never written by hand in app.js');
 console.log('remember line: ok');
