@@ -36,6 +36,31 @@ world finishes loading, so the intro and the world load are inside the number. T
 - **A row is a page load, not a person.** Any per-player figure is a `GROUP BY player_id` over the window, and any per-person
   rate states which denominator it used.
 
+## Human filter (read this before any number)
+
+`test_marker IS NULL` is not the same as "a person". Three things slip through it, all of them ours: QA accounts named
+`Explorer####<Name> QA`, browser probes whose user agent is a headless Chrome, and scripted probes whose user agent is
+`curl`. On 2026-12-13 every one of the three "unmarked" arrivals in 24 hours was one of those. Use this CTE for any
+sentence that says "players":
+
+```sql
+-- humans only: unmarked by the rig marker, and not one of our own probes
+WITH human AS (
+  SELECT p.id FROM players p
+  WHERE p.test_marker IS NULL
+    AND p.name NOT ILIKE '% QA'
+    AND coalesce(p.ua,'') NOT ILIKE '%curl/%'
+    AND coalesce(p.ua,'') NOT ILIKE '%HeadlessChrome%'
+)
+```
+
+Baseline, 2026-12-13 09:00 IST, with this filter applied: **0 sessions, 0 arrivals, in the two hours and in the 24 hours
+to that minute.** Unfiltered, the same windows hold 1 session and 1 arrival in two hours, 80 and 86 in two hours when the
+rig marker is the only exclusion, and 3 unmarked arrivals in 24 hours - and every one of those three is ours (two
+`Explorer####Jason QA` accounts, one `curl/7.81.0` probe called PingT). So the honest headline for that period is that
+**no human arrived**. Say it plainly when it is true: at n=0 the next fix cannot be chosen from this table, and a rig
+guest is not a player.
+
 ## Report query
 
 Sessions in a window, newest first, with the cohorts separated. `started_at` is the **insert time** (when the login or
