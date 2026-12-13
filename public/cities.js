@@ -12,7 +12,12 @@ import { cityAmbienceKind as ambienceKindFromDef } from '/city-ambience.js';
 
 export { CITY_MONUMENTS } from '/city-monuments.js';
 
-export const CITY_SIZE = 110; // half-width of the playable square
+export let CITY_SIZE = 110; // half-width of the playable square
+/* #357 the city generator can be asked for a larger square, so a bigger map can be measured by BUILDING one rather than by
+   scaling a built one. Nothing in play calls this: buildCity reads CITY_SIZE once at the top, so a call before a load sets
+   that load's size. The player clamp, the taxi grid and the pickup bounds still assume 110, so a larger city is a measurement
+   of build cost, not a playable map. */
+export function setCitySize(n) { if (Number.isFinite(n) && n >= 40 && n <= 400) CITY_SIZE = n; }
 
 export const CITY_DEFS = {
   mumbai: { name: 'Mumbai', sun: ['#ffdca8', 2.05], ground: '#9a9a8a', sky: '#f4c58a', fog: '#f0d4a8', bld: ['#d9b48f', '#c98a6b', '#e8d5b0', '#b9715a'], water: 'east', shoreEast: [[-104,46],[-88,44],[-72,40],[-56,36],[-40,30],[-24,24],[-8,20],[0,18],[8,18],[16,18],[24,18],[32,18],[40,18],[48,18],[56,18],[64,18],[72,18],[80,18],[88,18],[96,18],[104,18]] /* northern half independently authored stylized curve (GSHHG-derived points removed); southern half was already hand-simplified */, landmark: 'gateway', tree: '#3d8f4a' },
