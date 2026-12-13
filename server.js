@@ -354,7 +354,10 @@ async function initPostgres(databaseUrl) {
       return { arrivals: arr.rows[0] ? arr.rows[0].n : 0, postcards: pc.rows[0] ? pc.rows[0].n : 0 };
     },
     async markOpened(id) { await pool.query('UPDATE players SET last_open=now() WHERE id=$1', [id]); },
-    async recentArrival(city, excludeId) { const r = await pool.query('SELECT a.player_id, a.joined_at, a.from_city FROM arrivals a JOIN players p ON p.id=a.player_id WHERE a.city=$1 AND a.player_id<>$2 AND p.test_marker IS NULL ORDER BY a.joined_at DESC LIMIT 1', [city, excludeId]); return r.rows[0] || null; },
+    /* #334 the last arrival a player can be shown has to be a person: the same three things that slip past test_marker IS NULL
+       (our QA names, a headless Chrome probe, a curl probe) are excluded here too, because this row is now read out to a player
+       as a person who stood there. No human arrival means no row, and the client leaves the slot empty. */
+    async recentArrival(city, excludeId) { const r = await pool.query(`SELECT a.player_id, a.joined_at, a.from_city FROM arrivals a JOIN players p ON p.id=a.player_id WHERE a.city=$1 AND a.player_id<>$2 AND p.test_marker IS NULL AND p.name NOT ILIKE '% QA' AND coalesce(p.ua,'') NOT ILIKE '%curl/%' AND coalesce(p.ua,'') NOT ILIKE '%HeadlessChrome%' ORDER BY a.joined_at DESC LIMIT 1`, [city, excludeId]); return r.rows[0] || null; },
     /* #380 the first stamp of a landmark: the insert is the test, so two taps in flight can only pay once */
     /* #303 incident 2: how many landmarks this player has ever stamped. The daily goal store counts today, so it cannot
        tell a first-ever stamp from a first-of-the-day one, and the return line needs the lifetime answer. */

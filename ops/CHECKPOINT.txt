@@ -1,4 +1,4 @@
-time: Sun Dec 13 09:52:58 IST 2026
-current item: #329 the return line yields the daily-line slot while the collect step has a target; #330 the offline banner says what the player does now may not be saved; #331 a lost race says why, once
-next step: honest chain re-run on www.vagro.xyz for Glaqz's receipt, then the 409 slot design call from main
-last main commit: 04d633d #331 a collect that loses a race says why, once, in the slot its own congratulation used (#323)
+time: Sun Dec 13 10:10:15 IST 2026
+current item: #333 the return line's wait is capped at ten seconds; #332 the lost-race line matches on the pickup's stamp; post-chain state measured on the live domain (one instruction, then nothing)
+next step: build the last-arrival line if main approves; otherwise next item from the list
+last main commit: 0db2d21 #332 the lost-race line matches on the pickup's stamp, so it can only replace its own toast (#326)
