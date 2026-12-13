@@ -119,6 +119,22 @@ windows where the pipe is idle.
 
 A `<link rel="modulepreload" href="/dist/app.js" />` in the head. It fetches the bundle in parallel with the loading
 screen's paint while the module is still added by the boot script after that paint, so nothing about the first screen
-changes. Measured on the game's own play clock, two runs each: slow3g 8,950 -> 7,890 ms (the bundle's request moves from
-1.87 s to 0.14 s and its last byte from 2.26 s to 0.61 s); fast3g 7,119 -> 7,120 ms, unchanged, because the download
-already fits inside the 900 ms hold there. Cost: the loading screen paints about 40 ms later on slow3g (648 -> 692 ms).
+changes in kind.
+
+**The mechanism is measured and certain.** On live the bundle's request moves from 2,019 ms to under 500 ms, and the
+bundle is in memory at 1,677-1,840 ms, before the boot script adds the module at 2,162-2,237 ms. The download is now
+completely hidden behind the 900 ms hold instead of following it.
+
+**The end-to-end saving on live is smaller than the local pair, and this section used to overstate it.** The controlled
+comparison, same instrument, same profile, no TLS, two runs before and three after: 8,941 and 8,958 ms playable before,
+7,845 / 7,935 / 7,537 ms after. That is where 1.06 s came from, and it is local. On the live site: 8,586 ms before (one
+sample) and 8,515 / 7,875 / 7,864 ms after (three samples), so about 0.5 s against a single-sample baseline. The live
+before/after has not yet been run with enough samples on both sides to say whether that difference is bigger than the
+spread.
+
+**It costs about 180 ms on the first paint on live** (660-732 ms to 840-940 ms), against 40 ms locally: the render-blocking
+stylesheet queues behind the preload on the same 1.6 Mbps pipe, and live adds TLS and a round trip that a local server does
+not have.
+
+Shipped as #366 anyway, on the mechanism rather than the number: the bundle now arrives before it is needed, and a spinner
+appearing 180 ms later on a throttled connection is a fair price for that.
