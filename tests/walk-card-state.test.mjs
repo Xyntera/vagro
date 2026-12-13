@@ -19,7 +19,7 @@ assert.ok(app.includes("const canSpeak = () => { try { const b = document.body;"
 for (const cls of ['lk-card-up', 'lk-riding', 'lk-flying', 'lk-sitting', 'lk-swimming']) {
   assert.ok(app.includes(`!b.classList.contains('${cls}')`), 'and stands down for ' + cls);
 }
-assert.ok(app.includes("state.panel === 'none' && !b.classList.contains('lk-card-up')"), 'and for an open panel');
+assert.ok(app.includes("state.panel === 'none' && !state.journey && !b.classList.contains('lk-card-up')"), 'and for an open panel, and for the journey overlay that covers the screen without hiding the card');
 /* and it is only spent once it is actually on screen */
 const spend = app.indexOf("if (onScreen) { state._gemNudge = true;");
 assert.ok(spend > 0, 'the fallback is spent only when it was on screen');

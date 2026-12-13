@@ -38,7 +38,7 @@ assert.ok(standDown > flagInit, 'and after the flag it reads is initialised');
 /* the chip carries the words, not a bare distance: the CSS prefix only exists while the pill is visible */
 assert.ok(app.includes("'Stamp · ' + nmShort + ' · ' + dist + ' m'"), 'the phone chip names what to do, not just how far');
 /* the phone chip renders attr(data-d), so the instruction has to survive that path too */
-assert.ok(app.includes("/^Stamp · /.test(txt) ? txt : v"), 'the compact phone chip renders the words when the text is the instruction');
+assert.ok(app.includes("(lht.dataset.instr === '1' ? txt : v)"), 'the compact phone chip renders the words when the text is the instruction');
 /* #310 t0 is the tap, not the world: the funnel's first-touch numbers include the wait the player actually had */
 assert.ok(app.includes("state._sessionT0 = Date.now(); /* #310 t0 is the tap"), 'the join tap starts the funnel clock');
 assert.ok(app.includes("state._sessionT0 = Date.now(); /* #310 the resume tap"), 'and so does the resume tap');

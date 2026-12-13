@@ -901,10 +901,11 @@ function syncFirstGoal(dist) {
        mission only, so a player walking with nothing collected could reach 30 s without a single pass. */
     else if (state._fgT0 != null && !state._fgTick) state._fgTick = setInterval(() => { try { syncFirstGoal(); } catch (e) {} }, 1000);
     /* #316 the card only speaks when the player can actually walk: not in a vehicle, not in the air, not sitting, not
-       swimming, and not behind a panel or a card that owns the screen. Telling a pilot to drag to walk is the same defect
+       swimming, and not behind a panel, a card that owns the screen, or the journey overlay (#journey is inset:0 at z-60
+       for 6-12 s during a trip and only toggles its own hidden attribute, so the card underneath still computes as visible). Telling a pilot to drag to walk is the same defect
        as an instruction that is clipped - it is on screen and it is not true. */
     const canSpeak = () => { try { const b = document.body;
-      return state.panel === 'none' && !b.classList.contains('lk-card-up') && !b.classList.contains('lk-riding') &&
+      return state.panel === 'none' && !state.journey && !b.classList.contains('lk-card-up') && !b.classList.contains('lk-riding') &&
              !b.classList.contains('lk-flying') && !b.classList.contains('lk-sitting') && !b.classList.contains('lk-swimming'); }
       catch { return false; } };
     if (!fallbackDead && state._fgT0 != null && state.stage === 'play' && !state.transit && canSpeak() && (Date.now() - state._fgT0) > 30000) {
@@ -3732,8 +3733,8 @@ function loop(t) {
       const phoneHud = window.matchMedia('(max-width: 520px)').matches; /* #302 the same breakpoint style.css uses to hide the pill */
       if (stampedHere && state._remember) { lh.hidden = true; } /* #300 one line at a time for the whole first session: the share pill waits until the return line has had its moment */
       else if (stampedHere) { lh.hidden = false; lh.classList.add('is-share'); if (mb) mb.hidden = true;
-        const st = nm.replace(/ \([^)]*\)\s*$/, '') + ' \u2605 \u00b7 Share this card';
-        if (lht && lht.textContent !== st) lht.textContent = st;
+        const st = nm.replace(/ \([^)]*\)\s*$/, '') + ' ★ · Share this card';
+        if (lht) { if (lht.textContent !== st) lht.textContent = st; if (lht.dataset.instr !== '1') lht.dataset.instr = '1'; } /* #318 the share line is an instruction too */
       } else {
         /* #302 incident 1: on a phone the Stamp pill is hidden by CSS (#187) and this chip is meant to carry the stamp
            instruction. Hiding it here too left a player who collected a gem away from the spire with nothing to read.
@@ -3744,7 +3745,17 @@ function loop(t) {
           lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;
         }
         else { lh.hidden = true; lh.classList.remove('is-share'); if (mb) mb.hidden = true; }
-      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const t = discovery.hudHint || (hintsOn ? 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler') : ((phoneHud && !state._remember && (firstCollected() || state._fgStamp)) ? 'Stamp · ' + nmShort + ' · ' + dist + ' m' : nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : ''))); if (!stampedHere && lht && lht.textContent !== t) lht.textContent = t;
+      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const phoneInstr = phoneHud && !state._remember && (firstCollected() || state._fgStamp);
+      const hintsLine = 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler');
+      const plainLine = nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '');
+      /* #318 on a phone the chip IS the instruction, so it wins over the verbose Hints line: that line is a legend, and a
+         legend rendered in a 306px chip is a wall of text that runs into the icon rail. */
+      const t = discovery.hudHint || (phoneInstr ? 'Stamp · ' + nmShort + ' · ' + dist + ' m' : (hintsOn ? hintsLine : plainLine));
+      /* #318 whether the chip is carrying an INSTRUCTION is decided here, where the text is chosen, and recorded on the element:
+       the phone rule used to test for a "Stamp · " prefix, so with Hints on - where the text is the long hints line - it read
+       the chip as a bare distance and showed a player "17 m" with no words at all. */
+      const isInstr = !!discovery.hudHint || phoneInstr || hintsOn;
+      if (!stampedHere && lht) { if (lht.textContent !== t) lht.textContent = t; const f = isInstr ? '1' : ''; if (lht.dataset.instr !== f) lht.dataset.instr = f; }
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); if (state._trailCity !== state.city) { state._trailLine = null; state._trailCity = null; } /* #441 a trail line belongs to the city it was stamped in */ }
       if (!state._lmR) { let r = 0; for (const c of (worldData.colliders || [])) if (c.x === 0 && c.z === -26 && !c.off && c.r > r) r = c.r; state._lmR = r || 8; }
@@ -5573,7 +5584,7 @@ function boot() {
       /* #302 incident 1: when the text is the stamp instruction (first collect, phone HUD) the chip has to render the words,
          not just the distance, or the only instruction on screen is a bare number. */
       const txt = (lht.textContent || '');
-      const want = LABEL_ONLY_LANDMARKS[state.city] ? ((LABEL_ONLY_SHORT[state.city] || '') + ' · ' + v) : (/^Stamp · /.test(txt) ? txt : v); /* #307 the chip renders the words whenever they are the instruction */
+      const want = LABEL_ONLY_LANDMARKS[state.city] ? ((LABEL_ONLY_SHORT[state.city] || '') + ' · ' + v) : (lht.dataset.instr === '1' ? txt : v); /* #318 the chip renders the words whenever the text IS the instruction, whatever its wording */
       if (lht.dataset.d !== want) lht.dataset.d = want; }; new MutationObserver(syncD).observe(lht, { childList: true, characterData: true, subtree: true }); syncD(); } }
   /* #196 Invite (copy meet link) also lives in the Menu, optional */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-friends')) { const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'mmenu-friends'; fb.className = 'lk-icon'; fb.textContent = 'Friends'; fb.onclick = () => openFriends(); mp.append(fb); } } /* #195 */

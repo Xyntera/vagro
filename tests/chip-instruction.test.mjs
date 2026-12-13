@@ -1,0 +1,22 @@
+/* #318 a phone with Hints turned on got a bare distance after the first collect: the chip's phone rule tested for a "Stamp · "
+   prefix, and with hints on the text is the long hints line, so the test failed and the chip rendered "17 m" with no words.
+   The chip now records whether its text is an instruction where the text is chosen, and the rule reads that. This test fails
+   on the build that shipped: the prefix test is the only signal and there is no flag. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+
+/* the decision is made where the text is chosen, and covers every case that carries words */
+assert.ok(app.includes("const isInstr = !!discovery.hudHint || phoneInstr || hintsOn;"), 'the instruction flag covers hints, a discovery hint and the stamp line');
+assert.ok(app.includes("const phoneInstr = phoneHud && !state._remember && (firstCollected() || state._fgStamp);"), 'the phone instruction case is named once');
+assert.ok(app.includes("const t = discovery.hudHint || (phoneInstr ? 'Stamp · ' + nmShort + ' · ' + dist + ' m' : (hintsOn ? hintsLine : plainLine));"), 'and on a phone the instruction wins over the verbose Hints line');
+assert.ok(app.includes("if (lht.dataset.instr !== f) lht.dataset.instr = f;"), 'and it is written on the chip');
+assert.ok(app.includes("if (lht.dataset.instr !== '1') lht.dataset.instr = '1'; } /* #318 the share line is an instruction too */"), 'the share line is an instruction as well');
+/* the phone rule reads the flag, not the wording */
+assert.ok(app.includes("(lht.dataset.instr === '1' ? txt : v)"), 'the chip renders the words when the text is an instruction');
+assert.ok(!app.includes("/^Stamp · /.test(txt)"), 'and no longer guesses from a prefix');
+/* a long instruction is readable up to the edge rather than cut mid-word */
+assert.ok(/text-overflow: ellipsis; \} \/\* #318/.test(css), 'the chip ellipsises a long instruction');
+console.log('chip instruction: ok');
