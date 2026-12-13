@@ -1,4 +1,4 @@
-time: Sun Dec 13 16:46:40 IST 2026
-current item: #366 modulepreload live 1e08fcaf: bundle arrives 1.5 s earlier, live playable 8,085 mean vs 8,586 single baseline, first paint +180 ms live - live saving unproven
-next step: next: live before/after with n>=3 each, then keep or revert
-last main commit: 1e08fca #366 preload the entry bundle (1.06 s off the first visit on 1.6 Mbps) (#357)
+time: Sun Dec 13 18:36:08 IST 2026
+current item: real-session watch created (30-min, DB poll); gap found: tapMs/build never reach the server, first_move_ms is a different measure
+next step: next: await main's yes on uploading the load sample; standing watch otherwise
+last main commit: 59e6f2a #370 preload live number measured five runs a side (#367)
