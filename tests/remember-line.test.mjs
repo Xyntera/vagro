@@ -15,7 +15,7 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 assert.ok(/from '\/remember-line\.js'/.test(app), 'app.js imports the one source of the words');
 assert.ok(/state\._remember/.test(app), 'the line has one session flag');
 assert.ok(/if \(state\._remember\)/.test(app), 'the daily line yields to the return line while it is up');
-assert.ok(/state\._remember = \{ at: Date\.now\(\), city: state\.city \}/.test(app), 'the line is armed in exactly one place, and it records the city it belongs to (#321 so a travel can end it)');
+assert.ok(/state\._remember = \{ at: Date\.now\(\), city \}/.test(app), 'the line is armed in exactly one place, and it records the STAMPED city it belongs to (#321/#322: state.city can already be the new city if the response lands after a travel)');
 assert.ok(/rememberLine\(state\._streakN\)/.test(app), 'the number is the streak the server returned, not a client count');
 assert.ok(/state\._streakN = n;/.test(app), 'that value is stored straight from the visit payload');
 /* #303 incident 2: the daily goal store counts today, not ever, so the line arms on the server's lifetime count */
