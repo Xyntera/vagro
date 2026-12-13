@@ -1104,7 +1104,11 @@ function syncDailyLine() {
     if (rl && rl.textContent !== t) rl.textContent = t;
     if (rc && rc.textContent !== '') rc.textContent = '';
     el.hidden = false;
-    if (!state._remember.shownAt && getComputedStyle(el).display !== 'none') state._remember.shownAt = Date.now();
+    /* #336 the twelve seconds start when the line first CLAIMS the slot, not when it first happens to be laid out. While the goal
+       pill has something to say, CSS #356 hides this line, so a clock keyed on a visible frame never started: _remember never
+       expired, the return line never returned to the collect step, and the chip's stamped branch stayed hidden for as long as the
+       pill was up. Measured on the live domain: 60 s after the traveler, text set, width 0, _remember still true. */
+    if (!state._remember.shownAt) state._remember.shownAt = Date.now();
     return; }
   /* #334 the chain ends, the goals are done, and this slot goes dead: the last real arrival in this city is the one thing left
      worth saying. It is also the one sentence on screen that proves another person exists, and it used to live 3.4 s in a toast.
