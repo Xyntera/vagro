@@ -180,11 +180,20 @@ function worldUpdated() {
   el.appendChild(b); el.appendChild(sp); el.appendChild(btn); document.body.appendChild(el);
 }
 function loadChunk(promise) { return promise.catch(err => { worldUpdated(); throw err; }); }
-function chime(freqs, dur, type) {
-  if (state.muted) return; const ac = audio(); if (!ac) return;
+/* #490 Low data is a policy on the synth, not a rule every cue has to remember: the gate used to live in the callers, so a
+   new cue that forgot it was silent only until someone turned Low data on. It is here now, and a caller that must be heard
+   anyway asks for it by name (`{ ignoreLowData: true }`) - the UI tick is that caller. It is a calm-experience policy, not a
+   bandwidth saving: a two-oscillator blip downloads nothing.
+   `detune` is in cents and exists because the jump is pressed a hundred times in a minute: identical blips beat against each
+   other and phase-lock into a metallic buzz, and a few cents of variation is the difference between a cue and a grate. */
+function chime(freqs, dur, type, opts) {
+  if (state.muted) return;
+  if (lowData() && !(opts && opts.ignoreLowData)) return;
+  const ac = audio(); if (!ac) return;
   freqs.forEach((f, i) => {
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = type || 'triangle'; o.frequency.value = f;
+    if (opts && opts.detune) o.detune.value = opts.detune;
     g.gain.setValueAtTime(.0001, ac.currentTime + i * .07);
     g.gain.exponentialRampToValueAtTime(.22, ac.currentTime + i * .07 + .02);
     g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + i * .07 + (dur || .3));
@@ -196,14 +205,16 @@ function chime(freqs, dur, type) {
 /* #198 sound pass, batch 1: original synthesized UI tick, soft ball thud and goal cheer. All respect the Sound toggle (state.muted) and stay quiet and short. */
 let _tickAt = 0;
 function sfxTick() {
-  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime; if (t - _tickAt < .05) return; _tickAt = t;
+  /* #490 the named exception to the Low data policy, and the reason the policy has an exception at all: the tick is the one
+     cue a player asks for by touching the interface, and it is 70 ms of one sine. It builds its own oscillator rather than
+     going through chime, so the exception lives here as the absence of the gate rather than as a flag. */
+  if (state.muted) return; const ac = audio(); if (!ac) return; const t = ac.currentTime; if (t - _tickAt < .05) return; _tickAt = t;
   const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(600, t + .05);
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .07);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .09);
 }
-function sfxHop() { /* #198 batch 7: the hop is the most-pressed action in the game and it was the quietest - a short upward blip through the shared synth, so mute, the volume pref and an unlocked audio context all apply exactly as they do to every other cue. No sample: two oscillators. Low data is checked here because chime() predates that rule and sfxThud is the cue that established it. */
-  if (lowData()) return;
-  chime([392, 587], .1, 'sine');
+function sfxHop() { /* #198 batch 7: the hop is the most-pressed action in the game and it was the quietest - a short upward blip through the shared synth, so mute, the volume pref, Low data and an unlocked audio context all apply exactly as they do to every other cue. No sample: two oscillators. #490 a few cents of detune per fire, because a hundred identical blips a minute beat against each other. */
+  chime([392, 587], .1, 'sine', { detune: (Math.random() * 2 - 1) * 12 });
 }
 function sfxThud() {
   if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime; /* #198: every cue respects Low data, this one did not */
