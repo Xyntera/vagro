@@ -1,4 +1,5 @@
 #!/bin/bash
+DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)  # #416 the gate calls its own copies, not whatever sits in the home directory
 # Second half of the deploy gate: poll the GitHub "suite" check for the sha the gate pushed, merge the PR,
 # deploy the MERGED sha to Heroku, delete the branch, print DEPLOYED. Split out because a bash window here is
 # 120 s and the whole loop takes about three minutes; /tmp/deploy-state carries sha, branch and PR so nothing

@@ -1,4 +1,5 @@
 #!/bin/bash
+DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)  # #416 the gate calls its own copies, not whatever sits in the home directory
 # One command for the whole deploy.
 #   deploy-all.sh "<commit message>"   half one: build, gate, commit, push, open the PR, record state, stop.
 #   deploy-all.sh --resume             half two: finish the run recorded in /tmp/deploy-state (poll, merge, Heroku).
@@ -37,7 +38,7 @@ if [ "$MODE" = resume ]; then
     echo "a tail is already running (pid $(cat "$PIDF")); joining it, log $LOG"
   else
     : > "$LOG"
-    setsid bash ${VAGRO_HOME:-/home/sandbox}/deploy-tail.sh >> "$LOG" 2>&1 < /dev/null &
+    setsid bash "$DEPLOY_DIR/deploy-tail.sh" >> "$LOG" 2>&1 < /dev/null &
     echo $! > "$PIDF"
     echo "tail started detached (pid $!), log $LOG"
   fi
@@ -55,8 +56,8 @@ if [ "$MODE" = resume ]; then
   exit 0
 fi
 [ -n "$1" ] || { echo "usage: deploy-all.sh \"<commit message>\"   |   deploy-all.sh --resume"; exit 1; }
-. ${VAGRO_HOME:-/home/sandbox}/deploy-state-guard.sh
+. "$DEPLOY_DIR/deploy-state-guard.sh"
 deploy_state_guard "$ST" 900 || exit 1
 echo "about to START a fresh deploy: tree has $DIRTY modified path(s), HEAD $HEAD; it will build, gate, commit, push, open a PR and stop"
-STOP_AFTER_PR=1 bash ${VAGRO_HOME:-/home/sandbox}/deploy-pr.sh "$1" || exit $?
+STOP_AFTER_PR=1 bash "$DEPLOY_DIR/deploy-pr.sh" "$1" || exit $?
 if [ -s /tmp/deploy-state ]; then echo "--- half one done; run: deploy-all.sh --resume"; fi
