@@ -87,6 +87,21 @@ verify_dist() {
   rm -rf "$V"; echo "bundle verified: a fresh build of $(git rev-parse --short HEAD) matches the committed dist"
 }
 
+# #493 a syntax error must fail in the first second, not at the bundle step: the fastest possible failure was happening last.
+# The public files are ES modules, so each is checked as .mjs - node --check reads a .js file as CommonJS and every import
+# would be an error.
+syntax_check() {
+  local f t rc=0
+  for f in public/app.js public/cities.js server.js; do
+    t=$(mktemp /tmp/syntax.XXXXXX.mjs) || return 1
+    cp "$f" "$t" || { rm -f "$t"; return 1; }
+    node --check "$t" 2>/tmp/syntax.log || { echo "BLOCKED: $f does not parse"; head -5 /tmp/syntax.log; rc=1; }
+    rm -f "$t"
+    [ "$rc" = 0 ] || return 1
+  done
+  echo "syntax ok: app.js, cities.js, server.js"
+}
+syntax_check || exit 1
 build_dist || exit 1
 MSG="$1"
 # Probe guard: a ?probe / __lk hook / TEMP PROBE marker is allowed for one proof run and must be removed after.
