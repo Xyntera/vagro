@@ -8,7 +8,10 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
 /* the helper reads the event's own timestamp and never the handler's clock */
-const helper = app.slice(app.indexOf('function noteTap(ev)'), app.indexOf('function loadCity(id)'));
+/* phase two changed the load entry point to loadCity(id, opts); the anchor has to follow it or indexOf returns -1 and the
+   slice silently becomes the whole file, which is how this test caught the change */
+assert.ok(app.includes('function loadCity(id, opts)'), 'the load entry point keeps the options argument');
+const helper = app.slice(app.indexOf('function noteTap(ev)'), app.indexOf('function loadCity(id, opts)'));
 assert.ok(helper.includes('ev.timeStamp'), 'the tap time comes from the event');
 assert.ok(!/performance\.now\(\)/.test(helper), 'the handler clock is never substituted for the tap');
 assert.ok(/state\._tapT = synthetic && boot \? boot : own/.test(helper), 'a replayed tap keeps the real tap time');

@@ -8,6 +8,9 @@
    rig-cluster all pass, while anything with a quote, a space, a slash or a capital falls back to plain rig. The first
    version allowed only one segment, and a name like qa-probe-e2e silently became rig - found by running the probe. */
 const MARKER_RE = /^(qa|rig)(-[a-z0-9]{1,16}){0,2}$/;
+/* Known quiet edge, Dec 14: the user-agent rule can mark a REAL player if their browser ever sends one of these strings. That
+   hides them (no Founder number, invisible to unmarked players, cards refused) rather than exposing anyone, and no phone
+   browser sends them. Left as is on purpose, so it is a known edge and not an unknown one. */
 const AUTOMATION_UA = /headlesschrome|puppeteer|playwright/i;
 
 function markerFor(headerValue, userAgent) {
