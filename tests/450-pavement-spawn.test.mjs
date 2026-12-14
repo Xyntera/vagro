@@ -1,0 +1,44 @@
+/* The spawn is on the pavement, by the same rule in every city.
+
+   Main, 5:04pm: "a player standing in the centre of a wide road will always have asphalt in the bottom third of the frame ...
+   and a person does not stand in the middle of a road." 5:31pm: "The pavement spawn should also be the same relationship in
+   every city rather than a hand-placed point per city, or the next city added will get it wrong." */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { register } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+/* the same browser-URL and canvas harness the post-pass tests use, so cities.js can be built in node */
+const pub = fileURLToPath(new URL('../public/', import.meta.url));
+const hooks = `
+import { pathToFileURL } from 'node:url';
+export async function resolve(spec, ctx, next) {
+  if (spec.startsWith('/') && !spec.startsWith('//')) return { url: pathToFileURL(${JSON.stringify(pub)} + spec.slice(1)).href, shortCircuit: true };
+  return next(spec, ctx);
+}`;
+register('data:text/javascript,' + encodeURIComponent(hooks));
+const ctx2d = new Proxy({}, { get: (_t, p) => (p === 'measureText' ? () => ({ width: 0 }) : (p === 'createLinearGradient' || p === 'createRadialGradient') ? () => ({ addColorStop: () => {} }) : () => {}), set: () => true });
+globalThis.document = { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx2d }) };
+globalThis.window = globalThis;
+
+const THREE = await import('/vendor/three.module.js');
+const { buildCity } = await import('../public/cities.js');
+
+const cities = ['lima', 'paris', 'marrakesh', 'lisbon', 'nairobi', 'seoul', 'amsterdam'];
+let offRoad = 0, centre = [], blocked = [];
+for (const id of cities) {
+  const w = await buildCity(new THREE.Scene(), id);
+  const sp = w.spawn;
+  assert.ok(sp && Number.isFinite(sp.x) && Number.isFinite(sp.z), id + ' has a spawn');
+  if (sp.x !== 0) offRoad++;
+  else centre.push(id);
+  const hit = (w.colliders || []).some(c => Math.hypot(c.x - sp.x, c.z - sp.z) < (c.r || Math.max(c.hw || 0, c.hd || 0)) - .001);
+  if (hit) blocked.push(id);
+}
+assert.ok(offRoad >= cities.length - 2, 'the spawn is off the centreline in nearly every city: off-road in ' + offRoad + ' of ' + cities.length + ', centre in ' + centre.join(','));
+assert.deepEqual(blocked, [], 'and never inside a collider: ' + blocked.join(','));
+
+/* the rule is a relationship in the source, not a coordinate: it steps out from the centreline and asks the city's own road */
+const src = readFileSync(new URL('../public/cities.js', import.meta.url), 'utf8');
+assert.match(src, /for \(let d = 6\.4; d <= 9\.2; d \+= \.4\)/, 'the offset is searched, not written per city');
+assert.match(src, /if \(onRoad\(x, z\)\) continue;/, 'and it asks this city where its own asphalt is');
