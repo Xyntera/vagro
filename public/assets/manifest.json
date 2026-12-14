@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "note": "The single source of truth for imported assets. The loader reads it, ops/build-assets.mjs validates it and generates /credits from it, and the build fails if a budget is exceeded. An asset cannot ship without an author, a licence and a source link, because the validator refuses it.",
+  "budget": {
+    "maxTrianglesPerCity": 4000,
+    "maxModelBytesOnWire": 26214,
+    "why": "4000 triangles per city is a small addition next to a procedural city that already runs 110-156 meshes in frame, and 25KB is the line where the whole game is still under 420KB of JavaScript plus models."
+  },
+  "packs": [
+    {
+      "id": "kenney-city-kit",
+      "source": "https://kenney.nl/assets/city-kit-roads",
+      "licence": "CC0",
+      "licence_slug": "cc0",
+      "attribution_required": false,
+      "atlas": null,
+      "status": "pending"
+    }
+  ],
+  "assets": [
+    {
+      "id": "bench",
+      "name": "Bench",
+      "author": "JustBlender",
+      "licence": "CC BY",
+      "licence_slug": "by",
+      "attribution_required": true,
+      "source": null,
+      "file": "assets/bench.glb",
+      "bytes": 3174,
+      "triangles": 200,
+      "categories": ["street"],
+      "cities": ["*"],
+      "status": "pending"
+    },
+    {
+      "id": "crate",
+      "name": "PSX crate",
+      "author": "GayDogGirl",
+      "licence": "CC BY",
+      "licence_slug": "by",
+      "attribution_required": true,
+      "source": null,
+      "file": "assets/crate.glb",
+      "bytes": 4198,
+      "triangles": 24,
+      "categories": ["street", "yard"],
+      "cities": ["*"],
+      "status": "pending"
+    },
+    {
+      "id": "tower",
+      "name": "Tower",
+      "author": "Sviat Verdi",
+      "licence": "CC BY",
+      "licence_slug": "by",
+      "attribution_required": true,
+      "source": null,
+      "file": "assets/tower.glb",
+      "bytes": 15974,
+      "triangles": 640,
+      "categories": ["landmark"],
+      "cities": ["*"],
+      "status": "pending",
+      "note": "listed as 324 faces by Sketchfab; quads split to 640 triangles, which is the number the budget uses"
+    }
+  ]
+}
