@@ -3815,6 +3815,30 @@ function perfTick(t) {
    here - buildings, street furniture and one vehicle - and everything that can go wrong stays silent: art is optional and a
    player must never see an error about it. A stale load (the player travelled while it was in flight) is dropped, not placed
    into the wrong city. */
+/* #420 flatten the imported materials into the city's own treatment. The city is unlit, flat and saturated - the procedural
+   surfaces are MeshBasicMaterial with a straight colour - and the library arrives as lit MeshStandardMaterial with roughness
+   and metalness. Under the hub's dusk light a lit prop reads as pasted in, and no amount of tint fixes a different material
+   model. So the texture stays as the colour source and the shading model becomes the city's: unlit, flat, and multiplied by
+   the palette when a tint is given. Decided by main, 14 Dec: flatten the props, do not light the city. */
+function flattenToCity(object, tint) {
+  let n = 0;
+  object.traverse(node => {
+    if (!node.isMesh) return;
+    const src = Array.isArray(node.material) ? node.material : [node.material];
+    const out = src.map(m => {
+      if (!m) return m;
+      const flat = new MeshBasicMaterial({ map: m.map || null, color: m.color ? m.color.clone() : new Color(0xffffff) });
+      if (flat.map) flat.map.colorSpace = m.map.colorSpace || SRGBColorSpace;
+      if (tint) flat.color.multiply(tint);
+      flat.side = m.side; flat.transparent = !!m.transparent; flat.opacity = m.opacity ?? 1;
+      return flat;
+    });
+    node.material = Array.isArray(node.material) ? out : out[0];
+    node.castShadow = false; /* an unlit prop has no shading to cast */
+    n++;
+  });
+  return n;
+}
 let _libGen = 0;
 async function mountLibraryArt(world, city) {
   const gen = ++_libGen;
@@ -3838,6 +3862,7 @@ async function mountLibraryArt(world, city) {
     for (const pl of placements) {
       const m = models.find(x => x.record.id === pl.modelId); if (!m) continue;
       const o = m.object.clone(true);
+      flattenToCity(o);
       const y = groundAt ? groundAt(pl.x, pl.z) : 0;
       o.position.set(pl.x, y, pl.z); o.rotation.y = pl.yaw || 0;
       o.traverse(n => { if (n.isMesh) { n.castShadow = true; } });
