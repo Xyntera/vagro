@@ -3,6 +3,7 @@ import { AdditiveBlending, Box3, BoxGeometry, BufferAttribute, BufferGeometry, C
 import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard, ownMaterial, stampTiles, deferProps, flushProps, tileOf, holdGeometry, seedWorld } from '/world.js';
 import { buildClothingVenue } from '/clothingvenue.js';
 import { mergeStatic } from '/merge.js';
+import { restingDistance } from '/assets/framing.js'; /* #462 the same solve the camera uses, so the probe and the clamp agree */
 import { pruneSmallShadowCasters } from '/shadow-gate.js';
 import { riverReaches, bandOutline } from '/riverband.js';
 import { buildSideStreets } from '/side-streets.js';
@@ -86,7 +87,10 @@ export const CITY_AIRPORTS = {
   jakarta: { name: 'Soekarno-Hatta Intl', code: 'CGK' },
 };
 
-export const SPAWN_FRAMING = { rio: [-.05, 18], seoul: [0, 23], lima: [0, 20], nairobi: [-.05, 24], jakarta: [0, 18], lagos: [0, 18], lisbon: [0, 18], buenosaires: [0, 18], toronto: [0, 20], auckland: [0, 20], marrakesh: [0, 18], dubai: [0, 22], beijing: [0, 20], amsterdam: [0, 20], rome: [0, 18], stockholm: [0, 22], kualalumpur: [0, 24] }; /* #123: the 8-Dec QA pass found the new-city landmark tops cropped at the 390x844 spawn view (nairobi helipad fully cut, monas flame and lagos lantern clipped) - same lower-farther spawn camera as seoul's 20 m tower */
+/* #462 pitch only, per city. The distance used to sit beside it as 18 to 24 metres, and a street cannot deliver that: the
+   clamp pulled Lima's 20 m arm to 3.41 m, so the number in the table was never the distance the camera settled at. The
+   distance is solved now (assets/framing.js restingDistance), the same solve the hub's 8.85 was, and the probe reads it. */
+export const SPAWN_FRAMING = { rio: -.05, seoul: 0, lima: 0, nairobi: -.05, jakarta: 0, lagos: 0, lisbon: 0, buenosaires: 0, toronto: 0, auckland: 0, marrakesh: 0, dubai: 0, beijing: 0, amsterdam: 0, rome: 0, stockholm: 0, kualalumpur: 0 };
 
 export const LANDMARK_NAMES = {
   mumbai: 'Gateway of India (Mumbai)', delhi: 'India Gate (New Delhi)', dubai: 'Burj Khalifa (Dubai)', london: 'Big Ben, Elizabeth Tower (London)',
@@ -3426,10 +3430,17 @@ const PLAZA_NOTCH = {
        what the hub solves to, while app.js rests an ordinary city at SPAWN_FRAMING's distance (Lima 20 m at pitch 0) or 15 m
        by default. Eleven metres of the sight line were never tested, and the lamp post was in it. The probe now reads the same
        numbers the camera will actually use in this city. */
+    /* #462 the framing table's 18 to 24 m is a distance a street cannot deliver: a 20 m arm behind a player standing in a
+       street is almost always inside a building, so the clamp pulled it to 3.41 m in Lima and the first frame of every ordinary
+       city has been a close-up of the avatar's back. Main, 6:47pm: replace the table's distances with the same solve the hub
+       uses - a target avatar fraction and the field of view - and accept that it is nearer than the table asked for. */
     const SF = SPAWN_FRAMING[id];
-    const CAM_PITCH = id === 'elysiumhub' ? .12 : (SF ? SF[0] : .05);
-    const CAM_DIST = id === 'elysiumhub' ? 8.85 : (SF ? SF[1] : 15);
-    const ARM = [CAM_DIST, CAM_DIST * .8, CAM_DIST * .6, CAM_DIST * .4, 3.4].filter((v, i, a) => v >= 2.5 && a.indexOf(v) === i); /* the arm the camera will rest at, and the clamp distances on the way in */
+    const CAM_PITCH = id === 'elysiumhub' ? .12 : (SF ?? .05);
+    const CAM_DIST = restingDistance(); /* #462 one solve for every city, the hub included: 8.85 was the hub's solve, not a special case */
+    /* #462 the probe runs the clamp's own rule: walk the arm inward from the resting distance and take the first distance whose
+       corridor is clear. That is what the camera does, with the same geometry test, so "the arm is clear" and "the camera can
+       see" are one statement instead of two that disagreed. */
+    const MIN_SETTLED = 5.0; /* below this the avatar fills more than about a third of the frame */
     const CORRIDOR_R = .5;
     const segSeg = (p1, q1, p2, q2) => {
       const d1 = q1.clone().sub(p1), d2 = q2.clone().sub(p2), r = p1.clone().sub(p2);
@@ -3487,8 +3498,9 @@ const PLAZA_NOTCH = {
       if (hit) rejected.push({ x, z, back, by: hit });
       return !!hit;
     };
-    const blocked = (x, z) => ARM.some(back => blockedAt(x, z, back));
-    for (let i = 0; i < cands.length; i++) if (!blocked(cands[i].x, cands[i].z)) return { spawn: cands[i], tried: i + 1, fallback: cands[i].x === 0, rejected: rejected.slice(0, 12) };
+    const settled = (x, z) => { for (let back = CAM_DIST; back >= 1; back -= .5) if (!blockedAt(x, z, back)) return +back.toFixed(2); return 0; };
+    const blocked = (x, z) => settled(x, z) < MIN_SETTLED;
+    for (let i = 0; i < cands.length; i++) if (!blocked(cands[i].x, cands[i].z)) return { spawn: cands[i], tried: i + 1, fallback: cands[i].x === 0, settled: settled(cands[i].x, cands[i].z), rejected: rejected.slice(0, 12) };
     return { spawn: { x: 0, z: 10 }, tried: cands.length, fallback: true, noneClear: true, rejected: rejected.slice(0, 12) };
   })();
   /* #454 the library spots were cleared around the provisional spawn, because they are published before the merge and the
