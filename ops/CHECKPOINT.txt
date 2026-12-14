@@ -1,4 +1,4 @@
-time: Mon Dec 14 06:36:38 IST 2026
-current item: phase one live: chunked city build, PR #374 b7bff12, gate 366/0, 39/40 signature-identical
-next step: base-half load pair on the same rig, then 7:30 travel check + two-bucket, then capetown determinism, then phase two
-last main commit: b7bff12 phase one: the city build yields to the browser in time slices; total geometry unchanged (39/40 signature-identical, capetown varies between runs of the same build) (#374)
+time: Mon Dec 14 07:07:19 IST 2026
+current item: phase two live: prebuild behind the card, PR #375 d8635f64, first visit 2,584 ms and returning 2,969 ms tap-to-playable on the live URL
+next step: capetown determinism defect, then the silent-build failure-path rig
+last main commit: d8635f6 phase two: the landing city is built behind the card, and the tap reveals it - first visit tap-to-playable 5,277 -> 3,041 ms, returning 4,160 -> 3,057 ms (#375)

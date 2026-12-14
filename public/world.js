@@ -255,7 +255,13 @@ export function stampTiles(root) {
     if (o.userData) { o.userData.tile = tileOf(e[12], e[14]); n++; } });
   return n;
 }
-const rnd = (a, b) => a + Math.random() * (b - a);
+/* Dec 14: this was Math.random, so every build of a city produced different palms - lean, frond angles and canopy
+   offsets all varied run to run, and because the palms are merged by material the whole merged mesh moved with them.
+   Two players in Cape Town were looking at different trees, and the fixed-pose signature could not see it because the
+   vertex COUNT never changed. Seeded per city now: same city, same palms, every build. The variety is kept, only fixed. */
+let _wrnd = 0x2f6e2b1;
+export function seedWorld(seed) { _wrnd = ((seed >>> 0) || 1) >>> 0; }
+const rnd = (a, b) => a + ((_wrnd = (_wrnd * 1664525 + 1013904223) % 4294967296) / 4294967296) * (b - a);
 
 /* ---------- text board (canvas texture) ---------- */
 const boardCache = new Map(); /* one texture+material per distinct board, reused across city reloads: re-created boards leaked one GPU texture per Hub visit (three keeps a stale source refcount), shared materials are skipped by the city teardown */
@@ -561,8 +567,12 @@ const LANDMARK_LABELS = {
 
 /* ---------- main build ---------- */
 export function buildWorld(scene) {
+  seedWorld(0x6b657261); /* 'kera' - Kerala's own build is as fixed as any other city */
   const colliders = [];   // {x,z,r}
   const itemSpots = [];   // collectible spawn candidates
+  /* deliberately random, Dec 14: these candidates are drawn from with Math.random at spawn time (app.js:1592/1649), so a
+     random candidate list changes nothing a player can notice. Left as it is on purpose - do not seed it, and do not read
+     its variance as a determinism bug. */
   const places = [];      // named taxi stops / travel markers
   const world = new Group(); scene.add(world);
 
