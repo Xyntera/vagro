@@ -31,6 +31,7 @@ import { buildIcs, icsFileName } from '/ics.js';
 import { formatCityTime } from '/city-time.js';
 import { cameraLineClear } from '/camera-clearance.js';
 import { createLocalMap, drawExploreMap } from '/localmap.js';
+import { isJoinRefusal } from '/joinrefusal.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
 import { OUTFITS } from '/outfits.js';
 import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_BOARD_EMPTY, EVENTS_BOARD_ERROR } from '/events-states.js';
@@ -3518,6 +3519,7 @@ function splashStep(dt, x, z, on) {
 }
 function updateRemotes(dt) {
   if(worldSnapshotStale)return;
+  if (!worldData) return; /* #405 a frame with no world has nothing to stand a remote avatar on: the roster is kept, the placement waits */
   for (const R of remotes.values()) {
     const g = R.group;
     const dx = R.tx - g.position.x, dz = R.tz - g.position.z;
@@ -3857,6 +3859,13 @@ function loop(t) {
     updateBoatWake(dt); // #16
     updateDustPuffs(dt); // #76
   }
+  /* #405 the guard above covered the five updaters and nothing else: the rest of the frame still read worldData.clouds,
+     worldData.butterflies, worldData.colliders and worldData.groundY() with no condition. Because requestAnimationFrame is
+     the first statement of the loop and renderer.render is the last, a throw did not stop the loop - it killed the frame,
+     so nothing was painted and the canvas held the last one. That is the frozen page behind a Retry button, on a first-ever
+     build that fails, every frame. The rest of the frame is now inside the same guard, and the two callees that used to
+     read the world from outside it are null-tolerant as well. */
+  if (worldData) {
   updateRemotes(dt);
   if (t - localMapLast > 250) { localMap.tick(state.city, cam.yaw);discovery.tick();outing.render();if(state.panel==='explore'){drawExploreMap($('explore-map-preview'),worldData,player);outing.render();footballVisit.render();} localMapLast = t; }
   { if (moveHintWant && !moveHintTried && player && state.stage === 'play') { moveHintWant = false; if (!maybeShowMoveHint()) moveHintWant = true; } } /* #208 */
@@ -4015,7 +4024,8 @@ function loop(t) {
   updateLabels();
   stageTick(dt);
   footballTick(dt);drivePracticeTick(dt);clothingVenueTick();
-  camGuard(); /* #251 the camera may not sit inside world geometry */
+  }
+  camGuard(); /* #251 the camera may not sit inside world geometry, and it is null-tolerant: camPointBlocked reads worldData only if there is one */
 /* #251 camera guard: the spire is the first thing a new player walks into, and walking into it put the camera inside the model. Pull the camera in toward its target until it is outside every collider. */
 function camPointBlocked(x, y, z) {
   const cs = worldData && worldData.colliders; if (!cs) return false;
@@ -4742,7 +4752,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
        save, with no message, no retry, and apiDown stopping the ping so nothing later corrected it. That is exactly the
        launch-wave case the guard exists for. A refusal says its sentence on the card and stops, with the button live;
        only a real network failure still gets the local session, so a player on a bad connection keeps the world. */
-    if (err && err.status === 429) {
+    if (isJoinRefusal(err && err.status)) {
       state.apiDown = false;
       showJoinRefusal(err.message);
       return false;
