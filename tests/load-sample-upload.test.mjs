@@ -24,7 +24,7 @@ assert.ok(/firstGot\.push\('load'\)/.test(server), 'the client is told when the 
    re-sends on every ping for the life of the page, and a lost ack loses the number as well as costing work */
 assert.ok(/return r\.rowCount > 0 \? 'stored' : 'already';/.test(server), 'a duplicate is an outcome, not a failure');
 assert.ok(/if \(a === null\) return 'rejected';/.test(server), 'an unusable value is rejected, not retried');
-assert.ok(/if \(!\['input', 'synthetic', 'boot-replay'\]\.includes\(src\)\) return 'rejected';/.test(server), 'an unusable source is rejected, not retried');
+assert.ok(/if \(!\['input', 'input-late', 'synthetic', 'boot-replay'\]\.includes\(src\)\) return 'rejected';/.test(server), 'an unusable source is rejected, not retried, and #474 added input-late to the accepted set');
 assert.ok(/if \(st\) firstGot\.push\('load'\);/.test(server), 'and every conclusive outcome is acked');
 /* #373 the client keeps the first usable sample: a travel load has no tap and must not overwrite a good one */
 assert.ok(/const usable = next\.tapSource === 'input'/.test(app), 'the client knows which samples are usable');
