@@ -3390,8 +3390,10 @@ const PLAZA_NOTCH = {
     const cands = [];
     for (let d = 6.4; d <= 9.6; d += .8) for (const sg of [1, -1]) cands.push({ x: +(sg * d).toFixed(2), z: 10 });
     cands.push({ x: 0, z: 10 });
+    /* 60 directions, not 8: a 0.15 m lamp post 1.4 m from the lens subtends about 6 degrees, so eight rays every 45 degrees
+       walked straight past one on the live build and the first frame still had a pole across it. 6 degrees cannot. */
     const rc = new Raycaster(), dirs = [];
-    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; dirs.push(new Vector3(Math.sin(a), 0, Math.cos(a))); }
+    for (let i = 0; i < 60; i++) { const a = i * Math.PI / 30; dirs.push(new Vector3(Math.sin(a), 0, Math.cos(a))); }
     const blocked = (x, z) => {
       const cx = x, cz = z + camBack;
       for (const dy of [.6, 1.7, 2.8]) {
@@ -3405,6 +3407,11 @@ const PLAZA_NOTCH = {
     for (let i = 0; i < cands.length; i++) if (!blocked(cands[i].x, cands[i].z)) return { spawn: cands[i], tried: i + 1, fallback: cands[i].x === 0 };
     return { spawn: { x: 0, z: 10 }, tried: cands.length, fallback: true, noneClear: true };
   })();
+  /* #454 the library spots were cleared around the provisional spawn, because they are published before the merge and the
+     probe can only run after it. On the live build that put a library lamp exactly where the probe then chose to stand: cleared
+     around (+6.4, 10), spawned at (-6.4, 10). So the clearance is re-applied around the point the probe actually chose. */
+  { const sp = spawnProbe.spawn, keep = _librarySpots.filter(k => Math.hypot(k.x - sp.x, k.z - sp.z) >= 12);
+    if (keep.length !== _librarySpots.length) { _librarySpots.length = 0; for (const k of keep) _librarySpots.push(k); } }
   const full = coreDescriptor();
   full.spawn = spawnProbe.spawn;
   full.spawnProbe = spawnProbe;
