@@ -53,8 +53,9 @@ and answers it on the city's own collider list as well as its own triangle corri
 and importing it would make the spawn test agree with the thing that was failing.
 
 Since #470 the probe reports `settled` - the distance the camera will settle at, `min(arm, footprint)` - beside `arm`,
-`footprint`, `nCols` (the list it decided on) and `nWorld` (what `world.colliders` held at that moment, 0, because it is
-assigned after the probe). The pair `nCols` = the finished world's count is the assertion that it decided on the world the
+`footprint`, `nCols` (the list it decided on) and `nWorld` (what `world.colliders` held at that moment - it was 0 on 14 Dec,
+because the assignment came after the probe; the test asserts it is a number, not that it is 0, so an earlier assignment is free
+to happen). The pair `nCols` = the finished world's count is the assertion that it decided on the world the
 player walks in.
 
 Two residuals in the shape test, both over-detection, neither needing code:

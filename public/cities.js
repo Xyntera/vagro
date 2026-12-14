@@ -3438,9 +3438,22 @@ const PLAZA_NOTCH = {
      because that is when the merged mesh exists, and it is the camera that gets blocked, not the avatar. */
   const spawnProbe = (() => {
     const R = 2.5, camBack = 8.85 * Math.cos(.12), gy = .62;
+    /* #473 main, 12:45am: "the probe clears a point the hub's player never stands at". firstRunSpawn (app.js) projects the probe's
+       point onto the landmark's arrival ring for the hub - direction from the plaza centre, at landmarkArrivalR + 4 - so the probe
+       cleared (8, 10) while the player stood at (2.04, -16.82), 26.9 m away, and the hub's first frame was fine only because the
+       plaza happens to be clear there. The candidate list is the standing point now: every candidate is projected through the same
+       rule before it is tested, so the probe evaluates what it places. */
+    const ringR = id === 'elysiumhub' ? landmarkArrivalR + 4 : 0;
+    const standing = (x, z) => {
+      if (!ringR) return { x, z };
+      const dx = x - 0, dz = z + 26, d = Math.hypot(dx, dz) || 1;
+      if (d <= ringR) return { x, z };
+      const k = ringR / d;
+      return { x: +(dx * k).toFixed(2), z: +(-26 + dz * k).toFixed(2) };
+    };
     const cands = [];
-    for (let d = 6.4; d <= 9.6; d += .8) for (const sg of [1, -1]) cands.push({ x: +(sg * d).toFixed(2), z: 10 });
-    cands.push({ x: 0, z: 10 });
+    for (let d = 6.4; d <= 9.6; d += .8) for (const sg of [1, -1]) cands.push(standing(+(sg * d).toFixed(2), 10));
+    cands.push(standing(0, 10));
     /* #456 a geometry query, not a ray sample. Eight rays missed a 0.15 m lamp post at 1.4 m (it subtends about 6 degrees);
        sixty would miss a sign post, a bollard or a railing for the same reason, and the question is not "did a ray hit
        something" but "is there solid geometry inside this cylinder". So: broad phase on bounding boxes against the cylinder's
