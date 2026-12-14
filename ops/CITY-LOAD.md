@@ -43,3 +43,23 @@ at D, and read at E. It now carries `__vagroLibrarySpotsGen`, and the mount refu
 
 `__libSpotsRefused`, `__spawnMoved`, `__pushedOut`, `__spawnProbe` (via the world), `__libBgResult`, `__libColliderFailed`,
 `__libFailedWhy`, `__camRest`. Each is a fact a test or a rig can assert on rather than a silence.
+
+## The probe's clearance and the camera's are two questions, and the probe's is the conservative one (#470)
+
+The spawn probe tests visible geometry inside a corridor. The camera clamps against a collider list. They are deliberately not
+the same test, and nobody should merge them: a collider test reports clear for anything visible that has no collider, which is
+exactly the lamp post that stood behind Lima's spawn before placed props had colliders. So the probe asks the stricter question
+and answers it on the city's own collider list as well as its own triangle corridor; `cameraLineClear` is the camera's question
+and importing it would make the spawn test agree with the thing that was failing.
+
+Since #470 the probe reports `settled` - the distance the camera will settle at, `min(arm, footprint)` - beside `arm`,
+`footprint`, `nCols` (the list it decided on) and `nWorld` (what `world.colliders` held at that moment, 0, because it is
+assigned after the probe). The pair `nCols` = the finished world's count is the assertion that it decided on the world the
+player walks in.
+
+Two residuals in the shape test, both over-detection, neither needing code:
+
+- **A square base rotated 45 degrees reads round.** Its AABB half-width is the half-diagonal, so the largest vertex radius equals
+  it and the ratio is 1: the disc then circumscribes the square and a player stops about 0.29 x the half-width early.
+- **The 0.6 floor on `hw`/`hd`.** A base under 1.2 m across has its half-width raised to 0.6 before the ratio is taken, so the
+  ratio is computed against a box larger than the base and a small square can be called round.
