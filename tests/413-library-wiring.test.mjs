@@ -22,6 +22,7 @@ const fn = app.slice(fnAt, fnAt + 2600);
 assert.ok(/try \{/.test(fn) && /catch \(e\) \{ window\.__libError/.test(fn), 'a failure is caught and recorded, not thrown');
 assert.ok(/globalThis\.__vagroLibrarySpots/.test(fn), 'the mount reads the spots the city published rather than inventing positions');
 assert.ok(/if \(gen !== _libGen\) return;/.test(fn), 'a load that finishes after the player travelled is dropped, not placed in the wrong city');
-assert.ok(/world\.groundY \? world\.groundY\(pl\.x, pl\.z\) : 0/.test(fn), 'models sit on the ground rather than at y=0');
+assert.ok(/const parent = \(world && typeof world\.add === 'function'\) \? world : scene;/.test(fn), 'models are added to whatever can actually take them: the dusk-graded world has no .add');
+assert.ok(/groundAt \? groundAt\(pl\.x, pl\.z\) : 0/.test(fn), 'models sit on the ground rather than at y=0');
 assert.ok(/clone\(true\)/.test(fn), 'each placement clones the loaded model instead of moving the shared one');
 assert.ok(/maxTrianglesPerCity/.test(fn), 'the placement respects the manifest budget');
