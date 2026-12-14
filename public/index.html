@@ -49,29 +49,8 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
 </div> <!-- #250b the city goal bar starts hidden and the poll reveals it, so a zero is never on screen uninvited -->
 <div class="lk-root" id="root">
 
-  <div class="lk-overlay" id="intro" hidden>
-    <div class="lk-intro-card">
-      <div class="lk-intro-head"><span>Welcome to Vagro</span></div>
-      <div class="lk-intro-hero">
-        <picture>
-          <source type="image/webp" data-srcset="/hero-800.webp" />
-          <img data-src="/hero-800.jpg" width="800" height="534" alt="Illustration (not a game screenshot): city islands joined by a road, with stylized landmark towers, a houseboat, a car, a scooter and a waving boy" />
-        </picture>
-        <script>/* #205: the intro illustration ships as an 800px WebP (72 KB) with an 800px JPEG fallback, instead of one 1200px 183 KB JPEG. #365 it is now set on the load event rather than at parse time: at parse time its 72 KB competed with the entry bundle for bandwidth on a slow connection, and the join card is the thing the player is waiting for, not the illustration. */ try{var w=document.currentScript.parentElement;var go=function(){try{if(localStorage.getItem('vagro.pref.lowdata')==='1')return;var s=w.querySelector('source[data-srcset]');if(s){s.srcset=s.dataset.srcset;delete s.dataset.srcset;}var i=w.querySelector('img[data-src]');if(i){i.src=i.dataset.src;delete i.dataset.src;}}catch(e){var i2=w&&w.querySelector&&w.querySelector('img[data-src]');if(i2){i2.src=i2.dataset.src;}}};if(document.readyState==='complete'){setTimeout(go,0);}else{addEventListener('load',function(){setTimeout(go,0);});}}catch(e){}</script>
-        <div class="lk-intro-logo">Vagro</div>
-      </div>
-      <p class="lk-intro-caption">Illustration, not gameplay. The game is simpler low-poly 3D.</p>
-      <div class="lk-home-copy"><h1>A little world. A bigger adventure.</h1><p>Discover places around the world. Find a story, try a new look, or take a ride. No account needed.</p></div>
-      <div class="lk-intro-actions">
-        <button class="lk-btn lk-btn-primary" id="intro-skip">Play</button>
-        <details class="lk-home-share"><summary>Share this world</summary><div>
-        <a class="lk-btn lk-btn-ghost" id="intro-wa" target="_blank" rel="noreferrer">Share on WhatsApp</a>
-        <button class="lk-btn lk-btn-ghost" id="intro-copy">Copy link</button>
-        </div></details>
-      </div>
-    </div>
-  </div>
-
+  <!-- #XXX one card: the intro card is gone. This panel sits on the world (the stage is already built and
+       rendering behind it), so the first thing a stranger sees is the game, not a picture of the game. -->
   <div class="lk-play-wrap" id="play" hidden>
     <div class="lk-stage" id="stage"><canvas class="lk-canvas" id="canvas" aria-label="Vagro 3D world. Use W A S D or arrow keys to walk, drag to look around. On touchscreens drag left to walk, right to look, or pinch on the right to zoom."></canvas><div id="labels" aria-hidden="true"></div><div id="joy" hidden><div id="joy-knob"></div></div></div>
     <div id="move-hint" hidden><b>Drag the pad to walk.</b></div>
@@ -150,30 +129,34 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     <div id="toasts"></div>
     <div id="gas" role="img" aria-label="Thrust gas" style="display:none"><i></i><span>Thrust gas</span></div>
 
-    <div class="lk-overlay lk-overlay-blur" id="onboard" hidden>
+    <div class="lk-overlay" id="onboard" hidden style="background:linear-gradient(to top,rgba(7,9,11,.95) 0%,rgba(7,9,11,.74) 48%,rgba(7,9,11,.16) 100%);backdrop-filter:none;-webkit-backdrop-filter:none;align-items:flex-end;justify-content:center;padding:0">
       <div class="lk-panel lk-onboard">
         <p class="lk-eyebrow">SEASON 1 &middot; FREE TO PLAY</p>
-        <h1 class="lk-h1">Join the world.</h1>
-        <p class="lk-sub">Pick a name and start walking. Early explorers get a numbered founder badge.</p>
-        <details class="lk-regional-choice"><summary>Optional country leaderboard</summary><p class="lk-note">Pick your home country. Your points count for it on the leaderboard.</p><label class="lk-label" for="ob-district">Home country (optional)</label><select class="lk-select" id="ob-district"><option value="none">No country</option></select></details>
-        <label class="lk-check"><input type="checkbox" id="ob-adult" /><span>I confirm I am 18 or older, and agree to the terms of this demo.</span></label>
-        
-        <input class="lk-input" id="ob-name" placeholder="Your name" maxlength="24" aria-label="Your name" />
-        <button class="lk-btn lk-btn-primary" id="ob-join" disabled>Play as guest</button>
-        <div class="lk-or"><span>or sign in with</span></div>
-        <div class="lk-auth-row">
-          <button class="lk-btn lk-btn-ghost" id="ob-wallet" type="button">Wallet</button>
-          <button class="lk-btn lk-btn-ghost" id="ob-email" type="button" hidden>Email</button>
+        <h1 class="lk-h1">Walk into the world.</h1>
+        <p class="lk-sub">Thirty-nine cities. No account. This browser remembers you.</p>
+        <div id="ob-form">
+          <details class="lk-regional-choice"><summary>Optional country leaderboard</summary><p class="lk-note">Pick your home country. Your points count for it on the leaderboard.</p><label class="lk-label" for="ob-district">Home country (optional)</label><select class="lk-select" id="ob-district"><option value="none">No country</option></select></details>
+          <label class="lk-check"><input type="checkbox" id="ob-adult" /><span>I confirm I am 18 or older, and agree to the terms of this demo.</span></label>
+          <input class="lk-input" id="ob-name" placeholder="Your name" maxlength="24" aria-label="Your name" />
         </div>
-        <p class="lk-note" id="ob-wallet-status" hidden></p>
-        <form id="ob-email-form" class="lk-dm-form" autocomplete="off" style="flex-direction:column;gap:8px" hidden>
-          <p class="lk-note">Enter your email and the code we send. If you saved an explorer before, it comes back. If you are new, you will pick a name and join.</p>
-          <input class="lk-input" id="ob-email-addr" type="email" inputmode="email" maxlength="120" placeholder="you@email.com" aria-label="Email" autocomplete="email">
-          <input class="lk-input" id="ob-email-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" aria-label="Code from your email" hidden autocomplete="one-time-code">
-          <button class="lk-btn lk-btn-gold" type="submit" id="ob-email-go">Send code</button>
-          <p class="lk-note" id="ob-email-status" role="status" aria-live="polite"></p>
-        </form>
-        <p class="lk-note">Play without signing in. This browser remembers your player. Voice, when available, is optional and starts with your microphone off.</p>
+        <button class="lk-btn lk-btn-primary" id="ob-join" disabled>Play</button>
+        <p class="lk-note" id="ob-promise">Your first gem is about twenty steps ahead.</p>
+        <div id="ob-auth">
+          <div class="lk-or"><span>or sign in with</span></div>
+          <div class="lk-auth-row">
+            <button class="lk-btn lk-btn-ghost" id="ob-wallet" type="button">Wallet</button>
+            <button class="lk-btn lk-btn-ghost" id="ob-email" type="button" hidden>Email</button>
+          </div>
+          <p class="lk-note" id="ob-wallet-status" hidden></p>
+          <form id="ob-email-form" class="lk-dm-form" autocomplete="off" style="flex-direction:column;gap:8px" hidden>
+            <p class="lk-note">Enter your email and the code we send. If you saved an explorer before, it comes back. If you are new, you will pick a name and join.</p>
+            <input class="lk-input" id="ob-email-addr" type="email" inputmode="email" maxlength="120" placeholder="you@email.com" aria-label="Email" autocomplete="email">
+            <input class="lk-input" id="ob-email-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" aria-label="Code from your email" hidden autocomplete="one-time-code">
+            <button class="lk-btn lk-btn-gold" type="submit" id="ob-email-go">Send code</button>
+            <p class="lk-note" id="ob-email-status" role="status" aria-live="polite"></p>
+          </form>
+          <p class="lk-note">Play without signing in. This browser remembers your player. Voice, when available, is optional and starts with your microphone off.</p>
+        </div>
         <p class="lk-error" id="ob-error" hidden></p>
       </div>
     </div>
@@ -676,7 +659,7 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
      and the poll retries it; the replaying flag keeps the capture listener out of the way while it happens. */
   function handOver(){
     if (rootEl) rootEl.classList.remove('boot-early');
-    if (joinBtn && joinBtn.textContent !== joinText) joinBtn.textContent=joinText;
+    if (joinBtn && joinBtn.textContent === 'Starting...') joinBtn.textContent=joinText;
     if (!pendingJoin) { earlyCard=false; return; }
     if (!cardReady()) return; /* the module has not published yet: the 200 ms poll tries again */
     pendingJoin=false; earlyCard=false;

@@ -18,7 +18,12 @@ assert.ok(/state\._tapT = synthetic && boot \? boot : own/.test(helper), 'a repl
 assert.ok(helper.includes('boot-replay'), 'a replayed tap is labelled rather than passed off as an input');
 
 /* both taps that lead to play record it */
-assert.ok(/\$\('intro-skip'\)\.onclick = \(ev\) => \{\n\s+noteTap\(ev\);/.test(app), 'the intro/continue tap notes its own time');
+/* #383 one card: there is one tap that leads to play now, and it must note its own time. The intro card's tap is gone,
+   so the count is the invariant: exactly one handler starts with noteTap, and it is the join button. A second tap
+   reappearing on the way to play fails here rather than quietly reporting a shorter wait. */
+assert.ok(!app.includes("$('intro-skip').onclick"), 'the intro card tap is gone');
+const noteTapHandlers = [...app.matchAll(/\.onclick = (?:async )?\(ev\) => \{\n\s+noteTap\(ev\);/g)].map(m => m[0]);
+assert.equal(noteTapHandlers.length, 1, 'exactly one tap leads to play, and it notes its own time');
 assert.ok(/\$\('ob-join'\)\.onclick = async \(ev\) => \{\n\s+noteTap\(ev\);/.test(app), 'the join tap notes its own time');
 
 /* the city-load mark carries it, and the sample reports tap -> playable next to the build time */
