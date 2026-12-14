@@ -2883,6 +2883,10 @@ const PLAZA_NOTCH = {
   /* #289 the descriptor is split: everything that exists at the flush goes in the core, and the three values the
      post-pass creates are filled in when the build finishes. The core is what play can stand in. */
   const coreDescriptor = () => ({
+    /* #487 the provisional core carries this build's generation, so a world handed to the mount before the merge is stamped
+       like the final one instead of relying on an exemption for having no generation. It is the same BUILD_GEN the publish
+       stamps on the spot list and the same one `full` carries below, because both descriptors come from this build. */
+    buildGen: BUILD_GEN,
     sideStreets: null, clothingVenue: null, roadGate: null,
     landmarkArrivalR: typeof landmarkArrivalR === 'number' ? landmarkArrivalR : 8, landmarkBase: (world.userData && world.userData.landmarkBase) ? { ...world.userData.landmarkBase, r: world.userData.landmarkBase.round ? (world.userData.landmarkBase.hw + world.userData.landmarkBase.hd) / 2 : undefined } : null, parkRectGuard: RCUTS.length > 0, noPark: CIRC ? ((x, z) => circD(x, z) < CIRC.r1 + 2) : null, /* the roundabout island is ground, not road: keep generated parked vehicles off it */ group: world, places, colliders, itemSpots, clouds, butterflies, sky: def.sky, fog: def.fog, sun: def.sun, stage, onRoad, roadAsphalt, plaza: { x: 0, z: -26, r: 20 },
     roads: [{ ax: 'z', c: 0, from: -S, to: S }, { ax: 'x', c: 0, from: -S, to: S }, { ax: 'z', c: 40, from: -S, to: S }, { ax: 'x', c: -40, from: -S, to: S },

@@ -3895,9 +3895,15 @@ async function mountLibraryArt(world, city) {
     /* #460 a channel between phases carries a version or it carries a lie: the spot list is written before the merge, rewritten
        by the spawn clearance after it, and read here. If the generation does not match the world being mounted, the list belongs
        to another build and is refused rather than mounted. */
-    const genOk = !world || world.buildGen === undefined || globalThis.__vagroLibrarySpotsGen === world.buildGen;
-    const spots = (genOk && globalThis.__vagroLibrarySpotsCity === city) ? (globalThis.__vagroLibrarySpots || []) : [];
-    if (!genOk) window.__libSpotsRefused = { want: world && world.buildGen, got: globalThis.__vagroLibrarySpotsGen || null };
+    /* #487 fail closed: a world with no generation gets no spots, rather than being exempt from the check. The provisional
+       core descriptor carries the build's generation now (#487, cities.js coreDescriptor), so the exemption was protecting
+       the one case it should have refused. The refusal is recorded only when there was a list to refuse, so a world that
+       publishes none does not look like a stale one. */
+    const published = globalThis.__vagroLibrarySpots || [];
+    const sameCity = globalThis.__vagroLibrarySpotsCity === city;
+    const sameGen = !!world && world.buildGen !== undefined && world.buildGen === globalThis.__vagroLibrarySpotsGen;
+    const spots = (sameCity && sameGen) ? published : [];
+    if (sameCity && published.length && !sameGen) window.__libSpotsRefused = { want: (world && world.buildGen) || null, got: globalThis.__vagroLibrarySpotsGen || null };
     if (!spots.length) return;
     const manifest = await fetchManifest();
     const plan = forCity(planLibrary(manifest), city);
