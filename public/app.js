@@ -213,6 +213,9 @@ function sfxTick() {
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .07);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .09);
 }
+function sfxDrop() { /* #198 batch 8: the daily drop is a once-a-day reward and it arrived as a toast with no sound. Two sines a fifth apart and longer than the hop, so it cannot be mistaken for a pickup or for the jump; it rides the same condition the toast does, so it fires exactly once per claim and never on a render. */
+  chime([784, 1047], .22, 'sine');
+}
 function sfxHop() { /* #198 batch 7: the hop is the most-pressed action in the game and it was the quietest - a short upward blip through the shared synth, so mute, the volume pref, Low data and an unlocked audio context all apply exactly as they do to every other cue. No sample: two oscillators. #490 a few cents of detune per fire, because a hundred identical blips a minute beat against each other. */
   chime([392, 587], .1, 'sine', { detune: (Math.random() * 2 - 1) * 12 });
 }
@@ -2774,7 +2777,7 @@ async function ping() {
     });
     if (state.account !== account || pr?.positionAccepted === false) return;
     if (g === state._cityGen && c === state.city) state._positionSuppressed = !!pr?.positionSuppressed;
-    if (pr && pr.dropClaimed) { pushToast('Daily drop found! +' + pr.dropClaimed + ' points', 'drop', true); resyncPoints(); dropRefresh(); }
+    if (pr && pr.dropClaimed) { pushToast('Daily drop found! +' + pr.dropClaimed + ' points', 'drop', true); sfxDrop(); /* #198 batch 8: the sound rides the same once-per-claim condition as the toast */ resyncPoints(); dropRefresh(); }
     if (pr?.positionSuppressed && g === state._cityGen && c === state.city && V.on) {
       // Only silence this tab. A server leave would also eject the active driver tab.
       voiceCleanup();
