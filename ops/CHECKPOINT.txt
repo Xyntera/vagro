@@ -1,4 +1,4 @@
-time: Mon Dec 14 08:20:23 IST 2026
-current item: share images from the live game and real og/twitter tags on /play: PR #380 f4030da4, four 1200x630 cards + hero + icon set, all verified live
-next step: join refusals into the funnel; then the next queued item
-last main commit: f4030da share images from the live game and real og/twitter tags on the play page: four 1200x630 cards, hero, and the 512/192/180/32 icon set (#380)
+time: Mon Dec 14 08:47:14 IST 2026
+current item: #383 one join card live: merged c33bc82e, build 14c7d721, gate 369/0. Same PR fixed a real defect found on the rendered screen: the inline boot handOver() restored the markup label over 'Continue adventure' for returning players, so the source assertion passed while the screen was wrong. Funnel finding: a cold arrival's load sample is null by construction - startPrebuild() creates the mark at page load, before any tap exists, and server loadMark drops unusable sources by design. Verified identical on pre-patch 9b857b3: six runs, three instruments, both builds. #382 landing tags live at e3772d52.
+next step: Funnel fix: options sent to main (step first_play_ms + optional 'input-late' source), no code until he picks. Paris curb defect: waiting on the capture agent's description, do not hunt. Desktop card at 1440x900 sits flush to the viewport bottom with its bottom edge clipped - own small PR.
+last main commit: c33bc82 one join card instead of two: the intro screen is gone, the card sits on the world, the returning label survives the boot hand-over, and the load measurement is untouched (#383)
