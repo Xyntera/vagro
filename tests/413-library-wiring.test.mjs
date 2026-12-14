@@ -41,4 +41,4 @@ assert.ok(/loadRest\(\{ slice: \[\], rest: bgPool \}, loadModel/.test(fn), 'the 
 assert.ok(/planCityArt\(city, spots, plan, budget, view\)/.test(fn), 'the spot contract is the module in assets/spots.js, not a seam inside app.js, and it is handed the spawn camera so the frame rule can run');
 
 assert.ok(/propSpots\.shift\(\)/.test(fn), 'and it fills the prop spots the slice left empty, one per model');
-assert.ok(/\.catch\(\(\) => \{/.test(fn), 'a dead background fetch stays silent');
+assert.ok(/\.catch\(e => \{/.test(fn), 'a dead background fetch stays silent to the player, and now leaves a trace for a rig (#449)');
