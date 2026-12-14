@@ -3830,7 +3830,10 @@ function flattenToCity(object, tint) {
       if (!m) return m;
       const flat = new MeshBasicMaterial({ map: m.map || null, color: m.color ? m.color.clone() : new Color(0xffffff) });
       if (flat.map) flat.map.colorSpace = m.map.colorSpace || SRGBColorSpace;
-      if (tint) flat.color.multiply(tint);
+      /* #425 the palette multiplies only materials with no texture of their own. On a textured record every candidate
+         transform either darkened the prop below the plaza's own surfaces (multiply, median 0.371 -> 0.201) or halved its
+         contrast (blend 25%, 2.41 -> 1.91); the authored colour is the best of them on both numbers. ops/LIBRARY-TINT.md. */
+      if (tint && !m.map) flat.color.multiply(tint);
       flat.side = m.side; flat.transparent = !!m.transparent; flat.opacity = m.opacity ?? 1;
       return flat;
     });
