@@ -65,3 +65,19 @@ That is what #441d did, merged as d41483a.
 
 A merge from a write-level collaborator can also land while a deploy is in flight, so re-check main's head between
 half one and half two, not only at the start.
+
+## #416 the gate finishes itself
+
+Two failures cost four deploys on 14 Dec, and both had the same shape: the gate needed a person to finish what it started.
+
+**The finish step outlives the shell.** The tail (check-run poll, merge, Heroku build) takes about three minutes and a bash
+window here is 120 s, so it was killed mid-flight every time. `--resume` now starts the tail detached in its own session
+(`setsid`), writes `/tmp/deploy-tail.pid` and `/tmp/deploy-tail.log`, and polls it for 96 s before returning. A second
+`--resume` while a tail is alive joins the running one instead of starting another, so a timeout cannot produce two builds
+or two merges. The tail was already resumable at every stage - it re-reads `/tmp/deploy-state`, skips a merge it already
+made, and goes straight to the build - so the only thing missing was a process that could survive the window closing.
+
+**The deploy branch is rebuilt on origin/main.** A deploy branch cut from a local branch that has drifted comes out
+CONFLICTING, the gate cannot merge its own PR, and the work lands by hand. `deploy-pr.sh` now checks whether `origin/main`
+is an ancestor of the deploy commit and rebases onto it *before* the suite runs, so the sha that is gated is the sha that is
+pushed and the PR is always a clean fast-forward. If it will not rebase cleanly the gate stops before opening a PR.
