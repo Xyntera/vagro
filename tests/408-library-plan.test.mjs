@@ -29,8 +29,13 @@ for (const a of plan.slice) {
   /* #427 nothing on the critical path that no spot can place: buildings have no plot seam yet */
   assert.ok(!(a.categories || []).includes('Buildings'), 'no building in the slice until a plot seam exists: ' + a.id);
 }
-assert.ok(manifest.assets.some(a => (a.categories || []).includes('Buildings')), 'buildings are still in the manifest');
-assert.ok(plan.rest.some(a => (a.categories || []).includes('Buildings')), 'and in the background set, not dropped');
+/* the category guard above catches the idea vanishing; this catches one record going, which is the likelier accident */
+const buildingsInManifest = manifest.assets.filter(a => (a.categories || []).includes('Buildings'));
+const buildingsInRest = plan.rest.filter(a => (a.categories || []).includes('Buildings'));
+assert.equal(buildingsInManifest.length, 8, 'the manifest carries eight building records, got ' + buildingsInManifest.length);
+assert.equal(buildingsInRest.length, 8, 'and all eight are in the background set rather than dropped, got ' + buildingsInRest.length);
+assert.equal(plan.rest.length, 34, 'the background set is 34 records, got ' + plan.rest.length);
+assert.equal(plan.slice.length, 12, 'the slice is 12 records, got ' + plan.slice.length);
 
 /* the ceiling. 330,000 raw bytes is about 150KB gzipped for this library (measured 0.45 gzip ratio across the set), and it
    is the slice's real size plus a little room, not a round number chosen first. */
