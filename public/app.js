@@ -36,6 +36,7 @@ import { planLibrary, forCity } from '/assets/plan.js'; /* #413 the imported lib
 import { loadRecords, loadRest, fetchManifest } from '/assets/library-loader.js';
 import { planCityArt } from '/assets/spots.js';
 import { restingDistance, restingDistanceInfo, cameraColliders } from '/assets/framing.js';
+import { standingPoint, gapToBase } from '/spawn-ring.js'; /* #475 the hub projection and the landmark footprint gap, shared with the probe */
 import { placeBackgroundModel } from '/assets/bg-place.js';
 import { TINT_EXEMPT_CATEGORIES } from '/assets/plan.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
@@ -1856,11 +1857,10 @@ function firstRunSpawn(x, z) {
     if (state.city !== 'elysiumhub') return [x, z];
     const r = (worldData && worldData.landmarkArrivalR) || 0; /* #451 */
     if (!r) return [x, z];
-    const dx = x - 0, dz = z + 26, d = Math.hypot(dx, dz) || 1;
-    const want = r + 4; // 4 m outside the ring: the walk to it is a few seconds, and the ring is already in view
-    if (d <= want) return [x, z];
-    const k = want / d;
-    return [dx * k, -26 + dz * k];
+    /* #475 the projection is one function now, shared with the spawn probe: 4 m outside the ring, the walk to it is a few
+       seconds and the ring is already in view. Two copies of this is how the probe went back to testing a point nobody stands at. */
+    const p = standingPoint(x, z, r + 4);
+    return [p.x, p.z];
   } catch { return [x, z]; }
 }
 function spawnPlayer(x, z) {
@@ -4105,7 +4105,11 @@ function loop(t) {
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); if (state._trailCity !== state.city) { state._trailLine = null; state._trailCity = null; } /* #441 a trail line belongs to the city it was stamped in */ }
       if (!state._lmR) state._lmR = (worldData && worldData.landmarkArrivalR) || 8; /* #451 the welcome ring is the landmark's own number, not whatever collider happens to be largest at the plaza */
-      if (!state._lmArrived && dist <= state._lmR + 1.5) { state._lmArrived = true; showArrival(nm); fireSparkles(player.x, 1.1, player.z); } // disc edge + small margin: fires at the walkable boundary for solid landmarks, at the structure base for walk-through towers
+      /* #475 the welcome fires on the landmark's own footprint, not on the distance to the plaza centre: the plaza-centre test
+         left 21 cities with a ring inside their own wall (the numbers are in tests/475-welcome-trigger.test.mjs), and it never
+         fired at spawn in any city because the spawn is 4 m outside the ring. A gap of 1.5 m to the collider is reachable
+         everywhere, because the collider itself stops the player at the boundary plus .55. */
+      if (!state._lmArrived && gapToBase(player.x, player.z, worldData && worldData.landmarkBase) <= 1.5) { state._lmArrived = true; showArrival(nm); fireSparkles(player.x, 1.1, player.z); }
       if (state._fgDist !== dist || state._fgCity !== state.city) { state._fgDist = dist; state._fgCity = state.city; syncFirstGoal(dist); } /* #163 */
     } else { lh.hidden = true; if (mb) mb.hidden = true; } } }
   const time = t / 1000;
