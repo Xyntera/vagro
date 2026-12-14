@@ -5,7 +5,7 @@
    same loader path the game uses (the manifest through plan.js), not a second opinion about it. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { frameFraction, avatarFraction, restingDistance, cameraColliders, MAX_FRAME_FRACTION, LIBRARY_PROPS_MOVE_CAMERA } from '../public/assets/framing.js';
+import { frameFraction, avatarFraction, restingDistance, cameraColliders, MAX_FRAME_FRACTION, TARGET_AVATAR_FRACTION, LIBRARY_PROPS_MOVE_CAMERA } from '../public/assets/framing.js';
 import { planLibrary, forCity } from '../public/assets/plan.js';
 import { planPlacements } from '../public/assets/place.js';
 import { planCityArt } from '../public/assets/spots.js';
@@ -23,14 +23,14 @@ assert.ok(frameFraction(4.32, 7.4, 55) > MAX_FRAME_FRACTION);
 assert.ok(frameFraction(0.45, 21.7, 55) < 0.05, 'a bench 21 m out is a detail, not the subject');
 assert.equal(frameFraction(1, 0), 0, 'no distance, no claim');
 
-/* 2. the resting distance is solved from the viewport, so the avatar reads the same on a phone and a desktop */
-const d390 = restingDistance(390), d1440 = restingDistance(1440);
-assert.ok(d390 > 4.5 && d390 < d1440, 'a phone rests closer than a desktop: ' + d390 + ' vs ' + d1440);
-assert.ok(Math.abs(avatarFraction(d390, 55) - 0.24) < 0.01, 'avatar covers 24% of frame height on a phone, got ' + avatarFraction(d390, 55).toFixed(3));
-assert.ok(Math.abs(d390 - 7.0) < 0.15, 'about 7 m on a 390-wide phone, got ' + d390);
-assert.ok(Math.abs(avatarFraction(d1440, 55) - 0.19) < 0.01, 'avatar covers 19% on a desktop, got ' + avatarFraction(d1440, 55).toFixed(3));
-assert.ok(restingDistance(120) >= 4.5, 'a narrow viewport is never a camera inside the avatar');
-assert.equal(restingDistance(120, 90), 4.5, 'a wide lens that would solve below the floor is floored');
+/* 2. one resting distance for every viewport, solved from one target fraction. Main, 4:38pm: the vertical field of view is
+   fixed, so the avatar's share of frame height depends on distance alone; a per-width curve made the phone avatar bigger and
+   let the tower crowd him. The solve stays so a future fov change carries the distance with it. */
+const d = restingDistance();
+assert.ok(Math.abs(d - 8.85) < 0.1, 'the resting distance is 8.85 m at fov 55, got ' + d);
+assert.ok(Math.abs(avatarFraction(d, 55) - TARGET_AVATAR_FRACTION) < 0.005, 'avatar covers the target 19%, got ' + avatarFraction(d, 55).toFixed(3));
+assert.equal(restingDistance(55), d, 'no viewport argument: one distance for a phone and a desktop');
+assert.equal(restingDistance(120), 4.5, "a wide lens that would solve below the floor is floored");
 
 /* 3. the rejection happens at placement time, against the camera the player spawns behind */
 const hubView = { x: 0, z: -7.6, fov: 55 }; /* the resting hub camera, 9 m behind the avatar at (0,-16.6) */
@@ -66,7 +66,7 @@ assert.match(app, /planCityArt\(city, spots, plan, budget, view\)/, 'the frame r
 assert.match(app, /const view = \{ x: _px - Math\.sin\(cam\.yaw\)/, 'that view is built from the camera, not the origin');
 assert.match(app, /lib: 1 \}\)/, 'placed props are marked as library colliders');
 assert.match(app, /worldData\.camColliders \|\| cols/, 'the footprint test reads the filtered list');
-assert.match(app, /restingDistance\(innerWidth\)/, 'the hub resting distance comes from the viewport');
+assert.match(app, /restingDistance\(\)/, 'the hub resting distance is solved once, not per viewport');
 
 /* 7. and no imported prop spot may sit near the spawn, where a collider would pin the camera again */
 const cities = read('cities.js');
