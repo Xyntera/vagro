@@ -5498,16 +5498,28 @@ async function renderTravel() {
     return sk;
   }));
   let rows;
-  try { rows = (await boundedRead('/cities')).cities; } catch { liveStats=false;rows = Object.keys(CITY_DEFS).map(id => ({ id, name: CITY_DEFS[id].name, country: '', online: 0, points: 0 })); }
+  /* #387 the panel could sit on its four skeleton rows for ever: the read below is awaited before anything is drawn, so a
+     promise that never settles (a stalled fetch, a request queued behind a limiter) left the panel with no list and no
+     error state at all. The built-in city table is a perfectly usable list, so a slow read now falls back to it instead of
+     hanging, and the retry row already exists for the live numbers. */
+  try {
+    const read = boundedRead('/cities').then(r => (r && Array.isArray(r.cities)) ? r.cities : null).catch(() => null);
+    const slow = new Promise(res => setTimeout(() => res(null), 8000));
+    rows = await Promise.race([read, slow]);
+    if (!rows || !rows.length) { liveStats = false; rows = Object.keys(CITY_DEFS).map(id => ({ id, name: CITY_DEFS[id].name, country: '', online: 0, points: 0 })); }
+  } catch { liveStats=false;rows = Object.keys(CITY_DEFS).map(id => ({ id, name: CITY_DEFS[id].name, country: '', online: 0, points: 0 })); }
   if(seq!==travelSeq||state.panel!=='travel')return;
   rows = rows.filter(c => c.id !== 'kerala').sort((a, b) => a.name.localeCompare(b.name));
   // map: land outlines only, pins only for places that are actually built
   const NS = 'http://www.w3.org/2000/svg', svg = $('world-map'); svg.innerHTML = '';
   const mk = (t, a, par) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (par || svg).appendChild(e); return e; };
   mk('rect', { x: 0, y: 0, width: 360, height: 180, fill: '#12394a' });
-  const { LAND_PATH } = await loadChunk(import('/worldmap.js')); // #64 lazy: land outlines load on first map open, not at startup
+  /* #387 the map chunk is decoration. It used to be awaited with no catch, so one failed import left the whole panel on
+     skeletons even though the place list had already arrived - the list is the control, so the list wins. */
+  let LAND_PATH = '';
+  try { ({ LAND_PATH } = await loadChunk(import('/worldmap.js'))); } catch (e) { /* #64 lazy land outlines: the list still renders without them */ }
   if(seq!==travelSeq||state.panel!=='travel')return;
-  mk('path', { d: LAND_PATH, fill: '#3b6b55', stroke: 'none' });
+  if (LAND_PATH) mk('path', { d: LAND_PATH, fill: '#3b6b55', stroke: 'none' });
   for (const c of rows) {
     const ll = PLACE_LL[c.id]; if (!ll) continue;
     /* #200 the pins are a visual index: the 44px place list below is the control, so a pin is a pointer target only and is hidden from keyboard and screen readers instead of being a dead 13px button */
