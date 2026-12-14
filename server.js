@@ -1357,6 +1357,7 @@ function serveStatic(req, res, pathname) {
   let rel = decodeURIComponent(
     pathname === '/' ? (docsHost ? '/docs-site/index.html' : '/landing.html')
     : (pathname === '/play' || pathname === '/play/') ? '/index.html'
+    : (pathname === '/credits' || pathname === '/credits/') ? '/credits.html' /* #402 the credits page a player can actually reach */
     : pathname === '/index.html' ? '/index.html' /* direct game link keeps working */
     : docsHost ? '/docs-site/index.html' /* single-page docs: every path on the docs host lands here */
     : (pathname === '/docs' || pathname === '/docs/') ? '/docs-site/index.html'

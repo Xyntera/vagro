@@ -1801,6 +1801,12 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
   background: rgba(255,138,42,.10); color: #ffd9b0; font-size: 13.5px; line-height: 1.35; text-align: left; }
 .lk-join-note[hidden] { display: none; }
 
+/* #402 the credits link is a tap target, not a word in a sentence: 44px tall wherever it appears, so a player on a phone
+   can actually reach the attribution rather than hunting for a 14px line. */
+.lk-credits-row { margin: 2px 0 6px; }
+.lk-credits-row a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; color: #ffb066; font-weight: 700; }
+.lk-credits-row a:focus-visible { outline: 2px solid #ffb066; outline-offset: 2px; border-radius: 6px; }
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
