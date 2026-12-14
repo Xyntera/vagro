@@ -3534,12 +3534,27 @@ const PLAZA_NOTCH = {
       if (hit) rejected.push({ x, z, back, by: hit });
       return !!hit;
     };
-    const armSettled = (x, z) => { for (let back = CAM_DIST; back >= 1; back -= .5) if (!blockedAt(x, z, back)) return +back.toFixed(2); return 0; };
-    /* the camera's footprint answer for this spot: the share of the arm its own test leaves clear, times the arm */
+    /* the corridor half, to the clearance rather than to the step. #472: a .5 m walk answers 7.35 where the camera settles at
+       7.75, so once the first clear step is found the answer is bisected between it and the blocked step above it. */
+    const armSettled = (x, z) => {
+      let clear = 0;
+      for (let back = CAM_DIST; back >= 1; back -= .5) { if (!blockedAt(x, z, back)) { clear = back; break; } }
+      if (!clear) return 0;
+      let lo = clear, hi = Math.min(CAM_DIST, clear + .5);
+      if (!blockedAt(x, z, hi)) return +hi.toFixed(2);
+      for (let i = 0; i < 4; i++) { const mid = (lo + hi) / 2; if (blockedAt(x, z, mid)) hi = mid; else lo = mid; }
+      return +lo.toFixed(2);
+    };
+    /* the camera's footprint answer for this spot, computed the way the camera computes it: walk the arm inward and take the
+       largest distance whose corridor the footprint test calls clear. #472 reviewer, 12:34am: a single fraction x arm is only
+       the fixed point when the blocked region starts at the far end, so for a collider blocking the middle it lands short - Lima
+       read 7.35 here while the camera settled at 7.75. Iterating makes the two agree by construction rather than by 0.4 m. */
     const footprintSettled = (x, z) => {
-      const camY = gy + 1.55 + Math.sin(CAM_PITCH) * CAM_DIST;
-      const f = cameraFootprintFraction(x, z, x, z + CAM_DIST, CAM_COLS, CORRIDOR_R, gy + 1.55, camY);
-      return +(Math.max(0, Math.min(1, f)) * CAM_DIST).toFixed(2);
+      for (let back = CAM_DIST; back >= 1; back -= .25) {
+        const camY = gy + 1.55 + Math.sin(CAM_PITCH) * back;
+        if (cameraFootprintFraction(x, z, x, z + back, CAM_COLS, CORRIDOR_R, gy + 1.55, camY) >= 1) return +back.toFixed(2);
+      }
+      return 0;
     };
     /* both questions, and the arm is only as long as the nearer answer */
     const settled = (x, z) => Math.min(armSettled(x, z), footprintSettled(x, z));
