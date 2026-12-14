@@ -35,7 +35,9 @@ for (const id of ['lima', 'paris', 'marrakesh', 'elysiumhub']) {
   const p = w.spawnProbe || {};
   /* the 0-and-365 pair: 0 is what world.colliders held when the probe ran, and the probe's own count must be the finished
      world's count, or it is deciding on a world that is not the one the player walks in */
-  assert.equal(p.nWorld, 0, id + ': world.colliders is still assigned after the probe, so that number is 0 at decision time');
+  /* #472 reviewer, 12:34am: nWorld stays a value the probe reports, not an equality the test enforces. Pinning 0 would fail
+     the day someone assigns world.colliders earlier, which is an improvement rather than a regression. */
+  assert.equal(typeof p.nWorld, 'number', id + ': the probe reports what world.colliders held when it decided');
   assert.ok(p.nCols > 300, id + ': the probe decided on the city\'s collider list, not on an empty one: ' + p.nCols);
   assert.equal(p.nCols, (w.colliders || []).length, id + ': and it is the finished world\'s own count: ' + p.nCols + ' vs ' + (w.colliders || []).length);
 
@@ -47,9 +49,14 @@ for (const id of ['lima', 'paris', 'marrakesh', 'elysiumhub']) {
   /* and the footprint half is the camera's own answer, recomputed here from the finished colliders */
   const gy = w.groundY(p.spawn.x, p.spawn.z);
   const pitch = id === 'elysiumhub' ? .12 : 0;
-  const camY = gy + 1.55 + Math.sin(pitch) * REST;
-  const f = cameraFootprintFraction(p.spawn.x, p.spawn.z, p.spawn.x, p.spawn.z + REST, cameraColliders(w.colliders || []), .25, gy + 1.55, camY);
-  assert.ok(Math.abs(p.footprint - f * REST) < .2, id + ': the probe\'s footprint number is the camera\'s: ' + p.footprint + ' vs ' + (f * REST).toFixed(2));
+  const cols = cameraColliders(w.colliders || []);
+  let walked = 0;
+  for (let back = REST; back >= 1; back -= .25) {
+    const camY = gy + 1.55 + Math.sin(pitch) * back;
+    if (cameraFootprintFraction(p.spawn.x, p.spawn.z, p.spawn.x, p.spawn.z + back, cols, .25, gy + 1.55, camY) >= 1) { walked = +back.toFixed(2); break; }
+  }
+  assert.ok(Math.abs(p.footprint - walked) < .3, id + ': the probe\'s footprint number is the camera\'s own walk of the arm: ' + p.footprint + ' vs ' + walked);
+  assert.ok(Math.abs(p.settled - Math.min(p.arm, p.footprint)) < .01, id + ': and the settled distance is the nearer of its two answers');
 }
 
 /* Lima: the side with the lamp post behind the spawn is rejected on the number, not on a label */
