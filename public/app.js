@@ -909,8 +909,13 @@ function seedPassport(p) { try { if (p && Array.isArray(p.stamped)) { state._pas
 function touch(key) {
   /* #310 the clock is the tap and only the tap. There is no fallback: a load that reached play without a tap (a future deep
      link, an auto-resume) records nothing rather than quietly measuring from play start and looking normal in the data. */
+  /* #485 one ruler for every duration the funnel stores. These were wall-clock deltas (Date.now() minus Date.now()), which
+     move if the device clock is adjusted or resynced, while the load sample and the tap mark are on the performance
+     timeline (performance.now(), ev.timeStamp) and do not. A device clock jump could therefore make a duration negative or
+     long, and nothing in the row said which ruler a number came from. Both ends are the monotonic clock now, so every
+     stored duration in the funnel is on the same one and a jump cannot move any of them. */
   if (state._sessionT0 == null) return null;
-  if (state[key] == null) state[key] = Date.now() - state._sessionT0;
+  if (state[key] == null) state[key] = performance.now() - state._sessionT0;
   return state[key];
 }
 function firstTouches() {
@@ -6040,7 +6045,7 @@ function boot() {
   $('ob-join').onclick = async (ev) => {
     noteTap(ev);
     audio(); /* #163 the intro Play tap used to unlock sound; new players skip that screen */
-    state._sessionT0 = Date.now(); /* #310 t0 is the tap, not the moment the world finishes loading: the intro and the world load are part of what the player waited for */
+    state._sessionT0 = performance.now(); /* #310 t0 is the tap, not the moment the world finishes loading: the intro and the world load are part of what the player waited for. #485 on the monotonic clock, so every duration derived from it shares the ruler the load sample and the tap mark already use */
     { const acc = loadAccount(); /* #XXX the card's one tap for a returning player: the body the intro card used to run */
       if (acc && acc.playerId) {
         state.account = acc;
