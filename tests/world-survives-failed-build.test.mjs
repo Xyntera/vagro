@@ -1,0 +1,22 @@
+/* Dec 14: a city that failed to build froze the page. loadCityBody nulled `worldData` at the start of every load and again
+   in its catch, and the frame loop reads `worldData.colliders` and `worldData.groundY` every frame - so the loop threw and
+   rendering stopped, leaving the player on the failure screen with a Retry button that had no live loop behind it.
+   The previous world is already off the scene when a build starts, so keeping it readable costs nothing and the loop lives. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+
+assert.equal(/worldData = null/.test(app), false, 'nothing nulls the world the frame loop reads');
+
+/* the build body keeps the previous world from the moment it starts clearing the scene */
+const body = app.slice(app.indexOf('async function loadCityBody'), app.indexOf('const PLACE_LL'));
+assert.ok(body.length > 1000, 'loadCityBody was found');
+assert.ok(/previous world stays readable for the whole build/.test(body), 'and says why it keeps it');
+
+/* a failed build still tells the player, and still offers the retry */
+assert.ok(/showBuildFailure\(_fail\)/.test(body), 'a failed build still shows the failure screen');
+assert.ok(/recordBuildFailure\(err, id, 'loadCityBody'\)/.test(body), 'and still records the failure');
+
+/* the loop must keep its own guard too: one frame error must not end rendering for the session */
+assert.ok(/requestAnimationFrame\(loop\);\n\s+if \(state\._cityReveal/.test(app), 'the loop re-arms itself before it does any work');
