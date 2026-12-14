@@ -26,7 +26,8 @@ assert.equal(frameFraction(1, 0), 0, 'no distance, no claim');
 /* 2. the resting distance is solved from the viewport, so the avatar reads the same on a phone and a desktop */
 const d390 = restingDistance(390), d1440 = restingDistance(1440);
 assert.ok(d390 > 4.5 && d390 < d1440, 'a phone rests closer than a desktop: ' + d390 + ' vs ' + d1440);
-assert.ok(Math.abs(avatarFraction(d390, 55) - 0.30) < 0.01, 'avatar covers 30% of frame height on a phone, got ' + avatarFraction(d390, 55).toFixed(3));
+assert.ok(Math.abs(avatarFraction(d390, 55) - 0.24) < 0.01, 'avatar covers 24% of frame height on a phone, got ' + avatarFraction(d390, 55).toFixed(3));
+assert.ok(Math.abs(d390 - 7.0) < 0.15, 'about 7 m on a 390-wide phone, got ' + d390);
 assert.ok(Math.abs(avatarFraction(d1440, 55) - 0.19) < 0.01, 'avatar covers 19% on a desktop, got ' + avatarFraction(d1440, 55).toFixed(3));
 assert.ok(restingDistance(120) >= 4.5, 'a narrow viewport is never a camera inside the avatar');
 assert.equal(restingDistance(120, 90), 4.5, 'a wide lens that would solve below the floor is floored');
