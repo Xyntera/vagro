@@ -21,3 +21,9 @@ const ping = src.slice(pingAt, pingAt + 2000);
 assert.ok(/suspectReason\(req\.headers/.test(ping), 'the ping path asks the same question the join path asks');
 assert.ok(/setJoinSuspect\(player\.id/.test(ping), 'and stores the answer against the player');
 assert.ok(!/setTestMarker/.test(ping), 'without turning a suspect session into a marked one, which would exempt it from the join limit');
+/* #466 reviewer, 10:27pm on #464: a keyed rig that pings before it joins was labelled first and first-write-wins kept the label,
+   so the account carried both test_marker and join_suspect and was excluded twice for two different reasons. The ping path now
+   computes the same marker the join path computes and skips the label when the request proved it is a test. */
+assert.ok(/markerFor\(req\.headers\['x-vagro-test'\], req\.headers\['user-agent'\], req\.headers\['x-vagro-rig-key'\], process\.env\.VAGRO_RIG_KEY\)\.isTest/.test(ping),
+  'the ping path asks the join path\'s own question about who is a test');
+assert.ok(/if \(why && !proved\)/.test(ping), 'and does not label a request that proved it is a test');
