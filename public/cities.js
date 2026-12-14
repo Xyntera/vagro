@@ -2834,7 +2834,24 @@ const PLAZA_NOTCH = {
       if (def.water === 'south') z0 = Math.max(-lim, Math.min((SHORE_ON ? shoreAt(x) : S - 4) + BALL_OUT, z));
       return [x0, z0];
     },
-    spawn: { x: 0, z: 10 },
+    /* #452 the spawn is on the pavement, not in the middle of the carriageway.
+
+       Main, 5:04pm: a player standing in the centre of a wide road will always have asphalt in the bottom third of the frame,
+       because that is what is there - and a person does not stand in the middle of a road. The offset is a relationship, not a
+       hand-placed point: step out from the centreline in 0.4 m increments, take the first place that is off this city's own
+       asphalt and clear of its own colliders, and fall back to the centreline only if there is none. Every city gets the same
+       rule, so a city added tomorrow gets it without anyone remembering to. */
+    spawn: (() => {
+      const z = 10;
+      for (let d = 6.4; d <= 9.2; d += .4) for (const s of [1, -1]) {
+        const x = s * d;
+        if (onRoad(x, z)) continue;
+        if ((colliders || []).some(c => Math.hypot(c.x - x, c.z - z) < (c.r || Math.max(c.hw || 0, c.hd || 0)) + 1.2)) continue;
+        if ((places || []).some(q => q.name && Math.hypot(q.x - x, q.z - z) < q.r)) continue;
+        return { x: +x.toFixed(2), z };
+      }
+      return { x: 0, z };
+    })(),
     beachBalls: (() => { // 118v: playable beach balls on the sand band - FIXED coords derived from the shore defs (no seeded stream consumed); a spot blocked by a collider is dropped
       if (!def.water) return [];
       const out = []; let n = 0;
