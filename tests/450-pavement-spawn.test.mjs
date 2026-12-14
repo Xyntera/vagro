@@ -59,3 +59,10 @@ const probeSrc = readFileSync(new URL('../public/cities.js', import.meta.url), '
 assert.match(probeSrc, /rc\.intersectObject\(world, true\)/, 'the probe tests the real merged geometry');
 assert.match(probeSrc, /const R = 2\.5, camBack = 8\.85 \* Math\.cos\(\.12\)/, 'the cylinder is round the camera position, not the avatar');
 assert.match(probeSrc, /full\.spawnProbe = spawnProbe;/, 'and the outcome is carried on the world for a rig to read');
+
+/* #454 the player is put where the probe chose, not where the pre-merge descriptor did. Measured live before this: Lima's
+   descriptor said (-6.4, 10) while the player stood at (6.4, 10), the side the probe had just rejected. */
+const appSrc = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+assert.match(appSrc, /state\._spawnFrom = \{ x: sp0\[0\], z: sp0\[1\] \}/, 'the early hand-off remembers where it put the player');
+assert.match(appSrc, /Math\.hypot\(player\.x - from\.x, player\.z - from\.z\) < \.8/, 'and the probed spawn corrects it only if he has not walked');
+assert.match(appSrc, /window\.__spawnMoved = \{ from:/, 'the correction is recorded for a rig');
