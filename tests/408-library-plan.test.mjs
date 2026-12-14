@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { planLibrary, forCity, SLICE_CATEGORIES, SLICE_VEHICLE } from '../public/assets/plan.js';
+import { SPOT_RECORD } from '../public/assets/place.js';
 
 const manifest = JSON.parse(readFileSync(new URL('../public/assets/manifest.json', import.meta.url), 'utf8'));
 const plan = planLibrary(manifest);
@@ -13,8 +14,9 @@ for (const a of [...plan.slice, ...plan.rest]) { assert.ok(!seen.has(a.id), 'no 
 
 /* what a city is made of loads first */
 for (const a of manifest.assets) {
-  const wanted = SLICE_CATEGORIES.some(c => (a.categories || []).includes(c)) || a.name === SLICE_VEHICLE;
-  assert.equal(plan.slice.includes(a), wanted, 'the slice is decided by category: ' + a.id);
+  const offeredByProp = SPOT_RECORD.prop.includes(a.id);
+  const wanted = !offeredByProp && (SLICE_CATEGORIES.some(c => (a.categories || []).includes(c)) || a.name === SLICE_VEHICLE);
+  assert.equal(plan.slice.includes(a), wanted, 'the slice is decided by category, less anything a prop spot can offer: ' + a.id);
 }
 for (const c of SLICE_CATEGORIES) assert.ok(plan.slice.some(a => (a.categories || []).includes(c)), 'the slice carries ' + c);
 
@@ -29,13 +31,16 @@ for (const a of plan.slice) {
   /* #427 nothing on the critical path that no spot can place: buildings have no plot seam yet */
   assert.ok(!(a.categories || []).includes('Buildings'), 'no building in the slice until a plot seam exists: ' + a.id);
 }
-/* the category guard above catches the idea vanishing; this catches one record going, which is the likelier accident */
+/* the category guard above catches the idea vanishing; this catches one record going, which is the likelier accident.
+   THE NUMBERS BELOW ARE THE CURRENT LIBRARY, not a law: when the library legitimately grows (a shelter record, a new building),
+   update the four numbers here in the same commit and say what was added. Do not delete the assertions - they are the only
+   thing that fails when a record quietly disappears. */
 const buildingsInManifest = manifest.assets.filter(a => (a.categories || []).includes('Buildings'));
 const buildingsInRest = plan.rest.filter(a => (a.categories || []).includes('Buildings'));
 assert.equal(buildingsInManifest.length, 8, 'the manifest carries eight building records, got ' + buildingsInManifest.length);
 assert.equal(buildingsInRest.length, 8, 'and all eight are in the background set rather than dropped, got ' + buildingsInRest.length);
-assert.equal(plan.rest.length, 34, 'the background set is 34 records, got ' + plan.rest.length);
-assert.equal(plan.slice.length, 12, 'the slice is 12 records, got ' + plan.slice.length);
+assert.equal(plan.rest.length, 36, 'the background set is 36 records, got ' + plan.rest.length);
+assert.equal(plan.slice.length, 10, 'the slice is 10 records, got ' + plan.slice.length);
 
 /* the ceiling. 330,000 raw bytes is about 150KB gzipped for this library (measured 0.45 gzip ratio across the set), and it
    is the slice's real size plus a little room, not a round number chosen first. */
