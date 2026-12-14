@@ -3833,6 +3833,12 @@ function loop(t) {
      spot where the camera sees a wall and a slab of sky, so the card previewed a place nobody ever occupies. The moment the
      prebuild's world is in, the player is put where the reveal would put them, and the card and the post-tap view become
      the same frame. The reveal, the prebuild and the tap path are untouched. */
+  /* #393 a world that never arrived must not take the frame loop with it. On a first-ever build that fails there is no
+     previous world to read, and every updater below reads worldData.colliders or worldData.groundY through it - one throw
+     per frame and the loop is dead, which is how a failed city used to leave the player on a Retry button over a frozen
+     page. The guard is on the updaters that need a world, not on the loop: the renderer, the camera and the labels still
+     run, so the page stays alive and Retry lands on something that answers. */
+  if (worldData) {
   if (state.stage === 'onboard' && player && worldData && worldData.spawn && !state._cardSpawn) {
     state._cardSpawn = 1;
     /* move the avatar rather than rebuilding it: spawnPlayer() builds a fresh model, and paying for that twice (once here,
@@ -3842,11 +3848,12 @@ function loop(t) {
       cam.target.set(sp[0], worldData.groundY(sp[0], sp[1]) + 1.55, sp[1]); } catch (e) { /* the card still works without it */ }
   }
   updateCamera(dt);
+    updateBalls(dt); // 118v
+    updateWaves(dt); // 118x
+    updateBoatWake(dt); // #16
+    updateDustPuffs(dt); // #76
+  }
   updateRemotes(dt);
-  updateBalls(dt); // 118v
-  updateWaves(dt); // 118x
-  updateBoatWake(dt); // #16
-  updateDustPuffs(dt); // #76
   if (t - localMapLast > 250) { localMap.tick(state.city, cam.yaw);discovery.tick();outing.render();if(state.panel==='explore'){drawExploreMap($('explore-map-preview'),worldData,player);outing.render();footballVisit.render();} localMapLast = t; }
   { if (moveHintWant && !moveHintTried && player && state.stage === 'play') { moveHintWant = false; if (!maybeShowMoveHint()) moveHintWant = true; } } /* #208 */
   /* #313 only a real walk records the cue as seen. The walk is player.moving, the same flag the ping sends,
@@ -5056,7 +5063,9 @@ function showBuildFailure(rec) {
   if (!el || !box) return;
   el.classList.add('is-failed');
   /* #295 a player never sees an error string: the sentence is fixed, the detail lives behind Copy details */
-  if (msg) msg.textContent = 'Try again, or copy the details and send them to us.';
+  /* #393 the screen must not look like the frozen one it replaced. The loop keeps running now, so the sentence says what
+     Retry does rather than implying the page is dead. */
+  if (msg) msg.textContent = 'Try again - Retry reloads this page - or copy the details and send them to us.';
   box.hidden = false;
   el.hidden = false;
   const line = $('city-load-text'); if (line) line.textContent = 'Could not open the city';
