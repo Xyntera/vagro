@@ -48,11 +48,20 @@ const A = { pid: 'p_a', name: 'A' }, B = { pid: 'p_b', name: 'B' };
   assert.equal(10800, 3 * 3600, 'round ten is exactly three times round one');
 }
 
-/* a full match is the sum of the ten windows: 3.6 s in round one rising to 10.8 s in round ten */
+/* a clean match is the sum of the ten windows, measured by dealing each round rather than by re-applying the formula: 3.6 s of
+   watching in round one rising to 10.8 s in round ten, 72 s in all. Clean, because a round where both players slip re-deals a
+   longer sequence and watches again, so a real match can only exceed this; and it is watching time only, not the input windows. */
 {
-  let total = 0;
-  for (let r = 1; r <= echo.MAX_ROUND; r++) total += 1200 + 800 * (r + 2);
-  assert.equal(total, 72000, '72 s of watching across a full match, which is the number main put to the user');
+  let total = 0, moves = 0;
+  for (let r = 1; r <= echo.MAX_ROUND; r++) {
+    const g = echo.newGame('g' + r, A, B, 0);
+    g.round = r;
+    echo.deal(g, 0, () => 0);
+    moves += g.seq.length;
+    total += 1200 + 800 * g.seq.length;
+  }
+  assert.equal(moves, 75, 'ten rounds deal 75 moves in a clean match: ' + moves);
+  assert.equal(total, 72000, 'which is 72 s of watching across a clean match, the number main put to the user');
 }
 
 /* The same gap for the rate limit: every rate-limit test overrides both numbers, so the shipped pair is asserted by nothing.

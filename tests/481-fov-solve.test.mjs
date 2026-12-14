@@ -1,0 +1,40 @@
+/* The resting distance is solved for the field of view the camera will actually use.
+
+   Main, 2:09am: "restingDistance() is evaluated at a fixed 55 in both places while the camera's fov moves 55 to 60.5 on desktop
+   and 72 to 79.2 narrow, and window.__camRest reports restingDistanceInfo(camera.fov), so it publishes a distance and a fraction
+   the camera is not using."
+
+   On a narrow phone the camera aims at 72 and the distance was solved at 55, so the avatar sat at about 0.14 of frame height
+   against a target of 0.19, while __camRest published 0.19 for a fov the camera was not using. One function decides the field of
+   view now, and the spawn solve, the per-frame ease and the report all read it. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { register } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+
+/* 1. one place decides the field of view */
+assert.match(app, /function baseFov\(\) \{ return \(state\._protoPrague && !fpMode && innerWidth < 640\) \? 72 : 55; \}/,
+  'baseFov is the one place the aimed field of view is decided');
+assert.match(app, /const fovT = baseFov\(\) \*/, 'the per-frame ease reads it');
+assert.match(app, /cam\.dist = restingDistance\(baseFov\(\)\)/, 'and so does the spawn solve');
+assert.match(app, /window\.__camRest = restingDistanceInfo\(baseFov\(\)\)/, 'and the report describes the same field of view');
+assert.ok(!/cam\.dist = restingDistance\(\)/.test(app), 'no call is left solving at the default 55 while the camera aims elsewhere');
+
+/* 2. the probe says which field of view it assumed, because the builder cannot see the viewport */
+const pub = fileURLToPath(new URL('../public/', import.meta.url));
+const hooks = `
+import { pathToFileURL } from 'node:url';
+export async function resolve(spec, ctx, next) {
+  if (spec.startsWith('/') && !spec.startsWith('//')) return { url: pathToFileURL(${JSON.stringify(pub)} + spec.slice(1)).href, shortCircuit: true };
+  return next(spec, ctx);
+}`;
+register('data:text/javascript,' + encodeURIComponent(hooks));
+const ctx2d = new Proxy({}, { get: (_t, p) => (p === 'measureText' ? () => ({ width: 0 }) : (p === 'createLinearGradient' || p === 'createRadialGradient') ? () => ({ addColorStop: () => {} }) : () => {}), set: () => true });
+globalThis.document = { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => ctx2d }) };
+globalThis.window = globalThis;
+const THREE = await import('/vendor/three.module.js');
+const { buildCity } = await import('../public/cities.js');
+const w = await buildCity(new THREE.Scene(), 'lima');
+assert.equal(w.spawnProbe.fov, 55, 'the probe reports the field of view its solve assumes: ' + JSON.stringify(w.spawnProbe.fov));

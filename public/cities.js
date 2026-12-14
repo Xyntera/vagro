@@ -3476,6 +3476,8 @@ const PLAZA_NOTCH = {
     const SF = SPAWN_FRAMING[id];
     const CAM_PITCH = id === 'elysiumhub' ? .12 : (SF ?? .05);
     const CAM_DIST = restingDistance(); /* #462 one solve for every city, the hub included: 8.85 was the hub's solve, not a special case */
+    /* #481 the builder cannot see the viewport, so the probe's solve is the desktop 55 and it says so rather than implying it knows */
+    const PROBE_FOV = 55;
     /* #462 the probe runs the clamp's own rule: walk the arm inward from the resting distance and take the first distance whose
        corridor is clear. That is what the camera does, with the same geometry test, so "the arm is clear" and "the camera can
        see" are one statement instead of two that disagreed. */
@@ -3572,7 +3574,7 @@ const PLAZA_NOTCH = {
     /* a rejection reads as the distance it would have settled at, and the floor it missed */
     const why = (x, z) => ({ x, z, settled: +settled(x, z).toFixed(2), arm: +armSettled(x, z).toFixed(2), footprint: +footprintSettled(x, z).toFixed(2), floor: MIN_SETTLED });
     const nCols = CAM_COLS.length, nWorld = (world.colliders || []).length;
-    for (let i = 0; i < cands.length; i++) if (!blocked(cands[i].x, cands[i].z)) return { spawn: cands[i], tried: i + 1, fallback: cands[i].x === 0, ...why(cands[i].x, cands[i].z), nCols, nWorld, checked: cands.slice(0, i + 1).map(c => why(c.x, c.z)), rejected: rejected.slice(0, 12) };
+    for (let i = 0; i < cands.length; i++) if (!blocked(cands[i].x, cands[i].z)) return { spawn: cands[i], tried: i + 1, fallback: cands[i].x === 0, ...why(cands[i].x, cands[i].z), nCols, nWorld, fov: PROBE_FOV, checked: cands.slice(0, i + 1).map(c => why(c.x, c.z)), rejected: rejected.slice(0, 12) };
     return { spawn: { x: 0, z: 10 }, tried: cands.length, fallback: true, noneClear: true, nCols, nWorld, rejected: cands.slice(0, 8).map(c => why(c.x, c.z)).concat(rejected.slice(0, 8)) };
   })();
   /* #454 the library spots were cleared around the provisional spawn, because they are published before the merge and the
