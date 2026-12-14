@@ -1795,6 +1795,12 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
   #onboard .lk-onboard { max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); }
 }
 
+/* #394 a refused join says so on the card. One line, the same orange as the rest of the card, above the button that
+   stays live - the player has to be able to see why nothing happened and try again without reloading. */
+.lk-join-note { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,138,42,.42);
+  background: rgba(255,138,42,.10); color: #ffd9b0; font-size: 13.5px; line-height: 1.35; text-align: left; }
+.lk-join-note[hidden] { display: none; }
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
