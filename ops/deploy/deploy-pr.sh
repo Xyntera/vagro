@@ -116,6 +116,12 @@ block(){ cd "$REPO"; echo "BLOCKED: $1. Not pushed, not deployed. Commit $SHA st
 # #482 the full city list runs as its own pass, before the suite, not inside it. Measured on 15 Dec: with VAGRO_SLOW=1 in the
 # main run, 37 city builds starved the tests that spawn a server and time a request - echo-api, ping-rate and
 # founder-test-players all failed under the load and all passed alone. A gate that fails on its own contention is a false red.
+# #486 side-streets runs in BOTH passes on purpose, and it is a decision rather than an oversight: the main pass is a bare
+# `node --test`, which auto-discovers every test file, so it still runs side-streets there and adding it here is a second run
+# rather than a move. Explicit file lists in both invocations would make each file run exactly once, and they introduce the
+# class of bug this whole night was about: a new test file that nobody adds to a list never runs, and nothing goes red to say
+# so. The redundant run costs about 13 s and cannot hide a test. If contention comes back, the next lever is
+# --test-concurrency on the main pass, not file lists.
 cd "$G"; VAGRO_SLOW=1 timeout "$SUITE_TIMEOUT" node --test tests/475-welcome-trigger.test.mjs tests/side-streets.test.mjs > /tmp/slowsuite.txt 2>&1; SLOWRC=$?   # #482 the compute-heavy files run here, away from the wall-clock tests
 SLOWFAIL=$(grep -E "^# fail " /tmp/slowsuite.txt | tail -1 | awk '{print $3}')
 echo "slow pass (all cities) on $SHA: fail=${SLOWFAIL:-?} exit=$SLOWRC"

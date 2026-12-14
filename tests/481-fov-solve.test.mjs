@@ -45,4 +45,14 @@ assert.equal(w.spawnProbe.fov, 55, 'the probe reports the field of view its solv
   assert.match(cities, /const PROBE_FOV = 55;/, 'the probe names its assumed field of view');
   assert.match(cities, /const CAM_DIST = restingDistance\(PROBE_FOV\)/, 'and solves at that same constant');
   assert.ok(!/const CAM_DIST = restingDistance\(\)/.test(cities), 'not at the default while reporting something else');
+
+  /* #486 the two files cannot see each other, so they are compared here: the builder cannot read the viewport, so it assumes
+     the desktop field of view, and if baseFov's desktop branch ever moves the probe would clear an arm for a field of view the
+     camera no longer uses. The literal is extracted from baseFov and compared with the probe's constant, so neither can drift
+     silently while both stay 55. */
+  const baseFov = app.match(/function baseFov\(\) \{ return \(state\._protoPrague && !fpMode && innerWidth < 640\) \? (\d+) : (\d+); \}/);
+  assert.ok(baseFov, 'baseFov still decides the aimed field of view in one expression');
+  const desktop = Number(baseFov[2]);
+  const probe = Number(cities.match(/const PROBE_FOV = (\d+);/)[1]);
+  assert.equal(probe, desktop, 'the probe solves at the desktop field of view the camera actually aims at, got ' + probe + ' against ' + desktop);
 }
