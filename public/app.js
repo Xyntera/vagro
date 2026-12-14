@@ -31,7 +31,10 @@ import { buildIcs, icsFileName } from '/ics.js';
 import { formatCityTime } from '/city-time.js';
 import { cameraLineClear } from '/camera-clearance.js';
 import { createLocalMap, drawExploreMap } from '/localmap.js';
-import { isJoinRefusal } from '/joinrefusal.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
+import { isJoinRefusal } from '/joinrefusal.js';
+import { planLibrary, forCity } from '/assets/plan.js'; /* #413 the imported library: what loads first */
+import { loadRecords, fetchManifest } from '/assets/library-loader.js';
+import { planPlacements } from '/assets/place.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
 import { OUTFITS } from '/outfits.js';
 import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_BOARD_EMPTY, EVENTS_BOARD_ERROR } from '/events-states.js';
@@ -681,6 +684,7 @@ function initThree() {
   scene.add(sun); scene.add(sun.target);
 
   worldData = applyDuskGrade(buildWorld(scene));
+  mountLibraryArt(worldData, state.city);
   pruneSmallShadowCasters(scene); // #130: tiny props stop paying the sun shadow pass
 
   // rain (hidden until monsoon)
@@ -3807,6 +3811,37 @@ function perfTick(t) {
     perfEl.textContent = fps + ' fps · ' + ri.calls + ' draws · ' + (ri.triangles / 1000).toFixed(0) + 'k tris · ' + (state.transit ? 'transit' : state.city || '-');
     perfAcc = 0; perfN = 0; }
 }
+/* #413 the imported library, placed on the spots the city already chose for its own street furniture. The slice is what loads
+   here - buildings, street furniture and one vehicle - and everything that can go wrong stays silent: art is optional and a
+   player must never see an error about it. A stale load (the player travelled while it was in flight) is dropped, not placed
+   into the wrong city. */
+let _libGen = 0;
+async function mountLibraryArt(world, city) {
+  const gen = ++_libGen;
+  try {
+    const spots = (world && world.userData && world.userData.librarySpots) || [];
+    if (!spots.length) return;
+    const manifest = await fetchManifest();
+    const plan = forCity(planLibrary(manifest), city);
+    const { GLTFLoader } = await loadChunk(import('/vendor/GLTFLoader.js')); /* #252 a stale chunk says the world updated */
+    const gl = new GLTFLoader();
+    const loadModel = url => new Promise((res, rej) => gl.load(url, g => res(g.scene), undefined, rej));
+    const { models, failed } = await loadRecords(plan.slice, loadModel);
+    if (gen !== _libGen) return; /* the player left this city while the slice was in flight */
+    const budget = (manifest.budget || {}).maxTrianglesPerCity || 0;
+    const { placements, triangles } = planPlacements(city, spots, models.map(m => m.record), budget);
+    let placed = 0;
+    for (const pl of placements) {
+      const m = models.find(x => x.record.id === pl.modelId); if (!m) continue;
+      const o = m.object.clone(true);
+      const y = world.groundY ? world.groundY(pl.x, pl.z) : 0;
+      o.position.set(pl.x, y, pl.z); o.rotation.y = pl.yaw || 0;
+      o.traverse(n => { if (n.isMesh) { n.castShadow = true; } });
+      world.add(o); placed++;
+    }
+    window.__libPlaced = placed; window.__libTris = triangles; window.__libFailed = failed.length;
+  } catch (e) { window.__libError = String((e && e.message) || e).slice(0, 140); }
+}
 function loop(t) {
   requestAnimationFrame(loop);
   if (state._cityReveal && state._cityReveal === cityLoadGen) {
@@ -5251,7 +5286,8 @@ async function loadCityBody(id, gen, opts) {
         } earlyHandedOff = true; hideCityLoad(); state._cityBusy = false; state._cityReveal = 0; window.__earlyPlayAt = Math.round(performance.now()); setStage('play'); } catch (e) { window.__earlyErr = String(e).slice(0, 120); recordBuildFailure(e, id, 'early-handoff'); } } : null;
     const built = id === 'kerala' ? buildWorld(scene) : await buildCity(scene, id, pace, early);
     if (!alive()) throw cityLoadStop();
-    worldData = applyDuskGrade(built); pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */
+    worldData = applyDuskGrade(built);     pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */
+    mountLibraryArt(worldData, id);
     try { state._matMerged = dedupeMaterials(built && built.group ? built.group : scene); } catch (e) {} /* #285 identical materials become one instance */
   }
   catch (err) { if (earlyHandedOff) { earlyHandedOff = false; state._cityBusy = true; } /* #288 the early handoff cleared the guard; a city that fails after it must hand the guard and the loader back before the Hub fallback loads */
