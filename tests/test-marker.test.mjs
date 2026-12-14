@@ -7,34 +7,56 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { markerFor } = require('../test-marker.js');
 
-test('the bare header keeps its old meaning', () => {
-  assert.deepEqual(markerFor('1', 'Mozilla/5.0'), { isTest: true, marker: 'rig' });
+const KEY = 'k3y-for-tests';
+
+test('the bare header keeps its old meaning, once the key is there', () => {
+  assert.deepEqual(markerFor('1', 'Mozilla/5.0', KEY, KEY), { isTest: true, marker: 'rig', keyed: true });
 });
 
 test('a named header is stored as its own label', () => {
-  assert.deepEqual(markerFor('qa-vesper', 'Mozilla/5.0'), { isTest: true, marker: 'qa-vesper' });
-  assert.deepEqual(markerFor('qa-helixer', ''), { isTest: true, marker: 'qa-helixer' });
-  assert.deepEqual(markerFor('rig-cluster', ''), { isTest: true, marker: 'rig-cluster' });
-  assert.deepEqual(markerFor('qa-probe-e2e', ''), { isTest: true, marker: 'qa-probe-e2e' }, 'a multi-segment name is still a name');
+  assert.equal(markerFor('qa-vesper', 'Mozilla/5.0', KEY, KEY).marker, 'qa-vesper');
+  assert.equal(markerFor('qa-helixer', '', KEY, KEY).marker, 'qa-helixer');
+  assert.equal(markerFor('rig-cluster', '', KEY, KEY).marker, 'rig-cluster');
+  assert.equal(markerFor('qa-probe-e2e', '', KEY, KEY).marker, 'qa-probe-e2e', 'a multi-segment name is still a name');
 });
 
 test('anything that does not match is still a test, but is not echoed into the column', () => {
   for (const junk of ['QA_VESPER', 'qa-', 'qa-thisnameiswaytoolongforacolumn', "qa-'; DROP TABLE players; --", 'yes', 'true', '2', 'qa-a-b-c', 'qa-a-b-c-d-e', 'qa-' + 'b'.repeat(40)]) {
-    const r = markerFor(junk, 'Mozilla/5.0');
+    const r = markerFor(junk, 'Mozilla/5.0', KEY, KEY);
     assert.equal(r.isTest, true, junk + ' must still count as a test');
     assert.equal(r.marker, 'rig', junk + ' must be stored as plain rig');
   }
 });
 
-test('an automation user agent is marked with no header at all', () => {
-  assert.equal(markerFor('', 'Mozilla/5.0 (X11) HeadlessChrome/120').marker, 'rig');
-  assert.equal(markerFor('', 'Mozilla/5.0 HeadlessChrome/120').isTest, true);
-  assert.equal(markerFor('', 'puppeteer').isTest, true);
-  assert.equal(markerFor('', 'Mozilla/5.0 (Macintosh) Safari/605').isTest, false);
+/* #396 the whole point: a client can set the header itself, so the header alone must not exempt anyone. */
+test('the header alone exempts nobody - that is the hole this closed', () => {
+  for (const header of ['1', 'qa-vesper', 'rig-cluster']) {
+    const r = markerFor(header, 'Mozilla/5.0', undefined, KEY);
+    assert.equal(r.isTest, false, header + ' with no key is an ordinary player');
+    assert.equal(r.keyed, false);
+  }
+});
+
+test('a wrong key is no key', () => {
+  assert.equal(markerFor('1', 'Mozilla/5.0', 'not-the-key', KEY).isTest, false);
+  assert.equal(markerFor('1', 'Mozilla/5.0', KEY + 'x', KEY).isTest, false);
+  assert.equal(markerFor('1', 'Mozilla/5.0', '', KEY).isTest, false);
+});
+
+test('a server with no key set exempts nobody, so a forgotten key fails closed', () => {
+  assert.equal(markerFor('1', 'Mozilla/5.0', 'anything', undefined).isTest, false);
+  assert.equal(markerFor('1', 'Mozilla/5.0', 'anything', '').isTest, false);
+});
+
+test('the automation user agent only marks a keyed request', () => {
+  assert.equal(markerFor('', 'Mozilla/5.0 HeadlessChrome/120', KEY, KEY).isTest, true);
+  assert.equal(markerFor('', 'puppeteer', KEY, KEY).isTest, true);
+  assert.equal(markerFor('', 'puppeteer', undefined, KEY).isTest, false, 'the abuser default tooling must not exempt itself');
+  assert.equal(markerFor('', 'Mozilla/5.0 (Macintosh) Safari/605', KEY, KEY).isTest, false);
 });
 
 test('a real browser with no header is not a test account', () => {
-  assert.deepEqual(markerFor(undefined, 'Mozilla/5.0 (iPhone) Safari/604'), { isTest: false, marker: 'rig' });
+  assert.deepEqual(markerFor(undefined, 'Mozilla/5.0 (iPhone) Safari/604', undefined, KEY), { isTest: false, marker: 'rig', keyed: false });
 });
 
 test('the founder number is only ever issued in the join handler, and never to a test join', async () => {

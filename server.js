@@ -1419,7 +1419,7 @@ async function handleApi(req, res, url, parts) {
 
   if (req.method === 'POST' && url.pathname === '/api/join') {
     const joinUa = String(req.headers['user-agent'] || '');
-    const joinIsMarked = markerFor(req.headers['x-vagro-test'], joinUa).isTest; /* a rig or QA account is never refused */
+    const joinIsMarked = markerFor(req.headers['x-vagro-test'], joinUa, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest; /* #396 a rig or QA account is never refused, but only when it proves it is one with the server's own key - a header the client can set for itself is not proof */
     if (!joinIsMarked) {
       if (!hit(joinGlobalRate, '*all', Date.now(), 3600000, JOIN_GLOBAL_MAX)) {
         joinRefused.global++;
@@ -1460,7 +1460,7 @@ async function handleApi(req, res, url, parts) {
     /* #449 the header carries a name, not just a yes: x-vagro-test: qa-vesper marks the row qa-vesper at creation, so a
        collaborator's QA account is labelled without a later UPDATE. The bare 1 still means rig, and anything that does not
        match the pattern is stored as rig rather than echoed into the column. markerFor holds that rule and is tested. */
-    const { isTest, marker: testMarker } = markerFor(req.headers['x-vagro-test'], ua);
+    const { isTest, marker: testMarker } = markerFor(req.headers['x-vagro-test'], ua, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY);
     const isTestJoin = isTest;
     if (isTestJoin) {
       try { await store.setTestMarker(player.id, testMarker); } catch { /* a marker failure must never fail a join */ }

@@ -26,7 +26,7 @@ assert.ok(flood.size <= 20_000, 'the bucket map stays bounded, was ' + flood.siz
 /* the join route uses it, exempts marked accounts, and says so when it refuses */
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 assert.ok(/bucket\(joinBucketMap, clientIp\(req\), Date\.now\(\), JOIN_BURST, JOIN_PER_HOUR\)/.test(server), 'the join route uses the bucket');
-assert.ok(/const joinIsMarked = markerFor\(req\.headers\['x-vagro-test'\], joinUa\)\.isTest/.test(server), 'marked accounts are detected before the limit');
+assert.ok(/const joinIsMarked = markerFor\(req\.headers\['x-vagro-test'\], joinUa, req\.headers\['x-vagro-rig-key'\], process\.env\.VAGRO_RIG_KEY\)\.isTest/.test(server), 'marked accounts are detected before the limit, and only with the server key');
 assert.ok(/if \(!joinIsMarked\) \{/.test(server), 'and the limit only applies to unmarked ones');
 assert.ok(/\[JOIN_REFUSED\] reason=global-ceiling/.test(server), 'the global ceiling logs loudly when it trips');
 assert.ok(/\[JOIN_REFUSED\] reason=ip-bucket/.test(server), 'the bucket logs when it refuses');
