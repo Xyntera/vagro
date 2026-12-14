@@ -3828,6 +3828,19 @@ function loop(t) {
   if(state._cityBusy||state.graphicsDown||renderer.getContext().isContextLost())return;
   perfTick(t);
   { const n = Math.min(3, Math.ceil(dt / .02)), h = dt / n; for (let i = 0; i < n; i++) updatePlayer(h); } /* slow frames (under 50fps) are split into equal sub-steps of at most 20ms, so a hitch cannot make a vehicle tunnel or turn differently than at full speed; 60fps+ frames stay a single step (no judder) */
+  /* #392 the card must show the place the player will actually stand in. Before this the pre-reveal player sat at a
+     placeholder (-18, -105) while play starts them at the city's spawn (0, -17 in the hub) - twenty-odd metres away, in a
+     spot where the camera sees a wall and a slab of sky, so the card previewed a place nobody ever occupies. The moment the
+     prebuild's world is in, the player is put where the reveal would put them, and the card and the post-tap view become
+     the same frame. The reveal, the prebuild and the tap path are untouched. */
+  if (state.stage === 'onboard' && player && worldData && worldData.spawn && !state._cardSpawn) {
+    state._cardSpawn = 1;
+    /* move the avatar rather than rebuilding it: spawnPlayer() builds a fresh model, and paying for that twice (once here,
+       once in the reveal) cost about 0.46 s of tap-to-playable in an A/B. This is the same coordinates with none of the work. */
+    try { const sp = firstRunSpawn(worldData.spawn.x, worldData.spawn.z);
+      player.x = sp[0]; player.z = sp[1]; if (player.group) player.group.position.set(sp[0], worldData.groundY(sp[0], sp[1]), sp[1]);
+      cam.target.set(sp[0], worldData.groundY(sp[0], sp[1]) + 1.55, sp[1]); } catch (e) { /* the card still works without it */ }
+  }
   updateCamera(dt);
   updateRemotes(dt);
   updateBalls(dt); // 118v
