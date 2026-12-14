@@ -1,0 +1,42 @@
+/* The slice is the only thing on the critical path, so it has to be defined by what a city needs rather than by whatever
+   fits. These assertions are about the shape of the split, and the ceiling is the measured size of the slice it produces. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { planLibrary, forCity, SLICE_CATEGORIES, SLICE_VEHICLE } from '../public/assets/plan.js';
+
+const manifest = JSON.parse(readFileSync(new URL('../public/assets/manifest.json', import.meta.url), 'utf8'));
+const plan = planLibrary(manifest);
+
+assert.equal(plan.slice.length + plan.rest.length, manifest.assets.length, 'every shipped asset lands in exactly one half');
+const seen = new Set();
+for (const a of [...plan.slice, ...plan.rest]) { assert.ok(!seen.has(a.id), 'no asset is in both halves: ' + a.id); seen.add(a.id); }
+
+/* what a city is made of loads first */
+for (const a of manifest.assets) {
+  const wanted = SLICE_CATEGORIES.some(c => (a.categories || []).includes(c)) || a.name === SLICE_VEHICLE;
+  assert.equal(plan.slice.includes(a), wanted, 'the slice is decided by category: ' + a.id);
+}
+for (const c of SLICE_CATEGORIES) assert.ok(plan.slice.some(a => (a.categories || []).includes(c)), 'the slice carries ' + c);
+
+/* exactly one vehicle, and not a character or a person: those are the T-posed and the still ones, and neither belongs on
+   the critical path */
+const vehicles = plan.slice.filter(a => (a.categories || []).includes('Vehicles'));
+assert.equal(vehicles.length, 1, 'one vehicle in the slice, got ' + vehicles.length);
+assert.equal(vehicles[0].name, SLICE_VEHICLE);
+for (const a of plan.slice) {
+  assert.ok(!(a.categories || []).includes('Characters'), 'no character in the slice: ' + a.id);
+  assert.ok(!(a.categories || []).includes('People'), 'no person in the slice: ' + a.id);
+}
+
+/* the ceiling. 330,000 raw bytes is about 150KB gzipped for this library (measured 0.45 gzip ratio across the set), and it
+   is the slice's real size plus a little room, not a round number chosen first. */
+assert.ok(plan.sliceBytes <= 330000, 'the slice is ' + plan.sliceBytes + ' raw bytes, over the 330,000 ceiling');
+assert.ok(plan.restBytes > 0, 'and something is left for the background');
+
+/* a city that declares nothing gets everything; a city that declares itself gets only its own landmarks on top */
+const none = forCity(plan, 'lima');
+assert.equal(none.slice.length, plan.slice.length, 'a city with no landmarks of its own carries the whole slice');
+const one = forCity({ slice: [...plan.slice, { id: 'x', cities: ['paris'] }], rest: [] }, 'paris');
+assert.equal(one.slice.length, plan.slice.length + 1, 'a landmark declared for a city reaches it');
+const other = forCity({ slice: [...plan.slice, { id: 'x', cities: ['paris'] }], rest: [] }, 'lima');
+assert.equal(other.slice.length, plan.slice.length, 'and does not reach another');
