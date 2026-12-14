@@ -35,7 +35,8 @@ import { isJoinRefusal } from '/joinrefusal.js';
 import { planLibrary, forCity } from '/assets/plan.js'; /* #413 the imported library: what loads first */
 import { loadRecords, loadRest, fetchManifest } from '/assets/library-loader.js';
 import { planCityArt } from '/assets/spots.js';
-import { restingDistance, cameraColliders } from '/assets/framing.js';
+import { restingDistance, restingDistanceInfo, cameraColliders } from '/assets/framing.js';
+import { placeBackgroundModel } from '/assets/bg-place.js';
 import { TINT_EXEMPT_CATEGORIES } from '/assets/plan.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
 import { OUTFITS } from '/outfits.js';
@@ -1851,7 +1852,7 @@ async function meetJoin() {
 function firstRunSpawn(x, z) {
   try {
     if (state.city !== 'elysiumhub') return [x, z];
-    let r = 0; for (const c of (worldData.colliders || [])) if (c.x === 0 && c.z === -26 && !c.off && c.r > r) r = c.r;
+    const r = (worldData && worldData.landmarkArrivalR) || 0; /* #451 */
     if (!r) return [x, z];
     const dx = x - 0, dz = z + 26, d = Math.hypot(dx, dz) || 1;
     const want = r + 4; // 4 m outside the ring: the walk to it is a few seconds, and the ring is already in view
@@ -3924,10 +3925,11 @@ async function mountLibraryArt(world, city) {
         /* #445 lib: 1 marks a collider that is a placed prop. It still stops the player, and it is kept out of the camera's
            footprint test - framing.js states the rule and why. */
         if (cols && r > 0.05) cols.push({ x: pl.x, z: pl.z, r: Math.max(0.25, r * 0.8), h: Math.max(0.5, box.max.y - box.min.y), lib: 1 });
-      } catch (e) { /* a prop without a collider is not worth losing the placement over */ }
+      } catch (e) { window.__libColliderFailed = String((e && e.message) || e).slice(0, 140); /* a prop without a collider is not worth losing the placement over, but it is worth a trace (#450) */ }
     }
     try { if (world && Array.isArray(world.colliders)) world.camColliders = cameraColliders(world.colliders); } catch (e) { /* the camera falls back to the full list */ }
     window.__libPlaced = placed; window.__libTris = triangles; window.__libFailed = failed.length;
+    if (failed.length) window.__libFailedWhy = failed.slice(0, 6); /* #450 the reason, not only the count */
     /* #428 the background half: the clutter the city has spots for but the slice does not carry. It arrives once the player is
        walking, it places into the prop spots the slice left empty, and a dead fetch is silent - the city already looks complete
        without it. */
@@ -3942,15 +3944,16 @@ async function mountLibraryArt(world, city) {
            catch below swallowed by design. Measured on the live build: 4 empty prop spots in Lima, 9 prop records sitting in
            the plan's rest set, and 0 models, 0 requests and 0 bytes arriving over 90 s of walking. The background half has
            never placed a model since this callback was written. */
-        loadRest({ slice: [], rest: bgPool }, loadModel, ({ object, record }) => {
+        loadRest({ slice: [], rest: bgPool }, loadModel, model => {
           const spot = propSpots.shift();
           if (!spot) return;
-          const o = object.clone(true);
-          flattenToCity(o, LIBRARY_TINT, record);
-          o.position.set(spot.x, groundAt ? groundAt(spot.x, spot.z) : 0, spot.z);
-          o.rotation.y = spot.yaw || 0;
-          parent.add(o);
-          window.__libBackground = (window.__libBackground || 0) + 1;
+          /* #450 the placement is the module, so a node test can call it with a real record and a real spot */
+          const o = placeBackgroundModel(model, spot, { parent, tint: LIBRARY_TINT, groundAt, flatten: flattenToCity });
+          if (o) window.__libBackground = (window.__libBackground || 0) + 1;
+        }).then(res => { /* #450 the loader already records every model it could not place in `failed`, including a throw from
+             this very callback - and nobody read it, which is the other half of how the undefined variable stayed hidden. The
+             player still hears nothing; a rig does. */
+          if (res) window.__libBgResult = { loaded: res.loaded, failed: (res.failed || []).length, first: (res.failed || [])[0] || null };
         }).catch(e => { /* art is optional, so the player still hears nothing - but the failure is no longer invisible: a silent
              catch is how an undefined variable hid in here for as long as it did. */
           window.__libBgError = String((e && e.message) || e).slice(0, 140); });
@@ -4094,7 +4097,7 @@ function loop(t) {
       if (!stampedHere) setChip(t, isInstr);
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); if (state._trailCity !== state.city) { state._trailLine = null; state._trailCity = null; } /* #441 a trail line belongs to the city it was stamped in */ }
-      if (!state._lmR) { let r = 0; for (const c of (worldData.colliders || [])) if (c.x === 0 && c.z === -26 && !c.off && c.r > r) r = c.r; state._lmR = r || 8; }
+      if (!state._lmR) state._lmR = (worldData && worldData.landmarkArrivalR) || 8; /* #451 the welcome ring is the landmark's own number, not whatever collider happens to be largest at the plaza */
       if (!state._lmArrived && dist <= state._lmR + 1.5) { state._lmArrived = true; showArrival(nm); fireSparkles(player.x, 1.1, player.z); } // disc edge + small margin: fires at the walkable boundary for solid landmarks, at the structure base for walk-through towers
       if (state._fgDist !== dist || state._fgCity !== state.city) { state._fgDist = dist; state._fgCity = state.city; syncFirstGoal(dist); } /* #163 */
     } else { lh.hidden = true; if (mb) mb.hidden = true; } } }
@@ -4586,7 +4589,7 @@ setInterval(() => { try { const el = $('landmark-arrival'); document.body.classL
 /* ---------- little traveler hide-and-seek (client-side, session-only; no points, no persistence, no sharing) ---------- */
 function spawnTraveler(id) {
   let a = 0; for (const ch of id) a = (a * 31 + ch.charCodeAt(0)) % 628; a /= 100; // deterministic per-city angle
-  let dr = 0; for (const c of (worldData.colliders || [])) if (c.x === 0 && c.z === -26 && !c.off && c.r > dr) dr = c.r; dr = (dr || 8) + 5.5;
+  let dr = (worldData && worldData.landmarkArrivalR) || 8; dr += 5.5; /* #451 the traveller hides outside the landmark's ring, read from the ring's own number rather than from a collider that is now a box */
   let x = 0, z = 0, ok = false;
   for (let i = 0; i < 12 && !ok; i++) { x = Math.sin(a) * dr; z = -26 + Math.cos(a) * dr; ok = true;
     for (const c of (worldData.colliders || [])) { if (c.off || typeof c.x !== 'number' || typeof c.r !== 'number') continue; if (Math.hypot(x - c.x, z - c.z) < c.r + .8) { ok = false; break; } }
@@ -5374,7 +5377,7 @@ async function loadCityBody(id, gen, opts) {
   const prevCity = state.city;
   if(prevCity&&prevCity!==id&&V.joining&&!V.on)voiceLeave();
   state.city = id; state.districtIdx = -1; state._round = undefined;
-  if (id !== 'kerala') { cam.pitch = id === 'elysiumhub' ? .12 : .05; cam.dist = id === 'elysiumhub' ? restingDistance() : 15; /* #445 the hub's first frame is the shop window: the resting distance is solved from the viewport so the avatar covers about 30% of the frame height on a phone and 19% on a desktop, instead of a constant that read as a bust on both */ /* #301 first-frame framing: the hub spawn showed mostly bare plaza (bottom 40% of the phone frame) with the avatar high and small; closer and less downward puts the plaza and the city ahead in that space */ /* #181 lower, farther spawn camera: less asphalt, whole landmark in frame (hub unchanged) */ const SF = SPAWN_FRAMING[id]; if (SF) { cam.pitch = SF[0]; cam.dist = SF[1]; } /* #23: tall landmarks 36 m ahead were cropped at the top of the 390x844 spawn view; a lower, farther camera fits them. Spawn only, wheel/drag unchanged. */ } //614 mobile starts closer too; wheel/drag remain available
+  if (id !== 'kerala') { cam.pitch = id === 'elysiumhub' ? .12 : .05; cam.dist = id === 'elysiumhub' ? restingDistance() : 15; window.__camRest = restingDistanceInfo(camera.fov); /* #445 the hub's first frame is the shop window: the resting distance is solved from the viewport so the avatar covers about 30% of the frame height on a phone and 19% on a desktop, instead of a constant that read as a bust on both */ /* #301 first-frame framing: the hub spawn showed mostly bare plaza (bottom 40% of the phone frame) with the avatar high and small; closer and less downward puts the plaza and the city ahead in that space */ /* #181 lower, farther spawn camera: less asphalt, whole landmark in frame (hub unchanged) */ const SF = SPAWN_FRAMING[id]; if (SF) { cam.pitch = SF[0]; cam.dist = SF[1]; } /* #23: tall landmarks 36 m ahead were cropped at the top of the 390x844 spawn view; a lower, farther camera fits them. Spawn only, wheel/drag unchanged. */ } //614 mobile starts closer too; wheel/drag remain available
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
