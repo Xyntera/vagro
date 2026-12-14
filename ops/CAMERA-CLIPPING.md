@@ -51,3 +51,27 @@ fallback, and the client city bundle (`public/cities-lazy.js`, created 10 Dec by
 So the kerala branches are deliberate dead weight, not a city one flag away from coming back. Main's decision, 14 Dec:
 Kerala stays retired, it is not to be restored, and the branches are only to be cleaned up when there is genuinely
 nothing else to do and never before a launch. Do not "fix" this by putting the city back.
+
+## The join card's camera collapses onto the player, and we are leaving it (#389 note)
+
+What happens: while the join card is up, the camera ends up 0.37 m from the player instead of the 10 m spawn framing.
+On a phone the frame is flat sky with a hard black wedge of the avatar's own head in the top-right corner; at 1440x900 it
+is dark planes with a diagonal slab of sky. It happens at both sizes. Once the player taps, the reveal puts the camera at
+9.93 m and everything is normal.
+
+Measured, live site, 390x844 unless said otherwise:
+- Camera to player: 27.5 m at 4 s, 6.7 m at 6 s, 0.37 m at 12 s. Same collapse at 1440x900.
+- It is not a frame-count artefact: an unthrottled run (no CPU throttle, no network throttle, still software rendering)
+  reproduces it and holds it to frame 720.
+- Ruled out: `cam.dist` (10 throughout), `cam.pitch` (.12), first person (off), the vehicle multiplier (1), speed (0),
+  occluders (334 present in both states, the occlusion debug reads zero), and the transition clamp - a counter on it fired
+  once, at load, when the camera was 190 m away, and never again during the card or at play.
+- The desired position is correct: `_v` sits 9.93 m from the target the whole time. Within one frame the camera closes from
+  9.56 m to 7.44 m of `_v`, and the next frame it is back at 9.56 m. So something between frames moves it back toward the
+  target, and that something has not been found.
+
+Not found, deliberately stopped: this had four passes. Main's limit, 14 Dec: if the unthrottled run reproduced and the
+desired-position pass did not settle it, the frame stays as it is. It is a backdrop behind a card on a free-to-play join
+screen, and it does not get a fifth pass. Do not reopen it as a quick fix - if it is ever worth another go, start from the
+"something moves the camera between frames" line above, and count frames rather than seconds, because this box renders at
+4 to 8 fps under software rendering and a "twelve second" frame is only ~48 frames.
