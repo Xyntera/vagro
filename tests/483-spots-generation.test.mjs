@@ -25,15 +25,18 @@ assert.match(cities, /const BUILD_GEN = \(globalThis\.__vagroBuildGen = \(global
 assert.match(cities, /full\.buildGen = BUILD_GEN;/, 'and stamps it on the world it returns, which is what the mount compares against');
 assert.match(cities, /globalThis\.__vagroLibrarySpotsGen = BUILD_GEN;/, 'the published list carries the generation of the build that wrote it');
 
-/* the mount refuses a list from another generation rather than mounting it */
-assert.match(app, /const genOk = !world \|\| world\.buildGen === undefined \|\| globalThis\.__vagroLibrarySpotsGen === world\.buildGen;/,
-  'the mount compares the list\'s generation with the world it is about to mount');
-assert.match(app, /const spots = \(genOk && globalThis\.__vagroLibrarySpotsCity === city\)/,
-  'and reads the list only when that comparison holds, so a stale list is never mounted');
-assert.match(app, /if \(!genOk\) window\.__libSpotsRefused = \{ want: world && world\.buildGen, got: globalThis\.__vagroLibrarySpotsGen \|\| null \};/,
-  'a refusal leaves a fact a rig can read rather than a silent empty city');
+/* the mount refuses a list from another generation rather than mounting it, and refuses a world that has no generation at
+   all: fail closed (#487). An exemption for `buildGen === undefined` protected exactly the world that should have been
+   refused, and the provisional core now carries the generation instead of relying on it. */
+assert.match(app, /const sameGen = !!world && world\.buildGen !== undefined && world\.buildGen === globalThis\.__vagroLibrarySpotsGen;/,
+  'the mount compares the list\'s generation with the world it is about to mount, and a world without one does not pass');
+assert.ok(!/world\.buildGen === undefined \|\|/.test(app), 'there is no longer an exemption for a world with no generation');
+assert.match(app, /const spots = \(sameCity && sameGen\) \? published : \[\];/,
+  'and reads the list only when both the city and the generation match, so a stale list is never mounted');
+assert.match(app, /if \(sameCity && published\.length && !sameGen\) window\.__libSpotsRefused = \{ want: \(world && world\.buildGen\) \|\| null, got: globalThis\.__vagroLibrarySpotsGen \|\| null \};/,
+  'a refusal leaves a fact a rig can read, and only when there was a list to refuse');
 
-/* 1. two real builds: each gets its own generation, and the channel carries the last one written */
+/* 2. two real builds: each gets its own generation, and the channel carries the last one written */
 const pub = fileURLToPath(new URL('../public/', import.meta.url));
 const hooks = `
 import { pathToFileURL } from 'node:url';
@@ -47,6 +50,18 @@ globalThis.document = { createElement: () => ({ width: 0, height: 0, style: {}, 
 globalThis.window = globalThis;
 const THREE = await import('/vendor/three.module.js');
 const { buildCity } = await import('../public/cities.js');
+
+/* 1. the provisional world the early hand-off publishes carries this build's generation, so the mount never has to decide
+   what a world with no generation means. `buildCity(scene, id, pace, onEarly)` calls onEarly with a fresh core descriptor
+   before the merge; that object used to have no buildGen at all. */
+{
+  let provisional = null;
+  const { buildCity } = await import('../public/cities.js');
+  const prov = await buildCity(new THREE.Scene(), 'nairobi', undefined, async d => { provisional = d; });
+  assert.ok(provisional, 'the early hand-off publishes a core descriptor');
+  assert.ok(Number.isInteger(provisional.buildGen), 'and it carries a generation, got ' + JSON.stringify(provisional.buildGen));
+  assert.equal(provisional.buildGen, prov.buildGen, 'the same generation the finished world carries');
+}
 
 const lima = await buildCity(new THREE.Scene(), 'lima');
 const afterLima = { gen: globalThis.__vagroLibrarySpotsGen, city: globalThis.__vagroLibrarySpotsCity };

@@ -32,6 +32,13 @@ for (const k of ['firstMoveMs', 'firstCollectMs', 'firstStampMs']) {
     k + ' is only written when it is a duration that could have happened');
 }
 
+/* 2b. a refused value is acked as refused (#487): a silent drop would make the client re-send it on every ping for the
+   life of the page. Unreachable today, because the client's clocks are monotonic, which is why it is a note rather than work */
+for (const k of ['firstMoveMs', 'firstCollectMs', 'firstStampMs']) {
+  assert.match(code, new RegExp('if \\(Number\\.isFinite\\(body\\.first\\.' + k + '\\) && body\\.first\\.' + k + ' < 0\\) firstGot\\.push\\(' + "'" + k + "'" + '\\)'),
+    k + ' is acked as refused rather than dropped in silence');
+}
+
 /* 3. the funnel writer keeps its own guard: the rule is about the value, not about one caller */
 assert.match(code, /const n = Math\.round\(Number\(val\)\);\n      if \(!Number\.isFinite\(n\) \|\| n < 0\) return;/, 'funnelMark still refuses a negative');
 
