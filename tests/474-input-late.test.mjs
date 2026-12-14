@@ -13,6 +13,13 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 
+/* #476 main, 1:19am: nothing asserted that the stamp input-late depends on exists, so deleting it would leave the suite green while
+   input-late became unproducible. It is set after the prebuild resolves, which is when the world is on screen. */
+assert.match(app, /try \{ window\.__revealAt = Math\.round\(performance\.now\(\)\); \} catch \(e\) \{\}/,
+  'the reveal stamp that input-late reads is still set');
+assert.ok(app.indexOf('await _prebuild.p') < app.indexOf('window.__revealAt = Math.round'),
+  'and it is set after the prebuild resolves, not before it');
+
 /* the client labels it: a trusted tap whose timestamp is after the reveal */
 assert.match(app, /const late = !synthetic && own !== null && revealed && own > window\.__revealAt;/,
   'a trusted tap that lands after the reveal is late');
