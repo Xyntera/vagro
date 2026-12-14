@@ -37,8 +37,11 @@ const long = new THREE.BoxGeometry(20, 10, 6);
 const lg = baseShape(radiiOf(long), 10, 3);
 assert.equal(lg.round, false, 'one rectangular box is a box: ' + JSON.stringify(lg));
 
-/* a twelve-sided cylinder of radius 13.5 is Athens: its largest vertex radius is the circumradius, and the box half-width is the
-   apothem, 13.04, so the ratio is 1.035 rather than root 2 */
+/* a twelve-sided cylinder of radius 13.5 is Athens. Its AABB half-width is 13.5, not the apothem 13.04: three.js starts the
+   first vertex at theta 0, so a vertex sits on the +x axis and the box reaches the circumradius. Reviewer, 12:15am: the fixture
+   was handing it the apothem, a box the builder would never pass. With the real half-width the ratio is exactly 1. */
 const twelve = new THREE.CylinderGeometry(13.5, 13.5, 10, 12);
-const tw = baseShape(radiiOf(twelve), 13.5 * Math.cos(Math.PI / 12), 13.5 * Math.cos(Math.PI / 12));
+const box12 = new THREE.Box3().setFromBufferAttribute(twelve.attributes.position);
+const tw = baseShape(radiiOf(twelve), (box12.max.x - box12.min.x) / 2, (box12.max.z - box12.min.z) / 2);
+assert.ok(Math.abs((box12.max.x - box12.min.x) / 2 - 13.5) < 1e-9, 'the twelve-gon fixture half-width is its own AABB, 13.5');
 assert.equal(tw.round, true, 'a twelve-sided base is round: ' + JSON.stringify(tw));
