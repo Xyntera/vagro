@@ -1728,6 +1728,24 @@ async function buildCityInner(scene, id, pace, onEarly) {
     if (dq) { const N = Math.max(0, Number(dq) || 0); holdGeometry(Number(q.get('hold') || 0) ? 1 : 0); deferProps(t => { const [tx, tz] = t.split(':').map(Number); const [sx, sz] = tileOf(0, 0).split(':').map(Number); return Math.max(Math.abs(tx - sx), Math.abs(tz - sz)) <= N; }); }
   } catch (e) {}
   const beat = (done, text) => (typeof pace === 'function' ? pace(done, text) : null);
+  /* #374 the build hands control back between slices, so the browser can paint and a tap can be acknowledged while it
+     runs. Before this the only yield was whatever `pace` returned, and pace returns an already-resolved promise once the
+     early handoff has happened - so after the card was up the build ran to completion with the main thread held, which is
+     the "3 frames in 2.5 seconds" measurement. The budget matters as much as the yield: a real frame costs ~16 ms on a
+     phone and ~200 ms on this box's software GPU, so a frame is yielded at most every FRAME_EVERY ms and a cheap task
+     yield covers the rest. Work done is identical; only when it runs changes. */
+  const FRAME_EVERY = 120;
+  let sliceFrameAt = performance.now(), sliceTaskAt = performance.now();
+  const slice = async () => {
+    const now = performance.now();
+    if (now - sliceFrameAt >= FRAME_EVERY) {
+      sliceFrameAt = now; sliceTaskAt = now;
+      await new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
+    } else if (now - sliceTaskAt >= 8) {
+      sliceTaskAt = now;
+      await (typeof scheduler !== 'undefined' && scheduler.yield ? scheduler.yield() : new Promise(r => setTimeout(r, 0)));
+    }
+  };
   const def = CITY_DEFS[id];
   // Tokyo layout salt 1: the static pickup slots in spots.json (server contract) must all stay collectible; salt 0 put a building over slot 39. Chosen by dev/harness/spotgate.mjs.
   const R = seeded([...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) + (id === 'tokyo' ? 1 : 0) * 7919);
@@ -1786,7 +1804,7 @@ async function buildCityInner(scene, id, pace, onEarly) {
     return true;
   };
   if (RIVERW) { let reachK = 0; for (const pts of riverReaches(RIVERW)) { if (pts.length < 2) continue; const reachY = .635 + reachK++ * .004; /* confluence overlap: later reaches stack 4mm higher - no coplanar pair, no z-fight, sub-pixel step; the FULL course stays drawn (no trim) */ const out = bandOutline(pts, 4, (id === 'bangkok' || id === 'nairobi') ? { start: false, end: false } : undefined /* 118s: nairobi terminals also squared - flush at the +-122 land edge (extensions removed, see the nairobi river comment) */); /* Update 118p (Main 16:03 open cosmetic limitation): bangkok's course terminals sit exactly on the +-122 land edge abutting the sea-colored base; the semicircle caps bulged 4u past the edge as a differently colored ROUNDED TONGUE. Squared off bangkok-only: the band now ends flush AT the shoreline (drawn subset of the h=4 predicate tube at the terminals - nothing sites past the land edge, inLand-gated). CAP-HIDING RENDERING REPAIR, not verified geography (Main 16:57 distinction retained); the course/predicate/other cities are untouched */ mapRivers.push(out); const sh = new Shape(); sh.moveTo(out[0][0], -out[0][1]); for (let k = 1; k < out.length; k++) sh.lineTo(out[k][0], -out[k][1]); sh.closePath(); const bg = new ShapeGeometry(sh); bg.rotateX(-Math.PI / 2); const wm = new Mesh(bg, M('#3f8fbf', { roughness: .3, side: DoubleSide })); wm.position.y = reachY; wm.castShadow = false; world.add(wm); } } /* Update 118c (Main 14:32: the drawn-vs-predicate mismatch is implementation debt, not protected state): the band now renders EXACTLY the inRiver h=4 tube - exact-length boxes + r=4 discs at every vertex (joints AND terminal caps) - replacing the (len+7) box approximation (Kerala bend precedent) whose square caps and joint overhang reached ~1-3.5u past the predicate (118b audit: lima avenue end sat inside drawn-only water). Predicate untouched: streams/placements/colliders/bridges unchanged, placement effects zero by construction; visual effect = slight narrowing at bend outsides and terminal ends in all river cities. 118d (Main 14:37 pixel review: dotted dark seams in the cap/segment overlap): the discs were COPLANAR with the boxes (top .635) and z-fought in the overlap - BISECT-CONFIRMED (boxes-only capture still showed the strokes): the carriers are ADJACENT BOXES overlapping coplanar in a wedge on each bend's inside (8-wide strips meeting at an angle; shortening cannot remove the wedge, which extends ~4/sin(angle) from the vertex). Fix: every water element (box or disc) gets its own epsilon height - cyclic 8 levels x 1.5mm, spread 12mm, sub-pixel at gameplay zoom - so no two overlapping pieces are ever coplanar; draw-adjacent (hence overlap-capable) elements always differ. Discs render as 48-gons (max chord deviation ~9mm from the mathematical r=4 tube - rendered = approximation of the tube, not the tube itself). Update 110: band surface at .635, BELOW the arm/ring asphalt top (.68) - the continuous asphalt reads as the bridge deck, rails+posts below */
-  { const p = beat(0.12, 'Laying the roads'); if (p && typeof p.then === 'function') await p; }
+  { const p = beat(0.12, 'Laying the roads'); if (p && typeof p.then === 'function') await p; await slice(); }
   // roads: a cross plus ring
   const HOT_ROOFS = new Set(['mumbai', 'delhi', 'dubai', 'cairo', 'rio', 'capetown', 'singapore', 'bangkok', 'jakarta', 'nairobi', 'lima', 'mexicocity', 'marrakesh', 'losangeles', 'athens', 'lisbon', 'madrid', 'kualalumpur']); // water-tank / solar rooftops (design inspiration)
   const PALMS = new Set(['mumbai', 'dubai', 'rio', 'cairo', 'capetown', 'singapore', 'losangeles', 'bangkok', 'kualalumpur']); // tropical/desert avenue palms (design inspiration)
@@ -1911,7 +1929,7 @@ const PLAZA_NOTCH = {
                   const depth = spanOn(ex + ax * uu, ez + az * uu, -az * iw, ax * iw, (qx, qz) => roadAsphalt(qx, qz, 0), deckW + 6)[1];
                   if (uu < wsp[1] && depth <= deckW + 1) { if (run0 === null) run0 = uu; } else if (run0 !== null) { emitRail(run0, uu); run0 = null; } } } } }
           run = null; } } } }
-  { const p = beat(0.24, 'Raising the landmark'); if (p && typeof p.then === 'function') await p; }
+  { const p = beat(0.24, 'Raising the landmark'); if (p && typeof p.then === 'function') await p; await slice(); }
   // plaza + landmark
   const pn = PLAZA_NOTCH[id];
   if (pn) { // notched plaza: extruded outline (top at .9 like the cylinder) + flat quay strip along the notch
@@ -2213,7 +2231,7 @@ const PLAZA_NOTCH = {
       places.push({ name: th.name, x: sx, z: sz, r: 18 });
       break;
     } }
-  { const p = beat(0.32, 'Setting the streetscape'); if (p && typeof p.then === 'function') await p; }
+  { const p = beat(0.32, 'Setting the streetscape'); if (p && typeof p.then === 'function') await p; await slice(); }
   // streetscape: avenue trees, benches, bus shelters and crosswalks along the main roads
   { const spots = [];
     for (let t = -S + 12; t < S - 8; t += 13) { for (const side of [-8.2, 8.2]) { spots.push([side, t, 'tree']); spots.push([t, side, 'tree']); } }
@@ -2303,7 +2321,7 @@ const PLAZA_NOTCH = {
       }
       break; } // first clear candidate wins
     } }
-  { const p = beat(0.38, 'Planning the blocks'); if (p && typeof p.then === 'function') await p; }
+  { const p = beat(0.38, 'Planning the blocks'); if (p && typeof p.then === 'function') await p; await slice(); }
   // buildings
   // each city gets one themed quarter so no two districts feel like the same grid
   const THEME = ({ rome: 'old', athens: 'old', istanbul: 'old', cairo: 'old', delhi: 'old', beijing: 'old', moscow: 'old', paris: 'old', london: 'old',
@@ -2443,7 +2461,7 @@ const PLAZA_NOTCH = {
 
   const nBuild = 320 + qCands.length;
   for (let i = 0; i < nBuild; i++) {
-    if (i % 80 === 0) { const p = beat(0.38 + 0.44 * (i / nBuild), 'Raising the buildings'); if (p && typeof p.then === 'function') await p; }
+    if (i % 40 === 0) { const p = beat(0.38 + 0.44 * (i / nBuild), 'Raising the buildings'); if (p && typeof p.then === 'function') await p; await slice(); }
     const qc = i >= 320 ? qCands[i - 320] : null; const inQ = false;
     let x = qc ? qc.x : inQ ? qsx * (qx0 + R() * (qx1 - qx0)) : (R() * 2 - 1) * (S - 5), z = qc ? qc.z : (R() * 2 - 1) * (S - 5);
     let nudgedB = false;
@@ -2558,7 +2576,7 @@ const PLAZA_NOTCH = {
     }
     colliders.push({ x, z, r: Math.max(w, d) * .62, hw: w / 2, hd: d / 2, nb: nudgedB ? 1 : 0, h: Math.ceil(top + 6) }); /* roof + rooftop extras (mansard/water/kit reach ~top+3.7, dome to top+1+.38*min(w,d), thin antennae excepted) */ // r stays the bounding circle for placement/camera spacing; hw/hd give physics the true box footprint; nb marks nudged placements for overlap audit
   }
-  { const p = beat(0.84, 'Planting the trees'); if (p && typeof p.then === 'function') await p; }
+  { const p = beat(0.84, 'Planting the trees'); if (p && typeof p.then === 'function') await p; await slice(); }
   finalizeFacades(world); // Update 162: merge collected facade elements into one mesh per material group
   // trees + lamps
   for (let i = 0; i < 120; i++) {
@@ -3237,7 +3255,7 @@ const PLAZA_NOTCH = {
      per 32 m cell so a distant cell still drops out of the camera and the sun shadow
      (one city-wide caster would redraw every lamp). Clouds and butterflies keep moving.
      The clothing pavilion fades per mesh (userData.noMerge). No new random draws, no collider edits. */
-  { const p = beat(0.97, 'Warming up the city'); if (p && typeof p.then === 'function') await p; } /* #314 the last 1.3s of the load is the first frame of the new city actually being drawn (shadow pass plus the whole city rasterised once), not the merge: measured prune 0-2ms, merge 7-52ms, post-build setup 58-421ms, and a precompiled common material set (#315, reverted) did not shorten it, so it is drawing, not shader compile. The bar sits at 97% with a label that says what that second is. */
+  { const p = beat(0.97, 'Warming up the city'); if (p && typeof p.then === 'function') await p; await slice(); } /* #314 the last 1.3s of the load is the first frame of the new city actually being drawn (shadow pass plus the whole city rasterised once), not the merge: measured prune 0-2ms, merge 7-52ms, post-build setup 58-421ms, and a precompiled common material set (#315, reverted) did not shorten it, so it is drawing, not shader compile. The bar sits at 97% with a label that says what that second is. */
   /* #287 the held props land here, in the order they were made, before anything is stamped or merged: with deferral off
      this is a no-op, and with it on the result is identical because the order is preserved. */
   try { (window.__buildTotalMs = window.__buildTotalMs || []).push({ id, ms: Math.round(performance.now() - _tBuild0) }); } catch (e) {}
