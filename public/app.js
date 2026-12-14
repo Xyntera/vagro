@@ -3905,6 +3905,14 @@ async function mountLibraryArt(world, city) {
       const y = groundAt ? groundAt(pl.x, pl.z) : 0;
       o.position.set(pl.x, y, pl.z); o.rotation.y = pl.yaw || 0;
       parent.add(o); placed++;
+      /* #437 a placed prop is solid: the city's own furniture registers a collider, and an imported streetlight a player walks
+         through is worse than no streetlight. The radius comes from the model's own footprint, and the height from the record. */
+      try {
+        const box = new Box3().setFromObject(o);
+        const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
+        const cols = (worldData && Array.isArray(worldData.colliders)) ? worldData.colliders : null;
+        if (cols && r > 0.05) cols.push({ x: pl.x, z: pl.z, r: Math.max(0.25, r * 0.8), h: Math.max(0.5, box.max.y - box.min.y) });
+      } catch (e) { /* a prop without a collider is not worth losing the placement over */ }
     }
     window.__libPlaced = placed; window.__libTris = triangles; window.__libFailed = failed.length;
     /* #428 the background half: the clutter the city has spots for but the slice does not carry. It arrives once the player is

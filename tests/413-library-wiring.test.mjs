@@ -18,11 +18,13 @@ assert.equal(mounts.length, 2, 'both world assignments mount the library, got ' 
 /* the art is optional: every failure inside the mount is swallowed and recorded, never thrown at the player */
 const fnAt = app.indexOf('async function mountLibraryArt(');
 assert.ok(fnAt > 0, 'the mount exists');
-const fn = app.slice(fnAt, fnAt + 4200);
+const fnEnd = app.indexOf('\nfunction loop(t) {', fnAt);
+const fn = app.slice(fnAt, fnEnd > fnAt ? fnEnd : fnAt + 9000);
 assert.ok(/try \{/.test(fn) && /catch \(e\) \{ window\.__libError/.test(fn), 'a failure is caught and recorded, not thrown');
 assert.ok(/globalThis\.__vagroLibrarySpots/.test(fn), 'the mount reads the spots the city published rather than inventing positions');
 assert.ok(/if \(gen !== _libGen\) return;/.test(fn), 'a load that finishes after the player travelled is dropped, not placed in the wrong city');
 assert.ok(/const parent = _libRoot = new Group\(\);/.test(fn), 'the art goes into one root group so it can be removed as a unit (#433)');
+assert.ok(/Array\.isArray\(worldData\.colliders\)\) \? worldData\.colliders : null/.test(fn), 'a placed prop registers a collider so a player cannot walk through it');
 assert.ok(/scene\.add\(parent\)/.test(fn), 'and that group is added to the scene once');
 assert.ok(/clearLibraryArt\(\);/.test(fn), 'every mount clears the previous city\'s art first');
 assert.ok(/function clearLibraryArt\(\)/.test(app), 'the clear removes the group and disposes geometry once and texture once');
