@@ -34,7 +34,8 @@ import { createLocalMap, drawExploreMap } from '/localmap.js';
 import { isJoinRefusal } from '/joinrefusal.js';
 import { planLibrary, forCity } from '/assets/plan.js'; /* #413 the imported library: what loads first */
 import { loadRecords, loadRest, fetchManifest } from '/assets/library-loader.js';
-import { planCityArt } from '/assets/spots.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
+import { planCityArt } from '/assets/spots.js';
+import { TINT_EXEMPT_CATEGORIES } from '/assets/plan.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
 import { OUTFITS } from '/outfits.js';
 import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_BOARD_EMPTY, EVENTS_BOARD_ERROR } from '/events-states.js';
@@ -3824,7 +3825,9 @@ function perfTick(t) {
    either darkened it below the plaza's own surfaces or halved its contrast (ops/LIBRARY-TINT.md has the table), so textured
    props keep their authored colour and the material-coloured pieces take the palette. */
 const LIBRARY_TINT = '#ffb066'; /* #425 chosen by measurement, not by eye: ops/LIBRARY-TINT.md */
-function flattenToCity(object, tint) {
+function flattenToCity(object, tint, record) {
+  const exempt = record && (record.categories || []).some(c => TINT_EXEMPT_CATEGORIES.includes(c));
+  const useTint = exempt ? null : tint;
   let n = 0;
   object.traverse(node => {
     if (!node.isMesh) return;
@@ -3836,7 +3839,7 @@ function flattenToCity(object, tint) {
       /* #425 the palette multiplies only materials with no texture of their own. On a textured record every candidate
          transform either darkened the prop below the plaza's own surfaces (multiply, median 0.371 -> 0.201) or halved its
          contrast (blend 25%, 2.41 -> 1.91); the authored colour is the best of them on both numbers. ops/LIBRARY-TINT.md. */
-      if (tint && !m.map) flat.color.multiply(tint);
+      if (useTint && !m.map) flat.color.multiply(useTint);
       flat.side = m.side; flat.transparent = !!m.transparent; flat.opacity = m.opacity ?? 1;
       return flat;
     });
@@ -3901,7 +3904,7 @@ async function mountLibraryArt(world, city) {
     for (const pl of placements) {
       const m = models.find(x => x.record.id === pl.modelId); if (!m) continue;
       const o = m.object.clone(true);
-      flattenToCity(o, LIBRARY_TINT);
+      flattenToCity(o, LIBRARY_TINT, m.record);
       const y = groundAt ? groundAt(pl.x, pl.z) : 0;
       o.position.set(pl.x, y, pl.z); o.rotation.y = pl.yaw || 0;
       parent.add(o); placed++;
@@ -3929,7 +3932,7 @@ async function mountLibraryArt(world, city) {
           const spot = propSpots.shift();
           if (!spot) return;
           const o = object.clone(true);
-          flattenToCity(o, LIBRARY_TINT);
+          flattenToCity(o, LIBRARY_TINT, record);
           o.position.set(spot.x, groundAt ? groundAt(spot.x, spot.z) : 0, spot.z);
           o.rotation.y = spot.yaw || 0;
           parent.add(o);
