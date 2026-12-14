@@ -1,6 +1,6 @@
 /* Little World - procedural low-poly cities. Original code, no copied assets. */
 import { AdditiveBlending, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, RingGeometry, SRGBColorSpace, Shape, ShapeGeometry, TorusGeometry, Vector3 } from '/vendor/three.module.js';
-import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard, ownMaterial, stampTiles, deferProps, flushProps, tileOf, holdGeometry } from '/world.js';
+import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard, ownMaterial, stampTiles, deferProps, flushProps, tileOf, holdGeometry, seedWorld } from '/world.js';
 import { buildClothingVenue } from '/clothingvenue.js';
 import { mergeStatic } from '/merge.js';
 import { pruneSmallShadowCasters } from '/shadow-gate.js';
@@ -1709,6 +1709,9 @@ function extrasSingapore(world, colliders, places, roadAsphalt) {
   ]);
 }
 export async function buildCity(scene, id, pace, onEarly) {
+  /* Dec 14: every prop this build places from world.js is seeded by the city id, so the same city builds the same props
+     every time. Without this the palms (and anything else using rnd) came out different on every load. */
+  seedWorld([...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) ^ 0x9e3779b9);
   /* #162: addFacade records into a module-level map that finalizeFacades clears.
      If this build throws before that clear, loadCity falls back to the Hub and the
      aborted city's windows would be stamped into the Hub. Always drop the batch.
