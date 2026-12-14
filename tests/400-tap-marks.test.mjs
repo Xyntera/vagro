@@ -16,6 +16,9 @@ const reveal = app.slice(app.indexOf('async function revealPrebuild'), app.index
 /* #476 the stamp moved after the prebuild resolves, so it marks when the world is on screen rather than when the reveal started;
    input-late reads it, so this is also the assertion that the label has something to read */
 assert.ok(/window\.__revealAt = Math\.round\(performance\.now\(\)\)/.test(reveal), 'the reveal is marked');
+/* #477 main, 1:33am: indexOf is -1 when the await is gone, and -1 is less than any stamp index, so this assertion was satisfied by
+   deleting the thing it orders against. The await has to exist before the comparison means anything. */
+assert.ok(reveal.indexOf('await _prebuild.p') >= 0, 'the prebuild await is still in revealPrebuild');
 assert.ok(reveal.indexOf('await _prebuild.p') < reveal.indexOf('window.__revealAt = Math.round'), 'and marked after the prebuild resolves');
 
 /* the early-handoff mark stays: the fast path is the one that was working */
