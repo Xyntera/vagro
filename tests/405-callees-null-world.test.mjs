@@ -1,8 +1,9 @@
 /* #405 the vm test in 405-frame-null-world.test.mjs proves the frame body survives a null world, but its callees are Proxy
-   stubs that return themselves and never throw - so a worldData read reintroduced INSIDE updateRemotes, drawExploreMap or
-   localMap.tick would pass it. Those are exactly the callees the fix also had to make null-tolerant. This test runs the real
+   stubs that return themselves and never throw - so a worldData read reintroduced INSIDE updateRemotes or drawExploreMap
+   would pass it. Those are the two callees the fix had to make null-tolerant, and they are the two this covers: the real
    updateRemotes against a real null world, with a real remote in the roster so the loop body actually executes, and the real
-   drawExploreMap with no world. */
+   drawExploreMap with no world. localMap.tick is NOT covered here - it takes no world argument, so a null-world frame never
+   reaches it with one. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -37,7 +38,8 @@ try {
   vm.runInContext('(function(){ ' + body + '; return updateRemotes; })()(0.016)', ctx, { timeout: 2000 });
 } catch (e) { threw = e; }
 assert.equal(threw, null, 'updateRemotes must return without a world instead of reading it: ' + (threw && threw.message));
-assert.deepEqual([remote.group.position.x, remote.group.position.z], [0, 0], 'and it must not move the remote it cannot stand on');
+/* no assertion on the remote's position: the stub's position.set is a no-op, so x and z read 0 whether or not the code
+   moved it. The throwing animateAvatar and syncVehicle stubs carry that claim - reaching either means the guard failed. */
 
 /* ---- drawExploreMap with no world ---- */
 assert.doesNotThrow(() => drawExploreMap(null, null, null), 'drawExploreMap with nothing at all');
