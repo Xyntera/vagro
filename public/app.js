@@ -3880,7 +3880,10 @@ async function mountLibraryArt(world, city) {
     if (propSpots.length && plan.rest.length) {
       setTimeout(() => {
         if (gen !== _libGen) return;
-        loadRest(plan, loadModel, ({ object }) => {
+        /* only fetch what there is somewhere to put: 34 records were arriving to fill 4 prop spots, which is 660KB of
+           geometry thrown away after it was paid for */
+        const bgPlan = { slice: [], rest: plan.rest.slice(0, propSpots.length) };
+        loadRest(bgPlan, loadModel, ({ object }) => {
           const spot = propSpots.shift();
           if (!spot) return;
           const o = object.clone(true);

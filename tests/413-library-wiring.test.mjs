@@ -30,6 +30,7 @@ assert.ok(/const LIBRARY_TINT = '#ffb066'/.test(app), 'the tint is the measured 
 assert.ok(/new MeshBasicMaterial\(\{ map: m\.map \|\| null/.test(app), 'flattening keeps the texture as the colour source and drops the lit model');
 assert.ok(/if \(tint && !m\.map\) flat\.color\.multiply\(tint\)/.test(app), 'the palette multiplies only materials with no texture: on a textured record every transform lost brightness or contrast (ops/LIBRARY-TINT.md)');
 assert.ok(/maxTrianglesPerCity/.test(fn), 'the placement respects the manifest budget');
-assert.ok(/loadRest\(plan, loadModel/.test(fn), 'the background half is fetched once the slice is placed');
+assert.ok(/loadRest\(bgPlan, loadModel/.test(fn), 'the background half is fetched once the slice is placed');
+assert.ok(/plan\.rest\.slice\(0, propSpots\.length\)/.test(fn), 'and only as many records as there are spots to put them in');
 assert.ok(/propSpots\.shift\(\)/.test(fn), 'and it fills the prop spots the slice left empty, one per model');
 assert.ok(/\.catch\(\(\) => \{/.test(fn), 'a dead background fetch stays silent');
