@@ -1,4 +1,4 @@
-time: Sun Dec 13 21:27:47 IST 2026
-current item: side-street regression: frame-budget harness cannot compare across days (pose depends on frame rate); fixed-pose A/B shows worst city +1,343 tris/+25 calls, 28 of 40 cheaper, ceiling 105k/259 calls
-next step: next: ship the fixed-pose probe into dev/ if main says yes; standing watch
-last main commit: 3754117 #371 load sample reaches the database; funnel drops machines by construction (#369)
+time: Mon Dec 14 06:36:38 IST 2026
+current item: phase one live: chunked city build, PR #374 b7bff12, gate 366/0, 39/40 signature-identical
+next step: base-half load pair on the same rig, then 7:30 travel check + two-bucket, then capetown determinism, then phase two
+last main commit: b7bff12 phase one: the city build yields to the browser in time slices; total geometry unchanged (39/40 signature-identical, capetown varies between runs of the same build) (#374)
