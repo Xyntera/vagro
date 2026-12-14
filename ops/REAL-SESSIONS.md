@@ -158,3 +158,15 @@ it as a player.
 
 A second limit, for the same reason: a session whose sample is rejected or lost is not a zero. The row keeps `load_tap_ms`
 null, and nulls stay out of every average.
+
+## Is the user agent column trustworthy? (#469 review, asked 7:17pm, answered the same night)
+
+The label on a suspect join reads the headers of the live request, not the stored `ua` column, so a null `ua` says nothing about
+tonight. What the column can be trusted for, measured 14 Dec: 321 arrivals that day with 0 empty `ua`, 178 joins with 174 Chrome
+and 4 `node`, and every player with a null `ua` joined on or before 11 December. So the write path records it and the column's
+nulls are the age of an account, not a dropped header. Check that pair before reading a null as a missing browser:
+
+    SELECT count(*) AS arrivals, count(*) FILTER (WHERE coalesce(ua,'')='') AS no_ua FROM arrivals WHERE joined_at >= current_date;
+
+A returned account that never rejoins has no arrivals row either, which is the second thing that made two 1 December accounts
+look like probes: they resumed a session without joining again.
