@@ -3820,6 +3820,7 @@ function perfTick(t) {
    and metalness. Under the hub's dusk light a lit prop reads as pasted in, and no amount of tint fixes a different material
    model. So the texture stays as the colour source and the shading model becomes the city's: unlit, flat, and multiplied by
    the palette when a tint is given. Decided by main, 14 Dec: flatten the props, do not light the city. */
+const LIBRARY_TINT = '#ffb066'; /* #425 chosen by measurement, not by eye: ops/LIBRARY-TINT.md */
 function flattenToCity(object, tint) {
   let n = 0;
   object.traverse(node => {
@@ -3862,7 +3863,7 @@ async function mountLibraryArt(world, city) {
     for (const pl of placements) {
       const m = models.find(x => x.record.id === pl.modelId); if (!m) continue;
       const o = m.object.clone(true);
-      flattenToCity(o);
+      flattenToCity(o, LIBRARY_TINT);
       const y = groundAt ? groundAt(pl.x, pl.z) : 0;
       o.position.set(pl.x, y, pl.z); o.rotation.y = pl.yaw || 0;
       o.traverse(n => { if (n.isMesh) { n.castShadow = true; } });
