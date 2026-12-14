@@ -56,14 +56,32 @@ try {
   const ids = only || await p.evaluate(async () => Object.keys((await import('/cities.js')).CITY_DEFS));
   const rows = [];
   for (const id of ids) {
-    await p.evaluate(i => window.__lk.loadCity(i), id);
+    /* The signature is taken in the SAME promise chain as the build resolving, before any frame runs, so nothing dynamic
+       (traffic, clouds, waves) has moved or spawned yet. Sampled after a poll instead, it drifts: the drawn-geometry counts
+       below change with whatever is on screen at that moment, which is why the acceptance test for a build change is the
+       signature and not the drawn counts. */
+    const sig = await p.evaluate(async (i) => {
+      await window.__lk.loadCity(i);
+      let meshes = 0, verts = 0, tris = 0, geoms = new Set();
+      /* the city's own group, not the whole scene: traffic, clouds and waves are added to the scene over time and a
+         slower build lets more of them exist by the time the promise resolves (measured: a constant +4 meshes / +129
+         triangles in every city when the scene was sampled instead) */
+      const root = (window.__lk.worldData && window.__lk.worldData.group) || window.__lk.scene;
+      root.traverse(o => {
+        if (!o.isMesh || !o.geometry) return;
+        const g = o.geometry;
+        if (!geoms.has(g.uuid)) { geoms.add(g.uuid); const pos = g.attributes && g.attributes.position; if (pos) verts += pos.count; const idx = g.index; tris += idx ? idx.count / 3 : (pos ? pos.count / 3 : 0); }
+        meshes++;
+      });
+      return { meshes, verts, tris: Math.round(tris), geoms: geoms.size };
+    }, id);
     for (let i = 0; i < 300; i++) { await sleep(100); if (await p.evaluate(() => !window.__lk.state._cityBusy)) break; }
     const s = [];
     for (let k = 0; k < 3; k++) s.push(await p.evaluate(() => new Promise(res => requestAnimationFrame(() => requestAnimationFrame(() => {
       const r = window.__lk.renderer; const i = r && r.info ? r.info.render : null;
       res({ calls: i ? i.calls : null, tris: i ? i.triangles : null });
     })))));
-    const row = { city: id, calls: s.map(x => x.calls), tris: s.map(x => x.tris) };
+    const row = { city: id, sig, calls: s.map(x => x.calls), tris: s.map(x => x.tris) };
     rows.push(row);
     console.error(id, JSON.stringify(row));
   }
