@@ -3,6 +3,9 @@
 # 2026-12-14 the suite reached 85 s against a 105 s budget and one gate run was killed at the limit, which costs a whole deploy
 # cycle and teaches nothing. A slow machine is not a hung test, so the number is generous and it lives here rather than inline.
 SUITE_TIMEOUT=${SUITE_TIMEOUT:-180}
+# #482 SUITE_TIMEOUT is per invocation, not the gate's ceiling. There are two passes (the all-cities pass and the main suite), so
+# the worst case for the gate is 2 x SUITE_TIMEOUT = 360 s. A gate that blocks on failure may take that long; do not read the
+# number below as the bound on the whole gate.
 DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)  # #416 the gate calls its own copies, not whatever sits in the home directory
 # Gated deploy: nothing is pushed or deployed unless the EXACT commit passes the full suite.
 # 1) commit locally  2) export that commit to a clean dir and run all tests there
@@ -113,7 +116,7 @@ block(){ cd "$REPO"; echo "BLOCKED: $1. Not pushed, not deployed. Commit $SHA st
 # #482 the full city list runs as its own pass, before the suite, not inside it. Measured on 15 Dec: with VAGRO_SLOW=1 in the
 # main run, 37 city builds starved the tests that spawn a server and time a request - echo-api, ping-rate and
 # founder-test-players all failed under the load and all passed alone. A gate that fails on its own contention is a false red.
-cd "$G"; VAGRO_SLOW=1 timeout "$SUITE_TIMEOUT" node --test tests/475-welcome-trigger.test.mjs > /tmp/slowsuite.txt 2>&1; SLOWRC=$?
+cd "$G"; VAGRO_SLOW=1 timeout "$SUITE_TIMEOUT" node --test tests/475-welcome-trigger.test.mjs tests/side-streets.test.mjs > /tmp/slowsuite.txt 2>&1; SLOWRC=$?   # #482 the compute-heavy files run here, away from the wall-clock tests
 SLOWFAIL=$(grep -E "^# fail " /tmp/slowsuite.txt | tail -1 | awk '{print $3}')
 echo "slow pass (all cities) on $SHA: fail=${SLOWFAIL:-?} exit=$SLOWRC"
 if [ "$SLOWRC" != 0 ] || [ "${SLOWFAIL:-x}" != 0 ]; then
