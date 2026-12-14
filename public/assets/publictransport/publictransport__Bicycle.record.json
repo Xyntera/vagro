@@ -1,0 +1,164 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "publictransport/publictransport__Bicycle",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "publictransport__Bicycle",
+    "url": "https://quaternius.com",
+    "author": "Quaternius",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 38252,
+    "asset_bytes": 78068,
+    "triangles": 2812,
+    "vertices": 5399,
+    "draw_calls": 6,
+    "bounds_size": [
+      1.4937,
+      3.1486,
+      5.8278
+    ],
+    "textures": []
+  },
+  "output": {
+    "file": "publictransport__Bicycle.glb",
+    "bytes": 81180,
+    "gzip_bytes": 32322,
+    "triangles": 2804,
+    "vertices": 5238,
+    "draw_calls": 1,
+    "bytes_geometry": 81180,
+    "bytes_textures": 0,
+    "bytes_json": 1472,
+    "size_m": [
+      0.4613,
+      0.9725,
+      1.8
+    ],
+    "bounds_min": [
+      -0.23067,
+      0.0,
+      -0.9
+    ],
+    "bounds_max": [
+      0.23067,
+      0.97251,
+      0.9
+    ],
+    "textures": []
+  },
+  "transform": {
+    "target": {
+      "mode": "length",
+      "metres": 1.8
+    },
+    "authored_size_m": [
+      1.4937,
+      3.1486,
+      5.8278
+    ],
+    "final_size_m": [
+      0.4613,
+      0.9725,
+      1.8
+    ],
+    "uniform_scale": 0.308867,
+    "pivot_subtracted": [
+      0.0006,
+      -0.95,
+      0.2834
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION"
+    ],
+    "extensions_in_source": [
+      "KHR_mesh_quantization"
+    ],
+    "note": ""
+  },
+  "texture_files": [],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 6,
+    "draw_calls_out": 1,
+    "triangles_in": 2812,
+    "triangles_out": 2804,
+    "vertices_in": 5399,
+    "vertices_out": 5238,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 5399,
+        "after": 5238,
+        "degenerate_dropped": 8
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 5.5e-05
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "publictransport/publictransport__Bicycle",
+    "name": "publictransport__Bicycle",
+    "source": "https://quaternius.com",
+    "author": "Quaternius",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "publictransport",
+    "file": "assets/publictransport/publictransport__Bicycle.glb",
+    "bytes": 81180,
+    "triangles": 2804,
+    "faces_source": 2548,
+    "height_m": 0.9725,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 0,
+    "categories": [
+      "Vehicles"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}
