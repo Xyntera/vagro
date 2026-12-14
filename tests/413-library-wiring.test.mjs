@@ -7,9 +7,9 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const cities = readFileSync(new URL('../public/cities.js', import.meta.url), 'utf8');
 
 /* the city records the spots that survived its own clearance checks, rather than the loader inventing positions */
-assert.ok(/const libSpots = \[\];/.test(cities), 'the city collects the spots it cleared');
-assert.ok(/libSpots\.push\(\{ x, z, kind: 'bench'/.test(cities), 'a bench spot is recorded with its position and yaw');
-assert.ok(/world\.userData\.librarySpots = libSpots/.test(cities), 'and handed over on the world it built');
+assert.ok(/_librarySpots = \[\];/.test(cities), 'the city collects the spots it cleared');
+assert.ok(/_librarySpots\.push\(\{ x, z, kind: .bench./.test(cities), 'a bench spot is recorded with its position and yaw');
+assert.ok(/globalThis\.__vagroLibrarySpots = _librarySpots/.test(cities), 'and published on globalThis, because the world that comes back from the dusk grade is not the object the builder returns');
 
 /* both places a world is created mount the library: the first world and a travelled one */
 const mounts = app.match(/mountLibraryArt\(worldData, (state\.city|id)\);/g) || [];
@@ -20,6 +20,7 @@ const fnAt = app.indexOf('async function mountLibraryArt(');
 assert.ok(fnAt > 0, 'the mount exists');
 const fn = app.slice(fnAt, fnAt + 2600);
 assert.ok(/try \{/.test(fn) && /catch \(e\) \{ window\.__libError/.test(fn), 'a failure is caught and recorded, not thrown');
+assert.ok(/globalThis\.__vagroLibrarySpots/.test(fn), 'the mount reads the spots the city published rather than inventing positions');
 assert.ok(/if \(gen !== _libGen\) return;/.test(fn), 'a load that finishes after the player travelled is dropped, not placed in the wrong city');
 assert.ok(/world\.groundY \? world\.groundY\(pl\.x, pl\.z\) : 0/.test(fn), 'models sit on the ground rather than at y=0');
 assert.ok(/clone\(true\)/.test(fn), 'each placement clones the loaded model instead of moving the shared one');
