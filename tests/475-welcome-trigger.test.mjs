@@ -73,10 +73,12 @@ for (const id of ['lima', 'paris', 'elysiumhub']) {
      green in exactly the case it exists to catch. A throw is now its own failure. And the full list is the expensive part of the
      suite (about 0.5 s per city), so the default run covers a sample and VAGRO_SLOW=1 covers every city. */
   const all = Object.keys(CITY_DEFS);
-  /* #478 main, 1:47am: slice(0,10) is declaration order, the same ten every run, and it happens to be heavy with the cities that
-     were broken - rome, istanbul and mexicocity, the largest bases, were never checked. A stride covers all of them across
-     three runs at the same cost, and the deploy gate runs the full list so every city is asserted once per release. */
-  const list = process.env.VAGRO_SLOW === '1' ? all : all.filter((_, i) => i % 3 === 0);
+  /* #478/#479 slice(0,10) was declaration order, the same ten every run, and it was heavy with the cities that had been broken -
+     rome, istanbul and mexicocity, the largest bases, were never checked. A stride alone does not fix that either: i % 3 === 0 is
+     the same thirteen every run. So the offset rotates between runs (VAGRO_STRIDE_OFFSET, 0 by default) and the deploy gate runs
+     the whole list, which is what actually guarantees every city once per release. */
+  const off = Number(process.env.VAGRO_STRIDE_OFFSET) || 0;
+  const list = process.env.VAGRO_SLOW === '1' ? all : all.filter((_, i) => (i + off) % 3 === 0);
   const missing = [], threw = [];
   for (const id of list) {
     let w;

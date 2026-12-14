@@ -7,7 +7,9 @@
 const crypto = require('crypto');
 
 const MOVES = ['dance', 'party', 'bhangra', 'disco', 'robot', 'spin', 'moonwalk', 'garba'];
-const WATCH_BASE_MS = 1200, WATCH_PER_MOVE_MS = 800, INPUT_MS = 25000;
+/* #479 the watch window is a dial, the way PING_RL_WIN is, so a test can run the same protocol at a tenth of the scale instead of
+   sleeping through the real one. Defaults are unchanged: production still watches for 1.2 s plus 0.8 s per move. */
+const WATCH_BASE_MS = Number(process.env.WATCH_BASE_MS) || 1200, WATCH_PER_MOVE_MS = Number(process.env.WATCH_PER_MOVE_MS) || 800, INPUT_MS = Number(process.env.ECHO_INPUT_MS) || 25000;
 const MAX_ROUND = 10, MAX_ATTEMPTS = 3, WAIT_MS = 5 * 60000, DONE_KEEP_MS = 10 * 60000;
 
 const rngDefault = n => crypto.randomInt(n);
