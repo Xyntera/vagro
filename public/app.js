@@ -3938,7 +3938,11 @@ async function mountLibraryArt(world, city) {
            geometry thrown away after it was paid for */
         /* only the records a prop spot can actually take, and only as many as there are spots: the first version took the
            first N of the background set, which meant fetching characters and buildings that no prop spot offers */
-        loadRest({ slice: [], rest: bgPool }, loadModel, ({ object }) => {
+        /* #449 `record` was used here and never destructured, so every background placement threw a ReferenceError that the
+           catch below swallowed by design. Measured on the live build: 4 empty prop spots in Lima, 9 prop records sitting in
+           the plan's rest set, and 0 models, 0 requests and 0 bytes arriving over 90 s of walking. The background half has
+           never placed a model since this callback was written. */
+        loadRest({ slice: [], rest: bgPool }, loadModel, ({ object, record }) => {
           const spot = propSpots.shift();
           if (!spot) return;
           const o = object.clone(true);
@@ -3947,7 +3951,9 @@ async function mountLibraryArt(world, city) {
           o.rotation.y = spot.yaw || 0;
           parent.add(o);
           window.__libBackground = (window.__libBackground || 0) + 1;
-        }).catch(() => { /* art is optional: a dead background fetch is not an error the player hears about */ });
+        }).catch(e => { /* art is optional, so the player still hears nothing - but the failure is no longer invisible: a silent
+             catch is how an undefined variable hid in here for as long as it did. */
+          window.__libBgError = String((e && e.message) || e).slice(0, 140); });
       }, 6000);
     }
   } catch (e) { window.__libError = String((e && e.message) || e).slice(0, 140); }
