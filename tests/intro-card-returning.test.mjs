@@ -26,7 +26,7 @@ assert.ok(app.includes("$('ob-join').textContent = 'Continue adventure';"), 'one
 assert.ok(app.includes("$('ob-join').disabled = false;"), 'the button is live without a name or an 18+ tick');
 /* a new player is untouched: the card as marked up, with the promise line still under the button */
 assert.ok(html.includes('<h1 class="lk-h1">Walk into the world.</h1>'), 'the words a new player reads are unchanged in the markup');
-assert.ok(html.includes('<p class="lk-sub">Thirty-nine cities. No account. This browser remembers you.</p>'),
+assert.ok(html.includes('<p class="lk-sub">Thirty-seven cities. No account. This browser remembers you.</p>'),
   'including the line under the head');
 assert.ok(html.includes('<p class="lk-note" id="ob-promise">Your first gem is about twenty steps ahead.</p>'),
   'and the gem promise line stays');
