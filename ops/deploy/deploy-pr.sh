@@ -1,4 +1,5 @@
 #!/bin/bash
+DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)  # #416 the gate calls its own copies, not whatever sits in the home directory
 # Gated deploy: nothing is pushed or deployed unless the EXACT commit passes the full suite.
 # 1) commit locally  2) export that commit to a clean dir and run all tests there
 # 3) any failure (or no tests) blocks; a failed test file may be retried ALONE once, must then pass
@@ -124,4 +125,4 @@ if [ -z "$PR" ]; then git "${AUTH_GIT[@]}" push -q --delete origin "$BR" 2>/dev/
 echo "PR #$PR opened for $SHA"
 printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$SHA" "$BR" "$PR" "run-$(date +%s)-$$" "$(date +%s)" "" > /tmp/deploy-state  # line 6 is the merge sha this gate creates, written after the merge
 if [ "${STOP_AFTER_PR:-0}" = "1" ]; then echo "STOPPED after opening PR #$PR on $SHA - run deploy-all.sh again to finish"; exit 0; fi
-. ${VAGRO_HOME:-/home/sandbox}/deploy-tail.sh
+. "$DEPLOY_DIR/deploy-tail.sh"
