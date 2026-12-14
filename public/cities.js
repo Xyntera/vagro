@@ -1957,9 +1957,31 @@ const PLAZA_NOTCH = {
   }
   const lm = new Group(); lm.position.set(0, .7, -26); world.add(lm);
   let lr = LM[def.landmark](lm);
-  { const bb = new Box3().setFromObject(lm); const hgt = bb.max.y - bb.min.y; const cap = ({ rio: 20, newyork: 14, dubai: 20, toronto: 20, berlin: 20, seoul: 20, paris: 20, london: 20, buenosaires: 20, bangkok: 19, beijing: 20, athens: 20, nairobi: 20, jakarta: 20, madrid: 20, marrakesh: 20, lima: 20, lisbon: 20, amsterdam: 20, bogota: 20, auckland: 21, lagos: 18, stockholm: 21, kualalumpur: 20, elysiumhub: 22, moscow: 20, tokyo: 20, istanbul: 20 })[id] || 13; if (hgt > cap) { const k = cap / hgt; lm.scale.setScalar(k); lr = lr * k;
+  { /* the base, not the whole silhouette: only geometry that reaches the ground decides the footprint, so a spire that
+       overhangs or a high balcony cannot widen the wall a player walks into. */
+    const bb = new Box3(); const tmp = new Box3();
+    lm.updateWorldMatrix(true, true);
+    lm.traverse(o => { if (!o.isMesh) return; tmp.setFromObject(o); if (tmp.min.y <= 2.4) bb.union(tmp); });
+    if (bb.isEmpty()) bb.setFromObject(lm); const hgt = bb.max.y - bb.min.y; const cap = ({ rio: 20, newyork: 14, dubai: 20, toronto: 20, berlin: 20, seoul: 20, paris: 20, london: 20, buenosaires: 20, bangkok: 19, beijing: 20, athens: 20, nairobi: 20, jakarta: 20, madrid: 20, marrakesh: 20, lima: 20, lisbon: 20, amsterdam: 20, bogota: 20, auckland: 21, lagos: 18, stockholm: 21, kualalumpur: 20, elysiumhub: 22, moscow: 20, tokyo: 20, istanbul: 20 })[id] || 13; if (hgt > cap) { const k = cap / hgt; lm.scale.setScalar(k); lr = lr * k;
     if (id === 'london') colliders.push({ x: 0, z: -26 + 10 * k, hw: 4 * k, hd: 8 * k, h: 10 * k }); } } /* #219 palace wing (local box 8 wide x 16 long x 10 tall at z=10, running south along the bank) now blocks as the box the player can see, not as a disc around it: the old circumscribing disc (r = hypot(8,4)*k = 4.47 at k=.5) reached 2.47 m past each side of the 2 m half-width wing and stopped a walker 9.92 m from the tower, so the 7 m stamp ring was unreachable on a straight approach while nothing visible was in the way. h now scales with the build (5, the wing top) instead of a flat 10 */
-  colliders.push({ x: 0, z: -26, r: lr, h: 999 }); // Dec 4 air-blockage: the centre landmark reaches the sky - blocks at any altitude (was the hard-coded overRoofs exception)
+  /* #451 the collider is the box the player can see, and the arrival ring is its own number.
+
+     A circumscribing disc is right for a round thing and wrong for a building, and every landmark here is a building. Lima's
+     cathedral is 17.6 by 6.8 and its disc reached 6.1 m past the wall on the shallow axis: measured on the live build, a player
+     walking the spawn's forward line stopped at z=-16.0 with the nearest visible surface 6.6 m further on, in open plaza. Paris
+     has the same defect at 4.0 m because its tower's disc happens to be proportionate - which is why the bug was invisible in
+     every city with a tower and obvious in the one with a wide facade. Main, 5:10pm: take the box, from the geometry, once.
+     The same push also used to be the arrival trigger's only source, so changing a collider silently moved a welcome ring; the
+     trigger now reads landmarkArrivalR, which is the builder's own radius, and the two can no longer move each other. */
+  const landmarkArrivalR = lr;
+  { /* the base, not the whole silhouette: only geometry that reaches the ground decides the footprint, so a spire that
+       overhangs or a high balcony cannot widen the wall a player walks into. */
+    const bb = new Box3(); const tmp = new Box3();
+    lm.updateWorldMatrix(true, true);
+    lm.traverse(o => { if (!o.isMesh) return; tmp.setFromObject(o); if (tmp.min.y <= 2.4) bb.union(tmp); });
+    if (bb.isEmpty()) bb.setFromObject(lm);
+    colliders.push({ x: (bb.min.x + bb.max.x) / 2, z: (bb.min.z + bb.max.z) / 2,
+      hw: Math.max(.6, (bb.max.x - bb.min.x) / 2), hd: Math.max(.6, (bb.max.z - bb.min.z) / 2), h: 999 }); /* blocks at any altitude, as the disc did */ }
   places.push({ name: null, x: 0, z: -26, r: 20 });
   if (id === 'newyork') extrasNY(world, colliders, places, R, roadAsphalt);
   // swimming pool (walkable water, slows and lowers the swimmer) + harbour for coastal cities
@@ -2286,7 +2308,13 @@ const PLAZA_NOTCH = {
         if (_librarySpots.length <= 2) _librarySpots.push({ x: x * 1.32, z: z, kind: 'vehicle', yaw: alongZ ? Math.PI / 2 : 0 });
         /* #428 a couple of prop spots per city even where there are no shelters - the hub has none, and without these the
            background set has nowhere to land, which is how the first version of this shipped a background load that never ran */
-        if (_librarySpots.filter(sp => sp.kind === 'prop').length < 4) _librarySpots.push({ x: x * 0.72, z: z + 2.2, kind: 'prop', yaw: 0 }); put(world, box(alongZ ? .8 : 2.4, .45, alongZ ? 2.4 : .8, '#8a6a46'), x, 1.0, z); put(world, box(alongZ ? .2 : 2.4, .9, alongZ ? 2.4 : .2, '#8a6a46'), x + (alongZ ? .5 : 0), 1.5, z + (alongZ ? 0 : .5)); colliders.push({ x, z, r: 1.1, h: 2 }) /* bench back top ~1.95 */; }
+        /* #450 the background set carries nine records and the cap of four spots meant a city could never receive more than
+           four of them - a sample of the library, not the library. Ten spots, taken from ten different kerbside benches, which
+           is where a walking player passes rather than where the spawn looks. A spot that would land inside something solid is
+           skipped instead of being pushed blind, because these are added inside the bench branch and never see the filters
+           below. */
+        { const px = x * 0.72, pz = z + 2.2;
+          if (_librarySpots.filter(sp => sp.kind === 'prop').length < 10 && !colliders.some(c => Math.hypot(c.x - px, c.z - pz) < (c.r || 0) + 1.6)) _librarySpots.push({ x: px, z: pz, kind: 'prop', yaw: 0 }); } put(world, box(alongZ ? .8 : 2.4, .45, alongZ ? 2.4 : .8, '#8a6a46'), x, 1.0, z); put(world, box(alongZ ? .2 : 2.4, .9, alongZ ? 2.4 : .2, '#8a6a46'), x + (alongZ ? .5 : 0), 1.5, z + (alongZ ? 0 : .5)); colliders.push({ x, z, r: 1.1, h: 2 }) /* bench back top ~1.95 */; }
       else if (kind === 'lamp') { _librarySpots.push({ x, z, kind: 'lamp', yaw: 0 }); }
       else if (kind === 'prop') { _librarySpots.push({ x, z, kind: 'prop', yaw: 0 }); }
       else if (kind === 'sign') { _librarySpots.push({ x, z, kind: 'sign', yaw: 0 }); }
@@ -2772,7 +2800,7 @@ const PLAZA_NOTCH = {
      post-pass creates are filled in when the build finishes. The core is what play can stand in. */
   const coreDescriptor = () => ({
     sideStreets: null, clothingVenue: null, roadGate: null,
-    parkRectGuard: RCUTS.length > 0, noPark: CIRC ? ((x, z) => circD(x, z) < CIRC.r1 + 2) : null, /* the roundabout island is ground, not road: keep generated parked vehicles off it */ group: world, places, colliders, itemSpots, clouds, butterflies, sky: def.sky, fog: def.fog, sun: def.sun, stage, onRoad, roadAsphalt, plaza: { x: 0, z: -26, r: 20 },
+    landmarkArrivalR: typeof landmarkArrivalR === 'number' ? landmarkArrivalR : 8, parkRectGuard: RCUTS.length > 0, noPark: CIRC ? ((x, z) => circD(x, z) < CIRC.r1 + 2) : null, /* the roundabout island is ground, not road: keep generated parked vehicles off it */ group: world, places, colliders, itemSpots, clouds, butterflies, sky: def.sky, fog: def.fog, sun: def.sun, stage, onRoad, roadAsphalt, plaza: { x: 0, z: -26, r: 20 },
     roads: [{ ax: 'z', c: 0, from: -S, to: S }, { ax: 'x', c: 0, from: -S, to: S }, { ax: 'z', c: 40, from: -S, to: S }, { ax: 'x', c: -40, from: -S, to: S },
       { ax: 'z', c: RING, from: -RING, to: RING }, { ax: 'z', c: -RING, from: -RING, to: RING }, { ax: 'x', c: RING, from: -RING, to: RING }, { ax: 'x', c: -RING, from: -RING, to: RING }].filter(r => !(r.ax === 'z' && r.c > shoreMax)),
     occluders, airport, ferry: hp ? { x: hp[0], z: hp[1], arrive: [hp[0], hp[1]], r: 11 } : null,
@@ -3264,7 +3292,7 @@ const PLAZA_NOTCH = {
   if (id !== 'elysiumhub') {
     const others = [world.userData.clockTower, world.userData.photoSpot, world.userData.monument, world.userData.menaraPavilion, world.userData.tableViewpoint].filter(Array.isArray);
     const okF = (x, z, m = 4) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 6) && !inSwim(x, z) && !(inRiver && inRiver(x, z, 3)) && !others.some(o => Math.hypot(x - o[0], z - o[1]) < 11) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 9) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < m + c.hw + 1.5 && Math.abs(z - c.z) < m + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < m + (c.r || 1) + 1.5);
-    let fs = null; for (const mm of [4, 2]) { for (const rad of [15, 18, 21, 24, 28, 34, 42, 50, 58, 66]) { for (let k = 0; k < 12 && !fs; k++) { const ang = k * Math.PI / 6 + Math.PI * .8, fx = Math.sin(ang) * rad, fz = -26 + Math.cos(ang) * rad; if (okF(fx, fz, mm)) fs = [fx, fz]; } if (fs) break; } if (fs) break; }
+    let fs = null; for (const mm of [4, 2]) { for (const rad of [12, 13.5, 15, 16.5, 18, 19.5, 21, 22.5, 24, 25.5, 27, 30, 34, 42, 50, 58, 66]) { for (let k = 0; k < 24 && !fs; k++) { const ang = k * Math.PI / 12 + Math.PI * .8, fx = Math.sin(ang) * rad, fz = -26 + Math.cos(ang) * rad; if (okF(fx, fz, mm)) fs = [fx, fz]; } if (fs) break; } if (fs) break; }
     if (fs) { const fg = new Group(); fg.position.set(fs[0], 0, fs[1]); world.add(fg); world.userData.plazaFountain = fs;
       put(fg, cyl(3.2, 3.4, .6, 24, '#a9a395'), 0, .92, 0).castShadow = false;
       put(fg, cyl(2.8, 2.8, .08, 24, '#7ec8e8', { emissive: '#7ec8e8', emissiveIntensity: .45 }), 0, 1.24, 0).castShadow = false;
@@ -3276,7 +3304,7 @@ const PLAZA_NOTCH = {
   if (id !== 'elysiumhub') {
     const others2 = [world.userData.clockTower, world.userData.photoSpot, world.userData.monument, world.userData.menaraPavilion, world.userData.tableViewpoint, world.userData.plazaFountain].filter(Array.isArray);
     const okB = (x, z, m = 4) => Math.abs(x) < lim - 14 && Math.abs(z) < lim - 14 && !roadAsphalt(x, z, 6) && !inSwim(x, z) && !(inRiver && inRiver(x, z, 3)) && !others2.some(o => Math.hypot(x - o[0], z - o[1]) < 11) && !places.some(q => Math.hypot(x - q.x, z - q.z) < 9) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < m + c.hw + 1.5 && Math.abs(z - c.z) < m + c.hd + 1.5 : Math.hypot(x - c.x, z - c.z) < m + (c.r || 1) + 1.5);
-    let bs = null; for (const mm of [4, 2]) { for (const rad of [19, 22, 25, 29, 34, 42, 50, 58, 66, 74]) { for (let k = 0; k < 12 && !bs; k++) { const ang = k * Math.PI / 6 + Math.PI * 1.3, bx = Math.sin(ang) * rad, bz = -26 + Math.cos(ang) * rad; if (okB(bx, bz, mm)) bs = [bx, bz]; } if (bs) break; } if (bs) break; }
+    let bs = null; for (const mm of [4, 2]) { for (const rad of [14, 15.5, 17, 18.5, 20, 21.5, 23, 24.5, 26, 27.5, 29, 34, 42, 50, 58, 66, 74]) { for (let k = 0; k < 24 && !bs; k++) { const ang = k * Math.PI / 12 + Math.PI * 1.3, bx = Math.sin(ang) * rad, bz = -26 + Math.cos(ang) * rad; if (okB(bx, bz, mm)) bs = [bx, bz]; } if (bs) break; } if (bs) break; }
     if (bs) { const bg = new Group(); bg.position.set(bs[0], 0, bs[1]); world.add(bg); world.userData.bandstand = bs;
       put(bg, cyl(3.4, 3.6, .5, 6, '#8a8f9c'), 0, .87, 0).castShadow = false;
       for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; put(bg, box(.25, 3.2, .25, '#c9c2b0'), Math.sin(a) * 2.9, 2.7, Math.cos(a) * 2.9); }
