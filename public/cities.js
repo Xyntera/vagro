@@ -3,7 +3,8 @@ import { AdditiveBlending, Box3, BoxGeometry, BufferAttribute, BufferGeometry, C
 import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard, ownMaterial, stampTiles, deferProps, flushProps, tileOf, holdGeometry, seedWorld } from '/world.js';
 import { buildClothingVenue } from '/clothingvenue.js';
 import { mergeStatic } from '/merge.js';
-import { restingDistance } from '/assets/framing.js'; /* #462 the same solve the camera uses, so the probe and the clamp agree */
+import { restingDistance, cameraColliders } from '/assets/framing.js'; /* #462 the same solve the camera uses; #470 the same collider list it clips against */
+import { cameraFootprintFraction } from '/camera-footprint.js'; /* #470 the camera's own ground-footprint test */
 import { pruneSmallShadowCasters } from '/shadow-gate.js';
 import { riverReaches, bandOutline } from '/riverband.js';
 import { buildSideStreets } from '/side-streets.js';
@@ -3469,7 +3470,14 @@ const PLAZA_NOTCH = {
        corridor is clear. That is what the camera does, with the same geometry test, so "the arm is clear" and "the camera can
        see" are one statement instead of two that disagreed. */
     const MIN_SETTLED = 5.0; /* below this the avatar fills more than about a third of the frame */
-    const CORRIDOR_R = .5;
+    /* #470 the probe runs on the city's own collider list, and runs the camera's own footprint test as well as its own corridor.
+       Measured before this: the probe reported "clear at 8.85" for the spawn in Lima while the camera settled at 3.40, because the
+       probe had no collider list at all - it tested merged-mesh triangles only - and the list it would have needed is the local one,
+       which is full by the time it runs (world.colliders is assigned later, which is why reading that read 0). Main, 12:15am: the
+       probe runs after the colliders land, with the count at the moment it decides printed beside the count in the finished world.
+       The corridor is now the camera's .25 pad rather than a .5 constant of its own. */
+    const CAM_COLS = (() => { try { return cameraColliders(colliders); } catch (e) { return colliders; } })();
+    const CORRIDOR_R = .25;
     const segSeg = (p1, q1, p2, q2) => {
       const d1 = q1.clone().sub(p1), d2 = q2.clone().sub(p2), r = p1.clone().sub(p2);
       const a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(r), EPS = 1e-9;
@@ -3526,10 +3534,21 @@ const PLAZA_NOTCH = {
       if (hit) rejected.push({ x, z, back, by: hit });
       return !!hit;
     };
-    const settled = (x, z) => { for (let back = CAM_DIST; back >= 1; back -= .5) if (!blockedAt(x, z, back)) return +back.toFixed(2); return 0; };
+    const armSettled = (x, z) => { for (let back = CAM_DIST; back >= 1; back -= .5) if (!blockedAt(x, z, back)) return +back.toFixed(2); return 0; };
+    /* the camera's footprint answer for this spot: the share of the arm its own test leaves clear, times the arm */
+    const footprintSettled = (x, z) => {
+      const camY = gy + 1.55 + Math.sin(CAM_PITCH) * CAM_DIST;
+      const f = cameraFootprintFraction(x, z, x, z + CAM_DIST, CAM_COLS, CORRIDOR_R, gy + 1.55, camY);
+      return +(Math.max(0, Math.min(1, f)) * CAM_DIST).toFixed(2);
+    };
+    /* both questions, and the arm is only as long as the nearer answer */
+    const settled = (x, z) => Math.min(armSettled(x, z), footprintSettled(x, z));
     const blocked = (x, z) => settled(x, z) < MIN_SETTLED;
-    for (let i = 0; i < cands.length; i++) if (!blocked(cands[i].x, cands[i].z)) return { spawn: cands[i], tried: i + 1, fallback: cands[i].x === 0, settled: settled(cands[i].x, cands[i].z), rejected: rejected.slice(0, 12) };
-    return { spawn: { x: 0, z: 10 }, tried: cands.length, fallback: true, noneClear: true, rejected: rejected.slice(0, 12) };
+    /* a rejection reads as the distance it would have settled at, and the floor it missed */
+    const why = (x, z) => ({ x, z, settled: +settled(x, z).toFixed(2), arm: +armSettled(x, z).toFixed(2), footprint: +footprintSettled(x, z).toFixed(2), floor: MIN_SETTLED });
+    const nCols = CAM_COLS.length, nWorld = (world.colliders || []).length;
+    for (let i = 0; i < cands.length; i++) if (!blocked(cands[i].x, cands[i].z)) return { spawn: cands[i], tried: i + 1, fallback: cands[i].x === 0, ...why(cands[i].x, cands[i].z), nCols, nWorld, checked: cands.slice(0, i + 1).map(c => why(c.x, c.z)), rejected: rejected.slice(0, 12) };
+    return { spawn: { x: 0, z: 10 }, tried: cands.length, fallback: true, noneClear: true, nCols, nWorld, rejected: cands.slice(0, 8).map(c => why(c.x, c.z)).concat(rejected.slice(0, 8)) };
   })();
   /* #454 the library spots were cleared around the provisional spawn, because they are published before the merge and the
      probe can only run after it. On the live build that put a library lamp exactly where the probe then chose to stand: cleared
