@@ -2087,7 +2087,13 @@ async function handleApi(req, res, url, parts) {
          join handler is not the only door: a client that loads the page and pings never reaches it, and the probes that hit
          tonight did exactly that. The ping is the first request any client makes, so the label is written here as well, and
          first reason wins so a later ping cannot overwrite it. */
-      try { const why = suspectReason(req.headers, String(req.headers['user-agent'] || '')); if (why) await store.setJoinSuspect(player.id, why); } catch { /* a label must never fail a ping */ }
+      try { /* #466 the same marker the join path computes: a request that proves itself with the server's rig key is a test,
+             and a test is not a suspect. Without this a keyed rig that pings before it joins is labelled first, and first-write-wins
+             then keeps the label after the join has established what it is, so the account carries test_marker and join_suspect
+             and is excluded twice for two different reasons. Reviewer, 10:27pm on #464. */
+        const why = suspectReason(req.headers, String(req.headers['user-agent'] || ''));
+        const proved = markerFor(req.headers['x-vagro-test'], req.headers['user-agent'], req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest;
+        if (why && !proved) await store.setJoinSuspect(player.id, why); } catch { /* a label must never fail a ping */ }
       const firstGot = []; /* #313 filled below, at the writes themselves, and echoed to the client */
       player.lastSeen = Date.now();
       // While another tab owns this account's live vehicle claim, it also owns
