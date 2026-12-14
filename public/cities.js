@@ -2237,6 +2237,10 @@ const PLAZA_NOTCH = {
   { const p = beat(0.32, 'Setting the streetscape'); if (p && typeof p.then === 'function') await p; await slice(); }
   // streetscape: avenue trees, benches, bus shelters and crosswalks along the main roads
   { const spots = [];
+    /* #413 the spots that survived every clearance check are the city's street furniture, so the imported library can use the
+       same decisions the procedural furniture already made instead of inventing its own positions. Recorded here, placed by
+       the loader after the world is up. */
+    const libSpots = [];
     for (let t = -S + 12; t < S - 8; t += 13) { for (const side of [-8.2, 8.2]) { spots.push([side, t, 'tree']); spots.push([t, side, 'tree']); } }
     for (let t = -S + 20; t < S - 14; t += 27) { spots.push([5.6, t, 'bench']); spots.push([t, -5.6, 'bench']); }
     for (const [x, z] of [[7.4, -50], [-7.4, 38], [30, 7.4], [-60, -7.4]]) spots.push([x, z, 'shelter']);
@@ -2245,9 +2249,13 @@ const PLAZA_NOTCH = {
       if (Math.abs(x + 40) < 6 || Math.abs(z - 40) < 6) continue;
       if (colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 1.6) || places.some(p => p.name && Math.hypot(p.x - x, p.z - z) < p.r)) continue;
       if (kind === 'tree') { const t = PALMS.has(id) ? palm(.85 + R() * .3) : leafyTree(1, def.tree); t.position.set(x, .6, z); if (!PALMS.has(id)) t.scale.setScalar(.55 + R() * .25); world.add(t); occPush(t, PALMS.has(id)); colliders.push({ x, z, r: .5, h: PALMS.has(id) ? 11 : 5 }) /* leafy top ~4.3, palm top ~10.5 */; }
-      else if (kind === 'bench') { const alongZ = Math.abs(x) < Math.abs(z) ? false : true; put(world, box(alongZ ? .8 : 2.4, .45, alongZ ? 2.4 : .8, '#8a6a46'), x, 1.0, z); put(world, box(alongZ ? .2 : 2.4, .9, alongZ ? 2.4 : .2, '#8a6a46'), x + (alongZ ? .5 : 0), 1.5, z + (alongZ ? 0 : .5)); colliders.push({ x, z, r: 1.1, h: 2 }) /* bench back top ~1.95 */; }
+      else if (kind === 'bench') { const alongZ = Math.abs(x) < Math.abs(z) ? false : true;
+        libSpots.push({ x, z, kind: 'bench', yaw: alongZ ? Math.PI / 2 : 0 });
+        /* a kerbside bay beside the first benches: a vehicle belongs where a kerb is, and two is enough to read the scale */
+        if (libSpots.length <= 2) libSpots.push({ x: x * 1.32, z: z, kind: 'vehicle', yaw: alongZ ? Math.PI / 2 : 0 }); put(world, box(alongZ ? .8 : 2.4, .45, alongZ ? 2.4 : .8, '#8a6a46'), x, 1.0, z); put(world, box(alongZ ? .2 : 2.4, .9, alongZ ? 2.4 : .2, '#8a6a46'), x + (alongZ ? .5 : 0), 1.5, z + (alongZ ? 0 : .5)); colliders.push({ x, z, r: 1.1, h: 2 }) /* bench back top ~1.95 */; }
       else { put(world, box(3.6, .2, 1.8, '#4a5560'), x, 3.2, z); for (const sx of [-1.6, 1.6]) put(world, box(.15, 2.4, .15, '#4a5560'), x + sx, 2, z - .7); put(world, box(3.4, 1.6, .1, '#bfe4ff', { emissive: '#7fb8e8', emissiveIntensity: .15 }), x, 2.1, z - .8).castShadow = false; put(world, box(2.2, .4, .8, '#8a6a46'), x, 1.1, z); colliders.push({ x, z, r: 1.8, h: 4 }) /* stop roof top ~3.3 */; }
     }
+    if (world.userData) world.userData.librarySpots = libSpots;
     // crosswalk stripes either side of the main crossing and the ring crossings
     for (const [cx, cz, alongX] of [[0, 0, true], [0, 0, false], [-40, 0, false], [0, 40, true], [RING, 0, false], [-RING, 0, false], [0, RING, true], [0, -RING, true],
         [-40, 40, true], [-40, 40, false], [-40, RING, false], [-40, -RING, false], [RING, 40, true], [-RING, 40, true],
