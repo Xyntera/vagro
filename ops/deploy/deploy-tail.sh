@@ -1,0 +1,88 @@
+#!/bin/bash
+# Second half of the deploy gate: poll the GitHub "suite" check for the sha the gate pushed, merge the PR,
+# deploy the MERGED sha to Heroku, delete the branch, print DEPLOYED. Split out because a bash window here is
+# 120 s and the whole loop takes about three minutes; /tmp/deploy-state carries sha, branch and PR so nothing
+# is ever retyped. Run by deploy-all.sh; do not call by hand.
+S=/tmp/deploy-state
+[ -s "$S" ] || { echo "no $S: nothing to finish"; exit 1; }
+{ read -r SHA; read -r BR; read -r PR; } < "$S"
+RID=$(sed -n '4p' "$S"); CREATED=$(sed -n '5p' "$S"); MGATE=$(sed -n '6p' "$S")  # the merge sha THIS gate created, empty until it merges
+[ -n "$SHA" ] && [ -n "$PR" ] || { echo "BLOCKED: $S is incomplete"; exit 1; }
+# #416 the token comes from the environment first, so nothing secret lives in the repo; the vault path is only the
+# sandbox's way of filling it. See ops/deploy/README.md.
+GT="${GH_TOKEN:-$(cat "${GH_TOKEN_FILE:-$HOME/.vault/github-little-world-sui-push-token-dfd70d/password}" 2>/dev/null)}"
+[ -n "$GT" ] || { echo "BLOCKED: no GitHub token in GH_TOKEN (or GH_TOKEN_FILE)"; exit 1; }
+AH="authorization: Bearer $GT"; API=https://api.github.com/repos/Xyntera/vagro
+cd ${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh} || exit 1
+AUTH_GIT=(-c http.extraHeader="Authorization: Basic $(printf 'x-access-token:%s' "$GT" | base64 -w0)")
+fail() { echo "DEPLOY FAILED: $1"; exit 1; }
+echo "finishing $SHA (PR #$PR, branch $BR)"
+# A tail that was cut off (the shell window is 120 s) can be re-run: if the PR is already merged, go straight to the
+# build instead of trying to merge it twice. This happened once - the build succeeded but the window closed before the
+# script could clear its state file.
+PJ=$(curl -s -H "$AH" "$API/pulls/$PR" | jq -r '.merged, .merge_commit_sha' | tr '\n' ' ')
+# Say out loud which PR is about to be merged, and refuse anything that is not open. A closed PR is never merged here,
+# even though the API would allow it - that is how a superseded PR reached production once.
+PRSTATE=$(curl -s -H "$AH" "$API/pulls/$PR" | jq -r '.state // "missing"'); PRTITLE=$(curl -s -H "$AH" "$API/pulls/$PR" | jq -r '.title // "(no title)"')
+echo "about to finish PR #$PR [$PRSTATE] $PRTITLE (branch $BR, sha ${SHA:0:7})"
+if [ "$PRSTATE" != "open" ]; then
+  case "$(echo "$PJ" | awk '{print $1}')" in
+    true) echo "note: PR #$PR is $PRSTATE and already merged; going to the build of its merge commit, nothing is merged again";;
+    *) echo "REFUSING: PR #$PR is $PRSTATE, not open. Nothing merged, nothing deployed."; rm -f /tmp/deploy-state; exit 1;;
+  esac
+fi
+ALREADY=$(echo "$PJ" | awk '{print $1}'); ASHA=$(echo "$PJ" | awk '{print $2}')
+if [ "$ALREADY" = "true" ] && [ -n "$ASHA" ]; then
+  # A closed-and-merged PR may only be resumed when the commit about to be built is the merge THIS gate recorded. Anything
+  # else - merged by another actor, merged at a different sha, no sha recorded - is the hole that shipped a superseded PR.
+  if [ -z "$MGATE" ] || [ "$MGATE" != "$ASHA" ]; then
+    echo "REFUSING: PR #$PR is merged as $ASHA but this gate recorded no merge of its own (recorded: ${MGATE:-none}). Nothing merged, nothing deployed."
+    rm -f "$S"; exit 1
+  fi
+  echo "PR #$PR was merged as $ASHA by this gate (recorded) - skipping the check and the merge, going to the build"
+  SHA=$ASHA
+  H="${HEROKU_API_TOKEN:-$(cat "${HEROKU_TOKEN_FILE:-$HOME/.vault/heroku-api-token-little-kerala-glaqz-a00d76/password}" 2>/dev/null)}"
+[ -n "$H" ] || { echo "BLOCKED: no Heroku token in HEROKU_API_TOKEN (or HEROKU_TOKEN_FILE)"; exit 1; }; A=c52e760e-4426-42a2-9efb-780f670dafe5
+  BG=/tmp/bid-$$; rm -rf "$BG"; mkdir -p "$BG"; git archive "$SHA" | tar -x -C "$BG" 2>/dev/null; echo "${SHA:0:7}" > "$BG/build-id.txt"; tar -czf /tmp/src.tgz -C "$BG" .; rm -rf "$BG"
+  R=$(curl -s -X POST https://api.heroku.com/apps/$A/sources -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3")
+  PUT=$(echo "$R"|jq -r .source_blob.put_url); GET=$(echo "$R"|jq -r .source_blob.get_url)
+  curl -s -o /dev/null -X PUT -H "Content-Type:" --data-binary @/tmp/src.tgz "$PUT"
+  BID=$(curl -s -X POST https://api.heroku.com/apps/$A/builds -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3" -H "Content-Type: application/json" -d "{\"source_blob\":{\"url\":\"$GET\"}}" | jq -r .id)
+  for i in $(seq 1 24); do S3=$(curl -s https://api.heroku.com/apps/$A/builds/$BID -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3"|jq -r .status); [ "$S3" != pending ] && break; sleep 5; done; echo "heroku build: $S3"
+  [ "$S3" = "succeeded" ] || fail "Heroku build $BID ended $S3 for $SHA (main already has the merge)"
+  rm -f "$S"; echo "DEPLOYED $SHA via PR #$PR"; exit 0
+fi
+CS=""; for i in $(seq 1 30); do
+  CS=$(curl -s -H "$AH" "$API/commits/$SHA/check-runs" | jq -r '.check_runs[]? | select(.name=="suite") | "\(.status) \(.conclusion)"' | head -1)
+  case "$CS" in completed*) break;; esac
+  sleep 8
+done
+echo "github check: ${CS:-none}"
+case "$CS" in
+  "completed success") ;;
+  "") fail "no suite check reported for $SHA (workflow missing or disabled)";;
+  *) fail "the GitHub suite did not pass: $CS";;
+esac
+MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" -d '{"merge_method":"squash"}' | jq -r '.merged, .sha' | tr '\n' ' ')
+MERGED=$(echo "$MG" | awk '{print $1}'); MSHA=$(echo "$MG" | awk '{print $2}')
+[ "$MERGED" = "true" ] && [ -n "$MSHA" ] || fail "merging PR #$PR failed, so nothing was deployed"
+echo "PR #$PR merged as $MSHA"
+printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$SHA" "$BR" "$PR" "$RID" "$CREATED" "$MSHA" > "$S"  # this gate created this merge; a resume may build it
+git "${AUTH_GIT[@]}" fetch -q origin || fail "fetch after merge failed"
+git checkout -q "$MSHA" 2>/dev/null || { git "${AUTH_GIT[@]}" fetch -q origin && git checkout -q "$MSHA"; }
+curl -s -X DELETE -H "$AH" "$API/git/refs/heads/$BR" >/dev/null 2>&1
+SHA=$MSHA
+H="${HEROKU_API_TOKEN:-$(cat "${HEROKU_TOKEN_FILE:-$HOME/.vault/heroku-api-token-little-kerala-glaqz-a00d76/password}" 2>/dev/null)}"
+[ -n "$H" ] || { echo "BLOCKED: no Heroku token in HEROKU_API_TOKEN (or HEROKU_TOKEN_FILE)"; exit 1; }; A=c52e760e-4426-42a2-9efb-780f670dafe5
+BG=/tmp/bid-$$; rm -rf "$BG"; mkdir -p "$BG"; git archive "$SHA" | tar -x -C "$BG"; echo "${SHA:0:7}" > "$BG/build-id.txt"; tar -czf /tmp/src.tgz -C "$BG" .; rm -rf "$BG"
+R=$(curl -s -X POST https://api.heroku.com/apps/$A/sources -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3")
+PUT=$(echo "$R"|jq -r .source_blob.put_url); GET=$(echo "$R"|jq -r .source_blob.get_url)
+curl -s -o /dev/null -w "put %{http_code}\n" -X PUT -H "Content-Type:" --data-binary @/tmp/src.tgz "$PUT"
+BID=$(curl -s -X POST https://api.heroku.com/apps/$A/builds -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3" -H "Content-Type: application/json" -d "{\"source_blob\":{\"url\":\"$GET\"}}" | jq -r .id)
+[ -n "$BID" ] && [ "$BID" != "null" ] || fail "Heroku did not accept the build"
+echo "build $BID"
+for i in $(seq 1 24); do S2=$(curl -s https://api.heroku.com/apps/$A/builds/$BID -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3"|jq -r .status); [ "$S2" != pending ] && break; sleep 5; done; echo "heroku build: $S2"
+[ "$S2" = "succeeded" ] || fail "Heroku build $BID ended $S2 for $SHA (main already has the merge)"
+echo "$SHA" > /tmp/last-green-sha
+rm -f "$S"
+echo "DEPLOYED $SHA via PR #$PR"
