@@ -90,6 +90,19 @@ export const CITY_AIRPORTS = {
 /* #462 pitch only, per city. The distance used to sit beside it as 18 to 24 metres, and a street cannot deliver that: the
    clamp pulled Lima's 20 m arm to 3.41 m, so the number in the table was never the distance the camera settled at. The
    distance is solved now (assets/framing.js restingDistance), the same solve the hub's 8.85 was, and the probe reads it. */
+/* #465 the shape of a base, from the base. #458 asked whether the AABB was nearly square and whether its area was close to
+   the inscribed circle's, but a square AABB has exactly PI/4 = .785 of that ratio and a square and a circle share the same
+   box by construction, so that test could not tell them apart: it answered "round" for any square base and pushed the
+   inscribed disc, leaving the corners 0.414 x hw outside the collider where a player can walk into a visible corner.
+   A round base puts every vertex at the same distance from its centre; a square spreads them by sqrt(2). So the question is
+   the spread, and a spread we cannot call is a box, because a box over-detects and that is the direction this is allowed to
+   be wrong in. */
+export function baseShape(radii) {
+  let lo = Infinity, hi = 0, n = 0;
+  for (const r of radii) if (r > .05 && Number.isFinite(r)) { lo = Math.min(lo, r); hi = Math.max(hi, r); n++; }
+  const roundness = (n > 6 && lo > 0) ? hi / lo : Infinity; /* a handful of points cannot tell a circle from a square */
+  return { round: roundness < 1.12, roundness: Number.isFinite(roundness) ? +roundness.toFixed(2) : null, n };
+}
 export const SPAWN_FRAMING = { rio: -.05, seoul: 0, lima: 0, nairobi: -.05, jakarta: 0, lagos: 0, lisbon: 0, buenosaires: 0, toronto: 0, auckland: 0, marrakesh: 0, dubai: 0, beijing: 0, amsterdam: 0, rome: 0, stockholm: 0, kualalumpur: 0 };
 
 export const LANDMARK_NAMES = {
@@ -1999,11 +2012,20 @@ const PLAZA_NOTCH = {
        it is the circumscribing square whose corners reach 19.1 m - 5.6 m outside the visible edge, which is the defect #451
        removed from the shallow axis, moved to the diagonal. The question is what shape the base is, not which collider type we
        prefer: nearly square, and its area close to the inscribed circle's. */
-    const aspect = hw / hd, boxArea = 4 * hw * hd, discArea = Math.PI * Math.min(hw, hd) * Math.min(hw, hd);
-    const round = aspect > .9 && aspect < 1.1 && boxArea > 0 && discArea / boxArea > .72;
+    /* #465 the shape comes from the base's own vertices, not from its box: see baseShape above for why the box cannot answer. */
+    const radii = [];
+    { const v = new Vector3();
+      lm.traverse(o => {
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes) return;
+        const p0 = o.geometry.attributes.position; if (!p0) return;
+        const ob = new Box3().setFromObject(o); if (ob.min.y > 2.4) return;
+        const step = Math.max(1, Math.floor(p0.count / 240)); /* a base can carry thousands of vertices; 240 evenly spaced is enough */
+        for (let i = 0; i < p0.count; i += step) { v.fromBufferAttribute(p0, i).applyMatrix4(o.matrixWorld); radii.push(Math.hypot(v.x - cx, v.z - cz)); }
+      }); }
+    const { round, roundness } = baseShape(radii);
     if (round) colliders.push({ x: cx, z: cz, r: (hw + hd) / 2, h: 999 });
     else colliders.push({ x: cx, z: cz, hw, hd, h: 999 }); /* blocks at any altitude, as the disc did */
-    try { lm.userData = lm.userData || {}; lm.userData.base = { hw: +hw.toFixed(2), hd: +hd.toFixed(2), round }; } catch (_) {} }
+    try { lm.userData = lm.userData || {}; lm.userData.base = { hw: +hw.toFixed(2), hd: +hd.toFixed(2), round, roundness, n: radii.length }; } catch (_) {} }
   places.push({ name: null, x: 0, z: -26, r: 20 });
   if (id === 'newyork') extrasNY(world, colliders, places, R, roadAsphalt);
   // swimming pool (walkable water, slows and lowers the swimmer) + harbour for coastal cities
