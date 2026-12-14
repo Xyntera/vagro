@@ -8,11 +8,14 @@
    vertical field of view is fixed that fraction does not depend on the viewport width - which is what makes it computable
    where the spots are planned, with no renderer and no screenshot.
 
-   The two target fractions are framing choices, not physics: 0.24 of frame height at 390 wide, 0.19 at 1440. Solved for
-   distance with a 1.75 m avatar at fov 55 they give about 7.0 m and 8.8 m. Main set 0.24 for the phone on the frames (4:28pm)
-   and asked for that change alone - the pitch stays, because two changes at once cannot be told apart afterwards. */
+   One target fraction, not a curve. Main, 4:38pm: scaling by viewport width was solving a problem that does not exist,
+   because the vertical field of view is fixed - at the same distance a phone and a desktop already show the avatar at the same
+   fraction of frame height, so a per-width target only made the phone avatar bigger and let the tower crowd him. The solve
+   stays (a target fraction and the field of view decide the distance, so a future fov change carries the distance with it);
+   the target is one number, 0.19 of frame height, which at fov 55 and a 1.75 m avatar is 8.85 m on every screen. */
 
 export const AVATAR_H = 1.75;
+export const TARGET_AVATAR_FRACTION = 0.19;
 export const MAX_FRAME_FRACTION = 0.40;
 
 const tanHalf = fovDeg => Math.tan((fovDeg || 55) * Math.PI / 360);
@@ -48,10 +51,8 @@ export function avatarFraction(distance, fovDeg = 55) {
   return frameFraction(AVATAR_H, distance, fovDeg);
 }
 
-/* the resting distance that puts the avatar at the target fraction for this viewport width */
-export function restingDistance(width, fovDeg = 55) {
-  const w = Number(width) > 0 ? Number(width) : 1440;
-  const frac = w <= 480 ? .24 : w >= 1200 ? .19 : .24 + (.19 - .24) * (w - 480) / (1200 - 480);
-  const d = AVATAR_H / (frac * 2 * tanHalf(fovDeg));
+/* the resting distance that puts the avatar at the target fraction - one distance for every viewport */
+export function restingDistance(fovDeg = 55) {
+  const d = AVATAR_H / (TARGET_AVATAR_FRACTION * 2 * tanHalf(fovDeg));
   return Math.max(4.5, Math.min(15, +d.toFixed(2)));
 }
