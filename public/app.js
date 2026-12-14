@@ -5418,6 +5418,21 @@ async function loadCityBody(id, gen, opts) {
     const built = id === 'kerala' ? buildWorld(scene) : await buildCity(scene, id, pace, early);
     if (!alive()) throw cityLoadStop();
     worldData = applyDuskGrade(built);     pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */
+    /* #467 order: the probed spawn first, then the push-out. Reviewer, 10:27pm on #449: if the player is inside a collider at
+       the provisional spawn, the push can move him more than the 0.8 m the spawn correction tests, so the correction then
+       skips and he stays at the pushed point instead of the spawn the probe chose. Both are free points, so this is cosmetic,
+       but the order was backwards: correct the spawn, then push out of whatever the correction landed in. */
+    /* #454 the early hand-off spawns the player from the descriptor the builder can make before the merge, and the probe that
+       decides the real spawn can only run after it. So if he has not moved from where he was put down, put him where the probe
+       chose: measured live, Lima's descriptor said (-6.4, 10) while the player stood at (6.4, 10), on the side the probe had
+       just rejected for a lamp post. */
+    try {
+      const sp = built && built.spawn, from = state._spawnFrom;
+      if (sp && from && player && Math.hypot(player.x - from.x, player.z - from.z) < .8 && Math.hypot(sp.x - from.x, sp.z - from.z) > .05) {
+        spawnPlayer(sp.x, sp.z); state._spawnFrom = { x: sp.x, z: sp.z };
+        window.__spawnMoved = { from: [from.x, from.z], to: [sp.x, sp.z] };
+      }
+    } catch (e) { window.__spawnMoveErr = String((e && e.message) || e).slice(0, 120); }
     /* #460 the post-build reconcile, as one rule rather than a case per feature: after the full world lands, if the player is
        inside any collider in the FULL list, push him to the nearest free point and record it. The early hand-off starts play
        while the side streets, the road gate, the clothing venue, the fountain, the bandstand, the monument and generated parked
@@ -5439,17 +5454,6 @@ async function loadCityBody(id, gen, opts) {
         if (!done) window.__pushedOut = { from: [+player.x.toFixed(2), +player.z.toFixed(2)], to: null, rad: null };
       }
     } catch (e) { window.__pushOutErr = String((e && e.message) || e).slice(0, 120); }
-    /* #454 the early hand-off spawns the player from the descriptor the builder can make before the merge, and the probe that
-       decides the real spawn can only run after it. So if he has not moved from where he was put down, put him where the probe
-       chose: measured live, Lima's descriptor said (-6.4, 10) while the player stood at (6.4, 10), on the side the probe had
-       just rejected for a lamp post. */
-    try {
-      const sp = built && built.spawn, from = state._spawnFrom;
-      if (sp && from && player && Math.hypot(player.x - from.x, player.z - from.z) < .8 && Math.hypot(sp.x - from.x, sp.z - from.z) > .05) {
-        spawnPlayer(sp.x, sp.z); state._spawnFrom = { x: sp.x, z: sp.z };
-        window.__spawnMoved = { from: [from.x, from.z], to: [sp.x, sp.z] };
-      }
-    } catch (e) { window.__spawnMoveErr = String((e && e.message) || e).slice(0, 120); }
     mountLibraryArt(worldData, id);
     try { state._matMerged = dedupeMaterials(built && built.group ? built.group : scene); } catch (e) {} /* #285 identical materials become one instance */
   }
