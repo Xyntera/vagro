@@ -180,3 +180,21 @@ and only the tap, with no fallback) to the first frame the player can move, stor
 first-touch times. It is not a load time and must not be reported as one - on a cold arrival the world was already
 loading behind the card, so part of that wait is the join round trip. It is the wait the player actually had after
 committing, which is the number the onboarding funnel exists to answer.
+
+## 'input' is not a person (#385 follow-up)
+
+`load_tap_source = 'input'` means the browser reported a trusted event. It does not mean a person was there.
+
+A browser driven by automation - a capture rig, an ad shoot, a debugging protocol - produces `isTrusted: true` and lands
+in the `input` bucket exactly like a thumb on a phone. Measured Dec 14: two unmarked accounts (Explorer2508, ChatDesk)
+wrote 15 sessions in 36 minutes against production, every one reading `input`, with repeated cities and a burst pattern;
+nothing in the source label distinguished them from players. They were only visible by looking at the accounts. Both are
+now marked `test_marker = 'rig'`, and with them marked there were zero unmarked funnel sessions in that two-hour window -
+all of the traffic was automation.
+
+So `input` filters out synthetic clicks and boot replays. It does not filter out machines. Before treating an `input` row
+as a human: check the account's `test_marker`, the session burst and the name pattern, and put the `x-vagro-test` header
+on any browser we drive ourselves so the row is marked at the source instead of being swept up afterwards.
+
+Corollary for numbers: a `first_play_ms` from a rig is a rig's number. The first three production values (735, 760, 761 ms)
+came from Explorer2508 and are not a baseline for anything human.
