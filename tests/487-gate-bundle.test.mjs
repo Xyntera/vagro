@@ -20,8 +20,9 @@ assert.match(sh, /build_tree "\$B\/public"/, 'the gate builds through it');
 assert.match(sh, /build_tree "\$V\/public"/, 'and so does the verification');
 
 /* the staging path is fixed, because a random one makes the bundle unreproducible and the diff meaningless */
-assert.match(sh, /local B=\/tmp\/vagro-build/, 'the build stages at a fixed path');
-assert.match(sh, /local V=\/tmp\/vagro-build/, 'and the verification uses that same path, because the hash depends on it');
+assert.match(sh, /local B=\/tmp\/vagro-build-\$\$/, 'the build stages at a fixed per-run path');
+assert.match(sh, /local V=\/tmp\/vagro-build-\$\$/, 'and the verification uses that same path, because the hash depends on it');
+assert.ok(!/vagro-build"(\s|$)/m.test(sh), 'no shared path without a per-run suffix, which two concurrent runs would clobber');
 assert.ok(!/mktemp -d \/tmp\/vbuild/.test(sh), 'and no longer at a random one');
 assert.ok(!/local V=\/tmp\/vagro-verify/.test(sh), 'nor staged at a second fixed path, which fails the diff against its own directory');
 assert.match(sh, /chunk hash includes the chunk's path/, 'with the reason written down, so nobody restores mktemp for tidiness');
@@ -30,7 +31,7 @@ assert.match(sh, /chunk hash includes the chunk's path/, 'with the reason writte
 assert.match(sh, /^verify_dist\(\) \{/m, 'there is a verification');
 assert.match(sh, /git archive HEAD public \| tar -x -C "\$V"/, 'it builds the committed tree, not the working copy');
 assert.match(sh, /diff -rq "\$V\/public\/dist" public\/dist/, 'and diffs it against the committed bundle');
-assert.match(sh, /if \[ -n "\$D" \]; then\n\s+echo "BLOCKED: the committed bundle is not what a fresh build of this commit produces:"/, 'a difference blocks the gate');
+assert.match(sh, /BLOCKED: the committed bundle is not what a fresh build of this commit produces\. Either the bundle in the commit is stale or hand-edited, or the build stopped being deterministic/, 'a difference blocks the gate, and the message names both causes');
 assert.match(sh, /verify_dist \|\| exit 1/, 'and it is wired in with a hard stop');
 const commitAt = sh.indexOf('git commit -qm "$MSG"');
 const verifyAt = sh.indexOf('verify_dist || exit 1');

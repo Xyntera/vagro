@@ -53,7 +53,10 @@ build_dist() {
   # different chunk names for identical source: measured, two builds of the same tree under two mktemp dirs gave 26
   # different chunk names, and two builds under one fixed path were byte-identical. A reproducible bundle is what makes
   # verify_dist below a check rather than a coin toss.
-  local B=/tmp/vagro-build
+  # #488 per-run suffix: the fixed path must be the SAME for the build and the verification (the hash depends on it) and
+  # must not be shared between two gate runs, which would clobber each other's half-written tree. $$ is one shell, so both
+  # callers agree on it, and two runs never meet.
+  local B=/tmp/vagro-build-$$
   rm -rf "$B"; mkdir -p "$B" || return 1
   cp -r public "$B/public" || { rm -rf "$B"; return 1; }
   build_tree "$B/public" || { echo "BLOCKED: bundle build failed, not committed, not deployed"; rm -rf "$B"; return 1; }
@@ -71,13 +74,13 @@ verify_dist() {
   # #487 the SAME fixed path build_dist used, not a second one: the chunk hash includes the path, so building the committed
   # tree at /tmp/vagro-verify produced different chunk names from the same source and the diff failed on its own staging
   # directory. One path, used by both, is what makes the comparison a comparison.
-  local V=/tmp/vagro-build
+  local V=/tmp/vagro-build-$$
   rm -rf "$V"; mkdir -p "$V" || return 1
   git archive HEAD public | tar -x -C "$V" || { echo "BLOCKED: could not extract the committed tree"; rm -rf "$V"; return 1; }
   build_tree "$V/public" || { echo "BLOCKED: the committed tree does not build"; rm -rf "$V"; return 1; }
   local D; D=$(diff -rq "$V/public/dist" public/dist 2>&1 | head -8)
   if [ -n "$D" ]; then
-    echo "BLOCKED: the committed bundle is not what a fresh build of this commit produces:"
+    echo "BLOCKED: the committed bundle is not what a fresh build of this commit produces. Either the bundle in the commit is stale or hand-edited, or the build stopped being deterministic (esbuild hashing, or a staging path that differs between the two builds):"
     echo "$D"
     rm -rf "$V"; return 1
   fi
