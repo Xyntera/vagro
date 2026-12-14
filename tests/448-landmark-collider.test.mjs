@@ -14,8 +14,10 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 assert.match(cities, /lm\.traverse\(o => \{ if \(!o\.isMesh\) return; tmp\.setFromObject\(o\); if \(tmp\.min\.y <= 2\.4\) bb\.union\(tmp\); \}\)/,
   'the collider is measured from the geometry of the landmark the builder made, at its base');
 assert.match(cities, /if \(bb\.isEmpty\(\)\) bb\.setFromObject\(lm\)/, 'and falls back to the whole build rather than to no collider');
-assert.match(cities, /hw: Math\.max\(\.6, \(bb\.max\.x - bb\.min\.x\) \/ 2\)/, 'half-width from the built base');
-assert.match(cities, /hd: Math\.max\(\.6, \(bb\.max\.z - bb\.min\.z\) \/ 2\)/, 'half-depth from the built base');
+assert.match(cities, /const hw = Math\.max\(\.6, \(bb\.max\.x - bb\.min\.x\) \/ 2\), hd = Math\.max\(\.6, \(bb\.max\.z - bb\.min\.z\) \/ 2\);/, 'half-width and half-depth from the built base');
+/* #458 the cap reads the whole silhouette, the footprint reads the base - two boxes, because they answer different questions */
+assert.match(cities, /const hgt = bbFull\.max\.y - bbFull\.min\.y;/, 'the height cap reads the whole silhouette');
+assert.match(cities, /const round = aspect > \.9 && aspect < 1\.1 && boxArea > 0 && discArea \/ boxArea > \.72;/, 'a round base gets a disc rather than the circumscribing square');
 assert.ok(!/colliders\.push\(\{ x: 0, z: -26, r: lr, h: 999 \}\)/.test(cities), 'the circumscribing disc is gone');
 
 /* 2. the arrival ring is its own value, carried on the world */

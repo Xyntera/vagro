@@ -13,6 +13,10 @@ export let CITY_ITEMS = {};
 export let STAGE_THEMES = {};
 export let cityAmbienceKind = () => null;
 export let buildCity = async () => { throw new Error('city data not loaded yet'); };
+/* #459 the spawn probe and the spawn camera must agree on where the camera rests, so the framing table is a live binding here
+   like the rest of the city data. A read before loadCities() sees an empty map, and the probe falls back to the same defaults
+   app.js uses. */
+export let SPAWN_FRAMING = {};
 
 let mod = null;
 let pending = null;
@@ -29,6 +33,7 @@ export function loadCities() {
       STAGE_THEMES = m.STAGE_THEMES;
       cityAmbienceKind = m.cityAmbienceKind;
       buildCity = m.buildCity;
+      SPAWN_FRAMING = m.SPAWN_FRAMING;
       mod = m;
       return m;
     }).catch(err => { pending = null; throw err; });
