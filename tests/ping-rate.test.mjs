@@ -11,7 +11,7 @@ const join = async port => { const r = await fetch(`http://localhost:${port}/api
 const ping = (port, id, token, body) => fetch(`http://localhost:${port}/api/players/${id}/ping`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify(body || { x: 1, z: 2, city: 'kerala' }) }).then(r => r.status);
 
 // ---- boot1: small player bucket (8/3s), huge IP bucket ----
-let s1 = await boot(8961, { PING_RL_PLAYER: '8', PING_RL_WIN: '3000', PING_RL_IP: '1000' }, 'rl1');
+let s1 = await boot(8961, { PING_RL_PLAYER: '8', PING_RL_WIN: '800', PING_RL_IP: '1000' }, 'rl1');
 const A = await join(8961), B = await join(8961);
 
 // 1. valid-token spam: first 8 pass, then 429
@@ -24,7 +24,7 @@ T('other player unaffected', (await ping(8961, B.id, B.token)) === 200);
 // 3. invalid token cannot touch A's bucket: spam bad tokens, then window reset, A gets full 8 again
 let bad = []; for (let i = 0; i < 12; i++) bad.push(await ping(8961, A.id, 'deadbeef'.repeat(6)));
 T('bad token all 401', bad.every(c => c === 401), bad.join(','));
-await sleep(3200);
+await sleep(900);
 let again = []; for (let i = 0; i < 9; i++) again.push(await ping(8961, A.id, A.token));
 T('quota intact after bad-token spam (8 ok, 9th 429)', again.slice(0, 8).every(c => c === 200) && again[8] === 429, again.join(','));
 
@@ -33,12 +33,12 @@ let unk = []; for (let i = 0; i < 6; i++) unk.push(await ping(8961, 'p_nonexiste
 T('unknown id 404', unk.every(c => c === 404), unk.join(','));
 
 // 5. window actually resets (already shown in 3) + normal cadence passes
-await sleep(3200);
+await sleep(900);
 let cad = []; for (let i = 0; i < 5; i++) { cad.push(await ping(8961, A.id, A.token)); await sleep(400); }
 T('normal cadence 5x400ms all 200', cad.every(c => c === 200), cad.join(','));
 
 // 6. ping still persists pos/city (regression on actual behavior)
-await sleep(3200);
+await sleep(900);
 await ping(8961, A.id, A.token, { x: 12.5, z: -7.5, dir: 1, moving: true, city: 'mumbai', veh: 'bicycle' });
 const me = await (await fetch(`http://localhost:8961/api/players/${A.id}`, { headers: { authorization: 'Bearer ' + A.token } })).json();
 // 7. presence path intact: world shows the player with persisted pos/veh
