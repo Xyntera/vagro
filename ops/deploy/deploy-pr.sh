@@ -92,7 +92,10 @@ verify_dist() {
 # would be an error.
 syntax_check() {
   local f t rc=0
-  for f in public/app.js public/cities.js server.js; do
+  # #494 every module that goes through this door, not three hand-picked ones: the asset modules ship the same way and are
+  # covered by the same gap. Cheapest check first is the standing rule here: a parse error must fail in the first second,
+  # before the build, the 37 city builds and both gate passes.
+  for f in public/*.js public/assets/*.js server.js; do
     t=$(mktemp /tmp/syntax.XXXXXX.mjs) || return 1
     cp "$f" "$t" || { rm -f "$t"; return 1; }
     node --check "$t" 2>/tmp/syntax.log || { echo "BLOCKED: $f does not parse"; head -5 /tmp/syntax.log; rc=1; }
