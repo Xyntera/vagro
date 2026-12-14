@@ -73,6 +73,40 @@ agree there too, within 0.28 s. Corrected 2026-12-13.)
 has `players` can read the honest clock too. Never mix `progress.moved/pickup/stamp` (receipt times) with
 `funnel_sessions.first_*_ms` (event times) in one median.
 
+## One ruler for durations
+
+Every duration this funnel stores is on the browser's **monotonic** clock: `performance.now()` and the event's
+`timeStamp`, which share the page's time origin. That covers `first_move_ms`, `first_collect_ms`, `first_stamp_ms`,
+`first_play_ms`, `load_ms` and `load_tap_ms`, and the same three first-touch columns on `arrivals`.
+
+The wall clock is for dates, not durations: `started_at` (the row's insert time), `arrivals.started_at`,
+`players.joined_at`, and `players.progress.*` (receipt times, epoch milliseconds).
+
+**A wall-clock difference is not a duration.** Subtract two wall-clock timestamps and the answer moves if the device's
+clock is adjusted, resynced or set by the player - it can be negative, or hours long, with nothing in the row to say so.
+Two readings on the monotonic clock cannot: it only goes forward, at one rate, for the life of the page.
+
+Until 15 Dec 2026 the first-touch marks were wall-clock deltas (`Date.now()` minus `Date.now()`) while the load sample
+and the tap mark were already monotonic, so two rulers lived in one row and nothing recorded which family a number came
+from. Since #485 the tap clock is `performance.now()` too, so every stored duration is on one ruler and a device clock
+change cannot move any of them. The zero points did not change: t0 is still the tap, `started_at` is still the insert.
+
+**A negative duration is a clock jump, not a player.** The server refuses a negative `first_*_ms` and clamps a load
+sample into range, so one should never land. The check that it stays that way, worth running whenever a duration looks
+wrong:
+
+```sql
+SELECT 'funnel' AS tbl, session_id, first_move_ms, first_collect_ms, first_stamp_ms, first_play_ms, load_ms, load_tap_ms
+FROM funnel_sessions
+WHERE first_move_ms < 0 OR first_collect_ms < 0 OR first_stamp_ms < 0 OR first_play_ms < 0 OR load_ms < 0 OR load_tap_ms < 0
+UNION ALL
+SELECT 'arrivals', session_id, first_move_ms, first_collect_ms, first_stamp_ms, NULL, NULL, NULL
+FROM arrivals
+WHERE first_move_ms < 0 OR first_collect_ms < 0 OR first_stamp_ms < 0;
+```
+
+A row here means the write path stopped being one ruler, not that a player did something strange.
+
 ## Human filter (read this before any number)
 
 `test_marker IS NULL` is not the same as "a person". Three things slip through it, all of them ours: QA accounts named
