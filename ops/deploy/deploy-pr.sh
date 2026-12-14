@@ -1,4 +1,5 @@
 #!/bin/bash
+DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)  # #416 the gate calls its own copies, not whatever sits in the home directory
 # Gated deploy: nothing is pushed or deployed unless the EXACT commit passes the full suite.
 # 1) commit locally  2) export that commit to a clean dir and run all tests there
 # 3) any failure (or no tests) blocks; a failed test file may be retried ALONE once, must then pass
@@ -81,8 +82,15 @@ git fetch -q origin 2>/dev/null; [ -z "$TEST_REMOTE" ] && [ "$(git rev-parse HEA
 if ! git merge-base --is-ancestor origin/main HEAD; then
   echo "deploy commit is not on top of origin/main; rebasing it before the gate runs"
   if ! git rebase origin/main >/tmp/rebase.log 2>&1; then
-    echo "BLOCKED: the deploy commit does not rebase onto origin/main cleanly (see /tmp/rebase.log). Nothing pushed, nothing deployed."
-    exit 1
+    # The gate rebuilds the generated files itself (css, counts, dist), so a conflict in them is not a real conflict: take
+    # the deploy commit's side for those paths and carry on. Anything else conflicting is real and stops the gate.
+    GEN="public/dist public/style.min.css public/credits.html"
+    git checkout --ours -- $GEN 2>/dev/null; git add $GEN 2>/dev/null
+    if ! GIT_EDITOR=true git rebase --continue >>/tmp/rebase.log 2>&1; then
+      git rebase --abort 2>/dev/null
+      echo "BLOCKED: the deploy commit does not rebase onto origin/main cleanly outside the generated files (see /tmp/rebase.log). Nothing pushed, nothing deployed."
+      exit 1
+    fi
   fi
   MADE=1
   echo "rebased onto origin/main: $(git rev-parse --short HEAD) ($(git log -1 --format=%s))"
@@ -124,4 +132,4 @@ if [ -z "$PR" ]; then git "${AUTH_GIT[@]}" push -q --delete origin "$BR" 2>/dev/
 echo "PR #$PR opened for $SHA"
 printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$SHA" "$BR" "$PR" "run-$(date +%s)-$$" "$(date +%s)" "" > /tmp/deploy-state  # line 6 is the merge sha this gate creates, written after the merge
 if [ "${STOP_AFTER_PR:-0}" = "1" ]; then echo "STOPPED after opening PR #$PR on $SHA - run deploy-all.sh again to finish"; exit 0; fi
-. ${VAGRO_HOME:-/home/sandbox}/deploy-tail.sh
+. "$DEPLOY_DIR/deploy-tail.sh"
