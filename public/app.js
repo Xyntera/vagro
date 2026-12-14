@@ -3828,16 +3828,20 @@ async function mountLibraryArt(world, city) {
     const loadModel = url => new Promise((res, rej) => gl.load(url, g => res(g.scene), undefined, rej));
     const { models, failed } = await loadRecords(plan.slice, loadModel);
     if (gen !== _libGen) return; /* the player left this city while the slice was in flight */
+    /* the object that comes back from the dusk grade is not the world the builder made, and it has no .add: place into the
+       scene, which is where a world lives anyway, and take the ground from whichever of the two still answers */
+    const parent = (world && typeof world.add === 'function') ? world : scene;
+    const groundAt = (world && typeof world.groundY === 'function') ? world.groundY.bind(world) : (worldData && typeof worldData.groundY === 'function' ? worldData.groundY.bind(worldData) : null);
     const budget = (manifest.budget || {}).maxTrianglesPerCity || 0;
     const { placements, triangles } = planPlacements(city, spots, models.map(m => m.record), budget);
     let placed = 0;
     for (const pl of placements) {
       const m = models.find(x => x.record.id === pl.modelId); if (!m) continue;
       const o = m.object.clone(true);
-      const y = world.groundY ? world.groundY(pl.x, pl.z) : 0;
+      const y = groundAt ? groundAt(pl.x, pl.z) : 0;
       o.position.set(pl.x, y, pl.z); o.rotation.y = pl.yaw || 0;
       o.traverse(n => { if (n.isMesh) { n.castShadow = true; } });
-      world.add(o); placed++;
+      parent.add(o); placed++;
     }
     window.__libPlaced = placed; window.__libTris = triangles; window.__libFailed = failed.length;
   } catch (e) { window.__libError = String((e && e.message) || e).slice(0, 140); }
