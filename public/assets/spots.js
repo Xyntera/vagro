@@ -11,11 +11,11 @@ import { planPlacements, recordsForKind } from './place.js';
 
 export const SPOT_KEY = spot => spot.x + '|' + spot.z;
 
-export function planCityArt(city, spots, plan, budget) {
-  const slice = planPlacements(city, spots || [], plan.slice || [], budget);
+export function planCityArt(city, spots, plan, budget, view) {
+  const slice = planPlacements(city, spots || [], plan.slice || [], budget, view);
   const filled = new Set(slice.placements.map(SPOT_KEY));
   const propSpots = (spots || []).filter(s => s.kind === 'prop' && !filled.has(SPOT_KEY(s)));
   const offered = new Set(recordsForKind('prop'));
   const bgPool = (plan.rest || []).filter(r => offered.has(r.id)).slice(0, propSpots.length);
-  return { slicePlacements: slice.placements, sliceTriangles: slice.triangles, propSpots, bgPool };
+  return { slicePlacements: slice.placements, sliceTriangles: slice.triangles, propSpots, bgPool, rejected: slice.rejected };
 }
