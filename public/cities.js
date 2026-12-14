@@ -2261,7 +2261,10 @@ const PLAZA_NOTCH = {
       else if (kind === 'bench') { const alongZ = Math.abs(x) < Math.abs(z) ? false : true;
         _librarySpots.push({ x, z, kind: 'bench', yaw: alongZ ? Math.PI / 2 : 0 });
         /* a kerbside bay beside the first benches: a vehicle belongs where a kerb is, and two is enough to read the scale */
-        if (_librarySpots.length <= 2) _librarySpots.push({ x: x * 1.32, z: z, kind: 'vehicle', yaw: alongZ ? Math.PI / 2 : 0 }); put(world, box(alongZ ? .8 : 2.4, .45, alongZ ? 2.4 : .8, '#8a6a46'), x, 1.0, z); put(world, box(alongZ ? .2 : 2.4, .9, alongZ ? 2.4 : .2, '#8a6a46'), x + (alongZ ? .5 : 0), 1.5, z + (alongZ ? 0 : .5)); colliders.push({ x, z, r: 1.1, h: 2 }) /* bench back top ~1.95 */; }
+        if (_librarySpots.length <= 2) _librarySpots.push({ x: x * 1.32, z: z, kind: 'vehicle', yaw: alongZ ? Math.PI / 2 : 0 });
+        /* #428 a couple of prop spots per city even where there are no shelters - the hub has none, and without these the
+           background set has nowhere to land, which is how the first version of this shipped a background load that never ran */
+        if (_librarySpots.filter(sp => sp.kind === 'prop').length < 4) _librarySpots.push({ x: x * 0.72, z: z + 2.2, kind: 'prop', yaw: 0 }); put(world, box(alongZ ? .8 : 2.4, .45, alongZ ? 2.4 : .8, '#8a6a46'), x, 1.0, z); put(world, box(alongZ ? .2 : 2.4, .9, alongZ ? 2.4 : .2, '#8a6a46'), x + (alongZ ? .5 : 0), 1.5, z + (alongZ ? 0 : .5)); colliders.push({ x, z, r: 1.1, h: 2 }) /* bench back top ~1.95 */; }
       else if (kind === 'lamp') { _librarySpots.push({ x, z, kind: 'lamp', yaw: 0 }); }
       else if (kind === 'prop') { _librarySpots.push({ x, z, kind: 'prop', yaw: 0 }); }
       else { put(world, box(3.6, .2, 1.8, '#4a5560'), x, 3.2, z); for (const sx of [-1.6, 1.6]) put(world, box(.15, 2.4, .15, '#4a5560'), x + sx, 2, z - .7); put(world, box(3.4, 1.6, .1, '#bfe4ff', { emissive: '#7fb8e8', emissiveIntensity: .15 }), x, 2.1, z - .8).castShadow = false; put(world, box(2.2, .4, .8, '#8a6a46'), x, 1.1, z); colliders.push({ x, z, r: 1.8, h: 4 }) /* stop roof top ~3.3 */; }
