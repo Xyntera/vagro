@@ -79,6 +79,8 @@ for (const id of ['lima', 'paris', 'elysiumhub']) {
      the whole list, which is what actually guarantees every city once per release. */
   const off = Number(process.env.VAGRO_STRIDE_OFFSET) || 0;
   const list = process.env.VAGRO_SLOW === '1' ? all : all.filter((_, i) => (i + off) % 3 === 0);
+  /* #480 a failure has to be reproducible, so say which third this run checked rather than leaving it to be inferred */
+  console.log('# cities checked: ' + list.join(',') + (process.env.VAGRO_SLOW === '1' ? ' (all)' : ' (offset ' + off + ')'));
   const missing = [], threw = [];
   for (const id of list) {
     let w;
