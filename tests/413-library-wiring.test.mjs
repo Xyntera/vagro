@@ -31,6 +31,7 @@ assert.ok(/new MeshBasicMaterial\(\{ map: m\.map \|\| null/.test(app), 'flatteni
 assert.ok(/if \(tint && !m\.map\) flat\.color\.multiply\(tint\)/.test(app), 'the palette multiplies only materials with no texture: on a textured record every transform lost brightness or contrast (ops/LIBRARY-TINT.md)');
 assert.ok(/maxTrianglesPerCity/.test(fn), 'the placement respects the manifest budget');
 assert.ok(/loadRest\(bgPlan, loadModel/.test(fn), 'the background half is fetched once the slice is placed');
-assert.ok(/plan\.rest\.slice\(0, propSpots\.length\)/.test(fn), 'and only as many records as there are spots to put them in');
+assert.ok(/plan\.rest\.filter\(r => propIds\.has\(r\.id\)\)\.slice\(0, propSpots\.length\)/.test(fn), 'and only records a prop spot can take, as many as there are spots');
+assert.ok(/recordsForKind\('prop'\)/.test(fn), 'characters, people and buildings are never fetched for a prop spot');
 assert.ok(/propSpots\.shift\(\)/.test(fn), 'and it fills the prop spots the slice left empty, one per model');
 assert.ok(/\.catch\(\(\) => \{/.test(fn), 'a dead background fetch stays silent');

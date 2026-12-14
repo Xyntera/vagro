@@ -34,7 +34,7 @@ import { createLocalMap, drawExploreMap } from '/localmap.js';
 import { isJoinRefusal } from '/joinrefusal.js';
 import { planLibrary, forCity } from '/assets/plan.js'; /* #413 the imported library: what loads first */
 import { loadRecords, loadRest, fetchManifest } from '/assets/library-loader.js';
-import { planPlacements } from '/assets/place.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
+import { planPlacements, recordsForKind } from '/assets/place.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
 import { OUTFITS } from '/outfits.js';
 import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_BOARD_EMPTY, EVENTS_BOARD_ERROR } from '/events-states.js';
@@ -3882,7 +3882,10 @@ async function mountLibraryArt(world, city) {
         if (gen !== _libGen) return;
         /* only fetch what there is somewhere to put: 34 records were arriving to fill 4 prop spots, which is 660KB of
            geometry thrown away after it was paid for */
-        const bgPlan = { slice: [], rest: plan.rest.slice(0, propSpots.length) };
+        /* only the records a prop spot can actually take, and only as many as there are spots: the first version took the
+           first N of the background set, which meant fetching characters and buildings that no prop spot offers */
+        const propIds = new Set(recordsForKind('prop'));
+        const bgPlan = { slice: [], rest: plan.rest.filter(r => propIds.has(r.id)).slice(0, propSpots.length) };
         loadRest(bgPlan, loadModel, ({ object }) => {
           const spot = propSpots.shift();
           if (!spot) return;

@@ -34,6 +34,11 @@ export function hash32(str) {
   return h >>> 0;
 }
 
+/* Every record a kind can take, so a fetch can ask for only those instead of the whole background set. */
+export function recordsForKind(kind) {
+  return recordFor({ kind }) || [];
+}
+
 /* The record for a spot kind, or null when the library has nothing right for it. Never a substitute from another
    category: a bench spot with no bench record keeps the city's own bench. */
 export function recordFor(spot) {
