@@ -7,7 +7,9 @@ import { fileURLToPath } from 'url';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PORT = 8951;
 const DATA = '/tmp/lk-founder-' + process.pid + '.json';
-const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' });
+/* #396 the exemption needs the server's own key, so the test server is started with one and the declared test joins send it */
+const RIGKEY = 'founder-test-key';
+const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false', VAGRO_RIG_KEY: RIGKEY });
 delete env.DATABASE_URL; delete env.TRUST_PROXY;
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
 const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
@@ -33,24 +35,36 @@ ok(f1 === 1, 'first real player is Founder 1: ' + f1);
 const c1 = await claimed();
 ok(c1 === 1, 'counter is 1 after one real join: ' + c1);
 
-const rig = await join('RigOne', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 HeadlessChrome/120 Safari/537.36');
-ok(!!rig, 'headless player joined');
-ok(rig.founder === null, 'headless join response carries no Founder number: ' + JSON.stringify(rig.founder));
-const fr = await founderOf(rig.id);
-ok(fr === null, 'headless player has no Founder number at all: ' + JSON.stringify(fr));
+/* #396 a headless user agent is no longer exempt - the tooling an abuser reaches for first must not exempt itself - so this
+   join is an ordinary player and takes the next Founder number. */
+const headless = await join('HeadlessOne', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 HeadlessChrome/120 Safari/537.36');
+ok(!!headless, 'headless player joined');
+const fh = await founderOf(headless.id);
+ok(fh === 2, 'a headless user agent with no key is an ordinary player and takes Founder 2: ' + fh);
 const c2 = await claimed();
-ok(c2 === c1, 'counter did not move for the test player: ' + c1 + ' -> ' + c2);
+ok(c2 === 2, 'counter moved to 2 for it: ' + c2);
 
 const real2 = await join('RealTwo');
 const f2 = await founderOf(real2.id);
-ok(f2 === 2, 'the next real player takes number 2, not 3: ' + f2);
+ok(f2 === 3, 'the next player takes number 3: ' + f2);
 const c3 = await claimed();
-ok(c3 === 2, 'counter is 2 after the second real join: ' + c3);
+ok(c3 === 3, 'counter is 3 after the second ordinary join: ' + c3);
 ok(await founderOf(real.id) === 1, 'the first real number never moved');
 
+/* the header alone is not proof: a client can set it, so with no key this is an ordinary player */
 const hdr = await j('/api/join', { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (Macintosh) Chrome/120', 'x-vagro-test': '1' }, body: JSON.stringify({ name: 'HdrOne', district: 'none', adult: true }) });
-ok(hdr.b.player && hdr.b.player.founder === null, 'a join that declares itself a test carries no Founder number');
-ok(await founderOf(hdr.b.player.id) === null, 'declared test player has no Founder number');
+ok(!!hdr.b.player, 'the join went through');
+const fh2 = await founderOf(hdr.b.player.id);
+ok(fh2 === 4, 'a join that only claims to be a test still takes Founder 4: ' + JSON.stringify(fh2));
+const c4 = await claimed();
+ok(c4 === 4, 'and the counter moved for it: ' + c4);
+
+/* with the server's key, the exemption holds */
+const keyed = await j('/api/join', { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (Macintosh) Chrome/120', 'x-vagro-test': 'qa-founder', 'x-vagro-rig-key': RIGKEY }, body: JSON.stringify({ name: 'KeyedOne', district: 'none', adult: true }) });
+ok(keyed.b.player && keyed.b.player.founder === null, 'a keyed test join carries no Founder number: ' + JSON.stringify(keyed.b.player && keyed.b.player.founder));
+ok(await founderOf(keyed.b.player.id) === null, 'keyed test player has no Founder number');
+const c5 = await claimed();
+ok(c5 === 4, 'counter did not move for the keyed test player: ' + c5);
 
 console.log('founder-test-players: pass=' + pass + ' fail=' + fail);
 cleanup();
