@@ -1,0 +1,169 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "survival/survival__Trashcan",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "survival__Trashcan",
+    "url": "https://quaternius.com",
+    "author": "Quaternius",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 12216,
+    "asset_bytes": 22336,
+    "triangles": 739,
+    "vertices": 1329,
+    "draw_calls": 2,
+    "bounds_size": [
+      3.7165,
+      6.7512,
+      4.8588
+    ],
+    "textures": []
+  },
+  "output": {
+    "file": "survival__Trashcan.glb",
+    "bytes": 22644,
+    "gzip_bytes": 8846,
+    "triangles": 739,
+    "vertices": 1329,
+    "draw_calls": 2,
+    "bytes_geometry": 22644,
+    "bytes_textures": 0,
+    "bytes_json": 2232,
+    "size_m": [
+      0.6055,
+      1.1,
+      0.7917
+    ],
+    "bounds_min": [
+      -0.30277,
+      0.0,
+      -0.39583
+    ],
+    "bounds_max": [
+      0.30277,
+      1.1,
+      0.39583
+    ],
+    "textures": []
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 1.1
+    },
+    "authored_size_m": [
+      3.7165,
+      6.7512,
+      4.8588
+    ],
+    "final_size_m": [
+      0.6055,
+      1.1,
+      0.7917
+    ],
+    "uniform_scale": 0.162934,
+    "pivot_subtracted": [
+      0.0054,
+      -0.0001,
+      -0.2298
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION"
+    ],
+    "extensions_in_source": [
+      "KHR_mesh_quantization"
+    ],
+    "note": ""
+  },
+  "texture_files": [],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 2,
+    "draw_calls_out": 2,
+    "triangles_in": 739,
+    "triangles_out": 739,
+    "vertices_in": 1329,
+    "vertices_out": 1329,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 969,
+        "after": 969,
+        "degenerate_dropped": 0
+      },
+      {
+        "before": 360,
+        "after": 360,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 5e-05
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "survival/survival__Trashcan",
+    "name": "survival__Trashcan",
+    "source": "https://quaternius.com",
+    "author": "Quaternius",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "survival",
+    "file": "assets/survival/survival__Trashcan.glb",
+    "bytes": 22644,
+    "triangles": 739,
+    "faces_source": 739,
+    "height_m": 1.1,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 2,
+    "texture_bytes": 0,
+    "categories": [
+      "Props and clutter"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}

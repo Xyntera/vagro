@@ -1,0 +1,190 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "mini-characters/character-female-a",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "character-female-a",
+    "url": "https://kenney.nl/assets",
+    "author": "Kenney",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 72156,
+    "asset_bytes": 72156,
+    "triangles": 924,
+    "vertices": 1672,
+    "draw_calls": 2,
+    "bounds_size": [
+      0.8796,
+      0.8277,
+      0.4995
+    ],
+    "textures": [
+      {
+        "name": "colormap",
+        "px": [
+          512,
+          512
+        ],
+        "bytes": 10852
+      }
+    ]
+  },
+  "output": {
+    "file": "character-female-a.glb",
+    "bytes": 26584,
+    "gzip_bytes": 10788,
+    "triangles": 924,
+    "vertices": 964,
+    "draw_calls": 1,
+    "bytes_geometry": 26584,
+    "bytes_textures": 0,
+    "bytes_json": 1732,
+    "size_m": [
+      1.8067,
+      1.7,
+      1.026
+    ],
+    "bounds_min": [
+      -0.90333,
+      0.0,
+      -0.51299
+    ],
+    "bounds_max": [
+      0.90333,
+      1.7,
+      0.51299
+    ],
+    "textures": [
+      {
+        "name": "../textures/mini-characters__colormap.png",
+        "px": null,
+        "bytes": null
+      }
+    ]
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 1.7
+    },
+    "authored_size_m": [
+      0.8796,
+      0.8277,
+      0.4995
+    ],
+    "final_size_m": [
+      1.8067,
+      1.7,
+      1.026
+    ],
+    "uniform_scale": 2.053895,
+    "pivot_subtracted": [
+      0.0,
+      -0.0522,
+      -0.0421
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION",
+      "TEXCOORD_0"
+    ],
+    "extensions_in_source": [
+      "KHR_texture_transform"
+    ],
+    "note": ""
+  },
+  "texture_files": [
+    {
+      "uri": "textures/mini-characters__colormap.png",
+      "bytes": 10852,
+      "px": [
+        512,
+        512
+      ],
+      "shared": true
+    }
+  ],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 2,
+    "draw_calls_out": 1,
+    "triangles_in": 924,
+    "triangles_out": 924,
+    "vertices_in": 1672,
+    "vertices_out": 964,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 1672,
+        "after": 964,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 5.5e-05
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "mini-characters/character-female-a",
+    "name": "character-female-a",
+    "source": "https://kenney.nl/assets",
+    "author": "Kenney",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "mini-characters",
+    "file": "assets/mini-characters/character-female-a.glb",
+    "bytes": 26584,
+    "triangles": 924,
+    "faces_source": 924,
+    "height_m": 1.7,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 10852,
+    "categories": [
+      "Characters"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}

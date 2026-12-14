@@ -1,0 +1,164 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "furniture/furniture__Lamp",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "furniture__Lamp",
+    "url": "https://quaternius.com",
+    "author": "Quaternius",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 4064,
+    "asset_bytes": 4416,
+    "triangles": 108,
+    "vertices": 168,
+    "draw_calls": 2,
+    "bounds_size": [
+      0.2314,
+      1.0385,
+      0.2448
+    ],
+    "textures": []
+  },
+  "output": {
+    "file": "furniture__Lamp.glb",
+    "bytes": 4092,
+    "gzip_bytes": 1593,
+    "triangles": 108,
+    "vertices": 168,
+    "draw_calls": 1,
+    "bytes_geometry": 4092,
+    "bytes_textures": 0,
+    "bytes_json": 1399,
+    "size_m": [
+      0.3342,
+      1.5,
+      0.3536
+    ],
+    "bounds_min": [
+      -0.16709,
+      0.0,
+      -0.17679
+    ],
+    "bounds_max": [
+      0.16709,
+      1.5,
+      0.17679
+    ],
+    "textures": []
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 1.5
+    },
+    "authored_size_m": [
+      0.2314,
+      1.0385,
+      0.2448
+    ],
+    "final_size_m": [
+      0.3342,
+      1.5,
+      0.3536
+    ],
+    "uniform_scale": 1.444427,
+    "pivot_subtracted": [
+      0.0001,
+      0.0005,
+      0.0013
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION"
+    ],
+    "extensions_in_source": [
+      "KHR_mesh_quantization"
+    ],
+    "note": ""
+  },
+  "texture_files": [],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 2,
+    "draw_calls_out": 1,
+    "triangles_in": 108,
+    "triangles_out": 108,
+    "vertices_in": 168,
+    "vertices_out": 168,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 168,
+        "after": 168,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 5e-05
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "furniture/furniture__Lamp",
+    "name": "furniture__Lamp",
+    "source": "https://quaternius.com",
+    "author": "Quaternius",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "furniture",
+    "file": "assets/furniture/furniture__Lamp.glb",
+    "bytes": 4092,
+    "triangles": 108,
+    "faces_source": 108,
+    "height_m": 1.5,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 0,
+    "categories": [
+      "Props and clutter"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}

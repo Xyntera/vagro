@@ -1,0 +1,192 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "blocky-characters/character-d",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "character-d",
+    "url": "https://kenney.nl/assets",
+    "author": "Kenney",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 113596,
+    "asset_bytes": 113596,
+    "triangles": 72,
+    "vertices": 143,
+    "draw_calls": 6,
+    "bounds_size": [
+      1.6,
+      2.7,
+      0.8
+    ],
+    "textures": [
+      {
+        "name": "texture-d",
+        "px": [
+          1024,
+          1024
+        ],
+        "bytes": 13151
+      }
+    ]
+  },
+  "output": {
+    "file": "character-d.glb",
+    "bytes": 5060,
+    "gzip_bytes": 2205,
+    "triangles": 72,
+    "vertices": 143,
+    "draw_calls": 1,
+    "bytes_geometry": 5060,
+    "bytes_textures": 0,
+    "bytes_json": 1737,
+    "size_m": [
+      1.0074,
+      1.7,
+      0.5037
+    ],
+    "bounds_min": [
+      -0.5037,
+      0.0,
+      -0.25185
+    ],
+    "bounds_max": [
+      0.5037,
+      1.7,
+      0.25185
+    ],
+    "textures": [
+      {
+        "name": "../textures/blocky-characters__texture-d.png",
+        "px": null,
+        "bytes": null
+      }
+    ]
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 1.7
+    },
+    "authored_size_m": [
+      1.6,
+      2.7,
+      0.8
+    ],
+    "final_size_m": [
+      1.0074,
+      1.7,
+      0.5037
+    ],
+    "uniform_scale": 0.62963,
+    "pivot_subtracted": [
+      -0.0,
+      0.0,
+      0.0
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 27,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION",
+      "TANGENT",
+      "TEXCOORD_0"
+    ],
+    "extensions_in_source": [
+      "KHR_materials_unlit",
+      "KHR_texture_transform"
+    ],
+    "note": "animations and skins are not carried: the emitted mesh is the bind pose, static"
+  },
+  "texture_files": [
+    {
+      "uri": "textures/blocky-characters__texture-d.png",
+      "bytes": 13151,
+      "px": [
+        1024,
+        1024
+      ],
+      "shared": true
+    }
+  ],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 6,
+    "draw_calls_out": 1,
+    "triangles_in": 72,
+    "triangles_out": 72,
+    "vertices_in": 143,
+    "vertices_out": 143,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 143,
+        "after": 143,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 5.2e-05
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "blocky-characters/character-d",
+    "name": "character-d",
+    "source": "https://kenney.nl/assets",
+    "author": "Kenney",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "blocky-characters",
+    "file": "assets/blocky-characters/character-d.glb",
+    "bytes": 5060,
+    "triangles": 72,
+    "faces_source": 72,
+    "height_m": 1.7,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 13151,
+    "categories": [
+      "People"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}
