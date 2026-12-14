@@ -4,18 +4,33 @@
 <script>/* TEMP boot diagnostics (Dec 1): records first page error for remote debugging; remove after mobile-boot fix */
 window.addEventListener('error', function (e) { try { localStorage.setItem('lw.bootError', String(e.message || e.error) + ' @ ' + String(e.filename || '').split('/').pop() + ':' + e.lineno); } catch (_) {} }, true);
 window.addEventListener('unhandledrejection', function (e) { try { localStorage.setItem('lw.bootError', 'rej: ' + String(e.reason)); } catch (_) {} });</script>
-<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Vagro">
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#07090b" />
-<meta property="og:title" content="Vagro - Explore together" />
-<meta property="og:image" content="https://www.vagro.xyz/hero.jpg" />
 <title>Vagro - Explore together</title>
 <meta name="description" content="Vagro - a small multiplayer world in the browser. Walk, ride and collect across cities." />
+<!-- Dec 14: share tags. This file is served at /play (server.js:1346); the bare domain serves landing.html, which is a
+     different page, so og:url is /play rather than the domain root. Images are served from the repo, and og:image is
+     absolute because scrapers do not resolve relative URLs. -->
+<meta property="og:title" content="Vagro - Explore together" />
+<meta property="og:description" content="A small multiplayer world in the browser. Walk, ride and collect across cities." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://www.vagro.xyz/play" />
+<meta property="og:site_name" content="Vagro" />
+<meta property="og:image" content="https://www.vagro.xyz/share/meet-paris-1200x630.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Two players standing together on a Paris street in Vagro" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Vagro - Explore together" />
+<meta name="twitter:description" content="A small multiplayer world in the browser. Walk, ride and collect across cities." />
+<meta name="twitter:image" content="https://www.vagro.xyz/share/meet-paris-1200x630.jpg" />
 <link rel="stylesheet" href="/style.min.css" />
 <link rel="modulepreload" href="/dist/app.js" />
 <script>/* #207: offline page only - see /sw.js, which caches nothing but /offline.html */
