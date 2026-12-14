@@ -1,6 +1,9 @@
 // Echo Dance API: matchmaking, watch/input phases, submit, resolve, forfeit, auth.
 // Self-contained: spawns its own server on :8959 with a throwaway data file.
 import { spawn } from 'child_process';
+/* #478 poll for the condition with a ceiling instead of sleeping past a fixed window: a fast machine finishes at once, a slow one
+   still gets its ceiling. These waits were 4000 + 4600 + 4000 + 4500 ms of pure sleep. */
+async function waitFor(fn, ceiling = 8000, step = 100) { const t0 = Date.now(); for (;;) { if (await fn()) return true; if (Date.now() - t0 > ceiling) return false; await new Promise(r => setTimeout(r, step)); } }
 import { fileURLToPath } from 'url';
 import path from 'path'; import fs from 'fs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -30,7 +33,7 @@ const seq = r.b.game.seq || (await j('/api/players/' + a.id + '/echo', { headers
 r = await j('/api/players/' + a.id + '/echo/submit', { method: 'POST', headers: a.h, body: JSON.stringify({ seq: ['dance', 'dance', 'dance'] }) });
 ok(r.s === 409 && /watch first/.test(r.b.error), 'submit during watch rejected: ' + JSON.stringify(r.b.error));
 // wait out the watch window (1.2s + 3*0.8s = 3.6s)
-await new Promise(r2 => setTimeout(r2, 4000));
+await waitFor(async () => ((await j('/api/players/' + a.id + '/echo', { headers: a.h })).b.game || {}).phase === 'input');
 let va = (await j('/api/players/' + a.id + '/echo', { headers: a.h })).b.game;
 ok(va.phase === 'input' && va.seq === undefined && va.seqLen === 3, 'input phase: sequence hidden, length known');
 const correct = va._seq; // not served; use the earlier watch-phase copy
@@ -43,7 +46,7 @@ ok(r.s === 200 && r.b.game.round === 2, 'both correct -> round 2');
 await new Promise(r2 => setTimeout(r2, 100));
 const vb = (await j('/api/players/' + b.id + '/echo', { headers: b.h })).b.game;
 const seq2 = vb.seq;
-await new Promise(r2 => setTimeout(r2, 4600));
+await waitFor(async () => ((await j('/api/players/' + b.id + '/echo', { headers: b.h })).b.game || {}).phase === 'input');
 const bad = seq2.slice(); bad[0] = bad[0] === 'dance' ? 'party' : 'dance';
 await j('/api/players/' + a.id + '/echo/submit', { method: 'POST', headers: a.h, body: JSON.stringify({ seq: seq2 }) });
 r = await j('/api/players/' + b.id + '/echo/submit', { method: 'POST', headers: b.h, body: JSON.stringify({ seq: bad }) });
@@ -54,10 +57,10 @@ ok(r.s === 200 && r.b.game === null, 'leave after finish clears');
 r = await j('/api/players/' + b.id + '/echo/new', { method: 'POST', headers: b.h, body: '{"mode":"computer"}' });
 ok(r.s === 201 && r.b.game.status === 'playing' && r.b.game.players[1].bot === true, 'bot game starts immediately');
 const vb2 = (await j('/api/players/' + b.id + '/echo', { headers: b.h })).b.game; const seqb = vb2.seq;
-await new Promise(r2 => setTimeout(r2, 4000));
+await waitFor(async () => ((await j('/api/players/' + b.id + '/echo', { headers: b.h })).b.game || {}).phase === 'input');
 r = await j('/api/players/' + b.id + '/echo/submit', { method: 'POST', headers: b.h, body: JSON.stringify({ seq: seqb }) });
 ok(r.s === 200, 'bot game submit ok');
-await new Promise(r2 => setTimeout(r2, 4500));
+await waitFor(async () => { const g = (await j('/api/players/' + b.id + '/echo', { headers: b.h })).b.game || {}; return g.round >= 2 || g.status === 'finished'; });
 const vb3 = (await j('/api/players/' + b.id + '/echo', { headers: b.h })).b.game;
 ok(vb3.round >= 2 || vb3.status === 'finished', 'bot submitted too; round resolved (round ' + vb3.round + ' status ' + vb3.status + ')');
 r = await j('/api/players/' + b.id + '/echo/leave', { method: 'POST', headers: b.h, body: '{}' });
