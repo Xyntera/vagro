@@ -908,6 +908,9 @@ function firstTouches() {
   if (state._firstMoveMs != null && !got.firstMoveMs) out.firstMoveMs = state._firstMoveMs;
   if (state._firstCollectMs != null && !got.firstCollectMs) out.firstCollectMs = state._firstCollectMs;
   if (state._firstStampMs != null && !got.firstStampMs) out.firstStampMs = state._firstStampMs;
+  /* #385 the wait that answers the funnel's question: from the tap to the first frame the player can move. It is not a
+     load time - on a cold arrival the world was already loading behind the card - so it is named for what it times. */
+  if (state._firstPlayMs != null && !got.firstPlayMs) out.firstPlayMs = state._firstPlayMs;
   /* #371 the city-load sample goes once, on the next ping, and never in front of anything the player can feel */
   if (state._loadSample && !got.load) out.load = state._loadSample;
   return Object.keys(out).length ? out : null;
@@ -3817,6 +3820,7 @@ function loop(t) {
         if (!state._loadSample || (usable && !state._loadSampleUsable)) { state._loadSample = next; state._loadSampleUsable = usable; }
       } catch (e) { /* measurement only */ }
     }
+    try { touch('_firstPlayMs'); } catch (e) { /* measurement only */ } /* #385 first playable frame of the session */
     state._cityBusy = false;
     state._cityReveal = 0;
   }
