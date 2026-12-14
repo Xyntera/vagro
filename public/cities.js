@@ -3390,21 +3390,39 @@ const PLAZA_NOTCH = {
     const cands = [];
     for (let d = 6.4; d <= 9.6; d += .8) for (const sg of [1, -1]) cands.push({ x: +(sg * d).toFixed(2), z: 10 });
     cands.push({ x: 0, z: 10 });
-    const rc = new Raycaster(), dirs = [];
-    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; dirs.push(new Vector3(Math.sin(a), 0, Math.cos(a))); }
+    /* #456 a geometry query, not a ray sample. Eight rays missed a 0.15 m lamp post at 1.4 m (it subtends about 6 degrees);
+       sixty would miss a sign post, a bollard or a railing for the same reason, and the question is not "did a ray hit
+       something" but "is there solid geometry inside this cylinder". So: broad phase on bounding boxes against the cylinder's
+       box - which cannot miss an object whose box overlaps it, and a thin pole's box does - then a vertex test on the
+       survivors, which is exact for the purpose and cheap because it only runs on the few meshes that passed. */
     const blocked = (x, z) => {
-      const cx = x, cz = z + camBack;
-      for (const dy of [.6, 1.7, 2.8]) {
-        const o = new Vector3(cx, gy + dy, cz);
-        for (const d of dirs) { rc.set(o, d); rc.near = 0; rc.far = R;
-          const hit = rc.intersectObject(world, true).filter(h => h.object.visible && h.object.type === 'Mesh' && h.distance < R)[0];
-          if (hit) return true; }
-      }
-      return false;
+      const R = 2.5, cx = x, cz = z + camBack, y0 = gy + .3, y1 = gy + 3.2;
+      const cyl = new Box3(new Vector3(cx - R, y0, cz - R), new Vector3(cx + R, y1, cz + R));
+      let hit = false;
+      world.traverse(o => {
+        if (hit || !o.isMesh || !o.visible || !o.geometry) return;
+        const bb = new Box3().setFromObject(o);
+        if (!bb.intersectsBox(cyl)) return;                      /* broad phase: cannot miss an overlapping box */
+        const pos = o.geometry.attributes && o.geometry.attributes.position;
+        if (!pos) { hit = true; return; }
+        o.updateWorldMatrix(true, false);
+        const m = o.matrixWorld, v = new Vector3();
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(m);
+          if (v.x < cx - R || v.x > cx + R || v.z < cz - R || v.z > cz + R || v.y < y0 || v.y > y1) continue;
+          if (Math.hypot(v.x - cx, v.z - cz) <= R) { hit = true; return; }   /* fine phase: a vertex inside the cylinder */
+        }
+      });
+      return hit;
     };
     for (let i = 0; i < cands.length; i++) if (!blocked(cands[i].x, cands[i].z)) return { spawn: cands[i], tried: i + 1, fallback: cands[i].x === 0 };
     return { spawn: { x: 0, z: 10 }, tried: cands.length, fallback: true, noneClear: true };
   })();
+  /* #454 the library spots were cleared around the provisional spawn, because they are published before the merge and the
+     probe can only run after it. On the live build that put a library lamp exactly where the probe then chose to stand: cleared
+     around (+6.4, 10), spawned at (-6.4, 10). So the clearance is re-applied around the point the probe actually chose. */
+  { const sp = spawnProbe.spawn, keep = _librarySpots.filter(k => Math.hypot(k.x - sp.x, k.z - sp.z) >= 12);
+    if (keep.length !== _librarySpots.length) { _librarySpots.length = 0; for (const k of keep) _librarySpots.push(k); } }
   const full = coreDescriptor();
   full.spawn = spawnProbe.spawn;
   full.spawnProbe = spawnProbe;

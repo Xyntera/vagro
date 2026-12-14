@@ -56,7 +56,9 @@ for (const id of ['lima', 'paris', 'marrakesh']) {
   else assert.equal(w.spawn.x, 0, id + ' a fallback spawn is the centreline');
 }
 const probeSrc = readFileSync(new URL('../public/cities.js', import.meta.url), 'utf8');
-assert.match(probeSrc, /rc\.intersectObject\(world, true\)/, 'the probe tests the real merged geometry');
+assert.match(probeSrc, /world\.traverse\(o => \{/, 'the probe walks the real merged geometry');
+assert.match(probeSrc, /if \(!bb\.intersectsBox\(cyl\)\) return;/, 'broad phase: bounding boxes against the cylinder box, which cannot miss an overlapping object');
+assert.match(probeSrc, /if \(Math\.hypot\(v\.x - cx, v\.z - cz\) <= R\) \{ hit = true; return; \}/, 'fine phase: a vertex inside the cylinder');
 assert.match(probeSrc, /const R = 2\.5, camBack = 8\.85 \* Math\.cos\(\.12\)/, 'the cylinder is round the camera position, not the avatar');
 assert.match(probeSrc, /full\.spawnProbe = spawnProbe;/, 'and the outcome is carried on the world for a rig to read');
 
