@@ -3395,28 +3395,76 @@ const PLAZA_NOTCH = {
        something" but "is there solid geometry inside this cylinder". So: broad phase on bounding boxes against the cylinder's
        box - which cannot miss an object whose box overlaps it, and a thin pole's box does - then a vertex test on the
        survivors, which is exact for the purpose and cheap because it only runs on the few meshes that passed. */
-    const blocked = (x, z) => {
-      const R = 2.5, cx = x, cz = z + camBack, y0 = gy + .3, y1 = gy + 3.2;
-      const cyl = new Box3(new Vector3(cx - R, y0, cz - R), new Vector3(cx + R, y1, cz + R));
-      let hit = false;
+    /* #457 the view corridor, not the surroundings.
+
+       Main, 6:21pm: a camera 2.5 m from a wall is not bad, and a camera 1.38 m from a lamp post is bad - not because of the
+       distance but because the pole stands between the lens and what the lens is pointed at. No radial clearance test can tell
+       those apart, because it does not know which way the camera faces. So the test is the corridor the camera actually looks
+       down: a capsule from the lens to two metres past the player, half a metre in radius, tested against the geometry crossing
+       it - triangle edges clipped against the capsule axis, so a pole whose only vertices are at its base and its top cannot
+       hide in a gap between a fixed y band, which is what the vertex version did. Every rejection names the object that caused
+       it, because one object per candidate is a thing a person can look at. */
+    const ARM = [3.0, 3.4, 4.5, 6.0, 7.5, 9.0]; /* the distances the camera can rest at, including the occlusion clamp's 3.41 in Lima */
+    const CORRIDOR_R = .5;
+    const segSeg = (p1, q1, p2, q2) => {
+      const d1 = q1.clone().sub(p1), d2 = q2.clone().sub(p2), r = p1.clone().sub(p2);
+      const a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(r), EPS = 1e-9;
+      let s = 0, t = 0;
+      if (a <= EPS && e <= EPS) return r.length();
+      if (a <= EPS) { t = Math.max(0, Math.min(1, f / e)); }
+      else {
+        const c = d1.dot(r);
+        if (e <= EPS) { s = Math.max(0, Math.min(1, -c / a)); }
+        else {
+          const b = d1.dot(d2), den = a * e - b * b;
+          s = den > EPS ? Math.max(0, Math.min(1, (b * f - c * e) / den)) : 0;
+          t = (b * s + f) / e;
+          if (t < 0) { t = 0; s = Math.max(0, Math.min(1, -c / a)); }
+          else if (t > 1) { t = 1; s = Math.max(0, Math.min(1, (b - c) / a)); }
+        }
+      }
+      const c1 = p1.clone().add(d1.multiplyScalar(s)), c2 = p2.clone().add(d2.multiplyScalar(t));
+      return c1.distanceTo(c2);
+    };
+    world.updateMatrixWorld(true);
+    const rejected = [];
+    const blockedAt = (x, z, back) => {
+      const camY = gy + 1.55 + Math.sin(.12) * back;
+      const A = new Vector3(x, camY, z + back);            /* the lens */
+      const B = new Vector3(x, gy + 1.55, z - 2);          /* two metres past the player */
+      const cb = new Box3().setFromPoints([A, B]).expandByScalar(CORRIDOR_R);
+      let hit = null;
       world.traverse(o => {
         if (hit || !o.isMesh || !o.visible || !o.geometry) return;
         const bb = new Box3().setFromObject(o);
-        if (!bb.intersectsBox(cyl)) return;                      /* broad phase: cannot miss an overlapping box */
-        const pos = o.geometry.attributes && o.geometry.attributes.position;
-        if (!pos) { hit = true; return; }
-        o.updateWorldMatrix(true, false);
-        const m = o.matrixWorld, v = new Vector3();
-        for (let i = 0; i < pos.count; i++) {
-          v.fromBufferAttribute(pos, i).applyMatrix4(m);
-          if (v.x < cx - R || v.x > cx + R || v.z < cz - R || v.z > cz + R || v.y < y0 || v.y > y1) continue;
-          if (Math.hypot(v.x - cx, v.z - cz) <= R) { hit = true; return; }   /* fine phase: a vertex inside the cylinder */
+        if (!bb.intersectsBox(cb)) return;
+        const pos = o.geometry.attributes && o.geometry.attributes.position, idx = o.geometry.index;
+        if (!pos) { hit = { col: null, size: 'no position' }; return; }
+        const m = o.matrixWorld, va = new Vector3(), vb = new Vector3(), vc = new Vector3(), sz = new Vector3();
+        bb.getSize(sz);
+        const triCount = idx ? idx.count / 3 : pos.count / 3;
+        for (let t = 0; t < triCount && !hit; t++) {
+          const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+          va.fromBufferAttribute(pos, i0).applyMatrix4(m); vb.fromBufferAttribute(pos, i1).applyMatrix4(m); vc.fromBufferAttribute(pos, i2).applyMatrix4(m);
+          if (Math.max(va.x, vb.x, vc.x) < cb.min.x || Math.min(va.x, vb.x, vc.x) > cb.max.x) continue;
+          if (Math.max(va.z, vb.z, vc.z) < cb.min.z || Math.min(va.z, vb.z, vc.z) > cb.max.z) continue;
+          if (Math.max(va.y, vb.y, vc.y) < cb.min.y || Math.min(va.y, vb.y, vc.y) > cb.max.y) continue;
+          for (const [p0, p1] of [[va, vb], [vb, vc], [vc, va]]) {
+            if (segSeg(p0, p1, A, B) <= CORRIDOR_R) {
+              hit = { col: o.material && o.material.color ? '#' + o.material.color.getHexString() : null,
+                size: [+sz.x.toFixed(1), +sz.y.toFixed(1), +sz.z.toFixed(1)],
+                at: [+p0.x.toFixed(1), +p0.y.toFixed(1), +p0.z.toFixed(1)] };
+              return;
+            }
+          }
         }
       });
-      return hit;
+      if (hit) rejected.push({ x, z, back, by: hit });
+      return !!hit;
     };
-    for (let i = 0; i < cands.length; i++) if (!blocked(cands[i].x, cands[i].z)) return { spawn: cands[i], tried: i + 1, fallback: cands[i].x === 0 };
-    return { spawn: { x: 0, z: 10 }, tried: cands.length, fallback: true, noneClear: true };
+    const blocked = (x, z) => ARM.some(back => blockedAt(x, z, back));
+    for (let i = 0; i < cands.length; i++) if (!blocked(cands[i].x, cands[i].z)) return { spawn: cands[i], tried: i + 1, fallback: cands[i].x === 0, rejected: rejected.slice(0, 12) };
+    return { spawn: { x: 0, z: 10 }, tried: cands.length, fallback: true, noneClear: true, rejected: rejected.slice(0, 12) };
   })();
   /* #454 the library spots were cleared around the provisional spawn, because they are published before the merge and the
      probe can only run after it. On the live build that put a library lamp exactly where the probe then chose to stand: cleared
