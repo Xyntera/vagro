@@ -1780,6 +1780,21 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
    the paragraph itself is desktop-only. */
 @media (max-width: 640px) { #discovery-hud { display: none !important; } } /* #320 the same collision reaches 521-640 (foldables, portrait tablets): the paragraph at top 138 touches the chip at top 114 */
 
+/* #384 the join card must sit on the page, not hang off its bottom edge. Measured at 1440x900 on the live card:
+   the panel's bottom edge was at exactly 900, the viewport bottom, with the overlay's padding at 0, and its content was
+   not clipped (scrollHeight 546 = clientHeight 546) - it was flush, not cut. On a phone that reads as a bottom sheet on
+   purpose, so the phone keeps padding 0 and only the wide layout gets a margin. The max-height guard is for a short
+   window, where the panel must scroll instead of running past the edge. */
+#onboard.lk-overlay { --ob-pb: 0px; --ob-px: 0px; }
+@media (min-width: 900px) {
+  #onboard.lk-overlay { --ob-pb: 28px; --ob-px: 24px; }
+  #onboard .lk-onboard { max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px); }
+}
+@media (max-height: 660px) {
+  #onboard.lk-overlay { --ob-pb: 12px; }
+  #onboard .lk-onboard { max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); }
+}
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
