@@ -28,5 +28,5 @@ assert.ok(/clone\(true\)/.test(fn), 'each placement clones the loaded model inst
 assert.ok(/flattenToCity\(o, LIBRARY_TINT\)/.test(fn), 'each placed model is flattened and tinted into the city material model');
 assert.ok(/const LIBRARY_TINT = '#ffb066'/.test(app), 'the tint is the measured one, with its reasoning in ops/LIBRARY-TINT.md');
 assert.ok(/new MeshBasicMaterial\(\{ map: m\.map \|\| null/.test(app), 'flattening keeps the texture as the colour source and drops the lit model');
-assert.ok(/flat\.color\.multiply\(tint\)/.test(app), 'and the palette is multiplied in when a tint is given');
+assert.ok(/if \(tint && !m\.map\) flat\.color\.multiply\(tint\)/.test(app), 'the palette multiplies only materials with no texture: on a textured record every transform lost brightness or contrast (ops/LIBRARY-TINT.md)');
 assert.ok(/maxTrianglesPerCity/.test(fn), 'the placement respects the manifest budget');
