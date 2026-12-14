@@ -53,6 +53,14 @@ export function avatarFraction(distance, fovDeg = 55) {
 
 /* the resting distance that puts the avatar at the target fraction - one distance for every viewport */
 export function restingDistance(fovDeg = 55) {
-  const d = AVATAR_H / (TARGET_AVATAR_FRACTION * 2 * tanHalf(fovDeg));
-  return Math.max(4.5, Math.min(15, +d.toFixed(2)));
+  return restingDistanceInfo(fovDeg).distance;
+}
+
+/* The same solve, but it says when the clamp absorbed the answer. Main, 5:12pm: a clamp that silently absorbs a field-of-view
+   change hides the fact that the avatar has stopped being the target fraction. A caller that wants the number uses
+   restingDistance; a caller that wants to know whether the framing is still the one it asked for reads this. */
+export function restingDistanceInfo(fovDeg = 55) {
+  const want = AVATAR_H / (TARGET_AVATAR_FRACTION * 2 * tanHalf(fovDeg));
+  const distance = Math.max(4.5, Math.min(15, +want.toFixed(2)));
+  return { distance, wanted: +want.toFixed(2), clamped: Math.abs(distance - want) > .005, fraction: +avatarFraction(distance, fovDeg).toFixed(3), target: TARGET_AVATAR_FRACTION };
 }
