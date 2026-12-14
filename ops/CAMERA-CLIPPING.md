@@ -52,7 +52,7 @@ So the kerala branches are deliberate dead weight, not a city one flag away from
 Kerala stays retired, it is not to be restored, and the branches are only to be cleaned up when there is genuinely
 nothing else to do and never before a launch. Do not "fix" this by putting the city back.
 
-## The join card's camera collapses onto the player, and we are leaving it (#389 note)
+## The join card's camera collapsed onto the player (#389 note; fixed in #390)
 
 What happens: while the join card is up, the camera ends up 0.37 m from the player instead of the 10 m spawn framing.
 On a phone the frame is flat sky with a hard black wedge of the avatar's own head in the top-right corner; at 1440x900 it
@@ -70,8 +70,12 @@ Measured, live site, 390x844 unless said otherwise:
   9.56 m to 7.44 m of `_v`, and the next frame it is back at 9.56 m. So something between frames moves it back toward the
   target, and that something has not been found.
 
-Not found, deliberately stopped: this had four passes. Main's limit, 14 Dec: if the unthrottled run reproduced and the
-desired-position pass did not settle it, the frame stays as it is. It is a backdrop behind a card on a free-to-play join
-screen, and it does not get a fifth pass. Do not reopen it as a quick fix - if it is ever worth another go, start from the
-"something moves the camera between frames" line above, and count frames rather than seconds, because this box renders at
-4 to 8 fps under software rendering and a "twelve second" frame is only ~48 frames.
+Found, in #390: the writer was `camGuard()`, the collider guard that keeps the camera out of walls. It fired on 35 of 36
+frames while the card was up and walked the camera onto the avatar's head at its 15% pull-in floor, because the pre-reveal
+player position (-18, -105) sits inside a collider's 0.7 m margin - the player is not where they will be until the reveal
+moves them to (0, -17). At play it fired on 0 of 9 frames. The guard now returns immediately while the stage is onboard;
+nothing else about it changed, and the camera holds the spawn framing at 9.93 m until the tap.
+
+Kept because the measurements are still the useful part: every parameter that is nominal during the card, the counter that
+exonerated the transition clamp, and the rule this thread taught - count frames, not seconds, because this box renders at
+4 to 8 fps under software rendering and a "twelve second" frame is only about 48 frames.
