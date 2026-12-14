@@ -1852,6 +1852,9 @@ async function meetJoin() {
 }
 /* #249 first run: the spire is described as where every explorer starts, so a new player starts at the edge of its stamp ring,
    a few metres out, and the first stamp lands within seconds of the world loading instead of 35 seconds of holding forward. */
+/* #481 the field of view the camera aims at, in one place: the spawn solve and the per-frame ease both read it, so the distance
+   the player spawns at and the fov they end up looking through cannot be solved for different numbers. */
+function baseFov() { return (state._protoPrague && !fpMode && innerWidth < 640) ? 72 : 55; }
 function firstRunSpawn(x, z) {
   try {
     if (state.city !== 'elysiumhub') return [x, z];
@@ -3409,7 +3412,7 @@ function updateCamera(dt) {
     //614 lower the ordinary on-foot aim; preserve the settled stage aim and vehicle/FP branches.
     { const oc = cam._occ || 0, ahead = oc * 1.2, stageLower=!vk&&state.city!=='kerala'&&onStage(player.x,player.z)?.5:0;cam._stageLower=(cam._stageLower||0)+(stageLower-(cam._stageLower||0))*Math.min(1,dt*6);camera.lookAt(cam.target.x + Math.sin(cam.yaw) * ahead, cam.target.y + (state.city === 'kerala' ? 0 : vk ? 1.1 : .6) - cam._stageLower - oc * 1.0, cam.target.z + Math.cos(cam.yaw) * ahead); }
   }
-  { const fovT = (state._protoPrague&&!fpMode&&innerWidth<640?72:55) * (1 + (reducedMotion() ? 0 : .1 * cam._spd)); // mild speed FOV stretch, smoothed
+  { const fovT = baseFov() * (1 + (reducedMotion() ? 0 : .1 * cam._spd)); // mild speed FOV stretch, smoothed
     if (Math.abs(camera.fov - fovT) > .02) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
   //623 Keep the on-stage body above its own card when there is clear space below the HUD.
   // Cache the card geometry until its content, action lane or viewport changes. No camera position,
@@ -5403,7 +5406,7 @@ async function loadCityBody(id, gen, opts) {
   const prevCity = state.city;
   if(prevCity&&prevCity!==id&&V.joining&&!V.on)voiceLeave();
   state.city = id; state.districtIdx = -1; state._round = undefined;
-  if (id !== 'kerala') { cam.pitch = id === 'elysiumhub' ? .12 : .05; cam.dist = restingDistance(); window.__camRest = restingDistanceInfo(camera.fov); /* #462 every city takes the same solve now: the framing table's 18 to 24 m was a distance a street cannot deliver, and the clamp was pulling it to 3.41 in Lima */ /* #445 the hub's first frame is the shop window: the resting distance is solved from the viewport so the avatar covers about 30% of the frame height on a phone and 19% on a desktop, instead of a constant that read as a bust on both */ /* #301 first-frame framing: the hub spawn showed mostly bare plaza (bottom 40% of the phone frame) with the avatar high and small; closer and less downward puts the plaza and the city ahead in that space */ /* #181 lower, farther spawn camera: less asphalt, whole landmark in frame (hub unchanged) */ const SF = SPAWN_FRAMING[id]; if (SF !== undefined) cam.pitch = SF; /* #462 the pitch stays per city; the distance is solved, not tabled */ /* #23: tall landmarks 36 m ahead were cropped at the top of the 390x844 spawn view; a lower, farther camera fits them. Spawn only, wheel/drag unchanged. */ } //614 mobile starts closer too; wheel/drag remain available
+  if (id !== 'kerala') { cam.pitch = id === 'elysiumhub' ? .12 : .05; cam.dist = restingDistance(baseFov()); window.__camRest = restingDistanceInfo(baseFov()); /* #481 the resting distance is solved for the field of view the camera will actually use: 55 on a desktop, 72 on a narrow phone. It was solved at a fixed 55 and the report was published for camera.fov, so on a phone the avatar sat at 0.14 of frame height against a target of 0.19 while __camRest said 0.19 */ /* #462 every city takes the same solve now: the framing table's 18 to 24 m was a distance a street cannot deliver, and the clamp was pulling it to 3.41 in Lima */ /* #445 the hub's first frame is the shop window: the resting distance is solved from the viewport so the avatar covers about 30% of the frame height on a phone and 19% on a desktop, instead of a constant that read as a bust on both */ /* #301 first-frame framing: the hub spawn showed mostly bare plaza (bottom 40% of the phone frame) with the avatar high and small; closer and less downward puts the plaza and the city ahead in that space */ /* #181 lower, farther spawn camera: less asphalt, whole landmark in frame (hub unchanged) */ const SF = SPAWN_FRAMING[id]; if (SF !== undefined) cam.pitch = SF; /* #462 the pitch stays per city; the distance is solved, not tabled */ /* #23: tall landmarks 36 m ahead were cropped at the top of the 390x844 spawn view; a lower, farther camera fits them. Spawn only, wheel/drag unchanged. */ } //614 mobile starts closer too; wheel/drag remain available
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();

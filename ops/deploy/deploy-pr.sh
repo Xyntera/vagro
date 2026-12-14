@@ -110,7 +110,17 @@ SHA=$(git rev-parse HEAD)
 G=/tmp/gate-$$; rm -rf "$G"; mkdir -p "$G"; git archive "$SHA" | tar -x -C "$G"
 [ -d "$REPO/node_modules" ] && ln -s "$REPO/node_modules" "$G/node_modules"
 block(){ cd "$REPO"; echo "BLOCKED: $1. Not pushed, not deployed. Commit $SHA stays local only."; [ "$MADE" = 1 ] && { echo "undoing the commit this run made (changes kept)"; git reset -q --soft HEAD~1; }; rm -rf "$G"; exit 1; }
-cd "$G"; VAGRO_SLOW=1 timeout "$SUITE_TIMEOUT" node --test > /tmp/lastsuite.txt 2>&1; RC=$?   # #478 the gate runs the full city list, not the default stride
+# #482 the full city list runs as its own pass, before the suite, not inside it. Measured on 15 Dec: with VAGRO_SLOW=1 in the
+# main run, 37 city builds starved the tests that spawn a server and time a request - echo-api, ping-rate and
+# founder-test-players all failed under the load and all passed alone. A gate that fails on its own contention is a false red.
+cd "$G"; VAGRO_SLOW=1 timeout "$SUITE_TIMEOUT" node --test tests/475-welcome-trigger.test.mjs > /tmp/slowsuite.txt 2>&1; SLOWRC=$?
+SLOWFAIL=$(grep -E "^# fail " /tmp/slowsuite.txt | tail -1 | awk '{print $3}')
+echo "slow pass (all cities) on $SHA: fail=${SLOWFAIL:-?} exit=$SLOWRC"
+if [ "$SLOWRC" != 0 ] || [ "${SLOWFAIL:-x}" != 0 ]; then
+  tail -20 /tmp/slowsuite.txt
+  block "the all-cities pass is not green (fail=${SLOWFAIL:-?} exit=$SLOWRC)"
+fi
+cd "$G"; timeout "$SUITE_TIMEOUT" node --test > /tmp/lastsuite.txt 2>&1; RC=$?
 PASS=$(grep -E "^# pass " /tmp/lastsuite.txt | tail -1 | awk '{print $3}'); FAIL=$(grep -E "^# fail " /tmp/lastsuite.txt | tail -1 | awk '{print $3}')
 echo "gate run on $SHA: pass=$PASS fail=$FAIL exit=$RC"
 if [ "$RC" != 0 ] || [ "${FAIL:-x}" != 0 ] || [ "${PASS:-0}" -lt 1 ]; then
