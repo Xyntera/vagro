@@ -1,5 +1,5 @@
 /* Little World - procedural low-poly cities. Original code, no copied assets. */
-import { AdditiveBlending, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, RingGeometry, SRGBColorSpace, Shape, ShapeGeometry, TorusGeometry, Vector3 } from '/vendor/three.module.js';
+import { AdditiveBlending, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Raycaster, RingGeometry, SRGBColorSpace, Shape, ShapeGeometry, TorusGeometry, Vector3 } from '/vendor/three.module.js';
 import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard, ownMaterial, stampTiles, deferProps, flushProps, tileOf, holdGeometry, seedWorld } from '/world.js';
 import { buildClothingVenue } from '/clothingvenue.js';
 import { mergeStatic } from '/merge.js';
@@ -2326,17 +2326,29 @@ const PLAZA_NOTCH = {
         if (_librarySpots.length <= 2) _librarySpots.push({ x: x * 1.32, z: z, kind: 'vehicle', yaw: alongZ ? Math.PI / 2 : 0 });
         /* #428 a couple of prop spots per city even where there are no shelters - the hub has none, and without these the
            background set has nowhere to land, which is how the first version of this shipped a background load that never ran */
-        /* #450 the background set carries nine records and the cap of four spots meant a city could never receive more than
-           four of them - a sample of the library, not the library. Ten spots, taken from ten different kerbside benches, which
-           is where a walking player passes rather than where the spawn looks. A spot that would land inside something solid is
-           skipped instead of being pushed blind, because these are added inside the bench branch and never see the filters
-           below. */
-        { const px = x * 0.72, pz = z + 2.2;
-          if (_librarySpots.filter(sp => sp.kind === 'prop').length < 10 && !colliders.some(c => Math.hypot(c.x - px, c.z - pz) < (c.r || 0) + 1.6)) _librarySpots.push({ x: px, z: pz, kind: 'prop', yaw: 0 }); } put(world, box(alongZ ? .8 : 2.4, .45, alongZ ? 2.4 : .8, '#8a6a46'), x, 1.0, z); put(world, box(alongZ ? .2 : 2.4, .9, alongZ ? 2.4 : .2, '#8a6a46'), x + (alongZ ? .5 : 0), 1.5, z + (alongZ ? 0 : .5)); colliders.push({ x, z, r: 1.1, h: 2 }) /* bench back top ~1.95 */; }
+        /* #454 the bench-derived prop spots are gone: measured, most of what they filled arrived behind the player. The prop
+           spots are published in the forward cone below, where a walking player meets them and a standing player sees them. */ put(world, box(alongZ ? .8 : 2.4, .45, alongZ ? 2.4 : .8, '#8a6a46'), x, 1.0, z); put(world, box(alongZ ? .2 : 2.4, .9, alongZ ? 2.4 : .2, '#8a6a46'), x + (alongZ ? .5 : 0), 1.5, z + (alongZ ? 0 : .5)); colliders.push({ x, z, r: 1.1, h: 2 }) /* bench back top ~1.95 */; }
       else if (kind === 'lamp') { _librarySpots.push({ x, z, kind: 'lamp', yaw: 0 }); }
       else if (kind === 'prop') { _librarySpots.push({ x, z, kind: 'prop', yaw: 0 }); }
       else if (kind === 'sign') { _librarySpots.push({ x, z, kind: 'sign', yaw: 0 }); }
       else { put(world, box(3.6, .2, 1.8, '#4a5560'), x, 3.2, z); for (const sx of [-1.6, 1.6]) put(world, box(.15, 2.4, .15, '#4a5560'), x + sx, 2, z - .7); put(world, box(3.4, 1.6, .1, '#bfe4ff', { emissive: '#7fb8e8', emissiveIntensity: .15 }), x, 2.1, z - .8).castShadow = false; put(world, box(2.2, .4, .8, '#8a6a46'), x, 1.1, z); colliders.push({ x, z, r: 1.8, h: 4 }) /* stop roof top ~3.3 */; }
+    }
+    /* #454 prop spots stand in the player's forward cone: 15 to 40 m ahead along the avenue, alternating either side of the
+       kerb, so a player walking forward meets them and a player standing still sees them. Measured before this: the nearest
+       background props were 8.8 to 10.6 m from the spawn and both behind the player, while the visible ones sat 34 to 120 m
+       away at a twentieth of the frame height - the cap was being spent on things a player walks past. Fewer spots in better
+       places rather than the same number anywhere: if a city cannot fit ten here it gets what it can. */
+    { let made = 0;
+      for (let k = 0; k < 20 && made < 10; k++) {
+        const ahead = 16 + k * 1.9;
+        const side = (k % 2 ? 1 : -1) * (6.9 + (k % 4 >= 2 ? 1.5 : 0));
+        const px = +(SPAWN_PT.x > 0 ? Math.abs(side) : -Math.abs(side)).toFixed(2), pz = +(SPAWN_PT.z - ahead).toFixed(2);
+        if (onRoad(px, pz, 0.6) || !inLand(px, pz) || inRiver(px, pz, 2)) continue;
+        if (colliders.some(c => Math.hypot(c.x - px, c.z - pz) < (c.r || Math.max(c.hw || 0, c.hd || 0)) + 1.6)) continue;
+        if (places.some(q => q.name && Math.hypot(q.x - px, q.z - pz) < q.r)) continue;
+        _librarySpots.push({ x: px, z: pz, kind: 'prop', yaw: 0 }); made++;
+      }
+      SPAWN_PT.props = made;
     }
     /* #413 published on globalThis, not on the world: the world that comes back from the dusk grade is not the object built
        here, so anything hung on its userData is lost by the time the loader asks. globalThis rather than an export because
@@ -3366,7 +3378,36 @@ const PLAZA_NOTCH = {
   try { (window.__buildTotalMs = window.__buildTotalMs || []).push({ id, ms: Math.round(performance.now() - _tBuild0) }); } catch (e) {}
   stampTiles(world); /* #286 world-space tile stamp, metadata only: the merge below is unchanged */
   if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies], 32); }
+  /* #454 the spawn is chosen by probing the camera's own space against the merged scene.
+
+     Main, 5:49pm: do not publish a list of lamp positions - the next thing a pavement spawn steps into will be a tree, a bench
+     or a bin, none of which is in that list. Probe a cylinder around the CAMERA position (radius 2.5 m, 0.5 to 3.2 m above the
+     ground) against the actual geometry, step to the next candidate if anything intersects, and if nothing passes fall back to
+     the centreline and record that it fell back rather than shipping a spawn that failed the test. Runs after mergeStatic
+     because that is when the merged mesh exists, and it is the camera that gets blocked, not the avatar. */
+  const spawnProbe = (() => {
+    const R = 2.5, camBack = 8.85 * Math.cos(.12), gy = .62;
+    const cands = [];
+    for (let d = 6.4; d <= 9.6; d += .8) for (const sg of [1, -1]) cands.push({ x: +(sg * d).toFixed(2), z: 10 });
+    cands.push({ x: 0, z: 10 });
+    const rc = new Raycaster(), dirs = [];
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; dirs.push(new Vector3(Math.sin(a), 0, Math.cos(a))); }
+    const blocked = (x, z) => {
+      const cx = x, cz = z + camBack;
+      for (const dy of [.6, 1.7, 2.8]) {
+        const o = new Vector3(cx, gy + dy, cz);
+        for (const d of dirs) { rc.set(o, d); rc.near = 0; rc.far = R;
+          const hit = rc.intersectObject(world, true).filter(h => h.object.visible && h.object.type === 'Mesh' && h.distance < R)[0];
+          if (hit) return true; }
+      }
+      return false;
+    };
+    for (let i = 0; i < cands.length; i++) if (!blocked(cands[i].x, cands[i].z)) return { spawn: cands[i], tried: i + 1, fallback: cands[i].x === 0 };
+    return { spawn: { x: 0, z: 10 }, tried: cands.length, fallback: true, noneClear: true };
+  })();
   const full = coreDescriptor();
+  full.spawn = spawnProbe.spawn;
+  full.spawnProbe = spawnProbe;
   full.sideStreets = sideStreets; full.clothingVenue = clothingVenue; full.roadGate = roadGate;
   return full;
 }
