@@ -17,7 +17,7 @@ import { rememberLine } from '/remember-line.js'; /* #299 the one source of the 
 import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry} from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE, dedupeMaterials } from '/world.js';
 import { createRecoveryNotice } from '/graphics-recovery.js';
-import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES, cityAmbienceKind, loadCities, prefetchCities } from '/cities-lazy.js'; /* #205: the city data now arrives after the join card paints - await loadCities() before reading any of it */
+import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES, cityAmbienceKind, loadCities, prefetchCities, SPAWN_FRAMING } from '/cities-lazy.js'; /* #205: the city data now arrives after the join card paints - await loadCities() before reading any of it */
 import { CITY_COUNT } from '/city-count.js'; /* #205: the landing share line needs the count before the city data loads; a test keeps it honest */
 import { createCityBed } from '/city-ambience.js';
 import { buildTransit, roadX, roadPhase } from '/transit.js';
@@ -1828,7 +1828,9 @@ async function inviteJoin() {
 /* #49 meet link: /play?city=<id>&at=<slug> travels to that city and points the map
    bearing at its landmark. Runs once per page load; a bad link is ignored whole
    and the game starts normally. */
-const SPAWN_FRAMING = { rio: [-.05, 18], seoul: [0, 23], lima: [0, 20], nairobi: [-.05, 24], jakarta: [0, 18], lagos: [0, 18], lisbon: [0, 18], buenosaires: [0, 18], toronto: [0, 20], auckland: [0, 20], marrakesh: [0, 18], dubai: [0, 22], beijing: [0, 20], amsterdam: [0, 20], rome: [0, 18], stockholm: [0, 22], kualalumpur: [0, 24] }; /* #123: the 8-Dec QA pass found the new-city landmark tops cropped at the 390x844 spawn view (nairobi helipad fully cut, monas flame and lagos lantern clipped) - same lower-farther spawn camera as seoul's 20 m tower */
+/* #459 SPAWN_FRAMING moved to cities.js: the spawn probe has to know where the camera will actually rest in THIS city,
+   and a copy in the page and a literal in the builder is how the probe came to clear a cylinder round the hub's camera in
+   every city. */
 const LABEL_ONLY_LANDMARKS = { lagosisland: 'Cathedral', bogotadowntown: 'Cathedral (Bogotá)' }; /* #394 plain nouns: neither of these is a named building I can point to a source for, so they do not wear an invented name */
 const LABEL_ONLY_SHORT = { lagosisland: 'Cathedral', bogotadowntown: 'La Candelaria' }; /* #364 the compact phone chip needs a subject that fits: the full name ran 345 px wide and was clipped by the rail */ /* name pill at spawn only, see the landmark-hint code */
 const MEET_LANDMARKS = {}; /* #205: filled on demand once the city data has loaded (fillMeetLandmarks), instead of reading city data at module-eval time */
@@ -3882,7 +3884,12 @@ async function mountLibraryArt(world, city) {
   try {
     /* #435 spots belong to the world they were published for. A world that publishes none gets none - it does not inherit
        the last city's coordinates, which is what the global did when a buildWorld world (Kerala) was mounted after a city. */
-    const spots = (globalThis.__vagroLibrarySpotsCity === city) ? (globalThis.__vagroLibrarySpots || []) : [];
+    /* #460 a channel between phases carries a version or it carries a lie: the spot list is written before the merge, rewritten
+       by the spawn clearance after it, and read here. If the generation does not match the world being mounted, the list belongs
+       to another build and is refused rather than mounted. */
+    const genOk = !world || world.buildGen === undefined || globalThis.__vagroLibrarySpotsGen === world.buildGen;
+    const spots = (genOk && globalThis.__vagroLibrarySpotsCity === city) ? (globalThis.__vagroLibrarySpots || []) : [];
+    if (!genOk) window.__libSpotsRefused = { want: world && world.buildGen, got: globalThis.__vagroLibrarySpotsGen || null };
     if (!spots.length) return;
     const manifest = await fetchManifest();
     const plan = forCity(planLibrary(manifest), city);
@@ -4592,7 +4599,12 @@ function spawnTraveler(id) {
   let dr = (worldData && worldData.landmarkArrivalR) || 8; dr += 5.5; /* #451 the traveller hides outside the landmark's ring, read from the ring's own number rather than from a collider that is now a box */
   let x = 0, z = 0, ok = false;
   for (let i = 0; i < 12 && !ok; i++) { x = Math.sin(a) * dr; z = -26 + Math.cos(a) * dr; ok = true;
-    for (const c of (worldData.colliders || [])) { if (c.off || typeof c.x !== 'number' || typeof c.r !== 'number') continue; if (Math.hypot(x - c.x, z - c.z) < c.r + .8) { ok = false; break; } }
+    /* #458 the traveller avoids a box collider as a box, the way the player's own collision does. Before this it skipped
+       anything without a numeric r, so a landmark that is now a box was invisible to its avoidance and the traveller could be
+       put inside the cathedral. */
+    for (const c of (worldData.colliders || [])) { if (c.off || typeof c.x !== 'number') continue;
+      const hit = c.hw !== undefined ? Math.abs(x - c.x) < c.hw + .8 && Math.abs(z - c.z) < c.hd + .8 : (typeof c.r === 'number' && Math.hypot(x - c.x, z - c.z) < c.r + .8);
+      if (hit) { ok = false; break; } }
     if (!ok) a += .55; }
   const g = new Group(), travMats = [], mm = c => { const m = new MeshStandardMaterial({ color: c, roughness: .8 }); m.emissive.set('#ff8a2b'); m.emissiveIntensity = 0; travMats.push(m); return m; }; // #310 the traveler carries its own cue material
   g.userData.dynamic = 1; /* marked so the geometry signature can tell the server's traveller apart from the city */
@@ -5406,6 +5418,27 @@ async function loadCityBody(id, gen, opts) {
     const built = id === 'kerala' ? buildWorld(scene) : await buildCity(scene, id, pace, early);
     if (!alive()) throw cityLoadStop();
     worldData = applyDuskGrade(built);     pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */
+    /* #460 the post-build reconcile, as one rule rather than a case per feature: after the full world lands, if the player is
+       inside any collider in the FULL list, push him to the nearest free point and record it. The early hand-off starts play
+       while the side streets, the road gate, the clothing venue, the fountain, the bandstand, the monument and generated parked
+       vehicles are still to come, and every one of them adds a collider - so a player who took a few steps during that window
+       could be standing inside one and the 0.8 m spawn correction would never touch him. */
+    try {
+      const cols = (worldData && Array.isArray(worldData.colliders)) ? worldData.colliders : [];
+      const inside = (x, z) => cols.some(c => c && !c.off && (c.hw !== undefined
+        ? Math.abs(x - c.x) < c.hw + .55 && Math.abs(z - c.z) < c.hd + .55
+        : (typeof c.r === 'number' && Math.hypot(x - c.x, z - c.z) < c.r + .55)));
+      if (player && inside(player.x, player.z)) {
+        let done = false;
+        for (let rad = .8; rad <= 12 && !done; rad += .8) {
+          for (let i = 0; i < 24 && !done; i++) {
+            const a = i * Math.PI / 12, x = player.x + Math.sin(a) * rad, z = player.z + Math.cos(a) * rad;
+            if (!inside(x, z)) { window.__pushedOut = { from: [+player.x.toFixed(2), +player.z.toFixed(2)], to: [+x.toFixed(2), +z.toFixed(2)], rad: +rad.toFixed(1) }; spawnPlayer(x, z); done = true; }
+          }
+        }
+        if (!done) window.__pushedOut = { from: [+player.x.toFixed(2), +player.z.toFixed(2)], to: null, rad: null };
+      }
+    } catch (e) { window.__pushOutErr = String((e && e.message) || e).slice(0, 120); }
     /* #454 the early hand-off spawns the player from the descriptor the builder can make before the merge, and the probe that
        decides the real spawn can only run after it. So if he has not moved from where he was put down, put him where the probe
        chose: measured live, Lima's descriptor said (-6.4, 10) while the player stood at (6.4, 10), on the side the probe had

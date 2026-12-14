@@ -86,6 +86,8 @@ export const CITY_AIRPORTS = {
   jakarta: { name: 'Soekarno-Hatta Intl', code: 'CGK' },
 };
 
+export const SPAWN_FRAMING = { rio: [-.05, 18], seoul: [0, 23], lima: [0, 20], nairobi: [-.05, 24], jakarta: [0, 18], lagos: [0, 18], lisbon: [0, 18], buenosaires: [0, 18], toronto: [0, 20], auckland: [0, 20], marrakesh: [0, 18], dubai: [0, 22], beijing: [0, 20], amsterdam: [0, 20], rome: [0, 18], stockholm: [0, 22], kualalumpur: [0, 24] }; /* #123: the 8-Dec QA pass found the new-city landmark tops cropped at the 390x844 spawn view (nairobi helipad fully cut, monas flame and lagos lantern clipped) - same lower-farther spawn camera as seoul's 20 m tower */
+
 export const LANDMARK_NAMES = {
   mumbai: 'Gateway of India (Mumbai)', delhi: 'India Gate (New Delhi)', dubai: 'Burj Khalifa (Dubai)', london: 'Big Ben, Elizabeth Tower (London)',
   paris: 'Eiffel Tower (Paris)', newyork: 'Statue of Liberty (New York Harbor)', tokyo: 'Tokyo Tower (Tokyo)', sydney: 'Sydney Opera House',
@@ -1888,6 +1890,7 @@ async function buildCityInner(scene, id, pace, onEarly) {
     const tg = new ShapeGeometry(tsh); tg.rotateX(-Math.PI / 2); const tm = new Mesh(tg, M(road)); tm.position.y = .668; tm.castShadow = false; world.add(tm); }
   for (const sg of [-1, 1]) { if (RCUTS.length) { /* Update 118a: ring slabs/dashes break at RCUTS rects (lima rect 3 = the first cut on the ring itself - its z=-77 arm ran parallel over the Rimac band). cutSegs clamped to the old slab extent keeps every other cut city byte-identical (their rects are all off-ring, verified: moscow/madrid/nairobi/mumbai/delhi rects z/x ranges never reach +-RING) */ for (const [u0, u1] of cutSegs('x', sg * RING)) { const a = Math.max(u0, -(RING + 4.5)), b2 = Math.min(u1, RING + 4.5); if (b2 - a > 2) put(world, box(b2 - a, .08, 8, road), (a + b2) / 2, .64, sg * RING).castShadow = false; } for (const [u0, u1] of cutSegs('z', sg * RING)) { const a = Math.max(u0, -(RING + 4.5)), b2 = Math.min(u1, RING + 4.5); if (b2 - a > 2) put(world, box(8, .08, b2 - a, road), sg * RING, .64, (a + b2) / 2).castShadow = false; } } else { put(world, box(RING * 2 + 9, .08, 8, road), 0, .64, sg * RING).castShadow = false; put(world, box(8, .08, RING * 2 + 9, road), sg * RING, .64, 0).castShadow = false; } }
   for (let i = -RING; i <= RING; i += 10) for (const sg of [-1, 1]) { if (!inCut(i, sg * RING)) put(world, box(3, .1, .5, lane), i, .7, sg * RING).castShadow = false; if (!inCut(sg * RING, i)) put(world, box(.5, .1, 3, lane), sg * RING, .7, i).castShadow = false; }
+  const BUILD_GEN = (globalThis.__vagroBuildGen = (globalThis.__vagroBuildGen || 0) + 1); /* #460 this build's generation, stamped on anything that crosses a phase */
   let SPAWN_PT = null; /* #452 the pavement spawn, decided once before the furniture and reused by the spot filter */
   let PROM = null; /* promenade band for the pilot cities: placement-only keep-clear so buildings and props stay off the walk (players and the taxi grid are untouched) */
   const roadKeep = (x, z, p) => roadAsphalt(x, z, p) || (CIRC && circD(x, z) < CIRC.r1 + (p > 0 ? p * 1.42 : 0)) || (PROM && (() => { const cd = PROM.ax === 'x' ? x : z, ld = PROM.sg * (PROM.line - cd); return ld > -1 && ld < 7.4 + (p > 0 ? p * 1.42 : 0); })()); // placement-only: the circle island and the promenade band are kept clear, but they are not drivable road (roadAsphalt stays pure for the taxi grid)
@@ -1960,10 +1963,15 @@ const PLAZA_NOTCH = {
   let lr = LM[def.landmark](lm);
   { /* the base, not the whole silhouette: only geometry that reaches the ground decides the footprint, so a spire that
        overhangs or a high balcony cannot widen the wall a player walks into. */
-    const bb = new Box3(); const tmp = new Box3();
+    /* #458 two boxes, because the cap and the footprint answer different questions. The cap reads the whole silhouette: a
+       landmark whose tallest geometry starts above 2.4 m would otherwise skip the cap entirely and render at natural height
+       (Athens: the only ground-reaching mesh is the plinth, 3.0 m, against a temple 15.3 m tall). The footprint reads only what
+       reaches the ground, so a spire overhanging the plaza cannot widen the wall a player walks into. */
+    const bbFull = new Box3(), bb = new Box3(); const tmp = new Box3();
     lm.updateWorldMatrix(true, true);
-    lm.traverse(o => { if (!o.isMesh) return; tmp.setFromObject(o); if (tmp.min.y <= 2.4) bb.union(tmp); });
-    if (bb.isEmpty()) bb.setFromObject(lm); const hgt = bb.max.y - bb.min.y; const cap = ({ rio: 20, newyork: 14, dubai: 20, toronto: 20, berlin: 20, seoul: 20, paris: 20, london: 20, buenosaires: 20, bangkok: 19, beijing: 20, athens: 20, nairobi: 20, jakarta: 20, madrid: 20, marrakesh: 20, lima: 20, lisbon: 20, amsterdam: 20, bogota: 20, auckland: 21, lagos: 18, stockholm: 21, kualalumpur: 20, elysiumhub: 22, moscow: 20, tokyo: 20, istanbul: 20 })[id] || 13; if (hgt > cap) { const k = cap / hgt; lm.scale.setScalar(k); lr = lr * k;
+    lm.traverse(o => { if (!o.isMesh) return; tmp.setFromObject(o); bbFull.union(tmp); if (tmp.min.y <= 2.4) bb.union(tmp); });
+    if (bb.isEmpty()) bb.copy(bbFull);
+    const hgt = bbFull.max.y - bbFull.min.y; const cap = ({ rio: 20, newyork: 14, dubai: 20, toronto: 20, berlin: 20, seoul: 20, paris: 20, london: 20, buenosaires: 20, bangkok: 19, beijing: 20, athens: 20, nairobi: 20, jakarta: 20, madrid: 20, marrakesh: 20, lima: 20, lisbon: 20, amsterdam: 20, bogota: 20, auckland: 21, lagos: 18, stockholm: 21, kualalumpur: 20, elysiumhub: 22, moscow: 20, tokyo: 20, istanbul: 20 })[id] || 13; if (hgt > cap) { const k = cap / hgt; lm.scale.setScalar(k); lr = lr * k;
     if (id === 'london') colliders.push({ x: 0, z: -26 + 10 * k, hw: 4 * k, hd: 8 * k, h: 10 * k }); } } /* #219 palace wing (local box 8 wide x 16 long x 10 tall at z=10, running south along the bank) now blocks as the box the player can see, not as a disc around it: the old circumscribing disc (r = hypot(8,4)*k = 4.47 at k=.5) reached 2.47 m past each side of the 2 m half-width wing and stopped a walker 9.92 m from the tower, so the 7 m stamp ring was unreachable on a straight approach while nothing visible was in the way. h now scales with the build (5, the wing top) instead of a flat 10 */
   /* #451 the collider is the box the player can see, and the arrival ring is its own number.
 
@@ -1981,8 +1989,17 @@ const PLAZA_NOTCH = {
     lm.updateWorldMatrix(true, true);
     lm.traverse(o => { if (!o.isMesh) return; tmp.setFromObject(o); if (tmp.min.y <= 2.4) bb.union(tmp); });
     if (bb.isEmpty()) bb.setFromObject(lm);
-    colliders.push({ x: (bb.min.x + bb.max.x) / 2, z: (bb.min.z + bb.max.z) / 2,
-      hw: Math.max(.6, (bb.max.x - bb.min.x) / 2), hd: Math.max(.6, (bb.max.z - bb.min.z) / 2), h: 999 }); /* blocks at any altitude, as the disc did */ }
+    const hw = Math.max(.6, (bb.max.x - bb.min.x) / 2), hd = Math.max(.6, (bb.max.z - bb.min.z) / 2);
+    const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+    /* #458 a round base gets a disc. Athens' ground-reaching mesh is a twelve-sided cylinder of radius 13.5, and the box round
+       it is the circumscribing square whose corners reach 19.1 m - 5.6 m outside the visible edge, which is the defect #451
+       removed from the shallow axis, moved to the diagonal. The question is what shape the base is, not which collider type we
+       prefer: nearly square, and its area close to the inscribed circle's. */
+    const aspect = hw / hd, boxArea = 4 * hw * hd, discArea = Math.PI * Math.min(hw, hd) * Math.min(hw, hd);
+    const round = aspect > .9 && aspect < 1.1 && boxArea > 0 && discArea / boxArea > .72;
+    if (round) colliders.push({ x: cx, z: cz, r: (hw + hd) / 2, h: 999 });
+    else colliders.push({ x: cx, z: cz, hw, hd, h: 999 }); /* blocks at any altitude, as the disc did */
+    try { lm.userData = lm.userData || {}; lm.userData.base = { hw: +hw.toFixed(2), hd: +hd.toFixed(2), round }; } catch (_) {} }
   places.push({ name: null, x: 0, z: -26, r: 20 });
   if (id === 'newyork') extrasNY(world, colliders, places, R, roadAsphalt);
   // swimming pool (walkable water, slows and lowers the swimmer) + harbour for coastal cities
@@ -2354,6 +2371,7 @@ const PLAZA_NOTCH = {
        here, so anything hung on its userData is lost by the time the loader asks. globalThis rather than an export because
        app.js must not import this chunk statically - #205 keeps it lazy. */
     globalThis.__vagroLibrarySpots = _librarySpots;
+    globalThis.__vagroLibrarySpotsGen = BUILD_GEN; /* #460 a channel between phases carries a version or it carries a lie */
     globalThis.__vagroLibrarySpotsCity = id; /* #435 the spots belong to the world that published them */
     // crosswalk stripes either side of the main crossing and the ring crossings
     for (const [cx, cz, alongX] of [[0, 0, true], [0, 0, false], [-40, 0, false], [0, 40, true], [RING, 0, false], [-RING, 0, false], [0, RING, true], [0, -RING, true],
@@ -3404,7 +3422,14 @@ const PLAZA_NOTCH = {
        it - triangle edges clipped against the capsule axis, so a pole whose only vertices are at its base and its top cannot
        hide in a gap between a fixed y band, which is what the vertex version did. Every rejection names the object that caused
        it, because one object per candidate is a thing a person can look at. */
-    const ARM = [3.0, 3.4, 4.5, 6.0, 7.5, 9.0]; /* the distances the camera can rest at, including the occlusion clamp's 3.41 in Lima */
+    /* #459 the probe was clearing a cylinder round the HUB's camera in every city: 8.85 m behind the avatar at pitch .12 is
+       what the hub solves to, while app.js rests an ordinary city at SPAWN_FRAMING's distance (Lima 20 m at pitch 0) or 15 m
+       by default. Eleven metres of the sight line were never tested, and the lamp post was in it. The probe now reads the same
+       numbers the camera will actually use in this city. */
+    const SF = SPAWN_FRAMING[id];
+    const CAM_PITCH = id === 'elysiumhub' ? .12 : (SF ? SF[0] : .05);
+    const CAM_DIST = id === 'elysiumhub' ? 8.85 : (SF ? SF[1] : 15);
+    const ARM = [CAM_DIST, CAM_DIST * .8, CAM_DIST * .6, CAM_DIST * .4, 3.4].filter((v, i, a) => v >= 2.5 && a.indexOf(v) === i); /* the arm the camera will rest at, and the clamp distances on the way in */
     const CORRIDOR_R = .5;
     const segSeg = (p1, q1, p2, q2) => {
       const d1 = q1.clone().sub(p1), d2 = q2.clone().sub(p2), r = p1.clone().sub(p2);
@@ -3429,7 +3454,7 @@ const PLAZA_NOTCH = {
     world.updateMatrixWorld(true);
     const rejected = [];
     const blockedAt = (x, z, back) => {
-      const camY = gy + 1.55 + Math.sin(.12) * back;
+      const camY = gy + 1.55 + Math.sin(CAM_PITCH) * back;
       const A = new Vector3(x, camY, z + back);            /* the lens */
       const B = new Vector3(x, gy + 1.55, z - 2);          /* two metres past the player */
       const cb = new Box3().setFromPoints([A, B]).expandByScalar(CORRIDOR_R);
@@ -3474,6 +3499,7 @@ const PLAZA_NOTCH = {
   const full = coreDescriptor();
   full.spawn = spawnProbe.spawn;
   full.spawnProbe = spawnProbe;
+  full.buildGen = BUILD_GEN;
   full.sideStreets = sideStreets; full.clothingVenue = clothingVenue; full.roadGate = roadGate;
   return full;
 }
