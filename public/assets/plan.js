@@ -14,6 +14,12 @@
    out of the slice rather than carry 217KB nothing draws. They stay in the manifest and in the background set, so a plot seam
    later is a one-line change here, not a re-conversion. */
 export const SLICE_CATEGORIES = ['Street furniture'];
+
+/* #438 vehicles are exempt from the palette tint, as a category in the data rather than a special case in the code. The taxi
+   carries 0.62 grey and the multiply turned it into about 0.62/0.43/0.25 brown-orange; the authored grey is already the right
+   value for a car under that sky, and a lighter multiply would wash the Quaternius street furniture the tint is actually for.
+   Main's decision, 14 Dec. Any future vehicle inherits the exemption by being a vehicle. */
+export const TINT_EXEMPT_CATEGORIES = ['Vehicles'];
 /* one vehicle, chosen for scale and fit rather than size: the taxi is 1,584 triangles and reads as a road */
 export const SLICE_VEHICLE = 'publictransport__Taxi';
 

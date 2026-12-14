@@ -31,10 +31,11 @@ assert.ok(/function clearLibraryArt\(\)/.test(app), 'the clear removes the group
 assert.ok(/for \(const t of textures\) t\.dispose\(\)/.test(app), 'shared pack textures are disposed once, not once per prop');
 assert.ok(/groundAt \? groundAt\(pl\.x, pl\.z\) : 0/.test(fn), 'models sit on the ground rather than at y=0');
 assert.ok(/clone\(true\)/.test(fn), 'each placement clones the loaded model instead of moving the shared one');
-assert.ok(/flattenToCity\(o, LIBRARY_TINT\)/.test(fn), 'each placed model is flattened and tinted into the city material model');
+assert.ok(/flattenToCity\(o, LIBRARY_TINT, m.record\)/.test(fn), 'each placed model is flattened and tinted into the city material model');
 assert.ok(/const LIBRARY_TINT = '#ffb066'/.test(app), 'the tint is the measured one, with its reasoning in ops/LIBRARY-TINT.md');
+assert.ok(/TINT_EXEMPT_CATEGORIES/.test(app), 'vehicles are exempt as a category in the data, not a special case');
 assert.ok(/new MeshBasicMaterial\(\{ map: m\.map \|\| null/.test(app), 'flattening keeps the texture as the colour source and drops the lit model');
-assert.ok(/if \(tint && !m\.map\) flat\.color\.multiply\(tint\)/.test(app), 'the palette multiplies only materials with no texture: on a textured record every transform lost brightness or contrast (ops/LIBRARY-TINT.md)');
+assert.ok(/if \(useTint && !m\.map\) flat\.color\.multiply\(useTint\)/.test(app), 'the palette multiplies only materials with no texture: on a textured record every transform lost brightness or contrast (ops/LIBRARY-TINT.md)');
 assert.ok(/maxTrianglesPerCity/.test(fn), 'the placement respects the manifest budget');
 assert.ok(/loadRest\(\{ slice: \[\], rest: bgPool \}, loadModel/.test(fn), 'the background half is fetched once the slice is placed');
 assert.ok(/planCityArt\(city, spots, plan, budget\)/.test(fn), 'the spot contract is the module in assets/spots.js, not a seam inside app.js');
