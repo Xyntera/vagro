@@ -68,7 +68,10 @@ build_dist() {
 # extracts the commit, builds it under the same fixed path, and diffs. It is a real check because the build is
 # reproducible at a fixed path; it can fail on a hand-edited dist, a skipped file, or a bundle built from other source.
 verify_dist() {
-  local V=/tmp/vagro-verify
+  # #487 the SAME fixed path build_dist used, not a second one: the chunk hash includes the path, so building the committed
+  # tree at /tmp/vagro-verify produced different chunk names from the same source and the diff failed on its own staging
+  # directory. One path, used by both, is what makes the comparison a comparison.
+  local V=/tmp/vagro-build
   rm -rf "$V"; mkdir -p "$V" || return 1
   git archive HEAD public | tar -x -C "$V" || { echo "BLOCKED: could not extract the committed tree"; rm -rf "$V"; return 1; }
   build_tree "$V/public" || { echo "BLOCKED: the committed tree does not build"; rm -rf "$V"; return 1; }

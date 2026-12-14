@@ -21,7 +21,9 @@ assert.match(sh, /build_tree "\$V\/public"/, 'and so does the verification');
 
 /* the staging path is fixed, because a random one makes the bundle unreproducible and the diff meaningless */
 assert.match(sh, /local B=\/tmp\/vagro-build/, 'the build stages at a fixed path');
+assert.match(sh, /local V=\/tmp\/vagro-build/, 'and the verification uses that same path, because the hash depends on it');
 assert.ok(!/mktemp -d \/tmp\/vbuild/.test(sh), 'and no longer at a random one');
+assert.ok(!/local V=\/tmp\/vagro-verify/.test(sh), 'nor staged at a second fixed path, which fails the diff against its own directory');
 assert.match(sh, /chunk hash includes the chunk's path/, 'with the reason written down, so nobody restores mktemp for tidiness');
 
 /* the verification exists, runs on the commit, and blocks */
