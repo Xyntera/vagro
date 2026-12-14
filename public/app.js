@@ -3844,8 +3844,33 @@ function flattenToCity(object, tint) {
   return n;
 }
 let _libGen = 0;
+/* #433 one root for all library art, so it can be added and removed as a unit. Props used to go straight into the scene root,
+   where nothing ever removed them: land in the hub, place the props, travel, and the hub's benches and taxi were still in the
+   scene drawn inside the next city, with a fresh set added on every hop. Disposing a prop on its own is wrong because the
+   flatten passes the pack's shared texture through, so the unit is the group: remove it, then dispose each geometry once and
+   each texture once. */
+let _libRoot = null;
+function clearLibraryArt() {
+  _libGen++;
+  const root = _libRoot; _libRoot = null;
+  if (!root) return 0;
+  if (root.parent) root.parent.remove(root);
+  const textures = new Set();
+  let n = 0;
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    n++;
+    if (o.geometry) o.geometry.dispose();
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) { if (!m) continue; if (m.map) textures.add(m.map); m.dispose(); }
+  });
+  for (const t of textures) t.dispose();
+  window.__libBackground = 0;
+  return n;
+}
 async function mountLibraryArt(world, city) {
-  const gen = ++_libGen;
+  clearLibraryArt();
+  const gen = _libGen;
   try {
     const spots = globalThis.__vagroLibrarySpots || [];
     if (!spots.length) return;
@@ -3858,7 +3883,10 @@ async function mountLibraryArt(world, city) {
     if (gen !== _libGen) return; /* the player left this city while the slice was in flight */
     /* the object that comes back from the dusk grade is not the world the builder made, and it has no .add: place into the
        scene, which is where a world lives anyway, and take the ground from whichever of the two still answers */
-    const parent = (world && typeof world.add === 'function') ? world : scene;
+    /* #433 the art lives in one group that is added and removed as a unit. The dusk-graded world has no .add, and adding to
+       the scene root meant nothing ever took the previous city's props away. */
+    const parent = _libRoot = new Group();
+    scene.add(parent);
     const groundAt = (world && typeof world.groundY === 'function') ? world.groundY.bind(world) : (worldData && typeof worldData.groundY === 'function' ? worldData.groundY.bind(worldData) : null);
     const budget = (manifest.budget || {}).maxTrianglesPerCity || 0;
     const { placements, triangles } = planPlacements(city, spots, models.map(m => m.record), budget);
@@ -3869,7 +3897,6 @@ async function mountLibraryArt(world, city) {
       flattenToCity(o, LIBRARY_TINT);
       const y = groundAt ? groundAt(pl.x, pl.z) : 0;
       o.position.set(pl.x, y, pl.z); o.rotation.y = pl.yaw || 0;
-      o.traverse(n => { if (n.isMesh) { n.castShadow = true; } });
       parent.add(o); placed++;
     }
     window.__libPlaced = placed; window.__libTris = triangles; window.__libFailed = failed.length;
