@@ -217,6 +217,12 @@ function sfxTick() {
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .07);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .09);
 }
+function sfxFounder() { /* #198 batch 8: a founder number is a once-ever moment and it was silent. Four sines rising from 220, all
+   below the pickup's lowest note and clear of the drop's 294/392/494, and longer than either - this is the one cue in the game
+   that plays once in a player's life, so it is a phrase rather than a blip. The gate that makes it once-ever is server-side
+   (#493): only the ping that set progress.founderCue is told it was the first. */
+  chime([220, 277, 330, 415], .5, 'sine');
+}
 function sfxDrop() { /* #198 batch 8: the daily drop is a once-a-day reward and it arrived as a toast with no sound. #492 not a
    re-pitch of the pickup: the pickup is a triangle chord at 523/659/784 (or 1047 for a 100+ item) and it multiplies every note
    by the combo, so any two of its notes would collide at some k - and the drop spawns where the player stands, so the two land
@@ -2783,12 +2789,15 @@ async function ping() {
     const pr = await api('/players/' + state.account.playerId + '/ping', {
       method: 'POST',signal:abort.signal,
       body: JSON.stringify((state.transit || state._protoPrague) // 150/170: the broadcast stays the frozen departure snapshot - the origin avatar stands at the gate; transit/preview coords/altitude/vehicle never reach the origin room
-        ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }
-        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
+        ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }
+        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
     });
     /* #492 the drop is handled BEFORE the early return: a ping whose position was rejected still awards the drop server-side in
        the same request, so returning first meant the points arrived on the next resync with nothing announcing them - no toast
        and no sound. The hole predates this cue; the sound inherits it, which is why it moves. */
+    /* #493 the once-ever cue: the server says whether this ping was the one that set the founder key, so a reload, a second
+       device or a rejoin all stay silent. */
+    if (state.account === account && pr && pr.founderCueFirst) { state._founderCuePending = false; sfxFounder(); }
     if (state.account === account && pr && pr.dropClaimed) { pushToast('Daily drop found! +' + pr.dropClaimed + ' points', 'drop', true); sfxDrop(); resyncPoints(); dropRefresh(); }
     if (state.account !== account || pr?.positionAccepted === false) return;
     if (g === state._cityGen && c === state.city) state._positionSuppressed = !!pr?.positionSuppressed;
@@ -5953,6 +5962,7 @@ function renderPassport() {
       if (state.account !== account) return;
       state._founderNo = result.founder;
       if (!result.founder) return;
+      state._founderCuePending = true; /* #493 the ping asks the server whether this player has ever been told; only the first answer plays the cue */
       const canvas = card.querySelector('canvas');
       const file = await founderCard(canvas, account.name, result.founder);
       if (state.account !== account) return;

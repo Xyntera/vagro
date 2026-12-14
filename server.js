@@ -349,6 +349,13 @@ async function initPostgres(databaseUrl) {
     /* #486 the same rule as funnelMark, because this is the second door to the same number: a duration that arrived negative is
        a clock that jumped, not a player who moved before the tap. Math.round(Number(-5) || 0) is -5 - `|| 0` only catches NaN -
        so the column beside it refused the value while this profile field kept it. Refused here too. */
+    /* #493 whether this player is being told they are a founder for the first time: one jsonb key, written once, and the
+       answer is the write's own rowCount rather than a value the caller has to re-read. The gate for a once-ever moment has to
+       be server-side, because a local mark plays twice on a second device. */
+    async markProgressFirst(id, key) {
+      const r = await pool.query("UPDATE players SET progress = progress || jsonb_build_object($2::text, $3::bigint) WHERE id=$1 AND NOT (progress ? $2) RETURNING id", [id, key, Date.now()]);
+      return r.rowCount > 0;
+    },
     async markProgressClock(id, key, ms) {
       const n = Math.round(Number(ms));
       if (!Number.isFinite(n) || n < 0) return;
@@ -782,6 +789,7 @@ function initJson(file) {
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
+    async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
     async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async funnelInsert() {}, async funnelMark() {}, async recordPosition() {}, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
@@ -2102,6 +2110,7 @@ async function handleApi(req, res, url, parts) {
         const proved = markerFor(req.headers['x-vagro-test'], req.headers['user-agent'], req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest;
         if (why && !proved) await store.setJoinSuspect(player.id, why); } catch { /* a label must never fail a ping */ }
       const firstGot = []; /* #313 filled below, at the writes themselves, and echoed to the client */
+      let founderCueFirst = false; /* #493 declared out here: the response below is outside the block that sets it */
       player.lastSeen = Date.now();
       // While another tab owns this account's live vehicle claim, it also owns
       // the advertised driver position/city. A background tab cannot move that driver.
@@ -2127,6 +2136,10 @@ async function handleApi(req, res, url, parts) {
            only echoed when the write RESOLVED: echoing what the body carried would tell the client to stop sending a key the
            server failed to store, and that session's number would be gone with no retry. Three awaits on the one ping per
            session that carries them, never on the others. */
+        /* #493 the founder cue is a once-ever moment, so its gate is here rather than in a local flag: the client asks on the
+           authenticated ping, the write is first-touch only, and only the request that actually set the key is told it was the
+           first. A second device, a reload or a rejoin all read false and stay silent. */
+        if (body && body.founderCue) { try { founderCueFirst = await store.markProgressFirst(player.id, 'founderCue'); } catch { /* a cue never fails a ping */ } }
         if (body && body.first && typeof body.first === 'object') {
           /* #486 a negative duration never reaches either store; #487 and it is acked as refused, so the client stops re-sending a value that can
              never be stored (unreachable today, because the client's clocks are monotonic, but a silent drop would re-send it on every ping) */ if (Number.isFinite(body.first.firstMoveMs) && body.first.firstMoveMs < 0) firstGot.push('firstMoveMs');
@@ -2219,7 +2232,7 @@ async function handleApi(req, res, url, parts) {
       citySeenAt.set(player.id, { city: player.city || 'kerala', t: Date.now() });
       await store.putPlayer(player);
       /* #313 firstGot is built where the writes happen, never from the request body. */
-      return send(res, 200, { exploringTogether: await presenceCount(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, firstGot });
+      return send(res, 200, { exploringTogether: await presenceCount(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueFirst || undefined, firstGot });
     }
     if (action === 'events') {
       const now = Date.now(), eid = parts[4] || '', sub = parts[5] || '';
