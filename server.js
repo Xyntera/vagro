@@ -497,7 +497,7 @@ async function initPostgres(databaseUrl) {
          client must stop too. Only a thrown write is worth a retry, and a measurement path that retries forever is a
          measurement path that costs work on every ping for the life of the page. */
       if (a === null) return 'rejected';
-      if (!['input', 'synthetic', 'boot-replay'].includes(src)) return 'rejected';
+      if (!['input', 'input-late', 'synthetic', 'boot-replay'].includes(src)) return 'rejected'; /* #474 input-late: the tap landed after the card had already revealed, so tap-to-playable is the player's pause, not the load */
       const sk = playerId + ':' + String(sid || '').slice(0, 24);
       const r = await pool.query(`INSERT INTO funnel_sessions (session_id, player_id, city, load_ms, load_tap_ms, load_tap_source) VALUES ($1,$2,$3,$4,$5,$6)
         ON CONFLICT (session_id) DO UPDATE SET city = COALESCE(funnel_sessions.city, EXCLUDED.city),

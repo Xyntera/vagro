@@ -3983,7 +3983,7 @@ function loop(t) {
          source and the server can never store it - letting that one overwrite a good sample would lose the session's number. */
       try {
         const next = { city: mark.id, ms: Math.round(mark.tPlay - mark.t0), tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null };
-        const usable = next.tapSource === 'input' || next.tapSource === 'synthetic' || next.tapSource === 'boot-replay';
+        const usable = next.tapSource === 'input' || next.tapSource === 'input-late' || next.tapSource === 'synthetic' || next.tapSource === 'boot-replay';
         if (!state._loadSample || (usable && !state._loadSampleUsable)) { state._loadSample = next; state._loadSampleUsable = usable; }
       } catch (e) { /* measurement only */ }
     }
@@ -5322,7 +5322,12 @@ function noteTap(ev) {
   const boot = typeof window.__bootTapAt === 'number' && window.__bootTapAt > 0 ? window.__bootTapAt : null;
   const synthetic = !!ev && ev.isTrusted === false;
   state._tapT = synthetic && boot ? boot : own;
-  state._tapSource = state._tapT === null ? null : (synthetic ? (boot ? 'boot-replay' : 'synthetic') : 'input');
+  /* #474 a tap that lands after the card has already revealed is not the same measurement as the tap that reveals it: the world
+     was on screen before the finger arrived, so tap-to-playable measures the player's pause rather than the load. Labelled
+     'input-late' so the funnel can tell the two apart instead of calling both 'input'. */
+  const revealed = typeof window.__revealAt === 'number' && window.__revealAt > 0;
+  const late = !synthetic && own !== null && revealed && own > window.__revealAt;
+  state._tapSource = state._tapT === null ? null : (synthetic ? (boot ? 'boot-replay' : 'synthetic') : (late ? 'input-late' : 'input'));
   try { window.__bootTapAt = null; } catch (e) { /* a page without the boot script still records the tap */ }
   return state._tapT;
 }
