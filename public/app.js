@@ -3819,7 +3819,7 @@ let _libGen = 0;
 async function mountLibraryArt(world, city) {
   const gen = ++_libGen;
   try {
-    const spots = (world && world.userData && world.userData.librarySpots) || [];
+    const spots = globalThis.__vagroLibrarySpots || [];
     if (!spots.length) return;
     const manifest = await fetchManifest();
     const plan = forCity(planLibrary(manifest), city);
