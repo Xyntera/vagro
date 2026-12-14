@@ -1,0 +1,164 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "publictransport/publictransport__TrafficCone",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "publictransport__TrafficCone",
+    "url": "https://quaternius.com",
+    "author": "Quaternius",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 4576,
+    "asset_bytes": 5436,
+    "triangles": 140,
+    "vertices": 240,
+    "draw_calls": 2,
+    "bounds_size": [
+      0.9996,
+      1.2622,
+      0.9996
+    ],
+    "textures": []
+  },
+  "output": {
+    "file": "publictransport__TrafficCone.glb",
+    "bytes": 4524,
+    "gzip_bytes": 1752,
+    "triangles": 124,
+    "vertices": 192,
+    "draw_calls": 1,
+    "bytes_geometry": 4524,
+    "bytes_textures": 0,
+    "bytes_json": 1447,
+    "size_m": [
+      0.5544,
+      0.7,
+      0.5544
+    ],
+    "bounds_min": [
+      -0.2772,
+      0.0,
+      -0.2772
+    ],
+    "bounds_max": [
+      0.2772,
+      0.7,
+      0.2772
+    ],
+    "textures": []
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 0.7
+    },
+    "authored_size_m": [
+      0.9996,
+      1.2622,
+      0.9996
+    ],
+    "final_size_m": [
+      0.5544,
+      0.7,
+      0.5544
+    ],
+    "uniform_scale": 0.554588,
+    "pivot_subtracted": [
+      0.0,
+      -0.0358,
+      0.0
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION"
+    ],
+    "extensions_in_source": [
+      "KHR_mesh_quantization"
+    ],
+    "note": ""
+  },
+  "texture_files": [],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 2,
+    "draw_calls_out": 1,
+    "triangles_in": 140,
+    "triangles_out": 124,
+    "vertices_in": 240,
+    "vertices_out": 192,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 240,
+        "after": 192,
+        "degenerate_dropped": 16
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 5e-05
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "publictransport/publictransport__TrafficCone",
+    "name": "publictransport__TrafficCone",
+    "source": "https://quaternius.com",
+    "author": "Quaternius",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "publictransport",
+    "file": "assets/publictransport/publictransport__TrafficCone.glb",
+    "bytes": 4524,
+    "triangles": 124,
+    "faces_source": 140,
+    "height_m": 0.7,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 0,
+    "categories": [
+      "Props and clutter"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}

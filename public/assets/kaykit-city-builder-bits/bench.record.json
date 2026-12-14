@@ -1,0 +1,188 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "kaykit-city-builder-bits/bench",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "bench",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 5848,
+    "asset_bytes": 3024,
+    "triangles": 44,
+    "vertices": 80,
+    "draw_calls": 1,
+    "bounds_size": [
+      0.4,
+      0.1,
+      0.15
+    ],
+    "textures": [
+      {
+        "name": "citybits_texture",
+        "px": [
+          1024,
+          1024
+        ],
+        "bytes": 19885
+      }
+    ]
+  },
+  "output": {
+    "file": "bench.glb",
+    "bytes": 3612,
+    "gzip_bytes": 1387,
+    "triangles": 44,
+    "vertices": 80,
+    "draw_calls": 1,
+    "bytes_geometry": 3612,
+    "bytes_textures": 0,
+    "bytes_json": 1718,
+    "size_m": [
+      1.8,
+      0.45,
+      0.675
+    ],
+    "bounds_min": [
+      -0.9,
+      0.0,
+      -0.3375
+    ],
+    "bounds_max": [
+      0.9,
+      0.45,
+      0.3375
+    ],
+    "textures": [
+      {
+        "name": "../textures/kaykit-city-builder-bits__citybits_texture.png",
+        "px": null,
+        "bytes": null
+      }
+    ]
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 0.45
+    },
+    "authored_size_m": [
+      0.4,
+      0.1,
+      0.15
+    ],
+    "final_size_m": [
+      1.8,
+      0.45,
+      0.675
+    ],
+    "uniform_scale": 4.499999,
+    "pivot_subtracted": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION",
+      "TEXCOORD_0"
+    ],
+    "extensions_in_source": [],
+    "note": ""
+  },
+  "texture_files": [
+    {
+      "uri": "textures/kaykit-city-builder-bits__citybits_texture.png",
+      "bytes": 19885,
+      "px": [
+        1024,
+        1024
+      ],
+      "shared": true
+    }
+  ],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 1,
+    "draw_calls_out": 1,
+    "triangles_in": 44,
+    "triangles_out": 44,
+    "vertices_in": 80,
+    "vertices_out": 80,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 80,
+        "after": 80,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 5.5e-05
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "kaykit-city-builder-bits/bench",
+    "name": "bench",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "kaykit-city-builder-bits",
+    "file": "assets/kaykit-city-builder-bits/bench.glb",
+    "bytes": 3612,
+    "triangles": 44,
+    "faces_source": 44,
+    "height_m": 0.45,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 19885,
+    "categories": [
+      "Street furniture"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}

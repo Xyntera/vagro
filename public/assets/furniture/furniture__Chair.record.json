@@ -1,0 +1,164 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "furniture/furniture__Chair",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "furniture__Chair",
+    "url": "https://quaternius.com",
+    "author": "Quaternius",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 4688,
+    "asset_bytes": 6604,
+    "triangles": 216,
+    "vertices": 298,
+    "draw_calls": 2,
+    "bounds_size": [
+      0.4378,
+      0.9913,
+      0.4326
+    ],
+    "textures": []
+  },
+  "output": {
+    "file": "furniture__Chair.glb",
+    "bytes": 6308,
+    "gzip_bytes": 2206,
+    "triangles": 216,
+    "vertices": 298,
+    "draw_calls": 1,
+    "bytes_geometry": 6308,
+    "bytes_textures": 0,
+    "bytes_json": 1407,
+    "size_m": [
+      0.3975,
+      0.9,
+      0.3928
+    ],
+    "bounds_min": [
+      -0.19876,
+      0.0,
+      -0.1964
+    ],
+    "bounds_max": [
+      0.19876,
+      0.9,
+      0.1964
+    ],
+    "textures": []
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 0.9
+    },
+    "authored_size_m": [
+      0.4378,
+      0.9913,
+      0.4326
+    ],
+    "final_size_m": [
+      0.3975,
+      0.9,
+      0.3928
+    ],
+    "uniform_scale": 0.907939,
+    "pivot_subtracted": [
+      0.0,
+      -0.0052,
+      0.0
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION"
+    ],
+    "extensions_in_source": [
+      "KHR_mesh_quantization"
+    ],
+    "note": ""
+  },
+  "texture_files": [],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 2,
+    "draw_calls_out": 1,
+    "triangles_in": 216,
+    "triangles_out": 216,
+    "vertices_in": 298,
+    "vertices_out": 298,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 298,
+        "after": 298,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 5e-05
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "furniture/furniture__Chair",
+    "name": "furniture__Chair",
+    "source": "https://quaternius.com",
+    "author": "Quaternius",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "furniture",
+    "file": "assets/furniture/furniture__Chair.glb",
+    "bytes": 6308,
+    "triangles": 216,
+    "faces_source": 216,
+    "height_m": 0.9,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 0,
+    "categories": [
+      "Props and clutter"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}
