@@ -69,6 +69,9 @@ build_css() {
   echo "css rebuilt: $(wc -c < public/style.min.css) bytes from style.css"
 }
 build_css || exit 1
+# #419 the credits page is generated from the manifest, and nothing in the build used to regenerate it, so a deploy that
+# changed the manifest could ship a page built from the old one (the suite catches it, but only if the suite runs the file).
+node ops/build-assets.mjs || { echo "BLOCKED: the credits page did not regenerate from the manifest"; exit 1; }
 # #360 the landing copy's place count is derived from the server's CITIES list, so it cannot drift from the travel
 # panel's live count. Non-fatal: if the derivation cannot run, the landing keeps the number it already has.
 node ops/derive-counts.mjs || echo "WARN: place counts not derived, landing left as-is"
@@ -84,8 +87,12 @@ if ! git merge-base --is-ancestor origin/main HEAD; then
   if ! git rebase origin/main >/tmp/rebase.log 2>&1; then
     # The gate rebuilds the generated files itself (css, counts, dist), so a conflict in them is not a real conflict: take
     # the deploy commit's side for those paths and carry on. Anything else conflicting is real and stops the gate.
+    # #419 during a rebase, --ours is the branch being rebased ONTO (origin/main) and --theirs is the deploy commit being
+    # replayed. The deploy commit is the newer work, so it takes the newer side; the earlier version of this line said
+    # "ours" and kept main's files, which is the opposite of what the comment claimed. The gate then regenerates all three
+    # (css, counts, dist, credits) before committing, so this only decides what survives the conflict.
     GEN="public/dist public/style.min.css public/credits.html"
-    git checkout --ours -- $GEN 2>/dev/null; git add $GEN 2>/dev/null
+    git checkout --theirs -- $GEN 2>/dev/null; git add $GEN 2>/dev/null
     if ! GIT_EDITOR=true git rebase --continue >>/tmp/rebase.log 2>&1; then
       git rebase --abort 2>/dev/null
       echo "BLOCKED: the deploy commit does not rebase onto origin/main cleanly outside the generated files (see /tmp/rebase.log). Nothing pushed, nothing deployed."
