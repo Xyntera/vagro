@@ -22,11 +22,11 @@ REPO=${REPO:-${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh}}; cd "$REPO" |
 # 0) rebuild the served bundle from source. The page loads /dist/app.js, so a commit that changes public/*.js
 #    without rebuilding ships code nobody runs (that is how #301, #305's JS half, #309 and #310 went out dead).
 #    Build first and refuse on any failure or staleness; a loud stop beats a check someone has to remember.
-build_dist() {
-  local B; B=$(mktemp -d /tmp/vbuild.XXXXXX) || return 1
-  cp -r public "$B/public" || { rm -rf "$B"; return 1; }
-  rm -rf "$B/public/dist"
-  python3 - "$B/public" <<'PYX' || { rm -rf "$B"; return 1; }
+# #487 one implementation of the build, so the gate's bundle and its verification cannot drift apart.
+build_tree() {
+  local T="$1"
+  rm -rf "$T/dist"
+  python3 - "$T" <<'PYX' || return 1
 import re,os,sys
 root=sys.argv[1]; pat=re.compile(r"""(\bfrom\s*|\bimport\s*\(?\s*)(['"])/([A-Za-z0-9_\-./]+\.js)\2"""); n=0
 for dirpath,dirs,files in os.walk(root):
@@ -42,15 +42,45 @@ for dirpath,dirs,files in os.walk(root):
         if s!=o: open(p,'w').write(s); n+=1
 print('bundle rewrite: %d files' % n)
 PYX
-  /tmp/bt/node_modules/.bin/esbuild "$B/public/app.js" --bundle --minify --format=esm --splitting --target=es2020 \
-    --outdir="$B/public/dist" --entry-names='[name]' --chunk-names='chunk-[hash]' --log-limit=4 >/tmp/build.log 2>&1 \
-    || { echo "BLOCKED: bundle build failed, not committed, not deployed"; tail -8 /tmp/build.log; rm -rf "$B"; return 1; }
-  [ -s "$B/public/dist/app.js" ] || { echo "BLOCKED: no dist/app.js produced"; rm -rf "$B"; return 1; }
+  /tmp/bt/node_modules/.bin/esbuild "$T/app.js" --bundle --minify --format=esm --splitting --target=es2020 \
+    --outdir="$T/dist" --entry-names='[name]' --chunk-names='chunk-[hash]' --log-limit=4 >/tmp/build.log 2>&1 \
+    || { tail -8 /tmp/build.log; return 1; }
+  [ -s "$T/dist/app.js" ] || return 1
+}
+
+build_dist() {
+  # #487 a FIXED staging path, not mktemp. esbuild's chunk hash includes the chunk's path, so a random directory produces
+  # different chunk names for identical source: measured, two builds of the same tree under two mktemp dirs gave 26
+  # different chunk names, and two builds under one fixed path were byte-identical. A reproducible bundle is what makes
+  # verify_dist below a check rather than a coin toss.
+  local B=/tmp/vagro-build
+  rm -rf "$B"; mkdir -p "$B" || return 1
+  cp -r public "$B/public" || { rm -rf "$B"; return 1; }
+  build_tree "$B/public" || { echo "BLOCKED: bundle build failed, not committed, not deployed"; rm -rf "$B"; return 1; }
   rm -rf public/dist; cp -r "$B/public/dist" public/dist || { rm -rf "$B"; return 1; }
   local NEWER; NEWER=$(find public -maxdepth 2 -name '*.js' -newer public/dist/app.js -not -path 'public/dist/*' | head -5)
   if [ -n "$NEWER" ]; then echo "BLOCKED: sources newer than the built bundle: $NEWER"; rm -rf "$B"; return 1; fi
   rm -rf "$B"; echo "bundle rebuilt: $(ls public/dist | wc -l) files, $(wc -c < public/dist/app.js) bytes entry"
 }
+
+# #487 the committed bundle must be what a fresh build of the committed source produces. A clean tree says nothing about
+# that: public/dist is a build artifact, and a stale one ships silently and looks like a feature that did not deploy. This
+# extracts the commit, builds it under the same fixed path, and diffs. It is a real check because the build is
+# reproducible at a fixed path; it can fail on a hand-edited dist, a skipped file, or a bundle built from other source.
+verify_dist() {
+  local V=/tmp/vagro-verify
+  rm -rf "$V"; mkdir -p "$V" || return 1
+  git archive HEAD public | tar -x -C "$V" || { echo "BLOCKED: could not extract the committed tree"; rm -rf "$V"; return 1; }
+  build_tree "$V/public" || { echo "BLOCKED: the committed tree does not build"; rm -rf "$V"; return 1; }
+  local D; D=$(diff -rq "$V/public/dist" public/dist 2>&1 | head -8)
+  if [ -n "$D" ]; then
+    echo "BLOCKED: the committed bundle is not what a fresh build of this commit produces:"
+    echo "$D"
+    rm -rf "$V"; return 1
+  fi
+  rm -rf "$V"; echo "bundle verified: a fresh build of $(git rev-parse --short HEAD) matches the committed dist"
+}
+
 build_dist || exit 1
 MSG="$1"
 # Probe guard: a ?probe / __lk hook / TEMP PROBE marker is allowed for one proof run and must be removed after.
@@ -84,6 +114,8 @@ node ops/build-assets.mjs || { echo "BLOCKED: the credits page did not regenerat
 node ops/derive-counts.mjs || echo "WARN: place counts not derived, landing left as-is"
 git add -A; MADE=0
 if ! git diff --cached --quiet; then git commit -qm "$MSG" && MADE=1; fi
+# #487 the bundle in this commit is the gate's build; prove it is also what a fresh build of this commit produces.
+verify_dist || exit 1
 git fetch -q origin 2>/dev/null; [ -z "$TEST_REMOTE" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main 2>/dev/null)" ] && { echo "BLOCKED: nothing new to deploy (HEAD equals origin/main)"; exit 1; }
 # #416 a deploy branch built from a local branch that has drifted from origin/main comes out CONFLICTING, the gate cannot
 # merge its own PR, and every deploy has to be finished by hand. That happened four times today. Rebuild the commit on
