@@ -506,10 +506,12 @@ import { trailBadge } from '/trail-art.js';
       document.getElementById('season-top').innerHTML = (d.top || []).map(function (p) {
         return '<div class="lbrow r' + p.rank + '"><span class="rk">' + p.rank + '</span><span class="nm">' + esc(p.name) + (p.founder ? '<span class="fd">#' + p.founder + '</span>' : '') + '</span><span class="pt">' + p.points + '</span></div>';
       }).join('') || '<div class="small">No scores yet. Be the first.</div>';
-      var c = d.founders.claimed, cap = d.founders.cap; var sf = document.getElementById('st-f'); if (sf) sf.textContent = c;
+      /* #398 two questions, two figures: claimed is how many people hold a number, highest is how many numbers are taken.
+         Badges left comes from highest, because numbers are issued as max+1 - the count said 595 left when 580 remained. */
+      var c = d.founders.claimed, cap = d.founders.cap, hi = Math.min(cap, d.founders.highest || c); var sf = document.getElementById('st-f'); if (sf) sf.textContent = c;
       document.getElementById('founders-n').textContent = c + ' / ' + cap;
       document.getElementById('founders-bar').style.width = Math.max(2, Math.round(c * 100 / cap)) + '%';
-      document.getElementById('season-founders').textContent = (cap - c) + ' numbered founder badges left.';
+      document.getElementById('season-founders').textContent = (cap - hi) + ' numbered founder badges left.';
       var hrs = Math.max(1, Math.round((d.drop.endsAt - Date.now()) / 3600000));
       document.getElementById('drop-city').textContent = d.drop.cityName;
       document.getElementById('season-drop').textContent = d.drop.cityName + ': +' + d.drop.reward + ' points, once per explorer. ' + d.drop.claimed + ' found it so far. Changes in about ' + hrs + 'h.';
