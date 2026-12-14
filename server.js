@@ -473,7 +473,9 @@ async function initPostgres(databaseUrl) {
       if (n >= 2) await pool.query('UPDATE postcards SET hidden=true WHERE id=$1', [cardId]);
       return { reports: n, hidden: n >= 2 };
     },
-    async setJoinSuspect(id, reason) { if (!reason) return; await pool.query('UPDATE players SET join_suspect=$2 WHERE id=$1', [id, String(reason).slice(0, 40)]); },
+    /* #464 first reason wins: the label is written at the first request that can see the browser, and a later request must not
+       overwrite the reason a rule matched with a weaker one. */
+    async setJoinSuspect(id, reason) { if (!reason) return; await pool.query('UPDATE players SET join_suspect=$2 WHERE id=$1 AND join_suspect IS NULL', [id, String(reason).slice(0, 40)]); },
     async setArrivalInfo(id, ua, referrer) { await pool.query('UPDATE players SET ua=$2, referrer=$3 WHERE id=$1', [id, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
     async recordArrival(playerId, ua, referrer, city) { await pool.query('INSERT INTO arrivals (session_id, player_id, city, ua, referrer) VALUES ($1,$1,$2,$3,$4) ON CONFLICT (session_id) DO NOTHING', [playerId, city||null, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
     /* #310 the funnel is its own table. arrivals feeds the welcome line and the traveler card, both of which read one row
@@ -2081,6 +2083,11 @@ async function handleApi(req, res, url, parts) {
       const body = await readBody(req);
       const sid = SID_OF(req); /* #310 one normaliser: the same validated value the insert uses, so a request without a sid cannot create pid:anon rows that read as sessions that never moved */
       const mark = (k, v) => store.markArrival(player.id, k, v).catch(() => {});
+      /* #464 main, 7:17pm: "a session that arrives with no browser should still be marked even if it never joins a city". The
+         join handler is not the only door: a client that loads the page and pings never reaches it, and the probes that hit
+         tonight did exactly that. The ping is the first request any client makes, so the label is written here as well, and
+         first reason wins so a later ping cannot overwrite it. */
+      try { const why = suspectReason(req.headers, String(req.headers['user-agent'] || '')); if (why) await store.setJoinSuspect(player.id, why); } catch { /* a label must never fail a ping */ }
       const firstGot = []; /* #313 filled below, at the writes themselves, and echoed to the client */
       player.lastSeen = Date.now();
       // While another tab owns this account's live vehicle claim, it also owns
