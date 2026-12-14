@@ -62,7 +62,7 @@ assert.match(probeSrc, /if \(!bb\.intersectsBox\(cb\)\) return;/, 'broad phase: 
 assert.match(probeSrc, /const R = 2\.5, gy = \.62;/, 'the probe carries its own radius and ground height');
 /* #475 the dead camBack constant is gone. It held the hub's 8.85 hard-coded, which is the value whose reuse in every city was
    #459, so this line now pins the fix instead: the arm is the city's own solved camera distance. */
-assert.match(probeSrc, /const CAM_DIST = restingDistance\(\);/, 'the cylinder is round the camera this city will actually use');
+assert.match(probeSrc, /const CAM_DIST = restingDistance\(PROBE_FOV\)/, 'the cylinder is round the camera this city will actually use, at the field of view the probe reports');
 assert.match(probeSrc, /full\.spawnProbe = spawnProbe;/, 'and the outcome is carried on the world for a rig to read');
 
 /* #454 the player is put where the probe chose, not where the pre-merge descriptor did. Measured live before this: Lima's

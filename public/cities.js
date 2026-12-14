@@ -3475,9 +3475,11 @@ const PLAZA_NOTCH = {
        uses - a target avatar fraction and the field of view - and accept that it is nearer than the table asked for. */
     const SF = SPAWN_FRAMING[id];
     const CAM_PITCH = id === 'elysiumhub' ? .12 : (SF ?? .05);
-    const CAM_DIST = restingDistance(); /* #462 one solve for every city, the hub included: 8.85 was the hub's solve, not a special case */
-    /* #481 the builder cannot see the viewport, so the probe's solve is the desktop 55 and it says so rather than implying it knows */
+    /* #481 the builder cannot see the viewport, so the probe's solve is the desktop 55 and it says so rather than implying it knows.
+       #482 the solve reads that same constant: with a literal in each place, changing one would leave the probe solving at 72 while
+       reporting 55, and test 481 would stay green while the published number lied. */
     const PROBE_FOV = 55;
+    const CAM_DIST = restingDistance(PROBE_FOV); /* #462 one solve for every city, the hub included: 8.85 was the hub's solve, not a special case */
     /* #462 the probe runs the clamp's own rule: walk the arm inward from the resting distance and take the first distance whose
        corridor is clear. That is what the camera does, with the same geometry test, so "the arm is clear" and "the camera can
        see" are one statement instead of two that disagreed. */

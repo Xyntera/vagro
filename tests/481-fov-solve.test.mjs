@@ -38,3 +38,11 @@ const THREE = await import('/vendor/three.module.js');
 const { buildCity } = await import('../public/cities.js');
 const w = await buildCity(new THREE.Scene(), 'lima');
 assert.equal(w.spawnProbe.fov, 55, 'the probe reports the field of view its solve assumes: ' + JSON.stringify(w.spawnProbe.fov));
+
+/* #482 the solve reads the same constant the report publishes, so the two cannot disagree while the test stays green */
+{
+  const cities = readFileSync(new URL('../public/cities.js', import.meta.url), 'utf8');
+  assert.match(cities, /const PROBE_FOV = 55;/, 'the probe names its assumed field of view');
+  assert.match(cities, /const CAM_DIST = restingDistance\(PROBE_FOV\)/, 'and solves at that same constant');
+  assert.ok(!/const CAM_DIST = restingDistance\(\)/.test(cities), 'not at the default while reporting something else');
+}
