@@ -106,7 +106,7 @@ async function recoverStaleSession() {
   sessionRecovery = (async () => {
     try {
       const district = COUNTRIES.some(c => c.id === acc.district) ? acc.district : 'none';
-      const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset() }) }); /* #375 the player's own clock */
+      const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset(), ref: (typeof document !== 'undefined' ? document.referrer : '') }) }); /* #375 the player's own clock */ /* #446 where they came from, when the header did not carry it */
       if (acc !== state.account) return false; // account changed while rejoining; leave the newer one alone
       state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
       state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */ /* #304 lifetime stamps, from the login payload */
@@ -4882,7 +4882,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   const rnd = n => Math.floor(Math.random() * n); // new explorers get a random look from the existing options; they can change it any time in Look
   const look = { preset: rnd(8), skin: rnd(8), hair: rnd(8), hairColor: rnd(4) };
   try {
-    const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look, tz: -new Date().getTimezoneOffset() }) }); /* #375 */
+    const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look, tz: -new Date().getTimezoneOffset(), ref: (typeof document !== 'undefined' ? document.referrer : '') }) }); /* #375 */ /* #446 */
     state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district, look: r.player.look };
     state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */
     saveAccount();
