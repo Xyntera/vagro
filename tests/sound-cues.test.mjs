@@ -26,10 +26,15 @@ const wired = [
 ];
 for (const [what, re] of wired) assert.ok(re.test(app), `${what} plays its cue`);
 
-/* every cue respects the two switches: Sound off and Low data */
+/* every cue respects the two switches: Sound off and Low data. The assertions read code, not the comment beside it: a cue
+   whose explanation grew past the slice would otherwise fail for its prose (#490). */
+const stripComments = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 for (const c of ['sfxTick', 'sfxThud', 'sfxMount', 'sfxEmote', 'sfxStamp', 'sfxTaxi', 'sfxSend', 'sfxVoice', 'sfxThunder', 'sfxShutter']) {
-  const body = app.slice(app.indexOf(`function ${c}(`), app.indexOf(`function ${c}(`) + 260);
+  const at = app.indexOf(`function ${c}(`);
+  const body = stripComments(app.slice(at, app.indexOf('\n}', at) > at ? app.indexOf('\n}', at) : at + 400));
   assert.ok(/state\.muted/.test(body), `${c} respects Sound off`);
-  assert.ok(/lowData\(\)/.test(body), `${c} respects Low data`);
+  /* #490 Low data is the synth's policy now, and the UI tick is the one cue that asks to be heard anyway */
+  if (c === 'sfxTick') assert.ok(!/lowData\(\)/.test(body), `${c} is the named exception to the Low data policy`);
+  else assert.ok(/lowData\(\)/.test(body), `${c} respects Low data`);
 }
 console.log('sound cues: ok');
