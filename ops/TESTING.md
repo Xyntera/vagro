@@ -145,6 +145,15 @@ mount reads an empty spot list". That is useful and cannot be wrong. An assertio
 conditional step is the same species of mistake as the Proxy stub: something that looks like evidence
 and is not.
 
+### A runtime example, not a test one
+
+A guard that fails open is the same species as a test that cannot fail: it reports success when it cannot see. The deploy
+gate's tail check asked `ps -p <pid> -o args= | grep -q deploy-tail.sh`; in this container `ps -p` returns nothing for a live
+detached process, so the check concluded the tail was dead and a resume started a second tail - failing open every time it
+mattered, silently, for as long as it existed. It was only found when the check was rewritten to say why it believed what it
+believed ("cannot prove tail pid N is dead; treating it as alive"). A guard should fail closed and print the reason it could
+not prove the safe thing.
+
 ## The short version
 
 Three tests that run the real thing with a real null, a real spot list and a real manifest are worth
