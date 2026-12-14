@@ -1,4 +1,8 @@
 #!/bin/bash
+# #469 the suite's time budget, in one place. Its job is to catch a hung test, not to enforce a performance budget: on
+# 2026-12-14 the suite reached 85 s against a 105 s budget and one gate run was killed at the limit, which costs a whole deploy
+# cycle and teaches nothing. A slow machine is not a hung test, so the number is generous and it lives here rather than inline.
+SUITE_TIMEOUT=${SUITE_TIMEOUT:-180}
 DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)  # #416 the gate calls its own copies, not whatever sits in the home directory
 # Gated deploy: nothing is pushed or deployed unless the EXACT commit passes the full suite.
 # 1) commit locally  2) export that commit to a clean dir and run all tests there
@@ -106,7 +110,7 @@ SHA=$(git rev-parse HEAD)
 G=/tmp/gate-$$; rm -rf "$G"; mkdir -p "$G"; git archive "$SHA" | tar -x -C "$G"
 [ -d "$REPO/node_modules" ] && ln -s "$REPO/node_modules" "$G/node_modules"
 block(){ cd "$REPO"; echo "BLOCKED: $1. Not pushed, not deployed. Commit $SHA stays local only."; [ "$MADE" = 1 ] && { echo "undoing the commit this run made (changes kept)"; git reset -q --soft HEAD~1; }; rm -rf "$G"; exit 1; }
-cd "$G"; timeout 105 node --test > /tmp/lastsuite.txt 2>&1; RC=$?
+cd "$G"; timeout "$SUITE_TIMEOUT" node --test > /tmp/lastsuite.txt 2>&1; RC=$?
 PASS=$(grep -E "^# pass " /tmp/lastsuite.txt | tail -1 | awk '{print $3}'); FAIL=$(grep -E "^# fail " /tmp/lastsuite.txt | tail -1 | awk '{print $3}')
 echo "gate run on $SHA: pass=$PASS fail=$FAIL exit=$RC"
 if [ "$RC" != 0 ] || [ "${FAIL:-x}" != 0 ] || [ "${PASS:-0}" -lt 1 ]; then
