@@ -403,10 +403,11 @@ function pushToast(text, key, deco) {
 /* ---------- stage / panels ---------- */
 function setStage(s) {
   if(s!=='play')closeRideSheets();
+  if (s === 'intro') s = 'onboard'; /* #XXX the intro card is gone: one card, and the stage behind it is the world */
   state.stage = s;
-  $('intro').hidden = s !== 'intro';
-  $('play').hidden = s === 'intro';
+  $('play').hidden = false; /* the card sits on the world, never on a dark screen */
   $('onboard').hidden = s !== 'onboard';
+  { const hud = document.querySelector('.lk-hud'); if (hud) hud.style.display = (s === 'play') ? '' : 'none'; } /* the HUD is the game, not the card */
   if (s === 'onboard') prefetchCities(); /* #205: start the city data while the player reads the join card, so tapping Play does not wait for it */
   $('district-tag').hidden = !(s === 'play');
   try { if (s === 'play' && sessionStorage.getItem('vagro.resetdone') === '1') { sessionStorage.removeItem('vagro.resetdone'); pushToast('Settings reset', 'reset'); } } catch { /* storage blocked: skip the toast */ } /* #61 follow-up: one short confirmation after the reload that Reset local settings triggers */
@@ -5728,6 +5729,23 @@ function boot() {
     noteTap(ev);
     audio(); /* #163 the intro Play tap used to unlock sound; new players skip that screen */
     state._sessionT0 = Date.now(); /* #310 t0 is the tap, not the moment the world finishes loading: the intro and the world load are part of what the player waited for */
+    { const acc = loadAccount(); /* #XXX the card's one tap for a returning player: the body the intro card used to run */
+      if (acc && acc.playerId) {
+        state.account = acc;
+        if (typeof acc.district === 'number') { acc.district = 'none'; saveAccount(); }
+        window.LW_PLAYER_NAME = acc.name || window.LW_PLAYER_NAME;
+        setPoints(acc.points || 15);
+        if (acc.playerId) resyncPointsRetry();
+        state.districtIdx = -1;
+        const { zc } = districtZone(3); // Dec 1: country pick no longer moves the spawn
+        spawnPlayer(-20, zc + 8);
+        syncPickups();
+        setStage('play');
+        startPresence();
+        enterWorld();
+        meetJoin();
+        return;
+      } }
     if (joining || !$('ob-adult').checked || !$('ob-name').value.trim()) return;
     joining = true;
     refreshJoinBtn();
@@ -5768,40 +5786,23 @@ function boot() {
   try { const savedWallet = localStorage.getItem('lk.wallet'); if (savedWallet) state.wallet = savedWallet; } catch {}
   walletBadgeRender();
   const walletBadgeEl = $('wallet-badge'); if (walletBadgeEl) walletBadgeEl.onclick = () => { if (!state.wallet) walletConnect(); else if (!state.walletVerified) walletSignIn(); };
-  /* #351 the intro card pitched a returning player the new-player paragraph: "A little world. A bigger adventure. Discover
-     places around the world. Find a story, try a new look, or take a ride. No account needed." - shown to someone who has an
-     account, and the first thing they saw on their second day. Content only: same markup, same elements, same timing, same tap.
-     A saved account gets one line saying the world is where they left it; a new player sees exactly what they saw before. */
+  /* #XXX one card. #351 used to swap the intro card's words for a saved account; that card is gone, so the same
+     branch now decides what the join panel is. A saved account gets one line, no form and one button, and that
+     button runs exactly the resume path the intro card ran (below, in the ob-join handler). A new player gets the
+     name box, the 18+ tick and Play, with the gem promise under it. */
   { const saved = loadAccount()?.playerId;
-    $('intro-skip').textContent = saved ? 'Continue adventure' : 'Play';
-    try {
-      const head = document.querySelector('.lk-home-copy h1'), sub = document.querySelector('.lk-home-copy p');
-      if (saved) { if (head) head.textContent = 'The world is where you left\u00a0it.'; if (sub) sub.hidden = true; }
-      else { if (sub) sub.hidden = false; }
-    } catch (e) { /* the card is cosmetic: the load never depends on this */ } }
-  $('intro-skip').onclick = (ev) => {
-    noteTap(ev);
-    state._sessionT0 = Date.now(); /* #310 the resume tap starts the clock too */
-    audio(); // unlock audio on gesture
-    const acc = loadAccount();
-    if (acc && acc.playerId) {
-      state.account = acc;
-      if (typeof acc.district === 'number') { acc.district = 'none'; saveAccount(); }
-      window.LW_PLAYER_NAME = acc.name || window.LW_PLAYER_NAME;
-      setPoints(acc.points || 15);
-      if (acc.playerId) resyncPointsRetry();
-      state.districtIdx = -1;
-      const { zc } = districtZone(3); // Dec 1: country pick no longer moves the spawn
-      spawnPlayer(-20, zc + 8);
-      syncPickups();
-      setStage('play');
-      startPresence();
-      enterWorld();
-      meetJoin();
-    } else { try { startPrebuild(); } catch (e) { /* the tap still works without a prebuild */ } setStage('onboard'); }
-  };
+    if (saved) {
+      try {
+        const head = document.querySelector('.lk-onboard .lk-h1'), sub = document.querySelector('.lk-onboard .lk-sub');
+        if (head) head.textContent = 'The world is where you left\u00a0it.';
+        if (sub) sub.hidden = true;
+        const form = $('ob-form'); if (form) form.hidden = true;
+        const auth = $('ob-auth'); if (auth) auth.hidden = true;
+        $('ob-join').textContent = 'Continue adventure';
+        $('ob-join').disabled = false;
+      } catch (e) { /* the card is cosmetic: the load never depends on this */ }
+    } }
   try { startPrebuild(); } catch (e) { /* a prebuild is an optimisation: the tap and the join work without it */ }
-  $('intro-copy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); pushToast('Link copied'); } catch {} };
   /* #49: copy a meet link for this city's landmark — clipboard only, inline text feedback, no pop-up */
   $('meet-link-btn').onclick = async () => {
     const b = $('meet-link-btn'), slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark;
@@ -5824,7 +5825,6 @@ function boot() {
   /* #196 Invite (copy meet link) also lives in the Menu, optional */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-friends')) { const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'mmenu-friends'; fb.className = 'lk-icon'; fb.textContent = 'Friends'; fb.onclick = () => openFriends(); mp.append(fb); } } /* #195 */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-invite')) { const ib = document.createElement('button'); ib.type = 'button'; ib.id = 'mmenu-invite'; ib.className = 'lk-icon'; ib.textContent = 'Meet link'; ib.setAttribute('aria-label', 'Copy a meet link for this city\u2019s landmark'); ib.onclick = async () => { const slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark; if (!slug || !LANDMARK_NAMES[state.city]) { pushToast('No invite link in this spot'); return; } try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); pushToast('Invite link copied'); } catch { pushToast('Copy failed'); } }; mp.append(ib); } }
-  $('intro-wa').href = 'https://wa.me/?text=' + encodeURIComponent('Come explore: walk, ride and collect across ' + CITY_COUNT + ' cities and Kerala in the browser. ' + location.href); /* #205: was Object.keys(CITY_DEFS).length, which is not available before the city data loads */
 
   $('points-pill').onclick = () => setPanel('board');
   $('btn-help').onclick = () => setPanel('help');
@@ -6131,7 +6131,7 @@ gamesWire();
   /* #291 no local items: every collectible is a server slot */
   spawnPlayer(-20, districtZone(3).zc + 8);
   requestAnimationFrame(loop);
-  setStage(loadAccount()?.playerId ? 'intro' : 'onboard'); /* #163 new players already chose Play on the landing page */
+  setStage('onboard'); /* #163 one card for everyone: the handler above decides whether it is a join or a resume */
   /* #280 the loading screen closes here, on this stack, rather than from a poll that waits behind the world build */
   try { if (window.__bootCardReady) window.__bootCardReady(); } catch {}
 }

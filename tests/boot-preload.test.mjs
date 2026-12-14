@@ -17,5 +17,9 @@ assert.ok(html.indexOf('rel="modulepreload"') < html.indexOf('id="boot"'), 'the 
 assert.ok(!/<script type="module" src="\/dist\/app\.js">/.test(html), 'the bundle is not a markup script');
 assert.ok(/mod\.src='\/dist\/app\.js'/.test(html), 'the boot script still adds the module after a paint');
 
-/* the intro illustration reserves its box before it lands, so the card cannot jump under a thumb */
-assert.ok(/<img data-src="\/hero-800\.jpg" width="800" height="534"/.test(html), 'the illustration carries its intrinsic size');
+/* #383 the intro illustration went with the intro card. The guarantee it protected - nothing in the card can jump under a
+   thumb - is now true by accident, so enforce it directly instead of deleting it: no image in the document may land
+   without an explicit box. This passes today (the card has no images at all) and catches the day someone adds one back. */
+const imgs = html.match(/<img\b[^>]*>/g) || [];
+assert.equal(imgs.filter(t => !/\bwidth="\d+"/.test(t) || !/\bheight="\d+"/.test(t)).length, 0,
+  'every image carries its intrinsic size, so no card can jump under a thumb');
