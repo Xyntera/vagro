@@ -1888,6 +1888,7 @@ async function buildCityInner(scene, id, pace, onEarly) {
     const tg = new ShapeGeometry(tsh); tg.rotateX(-Math.PI / 2); const tm = new Mesh(tg, M(road)); tm.position.y = .668; tm.castShadow = false; world.add(tm); }
   for (const sg of [-1, 1]) { if (RCUTS.length) { /* Update 118a: ring slabs/dashes break at RCUTS rects (lima rect 3 = the first cut on the ring itself - its z=-77 arm ran parallel over the Rimac band). cutSegs clamped to the old slab extent keeps every other cut city byte-identical (their rects are all off-ring, verified: moscow/madrid/nairobi/mumbai/delhi rects z/x ranges never reach +-RING) */ for (const [u0, u1] of cutSegs('x', sg * RING)) { const a = Math.max(u0, -(RING + 4.5)), b2 = Math.min(u1, RING + 4.5); if (b2 - a > 2) put(world, box(b2 - a, .08, 8, road), (a + b2) / 2, .64, sg * RING).castShadow = false; } for (const [u0, u1] of cutSegs('z', sg * RING)) { const a = Math.max(u0, -(RING + 4.5)), b2 = Math.min(u1, RING + 4.5); if (b2 - a > 2) put(world, box(8, .08, b2 - a, road), sg * RING, .64, (a + b2) / 2).castShadow = false; } } else { put(world, box(RING * 2 + 9, .08, 8, road), 0, .64, sg * RING).castShadow = false; put(world, box(8, .08, RING * 2 + 9, road), sg * RING, .64, 0).castShadow = false; } }
   for (let i = -RING; i <= RING; i += 10) for (const sg of [-1, 1]) { if (!inCut(i, sg * RING)) put(world, box(3, .1, .5, lane), i, .7, sg * RING).castShadow = false; if (!inCut(sg * RING, i)) put(world, box(.5, .1, 3, lane), sg * RING, .7, i).castShadow = false; }
+  let SPAWN_PT = null; /* #452 the pavement spawn, decided once before the furniture and reused by the spot filter */
   let PROM = null; /* promenade band for the pilot cities: placement-only keep-clear so buildings and props stay off the walk (players and the taxi grid are untouched) */
   const roadKeep = (x, z, p) => roadAsphalt(x, z, p) || (CIRC && circD(x, z) < CIRC.r1 + (p > 0 ? p * 1.42 : 0)) || (PROM && (() => { const cd = PROM.ax === 'x' ? x : z, ld = PROM.sg * (PROM.line - cd); return ld > -1 && ld < 7.4 + (p > 0 ? p * 1.42 : 0); })()); // placement-only: the circle island and the promenade band are kept clear, but they are not drivable road (roadAsphalt stays pure for the taxi grid)
   const onRoad = (x, z) => z <= shoreAt(x) && !(ESH && x > shoreX(z)) && !inCut(x, z) && (Math.abs(x) < 6 || Math.abs(z) < 6 || Math.abs(z - 40) < 4.5 || Math.abs(x + 40) < 4.5
@@ -2297,9 +2298,26 @@ const PLAZA_NOTCH = {
     for (const [x, z] of [[7.4, -50], [-7.4, 38], [30, 7.4], [-60, -7.4]]) spots.push([x, z, 'shelter']);
     /* #428 prop spots beside the shelters: somewhere for the background set's clutter to stand once the player is walking */
     for (const [x, z] of [[7.4, -50], [-7.4, 38], [30, 7.4], [-60, -7.4]]) { spots.push([x + 2.6, z, 'prop']); spots.push([x - 2.6, z + 2.2, 'prop']); }
+    /* #452 the spawn is decided before the furniture is placed, so no spot can land in front of the player's first frame. The
+       pavement move put a library streetlight a metre and a half from the new spawn in Lima and it split the first frame in two;
+       the hub had a clearance rule and the ordinary cities had none. */
+    SPAWN_PT = (() => {
+      const z = 10;
+      for (let d = 6.4; d <= 9.2; d += .4) for (const sgn of [1, -1]) {
+        const x = sgn * d;
+        if (onRoad(x, z)) continue;
+        if ((colliders || []).some(c => Math.hypot(c.x - x, c.z - z) < (c.r || Math.max(c.hw || 0, c.hd || 0)) + 1.2)) continue;
+        if ((places || []).some(q => q.name && Math.hypot(q.x - x, q.z - z) < q.r)) continue;
+        return { x: +x.toFixed(2), z };
+      }
+      return { x: 0, z };
+    })();
     for (const [x, z, kind] of spots) {
       if (onDiag(x, z, 2.5) || (ARC && inArc(x, z, ARC.hw + 2.5)) || (CIRC && circD(x, z) < CIRC.r1 + 2.5) /* circle island kept clear of furniture too */ || nearCut(x, z, 10) || !inLand(x, z) || inRiver(x, z, 2) || apBlock(x, z, 4) || Math.hypot(x, z + 26) < 23 || (hasPool && Math.abs(x - POOL.x) < POOL.hw + 4 && Math.abs(z - POOL.z) < POOL.hd + 4)) continue;
       if (Math.abs(x + 40) < 6 || Math.abs(z - 40) < 6) continue;
+      /* #452 nothing the library places stands in the player's first frame. Only the library kinds are cleared: the city's own
+         monument and photo-spot pass reads this same spot list, and clearing everything within 12 m took Lisbon's obelisk away. */
+      if (Math.hypot(x - SPAWN_PT.x, z - SPAWN_PT.z) < 12 && ['bench', 'lamp', 'prop', 'sign', 'vehicle'].includes(kind)) continue;
       if (colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 1.6) || places.some(p => p.name && Math.hypot(p.x - x, p.z - z) < p.r)) continue;
       if (kind === 'tree') { const t = PALMS.has(id) ? palm(.85 + R() * .3) : leafyTree(1, def.tree); t.position.set(x, .6, z); if (!PALMS.has(id)) t.scale.setScalar(.55 + R() * .25); world.add(t); occPush(t, PALMS.has(id)); colliders.push({ x, z, r: .5, h: PALMS.has(id) ? 11 : 5 }) /* leafy top ~4.3, palm top ~10.5 */; }
       else if (kind === 'bench') { const alongZ = Math.abs(x) < Math.abs(z) ? false : true;
@@ -2841,17 +2859,7 @@ const PLAZA_NOTCH = {
        hand-placed point: step out from the centreline in 0.4 m increments, take the first place that is off this city's own
        asphalt and clear of its own colliders, and fall back to the centreline only if there is none. Every city gets the same
        rule, so a city added tomorrow gets it without anyone remembering to. */
-    spawn: (() => {
-      const z = 10;
-      for (let d = 6.4; d <= 9.2; d += .4) for (const s of [1, -1]) {
-        const x = s * d;
-        if (onRoad(x, z)) continue;
-        if ((colliders || []).some(c => Math.hypot(c.x - x, c.z - z) < (c.r || Math.max(c.hw || 0, c.hd || 0)) + 1.2)) continue;
-        if ((places || []).some(q => q.name && Math.hypot(q.x - x, q.z - z) < q.r)) continue;
-        return { x: +x.toFixed(2), z };
-      }
-      return { x: 0, z };
-    })(),
+    spawn: SPAWN_PT || { x: 0, z: 10 }, /* #452 one rule, decided above, and the spot filter uses the same point */
     beachBalls: (() => { // 118v: playable beach balls on the sand band - FIXED coords derived from the shore defs (no seeded stream consumed); a spot blocked by a collider is dropped
       if (!def.water) return [];
       const out = []; let n = 0;
