@@ -9,20 +9,23 @@ export const RUN_SLOP_PX = 18; // a look-drag that starts on Run is not a hold
 export const JUMP_BUFFER_MS = 140; // press slightly early, jump when the player is stopped
 export const JUMP_HOP_MS = 480; // the visible hop (avatar jump reaches the ground around 0.45s)
 
-function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-
 // Finger offset from the stick origin → movement axes in -1..1.
 // Zero inside the dead zone. Full throw is 1. Diagonal throws do not exceed 1.
+/* #238 the throw is capped, the heading is not. Clamping each axis on its own and then normalising turned a long drag
+   into a different direction: dx=2R, dy=R came out as a 45-degree turn because both axes hit the rim and the 2:1 the
+   finger was actually making was lost. The vector is scaled as one thing now - its length is capped at the rim, its
+   direction is the finger's own - so past the rim the stick still points where the thumb points. Inside the rim the
+   arithmetic is unchanged (nx*mag is dx/radius there), so the curve a player already knows does not move. */
 export function shapeStick(dxPx, dyPx, radius = JOY_RADIUS_PX, deadPx = JOY_DEAD_PX, expo = JOY_EXPO) {
-  const nx = clamp(dxPx / radius, -1, 1);
-  const ny = clamp(dyPx / radius, -1, 1);
-  const mag = Math.hypot(nx, ny);
+  const d = Math.hypot(dxPx, dyPx);
+  if (!(d > 0)) return { x: 0, y: 0, mag: 0 };
+  const nx = dxPx / d, ny = dyPx / d; /* the finger's own direction, unit length, untouched by the rim */
+  const mag = Math.min(1, d / radius); /* throw, capped at the rim */
   const dead = deadPx / radius;
   if (!(mag > dead)) return { x: 0, y: 0, mag: 0 };
   const t = Math.min(1, (mag - dead) / (1 - dead));
   const shaped = Math.pow(t, expo);
-  const s = shaped / mag;
-  return { x: nx * s, y: ny * s, mag: shaped };
+  return { x: nx * shaped, y: ny * shaped, mag: shaped };
 }
 
 // One sample of a Run press. `hold` is the gesture (or null). `inside` is "finger still over the button".
