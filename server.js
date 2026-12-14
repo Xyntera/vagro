@@ -547,6 +547,7 @@ async function initPostgres(databaseUrl) {
       finally { c.release(); }
     },
     async founderIssued() { const r = await pool.query('SELECT count(*)::int AS n FROM players WHERE founder_no IS NOT NULL'); return r.rows[0].n; },
+    async founderHighest() { const r = await pool.query('SELECT coalesce(max(founder_no),0)::int AS n FROM players WHERE founder_no IS NOT NULL'); return r.rows[0].n; },
     async playerCount() { const r = await pool.query('SELECT count(*)::int AS n FROM players'); return r.rows[0].n; },
     /* #437 the only honest population number: people since the marker became trustworthy, and everything older as a
        separate unknown bucket that is never summed into it. */
@@ -785,6 +786,7 @@ function initJson(file) {
     async founderRows() { return Object.values(data.players).filter(p => p.founderNo).sort((x, y) => x.founderNo - y.founderNo).map(p => ({ id: p.id, no: p.founderNo })); },
     async issueFounderNo(id) { const p = data.players[id]; if (!p || p.founderNo) return null; const n = Object.values(data.players).reduce((m, q) => Math.max(m, q.founderNo || 0), 0) + 1; if (n > 1000) return null; p.founderNo = n; save(); return n; },
     async founderIssued() { return Object.values(data.players).filter(p => p.founderNo).length; },
+    async founderHighest() { return Object.values(data.players).reduce((m, p) => Math.max(m, p.founderNo || 0), 0); },
     async playerCount() { return Object.keys(data.players).length; },
     async awardDrop(day, pid, reward) {
       const player = data.players[pid];
@@ -2457,7 +2459,10 @@ async function handleApi(req, res, url, parts) {
     const d = dropOfDay();
     return send(res, 200, {
       season: 'Season 1', ...seasonTime(), top: top.map((p, i) => ({ rank: i + 1, name: p.name, points: Number(p.points), founder: fm.get(p.id) || null })),
-      founders: { claimed: Math.min(FOUNDER_CAP, await store.founderIssued()), cap: FOUNDER_CAP }, /* #248 the counter is the numbers actually out, and a test player never gets one */
+      /* #398 claimed and highest answer different questions: claimed is how many people hold a number (a count of rows),
+         highest is how many numbers can still be taken (the max issued, because numbers are issued as max+1). Driving
+         "badges left" from the count over-promised by however many numbers are missing from the run. */
+      founders: { claimed: Math.min(FOUNDER_CAP, await store.founderIssued()), highest: Math.min(FOUNDER_CAP, await store.founderHighest()), cap: FOUNDER_CAP }, /* #248 the counter is the numbers actually out, and a test player never gets one */
       drop: { cityName: d.cityName, reward: d.reward, endsAt: d.endsAt, claimed: await store.dropClaimCount(d.day) },
     });
   }
