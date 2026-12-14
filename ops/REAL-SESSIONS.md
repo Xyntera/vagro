@@ -150,7 +150,10 @@ For reference on the throttled profile (CPU 4x, 1.6 Mbps, cold): city build 2,38
 
 ## A known limit of the tap source (#373)
 
-`load_tap_source = 'input'` means the tap carried a trusted event timestamp. It does not mean a person: a rig driving input
+`load_tap_source = 'input'` means the tap carried a trusted event timestamp and landed before the card had revealed the world.
+There are two trusted buckets since #474: `input` (the tap that reveals the card) and `input-late` (a tap that lands after the
+reveal, so tap-to-playable measures the player's pause rather than the load). Filtering on `'input'` alone silently drops every
+late row - it is a different measurement, not a smaller sample. It does not mean a person: a rig driving input
 through the browser's own debug protocol produces `isTrusted: true`, so its taps are labelled `input` exactly like a
 player's, and no client-side check can tell them apart. The defence is on the server, where the rigs are already excluded by
 `test_marker` and by their user agent. Read an `input` row as "a real event", and read the account behind it before reading

@@ -4103,8 +4103,9 @@ function loop(t) {
       const isInstr = !!discovery.hudHint || phoneInstr || hintsOn;
       if (!stampedHere) setChip(t, isInstr);
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
-      if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmR = 0; state._lmArrived = false; hideArrival(); if (state._trailCity !== state.city) { state._trailLine = null; state._trailCity = null; } /* #441 a trail line belongs to the city it was stamped in */ }
-      if (!state._lmR) state._lmR = (worldData && worldData.landmarkArrivalR) || 8; /* #451 the welcome ring is the landmark's own number, not whatever collider happens to be largest at the plaza */
+      if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmArrived = false; hideArrival(); if (state._trailCity !== state.city) { state._trailLine = null; state._trailCity = null; } /* #441 a trail line belongs to the city it was stamped in */ }
+      /* #476 state._lmR is gone: the trigger reads the landmark's footprint now, and the ring radius was written twice and read
+         nowhere after #475 - the same shape as the dead camBack constant that commit deleted. */
       /* #475 the welcome fires on the landmark's own footprint, not on the distance to the plaza centre: the plaza-centre test
          left 21 cities with a ring inside their own wall (the numbers are in tests/475-welcome-trigger.test.mjs), and it never
          fired at spawn in any city because the spawn is 4 m outside the ring. A gap of 1.5 m to the collider is reachable
@@ -5304,8 +5305,12 @@ function startPrebuild() {
   return p;
 }
 async function revealPrebuild(id) {
-  try { window.__revealAt = Math.round(performance.now()); } catch (e) {} /* #400 where the reveal starts */
+  /* #476 main, 1:19am: the stamp was set BEFORE the prebuild resolved, so it marked when the reveal started rather than when the
+     world was on screen, and a tap landing during the prebuild was labelled input-late although the card had not yet shown the
+     world. It is set after the await now, which is the moment the old comment already described. Any row written under the old
+     stamp means "the tap came after the reveal began", which is a slightly earlier moment than the new one. */
   if (_prebuild && _prebuild.id === id) { let ok = false; try { ok = await _prebuild.p; } catch (e) { ok = false; } }
+  try { window.__revealAt = Math.round(performance.now()); } catch (e) {} /* #400 where the reveal becomes visible */
   const pb = state._prebuilt;
   if (pb && pb.id === id && typeof pb.reveal === 'function') {
     state._prebuilt = null;
