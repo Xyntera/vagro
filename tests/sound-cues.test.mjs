@@ -29,12 +29,24 @@ for (const [what, re] of wired) assert.ok(re.test(app), `${what} plays its cue`)
 /* every cue respects the two switches: Sound off and Low data. The assertions read code, not the comment beside it: a cue
    whose explanation grew past the slice would otherwise fail for its prose (#490). */
 const stripComments = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-for (const c of ['sfxTick', 'sfxThud', 'sfxMount', 'sfxEmote', 'sfxStamp', 'sfxTaxi', 'sfxSend', 'sfxVoice', 'sfxThunder', 'sfxShutter']) {
+/* #492 the list is derived, not typed: a hardcoded list of cues that must all obey a rule does not look at the next cue,
+   which is the one that will forget. Every sfx* definition in the file is checked. */
+const cueNames = [...app.matchAll(/^function (sfx[A-Za-z]+)\(/gm)].map(m => m[1]);
+assert.ok(cueNames.length >= 10, 'the scan found the cues, got ' + cueNames.length + ': ' + cueNames.join(' '));
+for (const c of cueNames) {
   const at = app.indexOf(`function ${c}(`);
   const body = stripComments(app.slice(at, app.indexOf('\n}', at) > at ? app.indexOf('\n}', at) : at + 400));
-  assert.ok(/state\.muted/.test(body), `${c} respects Sound off`);
-  /* #490 Low data is the synth's policy now, and the UI tick is the one cue that asks to be heard anyway */
-  if (c === 'sfxTick') assert.ok(!/lowData\(\)/.test(body), `${c} is the named exception to the Low data policy`);
-  else assert.ok(/lowData\(\)/.test(body), `${c} respects Low data`);
+  /* #490 the policy lives on the two paths: chime() for cues that use the synth, sfxGate() for cues that build their own
+     oscillator. A cue that does neither is the one named exception. */
+  const gated = /lowData\(\)/.test(body) || /sfxGate\(\)/.test(body) || /chime\(/.test(body);
+  if (c === 'sfxTick') assert.ok(!gated, `${c} is the named exception to the Low data policy, and it must stay the only one`);
+  else assert.ok(gated, `${c} respects Low data, through chime, sfxGate or its own check`);
+  assert.ok(/state\.muted/.test(body) || /sfxGate\(\)/.test(body) || /chime\(/.test(body), `${c} respects Sound off`);
 }
+const exceptions = cueNames.filter(c => {
+  const at = app.indexOf(`function ${c}(`);
+  const body = stripComments(app.slice(at, app.indexOf('\n}', at) > at ? app.indexOf('\n}', at) : at + 400));
+  return !(/lowData\(\)/.test(body) || /sfxGate\(\)/.test(body) || /chime\(/.test(body));
+});
+assert.deepEqual(exceptions, ['sfxTick'], 'exactly one cue is exempt, got ' + JSON.stringify(exceptions));
 console.log('sound cues: ok');
