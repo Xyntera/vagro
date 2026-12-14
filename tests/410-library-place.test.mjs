@@ -1,39 +1,42 @@
-/* Placement is deterministic, fits the spot, and respects the city's triangle budget. */
+/* Placement: a spot kind names its record, a kind with nothing right for it places nothing, and the same spot in the same
+   city always gets the same object. The first version of this filled a bench spot from the whole "Street furniture"
+   category, which put a streetlight where a bench belongs - the library made the place worse than the city already had it. */
 import assert from 'node:assert/strict';
-import { planPlacements, pickFor, hash32 } from '../public/assets/place.js';
+import { planPlacements, pickFor, recordFor, SPOT_RECORD, hash32 } from '../public/assets/place.js';
 
 const pool = [
-  { id: 'bench', triangles: 100, categories: ['Street furniture'] },
-  { id: 'bench2', triangles: 120, categories: ['Street furniture'] },
-  { id: 'block', triangles: 500, categories: ['Buildings'] },
-  { id: 'taxi', triangles: 1584, categories: ['Vehicles'] },
-  { id: 'sign', triangles: 40, categories: ['Signage'] },
-];
-const spots = [
-  { x: 5.6, z: -12, kind: 'bench' }, { x: 5.6, z: 12, kind: 'bench' },
-  { x: -30, z: 40, kind: 'building' }, { x: 9, z: 0, kind: 'vehicle' },
-  { x: 2, z: 2, kind: 'unknown-kind' },
+  { id: 'kaykit-city-builder-bits/bench', triangles: 44, categories: ['Street furniture'] },
+  { id: 'kaykit-city-builder-bits/streetlight', triangles: 176, categories: ['Street furniture'] },
+  { id: 'kaykit-city-builder-bits/dumpster', triangles: 126, categories: ['Street furniture'] },
+  { id: 'publictransport/publictransport__Taxi', triangles: 1584, categories: ['Vehicles'] },
 ];
 
-/* the same spot gives the same model every time, and a different spot may give a different one */
-const a = pickFor(spots[0], pool, 'lima'), b = pickFor(spots[0], pool, 'lima');
-assert.equal(a.id, b.id, 'the same spot in the same city picks the same model');
-const ids = new Set(spots.slice(0, 2).map(s => pickFor(s, pool, 'lima').id));
-assert.ok([...ids].every(id => id.startsWith('bench')), 'a bench spot only takes street furniture');
-assert.equal(pickFor(spots[2], pool, 'lima').id, 'block', 'a building plot takes a building');
-assert.equal(pickFor(spots[3], pool, 'lima').id, 'taxi', 'a road spot takes a vehicle');
-assert.equal(pickFor(spots[4], pool, 'lima'), null, 'an unknown kind takes nothing');
+/* every kind that maps, maps to an id, and the kinds that cannot are explicit nulls rather than silent category matches */
+assert.equal(recordFor({ kind: 'bench' }), 'kaykit-city-builder-bits/bench');
+assert.equal(recordFor({ kind: 'lamp' }), 'kaykit-city-builder-bits/streetlight');
+assert.equal(recordFor({ kind: 'vehicle' }), 'publictransport/publictransport__Taxi');
+assert.equal(recordFor({ kind: 'tree' }), null, 'nothing in the library is a tree, so the city keeps its own');
+assert.equal(recordFor({ kind: 'not-a-kind' }), null, 'an unknown kind places nothing');
+assert.equal(pickFor({ kind: 'tree' }, pool, 'lima'), null, 'a tree spot is left to the city');
+assert.equal(pickFor({ kind: 'bench' }, pool, 'lima').id, 'kaykit-city-builder-bits/bench', 'a bench spot gets the bench');
+assert.equal(pickFor({ kind: 'bench' }, [{ id: 'x', categories: ['Street furniture'] }], 'lima'), null,
+  'if the bench record is not loaded, the city keeps its own bench rather than a stand-in');
 
-/* the city is part of the hash, so the same spot in another city can differ without being random */
-assert.equal(typeof hash32('lima|bench|5.60|-12.00'), 'number');
-const other = pickFor(spots[0], pool, 'paris');
-assert.ok(other && other.id.startsWith('bench'), 'another city still gets a bench');
+/* a spot is never filled from a category: the record id decides, so two cities agree and nothing is substituted */
+assert.equal(pickFor({ kind: 'bin' }, pool.filter(m => !m.id.includes('dumpster')), 'paris'), null, 'a bin spot with no dumpster loaded places nothing');
+assert.equal(pickFor({ kind: 'bin' }, pool.concat([{ id: 'kaykit-city-builder-bits/dumpster', triangles: 126 }]), 'paris').id,
+  'kaykit-city-builder-bits/dumpster');
 
-/* the budget is a ceiling on what the city draws, not a target */
+/* the plan fills only what fits, and the budget is a ceiling */
+const spots = [{ x: 5.6, z: -90, kind: 'bench' }, { x: -90, z: -5.6, kind: 'bench' }, { x: 0, z: 0, kind: 'tree' },
+  { x: 9, z: 0, kind: 'vehicle' }, { x: 2, z: 2, kind: 'unknown' }];
 const full = planPlacements('lima', spots, pool, 100000);
-assert.equal(full.placements.length, 4, 'every fitting spot is filled when the budget allows');
-assert.equal(full.placements.find(p => p.kind === 'unknown-kind'), undefined, 'and the unfitting one is not');
-const tight = planPlacements('lima', spots, pool, 600);
-assert.ok(tight.triangles <= 600, 'a tight budget is not exceeded, got ' + tight.triangles);
+assert.equal(full.placements.length, 3, 'three of the five spots have something right for them');
+assert.deepEqual(full.placements.map(p => p.modelId).sort(),
+  ['kaykit-city-builder-bits/bench', 'kaykit-city-builder-bits/bench', 'publictransport/publictransport__Taxi'].sort());
+assert.equal(full.triangles, 44 + 44 + 1584);
+const tight = planPlacements('lima', spots, pool, 100);
+assert.ok(tight.triangles <= 100, 'a tight budget is not exceeded, got ' + tight.triangles);
 assert.ok(tight.placements.length < full.placements.length, 'and it costs some spots');
-assert.ok(tight.placements.every(p => p.modelId && p.triangles >= 0), 'every placement names its model');
+assert.equal(typeof hash32('lima|bench'), 'number');
+assert.ok(Object.keys(SPOT_RECORD).includes('tree'), 'the unmapped kinds are listed, not omitted');
