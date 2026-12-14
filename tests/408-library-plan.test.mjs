@@ -26,11 +26,15 @@ assert.equal(vehicles[0].name, SLICE_VEHICLE);
 for (const a of plan.slice) {
   assert.ok(!(a.categories || []).includes('Characters'), 'no character in the slice: ' + a.id);
   assert.ok(!(a.categories || []).includes('People'), 'no person in the slice: ' + a.id);
+  /* #427 nothing on the critical path that no spot can place: buildings have no plot seam yet */
+  assert.ok(!(a.categories || []).includes('Buildings'), 'no building in the slice until a plot seam exists: ' + a.id);
 }
+assert.ok(manifest.assets.some(a => (a.categories || []).includes('Buildings')), 'buildings are still in the manifest');
+assert.ok(plan.rest.some(a => (a.categories || []).includes('Buildings')), 'and in the background set, not dropped');
 
 /* the ceiling. 330,000 raw bytes is about 150KB gzipped for this library (measured 0.45 gzip ratio across the set), and it
    is the slice's real size plus a little room, not a round number chosen first. */
-assert.ok(plan.sliceBytes <= 330000, 'the slice is ' + plan.sliceBytes + ' raw bytes, over the 330,000 ceiling');
+assert.ok(plan.sliceBytes <= 130000, 'the slice is ' + plan.sliceBytes + ' raw bytes, over the 130,000 ceiling');
 assert.ok(plan.restBytes > 0, 'and something is left for the background');
 
 /* a city that declares nothing gets everything; a city that declares itself gets only its own landmarks on top */
