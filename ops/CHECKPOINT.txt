@@ -1,4 +1,4 @@
-time: Mon Dec 14 08:11:05 IST 2026
-current item: join limit is a token bucket (burst 20, 120/h) with marked accounts exempt and a logged global ceiling: PR #378 2225ac62, gate 367/0, joinRefused visible on /api/health
-next step: silent-build failure-path rig; join refusals should also reach the funnel, not just health
-last main commit: 2225ac6 join limit is a token bucket per IP with marked accounts exempt and a logged global ceiling, so a carrier-NAT crowd is not refused as one abuser (#378)
+time: Mon Dec 14 08:20:23 IST 2026
+current item: share images from the live game and real og/twitter tags on /play: PR #380 f4030da4, four 1200x630 cards + hero + icon set, all verified live
+next step: join refusals into the funnel; then the next queued item
+last main commit: f4030da share images from the live game and real og/twitter tags on the play page: four 1200x630 cards, hero, and the 512/192/180/32 icon set (#380)

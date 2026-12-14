@@ -181,6 +181,11 @@ async function initPostgres(databaseUrl) {
      traffic question could not be answered from data. One row per player row (= one per join), updated as they act. */
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS ua text`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS referrer text`);
+  /* Dec 14: a refused join has no player, so it cannot live in funnel_sessions (player_id is NOT NULL there). It gets its
+     own small table, because the number of people our own guard turned away is the one number that would tell us whether a
+     launch was blocked by the guard rather than by capacity. */
+  await pool.query(`CREATE TABLE IF NOT EXISTS join_refusals (id bigserial primary key, at timestamptz not null default now(), reason text not null, ip_hash text)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS join_refusals_at ON join_refusals (at)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, goal_done boolean not null default false, from_city text, updated_at timestamptz not null default now())`); /* #371 goal_done: did this session finish the five-item goal, as opposed to how many items they picked up */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS from_city text`);
@@ -323,6 +328,11 @@ async function initPostgres(databaseUrl) {
     /* #450 marking a row clears any Founder number it took by accident, in the same statement: there is no window where a
        row is marked and still numbered. Unmarking leaves the number alone - nothing is ever reissued or renumbered, so a
        gap in the sequence is the only cost, and a gap is honest where a rig holding a number is not. */
+    /* one row per refused join: reason and a hashed address, never the raw address */
+    async recordJoinRefusal(reason, ip) {
+      const h = require('node:crypto').createHash('sha256').update(String(ip || '')).digest('hex').slice(0, 16);
+      await pool.query('INSERT INTO join_refusals (reason, ip_hash) VALUES ($1, $2)', [String(reason).slice(0, 24), h]);
+    },
     async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2, founder_no = CASE WHEN $2::text IS NULL THEN founder_no ELSE NULL END WHERE id=$1', [id, marker || null]); },
     async setStreak(id, streak, day) { await pool.query('UPDATE players SET streak=$2, last_day=$3 WHERE id=$1', [id, streak, day]); },
     async setTz(id, off) { await pool.query('UPDATE players SET tz_offset=$2 WHERE id=$1 AND tz_offset<>$2', [id, Number(off) || 0]); }, /* #375 one write, only when it changes */ /* #304 the one write path for the streak columns */ /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
@@ -754,6 +764,7 @@ function initJson(file) {
   return {
     kind: 'json-file (development only - not durable on Heroku)',
     async getPlayer(id) { return data.players[id] || null; },
+    async recordJoinRefusal(reason, ip) { (data.joinRefusals = data.joinRefusals || []).push({ at: Date.now(), reason, ip: String(ip || '').slice(0, 40) }); if (data.joinRefusals.length > 5000) data.joinRefusals.shift(); },
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
@@ -1412,11 +1423,13 @@ async function handleApi(req, res, url, parts) {
     if (!joinIsMarked) {
       if (!hit(joinGlobalRate, '*all', Date.now(), 3600000, JOIN_GLOBAL_MAX)) {
         joinRefused.global++;
+        store.recordJoinRefusal('global', clientIp(req)).catch(() => {});
         console.warn('[JOIN_REFUSED] reason=global-ceiling ceiling=' + JOIN_GLOBAL_MAX + '/h refused_total=' + joinRefused.global);
         return send(res, 429, { error: 'the world is very busy right now, please try again in a few minutes' });
       }
       if (!bucket(joinBucketMap, clientIp(req), Date.now(), JOIN_BURST, JOIN_PER_HOUR)) {
         joinRefused.bucket++;
+        store.recordJoinRefusal('ip-bucket', clientIp(req)).catch(() => {});
         console.warn('[JOIN_REFUSED] reason=ip-bucket burst=' + JOIN_BURST + ' refill=' + JOIN_PER_HOUR + '/h refused_total=' + joinRefused.bucket);
         return send(res, 429, { error: 'too many new players from this network right now, please try again in a few minutes' });
       }
