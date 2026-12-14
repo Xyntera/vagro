@@ -5392,7 +5392,7 @@ async function loadCityBody(id, gen, opts) {
     /* #289 the city hands back a core the moment the world can be stood in, so the player walks while the last of the
        build finishes. ?noearly=1 is the kill switch. */
     const early = silent ? undefined : !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('noearly') === '1')
-      ? async (prov) => { try { if (prov) { worldData = prov; { const sp0 = firstRunSpawn(prov.spawn ? prov.spawn.x : 0, prov.spawn ? prov.spawn.z : 10); spawnPlayer(sp0[0], sp0[1]); }
+      ? async (prov) => { try { if (prov) { worldData = prov; { const sp0 = firstRunSpawn(prov.spawn ? prov.spawn.x : 0, prov.spawn ? prov.spawn.z : 10); spawnPlayer(sp0[0], sp0[1]); state._spawnFrom = { x: sp0[0], z: sp0[1] }; /* #454 remembered so the probed spawn can correct it after the merge */ }
           /* #288 the three things the rest of the load would have done before play: close the travel panel (an open panel
              refuses movement), and dress the sky, fog and sun for the destination instead of the city the player left. */
           try { if (state.panel && state.panel !== 'none') setPanel('none'); } catch (_) {}
@@ -5406,6 +5406,17 @@ async function loadCityBody(id, gen, opts) {
     const built = id === 'kerala' ? buildWorld(scene) : await buildCity(scene, id, pace, early);
     if (!alive()) throw cityLoadStop();
     worldData = applyDuskGrade(built);     pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */
+    /* #454 the early hand-off spawns the player from the descriptor the builder can make before the merge, and the probe that
+       decides the real spawn can only run after it. So if he has not moved from where he was put down, put him where the probe
+       chose: measured live, Lima's descriptor said (-6.4, 10) while the player stood at (6.4, 10), on the side the probe had
+       just rejected for a lamp post. */
+    try {
+      const sp = built && built.spawn, from = state._spawnFrom;
+      if (sp && from && player && Math.hypot(player.x - from.x, player.z - from.z) < .8 && Math.hypot(sp.x - from.x, sp.z - from.z) > .05) {
+        spawnPlayer(sp.x, sp.z); state._spawnFrom = { x: sp.x, z: sp.z };
+        window.__spawnMoved = { from: [from.x, from.z], to: [sp.x, sp.z] };
+      }
+    } catch (e) { window.__spawnMoveErr = String((e && e.message) || e).slice(0, 120); }
     mountLibraryArt(worldData, id);
     try { state._matMerged = dedupeMaterials(built && built.group ? built.group : scene); } catch (e) {} /* #285 identical materials become one instance */
   }
