@@ -1,0 +1,174 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "modularstreets/modularstreets__Sign_Stop",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "modularstreets__Sign_Stop",
+    "url": "https://quaternius.com",
+    "author": "Quaternius",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 6924,
+    "asset_bytes": 10100,
+    "triangles": 300,
+    "vertices": 480,
+    "draw_calls": 3,
+    "bounds_size": [
+      0.0232,
+      0.5377,
+      0.1385
+    ],
+    "textures": []
+  },
+  "output": {
+    "file": "modularstreets__Sign_Stop.glb",
+    "bytes": 10584,
+    "gzip_bytes": 3544,
+    "triangles": 296,
+    "vertices": 480,
+    "draw_calls": 3,
+    "bytes_geometry": 10584,
+    "bytes_textures": 0,
+    "bytes_json": 3018,
+    "size_m": [
+      0.1037,
+      2.4,
+      0.618
+    ],
+    "bounds_min": [
+      -0.05186,
+      0.0,
+      -0.30898
+    ],
+    "bounds_max": [
+      0.05186,
+      2.4,
+      0.30898
+    ],
+    "textures": []
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 2.4
+    },
+    "authored_size_m": [
+      0.0232,
+      0.5377,
+      0.1385
+    ],
+    "final_size_m": [
+      0.1037,
+      2.4,
+      0.618
+    ],
+    "uniform_scale": 4.463379,
+    "pivot_subtracted": [
+      0.004,
+      0.0,
+      0.0
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION"
+    ],
+    "extensions_in_source": [
+      "KHR_mesh_quantization"
+    ],
+    "note": ""
+  },
+  "texture_files": [],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 3,
+    "draw_calls_out": 3,
+    "triangles_in": 300,
+    "triangles_out": 296,
+    "vertices_in": 480,
+    "vertices_out": 480,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 30,
+        "after": 30,
+        "degenerate_dropped": 0
+      },
+      {
+        "before": 442,
+        "after": 442,
+        "degenerate_dropped": 4
+      },
+      {
+        "before": 8,
+        "after": 8,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 7.3e-05
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "modularstreets/modularstreets__Sign_Stop",
+    "name": "modularstreets__Sign_Stop",
+    "source": "https://quaternius.com",
+    "author": "Quaternius",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "modularstreets",
+    "file": "assets/modularstreets/modularstreets__Sign_Stop.glb",
+    "bytes": 10584,
+    "triangles": 296,
+    "faces_source": 300,
+    "height_m": 2.4,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 3,
+    "texture_bytes": 0,
+    "categories": [
+      "Signage"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}

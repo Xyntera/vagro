@@ -1,0 +1,188 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "kaykit-city-builder-bits/trafficlight_C",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "trafficlight_C",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 27210,
+    "asset_bytes": 3074,
+    "triangles": 444,
+    "vertices": 671,
+    "draw_calls": 1,
+    "bounds_size": [
+      0.7977,
+      0.9695,
+      0.2716
+    ],
+    "textures": [
+      {
+        "name": "citybits_texture",
+        "px": [
+          1024,
+          1024
+        ],
+        "bytes": 19885
+      }
+    ]
+  },
+  "output": {
+    "file": "trafficlight_C.glb",
+    "bytes": 17876,
+    "gzip_bytes": 6733,
+    "triangles": 444,
+    "vertices": 671,
+    "draw_calls": 1,
+    "bytes_geometry": 17876,
+    "bytes_textures": 0,
+    "bytes_json": 1763,
+    "size_m": [
+      3.5898,
+      4.3627,
+      1.2221
+    ],
+    "bounds_min": [
+      -1.79491,
+      0.0,
+      -0.61107
+    ],
+    "bounds_max": [
+      1.79491,
+      4.36268,
+      0.61107
+    ],
+    "textures": [
+      {
+        "name": "../textures/kaykit-city-builder-bits__citybits_texture.png",
+        "px": null,
+        "bytes": null
+      }
+    ]
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 4.362684
+    },
+    "authored_size_m": [
+      0.7977,
+      0.9695,
+      0.2716
+    ],
+    "final_size_m": [
+      3.5898,
+      4.3627,
+      1.2221
+    ],
+    "uniform_scale": 4.5,
+    "pivot_subtracted": [
+      -0.3652,
+      0.0,
+      -0.0012
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION",
+      "TEXCOORD_0"
+    ],
+    "extensions_in_source": [],
+    "note": ""
+  },
+  "texture_files": [
+    {
+      "uri": "textures/kaykit-city-builder-bits__citybits_texture.png",
+      "bytes": 19885,
+      "px": [
+        1024,
+        1024
+      ],
+      "shared": true
+    }
+  ],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 1,
+    "draw_calls_out": 1,
+    "triangles_in": 444,
+    "triangles_out": 444,
+    "vertices_in": 671,
+    "vertices_out": 671,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 671,
+        "after": 671,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 0.000133
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "kaykit-city-builder-bits/trafficlight_C",
+    "name": "trafficlight_C",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "kaykit-city-builder-bits",
+    "file": "assets/kaykit-city-builder-bits/trafficlight_C.glb",
+    "bytes": 17876,
+    "triangles": 444,
+    "faces_source": 444,
+    "height_m": 4.3627,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 19885,
+    "categories": [
+      "Signage"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}

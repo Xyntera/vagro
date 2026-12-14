@@ -51,7 +51,17 @@ const run = (manifest, extra = {}) => {
     return { ok: false, msg: String(e.stderr || e.message) };
   }
 };
-const clone = () => JSON.parse(JSON.stringify(m));
+/* the fixtures are their own minimal manifest. They used to clone the real one and ship its first asset, which only worked
+   while the real manifest shipped nothing; the library now ships 46, so a clone would point 46 assets at files that are not
+   in the temp dir. The real manifest's own completeness is asserted above, against the real files. */
+const clone = () => ({
+  version: 2,
+  budget: { maxTrianglesPerCity: 5000, maxModelBytesOnWire: 50000, why: 'fixture' },
+  packs: [{ id: 'kenney-city-kit', source: 'https://kenney.nl/assets', licence: 'CC0', licence_slug: 'cc0', attribution_required: false, atlas: null, status: 'shipped' }],
+  assets: [{ id: 'bench', name: 'bench', pack: 'kenney-city-kit', source: 'https://kenney.nl/assets', author: 'Kenney',
+    licence: 'CC0', licence_slug: 'cc0', attribution_required: false, file: 'assets/bench.glb', bytes: 2048,
+    triangles: 100, cities: ['*'], categories: ['Street'], status: 'pending' }],
+});
 const ship = x => Object.assign(x, { status: 'shipped', source: 'https://sketchfab.com/3d-models/x-abc', file: 'assets/bench.glb' });
 
 const good = clone(); ship(good.assets[0]);

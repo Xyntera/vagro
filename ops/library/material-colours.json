@@ -1,0 +1,213 @@
+{
+  "schema": "vagro/material-colours/1",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "scope": "Quaternius only. Every other pack in the library is textured, so its colour comes from the texture and the tint step multiplies that.",
+  "why": "8 of the 10 Quaternius files carry glTF's default 0.8 grey. The colour did not survive their export, so the material names are the only evidence of intent. Colours here are reconstructed from those names; nothing is baked into a model, so per-city tint still works. A material with a null colour is an open decision, not a guess.",
+  "materials": [
+    {
+      "name": "Black",
+      "assets": [
+        "survival/survival__Trashcan"
+      ],
+      "source_colour": [
+        0.0331,
+        0.0331,
+        0.0331,
+        1
+      ],
+      "lost_to_default_grey": false,
+      "colour": "#080808",
+      "basis": "colour survived in the source file",
+      "note": ""
+    },
+    {
+      "name": "DarkGreen",
+      "assets": [
+        "survival/survival__Trashcan"
+      ],
+      "source_colour": [
+        0.0874,
+        0.1523,
+        0.0599,
+        1
+      ],
+      "lost_to_default_grey": false,
+      "colour": "#16270f",
+      "basis": "colour survived in the source file",
+      "note": ""
+    },
+    {
+      "name": "DarkWood.009",
+      "assets": [
+        "furniture/furniture__Chair"
+      ],
+      "source_colour": [
+        0.8,
+        0.8,
+        0.8,
+        1
+      ],
+      "lost_to_default_grey": true,
+      "colour": "#6b4a2f",
+      "basis": "reconstructed from the material name",
+      "note": "dark wood; the name says both the material and its tone"
+    },
+    {
+      "name": "DarkWood.012",
+      "assets": [
+        "furniture/furniture__Table"
+      ],
+      "source_colour": [
+        0.8,
+        0.8,
+        0.8,
+        1
+      ],
+      "lost_to_default_grey": true,
+      "colour": "#6b4a2f",
+      "basis": "reconstructed from the material name",
+      "note": "dark wood; the name says both the material and its tone"
+    },
+    {
+      "name": "Material.002",
+      "assets": [
+        "publictransport/publictransport__Taxi"
+      ],
+      "source_colour": null,
+      "lost_to_default_grey": false,
+      "colour": "#9e9e9e",
+      "basis": "neutral fill applied in conversion",
+      "note": "no texture and no colour in the source, so the converter gave the model this neutral grey; change it here and re-run if you want a different base"
+    },
+    {
+      "name": "Metal.001",
+      "assets": [
+        "furniture/furniture__Lamp"
+      ],
+      "source_colour": [
+        0.8,
+        0.8,
+        0.8,
+        1
+      ],
+      "lost_to_default_grey": true,
+      "colour": "#9aa0a6",
+      "basis": "reconstructed from the material name",
+      "note": "neutral metal grey"
+    },
+    {
+      "name": "Orange",
+      "assets": [
+        "publictransport/publictransport__TrafficCone"
+      ],
+      "source_colour": [
+        0.8,
+        0.8,
+        0.8,
+        1
+      ],
+      "lost_to_default_grey": true,
+      "colour": "#e8622a",
+      "basis": "reconstructed from the material name",
+      "note": "traffic-cone orange"
+    },
+    {
+      "name": "Pole",
+      "assets": [
+        "modularstreets/modularstreets__Sign_Stop"
+      ],
+      "source_colour": [
+        0.3931,
+        0.3931,
+        0.3931,
+        1
+      ],
+      "lost_to_default_grey": false,
+      "colour": "#646464",
+      "basis": "colour survived in the source file",
+      "note": ""
+    },
+    {
+      "name": "Red",
+      "assets": [
+        "modularstreets/modularstreets__Sign_Stop"
+      ],
+      "source_colour": [
+        0.8,
+        0.0417,
+        0.0271,
+        1
+      ],
+      "lost_to_default_grey": false,
+      "colour": "#cc0b07",
+      "basis": "colour survived in the source file",
+      "note": ""
+    },
+    {
+      "name": "White",
+      "assets": [
+        "modularstreets/modularstreets__Sign_Stop"
+      ],
+      "source_colour": [
+        0.8,
+        0.8,
+        0.8,
+        1
+      ],
+      "lost_to_default_grey": true,
+      "colour": "#f2f2f2",
+      "basis": "reconstructed from the material name",
+      "note": "the name is the colour"
+    }
+  ],
+  "open_decisions": [
+    {
+      "name": "Material",
+      "assets": [
+        "publictransport/publictransport__Bus"
+      ],
+      "source_colour": [
+        0.8,
+        0.8,
+        0.8,
+        1
+      ],
+      "lost_to_default_grey": true,
+      "colour": null,
+      "basis": "name implies no colour",
+      "note": "glTF's default grey; the name says what the object is, not what colour it is"
+    },
+    {
+      "name": "Sofa.002",
+      "assets": [
+        "furniture/furniture__Sofa"
+      ],
+      "source_colour": [
+        0.8,
+        0.8,
+        0.8,
+        1
+      ],
+      "lost_to_default_grey": true,
+      "colour": null,
+      "basis": "name implies no colour",
+      "note": "glTF's default grey; the name says what the object is, not what colour it is"
+    },
+    {
+      "name": "Wheel",
+      "assets": [
+        "publictransport/publictransport__Bicycle"
+      ],
+      "source_colour": [
+        0.8,
+        0.8,
+        0.8,
+        1
+      ],
+      "lost_to_default_grey": true,
+      "colour": null,
+      "basis": "name implies no colour",
+      "note": "glTF's default grey; the name says what the object is, not what colour it is"
+    }
+  ]
+}

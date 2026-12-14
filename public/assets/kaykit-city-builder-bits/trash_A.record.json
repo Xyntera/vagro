@@ -1,0 +1,188 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "kaykit-city-builder-bits/trash_A",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "trash_A",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 3649,
+    "asset_bytes": 3029,
+    "triangles": 18,
+    "vertices": 16,
+    "draw_calls": 1,
+    "bounds_size": [
+      0.1268,
+      0.0524,
+      0.1333
+    ],
+    "textures": [
+      {
+        "name": "citybits_texture",
+        "px": [
+          1024,
+          1024
+        ],
+        "bytes": 19885
+      }
+    ]
+  },
+  "output": {
+    "file": "trash_A.glb",
+    "bytes": 2204,
+    "gzip_bytes": 1074,
+    "triangles": 18,
+    "vertices": 16,
+    "draw_calls": 1,
+    "bytes_geometry": 2204,
+    "bytes_textures": 0,
+    "bytes_json": 1747,
+    "size_m": [
+      0.5705,
+      0.2357,
+      0.5998
+    ],
+    "bounds_min": [
+      -0.28524,
+      0.0,
+      -0.29992
+    ],
+    "bounds_max": [
+      0.28524,
+      0.2357,
+      0.29992
+    ],
+    "textures": [
+      {
+        "name": "../textures/kaykit-city-builder-bits__citybits_texture.png",
+        "px": null,
+        "bytes": null
+      }
+    ]
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 0.235696
+    },
+    "authored_size_m": [
+      0.1268,
+      0.0524,
+      0.1333
+    ],
+    "final_size_m": [
+      0.5705,
+      0.2357,
+      0.5998
+    ],
+    "uniform_scale": 4.499995,
+    "pivot_subtracted": [
+      0.0033,
+      0.0,
+      0.0
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION",
+      "TEXCOORD_0"
+    ],
+    "extensions_in_source": [],
+    "note": ""
+  },
+  "texture_files": [
+    {
+      "uri": "textures/kaykit-city-builder-bits__citybits_texture.png",
+      "bytes": 19885,
+      "px": [
+        1024,
+        1024
+      ],
+      "shared": true
+    }
+  ],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 1,
+    "draw_calls_out": 1,
+    "triangles_in": 18,
+    "triangles_out": 18,
+    "vertices_in": 16,
+    "vertices_out": 16,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 16,
+        "after": 16,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 5e-05
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "kaykit-city-builder-bits/trash_A",
+    "name": "trash_A",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "kaykit-city-builder-bits",
+    "file": "assets/kaykit-city-builder-bits/trash_A.glb",
+    "bytes": 2204,
+    "triangles": 18,
+    "faces_source": 18,
+    "height_m": 0.2357,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 19885,
+    "categories": [
+      "Street furniture"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}
