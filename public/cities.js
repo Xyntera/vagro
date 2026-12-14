@@ -97,11 +97,20 @@ export const CITY_AIRPORTS = {
    A round base puts every vertex at the same distance from its centre; a square spreads them by sqrt(2). So the question is
    the spread, and a spread we cannot call is a box, because a box over-detects and that is the direction this is allowed to
    be wrong in. */
-export function baseShape(radii) {
+export function baseShape(radii, hw, hd) {
   let lo = Infinity, hi = 0, n = 0;
   for (const r of radii) if (r > .05 && Number.isFinite(r)) { lo = Math.min(lo, r); hi = Math.max(hi, r); n++; }
-  const roundness = (n > 6 && lo > 0) ? hi / lo : Infinity; /* a handful of points cannot tell a circle from a square */
-  return { round: roundness < 1.12, roundness: Number.isFinite(roundness) ? +roundness.toFixed(2) : null, n };
+  /* #468 the spread of the radii cannot see a single box: every vertex of a BoxGeometry sits at a corner, so all its XZ radii
+     are hypot(hx,hz) and identical, and the spread is exactly 1. Reviewer, 10:57pm: the discriminator is the largest radius
+     against the box's own half-width - a circle or a twelve-gon has its largest vertex radius at the circumradius, close to the
+     half-width (1.035 for a twelve-gon), while a square box has it at half-width x root 2. */
+  const half = Math.min(Number(hw) || 0, Number(hd) || 0);
+  if (n >= 4 && half > 0) {
+    const roundness = hi / half;
+    return { round: roundness < 1.15, roundness: +roundness.toFixed(2), n };
+  }
+  const spread = (n > 6 && lo > 0) ? hi / lo : Infinity; /* no box to compare against: fall back to the spread, and a few points cannot say "circle" */
+  return { round: spread < 1.12, roundness: Number.isFinite(spread) ? +spread.toFixed(2) : null, n };
 }
 export const SPAWN_FRAMING = { rio: -.05, seoul: 0, lima: 0, nairobi: -.05, jakarta: 0, lagos: 0, lisbon: 0, buenosaires: 0, toronto: 0, auckland: 0, marrakesh: 0, dubai: 0, beijing: 0, amsterdam: 0, rome: 0, stockholm: 0, kualalumpur: 0 };
 
@@ -2019,7 +2028,7 @@ const PLAZA_NOTCH = {
        prefer: nearly square, and its area close to the inscribed circle's. */
     /* #465 the shape comes from the base's own vertices, not from its box: see baseShape above for why the box cannot answer. */
     const radii = []; for (let i = 0; i < basePts.length; i += 2) radii.push(Math.hypot(basePts[i] - cx, basePts[i + 1] - cz));
-    const { round, roundness } = baseShape(radii);
+    const { round, roundness } = baseShape(radii, hw, hd);
     if (round) colliders.push({ x: cx, z: cz, r: (hw + hd) / 2, h: 999 });
     else colliders.push({ x: cx, z: cz, hw, hd, h: 999 }); /* blocks at any altitude, as the disc did */
     try { lm.userData = lm.userData || {}; lm.userData.base = { hw: +hw.toFixed(2), hd: +hd.toFixed(2), round, roundness, n: radii.length }; } catch (_) {} }

@@ -10,19 +10,12 @@ import { readFileSync } from 'node:fs';
 const cities = readFileSync(new URL('../public/cities.js', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
-/* 1. the landmark collider comes from the built geometry, as a box */
-assert.match(cities, /lm\.traverse\(o => \{ if \(!o\.isMesh\) return; tmp\.setFromObject\(o\); if \(tmp\.min\.y <= 2\.4\) \{ bb\.union\(tmp\);/,
-  'the collider is measured from the geometry of the landmark the builder made, at its base');
-assert.match(cities, /if \(bb\.isEmpty\(\)\) bb\.setFromObject\(lm\)/, 'and falls back to the whole build rather than to no collider');
-assert.match(cities, /const hw = Math\.max\(\.6, \(bb\.max\.x - bb\.min\.x\) \/ 2\), hd = Math\.max\(\.6, \(bb\.max\.z - bb\.min\.z\) \/ 2\);/, 'half-width and half-depth from the built base');
-/* #458 the cap reads the whole silhouette, the footprint reads the base - two boxes, because they answer different questions */
-assert.match(cities, /const hgt = bbFull\.max\.y - bbFull\.min\.y;/, 'the height cap reads the whole silhouette');
-/* #465 the shape is decided from the base's own vertices, not from its AABB: the AABB test this line used to pin answered
-   "round" for any square base (PI/4 = .785 > .72) and pushed the inscribed disc, leaving the corners outside the collider.
-   The behaviour is asserted in tests/465-landmark-shape.test.mjs, on a synthetic square and on Athens and Lima's built worlds. */
-assert.match(cities, /const \{ round, roundness \} = baseShape\(radii\);/, 'a round base gets a disc rather than the circumscribing square, decided from the base geometry');
-assert.match(cities, /export function baseShape\(radii\)/, 'and the decision is one function, testable on its own');
+/* 1. what a source scan is good for here: an absence. The positive facts about the collider - that it is measured from the
+   base's geometry, that the shape comes from the base's own vertices, that a square box is a box - are asserted on built worlds
+   in tests/465-landmark-shape.test.mjs and tests/468-base-shape-box.test.mjs, which is where a behaviour belongs. Reviewer,
+   10:57pm: "the positive assertions are now duplicated by 465 and can go." */
 assert.ok(!/colliders\.push\(\{ x: 0, z: -26, r: lr, h: 999 \}\)/.test(cities), 'the circumscribing disc is gone');
+assert.ok(!/discArea \/ boxArea > \.72/.test(cities), 'and the AABB test that could not tell a square from a circle is gone');
 
 /* 2. the arrival ring is its own value, carried on the world */
 assert.match(cities, /const landmarkArrivalR = lr;/, 'the trigger keeps the builder\'s own radius');
