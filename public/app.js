@@ -2797,7 +2797,9 @@ async function ping() {
        and no sound. The hole predates this cue; the sound inherits it, which is why it moves. */
     /* #493 the once-ever cue: the server says whether this ping was the one that set the founder key, so a reload, a second
        device or a rejoin all stay silent. */
-    if (state.account === account && pr && pr.founderCueFirst) { state._founderCuePending = false; sfxFounder(); }
+    /* #495 presence means answered, so one reply ends the ask whatever the answer was; only a true answer plays the cue. Clearing
+       on truth alone meant a dropped response retried a question that can never succeed again, for the life of the page. */
+    if (state.account === account && pr && 'founderCueFirst' in pr) { state._founderCuePending = false; if (pr.founderCueFirst) sfxFounder(); }
     if (state.account === account && pr && pr.dropClaimed) { pushToast('Daily drop found! +' + pr.dropClaimed + ' points', 'drop', true); sfxDrop(); resyncPoints(); dropRefresh(); }
     if (state.account !== account || pr?.positionAccepted === false) return;
     if (g === state._cityGen && c === state.city) state._positionSuppressed = !!pr?.positionSuppressed;

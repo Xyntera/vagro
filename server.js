@@ -2110,7 +2110,7 @@ async function handleApi(req, res, url, parts) {
         const proved = markerFor(req.headers['x-vagro-test'], req.headers['user-agent'], req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest;
         if (why && !proved) await store.setJoinSuspect(player.id, why); } catch { /* a label must never fail a ping */ }
       const firstGot = []; /* #313 filled below, at the writes themselves, and echoed to the client */
-      let founderCueFirst = false; /* #493 declared out here: the response below is outside the block that sets it */
+      let founderCueFirst = false, founderCueAsked = false; /* #493 declared out here: the response below is outside the block that sets it */
       player.lastSeen = Date.now();
       // While another tab owns this account's live vehicle claim, it also owns
       // the advertised driver position/city. A background tab cannot move that driver.
@@ -2139,7 +2139,8 @@ async function handleApi(req, res, url, parts) {
         /* #493 the founder cue is a once-ever moment, so its gate is here rather than in a local flag: the client asks on the
            authenticated ping, the write is first-touch only, and only the request that actually set the key is told it was the
            first. A second device, a reload or a rejoin all read false and stay silent. */
-        if (body && body.founderCue) { try { founderCueFirst = await store.markProgressFirst(player.id, 'founderCue'); } catch { /* a cue never fails a ping */ } }
+        /* #495 answered for BOTH polarities whenever the ask was processed: `presence means answered`, so the client can stop asking after one reply instead of retrying a question that can never succeed again. */
+        if (body && body.founderCue) { founderCueAsked = true; try { founderCueFirst = await store.markProgressFirst(player.id, 'founderCue'); } catch { /* a cue never fails a ping */ } }
         if (body && body.first && typeof body.first === 'object') {
           /* #486 a negative duration never reaches either store; #487 and it is acked as refused, so the client stops re-sending a value that can
              never be stored (unreachable today, because the client's clocks are monotonic, but a silent drop would re-send it on every ping) */ if (Number.isFinite(body.first.firstMoveMs) && body.first.firstMoveMs < 0) firstGot.push('firstMoveMs');
@@ -2232,7 +2233,7 @@ async function handleApi(req, res, url, parts) {
       citySeenAt.set(player.id, { city: player.city || 'kerala', t: Date.now() });
       await store.putPlayer(player);
       /* #313 firstGot is built where the writes happen, never from the request body. */
-      return send(res, 200, { exploringTogether: await presenceCount(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueFirst || undefined, firstGot });
+      return send(res, 200, { exploringTogether: await presenceCount(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, firstGot });
     }
     if (action === 'events') {
       const now = Date.now(), eid = parts[4] || '', sub = parts[5] || '';
