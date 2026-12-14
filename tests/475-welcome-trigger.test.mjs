@@ -54,6 +54,29 @@ for (const id of ['lima', 'paris', 'elysiumhub']) {
   assert.ok(gapToBase(b.x + b.hw + 2.0, b.z, b) > 1.5, 'and 2 m outside is not');
 }
 
+/* 3b. #476 the disc branch: the hub's base is a disc, and it is the shape the live check used, so it gets its own assertion */
+{
+  const w = await buildCity(new THREE.Scene(), 'elysiumhub');
+  const b = w.landmarkBase;
+  assert.equal(b.round, true, 'the hub base is round: ' + JSON.stringify(b));
+  assert.equal(typeof b.r, 'number', 'and carries a disc radius');
+  assert.equal(gapToBase(b.x, b.z, b), 0, 'the disc centre is inside');
+  assert.ok(gapToBase(b.x + b.r + 1.4, b.z, b) < 1.5, '1.4 m outside the disc is within the trigger');
+  assert.ok(gapToBase(b.x + b.r + 2.0, b.z, b) > 1.5, '2 m outside is not');
+}
+
+/* 3c. #476 every city exposes a base: a null here is indistinguishable from "no landmark" because gapToBase returns Infinity and
+   the welcome would silently never fire, which is the failure #475 fixed, moved rather than removed */
+{
+  const { CITY_DEFS } = await import('../public/cities.js');
+  const missing = [];
+  for (const id of Object.keys(CITY_DEFS)) {
+    let w; try { w = await buildCity(new THREE.Scene(), id); } catch (e) { continue; }
+    if (!w.landmarkBase || typeof w.landmarkBase.x !== 'number') missing.push(id);
+  }
+  assert.deepEqual(missing, [], 'every city exposes landmarkBase: missing ' + missing.join(','));
+}
+
 /* 4. one projection: the client and the probe both call the shared function, and neither keeps a copy */
 assert.match(app, /const p = standingPoint\(x, z, r \+ 4\);/, 'firstRunSpawn calls the shared projection');
 const cities = readFileSync(new URL('../public/cities.js', import.meta.url), 'utf8');

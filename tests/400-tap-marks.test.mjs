@@ -12,8 +12,11 @@ assert.ok(/if \(s === 'play' && state\.stage !== 'play'\)/.test(stage), 'the pla
 assert.ok(/window\.__playAt = Math\.round\(performance\.now\(\)\)/.test(stage), 'and records a time');
 assert.ok(/state\.stage = s;/.test(stage), 'setStage still sets the stage');
 
-const reveal = app.slice(app.indexOf('async function revealPrebuild'), app.indexOf('async function revealPrebuild') + 500);
-assert.ok(/window\.__revealAt = Math\.round\(performance\.now\(\)\)/.test(reveal), 'the reveal start is marked');
+const reveal = app.slice(app.indexOf('async function revealPrebuild'), app.indexOf('async function revealPrebuild') + 900);
+/* #476 the stamp moved after the prebuild resolves, so it marks when the world is on screen rather than when the reveal started;
+   input-late reads it, so this is also the assertion that the label has something to read */
+assert.ok(/window\.__revealAt = Math\.round\(performance\.now\(\)\)/.test(reveal), 'the reveal is marked');
+assert.ok(reveal.indexOf('await _prebuild.p') < reveal.indexOf('window.__revealAt = Math.round'), 'and marked after the prebuild resolves');
 
 /* the early-handoff mark stays: the fast path is the one that was working */
 assert.ok(/window\.__earlyPlayAt = Math\.round\(performance\.now\(\)\)/.test(app), 'the early handoff mark is still there');
