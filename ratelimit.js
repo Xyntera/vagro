@@ -34,4 +34,23 @@ function clientIpFrom(remoteAddress, forwardedFor, trustProxy) {
   }
   return sock;
 }
-module.exports = { hit, MAX_KEYS, EVICT_BATCH, clientIpFrom };
+// Token bucket, for limits where a burst is legitimate and a fixed window is not.
+// bucket(map, key, now, capacity, refillPerHour) -> true while the key has a token.
+// A crowd arriving together spends the burst instead of being refused by a counter; the refill
+// rate is what a sustained abuser is held to. Same hard memory bound as hit().
+const bucketMap = new Map();
+function bucket(map, key, now, capacity, refillPerHour) {
+  const rate = refillPerHour / 3600000;
+  let b = map.get(key);
+  if (!b) { b = { tokens: capacity, t: now }; map.set(key, b); }
+  else { b.tokens = Math.min(capacity, b.tokens + (now - b.t) * rate); b.t = now; }
+  if (map.size > MAX_KEYS) {
+    const byAge = [...map.entries()].sort((a, b2) => a[1].t - b2[1].t);
+    const keep = MAX_KEYS - EVICT_BATCH;
+    for (let i = 0; i < byAge.length - keep; i++) map.delete(byAge[i][0]);
+  }
+  if (b.tokens >= 1) { b.tokens -= 1; return true; }
+  return false;
+}
+
+module.exports = { hit, bucket, MAX_KEYS, EVICT_BATCH, clientIpFrom };

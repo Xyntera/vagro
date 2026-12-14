@@ -946,6 +946,18 @@ function livekitAccessToken(identity, name, room, canPublish) { /* LiveKit acces
 
 // ---- abuse limits (in-memory, per dyno; generous for real play) ----
 const collectRate = new Map(), joinRate = new Map();
+/* Dec 14 (Main): a fixed sixty-per-hour-per-IP join cap refuses a crowd, not an abuser - on a mobile network a hundred
+   people can share one carrier address. Replaced with a token bucket: a burst of JOIN_BURST covers a group arriving
+   together, and JOIN_PER_HOUR is what a sustained abuser is actually held to. Marked (rig/QA) accounts are exempt
+   outright, so a load test can never be refused by the guard it is testing. JOIN_GLOBAL_MAX is a circuit breaker for
+   the whole app, not a policy: it exists so a scripted wave cannot create a million rows, and it logs loudly when it
+   trips, because refusing a crowd silently is worse than refusing it. All of this is in-process on purpose: it is per
+   dyno and it resets on deploy, which is a hole for an abuser and a kindness for a launch wave. */
+const joinBucketMap = new Map();
+const JOIN_BURST = Number(process.env.JOIN_BURST) || 20, JOIN_PER_HOUR = Number(process.env.JOIN_PER_HOUR) || 120;
+const JOIN_GLOBAL_MAX = Number(process.env.JOIN_GLOBAL_MAX) || 3000;
+const joinGlobalRate = new Map();
+const joinRefused = { bucket: 0, global: 0 };
 const clientErrRate = new Map(), clientErrors = []; /* #21 */
 // ping write-amplification protection: every allowed ping is a store read + write, so bound them.
 // Two layers: pre-auth per-IP (bounds total ping traffic incl. invalid tokens, no ID lookup so no
@@ -961,7 +973,7 @@ const pingIpRate = new Map(), pingPlayerRate = new Map();
 /* #312 funnel steps a client may report: first-touch timestamps only, no ordering, no payload */
 const FUNNEL_STEPS = new Set(['stamp', 'trav', 'pickup', 'city2', 'chat']);
 const PING_RL_WIN = Number(process.env.PING_RL_WIN) || 10000, PING_RL_PLAYER = Math.max(5, Number(process.env.PING_RL_PLAYER) || 45), PING_RL_IP = Math.max(20, Number(process.env.PING_RL_IP) || 1000);
-const { hit, clientIpFrom } = require('./ratelimit');
+const { hit, bucket, clientIpFrom } = require('./ratelimit');
 const clientIp = req => clientIpFrom(req.socket.remoteAddress, req.headers['x-forwarded-for'], process.env.TRUST_PROXY);
 
 // ---- server-owned pickup supply: the server decides what each slot is worth ----
@@ -1395,7 +1407,20 @@ async function handleApi(req, res, url, parts) {
   }
 
   if (req.method === 'POST' && url.pathname === '/api/join') {
-    if (!hit(joinRate, clientIp(req), Date.now(), 3600000, 60)) return send(res, 429, { error: 'too many new players from this network, try again later' });
+    const joinUa = String(req.headers['user-agent'] || '');
+    const joinIsMarked = markerFor(req.headers['x-vagro-test'], joinUa).isTest; /* a rig or QA account is never refused */
+    if (!joinIsMarked) {
+      if (!hit(joinGlobalRate, '*all', Date.now(), 3600000, JOIN_GLOBAL_MAX)) {
+        joinRefused.global++;
+        console.warn('[JOIN_REFUSED] reason=global-ceiling ceiling=' + JOIN_GLOBAL_MAX + '/h refused_total=' + joinRefused.global);
+        return send(res, 429, { error: 'the world is very busy right now, please try again in a few minutes' });
+      }
+      if (!bucket(joinBucketMap, clientIp(req), Date.now(), JOIN_BURST, JOIN_PER_HOUR)) {
+        joinRefused.bucket++;
+        console.warn('[JOIN_REFUSED] reason=ip-bucket burst=' + JOIN_BURST + ' refill=' + JOIN_PER_HOUR + '/h refused_total=' + joinRefused.bucket);
+        return send(res, 429, { error: 'too many new players from this network right now, please try again in a few minutes' });
+      }
+    }
     const body = await readBody(req);
     const name = String(body.name || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 24);
     const district = body.district === 'none' ? 'none' : districtKey(String(body.district || ''));
@@ -2567,7 +2592,7 @@ async function handleApi(req, res, url, parts) {
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
-    return send(res, 200, { ok: true, rejects, storage: store.kind, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
+    return send(res, 200, { ok: true, rejects, joinRefused, storage: store.kind, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
   }
   return send(res, 404, { error: 'not found' });
 }
