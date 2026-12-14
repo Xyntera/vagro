@@ -346,7 +346,14 @@ async function initPostgres(databaseUrl) {
        first_*_ms is the client's milliseconds from the tap, which is the clock a player experiences. Measured on the two real
        sessions: Dinkan's first pickup is 7.4 s on the receipt clock and 28.2 s on the client clock. So the client's number is
        copied into progress under its own key, first touch only, and every table that says "when" can read one clock. */
-    async markProgressClock(id, key, ms) { await pool.query("UPDATE players SET progress = progress || jsonb_build_object($2::text, $3::bigint) WHERE id=$1 AND NOT (progress ? $2)", [id, key, Math.round(Number(ms) || 0)]); },
+    /* #486 the same rule as funnelMark, because this is the second door to the same number: a duration that arrived negative is
+       a clock that jumped, not a player who moved before the tap. Math.round(Number(-5) || 0) is -5 - `|| 0` only catches NaN -
+       so the column beside it refused the value while this profile field kept it. Refused here too. */
+    async markProgressClock(id, key, ms) {
+      const n = Math.round(Number(ms));
+      if (!Number.isFinite(n) || n < 0) return;
+      await pool.query("UPDATE players SET progress = progress || jsonb_build_object($2::text, $3::bigint) WHERE id=$1 AND NOT (progress ? $2)", [id, key, n]);
+    },
     /* #344 one position row per player per five seconds, and the guard is in the statement rather than in memory: a restart or a
        second dyno cannot double-write, and the (player_id, ts) index makes the check a single index probe. */
     async recordPosition(id, city, x, z) {
@@ -775,7 +782,7 @@ function initJson(file) {
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
-    async markProgressClock(id, key, ms) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = Math.round(Number(ms) || 0); save(); } } }, /* #343 the client's clock, same guard */
+    async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
     async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async funnelInsert() {}, async funnelMark() {}, async recordPosition() {}, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
@@ -2121,9 +2128,9 @@ async function handleApi(req, res, url, parts) {
            server failed to store, and that session's number would be gone with no retry. Three awaits on the one ping per
            session that carries them, never on the others. */
         if (body && body.first && typeof body.first === 'object') {
-          if (Number.isFinite(body.first.firstMoveMs)) { try { await store.funnelMark(player.id, sid, 'first_move_ms', body.first.firstMoveMs, body.city); await store.markProgressClock(player.id, 'firstMoveMs', body.first.firstMoveMs); firstGot.push('firstMoveMs'); } catch { /* the client keeps sending it */ } }
-          if (Number.isFinite(body.first.firstCollectMs)) { try { await store.funnelMark(player.id, sid, 'first_collect_ms', body.first.firstCollectMs, body.city); await store.markProgressClock(player.id, 'firstCollectMs', body.first.firstCollectMs); firstGot.push('firstCollectMs'); } catch { /* retried next ping */ } }
-          if (Number.isFinite(body.first.firstStampMs)) { try { await store.funnelMark(player.id, sid, 'first_stamp_ms', body.first.firstStampMs, body.city); await store.markProgressClock(player.id, 'firstStampMs', body.first.firstStampMs); firstGot.push('firstStampMs'); } catch { /* retried next ping */ } }
+          /* #486 a negative duration never reaches either store */ if (Number.isFinite(body.first.firstMoveMs) && body.first.firstMoveMs >= 0) { try { await store.funnelMark(player.id, sid, 'first_move_ms', body.first.firstMoveMs, body.city); await store.markProgressClock(player.id, 'firstMoveMs', body.first.firstMoveMs); firstGot.push('firstMoveMs'); } catch { /* the client keeps sending it */ } }
+          /* #486 a negative duration never reaches either store */ if (Number.isFinite(body.first.firstCollectMs) && body.first.firstCollectMs >= 0) { try { await store.funnelMark(player.id, sid, 'first_collect_ms', body.first.firstCollectMs, body.city); await store.markProgressClock(player.id, 'firstCollectMs', body.first.firstCollectMs); firstGot.push('firstCollectMs'); } catch { /* retried next ping */ } }
+          /* #486 a negative duration never reaches either store */ if (Number.isFinite(body.first.firstStampMs) && body.first.firstStampMs >= 0) { try { await store.funnelMark(player.id, sid, 'first_stamp_ms', body.first.firstStampMs, body.city); await store.markProgressClock(player.id, 'firstStampMs', body.first.firstStampMs); firstGot.push('firstStampMs'); } catch { /* retried next ping */ } }
           /* #385 tap -> first playable frame. No progress clock: this one is a funnel column, not a profile field. */
           if (Number.isFinite(body.first.firstPlayMs)) { try { await store.funnelMark(player.id, sid, 'first_play_ms', body.first.firstPlayMs, body.city); firstGot.push('firstPlayMs'); } catch { /* retried next ping */ } }
         }
