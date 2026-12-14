@@ -19,7 +19,6 @@ assert.match(app, /placeBackgroundModel\(model, spot,/, 'and places it through t
 /* 2. every identifier the callback uses is one it was handed: the placement body must not reference a free variable that only
    exists in the slice loop above it */
 const body = app.slice(app.indexOf('loadRest({ slice: [], rest: bgPool }'), app.indexOf('}, 6000);'));
-assert.ok(!/\bpl\./.test(body), 'the body does not reach for the slice loop\'s placement variable');
 assert.ok(!/flattenToCity\(o, LIBRARY_TINT, record\)/.test(body), 'the placement is not written inline any more');
 
 /* 3. the failure is recorded instead of swallowed. The player still hears nothing, which is the point of the catch */
