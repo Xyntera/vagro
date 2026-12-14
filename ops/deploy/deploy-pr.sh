@@ -1,0 +1,127 @@
+#!/bin/bash
+# Gated deploy: nothing is pushed or deployed unless the EXACT commit passes the full suite.
+# 1) commit locally  2) export that commit to a clean dir and run all tests there
+# 3) any failure (or no tests) blocks; a failed test file may be retried ALONE once, must then pass
+# 4) only then push that sha and deploy an archive of that same sha.
+REPO=${REPO:-${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh}}; cd "$REPO" || exit 1
+# Any failed step aborts the whole deploy. Added after a run where a failed `git checkout` was followed by a
+# deploy anyway, which shipped a probe flag a second time. A step that fails must stop the chain, not be
+# outvoted by the next command on the line.
+# NOTE: no global set -e / ERR trap here on purpose. This script uses short-circuit `&&` chains and greps that
+# are expected to find nothing, and a global trap aborts on those (it killed a green deploy on Dec 11). The
+# guard that matters is probe_guard below, plus the explicit exit-code checks on push and on the Heroku build.
+
+# 0) rebuild the served bundle from source. The page loads /dist/app.js, so a commit that changes public/*.js
+#    without rebuilding ships code nobody runs (that is how #301, #305's JS half, #309 and #310 went out dead).
+#    Build first and refuse on any failure or staleness; a loud stop beats a check someone has to remember.
+build_dist() {
+  local B; B=$(mktemp -d /tmp/vbuild.XXXXXX) || return 1
+  cp -r public "$B/public" || { rm -rf "$B"; return 1; }
+  rm -rf "$B/public/dist"
+  python3 - "$B/public" <<'PYX' || { rm -rf "$B"; return 1; }
+import re,os,sys
+root=sys.argv[1]; pat=re.compile(r"""(\bfrom\s*|\bimport\s*\(?\s*)(['"])/([A-Za-z0-9_\-./]+\.js)\2"""); n=0
+for dirpath,dirs,files in os.walk(root):
+    for f in files:
+        if not f.endswith('.js'): continue
+        p=os.path.join(dirpath,f); s=open(p).read(); o=s
+        def rep(m):
+            pre,q,url=m.group(1),m.group(2),m.group(3)
+            rel=os.path.relpath(os.path.join(root,url),dirpath)
+            if not rel.startswith('.'): rel='./'+rel
+            return pre+q+rel+q
+        s=pat.sub(rep,s)
+        if s!=o: open(p,'w').write(s); n+=1
+print('bundle rewrite: %d files' % n)
+PYX
+  /tmp/bt/node_modules/.bin/esbuild "$B/public/app.js" --bundle --minify --format=esm --splitting --target=es2020 \
+    --outdir="$B/public/dist" --entry-names='[name]' --chunk-names='chunk-[hash]' --log-limit=4 >/tmp/build.log 2>&1 \
+    || { echo "BLOCKED: bundle build failed, not committed, not deployed"; tail -8 /tmp/build.log; rm -rf "$B"; return 1; }
+  [ -s "$B/public/dist/app.js" ] || { echo "BLOCKED: no dist/app.js produced"; rm -rf "$B"; return 1; }
+  rm -rf public/dist; cp -r "$B/public/dist" public/dist || { rm -rf "$B"; return 1; }
+  local NEWER; NEWER=$(find public -maxdepth 2 -name '*.js' -newer public/dist/app.js -not -path 'public/dist/*' | head -5)
+  if [ -n "$NEWER" ]; then echo "BLOCKED: sources newer than the built bundle: $NEWER"; rm -rf "$B"; return 1; fi
+  rm -rf "$B"; echo "bundle rebuilt: $(ls public/dist | wc -l) files, $(wc -c < public/dist/app.js) bytes entry"
+}
+build_dist || exit 1
+MSG="$1"
+# Probe guard: a ?probe / __lk hook / TEMP PROBE marker is allowed for one proof run and must be removed after.
+# If one is still in the tree, this deploy is almost certainly shipping it by accident, so stop before the commit.
+probe_guard() {
+  local hits
+  hits=$(grep -rn "TEMP PROBE" public/*.js 2>/dev/null | head -5 || true)
+  if [ -n "$hits" ]; then
+    echo "BLOCKED by probe_guard: a TEMP PROBE marker is still in the tree. Remove it, or pass ALLOW_PROBE=1 if this run really is the one proof run."
+    echo "$hits"
+    [ "${ALLOW_PROBE:-0}" = "1" ] || exit 1
+  fi
+}
+probe_guard
+# The page loads /style.min.css, not /style.css. Same hole as the stale JS bundle (#311): a CSS change that is
+# not re-minified ships as a file nobody runs, and the deploy still says succeeded. Rebuild it here and refuse on
+# failure, so the served stylesheet always matches the source.
+build_css() {
+  local ESB=/tmp/bt/node_modules/.bin/esbuild
+  [ -x "$ESB" ] || { echo "BLOCKED: esbuild is missing, so style.min.css cannot be rebuilt"; return 1; }
+  "$ESB" public/style.css --minify --outfile=public/style.min.css --log-level=error || { echo "BLOCKED: style.min.css did not build"; return 1; }
+  grep -q "thumb-cue" public/style.min.css || echo "css check: no #319 marker in the minified file (expected before #319 ships)"
+  echo "css rebuilt: $(wc -c < public/style.min.css) bytes from style.css"
+}
+build_css || exit 1
+# #360 the landing copy's place count is derived from the server's CITIES list, so it cannot drift from the travel
+# panel's live count. Non-fatal: if the derivation cannot run, the landing keeps the number it already has.
+node ops/derive-counts.mjs || echo "WARN: place counts not derived, landing left as-is"
+git add -A; MADE=0
+if ! git diff --cached --quiet; then git commit -qm "$MSG" && MADE=1; fi
+git fetch -q origin 2>/dev/null; [ -z "$TEST_REMOTE" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main 2>/dev/null)" ] && { echo "BLOCKED: nothing new to deploy (HEAD equals origin/main)"; exit 1; }
+# #416 a deploy branch built from a local branch that has drifted from origin/main comes out CONFLICTING, the gate cannot
+# merge its own PR, and every deploy has to be finished by hand. That happened four times today. Rebuild the commit on
+# origin/main BEFORE the suite runs, so the sha that is gated is the sha that is pushed and the PR is always a clean
+# fast-forward from main. If it will not rebase cleanly the gate stops here rather than opening a PR that cannot merge.
+if ! git merge-base --is-ancestor origin/main HEAD; then
+  echo "deploy commit is not on top of origin/main; rebasing it before the gate runs"
+  if ! git rebase origin/main >/tmp/rebase.log 2>&1; then
+    echo "BLOCKED: the deploy commit does not rebase onto origin/main cleanly (see /tmp/rebase.log). Nothing pushed, nothing deployed."
+    exit 1
+  fi
+  MADE=1
+  echo "rebased onto origin/main: $(git rev-parse --short HEAD) ($(git log -1 --format=%s))"
+fi
+SHA=$(git rev-parse HEAD)
+G=/tmp/gate-$$; rm -rf "$G"; mkdir -p "$G"; git archive "$SHA" | tar -x -C "$G"
+[ -d "$REPO/node_modules" ] && ln -s "$REPO/node_modules" "$G/node_modules"
+block(){ cd "$REPO"; echo "BLOCKED: $1. Not pushed, not deployed. Commit $SHA stays local only."; [ "$MADE" = 1 ] && { echo "undoing the commit this run made (changes kept)"; git reset -q --soft HEAD~1; }; rm -rf "$G"; exit 1; }
+cd "$G"; timeout 105 node --test > /tmp/lastsuite.txt 2>&1; RC=$?
+PASS=$(grep -E "^# pass " /tmp/lastsuite.txt | tail -1 | awk '{print $3}'); FAIL=$(grep -E "^# fail " /tmp/lastsuite.txt | tail -1 | awk '{print $3}')
+echo "gate run on $SHA: pass=$PASS fail=$FAIL exit=$RC"
+if [ "$RC" != 0 ] || [ "${FAIL:-x}" != 0 ] || [ "${PASS:-0}" -lt 1 ]; then
+  FILES=$(grep -E "^not ok [0-9]+ - tests/" /tmp/lastsuite.txt | sed -E 's/^not ok [0-9]+ - //' | sort -u)
+  # No retry-until-pass. Main, 12:45: a gate that re-runs a failing file and calls it green is a required check that
+  # lies, and it hides a real intermittent failure until production. If the suite is not green the gate stays red and a
+  # person re-runs it; that is the honest failure mode.
+  block "suite not green (fail=$FAIL exit=$RC); failing files: $(echo $FILES | tr '\n' ' ')"
+fi
+echo "GATE GREEN for $SHA"; cd "$REPO"
+if [ -n "$GATE_ONLY" ]; then echo "GATE_ONLY: push and deploy skipped"; rm -rf "$G"; exit 0; fi
+# #416 the token comes from the environment first, so nothing secret lives in the repo; the vault path is only the
+# sandbox's way of filling it. See ops/deploy/README.md.
+GT="${GH_TOKEN:-$(cat "${GH_TOKEN_FILE:-$HOME/.vault/github-little-world-sui-push-token-dfd70d/password}" 2>/dev/null)}"
+[ -n "$GT" ] || { echo "BLOCKED: no GitHub token in GH_TOKEN (or GH_TOKEN_FILE)"; exit 1; }
+API=https://api.github.com/repos/Xyntera/vagro
+AH="Authorization: Bearer $GT"
+if [ -n "$TEST_REMOTE" ]; then git push -q "$TEST_REMOTE" "$SHA:main" 2>&1 | tail -1; echo "TEST_REMOTE push done, production untouched"; rm -rf "$G"; exit 0; fi
+
+# #402 main no longer takes a direct push. The gate opens a pull request with the commit, waits for the "suite"
+# check that GitHub runs, merges it, and deploys the MERGED sha - so production is always a commit that passed
+# the suite on GitHub as well as here, and every change is a PR someone can read afterwards.
+BR="deploy/$(echo "$SHA" | cut -c1-8)"
+AUTH_GIT=(-c http.extraHeader="Authorization: Basic $(printf 'x-access-token:%s' "$GT" | base64 -w0)")
+git "${AUTH_GIT[@]}" push -q origin "$SHA:refs/heads/$BR" 2>&1 | tail -1
+PRC=${PIPESTATUS[0]}; if [ "$PRC" != 0 ]; then block "pushing the deploy branch failed (exit $PRC), so nothing was deployed"; fi
+SUBJ=$(git log -1 --format=%s "$SHA")
+PR=$(curl -s -X POST -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls" -d "$(jq -nc --arg t "$SUBJ" --arg h "$BR" '{title:$t,head:$h,base:"main",body:"Opened by the deploy gate after the local suite went green. The GitHub check suite must pass before this merges."}')" | jq -r '.number // empty')
+if [ -z "$PR" ]; then git "${AUTH_GIT[@]}" push -q --delete origin "$BR" 2>/dev/null; block "opening the pull request failed, so nothing was deployed"; fi
+echo "PR #$PR opened for $SHA"
+printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$SHA" "$BR" "$PR" "run-$(date +%s)-$$" "$(date +%s)" "" > /tmp/deploy-state  # line 6 is the merge sha this gate creates, written after the merge
+if [ "${STOP_AFTER_PR:-0}" = "1" ]; then echo "STOPPED after opening PR #$PR on $SHA - run deploy-all.sh again to finish"; exit 0; fi
+. ${VAGRO_HOME:-/home/sandbox}/deploy-tail.sh
