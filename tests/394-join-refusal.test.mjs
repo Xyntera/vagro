@@ -16,7 +16,11 @@ const joinBody = app.slice(joinAt, joinEnd > joinAt ? joinEnd : joinAt + 4500);
 assert.ok(joinBody.length > 1500, 'the join body was found');
 
 assert.ok(/catch \(err\) \{/.test(joinBody), 'join() keeps the error it caught');
-const refusalAt = joinBody.indexOf("err.status === 429");
+/* #405 the status that identifies a refusal is now the class (any 4xx), not 429 alone: /join answers 400 for a missing
+   name, a rejected name, an unknown district and a missing adult tick, and those were still falling into the silent local
+   session. This test keeps its own job - a refusal is shown, and nothing fake is written - and the class itself is covered
+   by tests/405-join-refusal.test.mjs. */
+const refusalAt = joinBody.indexOf("isJoinRefusal(err && err.status)");
 assert.ok(refusalAt > 0, 'a refusal is recognised by its status, not swallowed with everything else');
 assert.ok(/showJoinRefusal\(err\.message\)/.test(joinBody), 'the refusal puts the server sentence on the card');
 assert.ok(/return false;/.test(joinBody.slice(refusalAt)), 'and stops there instead of falling through to play');
