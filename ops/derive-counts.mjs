@@ -24,4 +24,38 @@ let hit = 0;
 for (const [re, rep] of swaps) { if (re.test(html)) { html = html.replace(re, rep); hit++; } }
 if (hit !== swaps.length) { console.error('counts: only ' + hit + ' of ' + swaps.length + ' landing spots matched, nothing written'); process.exit(1); }
 fs.writeFileSync(landingPath, html);
-console.log('counts: ' + cities.length + ' cities, ' + places.length + ' places (landing updated in ' + hit + ' spots)');
+
+/* #399 the join card and the founder card state the same number, so they are derived from the same list rather than
+   written next to it. The join card said thirty-nine for weeks: 41 entries minus kerala minus the hub, which counts the
+   two six-field districts as cities. Copy that can disagree with the list will disagree with the list. */
+const words = n => {
+  const ones = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+  const tens = ['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+  if (n < 20) return ones[n];
+  const t = Math.floor(n / 10), r = n % 10;
+  return tens[t] + (r ? '-' + ones[r] : '');
+};
+const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+
+const joinPath = root + 'public/index.html';
+let join = fs.readFileSync(joinPath, 'utf8');
+const joinRe = /(<p class="lk-sub">)[^<]*?( cities\. No account\. This browser remembers you\.<\/p>)/;
+if (!joinRe.test(join)) { console.error('counts: the join card line did not match, nothing written'); process.exit(1); }
+join = join.replace(joinRe, '$1' + cap(words(cities.length)) + '$2');
+fs.writeFileSync(joinPath, join);
+
+const cardPath = root + 'public/founder-card.js';
+let card = fs.readFileSync(cardPath, 'utf8');
+const cardRe = /'(\d+) cities, one world'/;
+if (!cardRe.test(card)) { console.error('counts: the founder card line did not match, nothing written'); process.exit(1); }
+card = card.replace(cardRe, "'" + cities.length + " cities, one world'");
+fs.writeFileSync(cardPath, card);
+
+const manPath = root + 'public/manifest.webmanifest';
+let man = fs.readFileSync(manPath, 'utf8');
+const manRe = /("description":\s*"[^"]*?of )\d+( cities)/;
+if (!manRe.test(man)) { console.error('counts: the app manifest description did not match, nothing written'); process.exit(1); }
+man = man.replace(manRe, '$1' + cities.length + '$2');
+fs.writeFileSync(manPath, man);
+
+console.log('counts: ' + cities.length + ' cities, ' + places.length + ' places (landing ' + hit + ' spots, join card, founder card and app manifest derived)');
