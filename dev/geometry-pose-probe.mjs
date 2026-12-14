@@ -61,19 +61,47 @@ try {
        below change with whatever is on screen at that moment, which is why the acceptance test for a build change is the
        signature and not the drawn counts. */
     const sig = await p.evaluate(async (i) => {
-      await window.__lk.loadCity(i);
+      /* Dec 14: the first city of a run used to be measured against the world the page built at boot - the promise resolved
+         before state.city caught up, and with the phase-two prebuild in flight the first ask can be swallowed entirely. Ask
+         again until the world really holds the city, and give up loudly rather than measuring the wrong world. */
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await window.__lk.loadCity(i);
+        for (let k = 0; k < 120; k++) { const st = window.__lk.state; if (st.city === i && !st._cityBusy) break; await new Promise(r => setTimeout(r, 100)); }
+        if (window.__lk.state.city === i) break;
+      }
       let meshes = 0, verts = 0, tris = 0, geoms = new Set();
       /* the city's own group, not the whole scene: traffic, clouds and waves are added to the scene over time and a
          slower build lets more of them exist by the time the promise resolves (measured: a constant +4 meshes / +129
          triangles in every city when the scene was sampled instead) */
-      const root = (window.__lk.worldData && window.__lk.worldData.group) || window.__lk.scene;
+      /* Dec 14: this used to fall back to the whole scene when the city group was missing, which silently measured traffic,
+         clouds and parked vehicles instead of the city - the same class of error twice in one day. It fails loudly now:
+         no city group means no signature, and the row says why. */
+      const root = (window.__lk.worldData && window.__lk.worldData.group) || null;
+      if (!root) return { error: 'no city group: worldData.group was missing when the signature was taken' };
+      /* the group must be the city that was just asked for. Without this the first city in a run measured whatever world the
+         page had built at boot (measured Dec 14: capetown reported 616 meshes against 221 from the same traversal). */
+      const built = window.__lk.state && window.__lk.state.city;
+      if (built !== i) return { error: 'wrong city: asked for ' + i + ', the world holds ' + built };
+      /* server-provided and live objects are not the city: the traveller, parked vehicles, other players */
+      const dynamic = o => { let q = o; for (let i = 0; i < 6 && q; i++) { if (q.userData && q.userData.dynamic) return true; q = q.parent; } return false; };
       root.traverse(o => {
-        if (!o.isMesh || !o.geometry) return;
+        if (!o.isMesh || !o.geometry || dynamic(o)) return;
         const g = o.geometry;
         if (!geoms.has(g.uuid)) { geoms.add(g.uuid); const pos = g.attributes && g.attributes.position; if (pos) verts += pos.count; const idx = g.index; tris += idx ? idx.count / 3 : (pos ? pos.count / 3 : 0); }
         meshes++;
       });
-      return { meshes, verts, tris: Math.round(tris), geoms: geoms.size };
+      /* Dec 14: counts alone called forty cities clean while Cape Town and Mumbai rebuilt their palms on every load - same
+         vertex count, different positions. The hash is over every vertex of every distinct geometry, so a shape change
+         with an unchanged count now fails the signature. Cheap: one pass over the position arrays already being counted. */
+      let h = 0; const seen2 = new Set();
+      root.traverse(o => {
+        if (!o.isMesh || !o.geometry || dynamic(o)) return;
+        const g = o.geometry; if (seen2.has(g.uuid)) return; seen2.add(g.uuid);
+        const pos = g.attributes && g.attributes.position; if (!pos) return;
+        const a = pos.array;
+        for (let k = 0; k < a.length; k++) h = (h * 31 + Math.round(a[k] * 1000)) % 2147483647;
+      });
+      return { meshes, verts, tris: Math.round(tris), geoms: geoms.size, posHash: h };
     }, id);
     for (let i = 0; i < 300; i++) { await sleep(100); if (await p.evaluate(() => !window.__lk.state._cityBusy)) break; }
     const s = [];

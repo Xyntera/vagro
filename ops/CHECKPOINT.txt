@@ -1,4 +1,4 @@
-time: Mon Dec 14 07:07:19 IST 2026
-current item: phase two live: prebuild behind the card, PR #375 d8635f64, first visit 2,584 ms and returning 2,969 ms tap-to-playable on the live URL
-next step: capetown determinism defect, then the silent-build failure-path rig
-last main commit: d8635f6 phase two: the landing city is built behind the card, and the tap reveals it - first visit tap-to-playable 5,277 -> 3,041 ms, returning 4,160 -> 3,057 ms (#375)
+time: Mon Dec 14 07:30:13 IST 2026
+current item: world props seeded per city: PR #376 ad7cfbb6, palms and every rnd() prop identical per city, startup collider layout fixed (435 colliders, hash 175591990 on every load)
+next step: tightened signature (positions as well as counts) as its own follow-up; then the silent-build failure-path rig
+last main commit: ad7cfbb seed the world's random props per city: palms and every other rnd() prop are identical on every build of the same city, and the startup world's collider layout is fixed (#376)
