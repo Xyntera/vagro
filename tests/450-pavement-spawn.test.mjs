@@ -42,3 +42,20 @@ assert.deepEqual(blocked, [], 'and never inside a collider: ' + blocked.join(','
 const src = readFileSync(new URL('../public/cities.js', import.meta.url), 'utf8');
 assert.match(src, /for \(let d = 6\.4; d <= 9\.2; d \+= \.4\)/, 'the offset is searched, not written per city');
 assert.match(src, /if \(onRoad\(x, z\)\) continue;/, 'and it asks this city where its own asphalt is');
+
+/* #454 the spawn is chosen by probing the camera's own space against the merged scene, not by a list of known obstacles.
+   Main, 5:49pm: "Do not publish the lamp positions ... the next thing a pavement spawn steps into will be a tree, a bench or a
+   bin, none of which is in that list." */
+for (const id of ['lima', 'paris', 'marrakesh']) {
+  const w = await buildCity(new THREE.Scene(), id);
+  assert.ok(w.spawnProbe, id + ' records how its spawn was chosen');
+  assert.ok(Number.isFinite(w.spawnProbe.tried) && w.spawnProbe.tried >= 1, id + ' tried at least one candidate');
+  assert.equal(typeof w.spawnProbe.fallback, 'boolean', id + ' records whether it fell back to the centreline');
+  /* the probe is the reason the spawn moved off the centreline, or the reason it could not */
+  if (!w.spawnProbe.fallback) assert.notEqual(w.spawn.x, 0, id + ' a non-fallback spawn is off the centreline');
+  else assert.equal(w.spawn.x, 0, id + ' a fallback spawn is the centreline');
+}
+const probeSrc = readFileSync(new URL('../public/cities.js', import.meta.url), 'utf8');
+assert.match(probeSrc, /rc\.intersectObject\(world, true\)/, 'the probe tests the real merged geometry');
+assert.match(probeSrc, /const R = 2\.5, camBack = 8\.85 \* Math\.cos\(\.12\)/, 'the cylinder is round the camera position, not the avatar');
+assert.match(probeSrc, /full\.spawnProbe = spawnProbe;/, 'and the outcome is carried on the world for a rig to read');
