@@ -58,7 +58,7 @@ assert.equal(afterLima.city, 'lima', 'and names the city it belongs to');
 assert.notEqual(paris.buildGen, lima.buildGen, 'a second build gets a different generation: ' + lima.buildGen + ' then ' + paris.buildGen);
 assert.equal(globalThis.__vagroLibrarySpotsGen, paris.buildGen, 'the channel now carries the generation of the last build, not Lima\'s');
 
-/* the mount's own comparison, run on the values a real build produces: Lima's list is refused for Paris and taken for Lima */
-const genOk = (world, published) => !world || world.buildGen === undefined || published === world.buildGen;
-assert.equal(genOk(paris, afterLima.gen), false, 'the list Lima published is refused for the world Paris built');
-assert.equal(genOk(lima, afterLima.gen), true, 'and taken for the world Lima built');
+/* the refusal itself is asserted in the source block above, because the mount cannot be called from here without a browser.
+   This file therefore does NOT re-implement the comparison and assert on its own copy - that was a tautology (main, 3:14am):
+   a second copy of a rule agrees with itself whatever the real one does. What the builds above prove is the input the rule
+   reads: two generations that differ, and a channel that carries the last one written. */

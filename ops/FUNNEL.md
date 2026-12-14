@@ -80,7 +80,13 @@ Every duration this funnel stores is on the browser's **monotonic** clock: `perf
 `first_play_ms`, `load_ms` and `load_tap_ms`, and the same three first-touch columns on `arrivals`.
 
 The wall clock is for dates, not durations: `started_at` (the row's insert time), `arrivals.started_at`,
-`players.joined_at`, and `players.progress.*` (receipt times, epoch milliseconds).
+`players.joined_at`, and `players.progress.moved`, `.pickup`, `.stamp` and the other step keys (receipt times, epoch
+milliseconds).
+
+The three copied keys are the exception, and getting them wrong is easy: `players.progress.firstMoveMs`,
+`firstCollectMs` and `firstStampMs` hold the **same monotonic durations** as the funnel columns - `markProgressClock`
+copies the client's number under its own key (#343) - so they are durations, not dates, and they are refused if negative
+(#486). `progress.moved` is a date; `progress.firstMoveMs` is a duration.
 
 **A wall-clock difference is not a duration.** Subtract two wall-clock timestamps and the answer moves if the device's
 clock is adjusted, resynced or set by the player - it can be negative, or hours long, with nothing in the row to say so.
@@ -106,6 +112,21 @@ WHERE first_move_ms < 0 OR first_collect_ms < 0 OR first_stamp_ms < 0;
 ```
 
 A row here means the write path stopped being one ruler, not that a player did something strange.
+
+Both writers refuse a negative, so this returns 0 rows by design, and 0 rows from a query that has never returned anything
+is indistinguishable from a broken query. So the same predicates run over a CTE of literal rows first - one negative, one
+clean - and the answer must be exactly the negative one:
+
+```sql
+WITH sample(tbl, session_id, first_move_ms, first_collect_ms, first_stamp_ms, first_play_ms, load_ms, load_tap_ms) AS (
+  VALUES ('literal', 'jumped', -5::int, NULL::int, NULL::int, NULL::int, NULL::int, NULL::int),
+         ('literal', 'clean',  1200::int, NULL::int, NULL::int, NULL::int, NULL::int, NULL::int)
+)
+SELECT tbl, session_id FROM sample
+WHERE first_move_ms < 0 OR first_collect_ms < 0 OR first_stamp_ms < 0
+   OR first_play_ms < 0 OR load_ms < 0 OR load_tap_ms < 0;
+-- expected: exactly one row, session_id = 'jumped'
+```
 
 ## Human filter (read this before any number)
 

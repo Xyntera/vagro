@@ -14,10 +14,14 @@ for (const [k, key] of [['firstMoveMs', 'firstMoveMs'], ['firstCollectMs', 'firs
   assert.ok(server.includes(`await store.markProgressClock(player.id, '${key}', body.first.${k});`), 'the ping copies ' + k + ' into progress');
 }
 /* first touch only, same guard as the receipt clock */
-assert.ok(server.includes("WHERE id=$1 AND NOT (progress ? $2)\", [id, key, Math.round(Number(ms) || 0)]"),
+/* #486 the first-touch invariant is unchanged; what changed is the value written, which is now refused when it is negative
+   rather than rounded to itself, so the assertion pins the guard and the statement instead of the old expression. */
+assert.ok(server.includes("WHERE id=$1 AND NOT (progress ? $2)\", [id, key, n]"),
   'the client clock is first-touch only, like every other progress key');
+assert.ok(/const n = Math\.round\(Number\(ms\)\);\s*\n\s*if \(!Number\.isFinite\(n\) \|\| n < 0\) return;/.test(server),
+  'and a negative duration is refused rather than written');
 /* the in-memory store answers the same call, so the tests that use it still exercise the path */
-assert.ok(server.includes('async markProgressClock(id, key, ms) { const p = data.players[id];'), 'the memory store implements it too');
+assert.ok(server.includes('async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return;'), 'the memory store implements it too, with the same refusal');
 /* and the doc says which clock to use */
 assert.ok(doc.includes('**Use the client clock for every "when".**'), 'FUNNEL.md names the honest clock');
 assert.ok(doc.includes('no larger disagreement anywhere in those rows'), 'and records that the two clocks agree within one ping');
