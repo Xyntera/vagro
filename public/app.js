@@ -4005,6 +4005,12 @@ function camPointBlocked(x, y, z) {
   return false;
 }
 function camGuard() {
+  /* #390 while the join card is up the player has not been placed yet: the pre-reveal position sits inside a collider's
+     margin, so this guard fired on 35 of 36 frames and walked the camera from the spawn framing onto the avatar's head -
+     a black wedge in the corner of the phone frame and dark planes at 1440. The guard's premise (a player standing
+     somewhere with a wall behind them) does not hold before the reveal, so it does not run. From the tap onward nothing
+     changes: measured 0 blocked frames out of 9 at play, camera at 9.93 m. */
+  if (state.stage === 'onboard') return;
   const t = cam && cam.target; if (!t) return;
   const p = camera.position;
   if (!camPointBlocked(p.x, p.y, p.z)) return;
