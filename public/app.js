@@ -5147,7 +5147,10 @@ async function loadCityBody(id, gen, opts) {
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
   const _kids = new Set(scene.children);
-  if (!silent) worldData = null; /* a silent build keeps the previous world alive: the frame loop reads worldData.groundY and a null between builds crashes it */
+  /* Dec 14: the previous world stays readable for the whole build AND for a failed one. The frame loop reads
+     worldData.colliders and worldData.groundY every frame, so nulling it here stopped the loop dead - a city that failed to
+     build left the player on a frozen page behind the retry button. The old group is already off the scene, so a stale
+     world is a harmless read source until the new one replaces it. */
   let earlyHandedOff = false; /* #288 once the player is walking, the tail of the build must not put the loader back up */
   const pace = (done, text) => { if (!alive()) throw cityLoadStop(); if (!earlyHandedOff && !silent) showCityLoad(text, done); return earlyHandedOff ? Promise.resolve() : cityLoadPaint(false); };
   try {
@@ -5175,7 +5178,7 @@ async function loadCityBody(id, gen, opts) {
     const _fail = recordBuildFailure(err, id, 'loadCityBody');
     /* fault containment: a broken city builder must not leave an empty scene. Drop whatever it half-added, then fall back to the Hub (or rethrow if the Hub itself fails) */
     for (const c of [...scene.children]) if (!_kids.has(c)) { scene.remove(c); disposeVehicleModel(c); }
-    if (!silent) worldData = null; /* a failed silent build must not null the world the frame loop is reading: the old one stays until the retry replaces it */
+    /* the previous world stays: the frame loop reads it, and a failed build must not freeze the page (Dec 14) */
     if (err && err.cityLoadStop) return false;
     console.error('city build failed', id, err);
     if (id === 'elysiumhub' || id === 'kerala') { state._cityBusy = false; state._cityReveal = 0; showBuildFailure(_fail); throw err; /* #295 the screen stays up with a retry rather than an empty world */ }
