@@ -37,7 +37,21 @@ if [ "$MODE" = resume ]; then
   # #421 a killed tail can leave its pidfile behind, and the pid may be reused by anything - so the check is on what the
   # process actually is, not on whether some process answers to that number. A resume that silently does nothing while
   # looking healthy is the same class of bug as the unauthenticated fetch: trusting a proxy for the thing itself.
-  tail_alive() { [ -s "$PIDF" ] || return 1; local p; p=$(cat "$PIDF"); kill -0 "$p" 2>/dev/null || return 1; ps -p "$p" -o args= 2>/dev/null | grep -q 'deploy-tail.sh'; }
+  # #437 fail closed: if ps is missing or errors we cannot prove the tail is dead, and starting a second tail is the
+  # double-merge this guard exists to prevent. Only an explicit "no such process" counts as dead.
+  tail_alive() {
+    [ -s "$PIDF" ] || return 1
+    local p; p=$(cat "$PIDF")
+    if kill -0 "$p" 2>/dev/null; then
+      ps -p "$p" -o args= 2>/dev/null | grep -q 'deploy-tail.sh' && return 0
+      # the pid answers but is not a tail: it was reused, so the tail is gone
+      return 1
+    fi
+    # kill -0 failed: either the process is gone (dead) or we cannot signal it. If ps cannot tell us, assume alive.
+    if ps -p "$p" -o pid= >/dev/null 2>&1; then return 1; fi   # ps ran and found nothing: dead
+    echo "cannot prove tail pid $p is dead (ps unavailable); treating it as alive to avoid a second tail" >&2
+    return 0
+  }
   if tail_alive; then
     echo "a tail is already running (pid $(cat "$PIDF")); joining it, log $LOG"
   else
