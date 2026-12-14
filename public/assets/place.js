@@ -20,6 +20,11 @@ export const SPOT_RECORD = {
   shelter: 'publictransport/publictransport__Bus',
   sign: 'city-kit-roads/road-sign-street',
   vehicle: 'publictransport/publictransport__Taxi',
+  /* #428 a prop spot takes the small clutter the background set carries: boxes, barrels, a trashcan, cones, a chair. These are
+     the records that have no place of their own in the city's vocabulary, and they only arrive after the player is walking. */
+  prop: ['kaykit-city-builder-bits/box_A', 'kaykit-city-builder-bits/box_B', 'kaykit-city-builder-bits/trash_A',
+    'survival-kit/barrel', 'survival-kit/signpost', 'publictransport/publictransport__TrafficCone',
+    'survival/survival__Trashcan', 'furniture/furniture__Chair', 'furniture/furniture__Table'],
   tree: null, /* nothing in the library is a tree: the city's own tree stays */
 };
 
@@ -32,18 +37,20 @@ export function hash32(str) {
 /* The record for a spot kind, or null when the library has nothing right for it. Never a substitute from another
    category: a bench spot with no bench record keeps the city's own bench. */
 export function recordFor(spot) {
-  const id = SPOT_RECORD[spot && spot.kind];
-  return id || null;
+  const v = SPOT_RECORD[spot && spot.kind];
+  if (!v) return null;
+  return Array.isArray(v) ? v.slice() : [v]; /* a kind may offer several records; the hash chooses among the ones loaded */
 }
 
 /* stable pick: the same city and the same spot give the same model on every load and every device. Kept for the case where
    one kind maps to several records later; today every kind maps to exactly one id, so this returns it or nothing. */
 export function pickFor(spot, pool, city) {
-  const id = recordFor(spot);
-  if (!id) return null;
-  const m = (pool || []).find(x => x.id === id);
-  if (!m) return null; /* the record is not loaded in this half: the city keeps its own object rather than a stand-in */
-  return m;
+  const ids = recordFor(spot);
+  if (!ids) return null;
+  const eligible = ids.map(id => (pool || []).find(x => x.id === id)).filter(Boolean);
+  if (!eligible.length) return null; /* nothing for this spot is loaded in this half: the city keeps its own object */
+  const h = hash32(city + '|' + spot.kind + '|' + Number(spot.x).toFixed(2) + '|' + Number(spot.z).toFixed(2));
+  return eligible[h % eligible.length];
 }
 
 /* Fill what fits, and stop when the city's triangle budget for imported art would be exceeded: the budget is a ceiling on

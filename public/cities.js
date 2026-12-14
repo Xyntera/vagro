@@ -2251,6 +2251,8 @@ const PLAZA_NOTCH = {
        own lamps - these are additional positions the library may fill, not replacements. */
     for (let t = -S + 34; t < S - 26; t += 54) { spots.push([-5.6, t, 'lamp']); spots.push([t, 5.6, 'lamp']); }
     for (const [x, z] of [[7.4, -50], [-7.4, 38], [30, 7.4], [-60, -7.4]]) spots.push([x, z, 'shelter']);
+    /* #428 prop spots beside the shelters: somewhere for the background set's clutter to stand once the player is walking */
+    for (const [x, z] of [[7.4, -50], [-7.4, 38], [30, 7.4], [-60, -7.4]]) { spots.push([x + 2.6, z, 'prop']); spots.push([x - 2.6, z + 2.2, 'prop']); }
     for (const [x, z, kind] of spots) {
       if (onDiag(x, z, 2.5) || (ARC && inArc(x, z, ARC.hw + 2.5)) || (CIRC && circD(x, z) < CIRC.r1 + 2.5) /* circle island kept clear of furniture too */ || nearCut(x, z, 10) || !inLand(x, z) || inRiver(x, z, 2) || apBlock(x, z, 4) || Math.hypot(x, z + 26) < 23 || (hasPool && Math.abs(x - POOL.x) < POOL.hw + 4 && Math.abs(z - POOL.z) < POOL.hd + 4)) continue;
       if (Math.abs(x + 40) < 6 || Math.abs(z - 40) < 6) continue;
@@ -2261,6 +2263,7 @@ const PLAZA_NOTCH = {
         /* a kerbside bay beside the first benches: a vehicle belongs where a kerb is, and two is enough to read the scale */
         if (_librarySpots.length <= 2) _librarySpots.push({ x: x * 1.32, z: z, kind: 'vehicle', yaw: alongZ ? Math.PI / 2 : 0 }); put(world, box(alongZ ? .8 : 2.4, .45, alongZ ? 2.4 : .8, '#8a6a46'), x, 1.0, z); put(world, box(alongZ ? .2 : 2.4, .9, alongZ ? 2.4 : .2, '#8a6a46'), x + (alongZ ? .5 : 0), 1.5, z + (alongZ ? 0 : .5)); colliders.push({ x, z, r: 1.1, h: 2 }) /* bench back top ~1.95 */; }
       else if (kind === 'lamp') { _librarySpots.push({ x, z, kind: 'lamp', yaw: 0 }); }
+      else if (kind === 'prop') { _librarySpots.push({ x, z, kind: 'prop', yaw: 0 }); }
       else { put(world, box(3.6, .2, 1.8, '#4a5560'), x, 3.2, z); for (const sx of [-1.6, 1.6]) put(world, box(.15, 2.4, .15, '#4a5560'), x + sx, 2, z - .7); put(world, box(3.4, 1.6, .1, '#bfe4ff', { emissive: '#7fb8e8', emissiveIntensity: .15 }), x, 2.1, z - .8).castShadow = false; put(world, box(2.2, .4, .8, '#8a6a46'), x, 1.1, z); colliders.push({ x, z, r: 1.8, h: 4 }) /* stop roof top ~3.3 */; }
     }
     /* #413 published on globalThis, not on the world: the world that comes back from the dusk grade is not the object built

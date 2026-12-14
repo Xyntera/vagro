@@ -18,7 +18,7 @@ assert.equal(mounts.length, 2, 'both world assignments mount the library, got ' 
 /* the art is optional: every failure inside the mount is swallowed and recorded, never thrown at the player */
 const fnAt = app.indexOf('async function mountLibraryArt(');
 assert.ok(fnAt > 0, 'the mount exists');
-const fn = app.slice(fnAt, fnAt + 2600);
+const fn = app.slice(fnAt, fnAt + 4200);
 assert.ok(/try \{/.test(fn) && /catch \(e\) \{ window\.__libError/.test(fn), 'a failure is caught and recorded, not thrown');
 assert.ok(/globalThis\.__vagroLibrarySpots/.test(fn), 'the mount reads the spots the city published rather than inventing positions');
 assert.ok(/if \(gen !== _libGen\) return;/.test(fn), 'a load that finishes after the player travelled is dropped, not placed in the wrong city');
@@ -30,3 +30,6 @@ assert.ok(/const LIBRARY_TINT = '#ffb066'/.test(app), 'the tint is the measured 
 assert.ok(/new MeshBasicMaterial\(\{ map: m\.map \|\| null/.test(app), 'flattening keeps the texture as the colour source and drops the lit model');
 assert.ok(/if \(tint && !m\.map\) flat\.color\.multiply\(tint\)/.test(app), 'the palette multiplies only materials with no texture: on a textured record every transform lost brightness or contrast (ops/LIBRARY-TINT.md)');
 assert.ok(/maxTrianglesPerCity/.test(fn), 'the placement respects the manifest budget');
+assert.ok(/loadRest\(plan, loadModel/.test(fn), 'the background half is fetched once the slice is placed');
+assert.ok(/propSpots\.shift\(\)/.test(fn), 'and it fills the prop spots the slice left empty, one per model');
+assert.ok(/\.catch\(\(\) => \{/.test(fn), 'a dead background fetch stays silent');
