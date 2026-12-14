@@ -11,22 +11,24 @@ const join = async port => { const r = await fetch(`http://localhost:${port}/api
 const ping = (port, id, token, body) => fetch(`http://localhost:${port}/api/players/${id}/ping`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify(body || { x: 1, z: 2, city: 'kerala' }) }).then(r => r.status);
 
 // ---- boot1: small player bucket (8/3s), huge IP bucket ----
-let s1 = await boot(8961, { PING_RL_PLAYER: '8', PING_RL_WIN: '800', PING_RL_IP: '1000' }, 'rl1');
+let s1 = await boot(8961, { PING_RL_PLAYER: '5', PING_RL_WIN: '800', PING_RL_IP: '1000' }, 'rl1');
 const A = await join(8961), B = await join(8961);
 
 // 1. valid-token spam: first 8 pass, then 429
 let codes = []; for (let i = 0; i < 16; i++) codes.push(await ping(8961, A.id, A.token));
-T('player bucket: 8 pass then 429', codes.slice(0, 8).every(c => c === 200) && codes.slice(8).every(c => c === 429), codes.join(','));
+/* #479 5 per 800 ms is 6.25 per second, in line with production's 45 per 10 s (4.5/s), so the cadence assertion sits near the line
+   rather than trivially clear of it, and the burst has the same slack it had at 8 per 3000 ms. */
+T('player bucket: 5 pass then 429', codes.slice(0, 5).every(c => c === 200) && codes.slice(5).every(c => c === 429), codes.join(','));
 
 // 2. other player unaffected
 T('other player unaffected', (await ping(8961, B.id, B.token)) === 200);
 
 // 3. invalid token cannot touch A's bucket: spam bad tokens, then window reset, A gets full 8 again
-let bad = []; for (let i = 0; i < 12; i++) bad.push(await ping(8961, A.id, 'deadbeef'.repeat(6)));
+let bad = []; for (let i = 0; i < 6; i++) bad.push(await ping(8961, A.id, 'deadbeef'.repeat(6)));
 T('bad token all 401', bad.every(c => c === 401), bad.join(','));
 await sleep(900);
-let again = []; for (let i = 0; i < 9; i++) again.push(await ping(8961, A.id, A.token));
-T('quota intact after bad-token spam (8 ok, 9th 429)', again.slice(0, 8).every(c => c === 200) && again[8] === 429, again.join(','));
+let again = []; for (let i = 0; i < 6; i++) again.push(await ping(8961, A.id, A.token));
+T('quota intact after bad-token spam (5 ok, 6th 429)', again.slice(0, 5).every(c => c === 200) && again[5] === 429, again.join(','));
 
 // 4. unknown id spam: 404s, no effect on A
 let unk = []; for (let i = 0; i < 6; i++) unk.push(await ping(8961, 'p_nonexistent', 'deadbeef'.repeat(6)));
