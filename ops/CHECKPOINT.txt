@@ -1,4 +1,4 @@
-time: Mon Dec 14 07:58:46 IST 2026
-current item: signature compares positions and skips server-provided objects: PR #377 df638bd9, 40/40 cities identical across two runs incl. posHash
-next step: load test design for 100/200 concurrent (do not run without main's go); silent-build failure-path rig
-last main commit: df638bd signature compares positions, not just counts, and skips server-provided objects: 40/40 cities identical across two runs on meshes, vertices, triangles, geometries and a vertex-position hash (#377)
+time: Mon Dec 14 08:11:05 IST 2026
+current item: join limit is a token bucket (burst 20, 120/h) with marked accounts exempt and a logged global ceiling: PR #378 2225ac62, gate 367/0, joinRefused visible on /api/health
+next step: silent-build failure-path rig; join refusals should also reach the funnel, not just health
+last main commit: 2225ac6 join limit is a token bucket per IP with marked accounts exempt and a logged global ceiling, so a carrier-NAT crowd is not refused as one abuser (#378)
