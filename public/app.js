@@ -5179,8 +5179,23 @@ async function loadCityBody(id, gen, opts) {
   { const gl = document.querySelector('.lk-goal'); if (gl && firstCollected()) gl.style.display = ''; /* #297 the boot restore must not bring the city goal back before the first collect */ const hs = document.querySelector('.lk-hints span'); if (hs && state._protoHints) { hs.textContent = state._protoHints; state._protoHints = null; } } /* 175: restore host HUD texts the preview replaced */
   if (state._protoPres) { const pn = $('presence-num'); if (pn) { pn.textContent = state._protoPres.n; const dim = pn.parentElement && pn.parentElement.querySelector('.lk-pill-dim'); if (dim && state._protoPres.d) dim.textContent = state._protoPres.d; } state._protoPres = null; } // 170: restore the real presence pill
   if (!silent) showCityLoad('Opening ' + (CITY_DEFS[id] ? CITY_DEFS[id].name : 'this place'), 0.04);
-  await cityLoadPaint(true);
-  await loadCities(); /* #205: the loading bar is already on screen, so the city data finishes arriving behind it rather than stalling the join with no feedback */
+  /* #395 these two awaits used to sit outside any catch, and loadCities rethrows when the city data chunk fails to arrive -
+     the most likely real failure there is, a phone on a train. A throw here left the loader up, _cityBusy stuck true (so a
+     second attempt did nothing at all) and no message: the worst state available. It is not the same case as a failed
+     build, because the previous world has not been torn down yet - that happens once the data is here - so the recovery is
+     to leave the player exactly where they were and say so, not to rebuild the Hub over a world they can still walk in. */
+  try {
+    await cityLoadPaint(true);
+    await loadCities(); /* #205: the loading bar is already on screen, so the city data finishes arriving behind it rather than stalling the join with no feedback */
+  } catch (err) {
+    recordBuildFailure(err, id, 'loadCityData');
+    state._cityBusy = false; state._cityReveal = 0;
+    hideCityLoad();
+    const here = worldData ? ((CITY_DEFS && CITY_DEFS[state.city] && CITY_DEFS[state.city].name) || 'the Hub') : null;
+    pushToast(here ? 'Could not reach that city. You are still in ' + here + '.'
+      : 'Could not reach the city. Check your connection and try again.', null, true);
+    return false;
+  }
   if (!alive()) return false;
   if (!silent) showCityLoad('Opening ' + (CITY_DEFS[id] ? CITY_DEFS[id].name : 'this place'), 0.12); /* now the real city name, once the data is here */
   if (!alive()) return false;
