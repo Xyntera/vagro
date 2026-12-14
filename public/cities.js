@@ -2002,9 +2002,14 @@ const PLAZA_NOTCH = {
   const landmarkArrivalR = lr;
   { /* the base, not the whole silhouette: only geometry that reaches the ground decides the footprint, so a spire that
        overhangs or a high balcony cannot widen the wall a player walks into. */
-    const bb = new Box3(); const tmp = new Box3();
+    const bb = new Box3(); const tmp = new Box3(); const basePts = [];
     lm.updateWorldMatrix(true, true);
-    lm.traverse(o => { if (!o.isMesh) return; tmp.setFromObject(o); if (tmp.min.y <= 2.4) bb.union(tmp); });
+    lm.traverse(o => { if (!o.isMesh) return; tmp.setFromObject(o); if (tmp.min.y <= 2.4) { bb.union(tmp);
+      /* #465 the base's own vertices, sampled here because this loop already has the mesh and its world matrix: the shape
+         question below needs where the vertices actually are, not where their box is. */
+      const p0 = o.geometry && o.geometry.attributes && o.geometry.attributes.position;
+      if (p0) { const v0 = new Vector3(), step = Math.max(1, Math.floor(p0.count / 120));
+        for (let i = 0; i < p0.count; i += step) { v0.fromBufferAttribute(p0, i).applyMatrix4(o.matrixWorld); basePts.push(v0.x, v0.z); } } } });
     if (bb.isEmpty()) bb.setFromObject(lm);
     const hw = Math.max(.6, (bb.max.x - bb.min.x) / 2), hd = Math.max(.6, (bb.max.z - bb.min.z) / 2);
     const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
@@ -2013,15 +2018,7 @@ const PLAZA_NOTCH = {
        removed from the shallow axis, moved to the diagonal. The question is what shape the base is, not which collider type we
        prefer: nearly square, and its area close to the inscribed circle's. */
     /* #465 the shape comes from the base's own vertices, not from its box: see baseShape above for why the box cannot answer. */
-    const radii = [];
-    { const v = new Vector3();
-      lm.traverse(o => {
-        if (!o.isMesh || !o.geometry || !o.geometry.attributes) return;
-        const p0 = o.geometry.attributes.position; if (!p0) return;
-        const ob = new Box3().setFromObject(o); if (ob.min.y > 2.4) return;
-        const step = Math.max(1, Math.floor(p0.count / 240)); /* a base can carry thousands of vertices; 240 evenly spaced is enough */
-        for (let i = 0; i < p0.count; i += step) { v.fromBufferAttribute(p0, i).applyMatrix4(o.matrixWorld); radii.push(Math.hypot(v.x - cx, v.z - cz)); }
-      }); }
+    const radii = []; for (let i = 0; i < basePts.length; i += 2) radii.push(Math.hypot(basePts[i] - cx, basePts[i + 1] - cz));
     const { round, roundness } = baseShape(radii);
     if (round) colliders.push({ x: cx, z: cz, r: (hw + hd) / 2, h: 999 });
     else colliders.push({ x: cx, z: cz, hw, hd, h: 999 }); /* blocks at any altitude, as the disc did */
