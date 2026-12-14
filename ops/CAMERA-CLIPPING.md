@@ -40,3 +40,14 @@ taxi camera swings, and any city where the occluder list does not include the bu
    the player's vehicle and avatar, the same drive reported 0 of 655 frames.
 
 The lesson both times: name the mesh.
+
+## Kerala is retired on purpose; the kerala branches are dead weight (#388 note)
+
+The spawn-slot path still orders slots around `kerala` (`7c52927`, 12 Dec: "kerala spawns at (-20, -216): order its
+near-spawn slots from there"), and `PLACE_LL` and `CITY_AIRPORTS` still name it, but no client build can load that city:
+`28f12c3` (8 Dec) rewrote the loader to the Hub, filtered it out of the travel list and out of the saved-last-city
+fallback, and the client city bundle (`public/cities-lazy.js`, created 10 Dec by #205) contains no kerala at all.
+
+So the kerala branches are deliberate dead weight, not a city one flag away from coming back. Main's decision, 14 Dec:
+Kerala stays retired, it is not to be restored, and the branches are only to be cleaned up when there is genuinely
+nothing else to do and never before a launch. Do not "fix" this by putting the city back.
