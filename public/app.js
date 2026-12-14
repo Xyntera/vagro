@@ -181,14 +181,14 @@ function worldUpdated() {
 }
 function loadChunk(promise) { return promise.catch(err => { worldUpdated(); throw err; }); }
 /* #490 Low data is a policy on the synth, not a rule every cue has to remember: the gate used to live in the callers, so a
-   new cue that forgot it was silent only until someone turned Low data on. It is here now, and a caller that must be heard
-   anyway asks for it by name (`{ ignoreLowData: true }`) - the UI tick is that caller. It is a calm-experience policy, not a
-   bandwidth saving: a two-oscillator blip downloads nothing.
+   new cue that forgot it was silent only until someone turned Low data on. It is unconditional here (#492: an escape hatch
+   with no caller is a mechanism that looks used and is untested), and the cues that build their own oscillators share
+   sfxGate below. sfxTick is the one named exception, and it is expressed by not calling either. It is a calm-experience
+   policy, not a bandwidth saving: a two-oscillator blip downloads nothing.
    `detune` is in cents and exists because the jump is pressed a hundred times in a minute: identical blips beat against each
    other and phase-lock into a metallic buzz, and a few cents of variation is the difference between a cue and a grate. */
 function chime(freqs, dur, type, opts) {
-  if (state.muted) return;
-  if (lowData() && !(opts && opts.ignoreLowData)) return;
+  if (state.muted || lowData()) return;
   const ac = audio(); if (!ac) return;
   freqs.forEach((f, i) => {
     const o = ac.createOscillator(), g = ac.createGain();
@@ -204,6 +204,10 @@ function chime(freqs, dur, type, opts) {
 }
 /* #198 sound pass, batch 1: original synthesized UI tick, soft ball thud and goal cheer. All respect the Sound toggle (state.muted) and stay quiet and short. */
 let _tickAt = 0;
+/* #492 one statement of the policy for the cues that build their own oscillators, because the rule was written nine times and
+   a rule in nine places is a rule where a reader cannot tell which copy is authoritative. chime() carries it for the cues that
+   go through the synth; this carries it for the rest. sfxTick is the single named exception and calls neither. */
+function sfxGate() { if (state.muted || lowData()) return null; return audio(); }
 function sfxTick() {
   /* #490 the named exception to the Low data policy, and the reason the policy has an exception at all: the tick is the one
      cue a player asks for by touching the interface, and it is 70 ms of one sine. It builds its own oscillator rather than
@@ -213,27 +217,34 @@ function sfxTick() {
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .07);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .09);
 }
-function sfxDrop() { /* #198 batch 8: the daily drop is a once-a-day reward and it arrived as a toast with no sound. Two sines a fifth apart and longer than the hop, so it cannot be mistaken for a pickup or for the jump; it rides the same condition the toast does, so it fires exactly once per claim and never on a render. */
-  chime([784, 1047], .22, 'sine');
+function sfxDrop() { /* #198 batch 8: the daily drop is a once-a-day reward and it arrived as a toast with no sound. #492 not a
+   re-pitch of the pickup: the pickup is a triangle chord at 523/659/784 (or 1047 for a 100+ item) and it multiplies every note
+   by the combo, so any two of its notes would collide at some k - and the drop spawns where the player stands, so the two land
+   within half a second of each other. This is a different gesture instead: three sines rising from 330, below the pickup's
+   lowest note. 330/440/587 was the first draft and 587 is 0.2 Hz from the pickup's root at the first pentatonic step
+   (523 x 2^(2/12) = 586.8), so the gesture sits below the whole ladder instead: 294/392/494, none of which is within 6 Hz of
+   any pickup note at any of the five combo steps. It rides the same condition the toast does, so it fires
+   exactly once per claim and never on a render. */
+  chime([294, 392, 494], .26, 'sine');
 }
 function sfxHop() { /* #198 batch 7: the hop is the most-pressed action in the game and it was the quietest - a short upward blip through the shared synth, so mute, the volume pref, Low data and an unlocked audio context all apply exactly as they do to every other cue. No sample: two oscillators. #490 a few cents of detune per fire, because a hundred identical blips a minute beat against each other. */
   chime([392, 587], .1, 'sine', { detune: (Math.random() * 2 - 1) * 12 });
 }
 function sfxThud() {
-  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime; /* #198: every cue respects Low data, this one did not */
+  const ac = sfxGate(); if (!ac) return; const t = ac.currentTime; /* #198: every cue respects Low data, this one did not */
   const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(55, t + .14);
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .2);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .24);
 }
 function sfxMount(on) { /* #198 batch 4: short clunk and rising chirp when you mount a vehicle, falling blip when you step off. Original synth, quiet. */
-  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const ac = sfxGate(); if (!ac) return; const t = ac.currentTime;
   const N = on ? [[110, 0, .12, 'sine', .16], [330, .07, .12, 'triangle', .07], [440, .14, .16, 'triangle', .06]] : [[330, 0, .1, 'triangle', .06], [196, .08, .14, 'sine', .08]];
   N.forEach(([f, d, len, ty, v]) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t + d);
     g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(v, t + d + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d + len);
     o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t + d); o.stop(t + d + len + .04); });
 }
 function sfxEmote(kind) { /* #198 batch 3: tiny original synth cue per emote. Quiet, off when muted or low data. */
-  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const ac = sfxGate(); if (!ac) return; const t = ac.currentTime;
   const P = { clap: [[1400, 0, .05, 'square', .04], [1400, .12, .05, 'square', .04]], heart: [[660, 0, .25, 'sine', .08], [880, .12, .35, 'sine', .07]], laugh: [[520, 0, .08, 'triangle', .07], [620, .1, .08, 'triangle', .07], [560, .2, .1, 'triangle', .07]],
     wave: [[500, 0, .25, 'sine', .06], [700, .1, .25, 'sine', .05]], jump: [[240, 0, .16, 'sine', .1], [420, .06, .14, 'sine', .08]], bow: [[196, 0, .35, 'sine', .08]], party: [[523, 0, .12, 'triangle', .07], [659, .1, .12, 'triangle', .07], [784, .2, .2, 'triangle', .07]] };
   const notes = P[kind] || [[440, 0, .12, 'sine', .05]];
@@ -242,7 +253,7 @@ function sfxEmote(kind) { /* #198 batch 3: tiny original synth cue per emote. Qu
     o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t + d); o.stop(t + d + len + .04); });
 }
 function sfxStamp() { /* #198 batch 2: soft low thump then a rising two-note ping when a landmark stamps. Original synth, off when muted or low data. */
-  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const ac = sfxGate(); if (!ac) return; const t = ac.currentTime;
   [[120, 0, .14, 'sine', .22], [660, .08, .3, 'triangle', .09], [990, .2, .45, 'triangle', .08]].forEach(([f, d, len, ty, v]) => {
     const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t + d); if (f < 200) o.frequency.exponentialRampToValueAtTime(60, t + d + len);
     g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(v, t + d + .015); g.gain.exponentialRampToValueAtTime(.0001, t + d + len);
@@ -250,7 +261,7 @@ function sfxStamp() { /* #198 batch 2: soft low thump then a rising two-note pin
   });
 }
 function sfxTaxi(kind) { /* #198 batch 5: taxi cues - hail chirp, cab-arrived double beep, door clunk when you hop in, soft chime when the ride ends. Original synth, quiet, off when muted or low data. */
-  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const ac = sfxGate(); if (!ac) return; const t = ac.currentTime;
   const P = { hail: [[740, 0, .09, 'square', .045], [988, .1, .12, 'square', .04]],
     arrive: [[660, 0, .1, 'sine', .07], [880, .13, .14, 'sine', .06]],
     in: [[120, 0, .13, 'sine', .16], [900, .05, .04, 'square', .03]],
@@ -265,7 +276,7 @@ function applyVol() { /* #198: the Volume row takes effect on the next sound; th
   try { ac._out.gain.setTargetAtTime(g, ac.currentTime, .02); } catch { ac._out.gain.value = g; }
 }
 function sfxSend() { /* #198 batch 6: a soft outgoing blip when your line posts in chat or a message. Original synth, quiet, off when muted or low data. */
-  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const ac = sfxGate(); if (!ac) return; const t = ac.currentTime;
   [[880, 0, .07, 'sine', .045], [1180, .05, .1, 'sine', .035]].forEach(([f, d, len, ty, v]) => {
     const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t + d);
     g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(v, t + d + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d + len);
@@ -273,7 +284,7 @@ function sfxSend() { /* #198 batch 6: a soft outgoing blip when your line posts 
   });
 }
 function sfxVoice(on) { /* #198 batch 6: a two-note rise when you join voice, the same shape falling when you leave. Original synth, quiet. */
-  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const ac = sfxGate(); if (!ac) return; const t = ac.currentTime;
   const N = on ? [[520, 0, .1, 'triangle', .06], [780, .09, .16, 'triangle', .055]] : [[780, 0, .1, 'triangle', .05], [520, .09, .16, 'triangle', .055]];
   N.forEach(([f, d, len, ty, v]) => {
     const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t + d);
@@ -282,7 +293,7 @@ function sfxVoice(on) { /* #198 batch 6: a two-note rise when you join voice, th
   });
 }
 function sfxShutter(on) { /* #198 batch 6: a camera click when a clip starts, a softer one when it stops. Filtered noise ticks, no samples. */
-  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const ac = sfxGate(); if (!ac) return; const t = ac.currentTime;
   const hits = on ? [[0, .05, 2400, .09], [.06, .07, 1600, .07]] : [[0, .06, 1900, .06]];
   hits.forEach(([d, len, freq, v]) => {
     const n = Math.floor(ac.sampleRate * len), buf = ac.createBuffer(1, n, ac.sampleRate), dd = buf.getChannelData(0);
@@ -293,7 +304,7 @@ function sfxShutter(on) { /* #198 batch 6: a camera click when a clip starts, a 
   });
 }
 function sfxThunder() { /* #198 batch 6: a low rolling rumble when the rain starts. Filtered noise, no samples. */
-  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime;
+  const ac = sfxGate(); if (!ac) return; const t = ac.currentTime;
   const len = Math.floor(ac.sampleRate * 1.4), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
   const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf;
@@ -2775,9 +2786,12 @@ async function ping() {
         ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }
         : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
     });
+    /* #492 the drop is handled BEFORE the early return: a ping whose position was rejected still awards the drop server-side in
+       the same request, so returning first meant the points arrived on the next resync with nothing announcing them - no toast
+       and no sound. The hole predates this cue; the sound inherits it, which is why it moves. */
+    if (state.account === account && pr && pr.dropClaimed) { pushToast('Daily drop found! +' + pr.dropClaimed + ' points', 'drop', true); sfxDrop(); resyncPoints(); dropRefresh(); }
     if (state.account !== account || pr?.positionAccepted === false) return;
     if (g === state._cityGen && c === state.city) state._positionSuppressed = !!pr?.positionSuppressed;
-    if (pr && pr.dropClaimed) { pushToast('Daily drop found! +' + pr.dropClaimed + ' points', 'drop', true); sfxDrop(); /* #198 batch 8: the sound rides the same once-per-claim condition as the toast */ resyncPoints(); dropRefresh(); }
     if (pr?.positionSuppressed && g === state._cityGen && c === state.city && V.on) {
       // Only silence this tab. A server leave would also eject the active driver tab.
       voiceCleanup();

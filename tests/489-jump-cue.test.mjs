@@ -30,9 +30,10 @@ assert.ok(flush.indexOf('if (!d.fire) return;') < cueAt, 'and only past the earl
 
 /* #490 the policy lives on the synth, with one named exception */
 const chime = app.slice(app.indexOf('function chime(freqs, dur, type, opts) {'), app.indexOf('function sfxTick() {'));
-assert.match(chime, /if \(lowData\(\) && !\(opts && opts\.ignoreLowData\)\) return;/, 'chime refuses under Low data unless a caller asks for it by name');
+assert.match(chime, /if \(state\.muted \|\| lowData\(\)\) return;/, 'chime refuses under Low data, with no way to opt out');
+assert.ok(!/ignoreLowData/.test(app), 'and there is no escape hatch: an unused flag is a mechanism that looks used (#492)');
 assert.match(chime, /if \(opts && opts\.detune\) o\.detune\.value = opts\.detune;/, 'and it can detune a fire in cents');
-assert.match(chime, /if \(state\.muted\) return;/, 'mute is still the first gate');
+assert.match(app, /function sfxGate\(\) \{ if \(state\.muted \|\| lowData\(\)\) return null; return audio\(\); \}/, 'the cues that build their own oscillators share one gate');
 const tick = app.slice(app.indexOf('function sfxTick() {'), app.indexOf('function sfxTick() {') + 600);
 assert.ok(!/lowData\(\)/.test(tick.split('\n')[1] || ''), 'the UI tick is the named exception: it is the one cue a player asks for by touching the interface');
 assert.match(app, /#490 the named exception to the Low data policy/, 'and the exception is written down where it lives');
