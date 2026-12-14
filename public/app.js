@@ -201,6 +201,10 @@ function sfxTick() {
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .07);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .09);
 }
+function sfxHop() { /* #198 batch 7: the hop is the most-pressed action in the game and it was the quietest - a short upward blip through the shared synth, so mute, the volume pref and an unlocked audio context all apply exactly as they do to every other cue. No sample: two oscillators. Low data is checked here because chime() predates that rule and sfxThud is the cue that established it. */
+  if (lowData()) return;
+  chime([392, 587], .1, 'sine');
+}
 function sfxThud() {
   if (state.muted || lowData()) return; const ac = audio(); if (!ac) return; const t = ac.currentTime; /* #198: every cue respects Low data, this one did not */
   const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(55, t + .14);
@@ -3028,6 +3032,7 @@ function flushJump(now) { // #172 fire a buffered jump once the player is stoppe
   if (!d.fire) return;
   if (myEmote === 'jump') myEmote = null; // sendEmote toggles; the Jump button always starts a hop
   sendEmote('jump');
+  sfxHop(); /* #198 batch 7: the cue is on the fire, not on the press: a buffered press that never fires makes no sound */
 }
 function updatePlayer(dt) {
   if (!player || state.graphicsDown) return;
