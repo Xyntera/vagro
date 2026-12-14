@@ -2253,12 +2253,16 @@ const PLAZA_NOTCH = {
     /* #442 the hub is the one room every cold visitor sees first, and its plaza is the place entry at (0,-26) r20. These are
        plaza-side positions, all of which projected inside the spawn frustum before they were placed, and the bench cluster is
        deliberately uneven: three together on one side, one alone across the plaza, the rest of the ring left empty. */
+    /* the plaza positions are published directly rather than through the avenue loop: the loop's clearance pass rejects
+       anything inside the plaza (the plinth's colliders are there), and these were chosen from the projection test and then
+       kept outside the plinth by hand - 8m from the plaza centre at (0,-26) is the plinth's own radius. */
     if (id === 'elysiumhub') {
-      for (const [x, z] of [[9, -33], [11, -30], [8, -29], [-10, -31]]) spots.push([x, z, 'bench']);
-      for (const [x, z] of [[11, -26], [-11, -26], [0, -15]]) spots.push([x, z, 'lamp']);
-      spots.push([7.4, -20, 'vehicle']);
-      spots.push([5.6, -18, 'sign']);
-      for (const [x, z] of [[9, -21], [-8, -22]]) spots.push([x, z, 'prop']);
+      const plaza = (x, z, kind, yaw) => { if (Math.hypot(x - 0, z + 26) > 8) _librarySpots.push({ x, z, kind, yaw: yaw || 0 }); };
+      for (const [x, z] of [[9, -33], [11, -30], [8, -29], [-10, -31]]) plaza(x, z, 'bench', 0);
+      for (const [x, z] of [[11, -26], [-11, -26], [0, -15]]) plaza(x, z, 'lamp', 0);
+      plaza(7.4, -20, 'vehicle', 0);
+      plaza(5.6, -18, 'sign', 0);
+      for (const [x, z] of [[9, -21], [-8, -22]]) plaza(x, z, 'prop', 0);
     }
     for (const [x, z] of [[7.4, -50], [-7.4, 38], [30, 7.4], [-60, -7.4]]) spots.push([x, z, 'shelter']);
     /* #428 prop spots beside the shelters: somewhere for the background set's clutter to stand once the player is walking */
