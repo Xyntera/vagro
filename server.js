@@ -1,3 +1,4 @@
+const { suspectReason } = require('./join-suspect.js');
 const { referrerOf } = require('./join-referrer.js');
 /**
  * Little Kerala - independent full-stack recreation (UI + API in one app).
@@ -182,6 +183,7 @@ async function initPostgres(databaseUrl) {
      traffic question could not be answered from data. One row per player row (= one per join), updated as they act. */
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS ua text`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS referrer text`);
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS join_suspect text`); /* #461 why a join looked automated, stored rather than acted on */
   /* Dec 14: a refused join has no player, so it cannot live in funnel_sessions (player_id is NOT NULL there). It gets its
      own small table, because the number of people our own guard turned away is the one number that would tell us whether a
      launch was blocked by the guard rather than by capacity. */
@@ -471,6 +473,7 @@ async function initPostgres(databaseUrl) {
       if (n >= 2) await pool.query('UPDATE postcards SET hidden=true WHERE id=$1', [cardId]);
       return { reports: n, hidden: n >= 2 };
     },
+    async setJoinSuspect(id, reason) { if (!reason) return; await pool.query('UPDATE players SET join_suspect=$2 WHERE id=$1', [id, String(reason).slice(0, 40)]); },
     async setArrivalInfo(id, ua, referrer) { await pool.query('UPDATE players SET ua=$2, referrer=$3 WHERE id=$1', [id, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
     async recordArrival(playerId, ua, referrer, city) { await pool.query('INSERT INTO arrivals (session_id, player_id, city, ua, referrer) VALUES ($1,$1,$2,$3,$4) ON CONFLICT (session_id) DO NOTHING', [playerId, city||null, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
     /* #310 the funnel is its own table. arrivals feeds the welcome line and the traveler card, both of which read one row
@@ -1460,6 +1463,7 @@ async function handleApi(req, res, url, parts) {
     const ua = String(req.headers['user-agent'] || '');
     const referrer = referrerOf(req.headers, body, req.url); /* #446 'none' when nothing said where they came from, so absence is a fact and not a blank */
     if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } } /* #375 */
+    try { await store.setJoinSuspect(player.id, joinIsMarked ? null : suspectReason(req.headers, ua)); } catch { /* a label must never fail a join */ } /* #461 */
     try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); await store.funnelInsert(player.id, SID_OF(req), player.city || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
     /* #449 the header carries a name, not just a yes: x-vagro-test: qa-vesper marks the row qa-vesper at creation, so a
        collaborator's QA account is labelled without a later UPDATE. The bare 1 still means rig, and anything that does not
