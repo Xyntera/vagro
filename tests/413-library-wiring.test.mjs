@@ -38,7 +38,7 @@ assert.ok(/new MeshBasicMaterial\(\{ map: m\.map \|\| null/.test(app), 'flatteni
 assert.ok(/if \(useTint && !m\.map\) flat\.color\.multiply\(useTint\)/.test(app), 'the palette multiplies only materials with no texture: on a textured record every transform lost brightness or contrast (ops/LIBRARY-TINT.md)');
 assert.ok(/maxTrianglesPerCity/.test(fn), 'the placement respects the manifest budget');
 assert.ok(/loadRest\(\{ slice: \[\], rest: bgPool \}, loadModel/.test(fn), 'the background half is fetched once the slice is placed');
-assert.ok(/planCityArt\(city, spots, plan, budget\)/.test(fn), 'the spot contract is the module in assets/spots.js, not a seam inside app.js');
+assert.ok(/planCityArt\(city, spots, plan, budget, view\)/.test(fn), 'the spot contract is the module in assets/spots.js, not a seam inside app.js, and it is handed the spawn camera so the frame rule can run');
 
 assert.ok(/propSpots\.shift\(\)/.test(fn), 'and it fills the prop spots the slice left empty, one per model');
 assert.ok(/\.catch\(\(\) => \{/.test(fn), 'a dead background fetch stays silent');

@@ -1,3 +1,5 @@
+import { frameFraction, MAX_FRAME_FRACTION } from './framing.js';
+
 /* Where an imported model goes, decided before anything is drawn.
    The city builder already decides where street furniture belongs: it walks a deterministic list of spots along the avenues
    and says "a bench goes here, a lamp goes there". This module answers the next question - which model fills that spot - and
@@ -60,15 +62,29 @@ export function pickFor(spot, pool, city) {
 
 /* Fill what fits, and stop when the city's triangle budget for imported art would be exceeded: the budget is a ceiling on
    what a city draws, so a placement that would break it is skipped rather than shipped and measured later. */
-export function planPlacements(city, spots, pool, maxTriangles) {
+export function planPlacements(city, spots, pool, maxTriangles, view) {
   const out = [];
+  const rejected = [];
   let tris = 0;
   for (const spot of spots || []) {
     const m = pickFor(spot, pool, city);
     if (!m) continue;
+    /* #445 the frame rule, at placement time and in world terms: an object that covers more than 40% of the frame height at
+       the distance the spawn camera rests at is not placed. Main, 4:07pm: "express it in world terms rather than screen
+       terms, since screen height depends on the viewport". The projection does that, and it would have caught the streetlight
+       at (0,-15) before it was ever drawn. Without a view there is no frame rule - the call site in app.js always passes one
+       and tests/445 asserts that it does. */
+    if (view) {
+      const d = Math.hypot(spot.x - view.x, spot.z - view.z);
+      const frac = frameFraction(m.height_m, d, view.fov);
+      if (frac > MAX_FRAME_FRACTION) {
+        rejected.push({ x: spot.x, z: spot.z, kind: spot.kind, modelId: m.id, distance: +d.toFixed(2), fraction: +frac.toFixed(3) });
+        continue;
+      }
+    }
     if (maxTriangles && tris + (m.triangles || 0) > maxTriangles) continue;
     tris += m.triangles || 0;
     out.push({ x: spot.x, z: spot.z, yaw: spot.yaw || 0, kind: spot.kind, modelId: m.id, triangles: m.triangles || 0 });
   }
-  return { placements: out, triangles: tris };
+  return { placements: out, triangles: tris, rejected };
 }
