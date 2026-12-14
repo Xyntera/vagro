@@ -403,6 +403,10 @@ function pushToast(text, key, deco) {
 /* ---------- stage / panels ---------- */
 function setStage(s) {
   if(s!=='play')closeRideSheets();
+  /* #400 the tap-to-playable instrument needs a mark on the normal path too. `__earlyPlayAt` is only written when the city
+     hands back a core early, so a slow device that never takes that path recorded nothing and a rig read "never playable"
+     while the page was playing. This mark is written on every transition into play, whichever path got there. */
+  if (s === 'play' && state.stage !== 'play') { try { window.__playAt = Math.round(performance.now()); } catch (e) {} }
   if (s === 'intro') s = 'onboard'; /* #XXX the intro card is gone: one card, and the stage behind it is the world */
   state.stage = s;
   $('play').hidden = false; /* the card sits on the world, never on a dark screen */
@@ -5120,6 +5124,7 @@ function startPrebuild() {
   return p;
 }
 async function revealPrebuild(id) {
+  try { window.__revealAt = Math.round(performance.now()); } catch (e) {} /* #400 where the reveal starts */
   if (_prebuild && _prebuild.id === id) { let ok = false; try { ok = await _prebuild.p; } catch (e) { ok = false; } }
   const pb = state._prebuilt;
   if (pb && pb.id === id && typeof pb.reveal === 'function') {

@@ -1,0 +1,22 @@
+/* #400 the tap-to-playable instrument had a hole that made two rigs lie: `__earlyPlayAt` is only written when the city
+   hands back a core early, so a run that took the normal path recorded no play time at all and read as "never playable"
+   while the page was playing. Two marks now cover both paths - play-possible on any transition into play, and where the
+   reveal starts - so the breakdown can be taken on a slow profile as well as a fast one. Instrumentation only. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+
+const stage = app.slice(app.indexOf('function setStage(s)'), app.indexOf('function setStage(s)') + 900);
+assert.ok(/if \(s === 'play' && state\.stage !== 'play'\)/.test(stage), 'the play mark fires on a transition into play, not on every frame');
+assert.ok(/window\.__playAt = Math\.round\(performance\.now\(\)\)/.test(stage), 'and records a time');
+assert.ok(/state\.stage = s;/.test(stage), 'setStage still sets the stage');
+
+const reveal = app.slice(app.indexOf('async function revealPrebuild'), app.indexOf('async function revealPrebuild') + 500);
+assert.ok(/window\.__revealAt = Math\.round\(performance\.now\(\)\)/.test(reveal), 'the reveal start is marked');
+
+/* the early-handoff mark stays: the fast path is the one that was working */
+assert.ok(/window\.__earlyPlayAt = Math\.round\(performance\.now\(\)\)/.test(app), 'the early handoff mark is still there');
+
+/* instrumentation only: nothing here may change what the player sees */
+assert.ok(!/__playAt|__revealAt/.test(app.slice(0, app.indexOf('function setStage'))), 'the marks are not read before they are written');
