@@ -1868,7 +1868,7 @@ function spawnPlayer(x, z) {
   const group = buildAvatar(state.account ? state.account.look : null);
   group.position.set(x, worldData.groundY(), z);
   scene.add(group);
-  player = { group, x, z, dir: 0, moving: false, nameTag: null };
+  player = { group, x, z, dir: cam.yaw, moving: false, nameTag: null }; /* #463 the spawn faces where the camera looks: dir was a hard 0, so the avatar faced +z whatever the camera did, and every city's first frame was the player looking at the lens with the city behind him */
   if (state.account) {
     const cn = countryName(state.account.district); // Dec 1: home country tag (English), any city
     player.nameTag = makeLabel('lk-nametag', esc(state.account.name) + (cn ? ' <span>(' + esc(cn) + ')</span>' : ''));
