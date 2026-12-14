@@ -7,7 +7,12 @@
    The rule for the slice is that it must be enough for a complete-looking city on its own. If the background fetch never
    lands, the player sees a city with buildings, benches and a taxi, and no error about art, because nothing about the art
    is missing that they would notice. */
-export const SLICE_CATEGORIES = ['Buildings', 'Street furniture'];
+/* #427 Buildings are out of the critical slice until there is a plot for them to stand in. The city's own building fabric is
+   a quarter system with block pitch, lanes and colliders, and there is no seam in it that takes an imported model yet, so the
+   5,114 triangles of library buildings were loading before play and being drawn nowhere. Decided by main, 14 Dec: take them
+   out of the slice rather than carry 217KB nothing draws. They stay in the manifest and in the background set, so a plot seam
+   later is a one-line change here, not a re-conversion. */
+export const SLICE_CATEGORIES = ['Street furniture'];
 /* one vehicle, chosen for scale and fit rather than size: the taxi is 1,584 triangles and reads as a road */
 export const SLICE_VEHICLE = 'publictransport__Taxi';
 
