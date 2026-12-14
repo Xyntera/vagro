@@ -1,0 +1,169 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "publictransport/publictransport__Taxi",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "publictransport__Taxi",
+    "url": "https://quaternius.com",
+    "author": "Quaternius",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 14452,
+    "asset_bytes": 29672,
+    "triangles": 1614,
+    "vertices": 2554,
+    "draw_calls": 3,
+    "bounds_size": [
+      1.8353,
+      1.4528,
+      3.7935
+    ],
+    "textures": []
+  },
+  "output": {
+    "file": "publictransport__Taxi.glb",
+    "bytes": 41500,
+    "gzip_bytes": 13366,
+    "triangles": 1584,
+    "vertices": 2546,
+    "draw_calls": 1,
+    "bytes_geometry": 41500,
+    "bytes_textures": 0,
+    "bytes_json": 1416,
+    "size_m": [
+      1.8949,
+      1.5,
+      3.9167
+    ],
+    "bounds_min": [
+      -0.94747,
+      0.0,
+      -1.95835
+    ],
+    "bounds_max": [
+      0.94747,
+      1.5,
+      1.95835
+    ],
+    "textures": []
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 1.5
+    },
+    "authored_size_m": [
+      1.8353,
+      1.4528,
+      3.7935
+    ],
+    "final_size_m": [
+      1.8949,
+      1.5,
+      3.9167
+    ],
+    "uniform_scale": 1.032481,
+    "pivot_subtracted": [
+      0.0,
+      -0.7848,
+      0.0842
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION"
+    ],
+    "extensions_in_source": [
+      "KHR_mesh_quantization"
+    ],
+    "note": ""
+  },
+  "texture_files": [],
+  "materials_filled": [
+    {
+      "material": "Material.002",
+      "colour": "#9e9e9e"
+    }
+  ],
+  "cleanup": {
+    "draw_calls_in": 3,
+    "draw_calls_out": 1,
+    "triangles_in": 1614,
+    "triangles_out": 1584,
+    "vertices_in": 2554,
+    "vertices_out": 2546,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 2554,
+        "after": 2546,
+        "degenerate_dropped": 30
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 0.00012
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "publictransport/publictransport__Taxi",
+    "name": "publictransport__Taxi",
+    "source": "https://quaternius.com",
+    "author": "Quaternius",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "publictransport",
+    "file": "assets/publictransport/publictransport__Taxi.glb",
+    "bytes": 41500,
+    "triangles": 1584,
+    "faces_source": 1102,
+    "height_m": 1.5,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 0,
+    "categories": [
+      "Vehicles"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}

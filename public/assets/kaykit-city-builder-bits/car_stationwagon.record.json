@@ -1,0 +1,188 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "kaykit-city-builder-bits/car_stationwagon",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "car_stationwagon",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 67142,
+    "asset_bytes": 10970,
+    "triangles": 1234,
+    "vertices": 1578,
+    "draw_calls": 5,
+    "bounds_size": [
+      0.419,
+      0.3688,
+      0.9381
+    ],
+    "textures": [
+      {
+        "name": "citybits_texture",
+        "px": [
+          1024,
+          1024
+        ],
+        "bytes": 19885
+      }
+    ]
+  },
+  "output": {
+    "file": "car_stationwagon.glb",
+    "bytes": 40788,
+    "gzip_bytes": 14985,
+    "triangles": 1234,
+    "vertices": 1578,
+    "draw_calls": 1,
+    "bytes_geometry": 40788,
+    "bytes_textures": 0,
+    "bytes_json": 1794,
+    "size_m": [
+      1.8853,
+      1.6594,
+      4.2213
+    ],
+    "bounds_min": [
+      -0.94266,
+      0.0,
+      -2.11066
+    ],
+    "bounds_max": [
+      0.94266,
+      1.65944,
+      2.11066
+    ],
+    "textures": [
+      {
+        "name": "../textures/kaykit-city-builder-bits__citybits_texture.png",
+        "px": null,
+        "bytes": null
+      }
+    ]
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 1.659439
+    },
+    "authored_size_m": [
+      0.419,
+      0.3688,
+      0.9381
+    ],
+    "final_size_m": [
+      1.8853,
+      1.6594,
+      4.2213
+    ],
+    "uniform_scale": 4.5,
+    "pivot_subtracted": [
+      0.0,
+      -0.061,
+      -0.0033
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION",
+      "TEXCOORD_0"
+    ],
+    "extensions_in_source": [],
+    "note": ""
+  },
+  "texture_files": [
+    {
+      "uri": "textures/kaykit-city-builder-bits__citybits_texture.png",
+      "bytes": 19885,
+      "px": [
+        1024,
+        1024
+      ],
+      "shared": true
+    }
+  ],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 5,
+    "draw_calls_out": 1,
+    "triangles_in": 1234,
+    "triangles_out": 1234,
+    "vertices_in": 1578,
+    "vertices_out": 1578,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 1578,
+        "after": 1578,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 0.000129
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "kaykit-city-builder-bits/car_stationwagon",
+    "name": "car_stationwagon",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "kaykit-city-builder-bits",
+    "file": "assets/kaykit-city-builder-bits/car_stationwagon.glb",
+    "bytes": 40788,
+    "triangles": 1234,
+    "faces_source": 1234,
+    "height_m": 1.6594,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 19885,
+    "categories": [
+      "Vehicles"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}

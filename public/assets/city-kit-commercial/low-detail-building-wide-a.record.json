@@ -1,0 +1,191 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "city-kit-commercial/low-detail-building-wide-a",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "low-detail-building-wide-a",
+    "url": "https://kenney.nl/assets",
+    "author": "Kenney",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 12736,
+    "asset_bytes": 12736,
+    "triangles": 156,
+    "vertices": 220,
+    "draw_calls": 1,
+    "bounds_size": [
+      1.0,
+      1.1,
+      0.5
+    ],
+    "textures": [
+      {
+        "name": "colormap",
+        "px": [
+          512,
+          512
+        ],
+        "bytes": 11002
+      }
+    ]
+  },
+  "output": {
+    "file": "low-detail-building-wide-a.glb",
+    "bytes": 7124,
+    "gzip_bytes": 2040,
+    "triangles": 156,
+    "vertices": 220,
+    "draw_calls": 1,
+    "bytes_geometry": 7124,
+    "bytes_textures": 0,
+    "bytes_json": 1759,
+    "size_m": [
+      8.0,
+      8.8,
+      4.0
+    ],
+    "bounds_min": [
+      -4.0,
+      0.0,
+      -2.0
+    ],
+    "bounds_max": [
+      4.0,
+      8.8,
+      2.0
+    ],
+    "textures": [
+      {
+        "name": "../textures/city-kit-commercial__colormap.png",
+        "px": null,
+        "bytes": null
+      }
+    ]
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 8.8
+    },
+    "authored_size_m": [
+      1.0,
+      1.1,
+      0.5
+    ],
+    "final_size_m": [
+      8.0,
+      8.8,
+      4.0
+    ],
+    "uniform_scale": 8.0,
+    "pivot_subtracted": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION",
+      "TANGENT",
+      "TEXCOORD_0"
+    ],
+    "extensions_in_source": [
+      "KHR_texture_transform"
+    ],
+    "note": ""
+  },
+  "texture_files": [
+    {
+      "uri": "textures/city-kit-commercial__colormap.png",
+      "bytes": 11002,
+      "px": [
+        512,
+        512
+      ],
+      "shared": true
+    }
+  ],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 1,
+    "draw_calls_out": 1,
+    "triangles_in": 156,
+    "triangles_out": 156,
+    "vertices_in": 220,
+    "vertices_out": 220,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 220,
+        "after": 220,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 0.000269
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "city-kit-commercial/low-detail-building-wide-a",
+    "name": "low-detail-building-wide-a",
+    "source": "https://kenney.nl/assets",
+    "author": "Kenney",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "city-kit-commercial",
+    "file": "assets/city-kit-commercial/low-detail-building-wide-a.glb",
+    "bytes": 7124,
+    "triangles": 156,
+    "faces_source": 156,
+    "height_m": 8.8,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 11002,
+    "categories": [
+      "Buildings"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}

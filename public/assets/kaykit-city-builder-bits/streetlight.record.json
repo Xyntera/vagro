@@ -1,0 +1,188 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "kaykit-city-builder-bits/streetlight",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "streetlight",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 10203,
+    "asset_bytes": 3067,
+    "triangles": 176,
+    "vertices": 190,
+    "draw_calls": 1,
+    "bounds_size": [
+      0.2693,
+      0.9599,
+      0.069
+    ],
+    "textures": [
+      {
+        "name": "citybits_texture",
+        "px": [
+          1024,
+          1024
+        ],
+        "bytes": 19885
+      }
+    ]
+  },
+  "output": {
+    "file": "streetlight.glb",
+    "bytes": 6640,
+    "gzip_bytes": 3146,
+    "triangles": 176,
+    "vertices": 190,
+    "draw_calls": 1,
+    "bytes_geometry": 6640,
+    "bytes_textures": 0,
+    "bytes_json": 1753,
+    "size_m": [
+      1.2119,
+      4.3196,
+      0.3106
+    ],
+    "bounds_min": [
+      -0.60594,
+      0.0,
+      -0.1553
+    ],
+    "bounds_max": [
+      0.60594,
+      4.31962,
+      0.1553
+    ],
+    "textures": [
+      {
+        "name": "../textures/kaykit-city-builder-bits__citybits_texture.png",
+        "px": null,
+        "bytes": null
+      }
+    ]
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 4.319617
+    },
+    "authored_size_m": [
+      0.2693,
+      0.9599,
+      0.069
+    ],
+    "final_size_m": [
+      1.2119,
+      4.3196,
+      0.3106
+    ],
+    "uniform_scale": 4.5,
+    "pivot_subtracted": [
+      -0.1046,
+      0.0,
+      -0.0
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION",
+      "TEXCOORD_0"
+    ],
+    "extensions_in_source": [],
+    "note": ""
+  },
+  "texture_files": [
+    {
+      "uri": "textures/kaykit-city-builder-bits__citybits_texture.png",
+      "bytes": 19885,
+      "px": [
+        1024,
+        1024
+      ],
+      "shared": true
+    }
+  ],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 1,
+    "draw_calls_out": 1,
+    "triangles_in": 176,
+    "triangles_out": 176,
+    "vertices_in": 190,
+    "vertices_out": 190,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 190,
+        "after": 190,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 0.000132
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "kaykit-city-builder-bits/streetlight",
+    "name": "streetlight",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "kaykit-city-builder-bits",
+    "file": "assets/kaykit-city-builder-bits/streetlight.glb",
+    "bytes": 6640,
+    "triangles": 176,
+    "faces_source": 176,
+    "height_m": 4.3196,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 19885,
+    "categories": [
+      "Street furniture"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}
