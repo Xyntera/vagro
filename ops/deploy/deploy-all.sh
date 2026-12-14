@@ -34,7 +34,11 @@ if [ "$MODE" = resume ]; then
   # and this call polls it briefly instead of being it. A second --resume while a tail is alive joins the running one
   # rather than starting another, so a timeout can never produce two builds or two merges.
   PIDF=/tmp/deploy-tail.pid; LOG=/tmp/deploy-tail.log
-  if [ -s "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; then
+  # #421 a killed tail can leave its pidfile behind, and the pid may be reused by anything - so the check is on what the
+  # process actually is, not on whether some process answers to that number. A resume that silently does nothing while
+  # looking healthy is the same class of bug as the unauthenticated fetch: trusting a proxy for the thing itself.
+  tail_alive() { [ -s "$PIDF" ] || return 1; local p; p=$(cat "$PIDF"); kill -0 "$p" 2>/dev/null || return 1; ps -p "$p" -o args= 2>/dev/null | grep -q 'deploy-tail.sh'; }
+  if tail_alive; then
     echo "a tail is already running (pid $(cat "$PIDF")); joining it, log $LOG"
   else
     : > "$LOG"
@@ -44,10 +48,10 @@ if [ "$MODE" = resume ]; then
   fi
   for i in $(seq 1 24); do
     sleep 4
-    kill -0 "$(cat "$PIDF")" 2>/dev/null || break
+    tail_alive || break
   done
   tail -6 "$LOG"
-  if kill -0 "$(cat "$PIDF")" 2>/dev/null; then
+  if tail_alive; then
     echo "still running after 96s: the tail survives this shell ending. Run deploy-all.sh --resume again to join it, or read $LOG."
   else
     rm -f "$PIDF"
