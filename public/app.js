@@ -4396,6 +4396,7 @@ function spawnTraveler(id) {
     for (const c of (worldData.colliders || [])) { if (c.off || typeof c.x !== 'number' || typeof c.r !== 'number') continue; if (Math.hypot(x - c.x, z - c.z) < c.r + .8) { ok = false; break; } }
     if (!ok) a += .55; }
   const g = new Group(), travMats = [], mm = c => { const m = new MeshStandardMaterial({ color: c, roughness: .8 }); m.emissive.set('#ff8a2b'); m.emissiveIntensity = 0; travMats.push(m); return m; }; // #310 the traveler carries its own cue material
+  g.userData.dynamic = 1; /* marked so the geometry signature can tell the server's traveller apart from the city */
   const add = (m, px, py, pz) => { m.position.set(px, py, pz); m.castShadow = true; g.add(m); };
   add(new Mesh(new CylinderGeometry(.28, .34, .7, 8), mm('#7a4ae8')), 0, .55, 0); // body
   add(new Mesh(new SphereGeometry(.26, 10, 8), mm('#f2c98a')), 0, 1.1, 0); // head
