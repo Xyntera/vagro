@@ -25,7 +25,8 @@ assert.ok(/if \(gen !== _libGen\) return;/.test(fn), 'a load that finishes after
 assert.ok(/const parent = \(world && typeof world\.add === 'function'\) \? world : scene;/.test(fn), 'models are added to whatever can actually take them: the dusk-graded world has no .add');
 assert.ok(/groundAt \? groundAt\(pl\.x, pl\.z\) : 0/.test(fn), 'models sit on the ground rather than at y=0');
 assert.ok(/clone\(true\)/.test(fn), 'each placement clones the loaded model instead of moving the shared one');
-assert.ok(/flattenToCity\(o\)/.test(fn), 'each placed model is flattened into the city material model');
+assert.ok(/flattenToCity\(o, LIBRARY_TINT\)/.test(fn), 'each placed model is flattened and tinted into the city material model');
+assert.ok(/const LIBRARY_TINT = '#ffb066'/.test(app), 'the tint is the measured one, with its reasoning in ops/LIBRARY-TINT.md');
 assert.ok(/new MeshBasicMaterial\(\{ map: m\.map \|\| null/.test(app), 'flattening keeps the texture as the colour source and drops the lit model');
 assert.ok(/flat\.color\.multiply\(tint\)/.test(app), 'and the palette is multiplied in when a tint is given');
 assert.ok(/maxTrianglesPerCity/.test(fn), 'the placement respects the manifest budget');
