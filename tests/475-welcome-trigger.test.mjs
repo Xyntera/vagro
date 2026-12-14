@@ -69,12 +69,19 @@ for (const id of ['lima', 'paris', 'elysiumhub']) {
    the welcome would silently never fire, which is the failure #475 fixed, moved rather than removed */
 {
   const { CITY_DEFS } = await import('../public/cities.js');
-  const missing = [];
-  for (const id of Object.keys(CITY_DEFS)) {
-    let w; try { w = await buildCity(new THREE.Scene(), id); } catch (e) { continue; }
+  /* #477 main, 1:33am: the catch used to continue, so a build that threw was silently absent from the list this asserts is empty -
+     green in exactly the case it exists to catch. A throw is now its own failure. And the full list is the expensive part of the
+     suite (about 0.5 s per city), so the default run covers a sample and VAGRO_SLOW=1 covers every city. */
+  const all = Object.keys(CITY_DEFS);
+  const list = process.env.VAGRO_SLOW === '1' ? all : all.slice(0, 10);
+  const missing = [], threw = [];
+  for (const id of list) {
+    let w;
+    try { w = await buildCity(new THREE.Scene(), id); } catch (e) { threw.push(id + ': ' + (e && e.message)); continue; }
     if (!w.landmarkBase || typeof w.landmarkBase.x !== 'number') missing.push(id);
   }
-  assert.deepEqual(missing, [], 'every city exposes landmarkBase: missing ' + missing.join(','));
+  assert.deepEqual(threw, [], 'no city failed to build: ' + threw.join('; '));
+  assert.deepEqual(missing, [], 'every city checked exposes landmarkBase: missing ' + missing.join(','));
 }
 
 /* 4. one projection: the client and the probe both call the shared function, and neither keeps a copy */

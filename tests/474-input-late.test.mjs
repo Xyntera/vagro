@@ -17,8 +17,11 @@ const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
    input-late became unproducible. It is set after the prebuild resolves, which is when the world is on screen. */
 assert.match(app, /try \{ window\.__revealAt = Math\.round\(performance\.now\(\)\); \} catch \(e\) \{\}/,
   'the reveal stamp that input-late reads is still set');
+/* #477 the same trap as test 400: a missing await gives indexOf -1, which is less than any stamp index, so the ordering was
+   satisfied by deleting the await. Assert it exists first. */
+assert.ok(app.indexOf('await _prebuild.p') >= 0, 'the prebuild await is still in app.js');
 assert.ok(app.indexOf('await _prebuild.p') < app.indexOf('window.__revealAt = Math.round'),
-  'and it is set after the prebuild resolves, not before it');
+  'and the stamp is set after the prebuild resolves, not before it');
 
 /* the client labels it: a trusted tap whose timestamp is after the reveal */
 assert.match(app, /const late = !synthetic && own !== null && revealed && own > window\.__revealAt;/,
