@@ -5,6 +5,7 @@ import { buildClothingVenue } from '/clothingvenue.js';
 import { mergeStatic } from '/merge.js';
 import { restingDistance, cameraColliders } from '/assets/framing.js'; /* #462 the same solve the camera uses; #470 the same collider list it clips against */
 import { cameraFootprintFraction } from '/camera-footprint.js'; /* #470 the camera's own ground-footprint test */
+import { standingPoint } from '/spawn-ring.js'; /* #475 one projection, shared with the client's firstRunSpawn */
 import { pruneSmallShadowCasters } from '/shadow-gate.js';
 import { riverReaches, bandOutline } from '/riverband.js';
 import { buildSideStreets } from '/side-streets.js';
@@ -2032,7 +2033,9 @@ const PLAZA_NOTCH = {
     const { round, roundness } = baseShape(radii, hw, hd);
     if (round) colliders.push({ x: cx, z: cz, r: (hw + hd) / 2, h: 999 });
     else colliders.push({ x: cx, z: cz, hw, hd, h: 999 }); /* blocks at any altitude, as the disc did */
-    try { lm.userData = lm.userData || {}; lm.userData.base = { hw: +hw.toFixed(2), hd: +hd.toFixed(2), round, roundness, n: radii.length }; } catch (_) {} }
+    try { lm.userData = lm.userData || {}; lm.userData.base = { x: +cx.toFixed(2), z: +cz.toFixed(2), hw: +hw.toFixed(2), hd: +hd.toFixed(2), round, roundness, n: radii.length };
+      /* #475 the welcome trigger reads the footprint, so the base goes on the world beside the ring */
+      world.userData = world.userData || {}; world.userData.landmarkBase = lm.userData.base; } catch (_) {} }
   places.push({ name: null, x: 0, z: -26, r: 20 });
   if (id === 'newyork') extrasNY(world, colliders, places, R, roadAsphalt);
   // swimming pool (walkable water, slows and lowers the swimmer) + harbour for coastal cities
@@ -2881,7 +2884,7 @@ const PLAZA_NOTCH = {
      post-pass creates are filled in when the build finishes. The core is what play can stand in. */
   const coreDescriptor = () => ({
     sideStreets: null, clothingVenue: null, roadGate: null,
-    landmarkArrivalR: typeof landmarkArrivalR === 'number' ? landmarkArrivalR : 8, parkRectGuard: RCUTS.length > 0, noPark: CIRC ? ((x, z) => circD(x, z) < CIRC.r1 + 2) : null, /* the roundabout island is ground, not road: keep generated parked vehicles off it */ group: world, places, colliders, itemSpots, clouds, butterflies, sky: def.sky, fog: def.fog, sun: def.sun, stage, onRoad, roadAsphalt, plaza: { x: 0, z: -26, r: 20 },
+    landmarkArrivalR: typeof landmarkArrivalR === 'number' ? landmarkArrivalR : 8, landmarkBase: (world.userData && world.userData.landmarkBase) ? { ...world.userData.landmarkBase, r: world.userData.landmarkBase.round ? (world.userData.landmarkBase.hw + world.userData.landmarkBase.hd) / 2 : undefined } : null, parkRectGuard: RCUTS.length > 0, noPark: CIRC ? ((x, z) => circD(x, z) < CIRC.r1 + 2) : null, /* the roundabout island is ground, not road: keep generated parked vehicles off it */ group: world, places, colliders, itemSpots, clouds, butterflies, sky: def.sky, fog: def.fog, sun: def.sun, stage, onRoad, roadAsphalt, plaza: { x: 0, z: -26, r: 20 },
     roads: [{ ax: 'z', c: 0, from: -S, to: S }, { ax: 'x', c: 0, from: -S, to: S }, { ax: 'z', c: 40, from: -S, to: S }, { ax: 'x', c: -40, from: -S, to: S },
       { ax: 'z', c: RING, from: -RING, to: RING }, { ax: 'z', c: -RING, from: -RING, to: RING }, { ax: 'x', c: RING, from: -RING, to: RING }, { ax: 'x', c: -RING, from: -RING, to: RING }].filter(r => !(r.ax === 'z' && r.c > shoreMax)),
     occluders, airport, ferry: hp ? { x: hp[0], z: hp[1], arrive: [hp[0], hp[1]], r: 11 } : null,
@@ -3437,20 +3440,14 @@ const PLAZA_NOTCH = {
      the centreline and record that it fell back rather than shipping a spawn that failed the test. Runs after mergeStatic
      because that is when the merged mesh exists, and it is the camera that gets blocked, not the avatar. */
   const spawnProbe = (() => {
-    const R = 2.5, camBack = 8.85 * Math.cos(.12), gy = .62;
+    const R = 2.5, gy = .62; /* #475 camBack was dead: it carried the hub's 8.85 hard-coded, the constant whose reuse in every city caused #459 */
     /* #473 main, 12:45am: "the probe clears a point the hub's player never stands at". firstRunSpawn (app.js) projects the probe's
        point onto the landmark's arrival ring for the hub - direction from the plaza centre, at landmarkArrivalR + 4 - so the probe
        cleared (8, 10) while the player stood at (2.04, -16.82), 26.9 m away, and the hub's first frame was fine only because the
        plaza happens to be clear there. The candidate list is the standing point now: every candidate is projected through the same
        rule before it is tested, so the probe evaluates what it places. */
     const ringR = id === 'elysiumhub' ? landmarkArrivalR + 4 : 0;
-    const standing = (x, z) => {
-      if (!ringR) return { x, z };
-      const dx = x - 0, dz = z + 26, d = Math.hypot(dx, dz) || 1;
-      if (d <= ringR) return { x, z };
-      const k = ringR / d;
-      return { x: +(dx * k).toFixed(2), z: +(-26 + dz * k).toFixed(2) };
-    };
+    const standing = (x, z) => standingPoint(x, z, ringR); /* #475 one projection, shared with app.js firstRunSpawn */
     const cands = [];
     for (let d = 6.4; d <= 9.6; d += .8) for (const sg of [1, -1]) cands.push(standing(+(sg * d).toFixed(2), 10));
     cands.push(standing(0, 10));
