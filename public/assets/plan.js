@@ -4,9 +4,10 @@
    vehicle carries the scale of the road. Everything else - the rest of the vehicles, characters, props, signage, people -
    arrives after the first frame.
 
-   The rule for the slice is that it must be enough for a complete-looking city on its own. If the background fetch never
-   lands, the player sees a city with buildings, benches and a taxi, and no error about art, because nothing about the art
-   is missing that they would notice. */
+   The rule for the slice is that it must be enough for a complete-looking city on its own, and it is true by construction:
+   the slice holds only what a spot the city publishes can actually place - street furniture and one vehicle - and a record a
+   prop spot can offer is never in it. If the background fetch never lands, the player sees benches, lamps, hydrants, signs and
+   a taxi from the library, the city's own buildings and trees, and no error about art. */
 /* #427 Buildings are out of the critical slice until there is a plot for them to stand in. The city's own building fabric is
    a quarter system with block pitch, lanes and colliders, and there is no seam in it that takes an imported model yet, so the
    5,114 triangles of library buildings were loading before play and being drawn nowhere. Decided by main, 14 Dec: take them
@@ -16,10 +17,19 @@ export const SLICE_CATEGORIES = ['Street furniture'];
 /* one vehicle, chosen for scale and fit rather than size: the taxi is 1,584 triangles and reads as a road */
 export const SLICE_VEHICLE = 'publictransport__Taxi';
 
+/* the ids a prop spot can offer, taken from the spot map so the two lists cannot drift */
+import { recordsForKind } from './place.js';
+const PROP_OFFERED = new Set(recordsForKind('prop'));
+
 const bytes = list => list.reduce((n, a) => n + (Number(a.bytes) || 0), 0);
 const cats = a => (a && a.categories) || [];
 
+/* A record a prop spot can offer is never in the slice, computed rather than listed: box_A and trash_A are categorised
+   Street furniture and were therefore in both halves at once, which is how the slice came to fill every prop spot before play
+   and the background half put a second model on each. The exclusion is by id from the spot map, so adding another prop record
+   later cannot recreate the overlap. */
 export function inSlice(a) {
+  if (PROP_OFFERED.has(a.id)) return false;
   return SLICE_CATEGORIES.some(c => cats(a).includes(c)) || a.name === SLICE_VEHICLE || a.id === SLICE_VEHICLE;
 }
 

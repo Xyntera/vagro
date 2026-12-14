@@ -34,7 +34,7 @@ import { createLocalMap, drawExploreMap } from '/localmap.js';
 import { isJoinRefusal } from '/joinrefusal.js';
 import { planLibrary, forCity } from '/assets/plan.js'; /* #413 the imported library: what loads first */
 import { loadRecords, loadRest, fetchManifest } from '/assets/library-loader.js';
-import { planPlacements, recordsForKind } from '/assets/place.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
+import { planCityArt } from '/assets/spots.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
 import { OUTFITS } from '/outfits.js';
 import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_BOARD_EMPTY, EVENTS_BOARD_ERROR } from '/events-states.js';
@@ -3818,8 +3818,11 @@ function perfTick(t) {
 /* #420 flatten the imported materials into the city's own treatment. The city is unlit, flat and saturated - the procedural
    surfaces are MeshBasicMaterial with a straight colour - and the library arrives as lit MeshStandardMaterial with roughness
    and metalness. Under the hub's dusk light a lit prop reads as pasted in, and no amount of tint fixes a different material
-   model. So the texture stays as the colour source and the shading model becomes the city's: unlit, flat, and multiplied by
-   the palette when a tint is given. Decided by main, 14 Dec: flatten the props, do not light the city. */
+   model. So the texture stays as the colour source and the shading model becomes the city's: unlit and flat.
+
+   #426 the palette multiplies ONLY materials with no texture of their own. Every candidate transform on a textured record
+   either darkened it below the plaza's own surfaces or halved its contrast (ops/LIBRARY-TINT.md has the table), so textured
+   props keep their authored colour and the material-coloured pieces take the palette. */
 const LIBRARY_TINT = '#ffb066'; /* #425 chosen by measurement, not by eye: ops/LIBRARY-TINT.md */
 function flattenToCity(object, tint) {
   let n = 0;
@@ -3872,7 +3875,9 @@ async function mountLibraryArt(world, city) {
   clearLibraryArt();
   const gen = _libGen;
   try {
-    const spots = globalThis.__vagroLibrarySpots || [];
+    /* #435 spots belong to the world they were published for. A world that publishes none gets none - it does not inherit
+       the last city's coordinates, which is what the global did when a buildWorld world (Kerala) was mounted after a city. */
+    const spots = (globalThis.__vagroLibrarySpotsCity === city) ? (globalThis.__vagroLibrarySpots || []) : [];
     if (!spots.length) return;
     const manifest = await fetchManifest();
     const plan = forCity(planLibrary(manifest), city);
@@ -3889,7 +3894,9 @@ async function mountLibraryArt(world, city) {
     scene.add(parent);
     const groundAt = (world && typeof world.groundY === 'function') ? world.groundY.bind(world) : (worldData && typeof worldData.groundY === 'function' ? worldData.groundY.bind(worldData) : null);
     const budget = (manifest.budget || {}).maxTrianglesPerCity || 0;
-    const { placements, triangles } = planPlacements(city, spots, models.map(m => m.record), budget);
+    /* the seam lives in assets/spots.js: the slice fills what it can, and the background half only fills the prop spots the
+       slice left empty. tests/434 counts placements per coordinate across it and asserts exactly one. */
+    const { slicePlacements: placements, sliceTriangles: triangles, propSpots, bgPool } = planCityArt(city, spots, plan, budget);
     let placed = 0;
     for (const pl of placements) {
       const m = models.find(x => x.record.id === pl.modelId); if (!m) continue;
@@ -3903,17 +3910,14 @@ async function mountLibraryArt(world, city) {
     /* #428 the background half: the clutter the city has spots for but the slice does not carry. It arrives once the player is
        walking, it places into the prop spots the slice left empty, and a dead fetch is silent - the city already looks complete
        without it. */
-    const propSpots = spots.filter(sp => sp.kind === 'prop');
-    if (propSpots.length && plan.rest.length) {
+    if (propSpots.length && bgPool.length) {
       setTimeout(() => {
         if (gen !== _libGen) return;
         /* only fetch what there is somewhere to put: 34 records were arriving to fill 4 prop spots, which is 660KB of
            geometry thrown away after it was paid for */
         /* only the records a prop spot can actually take, and only as many as there are spots: the first version took the
            first N of the background set, which meant fetching characters and buildings that no prop spot offers */
-        const propIds = new Set(recordsForKind('prop'));
-        const bgPlan = { slice: [], rest: plan.rest.filter(r => propIds.has(r.id)).slice(0, propSpots.length) };
-        loadRest(bgPlan, loadModel, ({ object }) => {
+        loadRest({ slice: [], rest: bgPool }, loadModel, ({ object }) => {
           const spot = propSpots.shift();
           if (!spot) return;
           const o = object.clone(true);

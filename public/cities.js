@@ -2273,6 +2273,7 @@ const PLAZA_NOTCH = {
        here, so anything hung on its userData is lost by the time the loader asks. globalThis rather than an export because
        app.js must not import this chunk statically - #205 keeps it lazy. */
     globalThis.__vagroLibrarySpots = _librarySpots;
+    globalThis.__vagroLibrarySpotsCity = id; /* #435 the spots belong to the world that published them */
     // crosswalk stripes either side of the main crossing and the ring crossings
     for (const [cx, cz, alongX] of [[0, 0, true], [0, 0, false], [-40, 0, false], [0, 40, true], [RING, 0, false], [-RING, 0, false], [0, RING, true], [0, -RING, true],
         [-40, 40, true], [-40, 40, false], [-40, RING, false], [-40, -RING, false], [RING, 40, true], [-RING, 40, true],

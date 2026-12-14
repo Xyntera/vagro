@@ -17,7 +17,7 @@ export const SPOT_RECORD = {
   lamp: 'kaykit-city-builder-bits/streetlight',
   bin: 'kaykit-city-builder-bits/dumpster',
   hydrant: 'kaykit-city-builder-bits/firehydrant',
-  shelter: 'publictransport/publictransport__Bus',
+  shelter: null, /* nothing in the library is a bus shelter; a bus is the wrong object, and a map should not carry an armed wrong answer */
   sign: 'city-kit-roads/road-sign-street',
   vehicle: 'publictransport/publictransport__Taxi',
   /* #428 a prop spot takes the small clutter the background set carries: boxes, barrels, a trashcan, cones, a chair. These are
