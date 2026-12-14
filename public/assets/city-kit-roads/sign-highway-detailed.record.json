@@ -1,0 +1,191 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "city-kit-roads/sign-highway-detailed",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "sign-highway-detailed",
+    "url": "https://kenney.nl/assets",
+    "author": "Kenney",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 23532,
+    "asset_bytes": 23532,
+    "triangles": 256,
+    "vertices": 420,
+    "draw_calls": 1,
+    "bounds_size": [
+      0.1324,
+      0.8221,
+      1.0
+    ],
+    "textures": [
+      {
+        "name": "colormap",
+        "px": [
+          512,
+          512
+        ],
+        "bytes": 11428
+      }
+    ]
+  },
+  "output": {
+    "file": "sign-highway-detailed.glb",
+    "bytes": 9688,
+    "gzip_bytes": 3002,
+    "triangles": 254,
+    "vertices": 320,
+    "draw_calls": 1,
+    "bytes_geometry": 9688,
+    "bytes_textures": 0,
+    "bytes_json": 1736,
+    "size_m": [
+      1.059,
+      6.577,
+      8.0
+    ],
+    "bounds_min": [
+      -0.5295,
+      0.0,
+      -4.0
+    ],
+    "bounds_max": [
+      0.5295,
+      6.577,
+      4.0
+    ],
+    "textures": [
+      {
+        "name": "../textures/city-kit-roads__colormap.png",
+        "px": null,
+        "bytes": null
+      }
+    ]
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 6.577
+    },
+    "authored_size_m": [
+      0.1324,
+      0.8221,
+      1.0
+    ],
+    "final_size_m": [
+      1.059,
+      6.577,
+      8.0
+    ],
+    "uniform_scale": 8.0,
+    "pivot_subtracted": [
+      -0.0412,
+      0.0,
+      0.0
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION",
+      "TANGENT",
+      "TEXCOORD_0"
+    ],
+    "extensions_in_source": [
+      "KHR_texture_transform"
+    ],
+    "note": ""
+  },
+  "texture_files": [
+    {
+      "uri": "textures/city-kit-roads__colormap.png",
+      "bytes": 11428,
+      "px": [
+        512,
+        512
+      ],
+      "shared": true
+    }
+  ],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 1,
+    "draw_calls_out": 1,
+    "triangles_in": 256,
+    "triangles_out": 254,
+    "vertices_in": 420,
+    "vertices_out": 320,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 420,
+        "after": 320,
+        "degenerate_dropped": 2
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 0.000244
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "city-kit-roads/sign-highway-detailed",
+    "name": "sign-highway-detailed",
+    "source": "https://kenney.nl/assets",
+    "author": "Kenney",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "city-kit-roads",
+    "file": "assets/city-kit-roads/sign-highway-detailed.glb",
+    "bytes": 9688,
+    "triangles": 254,
+    "faces_source": 256,
+    "height_m": 6.577,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 11428,
+    "categories": [
+      "Signage"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}

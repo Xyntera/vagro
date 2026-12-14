@@ -1,0 +1,188 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "kaykit-city-builder-bits/firehydrant",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "firehydrant",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 11123,
+    "asset_bytes": 3067,
+    "triangles": 180,
+    "vertices": 218,
+    "draw_calls": 1,
+    "bounds_size": [
+      0.1355,
+      0.2246,
+      0.1313
+    ],
+    "textures": [
+      {
+        "name": "citybits_texture",
+        "px": [
+          1024,
+          1024
+        ],
+        "bytes": 19885
+      }
+    ]
+  },
+  "output": {
+    "file": "firehydrant.glb",
+    "bytes": 7220,
+    "gzip_bytes": 2946,
+    "triangles": 180,
+    "vertices": 218,
+    "draw_calls": 1,
+    "bytes_geometry": 7220,
+    "bytes_textures": 0,
+    "bytes_json": 1751,
+    "size_m": [
+      0.6097,
+      1.0107,
+      0.5909
+    ],
+    "bounds_min": [
+      -0.30486,
+      0.0,
+      -0.29547
+    ],
+    "bounds_max": [
+      0.30486,
+      1.01068,
+      0.29547
+    ],
+    "textures": [
+      {
+        "name": "../textures/kaykit-city-builder-bits__citybits_texture.png",
+        "px": null,
+        "bytes": null
+      }
+    ]
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 1.010678
+    },
+    "authored_size_m": [
+      0.1355,
+      0.2246,
+      0.1313
+    ],
+    "final_size_m": [
+      0.6097,
+      1.0107,
+      0.5909
+    ],
+    "uniform_scale": 4.500001,
+    "pivot_subtracted": [
+      0.0,
+      0.0,
+      0.0006
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION",
+      "TEXCOORD_0"
+    ],
+    "extensions_in_source": [],
+    "note": ""
+  },
+  "texture_files": [
+    {
+      "uri": "textures/kaykit-city-builder-bits__citybits_texture.png",
+      "bytes": 19885,
+      "px": [
+        1024,
+        1024
+      ],
+      "shared": true
+    }
+  ],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 1,
+    "draw_calls_out": 1,
+    "triangles_in": 180,
+    "triangles_out": 180,
+    "vertices_in": 218,
+    "vertices_out": 218,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 218,
+        "after": 218,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 5e-05
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "kaykit-city-builder-bits/firehydrant",
+    "name": "firehydrant",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "kaykit-city-builder-bits",
+    "file": "assets/kaykit-city-builder-bits/firehydrant.glb",
+    "bytes": 7220,
+    "triangles": 180,
+    "faces_source": 180,
+    "height_m": 1.0107,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 19885,
+    "categories": [
+      "Street furniture"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}

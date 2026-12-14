@@ -1,0 +1,157 @@
+{
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "total": {
+    "models": 46,
+    "triangles": 22433,
+    "glb_bytes": 777164,
+    "gzip_bytes": 279774,
+    "texture_files": 10,
+    "texture_bytes": 134350,
+    "source_bytes": 1261521,
+    "failed": 0,
+    "stripped_total_bytes": 911514,
+    "stripped_total_kb": 890.2,
+    "stripped_gzip_kb": 404.4
+  },
+  "packs": {
+    "blocky-characters": {
+      "models": 4,
+      "triangles": 288,
+      "glb_bytes": 20240,
+      "gzip_bytes": 8807,
+      "textures": {
+        "textures/blocky-characters__texture-a.png": 20171,
+        "textures/blocky-characters__texture-b.png": 15606,
+        "textures/blocky-characters__texture-c.png": 12829,
+        "textures/blocky-characters__texture-d.png": 13151
+      },
+      "source_bytes": 454368,
+      "texture_bytes": 61757,
+      "total_bytes": 81997,
+      "textures_count": 4
+    },
+    "city-kit-commercial": {
+      "models": 2,
+      "triangles": 534,
+      "glb_bytes": 20700,
+      "gzip_bytes": 5458,
+      "textures": {
+        "textures/city-kit-commercial__colormap.png": 11002
+      },
+      "source_bytes": 39548,
+      "texture_bytes": 11002,
+      "total_bytes": 31702,
+      "textures_count": 1
+    },
+    "city-kit-industrial": {
+      "models": 1,
+      "triangles": 88,
+      "glb_bytes": 4672,
+      "gzip_bytes": 1596,
+      "textures": {
+        "textures/city-kit-industrial__colormap.png": 11986
+      },
+      "source_bytes": 9036,
+      "texture_bytes": 11986,
+      "total_bytes": 16658,
+      "textures_count": 1
+    },
+    "city-kit-roads": {
+      "models": 7,
+      "triangles": 1486,
+      "glb_bytes": 54512,
+      "gzip_bytes": 18423,
+      "textures": {
+        "textures/city-kit-roads__colormap.png": 11428
+      },
+      "source_bytes": 149588,
+      "texture_bytes": 11428,
+      "total_bytes": 65940,
+      "textures_count": 1
+    },
+    "furniture": {
+      "models": 4,
+      "triangles": 708,
+      "glb_bytes": 23232,
+      "gzip_bytes": 8451,
+      "textures": {},
+      "source_bytes": 23980,
+      "texture_bytes": 0,
+      "total_bytes": 23232,
+      "textures_count": 0
+    },
+    "kaykit-city-builder-bits": {
+      "models": 15,
+      "triangles": 8082,
+      "glb_bytes": 327540,
+      "gzip_bytes": 112334,
+      "textures": {
+        "textures/kaykit-city-builder-bits__citybits_texture.png": 19885
+      },
+      "source_bytes": 61429,
+      "texture_bytes": 19885,
+      "total_bytes": 347425,
+      "textures_count": 1
+    },
+    "mini-characters": {
+      "models": 4,
+      "triangles": 3602,
+      "glb_bytes": 103376,
+      "gzip_bytes": 45004,
+      "textures": {
+        "textures/mini-characters__colormap.png": 10852
+      },
+      "source_bytes": 282860,
+      "texture_bytes": 10852,
+      "total_bytes": 114228,
+      "textures_count": 1
+    },
+    "modularstreets": {
+      "models": 1,
+      "triangles": 296,
+      "glb_bytes": 10584,
+      "gzip_bytes": 3544,
+      "textures": {},
+      "source_bytes": 10100,
+      "texture_bytes": 0,
+      "total_bytes": 10584,
+      "textures_count": 0
+    },
+    "publictransport": {
+      "models": 4,
+      "triangles": 6038,
+      "glb_bytes": 168144,
+      "gzip_bytes": 60547,
+      "textures": {},
+      "source_bytes": 154024,
+      "texture_bytes": 0,
+      "total_bytes": 168144,
+      "textures_count": 0
+    },
+    "survival": {
+      "models": 1,
+      "triangles": 739,
+      "glb_bytes": 22644,
+      "gzip_bytes": 8846,
+      "textures": {},
+      "source_bytes": 22336,
+      "texture_bytes": 0,
+      "total_bytes": 22644,
+      "textures_count": 0
+    },
+    "survival-kit": {
+      "models": 3,
+      "triangles": 572,
+      "glb_bytes": 21520,
+      "gzip_bytes": 6764,
+      "textures": {
+        "textures/survival-kit__colormap.png": 7440
+      },
+      "source_bytes": 54252,
+      "texture_bytes": 7440,
+      "total_bytes": 28960,
+      "textures_count": 1
+    }
+  },
+  "failed": []
+}

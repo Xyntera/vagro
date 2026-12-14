@@ -1,0 +1,188 @@
+{
+  "schema": "assetpipe/record/1",
+  "id": "kaykit-city-builder-bits/dumpster",
+  "pipeline": "assetpipe 1.0",
+  "generated_at": "2026-12-14T13:00:00+05:30",
+  "source": {
+    "kind": "gltf",
+    "title": "dumpster",
+    "url": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "author_url": "",
+    "license": "CC0",
+    "license_url": "",
+    "credit_line": "",
+    "archive_bytes": 11213,
+    "asset_bytes": 3033,
+    "triangles": 126,
+    "vertices": 232,
+    "draw_calls": 1,
+    "bounds_size": [
+      0.5659,
+      0.3173,
+      0.3528
+    ],
+    "textures": [
+      {
+        "name": "citybits_texture",
+        "px": [
+          1024,
+          1024
+        ],
+        "bytes": 19885
+      }
+    ]
+  },
+  "output": {
+    "file": "dumpster.glb",
+    "bytes": 7184,
+    "gzip_bytes": 2547,
+    "triangles": 126,
+    "vertices": 232,
+    "draw_calls": 1,
+    "bytes_geometry": 7184,
+    "bytes_textures": 0,
+    "bytes_json": 1760,
+    "size_m": [
+      2.5468,
+      1.4278,
+      1.5876
+    ],
+    "bounds_min": [
+      -1.27338,
+      0.0,
+      -0.7938
+    ],
+    "bounds_max": [
+      1.27338,
+      1.42775,
+      0.7938
+    ],
+    "textures": [
+      {
+        "name": "../textures/kaykit-city-builder-bits__citybits_texture.png",
+        "px": null,
+        "bytes": null
+      }
+    ]
+  },
+  "transform": {
+    "target": {
+      "mode": "height",
+      "metres": 1.427754
+    },
+    "authored_size_m": [
+      0.5659,
+      0.3173,
+      0.3528
+    ],
+    "final_size_m": [
+      2.5468,
+      1.4278,
+      1.5876
+    ],
+    "uniform_scale": 4.5,
+    "pivot_subtracted": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "grounded": "min y set to 0",
+    "footprint_centred": "bbox centre x/z at origin"
+  },
+  "dropped_from_source": {
+    "animations": 0,
+    "skins": 0,
+    "attributes_in_source": [
+      "NORMAL",
+      "POSITION",
+      "TEXCOORD_0"
+    ],
+    "extensions_in_source": [],
+    "note": ""
+  },
+  "texture_files": [
+    {
+      "uri": "textures/kaykit-city-builder-bits__citybits_texture.png",
+      "bytes": 19885,
+      "px": [
+        1024,
+        1024
+      ],
+      "shared": true
+    }
+  ],
+  "materials_filled": [],
+  "cleanup": {
+    "draw_calls_in": 1,
+    "draw_calls_out": 1,
+    "triangles_in": 126,
+    "triangles_out": 126,
+    "vertices_in": 232,
+    "vertices_out": 232,
+    "attributes_dropped": {},
+    "weld": [
+      {
+        "before": 232,
+        "after": 232,
+        "degenerate_dropped": 0
+      }
+    ]
+  },
+  "encoding": {
+    "quantized": true,
+    "positions": "int16 normalized + node scale",
+    "normals": "int8 normalized",
+    "colours": "uint8 normalized",
+    "indices": "uint16",
+    "extension": "KHR_mesh_quantization",
+    "quantisation_error_m": 7.8e-05
+  },
+  "decimation": {
+    "needed": false,
+    "budget_triangles": 4000
+  },
+  "budget": {
+    "triangles": 4000,
+    "triangles_ok": true,
+    "wire_bytes": 32768,
+    "wire_bytes_ok": true
+  },
+  "checks": {
+    "glb_reparsed": true,
+    "errors": [],
+    "pass": true
+  },
+  "manifest": {
+    "id": "kaykit-city-builder-bits/dumpster",
+    "name": "dumpster",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0",
+    "author": "Kay Lousberg",
+    "licence": "CC0",
+    "licence_slug": "cc0",
+    "pack": "kaykit-city-builder-bits",
+    "file": "assets/kaykit-city-builder-bits/dumpster.glb",
+    "bytes": 7184,
+    "triangles": 126,
+    "faces_source": 126,
+    "height_m": 1.4278,
+    "transform": {
+      "scale": 1.0,
+      "rotate_y_deg": 0,
+      "translate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "grounded": true,
+    "materials": 1,
+    "texture_bytes": 19885,
+    "categories": [
+      "Street furniture"
+    ],
+    "cities": [
+      "*"
+    ]
+  }
+}
