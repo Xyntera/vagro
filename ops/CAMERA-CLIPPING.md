@@ -54,6 +54,10 @@ nothing else to do and never before a launch. Do not "fix" this by putting the c
 
 ## The join card's camera collapsed onto the player (#389; fixed in #390, superseded by #392)
 
+**Nothing below applies to any build after 1c916f1e.** What #390 fixed: the camera closed onto the player during the join card
+and snapped back. What #392 changed underneath it: the pre-reveal avatar was moved to the real spawn, so the position that gave
+the collapse its subject no longer exists. The numbers are kept as a record of a build that is gone, not as a test to re-run.
+
 **These measurements were taken before #392 (1c916f1e) and the world they describe no longer exists.** Before that commit the
 pre-reveal avatar stood at a placeholder (-18, -105) while play started the player at the city spawn (0, -17 in the hub), so
 the card previewed a position nobody ever occupied and the camera's collapse to 0.37 m had a subject. #392 moves the avatar to

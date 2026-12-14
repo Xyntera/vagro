@@ -17,14 +17,14 @@ assert.ok(app.indexOf('const next = { city') > app.indexOf('(window.__cityLoadSa
 /* server: one row per session, first sample only, and only for a known tap source */
 assert.ok(/ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text/.test(server), 'the columns exist');
 assert.ok(/async loadMark\(playerId, sid, city, ms, tapMs, src\)/.test(server), 'the store has one write path for it');
-assert.ok(/\['input', 'synthetic', 'boot-replay'\]\.includes\(src\)/.test(server), 'only a known source is stored');
+assert.ok(/\['input', 'input-late', 'synthetic', 'boot-replay'\]\.includes\(src\)/.test(server), 'only a known source is stored, and #474 added input-late to that set');
 assert.ok(/WHERE funnel_sessions\.load_ms IS NULL/.test(server), 'the first sample of the session wins');
 assert.ok(/firstGot\.push\('load'\)/.test(server), 'the client is told when the write resolved');
 /* #373 the ack is conclusive, not success-only: a duplicate or an unusable source must stop the retry too, or the client
    re-sends on every ping for the life of the page, and a lost ack loses the number as well as costing work */
 assert.ok(/return r\.rowCount > 0 \? 'stored' : 'already';/.test(server), 'a duplicate is an outcome, not a failure');
 assert.ok(/if \(a === null\) return 'rejected';/.test(server), 'an unusable value is rejected, not retried');
-assert.ok(/if \(!\['input', 'synthetic', 'boot-replay'\]\.includes\(src\)\) return 'rejected';/.test(server), 'an unusable source is rejected, not retried');
+assert.ok(/if \(!\['input', 'input-late', 'synthetic', 'boot-replay'\]\.includes\(src\)\) return 'rejected';/.test(server), 'an unusable source is rejected, not retried, and #474 added input-late to the accepted set');
 assert.ok(/if \(st\) firstGot\.push\('load'\);/.test(server), 'and every conclusive outcome is acked');
 /* #373 the client keeps the first usable sample: a travel load has no tap and must not overwrite a good one */
 assert.ok(/const usable = next\.tapSource === 'input'/.test(app), 'the client knows which samples are usable');
