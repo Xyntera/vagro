@@ -139,6 +139,7 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
           <label class="lk-check"><input type="checkbox" id="ob-adult" /><span>I confirm I am 18 or older, and agree to the terms of this demo.</span></label>
           <input class="lk-input" id="ob-name" placeholder="Your name" maxlength="24" aria-label="Your name" />
         </div>
+        <p class="lk-join-note" id="ob-note" role="status" aria-live="polite" hidden></p>
         <button class="lk-btn lk-btn-primary" id="ob-join" disabled>Play</button>
         <p class="lk-note" id="ob-promise">Your first gem is about twenty steps ahead.</p>
         <div id="ob-auth">

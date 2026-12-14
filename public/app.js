@@ -4710,6 +4710,14 @@ async function walletLink() {
 
 function walletShort(a) { return a ? a.slice(0, 6) + '\u2026' + a.slice(-4) : ''; }
 
+/* #394 the card's own line for a refusal. The refusal is the only caller, so it lives next to join(). */
+function showJoinRefusal(text) {
+  const n = document.getElementById('ob-note');
+  if (n) { const t = String(text || 'The world is very busy right now, please try again in a minute.').trim();
+    n.textContent = t ? t[0].toUpperCase() + t.slice(1) : ''; n.hidden = false; }
+  const b = document.getElementById('ob-join'); if (b) b.textContent = 'Try again';
+}
+
 async function join(name, districtId) { // Dec 1: districtId is a country id string ('none' when unpicked)
   const district = districtId && districtId !== 'none' ? districtId : 'none';
   const rnd = n => Math.floor(Math.random() * n); // new explorers get a random look from the existing options; they can change it any time in Look
@@ -4724,7 +4732,17 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
     try { resyncPoints(); } catch { /* #377 seed the streak pill on the very first session: nothing called showVisit until a later resync, so a day-one player never saw "1 day streak" */ }
     if (state.wallet) walletLink().then(() => walletSignIn()).catch(() => {});
     if (state.emailTicket) { const tk = state.emailTicket; state.emailTicket = null; api('/privy/verify', { method: 'POST', body: JSON.stringify({ mode: 'link', ticket: tk, playerId: r.player.id }) }).then(() => pushToast('Explorer saved to your email', 'invite', true)).catch(() => pushToast('Could not save the email, try the Email button in the menu')); }
-  } catch {
+  } catch (err) {
+    /* #394 a refused join is not a session. The server answers 429 with one plain sentence when its own guard turns a
+       player away, and that refusal used to be swallowed here: the player was dropped into a session that could never
+       save, with no message, no retry, and apiDown stopping the ping so nothing later corrected it. That is exactly the
+       launch-wave case the guard exists for. A refusal says its sentence on the card and stops, with the button live;
+       only a real network failure still gets the local session, so a player on a bad connection keeps the world. */
+    if (err && err.status === 429) {
+      state.apiDown = false;
+      showJoinRefusal(err.message);
+      return false;
+    }
     state.account = { playerId: null, token: null, name, district, look };
     saveAccount();
     setPoints(state.points + 15);
