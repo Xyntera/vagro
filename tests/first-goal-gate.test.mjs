@@ -40,15 +40,18 @@ assert.ok(app.includes("'Stamp · ' + nmShort + ' · ' + dist + ' m'"), 'the pho
 /* the phone chip renders attr(data-d), so the instruction has to survive that path too */
 assert.ok(app.includes("(lht.dataset.instr === '1' ? txt : v)"), 'the compact phone chip renders the words when the text is the instruction');
 /* #310 t0 is the tap, not the world: the funnel's first-touch numbers include the wait the player actually had */
-assert.ok(app.includes("state._sessionT0 = Date.now(); /* #310 t0 is the tap"), 'the join tap starts the funnel clock');
+assert.ok(app.includes("state._sessionT0 = performance.now(); /* #310 t0 is the tap"), 'the join tap starts the funnel clock');
+/* #485 the same clock is the monotonic one: a wall-clock t0 lets a device clock adjustment move every first-touch
+   duration in the row, and nothing in the row says which ruler a number came from. The invariant above is unchanged. */
+assert.ok(!/state\._sessionT0 = Date\.now\(\)/.test(app), 'the funnel clock is the monotonic clock, not the wall clock');
 /* #383 one card: the returning player's t0 is now the same join tap. The intro handler that carried #310's resume-tap
    line is gone and its body runs inside the ob-join handler, so pin the invariant where it now lives: one clock start in
    that handler, after the tap is noted, before the returning branch, and the returning branch returns after it. */
 const joinHandler = app.slice(app.indexOf("$('ob-join').onclick = async (ev) => {"), app.indexOf("if (joining || !$('ob-adult').checked"));
 assert.ok(joinHandler.length > 200, 'the join handler slice is the handler, not the whole file');
-assert.equal((joinHandler.match(/_sessionT0 = Date\.now\(\)/g) || []).length, 1, 'one clock start per tap, not two');
-assert.ok(joinHandler.includes('state._sessionT0 = Date.now(); /* #310 t0 is the tap'), 'the join tap starts the funnel clock');
-assert.ok(joinHandler.indexOf('noteTap(ev)') < joinHandler.indexOf('state._sessionT0 = Date.now()'), 'the tap is noted before the clock starts');
-assert.ok(joinHandler.indexOf('state._sessionT0 = Date.now()') < joinHandler.indexOf('if (acc && acc.playerId)'), 'the clock starts before the returning branch, so both cohorts are measured from the same tap');
-assert.ok(joinHandler.indexOf('return;') > joinHandler.indexOf('state._sessionT0 = Date.now()'), 'and the returning branch returns after it, never before');
+assert.equal((joinHandler.match(/_sessionT0 = performance\.now\(\)/g) || []).length, 1, 'one clock start per tap, not two');
+assert.ok(joinHandler.includes('state._sessionT0 = performance.now(); /* #310 t0 is the tap'), 'the join tap starts the funnel clock');
+assert.ok(joinHandler.indexOf('noteTap(ev)') < joinHandler.indexOf('state._sessionT0 = performance.now()'), 'the tap is noted before the clock starts');
+assert.ok(joinHandler.indexOf('state._sessionT0 = performance.now()') < joinHandler.indexOf('if (acc && acc.playerId)'), 'the clock starts before the returning branch, so both cohorts are measured from the same tap');
+assert.ok(joinHandler.indexOf('return;') > joinHandler.indexOf('state._sessionT0 = performance.now()'), 'and the returning branch returns after it, never before');
 console.log('first goal gate: ok');
