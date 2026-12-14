@@ -110,7 +110,7 @@ SHA=$(git rev-parse HEAD)
 G=/tmp/gate-$$; rm -rf "$G"; mkdir -p "$G"; git archive "$SHA" | tar -x -C "$G"
 [ -d "$REPO/node_modules" ] && ln -s "$REPO/node_modules" "$G/node_modules"
 block(){ cd "$REPO"; echo "BLOCKED: $1. Not pushed, not deployed. Commit $SHA stays local only."; [ "$MADE" = 1 ] && { echo "undoing the commit this run made (changes kept)"; git reset -q --soft HEAD~1; }; rm -rf "$G"; exit 1; }
-cd "$G"; timeout "$SUITE_TIMEOUT" node --test > /tmp/lastsuite.txt 2>&1; RC=$?
+cd "$G"; VAGRO_SLOW=1 timeout "$SUITE_TIMEOUT" node --test > /tmp/lastsuite.txt 2>&1; RC=$?   # #478 the gate runs the full city list, not the default stride
 PASS=$(grep -E "^# pass " /tmp/lastsuite.txt | tail -1 | awk '{print $3}'); FAIL=$(grep -E "^# fail " /tmp/lastsuite.txt | tail -1 | awk '{print $3}')
 echo "gate run on $SHA: pass=$PASS fail=$FAIL exit=$RC"
 if [ "$RC" != 0 ] || [ "${FAIL:-x}" != 0 ] || [ "${PASS:-0}" -lt 1 ]; then
