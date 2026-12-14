@@ -52,30 +52,23 @@ So the kerala branches are deliberate dead weight, not a city one flag away from
 Kerala stays retired, it is not to be restored, and the branches are only to be cleaned up when there is genuinely
 nothing else to do and never before a launch. Do not "fix" this by putting the city back.
 
-## The join card's camera collapsed onto the player (#389 note; fixed in #390)
+## The join card's camera collapsed onto the player (#389; fixed in #390, superseded by #392)
 
-What happens: while the join card is up, the camera ends up 0.37 m from the player instead of the 10 m spawn framing.
-On a phone the frame is flat sky with a hard black wedge of the avatar's own head in the top-right corner; at 1440x900 it
-is dark planes with a diagonal slab of sky. It happens at both sizes. Once the player taps, the reveal puts the camera at
-9.93 m and everything is normal.
+**These measurements were taken before #392 (1c916f1e) and the world they describe no longer exists.** Before that commit the
+pre-reveal avatar stood at a placeholder (-18, -105) while play started the player at the city spawn (0, -17 in the hub), so
+the card previewed a position nobody ever occupied and the camera's collapse to 0.37 m had a subject. #392 moves the avatar to
+the real spawn as soon as the prebuild world is in, which removes that subject: the 0.37 m reading is not reproducible on any
+build after it, and the numbers below should not be re-run against today's code as if they were a regression test.
 
-Measured, live site, 390x844 unless said otherwise:
-- Camera to player: 27.5 m at 4 s, 6.7 m at 6 s, 0.37 m at 12 s. Same collapse at 1440x900.
-- It is not a frame-count artefact: an unthrottled run (no CPU throttle, no network throttle, still software rendering)
-  reproduces it and holds it to frame 720.
-- Ruled out: `cam.dist` (10 throughout), `cam.pitch` (.12), first person (off), the vehicle multiplier (1), speed (0),
-  occluders (334 present in both states, the occlusion debug reads zero), and the transition clamp - a counter on it fired
-  once, at load, when the camera was 190 m away, and never again during the card or at play.
-- The desired position is correct: `_v` sits 9.93 m from the target the whole time. Within one frame the camera closes from
-  9.56 m to 7.44 m of `_v`, and the next frame it is back at 9.56 m. So something between frames moves it back toward the
-  target, and that something has not been found.
+What #390 fixed, and it is still the shape of the fix: while the join card was up the camera closed from 9.56 m to 7.44 m of
+its desired position within one frame and snapped back the next, which put it 0.37 m from the player instead of the 10 m spawn
+framing - flat sky with a hard black wedge of the avatar's own head on a phone, dark planes with a diagonal slab of sky at
+1440x900. The counter on the transition clamp fired once, at load, 190 m out, and never during the card.
 
-Found, in #390: the writer was `camGuard()`, the collider guard that keeps the camera out of walls. It fired on 35 of 36
-frames while the card was up and walked the camera onto the avatar's head at its 15% pull-in floor, because the pre-reveal
-player position (-18, -105) sits inside a collider's 0.7 m margin - the player is not where they will be until the reveal
-moves them to (0, -17). At play it fired on 0 of 9 frames. The guard now returns immediately while the stage is onboard;
-nothing else about it changed, and the camera holds the spawn framing at 9.93 m until the tap.
+What the pre-#392 measurements recorded, for the record only: camera to player 27.5 m at 4 s, 6.7 m at 6 s, 0.37 m at 12 s;
+same collapse at 1440x900; reproduced unthrottled and held to frame 720; ruled out `cam.dist` (10 throughout), `cam.pitch`
+(.12), first person, the vehicle multiplier, speed, occluders (334 present in both states, the occlusion debug read zero) and
+the transition clamp.
 
-Kept because the measurements are still the useful part: every parameter that is nominal during the card, the counter that
-exonerated the transition clamp, and the rule this thread taught - count frames, not seconds, because this box renders at
-4 to 8 fps under software rendering and a "twelve second" frame is only about 48 frames.
+What a future reader should measure instead: the card frame against the post-tap frame on the same build. #392 made them the
+same frame by construction, so the check is that the card shows the spawn, not that the camera holds a distance.
