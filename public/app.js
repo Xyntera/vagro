@@ -227,9 +227,9 @@ function sfxDrop() { /* #198 batch 8: the daily drop is a once-a-day reward and 
    re-pitch of the pickup: the pickup is a triangle chord at 523/659/784 (or 1047 for a 100+ item) and it multiplies every note
    by the combo, so any two of its notes would collide at some k - and the drop spawns where the player stands, so the two land
    within half a second of each other. This is a different gesture instead: three sines rising from 330, below the pickup's
-   lowest note. 330/440/587 was the first draft and 587 is 0.2 Hz from the pickup's root at the first pentatonic step
-   (523 x 2^(2/12) = 586.8), so the gesture sits below the whole ladder instead: 294/392/494, none of which is within 6 Hz of
-   any pickup note at any of the five combo steps. It rides the same condition the toast does, so it fires
+   lowest note. 330/440/587 was the first draft and 587 is 0.05 Hz from the pickup's root at the first pentatonic step
+   (523 x 2^(2/12) = 587.05, an exact unison), so the gesture sits below the whole ladder instead: 294/392/494, none of which is
+   within 40 cents of any pickup note at any of the five combo steps - the pickup's four chord notes and its two sparkle notes. It rides the same condition the toast does, so it fires
    exactly once per claim and never on a render. */
   chime([294, 392, 494], .26, 'sine');
 }
