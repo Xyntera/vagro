@@ -2250,6 +2250,16 @@ const PLAZA_NOTCH = {
     /* #424 lamp spots: the imported streetlight has a home the city's vocabulary already understood, and the city keeps its
        own lamps - these are additional positions the library may fill, not replacements. */
     for (let t = -S + 34; t < S - 26; t += 54) { spots.push([-5.6, t, 'lamp']); spots.push([t, 5.6, 'lamp']); }
+    /* #442 the hub is the one room every cold visitor sees first, and its plaza is the place entry at (0,-26) r20. These are
+       plaza-side positions, all of which projected inside the spawn frustum before they were placed, and the bench cluster is
+       deliberately uneven: three together on one side, one alone across the plaza, the rest of the ring left empty. */
+    if (id === 'elysiumhub') {
+      for (const [x, z] of [[9, -33], [11, -30], [8, -29], [-10, -31]]) spots.push([x, z, 'bench']);
+      for (const [x, z] of [[11, -26], [-11, -26], [0, -15]]) spots.push([x, z, 'lamp']);
+      spots.push([7.4, -20, 'vehicle']);
+      spots.push([5.6, -18, 'sign']);
+      for (const [x, z] of [[9, -21], [-8, -22]]) spots.push([x, z, 'prop']);
+    }
     for (const [x, z] of [[7.4, -50], [-7.4, 38], [30, 7.4], [-60, -7.4]]) spots.push([x, z, 'shelter']);
     /* #428 prop spots beside the shelters: somewhere for the background set's clutter to stand once the player is walking */
     for (const [x, z] of [[7.4, -50], [-7.4, 38], [30, 7.4], [-60, -7.4]]) { spots.push([x + 2.6, z, 'prop']); spots.push([x - 2.6, z + 2.2, 'prop']); }
@@ -2267,6 +2277,7 @@ const PLAZA_NOTCH = {
         if (_librarySpots.filter(sp => sp.kind === 'prop').length < 4) _librarySpots.push({ x: x * 0.72, z: z + 2.2, kind: 'prop', yaw: 0 }); put(world, box(alongZ ? .8 : 2.4, .45, alongZ ? 2.4 : .8, '#8a6a46'), x, 1.0, z); put(world, box(alongZ ? .2 : 2.4, .9, alongZ ? 2.4 : .2, '#8a6a46'), x + (alongZ ? .5 : 0), 1.5, z + (alongZ ? 0 : .5)); colliders.push({ x, z, r: 1.1, h: 2 }) /* bench back top ~1.95 */; }
       else if (kind === 'lamp') { _librarySpots.push({ x, z, kind: 'lamp', yaw: 0 }); }
       else if (kind === 'prop') { _librarySpots.push({ x, z, kind: 'prop', yaw: 0 }); }
+      else if (kind === 'sign') { _librarySpots.push({ x, z, kind: 'sign', yaw: 0 }); }
       else { put(world, box(3.6, .2, 1.8, '#4a5560'), x, 3.2, z); for (const sx of [-1.6, 1.6]) put(world, box(.15, 2.4, .15, '#4a5560'), x + sx, 2, z - .7); put(world, box(3.4, 1.6, .1, '#bfe4ff', { emissive: '#7fb8e8', emissiveIntensity: .15 }), x, 2.1, z - .8).castShadow = false; put(world, box(2.2, .4, .8, '#8a6a46'), x, 1.1, z); colliders.push({ x, z, r: 1.8, h: 4 }) /* stop roof top ~3.3 */; }
     }
     /* #413 published on globalThis, not on the world: the world that comes back from the dusk grade is not the object built
