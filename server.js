@@ -199,7 +199,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`CREATE TABLE IF NOT EXISTS funnel_sessions (session_id text primary key, player_id text not null, city text, started_at timestamptz not null default now(), first_move_ms int, first_collect_ms int, first_stamp_ms int)`);
   /* #371 the city-load sample the client measures: the build and the player's own tap-to-playable wait, plus the source
      of the tap so a machine's row can be excluded by construction rather than by guessing from its name. */
-  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text`);
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int`);
   await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_player_started ON funnel_sessions (player_id, started_at)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_started ON funnel_sessions (started_at)`);
   /* #344 where a player actually went. The two real sessions of 2026-12-13 left a 153-second hole between the first pickup and
@@ -503,7 +503,7 @@ async function initPostgres(databaseUrl) {
       return r.rowCount > 0 ? 'stored' : 'already';
     },
     async funnelMark(playerId, sid, key, val, city) {
-      if (!{ first_move_ms: 1, first_collect_ms: 1, first_stamp_ms: 1 }[key]) return;
+      if (!{ first_move_ms: 1, first_collect_ms: 1, first_stamp_ms: 1, first_play_ms: 1 }[key]) return;
       const n = Math.round(Number(val));
       if (!Number.isFinite(n) || n < 0) return;
       const sk = playerId + ':' + sid;
@@ -2103,6 +2103,8 @@ async function handleApi(req, res, url, parts) {
           if (Number.isFinite(body.first.firstMoveMs)) { try { await store.funnelMark(player.id, sid, 'first_move_ms', body.first.firstMoveMs, body.city); await store.markProgressClock(player.id, 'firstMoveMs', body.first.firstMoveMs); firstGot.push('firstMoveMs'); } catch { /* the client keeps sending it */ } }
           if (Number.isFinite(body.first.firstCollectMs)) { try { await store.funnelMark(player.id, sid, 'first_collect_ms', body.first.firstCollectMs, body.city); await store.markProgressClock(player.id, 'firstCollectMs', body.first.firstCollectMs); firstGot.push('firstCollectMs'); } catch { /* retried next ping */ } }
           if (Number.isFinite(body.first.firstStampMs)) { try { await store.funnelMark(player.id, sid, 'first_stamp_ms', body.first.firstStampMs, body.city); await store.markProgressClock(player.id, 'firstStampMs', body.first.firstStampMs); firstGot.push('firstStampMs'); } catch { /* retried next ping */ } }
+          /* #385 tap -> first playable frame. No progress clock: this one is a funnel column, not a profile field. */
+          if (Number.isFinite(body.first.firstPlayMs)) { try { await store.funnelMark(player.id, sid, 'first_play_ms', body.first.firstPlayMs, body.city); firstGot.push('firstPlayMs'); } catch { /* retried next ping */ } }
         }
         /* #371 the load sample rides the authenticated ping, so a measurement never gets its own unauthenticated door and
            never sits in front of anything the player can feel. Echoed only when the write resolved, like the three above. */

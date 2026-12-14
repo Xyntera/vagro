@@ -158,3 +158,25 @@ ORDER BY a.joined_at DESC LIMIT 50;
 ```
 
 Run it weekly. Any row is a play path with no tap clock, and it gets investigated rather than explained away.
+
+## Cold arrivals: why the load sample is empty, and what to read instead (#385)
+
+Read this before treating an empty `load_ms` / `load_tap_ms` / `load_tap_source` as missing data. On a cold arrival those
+columns were **null by construction**, not lost, and that was true of every build before #385.
+
+The sequence. `startPrebuild()` calls `loadCity(id, {silent:true})` while the page is still loading, so the load's mark is
+created and the tap fields are cleared **before any tap can exist**. The player then taps the card; `enterWorld()` calls
+`revealPrebuild()`, which reveals the city that is already built and stamps `tPlay` on that same pre-tap mark. Its
+`tTap` and `tapSource` are therefore null, and the server's `loadMark` rejects any source that is not `input`, `synthetic`
+or `boot-replay` by design, so the sample is dropped and never retried. A load the player triggers by tapping (travel, a
+second city) is marked after the tap and records normally - that is where the `input` rows come from.
+
+The prebuild starting at page load is deliberate and is not a bug to fix. It is what lets the card appear over a world
+instead of a spinner, and the world behind the card is doing real work on a phone. Do not move it to the tap to make the
+attribution neater; that trade was made with the numbers in hand.
+
+So for a cold arrival read `first_play_ms`: the milliseconds from the session's tap (`state._sessionT0`, which is the tap
+and only the tap, with no fallback) to the first frame the player can move, stored once per session like the other
+first-touch times. It is not a load time and must not be reported as one - on a cold arrival the world was already
+loading behind the card, so part of that wait is the join round trip. It is the wait the player actually had after
+committing, which is the number the onboarding funnel exists to answer.
