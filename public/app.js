@@ -33,7 +33,7 @@ import { cameraLineClear } from '/camera-clearance.js';
 import { createLocalMap, drawExploreMap } from '/localmap.js';
 import { isJoinRefusal } from '/joinrefusal.js';
 import { planLibrary, forCity } from '/assets/plan.js'; /* #413 the imported library: what loads first */
-import { loadRecords, fetchManifest } from '/assets/library-loader.js';
+import { loadRecords, loadRest, fetchManifest } from '/assets/library-loader.js';
 import { planPlacements } from '/assets/place.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
 import { OUTFITS } from '/outfits.js';
@@ -3873,6 +3873,25 @@ async function mountLibraryArt(world, city) {
       parent.add(o); placed++;
     }
     window.__libPlaced = placed; window.__libTris = triangles; window.__libFailed = failed.length;
+    /* #428 the background half: the clutter the city has spots for but the slice does not carry. It arrives once the player is
+       walking, it places into the prop spots the slice left empty, and a dead fetch is silent - the city already looks complete
+       without it. */
+    const propSpots = spots.filter(sp => sp.kind === 'prop');
+    if (propSpots.length && plan.rest.length) {
+      setTimeout(() => {
+        if (gen !== _libGen) return;
+        loadRest(plan, loadModel, ({ object }) => {
+          const spot = propSpots.shift();
+          if (!spot) return;
+          const o = object.clone(true);
+          flattenToCity(o, LIBRARY_TINT);
+          o.position.set(spot.x, groundAt ? groundAt(spot.x, spot.z) : 0, spot.z);
+          o.rotation.y = spot.yaw || 0;
+          parent.add(o);
+          window.__libBackground = (window.__libBackground || 0) + 1;
+        }).catch(() => { /* art is optional: a dead background fetch is not an error the player hears about */ });
+      }, 6000);
+    }
   } catch (e) { window.__libError = String((e && e.message) || e).slice(0, 140); }
 }
 function loop(t) {

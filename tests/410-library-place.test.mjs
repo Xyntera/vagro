@@ -12,10 +12,11 @@ const pool = [
 ];
 
 /* every kind that maps, maps to an id, and the kinds that cannot are explicit nulls rather than silent category matches */
-assert.equal(recordFor({ kind: 'bench' }), 'kaykit-city-builder-bits/bench');
-assert.equal(recordFor({ kind: 'lamp' }), 'kaykit-city-builder-bits/streetlight');
-assert.equal(recordFor({ kind: 'vehicle' }), 'publictransport/publictransport__Taxi');
+assert.deepEqual(recordFor({ kind: 'bench' }), ['kaykit-city-builder-bits/bench']);
+assert.deepEqual(recordFor({ kind: 'lamp' }), ['kaykit-city-builder-bits/streetlight']);
+assert.deepEqual(recordFor({ kind: 'vehicle' }), ['publictransport/publictransport__Taxi']);
 assert.equal(recordFor({ kind: 'tree' }), null, 'nothing in the library is a tree, so the city keeps its own');
+assert.ok(recordFor({ kind: 'prop' }).length > 3, 'a prop spot offers the small clutter records');
 assert.equal(recordFor({ kind: 'not-a-kind' }), null, 'an unknown kind places nothing');
 assert.equal(pickFor({ kind: 'tree' }, pool, 'lima'), null, 'a tree spot is left to the city');
 assert.equal(pickFor({ kind: 'bench' }, pool, 'lima').id, 'kaykit-city-builder-bits/bench', 'a bench spot gets the bench');
