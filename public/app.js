@@ -35,6 +35,7 @@ import { isJoinRefusal } from '/joinrefusal.js';
 import { planLibrary, forCity } from '/assets/plan.js'; /* #413 the imported library: what loads first */
 import { loadRecords, loadRest, fetchManifest } from '/assets/library-loader.js';
 import { planCityArt } from '/assets/spots.js';
+import { restingDistance, cameraColliders } from '/assets/framing.js';
 import { TINT_EXEMPT_CATEGORIES } from '/assets/plan.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
 import { OUTFITS } from '/outfits.js';
@@ -3337,7 +3338,7 @@ function updateCamera(dt) {
         const tx = cam.target.x, tz = cam.target.z; let f = 1, rf = 1;
         // Footprint sampling is ground-only; riding uses the actual 3D occluder ray below.
         // This avoids pulling an airborne camera toward a building footprint far below it.
-        if(!vk)f=cameraFootprintFraction(tx,tz,_v.x,_v.z,!fpMode&&worldData.clothingVenue?worldData.clothingVenue.cameraColliders(player,cols):cols,.25,cam.target.y,_v.y); // true tops: the line clears benches and ponds overhead, buildings still block
+        if(!vk)f=cameraFootprintFraction(tx,tz,_v.x,_v.z,!fpMode&&worldData.clothingVenue?worldData.clothingVenue.cameraColliders(player,cols):(worldData.camColliders || cols),.25,cam.target.y,_v.y); // true tops: the line clears benches and ponds overhead, buildings still block
         { const oc = worldData.occluders; if (oc && oc.length) { const seg = occSegment(cam.target, _cd.set(_v.x - tx, _v.y - cam.target.y, _v.z - tz).normalize(), dd, oc);
           if (seg && seg.fwd) rf = Math.max(1.1, seg.d - .6) / dd; // 153: pull-in only on a true forward crossing - with the target inside the occluder it would drag the camera inside too
           if (vk && seg && seg.d < dd - .3) { occXrayOn(player.veh); if (player.group.visible) occXrayOn(player.group); cam._occX = .35; } // 149+153: blocked while driving (either ray direction) -> x-ray the local vehicle + rider
@@ -3899,7 +3900,13 @@ async function mountLibraryArt(world, city) {
     const budget = (manifest.budget || {}).maxTrianglesPerCity || 0;
     /* the seam lives in assets/spots.js: the slice fills what it can, and the background half only fills the prop spots the
        slice left empty. tests/434 counts placements per coordinate across it and asserts exactly one. */
-    const { slicePlacements: placements, sliceTriangles: triangles, propSpots, bgPool } = planCityArt(city, spots, plan, budget);
+    /* #445 the frame rule is judged against the camera the player actually spawns behind, not the world origin: on the hub
+       the resting camera sits about 9 m behind the avatar, and the streetlight that filled the frame was 1.8 m from the lens
+       while its spot read as a harmless 1.6 m in front of the player. */
+    const _cpv = Math.cos(cam.pitch || 0), _rd = cam.dist || 0, _px = player ? player.x : 0, _pz = player ? player.z : 0;
+    const view = { x: _px - Math.sin(cam.yaw) * _cpv * _rd, z: _pz - Math.cos(cam.yaw) * _cpv * _rd, fov: (camera && camera.fov) || 55 };
+    const { slicePlacements: placements, sliceTriangles: triangles, propSpots, bgPool, rejected } = planCityArt(city, spots, plan, budget, view);
+    window.__libRejected = rejected;
     let placed = 0;
     for (const pl of placements) {
       const m = models.find(x => x.record.id === pl.modelId); if (!m) continue;
@@ -3914,9 +3921,12 @@ async function mountLibraryArt(world, city) {
         const box = new Box3().setFromObject(o);
         const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
         const cols = (worldData && Array.isArray(worldData.colliders)) ? worldData.colliders : null;
-        if (cols && r > 0.05) cols.push({ x: pl.x, z: pl.z, r: Math.max(0.25, r * 0.8), h: Math.max(0.5, box.max.y - box.min.y) });
+        /* #445 lib: 1 marks a collider that is a placed prop. It still stops the player, and it is kept out of the camera's
+           footprint test - framing.js states the rule and why. */
+        if (cols && r > 0.05) cols.push({ x: pl.x, z: pl.z, r: Math.max(0.25, r * 0.8), h: Math.max(0.5, box.max.y - box.min.y), lib: 1 });
       } catch (e) { /* a prop without a collider is not worth losing the placement over */ }
     }
+    try { if (world && Array.isArray(world.colliders)) world.camColliders = cameraColliders(world.colliders); } catch (e) { /* the camera falls back to the full list */ }
     window.__libPlaced = placed; window.__libTris = triangles; window.__libFailed = failed.length;
     /* #428 the background half: the clutter the city has spots for but the slice does not carry. It arrives once the player is
        walking, it places into the prop spots the slice left empty, and a dead fetch is silent - the city already looks complete
@@ -5358,7 +5368,7 @@ async function loadCityBody(id, gen, opts) {
   const prevCity = state.city;
   if(prevCity&&prevCity!==id&&V.joining&&!V.on)voiceLeave();
   state.city = id; state.districtIdx = -1; state._round = undefined;
-  if (id !== 'kerala') { cam.pitch = id === 'elysiumhub' ? .12 : .05; cam.dist = id === 'elysiumhub' ? 10 : 15; /* #301 first-frame framing: the hub spawn showed mostly bare plaza (bottom 40% of the phone frame) with the avatar high and small; closer and less downward puts the plaza and the city ahead in that space */ /* #181 lower, farther spawn camera: less asphalt, whole landmark in frame (hub unchanged) */ const SF = SPAWN_FRAMING[id]; if (SF) { cam.pitch = SF[0]; cam.dist = SF[1]; } /* #23: tall landmarks 36 m ahead were cropped at the top of the 390x844 spawn view; a lower, farther camera fits them. Spawn only, wheel/drag unchanged. */ } //614 mobile starts closer too; wheel/drag remain available
+  if (id !== 'kerala') { cam.pitch = id === 'elysiumhub' ? .12 : .05; cam.dist = id === 'elysiumhub' ? restingDistance(innerWidth) : 15; /* #445 the hub's first frame is the shop window: the resting distance is solved from the viewport so the avatar covers about 30% of the frame height on a phone and 19% on a desktop, instead of a constant that read as a bust on both */ /* #301 first-frame framing: the hub spawn showed mostly bare plaza (bottom 40% of the phone frame) with the avatar high and small; closer and less downward puts the plaza and the city ahead in that space */ /* #181 lower, farther spawn camera: less asphalt, whole landmark in frame (hub unchanged) */ const SF = SPAWN_FRAMING[id]; if (SF) { cam.pitch = SF[0]; cam.dist = SF[1]; } /* #23: tall landmarks 36 m ahead were cropped at the top of the 390x844 spawn view; a lower, farther camera fits them. Spawn only, wheel/drag unchanged. */ } //614 mobile starts closer too; wheel/drag remain available
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();

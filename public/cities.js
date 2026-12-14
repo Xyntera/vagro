@@ -2257,9 +2257,17 @@ const PLAZA_NOTCH = {
        anything inside the plaza (the plinth's colliders are there), and these were chosen from the projection test and then
        kept outside the plinth by hand - 8m from the plaza centre at (0,-26) is the plinth's own radius. */
     if (id === 'elysiumhub') {
-      const plaza = (x, z, kind, yaw) => { if (Math.hypot(x - 0, z + 26) > 8) _librarySpots.push({ x, z, kind, yaw: yaw || 0 }); };
+      /* #444 two rules, both learned from the frame rather than from the coordinate: stay outside the plinth (8m from the
+         plaza centre at (0,-26)), and stay clear of the spawn (0,-16.6) - a 4.3m streetlight at 8m of coordinate turned out to
+         be 2m of object because the glTF pivot is not the model's centre, and a pole at 2m fills the frame top to bottom. */
+      const SPAWN = { x: 0, z: -16.6 };
+      const plaza = (x, z, kind, yaw) => {
+        if (Math.hypot(x, z + 26) <= 8) return;
+        if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 10) return;
+        _librarySpots.push({ x, z, kind, yaw: yaw || 0 });
+      };
       for (const [x, z] of [[9, -33], [11, -30], [8, -29], [-10, -31]]) plaza(x, z, 'bench', 0);
-      for (const [x, z] of [[11, -26], [-11, -26], [0, -15]]) plaza(x, z, 'lamp', 0);
+      for (const [x, z] of [[11, -26], [-11, -26]]) plaza(x, z, 'lamp', 0);
       plaza(7.4, -20, 'vehicle', 0);
       plaza(5.6, -18, 'sign', 0);
       for (const [x, z] of [[9, -21], [-8, -22]]) plaza(x, z, 'prop', 0);
