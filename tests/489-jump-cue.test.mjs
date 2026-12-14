@@ -15,8 +15,8 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 /* the cue exists, and it is built from the shared synth rather than its own audio context */
 assert.match(app, /^function sfxHop\(\) \{/m, 'there is one hop cue');
 const hop = app.slice(app.indexOf('function sfxHop() {'), app.indexOf('function sfxThud() {'));
-assert.match(hop, /chime\(\[392, 587\], \.1, 'sine'\);/, 'and it is two oscillators through chime, which carries the mute and volume gates');
-assert.match(hop, /if \(lowData\(\)\) return;/, 'and it respects Low data, the rule sfxThud established for every cue');
+assert.match(hop, /chime\(\[392, 587\], \.1, 'sine', \{ detune: \(Math\.random\(\) \* 2 - 1\) \* 12 \}\);/, 'and it is two oscillators through chime, with a few cents of detune per fire');
+assert.ok(!/lowData\(\)/.test(hop), 'the Low data gate is not the cue\'s job any more: chime() carries it (#490)');
 assert.ok(!/createOscillator|AudioContext/.test(hop), 'it does not open its own audio path');
 
 /* it sounds on the fire, not on the press: a buffered press that never fires must stay silent */
@@ -27,6 +27,15 @@ const fireAt = flush.indexOf('sendEmote(\'jump\');');
 const cueAt = flush.indexOf('sfxHop();');
 assert.ok(fireAt > 0 && cueAt > fireAt, 'the cue comes after the hop actually starts, got ' + fireAt + ' and ' + cueAt);
 assert.ok(flush.indexOf('if (!d.fire) return;') < cueAt, 'and only past the early return');
+
+/* #490 the policy lives on the synth, with one named exception */
+const chime = app.slice(app.indexOf('function chime(freqs, dur, type, opts) {'), app.indexOf('function sfxTick() {'));
+assert.match(chime, /if \(lowData\(\) && !\(opts && opts\.ignoreLowData\)\) return;/, 'chime refuses under Low data unless a caller asks for it by name');
+assert.match(chime, /if \(opts && opts\.detune\) o\.detune\.value = opts\.detune;/, 'and it can detune a fire in cents');
+assert.match(chime, /if \(state\.muted\) return;/, 'mute is still the first gate');
+const tick = app.slice(app.indexOf('function sfxTick() {'), app.indexOf('function sfxTick() {') + 600);
+assert.ok(!/lowData\(\)/.test(tick.split('\n')[1] || ''), 'the UI tick is the named exception: it is the one cue a player asks for by touching the interface');
+assert.match(app, /#490 the named exception to the Low data policy/, 'and the exception is written down where it lives');
 
 /* the other cues are untouched: this adds one call site, it does not move the existing ones */
 assert.equal((app.match(/sfxStamp\(\)/g) || []).length, 2, 'the stamp cue is still called where it was');
