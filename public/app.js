@@ -4710,7 +4710,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   /* #218 a returning player resumes the last city they were in; a first visit, or a city that no longer exists, starts at the hub */
   let startCity = 'elysiumhub';
   try { const rc = JSON.parse(localStorage.getItem('vagro.pref.recent') || '[]'); const cand = rc.find(x => x && x !== 'elysiumhub' && CITY_DEFS[x]); if (cand) startCity = cand; } catch { /* no recent list: hub */ }
-  state.panel = 'none'; setPanel('none'); await loadCity(startCity); inviteJoin(); meetJoin(); inviteFromUrl(); // new players start at the X Layer Hub, the map is one tap away in the menu
+  state.panel = 'none'; setPanel('none'); await revealPrebuild(startCity); inviteJoin(); meetJoin(); inviteFromUrl(); // new players start at the X Layer Hub, the map is one tap away in the menu
   chime([392, 523, 659], .4);
 }
 
@@ -5052,6 +5052,32 @@ function cityLoadPaint(force) {
   if (typeof scheduler !== 'undefined' && scheduler.yield) return scheduler.yield();
   return new Promise(resolve => setTimeout(resolve, 0));
 }
+/* phase two: the landing city is built behind the card. The build stops before the tail, and the tap runs the tail, so a
+   player reading the card is not waiting and the tap only reveals what is already there. */
+let _prebuild = null;
+function landingCity() {
+  try { const last = localStorage.getItem('lk.lastCity'); if (last && last !== 'kerala' && CITY_DEFS[last]) return last; } catch (e) { /* no saved city: the Hub */ }
+  return 'elysiumhub';
+}
+function startPrebuild() {
+  const id = landingCity();
+  if (_prebuild && _prebuild.id === id) return _prebuild.p;
+  if (state.city === id && !state._cityBusy && state._cityReveal) return Promise.resolve(true);
+  const p = loadCity(id, { silent: true }).catch(() => false);
+  _prebuild = { id, p };
+  return p;
+}
+async function revealPrebuild(id) {
+  if (_prebuild && _prebuild.id === id) { let ok = false; try { ok = await _prebuild.p; } catch (e) { ok = false; } }
+  const pb = state._prebuilt;
+  if (pb && pb.id === id && typeof pb.reveal === 'function') {
+    state._prebuilt = null;
+    window.__prebuildUsed = 1; window.__prebuildRevealAt = Math.round(performance.now());
+    return pb.reveal();
+  }
+  window.__prebuildUsed = 0;
+  return loadCity(id);
+}
 /* #368 the tap's own time, not the handler's. A tap that arrives while the city build is running is queued, so the
    handler runs late; recording the handler's clock would hide exactly the dead-button wait the prebuild was not allowed to
    ship. An event's timeStamp is on the performance timeline and is when the input was dispatched. A synthetic tap (a rig's
@@ -5067,20 +5093,23 @@ function noteTap(ev) {
   try { window.__bootTapAt = null; } catch (e) { /* a page without the boot script still records the tap */ }
   return state._tapT;
 }
-function loadCity(id) {
+function loadCity(id, opts) {
   if (id === 'kerala') id = 'elysiumhub'; /* global pass 2 (Glaqz 8-Dec): the Kerala world is retired from play. Old links, saved last-city values and stored rows land at the neutral Hub; the 'kerala' id stays in the code and database untouched. */
   const gen = ++cityLoadGen;
   state._cityBusy = true;
   state._cityLoadMark = { id, t0: performance.now(), tPlay: 0, gen, tTap: state._tapT || null, tapSource: state._tapSource || null };
   state._tapT = null; state._tapSource = null; /* the tap belongs to one load */
   window.__cityLoadMark = state._cityLoadMark;
-  const job = cityLoadTail.then(() => (gen === cityLoadGen ? loadCityBody(id, gen) : false));
+  const job = cityLoadTail.then(() => (gen === cityLoadGen ? loadCityBody(id, gen, opts) : false));
   cityLoadTail = job.then(() => {}, () => {});
   return job;
 }
-async function loadCityBody(id, gen) {
+async function loadCityBody(id, gen, opts) {
   if (gen !== cityLoadGen) return false;
   const alive = () => gen === cityLoadGen;
+  /* phase two: a silent load builds the city and stops before the tail. The tail is the part that touches the player, the
+     stage and the server, so it is kept as a closure and run by the tap. */
+  const silent = !!(opts && opts.silent);
  bumpGoal('city', id);
  clothingAction.hidden=true;
  document.body.classList.remove('lk-crossing-scene');
@@ -5097,11 +5126,11 @@ async function loadCityBody(id, gen) {
   state._protoPrague = false; /* 168a: the preview flag dies with the world it described - traveling onward restores normal city behavior */
   { const gl = document.querySelector('.lk-goal'); if (gl && firstCollected()) gl.style.display = ''; /* #297 the boot restore must not bring the city goal back before the first collect */ const hs = document.querySelector('.lk-hints span'); if (hs && state._protoHints) { hs.textContent = state._protoHints; state._protoHints = null; } } /* 175: restore host HUD texts the preview replaced */
   if (state._protoPres) { const pn = $('presence-num'); if (pn) { pn.textContent = state._protoPres.n; const dim = pn.parentElement && pn.parentElement.querySelector('.lk-pill-dim'); if (dim && state._protoPres.d) dim.textContent = state._protoPres.d; } state._protoPres = null; } // 170: restore the real presence pill
-  showCityLoad('Opening ' + (CITY_DEFS[id] ? CITY_DEFS[id].name : 'this place'), 0.04);
+  if (!silent) showCityLoad('Opening ' + (CITY_DEFS[id] ? CITY_DEFS[id].name : 'this place'), 0.04);
   await cityLoadPaint(true);
   await loadCities(); /* #205: the loading bar is already on screen, so the city data finishes arriving behind it rather than stalling the join with no feedback */
   if (!alive()) return false;
-  showCityLoad('Opening ' + (CITY_DEFS[id] ? CITY_DEFS[id].name : 'this place'), 0.12); /* now the real city name, once the data is here */
+  if (!silent) showCityLoad('Opening ' + (CITY_DEFS[id] ? CITY_DEFS[id].name : 'this place'), 0.12); /* now the real city name, once the data is here */
   if (!alive()) return false;
   if (worldData && worldData.group) { scene.remove(worldData.group); disposeVehicleModel(worldData.group); }
   for (const p of pickups) { scene.remove(p.model); disposeVehicleModel(p.model); p.label.el.remove(); }
@@ -5117,13 +5146,13 @@ async function loadCityBody(id, gen) {
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
   const _kids = new Set(scene.children);
-  worldData = null;
+  if (!silent) worldData = null; /* a silent build keeps the previous world alive: the frame loop reads worldData.groundY and a null between builds crashes it */
   let earlyHandedOff = false; /* #288 once the player is walking, the tail of the build must not put the loader back up */
-  const pace = (done, text) => { if (!alive()) throw cityLoadStop(); if (!earlyHandedOff) showCityLoad(text, done); return earlyHandedOff ? Promise.resolve() : cityLoadPaint(false); };
+  const pace = (done, text) => { if (!alive()) throw cityLoadStop(); if (!earlyHandedOff && !silent) showCityLoad(text, done); return earlyHandedOff ? Promise.resolve() : cityLoadPaint(false); };
   try {
     /* #289 the city hands back a core the moment the world can be stood in, so the player walks while the last of the
        build finishes. ?noearly=1 is the kill switch. */
-    const early = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('noearly') === '1')
+    const early = silent ? undefined : !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('noearly') === '1')
       ? async (prov) => { try { if (prov) { worldData = prov; { const sp0 = firstRunSpawn(prov.spawn ? prov.spawn.x : 0, prov.spawn ? prov.spawn.z : 10); spawnPlayer(sp0[0], sp0[1]); }
           /* #288 the three things the rest of the load would have done before play: close the travel panel (an open panel
              refuses movement), and dress the sky, fog and sun for the destination instead of the city the player left. */
@@ -5145,13 +5174,15 @@ async function loadCityBody(id, gen) {
     const _fail = recordBuildFailure(err, id, 'loadCityBody');
     /* fault containment: a broken city builder must not leave an empty scene. Drop whatever it half-added, then fall back to the Hub (or rethrow if the Hub itself fails) */
     for (const c of [...scene.children]) if (!_kids.has(c)) { scene.remove(c); disposeVehicleModel(c); }
-    worldData = null;
+    if (!silent) worldData = null; /* a failed silent build must not null the world the frame loop is reading: the old one stays until the retry replaces it */
     if (err && err.cityLoadStop) return false;
     console.error('city build failed', id, err);
     if (id === 'elysiumhub' || id === 'kerala') { state._cityBusy = false; state._cityReveal = 0; showBuildFailure(_fail); throw err; /* #295 the screen stays up with a retry rather than an empty world */ }
     pushToast('That city could not load. Taking you to the Hub.', null, true);
     return loadCityBody('elysiumhub', gen);
   }
+  if (!alive()) return false;
+  const revealFn = () => {
   if (!alive()) return false;
   if (!state.monsoon) { scene.background.set(worldData.sky || DUSK_SKY); scene.fog.color.set(worldData.fog || DUSK_FOG); }
   sun.color.set(worldData.sun ? worldData.sun[0] : '#ffc98f'); sun.intensity = state.monsoon ? .8 : (worldData.sun ? worldData.sun[1] : 1.72); // per-city climate tint (design inspiration), monsoon override preserved
@@ -5177,6 +5208,9 @@ async function loadCityBody(id, gen) {
   ping(); pollWorld();
   state._cityReveal = gen;
   return true;
+  };
+  if (silent) { /* built and not shown: the tap runs the tail */ state._prebuilt = { id, gen, reveal: revealFn }; state._cityBusy = false; return true; }
+  return revealFn();
 }
 const PLACE_LL = { elysiumhub: [0, 0] /* symbolic: the Hub is not a real place, pinned at 0,0 on the map */, kerala: [10.5, 76.3], mumbai: [19.08, 72.88], delhi: [28.61, 77.21], dubai: [25.2, 55.27], london: [51.51, -0.13], paris: [48.86, 2.35], newyork: [40.71, -74.01], tokyo: [35.68, 139.69], sydney: [-33.87, 151.21], rio: [-22.91, -43.17], cairo: [30.04, 31.24], capetown: [-33.92, 18.42], singapore: [1.35, 103.82], istanbul: [41.01, 28.98], rome: [41.9, 12.5], berlin: [52.52, 13.4], moscow: [55.75, 37.62], beijing: [39.9, 116.4], seoul: [37.57, 126.98], bangkok: [13.76, 100.5], hongkong: [22.32, 114.17], losangeles: [34.05, -118.24], mexicocity: [19.43, -99.13], buenosaires: [-34.6, -58.38], toronto: [43.65, -79.38], madrid: [40.4169, -3.7033], lisbon: [38.72528, -9.15], amsterdam: [52.37278, 4.89361], marrakesh: [31.63, -8.00889], lima: [-12.06, -77.0375], bogota: [4.711, -74.072], bogotadowntown: [4.59796, -74.07524], lagosisland: [6.4508, 3.3902], /* Update 123: district pin at the SOURCED Primatial Cathedral coordinate (MediaWiki API) - the real district position, explicit on the map */ /* pin coordinate sourced 29 Oct 2026: 4.7110 N, 74.0720 W (30yearweather.com/bogota; corroborated worldcitiesencyclopedia.com/city/bogota-colombia) */ auckland: [-36.8485, 174.7633], lagos: [6.455, 3.394], stockholm: [59.3294, 18.0687], kualalumpur: [3.14778, 101.69528], /* pin coordinate sourced 29 Oct 2026: 3.14778 N, 101.69528 E (en.wikipedia.org/wiki/Kuala_Lumpur; corroborated geodatos.net/en/coordinates/malaysia/kuala-lumpur 3.1412 N, 101.68653 E) */ /* pin coordinate sourced 29 Oct 2026: 59.32938 N, 18.06871 E (geonames.org/2673730/stockholm; corroborated en.wikipedia.org/wiki/Stockholm 59.32944 N, 18.06861 E) */ /* pin coordinate sourced 29 Oct 2026: 6.45407 N, 3.39467 E (geodatos.net/en/coordinates/nigeria/lagos; corroborated en.wikipedia.org/wiki/Lagos 6.45611 N, 3.39361 E; coordmap.com's 6.5244 N disagrees, not used) */ /* pin coordinate sourced 29 Oct 2026: 36.8485 S, 174.7633 E (longitude-latitude-maps.com/city/153_8,Auckland,Auckland,New+Zealand; corroborated en.wikipedia.org/wiki/Auckland 36.8492 S, 174.7653 E) */ nairobi: [-1.28639, 36.81722], jakarta: [-6.18, 106.83], athens: [37.98, 23.73] };
 async function enterPlace(id, name) {
@@ -5601,8 +5635,8 @@ function renderPassport() {
 }
 async function enterWorld() {
   let last = null; try { last = localStorage.getItem('lk.lastCity'); } catch {}
-  if (last && last !== 'kerala' && CITY_DEFS[last]) { await loadCity(last); }
-  else { if (state.city === 'kerala') await loadCity('elysiumhub'); state.panel = 'none'; } // first visit: everyone starts at the X Layer Hub
+  if (last && last !== 'kerala' && CITY_DEFS[last]) { await revealPrebuild(last); }
+  else { if (state.city === 'kerala') await revealPrebuild('elysiumhub'); else if (!state._cityReveal) await revealPrebuild(state.city); state.panel = 'none'; } // first visit: everyone starts at the X Layer Hub
 }
 let myEmote = null, myEmoteAt = 0, emoteRequestSeq=0;
 function syncLocalEmoteTag(){
@@ -5760,8 +5794,9 @@ function boot() {
       startPresence();
       enterWorld();
       meetJoin();
-    } else setStage('onboard');
+    } else { try { startPrebuild(); } catch (e) { /* the tap still works without a prebuild */ } setStage('onboard'); }
   };
+  try { startPrebuild(); } catch (e) { /* a prebuild is an optimisation: the tap and the join work without it */ }
   $('intro-copy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); pushToast('Link copied'); } catch {} };
   /* #49: copy a meet link for this city's landmark — clipboard only, inline text feedback, no pop-up */
   $('meet-link-btn').onclick = async () => {
