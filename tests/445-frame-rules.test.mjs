@@ -66,7 +66,10 @@ assert.match(app, /planCityArt\(city, spots, plan, budget, view\)/, 'the frame r
 assert.match(app, /const view = \{ x: _px - Math\.sin\(cam\.yaw\)/, 'that view is built from the camera, not the origin');
 assert.match(app, /lib: 1 \}\)/, 'placed props are marked as library colliders');
 assert.match(app, /worldData\.camColliders \|\| cols/, 'the footprint test reads the filtered list');
-assert.match(app, /restingDistance\(\)/, 'the hub resting distance is solved once, not per viewport');
+/* #481 the solve takes the field of view the camera will use, so the avatar is the target fraction on a phone as well as a
+   desktop. The old line pinned the no-argument call, which is the fixed-55 solve that made the phone frame 0.14 against a
+   target of 0.19. What stays true is that it is solved from the viewport, not from a table. */
+assert.match(app, /cam\.dist = restingDistance\(baseFov\(\)\)/, 'the hub resting distance is solved from the field of view the camera aims at');
 
 /* 7. and no imported prop spot may sit near the spawn, where a collider would pin the camera again */
 const cities = read('cities.js');
