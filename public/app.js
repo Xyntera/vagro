@@ -4207,6 +4207,7 @@ function loop(t) {
   if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff(); /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
   if (t - (state._mmT || 0) > 120) { state._mmT = t; try { updateMissionMarker(); } catch (e) { /* a marker must never break a frame */ } } /* #328 */
   if (!state._idleArmed && !state._mvSeen) { const _tc = document.getElementById('thumb-cue'); if (_tc && !_tc.hidden) armIdleNudge(); } /* #366 the clock starts on the first frame the player can actually see the pad and move, so the pulse lands 8 s into their session and not 8 s into the page's */
+  _fgCount('block');
   { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city];
     /* #320 one writer for the chip's text and its instruction flag: two of the five branches used to leave the flag from
        whatever the previous screen wrote, so a stale '1' rendered the legend where a crossing line belonged and a stale ''
@@ -4281,7 +4282,7 @@ function loop(t) {
          fired at spawn in any city because the spawn is 4 m outside the ring. A gap of 1.5 m to the collider is reachable
          everywhere, because the collider itself stops the player at the boundary plus .55. */
       if (!state._lmArrived && gapToBase(player.x, player.z, worldData && worldData.landmarkBase) <= 1.5) { state._lmArrived = true; showArrival(nm); fireSparkles(player.x, 1.1, player.z); }
-      if (state._fgDist !== dist || state._fgCity !== state.city) { state._fgDist = dist; state._fgCity = state.city; syncFirstGoal(dist); } /* #163 */
+      if (state._fgDist !== dist || state._fgCity !== state.city) { _fgCount('callSite'); try { const f = window.__fg; f.dist = dist; f.prevDist = state._fgDist; f.px = Math.round(player.x * 10) / 10; f.pz = Math.round(player.z * 10) / 10; f.moved = !!state._moved; } catch (e) {} state._fgDist = dist; state._fgCity = state.city; syncFirstGoal(dist); } /* #163 #509 the counters here answer the two questions: does the block run, and does the rounded distance change when the player walks */
     } else { lh.hidden = true; if (mb) mb.hidden = true; } } }
   const time = t / 1000;
   if (state._trav && player && state.stage === 'play') { const tv = state._trav;
