@@ -3522,18 +3522,24 @@ const PLAZA_NOTCH = {
     };
     world.updateMatrixWorld(true);
     const rejected = [];
+    /* #537 this scan runs once per candidate spawn per arm step, and each probe walked the whole world rebuilding every
+       mesh's world box from its geometry: the same boxes, dozens of times, for a result that cannot change because
+       updateMatrixWorld above has already fixed them. They are built once here and reused, in the same traversal order, so
+       the first hit is the same object and the answer is identical. It was about a quarter of the city build. */
+    const scanMeshes = [];
+    world.traverse(o => { if (o.isMesh && o.visible && o.geometry) scanMeshes.push({ o, bb: new Box3().setFromObject(o) }); });
     const blockedAt = (x, z, back) => {
       const camY = gy + 1.55 + Math.sin(CAM_PITCH) * back;
       const A = new Vector3(x, camY, z + back);            /* the lens */
       const B = new Vector3(x, gy + 1.55, z - 2);          /* two metres past the player */
       const cb = new Box3().setFromPoints([A, B]).expandByScalar(CORRIDOR_R);
       let hit = null;
-      world.traverse(o => {
-        if (hit || !o.isMesh || !o.visible || !o.geometry) return;
-        const bb = new Box3().setFromObject(o);
-        if (!bb.intersectsBox(cb)) return;
+      for (const { o, bb } of scanMeshes) {
+        if (hit) break;
+        if (!o.visible) continue;
+        if (!bb.intersectsBox(cb)) continue;
         const pos = o.geometry.attributes && o.geometry.attributes.position, idx = o.geometry.index;
-        if (!pos) { hit = { col: null, size: 'no position' }; return; }
+        if (!pos) { hit = { col: null, size: 'no position' }; continue; }
         const m = o.matrixWorld, va = new Vector3(), vb = new Vector3(), vc = new Vector3(), sz = new Vector3();
         bb.getSize(sz);
         const triCount = idx ? idx.count / 3 : pos.count / 3;
@@ -3548,11 +3554,11 @@ const PLAZA_NOTCH = {
               hit = { col: o.material && o.material.color ? '#' + o.material.color.getHexString() : null,
                 size: [+sz.x.toFixed(1), +sz.y.toFixed(1), +sz.z.toFixed(1)],
                 at: [+p0.x.toFixed(1), +p0.y.toFixed(1), +p0.z.toFixed(1)] };
-              return;
+              break;
             }
           }
         }
-      });
+      }
       if (hit) rejected.push({ x, z, back, by: hit });
       return !!hit;
     };
