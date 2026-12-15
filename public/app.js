@@ -4913,6 +4913,7 @@ setInterval(() => { try { if (_pcCity === state.city) return; _pcCity = state.ci
 /* #373d one rule, not a patch: while the bottom card is up, the walk hint and the thumb cue are hidden. The card is what
    the player is reading; a hint drawn across it is unreadable text on both. */
 setInterval(() => { try { const el = $('landmark-arrival'); document.body.classList.toggle('lk-card-up', !!(el && !el.hidden)); } catch { /* cosmetic */ } }, 400);
+{ const cb = $('la-close'); if (cb && !cb.dataset.on) { cb.dataset.on = '1'; cb.addEventListener('click', () => { hideArrival(); }); } } /* #550 the card's own way out */
 { const sb = $('la-share-btn'); if (sb && !sb.dataset.on) { sb.dataset.on = '1'; sb.addEventListener('click', () => { shareCard(); }); } }
 { const lh = $('landmark-hint'); if (lh && !lh.dataset.shareon) { lh.dataset.shareon = '1'; lh.addEventListener('click', () => { if (lh.classList.contains('is-share')) reopenStampCard(); }); } }
 { const lb = $('la-leave-btn'); if (lb && !lb.dataset.on) { lb.dataset.on = '1';
