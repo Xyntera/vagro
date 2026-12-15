@@ -38,6 +38,15 @@ const claims = [
     holds: /_travFound\[state\.city\]/.test(app) && !/seedTrav|travFound = r\.player/.test(app)
   },
   {
+    sentence: 'The world is where you left\\u00a0it.',
+    fact: 'the card is only shown for a saved account, and its one tap restores that account rather than creating a new one',
+    holds: /const saved = loadAccount\(\)\?\.playerId;/.test(app)
+        && /head\.textContent = 'The world is where you left\\u00a0it\.'/.test(app)
+        && /\$\('ob-join'\)\.textContent = 'Continue adventure';/.test(app)
+        && /if \(acc && acc\.playerId\) \{\s*state\.account = acc;/.test(app)
+        && /setPoints\(acc\.points \|\| 15\);/.test(app)
+  },
+  {
     sentence: 'Their invite has expired. They were last in ',
     fact: 'the fallback reads the city from the public player route and refuses anyone not seen in 30 days',
     holds: /const recent = seen > 0 && Date\.now\(\) - seen < 30 \* 86400000;/.test(server) && /recent,/.test(server)
