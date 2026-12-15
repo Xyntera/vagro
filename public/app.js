@@ -6620,6 +6620,24 @@ function boot() {
         else {
           const hit = worldData.places.find(p => p.act && Math.hypot(p.x - player.x, p.z - player.z) < (p.r || 6) + 3);
           cur = hit ? hit.act : ''; b.hidden = !hit; if (hit) b.textContent = TXT[hit.act] || 'Open';
+          /* #579 the station pill sat at a fixed 190 px from the bottom, which is where the ride bar's Run and Jump
+             buttons are: measured on a 360x640 phone at a real station, the pill was 77..282 x 406..450 and the Run
+             button 196..268 x 410..454, so the shortcut covered the button a player needs to move. The bar is 84 px off
+             the bottom and grows by a row when a vehicle is parked beside you, so the slot is measured from the bar's
+             own height each tick instead of pinned to a constant that is only right with no car nearby. */
+          if (hit) {
+            const rb = $('ride-bar');
+            const barH = (rb && rb.offsetHeight) ? rb.offsetHeight : 0;
+            const lift = 84 + barH + 8;
+            const want = 'calc(env(safe-area-inset-bottom,0px) + ' + lift + 'px)';
+            if (b.style.bottom !== want) b.style.bottom = want;
+            /* On a short screen with a car parked beside you there is no band between the mission line and the
+               controls. The mission keeps the screen: the panel is still in the menu, the mission has nowhere else. */
+            const fg = $('first-goal');
+            const fgB = (fg && !fg.hidden && fg.getBoundingClientRect().height) ? fg.getBoundingClientRect().bottom : 0;
+            const top = window.innerHeight - lift - b.offsetHeight;
+            if (fgB && top < fgB + 4) b.hidden = true;
+          }
           atBoard = worldData.places.some(p => typeof p.name === 'string' && p.name.charAt(0) === '$' && p.name.indexOf('Tower') > 0 && Math.hypot(p.x - player.x, p.z - player.z) < (p.r || 6) + 29);
         }
       } catch { b.hidden = true; }
