@@ -22,7 +22,7 @@ assert.match(landing, /document\.querySelectorAll\('a\[href="\/play"\]'\)/, 'the
 assert.match(landing, /a\.setAttribute\('href','\/play'\+q\)/, 'with the incoming query attached');
 
 /* 3. the receiving end still reads it (#516), so the two halves meet */
-assert.match(app, /new URLSearchParams\(\(typeof location !== 'undefined' && location\.search\) \|\| ''\)\)\.get\('ref'\)/, 'the join still captures ?ref=');
+assert.match(app, /String\(qs\.get\('ref'\) \|\| ''\)/, 'the join still captures ?ref='); /* #548 the same query string is read once, for ref and for card */
 assert.match(app, /invite: _inviteRef \|\| ''/, 'and still sends it');
 
 /* 4. nothing new was added to the UI: the button and its panel are the ones that were already there */

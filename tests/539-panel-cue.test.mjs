@@ -16,7 +16,7 @@ const cue = body.slice(0, body.indexOf('\nfunction '));
 assert.match(cue, /if \(state\.muted \|\| lowData\(\)\) return/, 'the panel cue obeys mute and Low data like every other cue');
 assert.match(cue, /const ac = audio\(\); if \(!ac \|\| ac\.state !== 'running'\) return/, 'the panel cue waits for a running context, like every other cue in the palette');
 
-const setPanel = src.slice(src.indexOf('function setPanel(p)'));
+const setPanel = src.slice(src.indexOf('function setPanel(p, quiet)')); /* #548 the quiet flag for a programmatic reset */
 const sp = setPanel.slice(0, setPanel.indexOf('\nfunction '));
 assert.match(sp, /sfxPanel\(state\.panel !== 'none'\)/, 'setPanel fires the cue, and tells it whether the panel opened or closed');
 console.log('539 panel cue: present, muted-aware, fired on open and close');
@@ -60,5 +60,11 @@ assert.match(gateBody('closeGate'), /sfxPanel\(false\)/, 'and closing it plays t
 /* 5. #543 the menu is not a setPanel panel, so it was silent - the most-tapped control in the game. And the debounce has to
    be per direction: opening the menu calls setPanel('none') first, which fires the close tone, and a direction-blind
    debounce then dropped the open tone within 120 ms, so the menu would have sounded closed as it opened. */
-assert.match(src, /const setMobileMenu = open => \{\n\s*try \{ sfxPanel\(open\); \}/, 'opening and closing the menu plays the panel cue');
+/* #548 the cue no longer fires as the first statement: it fires after the setPanel('none') reset the menu performs on open, and
+   that reset is quiet, so one gesture makes one tone. The order is pinned in tests/544; here the requirement is only that the
+   menu plays the cue at all. */
+const menuAt = src.indexOf('const setMobileMenu = open => {');
+assert.ok(menuAt > 0, 'the menu setter exists');
+const menuBody = src.slice(menuAt, menuAt + src.slice(menuAt).indexOf('\n  };'));
+assert.match(menuBody, /try \{ sfxPanel\(open\); \}/, 'opening and closing the menu plays the panel cue');
 assert.match(src, /if \(t - _panelAt < \.12 && open === _panelDir\) return; _panelAt = t; _panelDir = open;/, 'the debounce is per direction, so a close followed by an open is two sounds');
