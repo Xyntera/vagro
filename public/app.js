@@ -284,9 +284,10 @@ function sfxPanel(open) {
   if (state.muted || lowData()) return; const ac = audio(); if (!ac || ac.state !== 'running') return;
   const t = ac.currentTime; if (t - _panelAt < .12) return; _panelAt = t;
   const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
-  /* 348/288: at least 40 cents from every other note in the palette, which is the rule tests/501 holds the badge cue to and
-     the same rule this one has to keep - 460 sat 15 cents from the badge's 464 and the suite caught it. */
-  const a = open ? 348 : 288, b = open ? 288 : 348;
+  /* 348/285: at least 40 cents from every other note in the palette, which is the rule tests/501 holds the badge cue to. The
+     first tuning was 460, fifteen cents from the badge's 464; the second was 288, which sat 35.7 cents from the daily drop's
+     294 and was found by the reviewer's ear rather than by a test, because nothing swept this cue. tests/539 now sweeps it. */
+  const a = open ? 348 : 285, b = open ? 285 : 348;
   o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + .08);
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.04, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .085);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .1);
