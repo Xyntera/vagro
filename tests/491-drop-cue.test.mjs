@@ -12,7 +12,11 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
 assert.match(app, /^function sfxDrop\(\) \{/m, 'there is one drop cue');
-const fn = app.slice(app.indexOf('function sfxDrop() {'), app.indexOf('function sfxHop() {'));
+/* #506 the slice used to run to the next cue, so any cue added between the drop and the hop leaked its prose into these
+   assertions: a streak cue saying "a fifth" broke the "not described as a fifth" check below, which is about the drop's
+   own 294/392/494. It now ends at the drop's own closing brace. */
+const dropAt = app.indexOf('function sfxDrop() {');
+const fn = app.slice(dropAt, app.indexOf('\n}', dropAt) + 2);
 assert.match(fn, /chime\(\[294, 392, 494\], \.26, 'sine'\);/, 'three sines rising from 294, through the shared synth');
 assert.ok(!/createOscillator|AudioContext/.test(fn), 'it does not open its own audio path, so every gate applies');
 
