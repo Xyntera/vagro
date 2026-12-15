@@ -13,6 +13,8 @@ assert.ok(css.includes('body:has(#move-hint:not([hidden])) .lk-district-tag'), '
 assert.ok(/body:has\(#move-hint:not\(\[hidden\]\)\) \.lk-district-tag,\s*body:has\(#hub-act:not\(\[hidden\]\)\) \.lk-district-tag \{ bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+ 300px\) !important; \}/.test(css), 'the label steps above the card band on a phone');
 assert.ok(/@media \(max-width: 640px\) \{\s*body:has\(#move-hint/.test(css), 'and only on the screens where they collide');
 /* neither the button nor the card moves */
-assert.ok(css.includes("#hub-act{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 190px);"), 'the station button keeps its own slot');
+/* #579 the button's slot moved from 190px to 238px: 190 sat on the ride bar's Run and Jump row, so the pill is now
+   above the bar (84px of bar plus its measured height plus an 8px gap, with 238 the no-car default the script starts from). */
+assert.ok(css.includes("#hub-act{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 238px);"), 'the station button keeps its own slot');
 assert.ok(!/body:has\(#(hub-act|move-hint)[^{]*\{[^}]*\b(hub-act|move-hint)\b[^{]*bottom/.test(css), 'nothing in the new rule repositions the button or the card');
 console.log('station label: ok');
