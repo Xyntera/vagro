@@ -1327,7 +1327,11 @@ function syncFirstGoal(dist) {
   }
   if (el.dataset.here === '1') el.dataset.here = '';
   if (el.dataset.trav === '1') { el.dataset.trav = ''; if (el.dataset.next === '1') el.dataset.next = ''; _travHelpT0 = 0; if (_travHelpTimer) { clearTimeout(_travHelpTimer); _travHelpTimer = 0; } if (_travTick) { clearInterval(_travTick); _travTick = 0; } }
-  if (state._fgNext && fgNextActive()) {
+  /* #573 the first-session offer was the only case that ever named another city. A returning player who has stamped here and
+     finished the local steps got a hidden pill and an empty corner: the answer to "is there anywhere else" was only in the
+     menu, which is where a session goes to die. The offer now also stands when there is nothing local left to do. */
+  const nowhereLocal = (missionStep() == null && !!state._fgStamp);
+  if ((state._fgNext && fgNextActive()) || nowhereLocal) {
     const lab = $('first-goal-label'), num = $('first-goal-count');
     if (lab && lab.textContent !== 'Visit another city') lab.textContent = 'Visit another city';
     if (num && num.textContent !== '') num.textContent = '';
