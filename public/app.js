@@ -1377,6 +1377,19 @@ function dailyGoalLocal(g) {
   return false;
 }
 /* #256 the HUD always carries one unfinished daily goal, and it moves on the moment that goal completes. */
+/* #581 the count without the direction is the bug, not the count. Measured on a fresh player at 393x873: from 37 s to the
+   end of a six-minute session the only thing on screen was "Collect X Layer shard 2/5", while the player walked 85 m in a
+   straight line to the map edge and the points froze. The mission pill retires after the first session (#209) and this line
+   takes over, so a returning player got less direction than a first-timer. The nearest live item's distance goes in the
+   count slot, from the same pickups array the world beam and the collect chip read, so the two cannot disagree. */
+function collectCountText(have, need) {
+  let cs = have + '/' + need;
+  if (!player) return cs;
+  let bd = Infinity;
+  for (const q of pickups) { if (!q.alive) continue; const d = Math.hypot(q.x - player.x, q.z - player.z); if (d < bd) bd = d; }
+  if (bd < Infinity) { const d = Math.round(bd); if (d > 1) cs += ' · ' + d + ' m'; }
+  return cs;
+}
 function syncDailyLine() {
   const el = $('daily-line'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
@@ -1437,7 +1450,8 @@ function syncDailyLine() {
       const near = (() => { const t = missionTarget(); if (!t || t.kind !== 'collect') return null; return pickups.find(q => q.alive && q.x === t.x && q.z === t.z) || null; })();
       const collectLabel = near && near.type ? 'Collect ' + itemLabel(near.type) : (cg ? cg[1] : 'Collect 5 items');
       if (dl && dl.textContent !== collectLabel) dl.textContent = collectLabel;
-      if (dc && dc.textContent !== have + '/' + (cg ? cg[2] : 5)) dc.textContent = have + '/' + (cg ? cg[2] : 5);
+      const cntTxt = collectCountText(have, cg ? cg[2] : 5);
+      if (dc && dc.textContent !== cntTxt) dc.textContent = cntTxt;
       el.hidden = false; return; } }
   const s = goalState(); let pick = null;
   /* #309 the HUD keeps the goal it first showed. It used to re-pick every 3 s from the goals that can be finished
@@ -1467,16 +1481,7 @@ function syncDailyLine() {
      over, so a player who comes back gets less direction than a first-timer - the wrong way round. The nearest item's
      distance goes in the same slot the count uses, so the two cannot disagree, and it is deliberately not gated on the
      first session: this is the line every player has. */
-  let cs = n + '/' + pick[2];
-  /* The distance follows this line's own goal, not the mission queue's step: measured on the live build, a player who had
-     collected two items but not yet stamped had the queue on 'stamp' while this line was the only thing on screen, and
-     missionTarget() answers null unless the queue is on collect. So the nearest live item is read directly from the same
-     pickups array the beam and the chip use. */
-  if (pick[0] === 'collect' && player) {
-    let bd = Infinity;
-    for (const q of pickups) { if (!q.alive) continue; const d = Math.hypot(q.x - player.x, q.z - player.z); if (d < bd) bd = d; }
-    if (bd < Infinity) { const d = Math.round(bd); if (d > 1) cs += ' · ' + d + ' m'; }
-  }
+  const cs = pick[0] === 'collect' ? collectCountText(n, pick[2]) : n + '/' + pick[2];
   if (cnt && cnt.textContent !== cs) cnt.textContent = cs;
   el.hidden = false;
 }
