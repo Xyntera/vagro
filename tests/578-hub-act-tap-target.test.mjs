@@ -11,6 +11,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+
 const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
 
 function rule(selector) {
@@ -36,4 +38,23 @@ test('the label stays on the middle line when the min-height sets the height', (
 
 test('the station pill is still the one the game hides and shows', () => {
   assert.match(css, /#hub-act\[hidden\]\{display:none\}/, 'hidden still wins over the new display value');
+});
+
+test('the pill sits above the ride bar, not on its Run and Jump row', () => {
+  /* Measured at a real station on a 360x640 phone: the pill was 77..282 x 406..450 and the Run button 196..268 x
+     410..454, so the shortcut covered the button that moves the player. The bar is 84 px off the bottom and grows a
+     row when a vehicle is parked beside you, so the slot is measured from the bar's own height. */
+  const i = app.indexOf("b.id = 'hub-act'");
+  assert.ok(i > 0, 'the station pill is created');
+  const slice = app.slice(i, i + 2600);
+  assert.match(slice, /const barH = \(rb && rb\.offsetHeight\) \? rb\.offsetHeight : 0;/, 'the slot is measured from the ride bar height');
+  assert.match(slice, /const lift = 84 \+ barH \+ 8;/, 'the bar bottom offset, its height and an 8 px gap');
+  assert.match(slice, /b\.style\.bottom = want;/, 'the pill is placed with that slot');
+  assert.match(slice, /if \(fgB && top < fgB \+ 4\) b\.hidden = true;/, 'and it yields to the mission line when a short screen leaves no room');
+});
+
+test('the stylesheet fallback is the same slot, not the old 190 px', () => {
+  const r = rule('#hub-act');
+  assert.match(r, /bottom:calc\(env\(safe-area-inset-bottom,0px\) \+ 238px\)/, 'the pre-script position is the no-car slot');
+  assert.ok(!/\+ 190px/.test(r), 'the position that sat on the Run button is gone');
 });
