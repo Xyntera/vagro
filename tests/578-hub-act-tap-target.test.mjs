@@ -66,8 +66,15 @@ test('the station pill cannot run under the right rail', () => {
   assert.match(r, /max-width:calc\(100vw - 120px\)/, 'the pill is capped at the width left of the rail');
   assert.match(r, /overflow:hidden/, 'and clips rather than spilling if a label ever exceeds it');
   /* #582 a silent cut is worse than a visible one: with overflow hidden and no ellipsis a long label would simply end. */
-  assert.match(r, /text-overflow:ellipsis/, 'and says so with an ellipsis rather than cutting silently');
-  assert.match(r, /white-space:nowrap/, 'on one line');
+  /* #582 text-overflow does not apply to a flex container's anonymous text item, so the ellipsis lives on a real child
+     box with min-width:0, the same shape as .pp-who #pp-name. The button keeps the flex centring and the cap. */
+  const span = /#hub-act>span\{([^}]*)\}/.exec(css);
+  assert.ok(span, 'the label has its own span');
+  assert.match(span[1], /min-width:0/, 'the span can shrink');
+  assert.match(span[1], /text-overflow:ellipsis/, 'and reports the cut with an ellipsis');
+  assert.match(span[1], /white-space:nowrap/, 'on one line');
+  assert.match(app, /const bl = document\.createElement\('span'\); bl\.id = 'hub-act-label'; b\.appendChild\(bl\);/, 'the game writes the label into that span');
+  assert.match(app, /if \(hit\) bl\.textContent = \(window\.innerWidth < 400 \? TXT_NARROW : TXT\)/, 'and sets it there, not on the button');
   const i = app.indexOf("const TXT = { launchpad:");
   assert.ok(i > 0, 'the label map exists');
   const slice = app.slice(i, i + 1600);

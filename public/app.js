@@ -6634,6 +6634,9 @@ function boot() {
   $('btn-goals').onclick = () => setPanel('goals');
   { // Elysium Hub stations: a one-tap button appears next to a station (Launchpad, Badges, Travel)
     const b = document.createElement('button'); b.id = 'hub-act'; b.type = 'button'; b.hidden = true; document.body.appendChild(b);
+    /* #582 the label lives in its own span: text-overflow does not apply to a flex container's anonymous text item, so the
+       ellipsis the cap needs only renders when the text is a child box that can shrink. */
+    const bl = document.createElement('span'); bl.id = 'hub-act-label'; b.appendChild(bl);
     const TXT = { launchpad: 'Open the Launchpad', passport: 'Open Badges and Passport', travel: 'Choose where to travel' };
     /* #580 the pill is centred, and the right rail of move buttons starts 52 px from the right edge, so the widest
        label it can carry is the viewport minus 120 px. "Open Badges and Passport" is 255 px, which is over the rail
@@ -6648,7 +6651,7 @@ function boot() {
         if (state.city !== 'elysiumhub' || !player || !worldData || !worldData.places || state.panel !== 'none' || state.transit) { b.hidden = true; }
         else {
           const hit = worldData.places.find(p => p.act && Math.hypot(p.x - player.x, p.z - player.z) < (p.r || 6) + 3);
-          cur = hit ? hit.act : ''; b.hidden = !hit; if (hit) b.textContent = (window.innerWidth < 400 ? TXT_NARROW : TXT)[hit.act] || 'Open';
+          cur = hit ? hit.act : ''; b.hidden = !hit; if (hit) bl.textContent = (window.innerWidth < 400 ? TXT_NARROW : TXT)[hit.act] || 'Open';
           /* #579 the station pill sat at a fixed 190 px from the bottom, which is where the ride bar's Run and Jump
              buttons are: measured on a 360x640 phone at a real station, the pill was 77..282 x 406..450 and the Run
              button 196..268 x 410..454, so the shortcut covered the button a player needs to move. The bar is 84 px off
