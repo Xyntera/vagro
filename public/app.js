@@ -289,6 +289,12 @@ function sfxDrop() { /* #198 batch 8: the daily drop is a once-a-day reward and 
    is deliberately not claimed as validated by a real session. */
 let _badgeBurst = { t: 0, n: 0 };
 function badgeCueGain(n) { return n <= 1 ? .2 : n === 2 ? .1 : 0; }
+/* #506 the streak pill was the one thing on a returning player's screen that says they were here before, and it appeared
+   in silence. Day one stays quiet on purpose: a first day is not a return, and a cue for it would be a cue for arriving.
+   From day two the pill gets two notes rising 855 to 1141, a fifth at least 49 cents from every number the other cues play,
+   so it is not the pickup ladder and not the badge bell. Fired once per session, on the pill becoming visible, because
+   showVisit can run again on the same screen and a repeat would be a cue for a refresh rather than for the streak. */
+function sfxStreak() { chime([855, 1141], .12, 'sine'); }
 function sfxBadge() {
   const now = performance.now();
   if (now - _badgeBurst.t > 10000) _badgeBurst.n = 0;
@@ -2940,7 +2946,7 @@ function showVisit(v) {
          a second session resumed, and the streak pill - the only thing on that screen that says they were here before - waited for
          their first pickup. It now shows from the first frame for a player who has stamped before this session (_fgStamp), which is
          the same flag the phone chip already reads for exactly this case. No new words: the pill and its sentence already exist. */
-      if (n >= 1 && (firstCollected() || state._fgStamp)) { pill.textContent = n + ' day streak'; pill.title = n === 1 ? 'Day one of a streak. Come back tomorrow to keep it.' : n + ' days in a row. Come back tomorrow to keep it.'; pill.hidden = false; } else pill.hidden = true; }
+      if (n >= 1 && (firstCollected() || state._fgStamp)) { pill.textContent = n + ' day streak'; pill.title = n === 1 ? 'Day one of a streak. Come back tomorrow to keep it.' : n + ' days in a row. Come back tomorrow to keep it.'; pill.hidden = false; if (n >= 2 && !state._streakCue) { state._streakCue = 1; sfxStreak(); } /* #506 the cue rides the pill becoming visible, so it cannot fire for a streak the player cannot see */ } else pill.hidden = true; }
     /* #304 (main, 8:25am): no return line for now. The pill already says the streak and the goal pill already
        says what is next, so a line repeating both is noise. It comes back only when the game can say something
        true that is not already on screen - someone else stamped here, a goal reset, a new item. */
