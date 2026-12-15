@@ -273,7 +273,7 @@ function sfxTick() {
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .07);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .09);
 }
-let _panelAt = 0;
+let _panelAt = 0, _panelDir = null;
 function sfxPanel(open) {
   /* #198 batch 9: the panel system was silent. Every button inside a panel ticked, and opening the panel itself - the single
      most-tapped surface in a first session: Menu, Goals, Travel, Passport, Settings - made no sound at all, so the biggest
@@ -282,7 +282,7 @@ function sfxPanel(open) {
      button press. Mute, the volume pref and an unlocked context all apply exactly as they do to every other cue; it is 80 ms
      of one sine and it shares the tick's debounce shape so a fast open/close cannot stack. */
   if (state.muted || lowData()) return; const ac = audio(); if (!ac || ac.state !== 'running') return;
-  const t = ac.currentTime; if (t - _panelAt < .12) return; _panelAt = t;
+  const t = ac.currentTime; if (t - _panelAt < .12 && open === _panelDir) return; _panelAt = t; _panelDir = open; /* #543 the debounce is per direction: a close immediately followed by an open is two gestures, and dropping the second is how a panel ends up sounding closed when it opened */
   const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
   /* 348/285: at least 40 cents from every other note in the palette, which is the rule tests/501 holds the badge cue to. The
      first tuning was 460, fifteen cents from the badge's 464; the second was 288, which sat 35.7 cents from the daily drop's
@@ -6584,6 +6584,7 @@ gamesWire();
   // One labeled menu on every screen: the world keeps movement and nearby actions.
   const mmenuQ = window.matchMedia('(max-width: 640px), (max-height: 500px) and (orientation: landscape)');
   const setMobileMenu = open => {
+    try { sfxPanel(open); } catch (e) {} /* #543 the menu is the most-tapped control in the game and it opened silently - it does not go through setPanel */
     $('mmenu').hidden = !open;
     document.body.classList.toggle('lk-menu-open',open);
     if(open){closeRideSheets();setPanel('none');state._resetInput?.();$('camera-distance').max=String(Math.max(15,cam.dist));syncCameraDistance();$('menu-close').focus();menuFadeSync();}
