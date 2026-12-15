@@ -183,7 +183,7 @@ export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkNa
   return {refresh,tick,clear,/* #551 a stamped landmark is done, so the top bar must stop pointing at it: measured right after a first stamp, it still read
      "Eiffel Tower (Paris) · 5 m away · nearby" while the line below had already moved on to the next city. Narrow on purpose -
      it clears only when the selected stop sits on this city's landmark base, so a taxi, a bay or a discovery is never cleared. */
-  clearStampedLandmark(){ const lb=(getWorld()||{}).landmarkBase; if(selected&&lb&&Math.hypot(selected.x-lb.x,selected.z-lb.z)<1)clear(); },
+  clearStampedLandmark(){ const lb=(getWorld()||{}).landmarkBase, nm=getLandmarkName&&getLandmarkName(); if(!selected)return; /* the landmark stop is a place, not the base: match it by the landmark's own name first, and fall back to the base's ring so a renamed stop still clears */ const byName=!!(nm&&String(selected.name||'').indexOf(nm)===0); const ring=(getWorld()||{}).landmarkArrivalR||8; const byRing=!!(lb&&Math.hypot(selected.x-lb.x,selected.z-lb.z)<=ring+4); if(byName||byRing)clear(); },
   clearCompletedDiscovery(){if(selected?.discovery&&!(getDiscovery?getDiscovery():[]).some(q=>q.current&&q.number===selected.number&&q.x===selected.x&&q.z===selected.z))clear();},chooseStage,chooseTaxiArrival,chooseTarget,get selectedVehicle(){return selected?.vehicle&&mapWorld===getWorld()&&vehicles().some(q=>q.vehicleId===selected.vehicleId)?selected.vehicleId:null;}};
 }
 
