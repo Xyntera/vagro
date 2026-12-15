@@ -2056,9 +2056,26 @@ function inviteWire() {
   $('invite-accept').onclick = inviteAccept;
   $('invite-go').onclick = async () => { const v = $('invite-enter').value; inviteSet('invite-msg', ''); if (_inviteBusy) return; inviteBusy(true); const okp = await invitePeek(v); inviteBusy(false); if (!okp) { if (!$('invite-msg').textContent) inviteSet('invite-msg', 'Enter the 6 letter code.'); } else $('invite-enter').value = ''; };
   $('invite-copy').onclick = async () => { if (!_inviteLink) return; try { await navigator.clipboard.writeText(_inviteLink); inviteSet('invite-msg', 'Link copied.'); } catch { inviteSet('invite-msg', _inviteLink); } };
-  $('invite-share').onclick = async () => { if (!_inviteLink) return; if (navigator.share) { try { await navigator.share({ title: 'Vagro', text: 'Join me in Vagro. This invite lasts 10 minutes.', url: _inviteLink }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(_inviteLink); inviteSet('invite-msg', 'Link copied.'); } catch { inviteSet('invite-msg', _inviteLink); } };
+  $('invite-share').onclick = async () => { if (!_inviteLink) return; if (navigator.share) { try { await navigator.share({ title: 'Vagro', text: 'Join me in Vagro.', url: _inviteLink }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(_inviteLink); inviteSet('invite-msg', 'Link copied.'); } catch { inviteSet('invite-msg', _inviteLink); } };
 }
-async function inviteFromUrl() { let c = ''; try { c = new URLSearchParams(location.search).get('invite') || ''; } catch {} if (c) { const ok = await invitePeek(c); if (!ok) { const pn = $('invite-panel'); if (pn) pn.hidden = false; } } }
+/* #559 an expired code is not a refusal. The link also carries &ref=<inviter id>, so a stranger who opens it a day later still
+   lands in the city their friend was in, with one line saying what happened instead of an error panel. If the inviter is
+   unknown, or has no city, we cannot place them - and there is no case where a clicked invite link ends in a refusal. */
+async function inviteFallback() {
+  let id = '';
+  try { const q = new URLSearchParams(location.search); id = q.get('ref') || q.get('join') || ''; } catch { /* no url: nothing to resolve */ }
+  if (!/^p_[a-z0-9]{6,40}$/i.test(id) || id === state.account?.playerId) { pushToast('That invite has expired.', 'invite', true); return; }
+  try {
+    const p = await boundedRead('/players/' + encodeURIComponent(id));
+    const city = p && p.player && p.player.city;
+    if (city) {
+      if (city !== state.city) { const ok = await loadCity(city); if (ok) { pushToast('Their invite has expired, but here is where they were.', 'invite', true); return; } }
+      else { pushToast('Their invite has expired, but this is where they were.', 'invite', true); return; }
+    }
+  } catch { /* a failed lookup falls through to the hub, never to an error */ }
+  pushToast('That invite has expired. You are in the hub.', 'invite', true);
+}
+async function inviteFromUrl() { let c = ''; try { c = new URLSearchParams(location.search).get('invite') || ''; } catch {} if (c) { const ok = await invitePeek(c); if (!ok) { const pn = $('invite-panel'); if (pn) pn.hidden = true; await inviteFallback(); } } }
 /* #76 invite link: vagro.xyz/?join=<inviter id> puts you next to the inviter if they were seen in the last 5 minutes. Runs once per page load; any failure leaves the normal spawn. */
 let _inviteDone = false;
 async function inviteJoin() {
