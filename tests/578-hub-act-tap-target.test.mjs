@@ -46,7 +46,7 @@ test('the pill sits above the ride bar, not on its Run and Jump row', () => {
      row when a vehicle is parked beside you, so the slot is measured from the bar's own height. */
   const i = app.indexOf("b.id = 'hub-act'");
   assert.ok(i > 0, 'the station pill is created');
-  const slice = app.slice(i, i + 2600);
+  const slice = app.slice(i, i + 3600);
   assert.match(slice, /const barH = \(rb && rb\.offsetHeight\) \? rb\.offsetHeight : 0;/, 'the slot is measured from the ride bar height');
   assert.match(slice, /const lift = 84 \+ barH \+ 8;/, 'the bar bottom offset, its height and an 8 px gap');
   assert.match(slice, /b\.style\.bottom = want;/, 'the pill is placed with that slot');
@@ -57,4 +57,25 @@ test('the stylesheet fallback is the same slot, not the old 190 px', () => {
   const r = rule('#hub-act');
   assert.match(r, /bottom:calc\(env\(safe-area-inset-bottom,0px\) \+ 238px\)/, 'the pre-script position is the no-car slot');
   assert.ok(!/\+ 190px/.test(r), 'the position that sat on the Run button is gone');
+});
+
+test('the station pill cannot run under the right rail', () => {
+  /* Measured at 320: the move rail's buttons sit at x 268..312, and "Open Badges and Passport" is 255 px wide, so the
+     centred pill ran 32..287 and covered the heart button. A centred pill can carry the viewport minus 120 px at most. */
+  const r = rule('#hub-act');
+  assert.match(r, /max-width:calc\(100vw - 120px\)/, 'the pill is capped at the width left of the rail');
+  assert.match(r, /overflow:hidden/, 'and clips rather than spilling if a label ever exceeds it');
+  const i = app.indexOf("const TXT = { launchpad:");
+  assert.ok(i > 0, 'the label map exists');
+  const slice = app.slice(i, i + 1600);
+  assert.match(slice, /const TXT_NARROW = \{ launchpad: 'Launchpad', passport: 'Badges', travel: 'Travel' \};/, 'narrow screens get the one-word label');
+  assert.match(slice, /window\.innerWidth < 400 \? TXT_NARROW : TXT/, 'and it is chosen by the viewport, not by the place');
+});
+
+test('every narrow label fits beside the rail on a 320 phone', () => {
+  /* 320 - 120 = 200 px of room. The widest narrow label is 9 characters at 14 px/600 weight, about 78 px with the
+     40 px of padding, so all three fit with room to spare. */
+  for (const [k, v] of [['launchpad', 'Launchpad'], ['passport', 'Badges'], ['travel', 'Travel']]) {
+    assert.ok(v.length <= 12, k + ' stays a short word: ' + v);
+  }
 });

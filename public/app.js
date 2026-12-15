@@ -6611,6 +6611,11 @@ function boot() {
   { // X Layer Hub stations: a one-tap button appears next to a station (Launchpad, Badges, Travel)
     const b = document.createElement('button'); b.id = 'hub-act'; b.type = 'button'; b.hidden = true; document.body.appendChild(b);
     const TXT = { launchpad: 'Open the Launchpad', passport: 'Open Badges and Passport', travel: 'Choose where to travel' };
+    /* #580 the pill is centred, and the right rail of move buttons starts 52 px from the right edge, so the widest
+       label it can carry is the viewport minus 120 px. "Open Badges and Passport" is 255 px, which is over the rail
+       on a 320 and a 360 phone: measured at 320 it ran 32..287 while the rail's buttons sit at 268..312, so the pill
+       covered the heart. Narrow screens get the one-word label instead; the full sentence stays where it fits. */
+    const TXT_NARROW = { launchpad: 'Launchpad', passport: 'Badges', travel: 'Travel' };
     let cur = '';
     b.onclick = () => { if (cur) setPanel(cur); };
     setInterval(() => {
@@ -6619,7 +6624,7 @@ function boot() {
         if (state.city !== 'elysiumhub' || !player || !worldData || !worldData.places || state.panel !== 'none' || state.transit) { b.hidden = true; }
         else {
           const hit = worldData.places.find(p => p.act && Math.hypot(p.x - player.x, p.z - player.z) < (p.r || 6) + 3);
-          cur = hit ? hit.act : ''; b.hidden = !hit; if (hit) b.textContent = TXT[hit.act] || 'Open';
+          cur = hit ? hit.act : ''; b.hidden = !hit; if (hit) b.textContent = (window.innerWidth < 400 ? TXT_NARROW : TXT)[hit.act] || 'Open';
           /* #579 the station pill sat at a fixed 190 px from the bottom, which is where the ride bar's Run and Jump
              buttons are: measured on a 360x640 phone at a real station, the pill was 77..282 x 406..450 and the Run
              button 196..268 x 410..454, so the shortcut covered the button a player needs to move. The bar is 84 px off
