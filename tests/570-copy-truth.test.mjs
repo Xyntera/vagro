@@ -22,8 +22,9 @@ const claims = [
   },
   {
     sentence: 'Mint one on Elysium to keep them across devices.',
-    fact: 'the on-chain stamps are read from the connected wallet, so the same wallet on another device sees them',
+    fact: 'a stamp is WRITTEN on chain by the connected wallet and read back from the same wallet, so the sentence needs both halves',
     holds: /function stampsOf\(address player\)/.test(elysium) && /stampsOf\(account\)/.test(elysium)
+        && /function stamp\(uint8 cityId\)/.test(elysium) && /c\.stamp\(cityId\)/.test(elysium)
   },
   {
     sentence: 'Sign in with the same email you used here to get the explorer itself back on another phone.',
@@ -51,16 +52,38 @@ for (const c of claims) {
   });
 }
 
+/* The strings a player can actually read. A global scan for string literals is not usable here: one apostrophe inside a
+   double-quoted string and the matcher swallows half the file. Instead, take the two shapes that put text on screen - a
+   toast, and an assignment to .textContent - as whole expressions, so a concatenation is scanned in full, and then take the
+   text nodes out of the html. */
+const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1 ');
+const literalsIn = (expr) => [...expr.matchAll(/'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"|`((?:\\.|[^`\\])*)`/g)].map(m => m[1] ?? m[2] ?? m[3] ?? '');
+const spokenCopy = () => {
+  const src = strip(app);
+  const out = [];
+  for (const m of src.matchAll(/pushToast\(([^;]*?)\)\s*;/g)) out.push(...literalsIn(m[1]));
+  for (const m of src.matchAll(/\.textContent\s*=\s*([^;]*);/g)) out.push(...literalsIn(m[1]));
+  for (const m of html.matchAll(/>([^<>]{8,300})</g)) out.push(m[1]);
+  return out;
+};
+
+test('the scanner can see the sentence it was written for', () => {
+  /* without this, a refactor that stops seeing concatenations would leave the negative below passing on nothing */
+  const spoken = spokenCopy();
+  assert.ok(spoken.some(t => /Stamps are kept with this explorer/.test(t)), 'the passport line is visible to the scanner');
+  assert.ok(spoken.length > 40, 'the scanner found a plausible number of strings, not two: ' + spoken.length);
+});
+
 test('no sentence claims a stamp is lost on refresh, close or reload', () => {
-  /* Only the strings that reach the screen: a toast, or text written into an element. The whole-file version of this test
-     matched comments, which is how a check turns into noise. The shape matters as much as the wording - "your stamps reset
-     when you close the game" and "stamps do not survive a reload" both say the false thing and neither uses the old phrase. */
-  const spoken = [];
-  for (const m of app.matchAll(/pushToast\((['"])((?:\\.|(?!\1).)*)\1/g)) spoken.push(m[2]);
-  for (const m of app.matchAll(/\.textContent\s*=\s*(['"])((?:\\.|(?!\1).)*)\1/g)) spoken.push(m[2]);
-  for (const m of html.matchAll(/>([^<>]{8,200})</g)) spoken.push(m[1]);
-  const bad = spoken.filter(t => /stamps?/i.test(t)
+  /* the shape, not the literal: "your stamps reset when you close the game" and "stamps do not survive a reload" both say
+     the false thing and neither uses the old phrase */
+  const bad = spokenCopy().filter(t => /stamps?/i.test(t)
     && /\b(reset|resets|lost|gone|cleared|disappear|not survive|do not survive)\b/i.test(t)
     && /\b(refresh|refreshing|reload|reloading|close|closing|session)\b/i.test(t));
-  assert.deepEqual(bad, [], 'a sentence a player can read claims stamps are lost: ' + bad.join(' / '));
+  assert.deepEqual(bad, [], 'a string a player can read claims stamps are lost: ' + bad.join(' / '));
+});
+
+test('the three-part test would catch the old sentence', () => {
+  const planted = 'Stamps reset when you refresh or close the game.';
+  assert.ok(/stamps?/i.test(planted) && /\b(reset|resets|lost|gone|cleared)\b/i.test(planted) && /\b(refresh|reload|close|session)\b/i.test(planted));
 });
