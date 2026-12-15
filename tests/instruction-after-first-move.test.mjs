@@ -11,7 +11,8 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 assert.ok(app.includes('function firstCollected() { return (state._collected || 0) >= 1 || !!state._mvSeen; }'),
   'the first instruction is armed by the first move as well as by the first collect');
 /* the three surfaces that read it all follow, without their own gates */
-assert.ok(app.includes("if (phoneHud && !state._remember && (firstCollected() || state._fgStamp)) {"),
+/* #511 the chip is no longer gated on a collect: measured dead fallback (#509/#510) left a phone player with no mission line at all */
+assert.ok(app.includes("if (phoneHud && !state._remember) {"),
   'the phone chip (the instruction on a phone) reads that gate');
 assert.ok(app.includes("if (gl && firstCollected()) gl.style.display = '';"), 'so does the city goal bar');
 /* _mvSeen is still written by the frame loop on a real move, and only there */

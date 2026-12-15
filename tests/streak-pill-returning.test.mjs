@@ -14,7 +14,8 @@ assert.ok(app.includes("if (n >= 1 && (firstCollected() || state._fgStamp)) { pi
 assert.ok(!/if \(n >= 0/.test(app), 'a zero streak is still not a badge');
 assert.ok(app.includes("pill.textContent = n + ' day streak'"), 'the sentence is the one that already existed');
 /* the flag it reads is the same one the phone chip uses for the same case, and it is set from the server count */
-assert.ok(app.includes("if (phoneHud && !state._remember && (firstCollected() || state._fgStamp)) {"),
+/* #511 the chip keys on the return line and no longer on a collect; the streak pill above still reads both */
+assert.ok(app.includes("if (phoneHud && !state._remember) {"),
   'the chip already reads this flag for the same reason');
 assert.ok(app.includes("if (state._fgStamp == null) { try { state._fgStamp = (Number(state._stampsEver) || 0) >= 1; }"),
   'and the flag is the server lifetime count, not a local guess');
