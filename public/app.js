@@ -5894,8 +5894,9 @@ function updateGate() {
   b.style.display = ''; b.textContent = k === 'air' ? 'Fly somewhere' : k === 'road' ? 'Drive somewhere' : 'Take the ferry';
   b.setAttribute('aria-label', b.textContent); // #202: the spoken name follows the visible words (it used to stay "Travel from here")
 }
-function closeGate(){$('panel-gate').hidden=true;document.body.classList.remove('lk-gate-open');state._resetInput?.();}
+function closeGate(){ if(!$('panel-gate').hidden){ try { sfxPanel(false); } catch (e) {} } $('panel-gate').hidden=true;document.body.classList.remove('lk-gate-open');state._resetInput?.();}
 function openGate(kind) {
+  try { sfxPanel(true); } catch (e) {} /* #198 batch 11: the gate is how a player leaves a city and it opened silently */
   closeRideSheets();state._resetInput?.();
   const sourceWorld=worldData,sourceCity=state.city,sourceGen=state._cityGen,sourceAccount=state.account?.playerId;
   const current=()=>worldData===sourceWorld&&state.city===sourceCity&&state._cityGen===sourceGen&&state.account?.playerId===sourceAccount&&!$('panel-gate').hidden;
@@ -7499,7 +7500,7 @@ const DM = { mode:'inbox',peer: null, timer: null, gen: 0, polling: false, loadi
 function dmApi(p, body) { return api('/players/' + state.account.playerId + p, body === undefined ? undefined : { method: 'POST', body: JSON.stringify(body) }); }
 const dmLive = (gen, id) => SOCIAL_ON && gen === DM.gen && DM.peer && DM.peer.id === id && state.panel === 'dm';
 /* ---------- world text chat (global + area rooms) ---------- */
-const CHAT = { bgSeen: 0, tab: 'global', seen: 0, timer: null, gen: 0, busy: false, roomShown: '' };
+const CHAT = { bgSeen: 0, tab: 'global', seen: 0, timer: null, gen: 0, busy: false, roomShown: '', filled: false };
 const chatRoomKey = () => CHAT.tab === 'area' ? 'city:' + state.city : 'global';
 function chatStatus(t, err) { const el = $('chat-status'); el.textContent = t || ''; el.style.color = err ? '#e88' : ''; }
 function chatSyncTabs() {
@@ -7530,6 +7531,7 @@ async function chatFetch(gen) {
     const r = await api('/players/' + state.account.playerId + '/chat?room=' + encodeURIComponent(room) + '&after=' + CHAT.seen);
     if (gen !== CHAT.gen) return;
     if (r.messages && r.messages.length) chatAppend(r.messages);
+    CHAT.filled = true; /* #198 batch 11: from here on a line from someone else is news, not history */
   } catch (e) { if (gen === CHAT.gen) chatStatus(e.message, true); }
   finally { CHAT.busy = false; }
 }
@@ -7540,6 +7542,10 @@ function chatAppend(list) {
     if (!(m.id > CHAT.seen)) continue;
     CHAT.seen = m.id;
     const mine = !!(state.account && m.sender === state.account.playerId);
+    /* #198 batch 11: the same silence from the other side. chatBgPoll covers a line that lands while you are walking; this
+       covers one that lands while you are reading the thread. CHAT.filled gates the first paint, which is history rather
+       than news, so opening the panel does not fire the cue for every line already in it. */
+    if (!mine && CHAT.filled) { try { sfxRecv(); } catch (e) {} }
     { const RR = !mine && remotes.get(m.sender); const age = m.at ? Date.now() - new Date(m.at).getTime() : 0; if (RR && age < 15000 && typeof m.body === 'string' && m.body) { if (RR.bub) RR.bub.el.remove(); RR.bub = makeLabel('lk-say', esc(m.body.length > 60 ? m.body.slice(0, 57) + '...' : m.body)); RR.sayT = Date.now() + 6000; } }
     const li = document.createElement('li');
     li.className = 'lk-chat-msg' + (mine ? ' is-mine' : '');
