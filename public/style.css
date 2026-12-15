@@ -1816,6 +1816,14 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
 /* #554 the travel list opens on the place the control named: the row is marked and scrolled to, and the rest of the list stays
    underneath so the player can still go anywhere. */
 #travel-list li.is-next button { outline: 2px solid #ff8a2a; outline-offset: 2px; background: rgba(255,138,42,.14); }
+/* #555 the top of the screen carries at most one thing the player can act on. Measured on a fresh hub first frame at 393 px:
+   five pieces of chrome before a move - brand, points, Menu, streak, city goal, collect line - and the largest of them was the
+   city goal, the one line nobody can act on. The city goal is not load-bearing (server.js CITY_GOAL feeds display only: no
+   reward, no gate, no social feature), so it moves to the passport, which is a place the player chose to look, and the streak
+   becomes a small mark beside the points instead of a pill of its own. */
+#panel-passport .lk-goal { position: static; display: flex; align-items: center; gap: 10px; width: 100%; margin: 10px 0 14px; padding: 10px 12px; box-sizing: border-box; }
+#panel-passport .lk-goal .lk-goal-track { flex: 1; }
+#streak-pill.lk-pill { background: none; border: 0; padding: 0 0 0 8px; font-size: 10.5px; letter-spacing: .2px; opacity: .78; }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
