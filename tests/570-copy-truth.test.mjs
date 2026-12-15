@@ -62,7 +62,10 @@ const spokenCopy = () => {
   const src = strip(app);
   const out = [];
   for (const m of src.matchAll(/pushToast\(([^;]*?)\)\s*;/g)) out.push(...literalsIn(m[1]));
-  for (const m of src.matchAll(/\.textContent\s*=\s*([^;]*);/g)) out.push(...literalsIn(m[1]));
+  for (const m of src.matchAll(/\.(?:textContent|innerHTML|innerText)\s*=\s*([^;]*);/g)) out.push(...literalsIn(m[1]));
+  /* half the panel's rows are built with innerHTML and its labels with setAttribute, and a claim written into one of those
+     is just as readable as a toast */
+  for (const m of src.matchAll(/setAttribute\(\s*['"](?:aria-label|title)['"]\s*,\s*([^;]*?)\)\s*;/g)) out.push(...literalsIn(m[1]));
   for (const m of html.matchAll(/>([^<>]{8,300})</g)) out.push(m[1]);
   return out;
 };
@@ -72,6 +75,8 @@ test('the scanner can see the sentence it was written for', () => {
   const spoken = spokenCopy();
   assert.ok(spoken.some(t => /Stamps are kept with this explorer/.test(t)), 'the passport line is visible to the scanner');
   assert.ok(spoken.length > 40, 'the scanner found a plausible number of strings, not two: ' + spoken.length);
+  /* and it can see inside an innerHTML row, which is where most of the panel is built */
+  assert.ok(spoken.some(t => /lk-stamp|District of/.test(t)), 'the scanner can see an innerHTML row');
 });
 
 test('no sentence claims a stamp is lost on refresh, close or reload', () => {
