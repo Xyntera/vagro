@@ -1085,7 +1085,7 @@ function syncFirstGoal(dist) {
     const fallbackDead = !!state._gemNudge || !!state._fgStamp || (state._collected || 0) >= 1;
     if (fallbackDead) { if (state._fgTick) { clearInterval(state._fgTick); state._fgTick = 0; } }
     /* #296 the fallback needs its own clock: syncFirstGoal otherwise runs on distance changes and during the traveler
-       mission only, so a player walking with nothing collected could reach 30 s without a single pass. */
+       mission only, so a player walking with nothing collected could reach the mark without a single pass. */
     else if (state._fgT0 != null && !state._fgTick) state._fgTick = setInterval(() => { try { syncFirstGoal(); } catch (e) {} }, 1000);
     /* #316 the card only speaks when the player can actually walk: not in a vehicle, not in the air, not sitting, not
        swimming, and not behind a panel, a card that owns the screen, or the journey overlay (#journey is inset:0 at z-60
@@ -1095,7 +1095,13 @@ function syncFirstGoal(dist) {
       return state.panel === 'none' && !state.journey && !b.classList.contains('lk-card-up') && !b.classList.contains('lk-riding') &&
              !b.classList.contains('lk-flying') && !b.classList.contains('lk-sitting') && !b.classList.contains('lk-swimming'); }
       catch { return false; } };
-    if (!fallbackDead && state._fgT0 != null && state.stage === 'play' && !state.transit && canSpeak() && (Date.now() - state._fgT0) > 30000) {
+    /* #508 the fallback fired at 30 s after the first step, and 30 s is past the point where the players we have a sample
+       of are still deciding: Dinkan moved at 7.0 s and had a gem at 27.9 s, Explorer8092 moved at 8.9 s and collected at
+       9.0 s, jabbar moved at 1.2 s and collected at 11.3 s. A nudge at 30 s reaches a player who is either already
+       collecting or already gone. At 15 s it reaches one who has started walking and has not yet found anything, which is
+       the only moment this line has to offer. It is 15 s of WALKING, not 15 s from spawn: the clock is armed by the first
+       step (#313), and it cannot fire while the walk card is still up, because the card retires on that same step. */
+    if (!fallbackDead && state._fgT0 != null && state.stage === 'play' && !state.transit && canSpeak() && (Date.now() - state._fgT0) > 15000) {
       try { showGemNudge(); } catch (e) {}
       /* #307 review: the fallback was spent the moment it was decided, even when the CSS had the card hidden, so a player
          who was in a menu at the 30 s mark lost the only text they were going to get. It is spent only once it is actually
