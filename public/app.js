@@ -1064,7 +1064,7 @@ function showGemNudge() {
 /* #509 DIAGNOSTIC, temporary: the #296 fallback never fires in the hub, measured live - _fgT0 stays null and the 1 s tick
    is never created - so the question is which branch stops it. Every entry and every early return increments a counter on
    window.__fg, and a rig reads them. This comes out with the fix; it is not a feature and it has no UI. */
-function _fgCount(k) { try { const f = (window.__fg = window.__fg || { entry: 0, noEl: 0, dead: 0, armed: 0, tickStart: 0, tickRun: 0, early: 0, noSpeak: 0, fired: 0, notPlay: 0, transit: 0 }); f[k]++; } catch (e) {} }
+function _fgCount(k) { try { const f = (window.__fg = window.__fg || { entry: 0, noEl: 0, dead: 0, armed: 0, tickStart: 0, tickRun: 0, early: 0, noSpeak: 0, fired: 0, notPlay: 0, transit: 0, block: 0, callSite: 0 }); f[k]++; } catch (e) {} }
 function syncFirstGoal(dist) {
   _fgCount('entry');
   const el = $('first-goal'); if (!el) { _fgCount('noEl'); return; }
@@ -4204,7 +4204,13 @@ function loop(t) {
      never the player's position: the spawn drifts by itself and a position check retired the cue untouched.
      It runs whether or not the card is still up, so a player who taps the world first and then walks still counts. */
   { const ca = state._cardAt; if (ca && player) { const el = $('landmark-arrival'); if (el && !el.hidden && Date.now() - ca.t > 1500 && Math.hypot(player.x - ca.x, player.z - ca.z) > 2.5) hideArrival(); } } /* #339 */
-  if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff(); /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
+  if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff();
+    /* #511 arm the fallback's clock on the MOVEMENT EDGE. It used to be armed inside syncFirstGoal, which is only called
+       when a rounded metre of distance changes - so a player who took one step and stopped could cross no boundary, the
+       function was never called again, and the clock never started. Measured live in the hub: entry 2, both before the
+       player had moved, then nothing, and the nudge that exists for exactly that player never fired. This is the one event
+       that is guaranteed to happen once, and it is the event the nudge is about. */
+    if (state._fgT0 == null && !(state._collected || 0) && !state._fgStamp) { state._fgT0 = Date.now(); _fgCount('edge'); } /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
   if (t - (state._mmT || 0) > 120) { state._mmT = t; try { updateMissionMarker(); } catch (e) { /* a marker must never break a frame */ } } /* #328 */
   if (!state._idleArmed && !state._mvSeen) { const _tc = document.getElementById('thumb-cue'); if (_tc && !_tc.hidden) armIdleNudge(); } /* #366 the clock starts on the first frame the player can actually see the pad and move, so the pulse lands 8 s into their session and not 8 s into the page's */
   _fgCount('block');
@@ -4256,7 +4262,13 @@ function loop(t) {
            The chip shows once the first collect has happened, only on the narrow screens where the pill is hidden, and
            stays out of the way while the return line owns the slot. On a desktop the pill is the instruction, so the
            chip stays out of it. */
-        if (phoneHud && !state._remember && (firstCollected() || state._fgStamp)) {
+        /* #511 the gate that used to be here hid the chip for exactly one player: the one who has never collected and never
+           stamped, which is the brand-new player - and the fallback that was meant to speak to them never fired either
+           (#509/#510 measured it dead in the hub), so on a phone a new player had no line naming the mission at all. #302
+           held the chip back so it would not compete with the return line at spawn; a brand-new player has no return line,
+           so that reason does not apply to them. It still leaves on its own when the thing is done, because the mission
+           step moves on the moment the stamp lands. */
+        if (phoneHud && !state._remember) {
           lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;
         }
         else { lh.hidden = true; lh.classList.remove('is-share'); if (mb) mb.hidden = true; }

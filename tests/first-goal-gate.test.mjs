@@ -20,7 +20,10 @@ assert.ok(/if \(state\._collected === 1\) \{\s*try \{ touch\('_firstCollectMs'\)
 /* and on the narrow screens where CSS hides the pill (#187), the landmark chip carries the instruction once the first
    collect has happened, instead of being hidden in an unstamped city */
 assert.ok(app.includes("const phoneHud = window.matchMedia('(max-width: 520px)').matches;"), 'the chip follows the same breakpoint the CSS uses to hide the pill');
-assert.ok(app.includes("if (phoneHud && !state._remember && (firstCollected() || state._fgStamp)) {"), 'on a phone the chip is the instruction after the first collect, and for a returning player');
+/* #511 the gate no longer requires a collect: the fallback that was meant to speak to a brand-new player was measured
+   dead in the hub (#509/#510), so the chip is the only line on a phone that names the mission at spawn, and #302's reason
+   for holding it back - not competing with the return line - does not apply to a player who has no return line yet. */
+assert.ok(app.includes("if (phoneHud && !state._remember) {"), 'on a phone the chip is the instruction from the first frame, for a new player and a returning one');
 assert.ok(app.includes("lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;"), 'and it is actually shown');
 /* and the pill stands down properly on a phone, so the chip's CSS rule (which keys off the pill's [hidden]) can match */
 /* #304 the phone stand-down must sit BELOW the gem-nudge block and the _fgStamp init: at the top of the function it
@@ -33,7 +36,7 @@ assert.ok(standDown > nudgeBlock, 'the phone stand-down comes after the gem nudg
 /* #307 the stand-down is keyed on the instruction, not on lifetime stamps: with lifetime stamps the pill came back after
    the first stamp and two CSS rules cancelled both instructions at once on a phone */
 assert.ok(app.includes("const stampInstruction = missionStep() === 'stamp' && !(state._passport && state._passport[state.city]);"), 'the stand-down follows the instruction, not the player history');
-assert.ok(app.includes("if (phoneHud && !state._remember && (firstCollected() || state._fgStamp))"), 'the chip carries the words for a returning player too');
+assert.ok(app.includes("if (phoneHud && !state._remember) {"), 'and the same one rule carries the words for a returning player (#511 removed the collect requirement)');
 assert.ok(standDown > flagInit, 'and after the flag it reads is initialised');
 /* the chip carries the words, not a bare distance: the CSS prefix only exists while the pill is visible */
 assert.ok(app.includes("'Stamp · ' + nmShort + ' · ' + dist + ' m'"), 'the phone chip names what to do, not just how far');
