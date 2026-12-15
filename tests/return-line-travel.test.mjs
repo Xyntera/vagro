@@ -11,7 +11,8 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 assert.ok(app.includes("state._remember = { at: Date.now(), city };"), 'the line remembers which city it started in, taken from the stamp it belongs to');
 assert.ok(app.includes("if (state._remember && state._remember.city && state._remember.city !== state.city) state._remember = null;"), 'and ends when the city changes');
 /* the two hides it was leaving behind are still the two hides: no third state was added */
-assert.ok(app.includes("if (phoneHud && !state._remember && (firstCollected() || state._fgStamp)) {"), 'the chip still keys on the line being up');
+/* #511 the chip still keys on the return line being up - that is the !state._remember in the condition - but no longer on a collect */
+assert.ok(app.includes("if (phoneHud && !state._remember) {"), 'the chip still keys on the line being up');
 assert.ok(app.includes("const phoneInstr = phoneHud && !state._remember;"), 'and so does the phone instruction');
 /* the existing ends (a panel, the twelve seconds) are untouched */
 assert.ok(app.includes("if (state._remember && state.panel && state.panel !== 'none') state._remember = null;"), 'a panel still ends it');
