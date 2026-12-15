@@ -4224,6 +4224,20 @@ function loop(t) {
        player had moved, then nothing, and the nudge that exists for exactly that player never fired. This is the one event
        that is guaranteed to happen once, and it is the event the nudge is about. */
     if (state._fgT0 == null && !(state._collected || 0) && !state._fgStamp) { state._fgT0 = Date.now(); _fgCount('edge'); _fgTickStart(); } /* #512 the arm starts the clock it just armed: the reader used to live only inside syncFirstGoal, which the hub never re-enters while the pill is hidden */ /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
+  /* #514 the fallback's clock counts only while the player is standing in a city they can walk in. It used to run from the
+     first step until it fired, whatever happened in between: a player who armed it and then sat in a menu, a ride, a
+     flight or a seat kept a 1 Hz timer calling syncFirstGoal, and because _fgT0 was never reset on travel the nudge could
+     fire on arrival in a new city on the OLD clock - 15 s since the session's first step rather than 15 s of standing
+     somewhere new not knowing what to do. The nudge is for a player in a city with nothing to do; a player in a menu is
+     not that player, and a player who has just landed has a fresh 15 seconds coming. The walk card is deliberately not in
+     this list: it retires on the same step that arms the clock, and the fire is gated on canSpeak() anyway. */
+  { const b = document.body;
+    const parked = state.stage !== 'play' || state.panel !== 'none' || !!state.journey || !!state.transit ||
+      b.classList.contains('lk-riding') || b.classList.contains('lk-flying') || b.classList.contains('lk-sitting') || b.classList.contains('lk-swimming');
+    if (state._fgCitySeen !== state.city) { state._fgCitySeen = state.city; if (state._fgT0 != null) state._fgT0 = null; }
+    if (parked) { if (state._fgTick) { clearInterval(state._fgTick); state._fgTick = 0; } state._fgT0 = null; }
+    else if (state._fgT0 == null && state._moved && !state._gemNudge && !state._fgStamp && !(state._collected || 0)) { state._fgT0 = Date.now(); _fgTickStart(); }
+  }
   if (t - (state._mmT || 0) > 120) { state._mmT = t; try { updateMissionMarker(); } catch (e) { /* a marker must never break a frame */ } } /* #328 */
   if (!state._idleArmed && !state._mvSeen) { const _tc = document.getElementById('thumb-cue'); if (_tc && !_tc.hidden) armIdleNudge(); } /* #366 the clock starts on the first frame the player can actually see the pad and move, so the pulse lands 8 s into their session and not 8 s into the page's */
   _fgCount('block');
@@ -4275,12 +4289,13 @@ function loop(t) {
            The chip shows once the first collect has happened, only on the narrow screens where the pill is hidden, and
            stays out of the way while the return line owns the slot. On a desktop the pill is the instruction, so the
            chip stays out of it. */
-        /* #511 the gate that used to be here hid the chip for exactly one player: the one who has never collected and never
-           stamped, which is the brand-new player - and the fallback that was meant to speak to them never fired either
-           (#509/#510 measured it dead in the hub), so on a phone a new player had no line naming the mission at all. #302
-           held the chip back so it would not compete with the return line at spawn; a brand-new player has no return line,
-           so that reason does not apply to them. It still leaves on its own when the thing is done, because the mission
-           step moves on the moment the stamp lands. */
+        /* #511 the gate that used to be here was `firstCollected() || state._fgStamp`, and firstCollected() counts the first
+           MOVE - so it held the chip back from every player before their first step, on every phone session, not from a
+           rare case. On a phone the Stamp pill is CSS-hidden (#187), so before that step there was no line naming the
+           mission at all, and the fallback meant to speak to that same player was dead (#509/#510 measured it, #512 fixed
+           it). #302 held the chip back so it would not compete with the return line at spawn; a brand-new player has no
+           return line, so that reason does not apply to them. It still leaves on its own when the thing is done, because
+           the mission step moves on the moment the stamp lands. */
         if (phoneHud && !state._remember) {
           lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;
         }
