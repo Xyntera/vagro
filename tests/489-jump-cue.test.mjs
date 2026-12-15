@@ -33,7 +33,14 @@ const chime = app.slice(app.indexOf('function chime(freqs, dur, type, opts) {'),
 assert.match(chime, /if \(state\.muted \|\| lowData\(\)\) return;/, 'chime refuses under Low data, with no way to opt out');
 assert.ok(!/ignoreLowData/.test(app), 'and there is no escape hatch: an unused flag is a mechanism that looks used (#492)');
 assert.match(chime, /if \(opts && opts\.detune\) o\.detune\.value = opts\.detune;/, 'and it can detune a fire in cents');
-assert.match(app, /function sfxGate\(\) \{ if \(state\.muted \|\| lowData\(\)\) return null; return audio\(\); \}/, 'the cues that build their own oscillators share one gate');
+/* #501 the gate grew a suspended-context rule (a cue that fires after a wallet confirmation can find the context asleep,
+   and a late clump is worse than silence), so this asserts the gate's shape rather than one exact line: the mute and Low
+   data policy, the audio it hands back, and the state check that came with it. */
+const gate = app.match(/^function sfxGate\(\) \{[^\n]*$/m);
+assert.ok(gate, 'the cues that build their own oscillators share one gate');
+assert.match(gate[0], /if \(state\.muted \|\| lowData\(\)\) return null;/, 'which carries the mute and Low data policy');
+assert.match(gate[0], /const ac = audio\(\);/, 'and opens the one audio context');
+assert.match(gate[0], /ac\.state !== 'running'\) return null; return ac;/, 'and refuses a suspended context instead of playing late');
 const tick = app.slice(app.indexOf('function sfxTick() {'), app.indexOf('function sfxTick() {') + 600);
 assert.ok(!/lowData\(\)/.test(tick.split('\n')[1] || ''), 'the UI tick is the named exception: it is the one cue a player asks for by touching the interface');
 assert.match(app, /#490 the named exception to the Low data policy/, 'and the exception is written down where it lives');

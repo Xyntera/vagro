@@ -1,93 +1,108 @@
-/* #501 the badge claim was the last reward moment with no sound: badges.js carries no audio at all, and the mint path
-   reported success with a text line and a re-render.
+/* #501 the badge claim cue, and the thing that matters more than the cue: a sound must never be able to fail a mint.
 
-   Three rules came with the order, and each is asserted here rather than described:
-   - once per claim and never on a re-render of the list,
-   - the shortest of the four reward cues, not the biggest,
-   - no stack: a second claim in the same burst is quieter and a third is skipped.
+   Badges are a mainnet transaction the player pays gas for, and the mint handler's catch treats any throw as a failed
+   claim - it writes the raw error, re-arms the button and drops the receipt line. A cue inside that try could therefore
+   tell a player their gas was wasted after the chain had accepted the claim, and a cue inside the catch could throw again
+   and leave the button stuck on "Minting...". So every cue on this path goes through safeSfx, the success cue fires after
+   the error path has closed, and a deliberate wallet rejection is silent rather than accused.
 
-   The voice is checked against every other cue in the file rather than against a note I typed: the pickup multiplies its
-   notes by the combo, so "different chord" is not enough and the clearance has to hold at all five pentatonic steps. */
+   What this cannot see: no DOM harness drives the mint, so the wiring is a text pin (the reviewer's own framing). The guard
+   itself is exercised for real, and the note clearance is computed from the file rather than typed. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const cents = (a, b) => Math.abs(1200 * Math.log2(a / b));
+const bodyOf = (name) => {
+  const from = app.indexOf('function ' + name + '(');
+  assert.ok(from > 0, name + ' exists');
+  const next = app.slice(from + 10).search(/^(?:function|const|let|var|addEventListener)\b/m);
+  return app.slice(from, next < 0 ? app.length : from + 10 + next);
+};
 
-/* the cue exists, and it is one call into the shared synth, not its own audio path */
-assert.match(app, /^function sfxBadge\(\) \{/m, 'there is one badge cue');
-const cue = app.slice(app.indexOf('function sfxBadge() {'), app.indexOf('function sfxHop() {'));
-assert.ok(cue.length > 200, 'the cue body was found, not an empty slice');
-assert.match(cue, /chime\(\[932, 1397\], \.09, 'sine', \{ gain: gain \}\);/, 'two short notes through chime, at the burst gain');
-assert.ok(!/createOscillator|AudioContext|lowData\(\)/.test(cue), 'no second synth path and no private Low data check: chime and the gate own those');
+/* 1. the guard exists and is exercised: a cue that throws must not escape, must leave a trace, and must not stop the caller */
+const guard = app.match(/^function safeSfx\(fn\) \{[\s\S]*?\n\}/m);
+assert.ok(guard, 'safeSfx is in the script');
+const safeSfx = new Function('window', 'return (' + guard[0].replace('function safeSfx(fn)', 'function (fn)') + ');')(globalThis);
+let ran = 0;
+safeSfx(() => { ran++; });
+assert.equal(ran, 1, 'a healthy cue runs once');
+assert.equal(globalThis.__cueFailed, undefined, 'and records nothing');
+assert.doesNotThrow(() => safeSfx(() => { throw new Error('audio exploded'); }), 'a throwing cue does not escape the guard');
+assert.match(globalThis.__cueFailed || '', /audio exploded/, 'and the throw is recorded rather than lost');
+let carried = false;
+safeSfx(() => { throw new Error('again'); }); carried = true;
+assert.equal(carried, true, 'so the caller carries on: the line after the cue still runs');
 
-/* 1. once per claim, on the success path, and never from a render */
-const calls = app.match(/sfxBadge\(\);/g) || [];
-assert.equal(calls.length, 1, 'exactly one call site: ' + calls.length);
-const claimAt = app.indexOf("claimedMap[b.id] = hash;");
-const callAt = app.indexOf('sfxBadge();');
-assert.ok(claimAt > 0 && callAt > claimAt, 'the call sits after the claim record is written');
-assert.ok(callAt - claimAt < 400, 'and inside the same success block, not somewhere later in the function');
-/* the mint button and its handler are built inside renderBadges, so the call lives there by construction - what matters is
-   that it is inside the click handler, after the claim resolved, and not on the render path itself */
-const renderAt = app.indexOf('function renderBadges');
-const handlerAt = app.indexOf('btn.onclick = async () => {', renderAt);
-assert.ok(renderAt > 0 && handlerAt > renderAt, 'the mint handler is built by the render');
-const claimCall = app.indexOf('sfxBadge();');
-assert.ok(claimCall > handlerAt, 'the call is inside that handler, not on the render path');
-assert.ok(!/sfxBadge/.test(app.slice(renderAt, handlerAt)), 'nothing before the handler makes a sound');
-assert.match(app.slice(handlerAt, claimCall), /await m\.claimBadge\(/, 'and it comes after the claim itself resolved');
+/* 2. both call sites go through it, and the success cue is outside the mint's error path */
+assert.equal((app.match(/safeSfx\(sfxBadge\);/g) || []).length, 1, 'one success call site');
+assert.equal((app.match(/safeSfx\(sfxBadgeFail\);/g) || []).length, 1, 'one failure call site');
+assert.equal((app.match(/[^e]sfxBadge\(\);/g) || []).length, 0, 'and no bare call of the success cue anywhere');
+const catchAt = app.indexOf('} catch (e) { if (!isUserReject(e)) safeSfx(sfxBadgeFail);');
+assert.ok(catchAt > 0, 'the mint catch guards the failure cue');
+const successAt = app.indexOf('safeSfx(sfxBadge);');
+assert.ok(successAt > catchAt, 'and the success cue fires after that catch has closed, so a throw from it cannot be caught as a failed claim');
+assert.match(app.slice(successAt - 200, successAt), /if \(minted\) /, 'guarded on the resolved hash, not the tap');
+assert.ok(app.indexOf("claimedMap[b.id] = hash;") < successAt, 'and after the claim record is written');
 
-/* 2. the burst rule is a pure function, so it is tested by calling it rather than by reading it */
+/* 3. a deliberate rejection is not a failure */
+const rej = app.match(/^function isUserReject\(e\) \{[\s\S]*?\n\}/m);
+assert.ok(rej, 'isUserReject exists');
+const isUserReject = new Function('return (' + rej[0].replace('function isUserReject(e)', 'function (e)') + ');')();
+assert.equal(isUserReject({ code: 4001 }), true, 'a bare 4001 is a cancellation');
+assert.equal(isUserReject({ code: 'ACTION_REJECTED' }), true, 'ethers wraps it as ACTION_REJECTED');
+assert.equal(isUserReject({ error: { code: 4001 } }), true, 'and some wallets nest it under error');
+assert.equal(isUserReject({ info: { error: { code: 4001 } } }), true, 'or under info.error');
+assert.equal(isUserReject({ code: -32000 }), false, 'an ordinary failure is not a cancellation');
+assert.equal(isUserReject(null), false, 'and nothing at all is not one either');
+
+/* 4. a suspended context is a silent return, not a clump on resume: this cue can fire tens of seconds after the gesture */
+const chime = bodyOf('chime');
+assert.match(chime, /if \(ac\.state !== 'running'\) return;/, 'chime returns silently when the context is not running');
+assert.ok(!/resume\(\)/.test(chime), 'and does not resume: a success sound arriving a minute late is worse than none');
+assert.match(bodyOf('sfxGate'), /ac\.state !== 'running'\) return null;/, 'the self-built cues get the same rule through sfxGate');
+assert.match(bodyOf('sfxTick'), /ac\.state !== 'running'\) return;/, 'including the tick, which opens its own context path');
+
+/* 5. the cue itself: shortest of the four reward cues, and its voice is clear of every note in the file */
+assert.match(app, /chime\(\[1247, 1483\], \.09, 'sine', \{ gain: gain \}\);/, 'two short notes through chime, at the burst gain');
+assert.match(app, /^function sfxBadgeFail\(\) \{ chime\(\[464, 368\], \.1, 'sine', \{ gain: \.14 \}\); \}$/m, 'and a descending failure cue');
+const durOf = (name) => {
+  const m = bodyOf(name).replace(/\/\*[\s\S]*?\*\//g, '').match(/chime\(\[[^\]]*\], (\.\d+),/);
+  assert.ok(m, name + ' has a chime duration');
+  return parseFloat(m[1]);
+};
+assert.ok(durOf('sfxBadge') < durOf('sfxDrop') && durOf('sfxBadge') < durOf('sfxFounder'), 'the badge note is shorter than the drop and the founder');
+assert.equal(durOf('sfxBadge'), .09, 'at .09 s per note, two notes and a .07 stagger, about .16 s end to end');
+
+/* the comparison set is every frequency in the file, not just the chime cues: the self-built ones carry their own, and the
+   first draft's 1397 sat 3.7 cents from the clap's 1400 - a unison to the ear that a chime-only set would have passed */
+const taken = new Set();
+for (const m of app.matchAll(/^function (sfx[A-Za-z]+)\(/gm)) {
+  for (const n of bodyOf(m[1]).matchAll(/\b(\d+(?:\.\d+)?)\b/g)) {
+    const v = parseFloat(n[1]);
+    if (v >= 40 && v <= 8000) taken.add(v);
+  }
+}
+const pick = app.match(/chime\(\(p\.type\.points >= 100 \? \[([\d, ]+)\] : p\.type\.points >= 25 \? \[([\d, ]+)\] : \[([\d, ]+)\]\)/);
+assert.ok(pick, 'the pickup chord was found');
+const sparkle = app.match(/chime\(\[([\d, ]+) \* k, ([\d, ]+) \* k\], \.12/);
+assert.ok(sparkle, 'the pickup sparkle was found');
+const ladder = [...[pick[1], pick[2], pick[3]].flatMap(x => x.split(',').map(Number)), ...sparkle[1].split(',').map(Number), ...sparkle[2].split(',').map(Number)];
+for (const f of ladder) for (const st of [0, 2, 4, 7, 9]) taken.add(f * Math.pow(2, st / 12));
+const badgeNotes = [1247, 1483, 464, 368];
+for (const f of badgeNotes) taken.delete(f);
+assert.ok(taken.size > 40, 'the comparison set was built from the file: ' + taken.size + ' frequencies');
+for (const f of badgeNotes) {
+  const near = [...taken].map(t => [t, cents(f, t)]).sort((a, b) => a[1] - b[1])[0];
+  assert.ok(near[1] >= 40, 'badge note ' + f + ' is ' + near[1].toFixed(1) + ' cents from ' + near[0].toFixed(1) + ', too close');
+}
+
+/* 6. the burst rule is a pure function, called rather than read, and labelled rig-only because a real claim cannot stack */
 const gainFn = app.match(/^function badgeCueGain\(n\) \{ return [^\n]*\n/m);
 assert.ok(gainFn, 'badgeCueGain is one line and pure');
 const badgeCueGain = new Function('return ' + gainFn[0].replace('function badgeCueGain(n) {', 'function f(n) {').replace(/\n$/, '') + '; return f;')();
 assert.ok(badgeCueGain(1) > 0, 'the first claim in a burst plays');
 assert.equal(badgeCueGain(2), badgeCueGain(1) / 2, 'the second plays at half');
 assert.equal(badgeCueGain(3), 0, 'the third is skipped');
-assert.equal(badgeCueGain(7), 0, 'and so is everything after it');
-assert.match(cue, /if \(now - _badgeBurst\.t > 10000\) _badgeBurst\.n = 0;/, 'the burst window is ten seconds and it resets');
-
-/* 3. shortest of the four reward cues: the badge is the one that repeats */
-/* comments are stripped before the match: every one of these cues carries a paragraph of reasoning, and a number in prose
-   is not the duration (the #494 lesson, and the reason this reads code rather than a comment) */
-const durOf = (name) => {
-  const from = app.indexOf('function ' + name + '(');
-  assert.ok(from > 0, name + ' exists');
-  const body = app.slice(from, from + 2000).replace(/\/\*[\s\S]*?\*\//g, '');
-  const m = body.match(/chime\(\[[^\]]*\], (\.\d+),/);
-  assert.ok(m, name + ' has a chime duration');
-  return parseFloat(m[1]);
-};
-const badge = durOf('sfxBadge'), drop = durOf('sfxDrop'), founder = durOf('sfxFounder');
-assert.ok(badge < drop && badge < founder, 'the badge note is shorter than the drop and the founder: ' + badge + ' vs ' + drop + '/' + founder);
-assert.equal(badge, .09, 'and it is .09 s per note, two notes and a .07 stagger, about .16 s end to end');
-
-/* 3b. the failure path has its own cue, or silence would mean both "still minting" and "it went wrong" */
-assert.match(app, /^function sfxBadgeFail\(\) \{ chime\(\[233, 196\], \.1, 'sine', \{ gain: \.14 \}\); \}$/m, 'one short failure cue');
-const failCalls = app.match(/sfxBadgeFail\(\);/g) || [];
-assert.equal(failCalls.length, 1, 'exactly one failure call site: ' + failCalls.length);
-const catchAt = app.indexOf('} catch (e) { sfxBadgeFail();');
-assert.ok(catchAt > 0, 'and it is the first thing the mint catch does, so a rejected or reverted claim is audible');
-const successNotes = [932, 1397], failNotes = [233, 196];
-assert.ok(failNotes[0] > failNotes[1], 'the failure falls while the success rises, so the pair is a direction and not a volume');
-assert.ok(.14 < .2, 'and it is quieter than a first success');
-
-/* 4. the voice is clear of every other cue, including the pickup at all five combo steps, for both cues */
-const badgeNotes = successNotes;
-const taken = new Set();
-for (const m of app.matchAll(/chime\(\[([0-9.,\s]+)\]/g)) for (const f of m[1].split(',').map(Number)) taken.add(f);
-/* the pickup's chord is a conditional expression and its sparkle is multiplied by k, so both are read out of the source */
-const pick = app.match(/chime\(\(p\.type\.points >= 100 \? \[([\d, ]+)\] : p\.type\.points >= 25 \? \[([\d, ]+)\] : \[([\d, ]+)\]\)/);
-assert.ok(pick, 'the pickup chord was found');
-const base = [pick[1], pick[2], pick[3]].flatMap(s => s.split(',').map(Number));
-const sparkle = app.match(/chime\(\[([\d, ]+) \* k, ([\d, ]+) \* k\], \.12/);
-assert.ok(sparkle, 'the pickup sparkle was found');
-const ladder = [...base, ...sparkle[1].split(',').map(Number), ...sparkle[2].split(',').map(Number)];
-for (const f of ladder) for (const st of [0, 2, 4, 7, 9]) taken.add(f * Math.pow(2, st / 12));
-for (const f of [...successNotes, ...failNotes]) taken.delete(f);
-assert.ok(taken.size > 20, 'the comparison set really was built from the other cues: ' + taken.size);
-for (const f of [...successNotes, ...failNotes]) {
-  const near = [...taken].map(t => [t, cents(f, t)]).sort((a, b) => a[1] - b[1])[0];
-  assert.ok(near[1] >= 40, 'badge note ' + f + ' is ' + near[1].toFixed(1) + ' cents from ' + near[0].toFixed(1) + ', which is too close');
-}
+assert.match(app, /if \(now - _badgeBurst\.t > 10000\) _badgeBurst\.n = 0;/, 'the burst window is ten seconds and it resets');
+assert.match(app, /burst rule is rig-only behaviour/, 'and the code says it is not validated by a real session');
