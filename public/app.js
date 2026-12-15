@@ -3667,7 +3667,12 @@ function updateCamera(dt) {
     }
   }
   //478 check the rendered world too: merged buildings can outlive their old occluder proxies.
-  if (vk && worldData.group) {
+  /* #530 the check only ever ran while riding (vk). On foot - which is every player's first seconds in a city, and most of
+     their time in one - nothing between the camera and the avatar was ever lifted and the avatar was never x-rayed. Measured
+     on a 4x-throttled phone viewport: occDebug().xr is 0 on foot in every state, including an arrival into Auckland with a
+     structure filling the middle of the frame. The raycast and the x-ray are the same for a walking player as for a driving
+     one; only the vehicle x-ray above needs a vehicle to exist, and occXrayOn() already ignores a null. */
+  if (worldData.group) {
     cam._visibleOccWait = (cam._visibleOccWait || 0) - dt;
     if (cam._visibleOccWorld !== worldData || cam._visibleOccWait <= 0) {
       cam._visibleOccWorld = worldData; cam._visibleOccWait = .15;
