@@ -1382,12 +1382,16 @@ function dailyGoalLocal(g) {
    straight line to the map edge and the points froze. The mission pill retires after the first session (#209) and this line
    takes over, so a returning player got less direction than a first-timer. The nearest live item's distance goes in the
    count slot, from the same pickups array the world beam and the collect chip read, so the two cannot disagree. */
+function nearestPickupPoint() {
+  if (!player) return null;
+  let best = null, bd = Infinity;
+  for (const q of pickups) { if (!q.alive) continue; const d = Math.hypot(q.x - player.x, q.z - player.z); if (d < bd) { bd = d; best = q; } }
+  return best ? { x: best.x, z: best.z, d: bd } : null;
+}
 function collectCountText(have, need) {
   let cs = have + '/' + need;
-  if (!player) return cs;
-  let bd = Infinity;
-  for (const q of pickups) { if (!q.alive) continue; const d = Math.hypot(q.x - player.x, q.z - player.z); if (d < bd) bd = d; }
-  if (bd < Infinity) { const d = Math.round(bd); if (d > 1) cs += ' · ' + d + ' m'; }
+  const n = nearestPickupPoint();
+  if (n) { const d = Math.round(n.d); if (d > 1) cs += ' · ' + d + ' m'; }
   return cs;
 }
 function syncDailyLine() {
@@ -8327,6 +8331,10 @@ async function openHandleClaim() {
 { const dl = document.getElementById('daily-line'); if (dl && !dl.dataset.tap) { dl.dataset.tap = '1'; dl.addEventListener('click', () => { /* #334 the arrival line offers a place to go, so its tap opens travel; the goal line keeps opening goals */ /* #571 while the collect step owns this line, the useful action is a direction to the nearest item: the landmark chip has
      already taught the player that a chip with a bearing tells them where to go, and neither a list of goals nor a map of
      forty cities helps someone find an item twelve metres away. */
-    if (missionStep() === 'collect') { const t = missionTarget(); if (t && player) { const dx = t.x - player.x, dz = t.z - player.z, d = Math.hypot(dx, dz);
-      if (d > 0.5) { cam.yaw = Math.atan2(dx, dz); pushToast(Math.round(d) + ' m that way', 'goal', true); return; } } }
+    /* #581 the tap has to work in the state the line is actually alone on screen, which is not the state where the mission
+       queue is on collect: measured live, a player who had collected two items but not stamped saw this line with the queue
+       on stamp, and the old test sent the tap to the goals panel instead of turning the camera. The line's own goal decides,
+       and the target is the same nearest live pickup the count beside it reads. */
+    if ((state._dailyKey === 'collect' || missionStep() === 'collect')) { const p = nearestPickupPoint(); if (p && p.d > 0.5) {
+      cam.yaw = Math.atan2(p.x - player.x, p.z - player.z); pushToast(Math.round(p.d) + ' m that way', 'goal', true); return; } }
     if (dl.dataset.travel === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } setPanel('goals'); }); } } /* #256 the daily line opens the goals list */ /* UX: the goal pill reads as tappable, so say what to do */
