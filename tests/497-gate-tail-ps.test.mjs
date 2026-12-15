@@ -1,0 +1,91 @@
+/* The gate's tail check asks ps a question and can get three answers, not two.
+
+   Main, 6:02am, with the reviewer's citation: ops/deploy/deploy-all.sh tail_alive() ran `ps -p "$p" -o args= | grep -q
+   deploy-tail.sh`, so ps's exit status never reached the decision - grep's did. With kill -0 answering and ps missing or
+   erroring, the pipeline produced nothing, grep failed, and the function returned "the tail is gone". That starts a second
+   tail beside a live one, which is two builds and possibly two merges: the double-merge #416 exists to prevent, in the one
+   file where it does the most damage. kill is a bash builtin and answers on a box with no ps on PATH, so it is not a
+   theoretical case.
+
+   The same pipeline shape also had the mirror bug: when ps plainly reported no such process, the second branch treated it
+   as "cannot prove" and returned alive, so a dead tail with a stale pidfile could never be replaced.
+
+   These tests take the two functions out of the real script and run them against a stub ps and a stub PATH, so they fail
+   on the old code for the right reason and pass on the new one. */
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, symlinkSync, chmodSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const sh = readFileSync(new URL('../ops/deploy/deploy-all.sh', import.meta.url), 'utf8');
+
+/* the input exists first: an extraction that silently returns nothing would make every case below pass for the wrong reason */
+const psAsk = sh.match(/^ {2}ps_ask\(\) \{[\s\S]*?\n {2}\}$/m);
+const tailAlive = sh.match(/^ {2}tail_alive\(\) \{[\s\S]*?\n {2}\}$/m);
+assert.ok(psAsk, 'ps_ask is in the gate script');
+assert.ok(tailAlive, 'tail_alive is in the gate script');
+assert.match(tailAlive[0], /ps_ask/, 'and tail_alive decides on ps_ask, so one function owns the three answers');
+assert.match(psAsk[0], /rc=\$\?/, 'ps_ask keeps ps\'s own exit status instead of handing it to a pipeline');
+assert.match(psAsk[0], /1\) return 1/, 'with 1 meaning "ran and there is no such process"');
+assert.match(psAsk[0], /\*\) return 2/, 'and everything else meaning "could not answer"');
+
+/* the shape that caused it cannot come back: ps's status must not be piped into grep */
+assert.ok(!/ps -p "\$p" -o args= 2>\/dev\/null \| grep/.test(sh), 'no ps | grep pipeline in the gate');
+
+const work = mkdtempSync(join(tmpdir(), 'tail-ps-'));
+const stubDir = join(work, 'stub'), noPs = join(work, 'nops');
+mkdirSync(stubDir); mkdirSync(noPs);
+for (const b of ['cat', 'grep']) { try { symlinkSync('/usr/bin/' + b, join(noPs, b)); } catch {} }
+
+const pidfile = join(work, 'tail.pid');
+const harness = join(work, 'run.sh');
+const stub = (body) => { writeFileSync(join(stubDir, 'ps'), '#!/bin/bash\n' + body + '\n'); chmodSync(join(stubDir, 'ps'), 0o755); };
+chmodSync(stubDir, 0o755);
+
+const run = (path) => execFileSync('/usr/bin/bash', [harness], { encoding: 'utf8', env: { PATH: path, PIDF: pidfile, HOME: work } }).trim();
+
+const writeHarness = () => writeFileSync(harness, [
+  '#!/bin/bash',
+  'PIDF="$PIDF"',
+  psAsk[0],
+  tailAlive[0],
+  'tail_alive; echo "RC=$?"',
+].join('\n') + '\n');
+writeHarness();
+
+/* a live pid is this harness's own shell; a dead one is a child that has already been reaped */
+const deadPid = () => {
+  const script = join(work, 'dead.sh');
+  writeFileSync(script, '#!/bin/bash\n( exit 0 ) &\nd=$!\nwait $d\necho $d\n');
+  return execFileSync('/usr/bin/bash', [script], { encoding: 'utf8' }).trim();
+};
+
+/* 1. ps answers and the pid is the tail */
+writeFileSync(pidfile, String(process.pid));
+stub('echo "bash /home/sandbox/lw-fresh/ops/deploy/deploy-tail.sh"; exit 0');
+assert.equal(run(stubDir + ':/usr/bin:/bin'), 'RC=0', 'a pid that is the tail is alive');
+
+/* 2. ps answers and the pid is some other process: reused, so the tail is gone */
+stub('echo "bash /home/sandbox/lw-fresh/ops/deploy/deploy-pr.sh"; exit 0');
+assert.equal(run(stubDir + ':/usr/bin:/bin'), 'RC=1', 'a pid that answers and is not the tail is a reused pid, so dead');
+
+/* 3. ps cannot answer at all, and the pid answers to kill -0. This is the reported defect: it used to read as dead and
+      start a second tail beside a live one. */
+assert.equal(run(noPs), 'RC=0', 'ps missing with a live pid must read as alive, not as "the tail is gone"');
+
+/* 4. ps cannot answer at all and the pid is gone: still cannot prove, still alive */
+writeFileSync(pidfile, deadPid());
+assert.equal(run(noPs), 'RC=0', 'ps missing with a dead pid cannot prove the tail dead, so it stays alive');
+
+/* 5. ps runs and reports no such process, and the pid does not answer either: the one case that is proved dead */
+stub('exit 1');
+assert.equal(run(stubDir + ':/usr/bin:/bin'), 'RC=1', 'ps says no such process and kill -0 agrees, so the tail is dead');
+
+/* 6. ps says no such process while the pid answers to kill -0: the two disagree, so it is not proved dead */
+writeFileSync(pidfile, String(process.pid));
+assert.equal(run(stubDir + ':/usr/bin:/bin'), 'RC=0', 'a contradiction between ps and kill -0 stays alive');
+
+/* 7. no pidfile is not a question about processes at all */
+execFileSync('/bin/rm', ['-f', pidfile]);
+assert.equal(run(stubDir + ':/usr/bin:/bin'), 'RC=1', 'no pidfile means no tail');
