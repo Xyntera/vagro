@@ -281,11 +281,7 @@ function sfxPanel(open) {
      little quieter, and it falls on close where the tick rises on open, so a panel reads as opening rather than as a
      button press. Mute, the volume pref and an unlocked context all apply exactly as they do to every other cue; it is 80 ms
      of one sine and it shares the tick's debounce shape so a fast open/close cannot stack. */
-  if (state.muted || lowData()) return; const ac = audio(); if (!ac) return;
-  /* the first tap of a session is the one that creates the context, and a context starts suspended, so an early return on
-     'not running' made the very first panel - the one a new player opens - the only silent one. Resume and schedule anyway:
-     currentTime is frozen while suspended, so the cue plays the moment the context starts. */
-  if (ac.state !== 'running' && ac.state === 'suspended') ac.resume().catch(() => {});
+  if (state.muted || lowData()) return; const ac = audio(); if (!ac || ac.state !== 'running') return;
   const t = ac.currentTime; if (t - _panelAt < .12) return; _panelAt = t;
   const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
   /* 348/288: at least 40 cents from every other note in the palette, which is the rule tests/501 holds the badge cue to and
