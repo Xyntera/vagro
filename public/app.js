@@ -319,6 +319,10 @@ function sfxStreak() { chime([855, 1141], .12, 'sine'); }
    connection cannot tell the request from a tap that missed. Two sines rising, short, the same shape as the streak cue and
    quieter than the stamp. One cue per action: it fires when a code arrives, which is a click handler and never a repaint. */
 function sfxInvite() { chime([659, 988], .1, 'sine', { gain: .13 }); }
+/* #520 the Style Pavilion's fitting room is the only action in Sydney's outing and it was silent: the tap opens the Look
+   panel and records the first stop, and the panel appearing is the whole of the answer. A soft two-note rise, quieter than
+   the invite cue, one per tap because the handler is a click and never a repaint. */
+function sfxFitting() { chime([587, 784], .09, 'sine', { gain: .12 }); }
 function sfxBadge() {
   const now = performance.now();
   if (now - _badgeBurst.t > 10000) _badgeBurst.n = 0;
@@ -3923,7 +3927,7 @@ let drivePractice=null,drivePracticeLoad=null;function drivePracticeTick(dt){if(
 }
 const clothingAction=document.createElement('button');clothingAction.id='btn-venue-look';clothingAction.type='button';clothingAction.className='lk-ridebtn';clothingAction.textContent='Try styles';clothingAction.hidden=true;clothingAction.setAttribute('aria-label','Try free clothing at the Style Pavilion');$('ride-bar').append(clothingAction);
 function nearClothingVenue(){const q=worldData?.clothingVenue;return q&&player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!state._protoPrague&&!player.vkind&&(player.alt||0)<.3&&Math.hypot(player.x-q.x,player.z-q.z)<5;}
-clothingAction.onclick=()=>{if(nearClothingVenue()&&!worldInputOwned()){setPanel('look');outing.record('fitting');}};
+clothingAction.onclick=()=>{if(nearClothingVenue()&&!worldInputOwned()){setPanel('look');outing.record('fitting');safeSfx(sfxFitting);}}; /* #520 */
 function clothingVenueTick(){const h=!nearClothingVenue()||worldInputOwned();if(clothingAction.hidden!==h)clothingAction.hidden=h;} /* #204: only write when it changes */
 let football=null,footballLoad=null;function footballTick(dt){if(!football){if(!footballLoad)footballLoad=loadChunk(import('/football.js')).then(m=>{football=m.createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state._protoPrague,scene:()=>scene,onGoal:field=>{footballVisit.recordGoal(field);goalBurstAtEnd(field);chime([523,659,784,1047],.35);},onKick:()=>sfxThud(),onCelebrate:(field,sg)=>goalBurstEnd(field,sg),onMessage:t=>pushToast(t,'football')});}).catch(()=>{footballLoad=null;});return;}football.tick(dt);}
 
