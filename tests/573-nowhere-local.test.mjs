@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
 test('the other-cities offer survives the end of the first session', () => {
-  assert.match(app, /const nowhereLocal = \(missionStep\(\) == null && !!state\._fgStamp\);/, 'the condition exists');
+  assert.match(app, /const nowhereLocal = \(state\.stage === 'play' && !state\.transit && missionStep\(\) == null && !!state\._fgStamp\);/, 'the condition exists and cannot fire mid-load or mid-crossing');
   assert.match(app, /if \(\(state\._fgNext && fgNextActive\(\)\) \|\| nowhereLocal\)/, 'and the pill branch uses it');
   assert.match(app, /if \(el\.dataset\.next !== '1'\) \{ el\.dataset\.next = '1'; el\.setAttribute\('aria-label', 'Visit another city\. Opens the world map\.'\); \}/, 'tapping it still opens travel');
 });
