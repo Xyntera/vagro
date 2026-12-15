@@ -11,7 +11,7 @@ test('inviteFallback only loads a city that is in CITY_DEFS', () => {
   const i = app.indexOf('async function inviteFallback()');
   assert.ok(i > 0, 'the fallback exists');
   const body = app.slice(i, i + 2400);
-  assert.match(body, /if \(city && CITY_DEFS\[city\]\)/, 'the city is checked against CITY_DEFS before loadCity');
+  assert.match(body, /if \(city && CITY_DEFS\[city\]/, 'the city is checked against CITY_DEFS before loadCity');
   assert.ok(!/if \(city\) \{\s*\n\s*if \(city !== state\.city\) \{ const ok = await loadCity/.test(body), 'no unguarded loadCity');
   assert.match(body, /That invite has expired\. You are in the hub\./, 'an unresolvable inviter still ends in the hub');
 });

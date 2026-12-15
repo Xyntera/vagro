@@ -1231,7 +1231,12 @@ function cleanLook(raw, base) {
 }
 function provisionalHandle(id) { return 'explorer' + crypto.createHash('md5').update(String(id)).digest('hex').slice(0, 8); }
 function publicPlayer(p) {
-  return { id: p.id, name: p.name, handle: p.handle || null, district: p.district, city: p.city || 'kerala', points: Number(p.points), look: p.look, auth: p.auth, wallet: p.wallet || null, walletVerified: Boolean(p.walletVerified), joinedAt: p.joinedAt, founder: (typeof founderCache !== 'undefined' && founderCache.map.get(p.id)) || null, pilot: Boolean(p.facts && p.facts.flew) };
+  /* #562 a coarse "seen in the last 30 days" flag, not the timestamp. The expired-invite fallback needs to know whether a
+     link still points at somebody who plays; a link that keeps reporting where a person is months after they stopped is a
+     window nobody asked for. Nothing else needs the exact time, so nothing else gets it. */
+  const seen = p.lastSeen instanceof Date ? p.lastSeen.getTime() : (Date.parse(p.lastSeen) || Number(p.lastSeen) || 0);
+  const recent = seen > 0 && Date.now() - seen < 30 * 86400000;
+  return { id: p.id, recent, name: p.name, handle: p.handle || null, district: p.district, city: p.city || 'kerala', points: Number(p.points), look: p.look, auth: p.auth, wallet: p.wallet || null, walletVerified: Boolean(p.walletVerified), joinedAt: p.joinedAt, founder: (typeof founderCache !== 'undefined' && founderCache.map.get(p.id)) || null, pilot: Boolean(p.facts && p.facts.flew) };
 }
 
 /* ---- Season 1: founder numbers, daily drop, public season board (Dec 2). Points only: no payouts, no on-chain spend. ---- */
