@@ -1841,7 +1841,7 @@ async function buildCityInner(scene, id, pace, onEarly) {
     return true;
   };
   if (RIVERW) { let reachK = 0; for (const pts of riverReaches(RIVERW)) { if (pts.length < 2) continue; const reachY = .635 + reachK++ * .004; /* confluence overlap: later reaches stack 4mm higher - no coplanar pair, no z-fight, sub-pixel step; the FULL course stays drawn (no trim) */ const out = bandOutline(pts, 4, (id === 'bangkok' || id === 'nairobi') ? { start: false, end: false } : undefined /* 118s: nairobi terminals also squared - flush at the +-122 land edge (extensions removed, see the nairobi river comment) */); /* Update 118p (Main 16:03 open cosmetic limitation): bangkok's course terminals sit exactly on the +-122 land edge abutting the sea-colored base; the semicircle caps bulged 4u past the edge as a differently colored ROUNDED TONGUE. Squared off bangkok-only: the band now ends flush AT the shoreline (drawn subset of the h=4 predicate tube at the terminals - nothing sites past the land edge, inLand-gated). CAP-HIDING RENDERING REPAIR, not verified geography (Main 16:57 distinction retained); the course/predicate/other cities are untouched */ mapRivers.push(out); const sh = new Shape(); sh.moveTo(out[0][0], -out[0][1]); for (let k = 1; k < out.length; k++) sh.lineTo(out[k][0], -out[k][1]); sh.closePath(); const bg = new ShapeGeometry(sh); bg.rotateX(-Math.PI / 2); const wm = new Mesh(bg, M('#3f8fbf', { roughness: .3, side: DoubleSide })); wm.position.y = reachY; wm.castShadow = false; world.add(wm); } } /* Update 118c (Main 14:32: the drawn-vs-predicate mismatch is implementation debt, not protected state): the band now renders EXACTLY the inRiver h=4 tube - exact-length boxes + r=4 discs at every vertex (joints AND terminal caps) - replacing the (len+7) box approximation (Kerala bend precedent) whose square caps and joint overhang reached ~1-3.5u past the predicate (118b audit: lima avenue end sat inside drawn-only water). Predicate untouched: streams/placements/colliders/bridges unchanged, placement effects zero by construction; visual effect = slight narrowing at bend outsides and terminal ends in all river cities. 118d (Main 14:37 pixel review: dotted dark seams in the cap/segment overlap): the discs were COPLANAR with the boxes (top .635) and z-fought in the overlap - BISECT-CONFIRMED (boxes-only capture still showed the strokes): the carriers are ADJACENT BOXES overlapping coplanar in a wedge on each bend's inside (8-wide strips meeting at an angle; shortening cannot remove the wedge, which extends ~4/sin(angle) from the vertex). Fix: every water element (box or disc) gets its own epsilon height - cyclic 8 levels x 1.5mm, spread 12mm, sub-pixel at gameplay zoom - so no two overlapping pieces are ever coplanar; draw-adjacent (hence overlap-capable) elements always differ. Discs render as 48-gons (max chord deviation ~9mm from the mathematical r=4 tube - rendered = approximation of the tube, not the tube itself). Update 110: band surface at .635, BELOW the arm/ring asphalt top (.68) - the continuous asphalt reads as the bridge deck, rails+posts below */
-  { const p = beat(0.12, 'Laying the roads'); if (p && typeof p.then === 'function') await p; await slice(); }
+  { const p = beat(0.06, 'Laying the roads'); if (p && typeof p.then === 'function') await p; await slice(); }
   // roads: a cross plus ring
   const HOT_ROOFS = new Set(['mumbai', 'delhi', 'dubai', 'cairo', 'rio', 'capetown', 'singapore', 'bangkok', 'jakarta', 'nairobi', 'lima', 'mexicocity', 'marrakesh', 'losangeles', 'athens', 'lisbon', 'madrid', 'kualalumpur']); // water-tank / solar rooftops (design inspiration)
   const PALMS = new Set(['mumbai', 'dubai', 'rio', 'cairo', 'capetown', 'singapore', 'losangeles', 'bangkok', 'kualalumpur']); // tropical/desert avenue palms (design inspiration)
@@ -1968,7 +1968,7 @@ const PLAZA_NOTCH = {
                   const depth = spanOn(ex + ax * uu, ez + az * uu, -az * iw, ax * iw, (qx, qz) => roadAsphalt(qx, qz, 0), deckW + 6)[1];
                   if (uu < wsp[1] && depth <= deckW + 1) { if (run0 === null) run0 = uu; } else if (run0 !== null) { emitRail(run0, uu); run0 = null; } } } } }
           run = null; } } } }
-  { const p = beat(0.24, 'Raising the landmark'); if (p && typeof p.then === 'function') await p; await slice(); }
+  { const p = beat(0.10, 'Raising the landmark'); if (p && typeof p.then === 'function') await p; await slice(); }
   // plaza + landmark
   const pn = PLAZA_NOTCH[id];
   if (pn) { // notched plaza: extruded outline (top at .9 like the cylinder) + flat quay strip along the notch
@@ -2318,7 +2318,7 @@ const PLAZA_NOTCH = {
       places.push({ name: th.name, x: sx, z: sz, r: 18 });
       break;
     } }
-  { const p = beat(0.32, 'Setting the streetscape'); if (p && typeof p.then === 'function') await p; await slice(); }
+  { const p = beat(0.30, 'Setting the streetscape'); if (p && typeof p.then === 'function') await p; await slice(); }
   // streetscape: avenue trees, benches, bus shelters and crosswalks along the main roads
   { const spots = [];
     /* #413 the spots that survived every clearance check are the city's street furniture, so the imported library can use the
@@ -2489,7 +2489,7 @@ const PLAZA_NOTCH = {
       }
       break; } // first clear candidate wins
     } }
-  { const p = beat(0.38, 'Planning the blocks'); if (p && typeof p.then === 'function') await p; await slice(); }
+  { const p = beat(0.58, 'Planning the blocks'); if (p && typeof p.then === 'function') await p; await slice(); }
   // buildings
   // each city gets one themed quarter so no two districts feel like the same grid
   const THEME = ({ rome: 'old', athens: 'old', istanbul: 'old', cairo: 'old', delhi: 'old', beijing: 'old', moscow: 'old', paris: 'old', london: 'old',
@@ -2629,7 +2629,7 @@ const PLAZA_NOTCH = {
 
   const nBuild = 320 + qCands.length;
   for (let i = 0; i < nBuild; i++) {
-    if (i % 40 === 0) { const p = beat(0.38 + 0.44 * (i / nBuild), 'Raising the buildings'); if (p && typeof p.then === 'function') await p; await slice(); }
+    if (i % 40 === 0) { const p = beat(0.58 + 0.32 * (i / nBuild), 'Raising the buildings'); if (p && typeof p.then === 'function') await p; await slice(); }
     const qc = i >= 320 ? qCands[i - 320] : null; const inQ = false;
     let x = qc ? qc.x : inQ ? qsx * (qx0 + R() * (qx1 - qx0)) : (R() * 2 - 1) * (S - 5), z = qc ? qc.z : (R() * 2 - 1) * (S - 5);
     let nudgedB = false;
@@ -2744,7 +2744,7 @@ const PLAZA_NOTCH = {
     }
     colliders.push({ x, z, r: Math.max(w, d) * .62, hw: w / 2, hd: d / 2, nb: nudgedB ? 1 : 0, h: Math.ceil(top + 6) }); /* roof + rooftop extras (mansard/water/kit reach ~top+3.7, dome to top+1+.38*min(w,d), thin antennae excepted) */ // r stays the bounding circle for placement/camera spacing; hw/hd give physics the true box footprint; nb marks nudged placements for overlap audit
   }
-  { const p = beat(0.84, 'Planting the trees'); if (p && typeof p.then === 'function') await p; await slice(); }
+  { const p = beat(0.92, 'Planting the trees'); if (p && typeof p.then === 'function') await p; await slice(); }
   finalizeFacades(world); // Update 162: merge collected facade elements into one mesh per material group
   // trees + lamps
   for (let i = 0; i < 120; i++) {
