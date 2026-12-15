@@ -5290,6 +5290,19 @@ function nearestParked() {
   return best;
 }
 let parkMarker = null;
+/* #522 the Get in button vanished from under a player who could see it. Its availability is decided by nearestParked(), which
+   refuses every vehicle while the world snapshot is stale - and the snapshot refreshes on a timer, so for a second or two
+   every so often the button blinked out. Measured live at Auckland airport on a throttled phone: visible, then two seconds
+   later display:none with the text reset to "Get in", and nothing to tell the player why. Once a vehicle has been offered at
+   a spot it stays offered for as long as the player is still standing at that spot, whatever the snapshot says in between;
+   the stale case is answered by the tap explaining itself, not by the control disappearing. */
+let _parkOffer = null;
+function stickyParked() {
+  const p = _parkOffer;
+  if (!p || player.pk === p || parkedBusy(p)) return null;
+  if (Math.hypot(p.bx - player.x, p.bz - player.z) >= 4.6) return null; /* they walked away from it: the offer lapses */
+  return p;
+}
 function markParked(p) {
   if (!parkMarker) { parkMarker = new Mesh(new ConeGeometry(.35, .7, 4), new MeshBasicMaterial({ color: '#ffd24a' })); parkMarker.rotation.x = Math.PI; scene.add(parkMarker); }
   parkMarker.visible = !!p; if (p) parkMarker.position.set(p.bx, worldData.groundY() + 3.1 + (reducedMotion() ? 0 : Math.sin(performance.now() / 250) * .15), p.bz);
@@ -5298,7 +5311,11 @@ function enterParked() {
   if (!player || state.taxi || player.pk) return;
   if ((player.alt || 0) > .3) { pushToast('Land first, then get in.', 'park'); return; }
   if (worldData.inSwim?.(player.x, player.z) || worldData.inPool?.(player.x, player.z)) { pushToast('Climb out of the water first.', 'park'); return; }
-  const p = nearestParked(); if (!p) {if(worldSnapshotStale)pushToast('Shared vehicle availability is paused. Retry the connection, or use a vehicle parked on this page.','park',true);return;}
+  /* #522 a tap on a visible button must always do something. The sticky offer is the fallback here for the same reason it is
+     the fallback in the writer: the button the player is looking at was built from an offer, so the tap must try that offer
+     even if the snapshot has gone stale in between, rather than returning in silence. */
+  const p = nearestParked() || stickyParked();
+  if (!p) { pushToast(worldSnapshotStale ? 'Shared vehicle availability is paused. Retry the connection, or use a vehicle parked on this page.' : 'No vehicle within reach. Step closer to one and try again.', 'park', true); return; }
   if (!clearVehicleExit(worldData, player.x, player.z, p.bx, p.bz, p.col, .45)) { pushToast('No clear way to this vehicle. Walk around the obstacle and try again.', 'park', true); return; }
   if (player.vkind) setVehicle(player, null, 0);
   player.x = p.bx; player.z = p.bz; player.dir = p.dir;
@@ -5309,6 +5326,7 @@ function enterParked() {
   ping();
 }
 function releaseParked(nextKind) {
+  _parkOffer = null; /* #522 the offer was for the vehicle being released */
   const p = player.pk; if (!p) return;
   if(!player._parkClaimLost){p.bx=player.x;p.bz=player.z;p.dir=player.dir;p.col.x=p.bx;p.col.z=p.bz;p.leftHere=true;}
   player.pk = null; player.veh = null; state.selfPv = null; state.selfPvIgnore = Date.now() + 4000;
@@ -5356,7 +5374,7 @@ function updateParked() {
   const b = $('btn-enter'); if (!b) return;
   const swim = !player.vkind && worldData.inSwim && worldData.inSwim(player.x, player.z); // 118t: pool OR sea swim band
   if (player.pk||player.veh&&player.vkind!=='boat'&&!state.taxi) { markParked(null); b.style.display = ''; b.textContent = 'Get out'; }
-  else if (!player.vkind && !swim && !state.taxi) { const p = nearestParked(); markParked(p); if (p) { b.style.display = ''; b.textContent = 'Get in: ' + VEH[p.kind].label.replace(/ \(.*$/, ''); } else b.style.display = 'none'; }
+  else if (!player.vkind && !swim && !state.taxi) { const p = nearestParked() || stickyParked(); if (p) _parkOffer = p; markParked(p); if (p) { b.style.display = ''; b.textContent = 'Get in: ' + VEH[p.kind].label.replace(/ \(.*$/, ''); } else b.style.display = 'none'; }
   else { markParked(null); b.style.display = 'none'; }
 }
 function vehicleExitPoint(){
