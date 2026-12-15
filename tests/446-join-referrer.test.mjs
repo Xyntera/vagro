@@ -14,9 +14,9 @@ assert.equal(referrerOf({ referrer: 'https://x.test/p?utm_source=a&q=hello%20wor
 
 /* 2. then the client's own document.referrer, then a ?ref= in the join url */
 assert.equal(referrerOf({}, { ref: 'https://instagram.com/' }, '/api/join'), 'host:instagram.com');
-assert.equal(referrerOf({}, { ref: 'insta-post' }, '/api/join'), 'ref:insta-post');
+assert.equal(referrerOf({}, { ref: 'insta-post' }, '/api/join'), 'tag:insta-post');
 assert.equal(referrerOf({}, { invite: 'not a code, a sentence' }, '/api/join'), 'none', 'an invite slot carrying a sentence is not an invite');
-assert.equal(referrerOf({}, {}, '/api/join?ref=insta'), 'ref:insta');
+assert.equal(referrerOf({}, {}, '/api/join?ref=INSTA1'), 'ref:INSTA1');
 
 /* 3. and when nothing says anything, the row records that nothing said anything */
 assert.equal(referrerOf({}, {}, '/api/join'), 'none');

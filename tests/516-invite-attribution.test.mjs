@@ -12,14 +12,14 @@ const require = createRequire(import.meta.url);
 const { referrerOf } = require('../join-referrer.js');
 
 /* 1. the code survives a Referer: this is the whole point of the change */
-assert.equal(referrerOf({ referer: 'https://loxleyswap.com/' }, { invite: 'abc123' }, '/join'), 'ref:abc123',
+assert.equal(referrerOf({ referer: 'https://loxleyswap.com/' }, { invite: 'abc123' }, '/join'), 'ref:ABC123',
   'an invite code beats a Referer header');
-assert.equal(referrerOf({ referrer: 'https://news.ycombinator.com/' }, { invite: 'abc123', ref: 'https://instagram.com/' }, '/join'), 'ref:abc123',
+assert.equal(referrerOf({ referrer: 'https://news.ycombinator.com/' }, { invite: 'abc123', ref: 'https://instagram.com/' }, '/join'), 'ref:ABC123',
   'and it beats the client document.referrer too');
 
 /* 2. the stored shape is the same one the ?ref= branch already writes, so the funnel query does not care which door it came through */
-assert.equal(referrerOf({}, {}, '/join?ref=insta'), 'ref:insta');
-assert.equal(referrerOf({}, { invite: 'insta' }, '/join'), referrerOf({}, {}, '/join?ref=insta'));
+assert.equal(referrerOf({}, {}, '/join?ref=INSTA1'), 'ref:INSTA1');
+assert.equal(referrerOf({}, { invite: 'INSTA1' }, '/join'), referrerOf({}, {}, '/join?ref=INSTA1'));
 
 /* 3. with no invite, nothing else changes: header, then document.referrer, then the join url, then the fact that nothing said */
 assert.equal(referrerOf({ referer: 'https://news.ycombinator.com/' }, { ref: 'https://elsewhere.test/', invite: '' }, '/join'), 'host:news.ycombinator.com');
@@ -38,7 +38,7 @@ assert.match(app, /sessionStorage\.setItem\('vagro_invite'/, 'and keeps the code
 assert.match(app, /^inviteRefCapture\(\);$/m, 'it runs at module load, not inside join()');
 const joinCalls = app.split('\n').filter(l => l.includes("api('/join', { method: 'POST'"));
 assert.equal(joinCalls.length, 2, 'there are two joins that create a player: the card, and the recovery join behind it');
-for (const l of joinCalls) assert.match(l, /invite: _inviteRef \|\| ''/, 'each carries the code in its own field: ' + l.trim().slice(0, 90));
+for (const l of joinCalls) assert.match(l, /invite: _inviteLinkCode \|\| ''/, 'each carries the invite link code in its own field (#563): ' + l.trim().slice(0, 90));
 
 /* 6. the capture is not inside join(): a player who lands, plays for a minute and then joins must still attribute */
 const joinFnAt = app.indexOf('async function join(');
