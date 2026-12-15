@@ -61,8 +61,13 @@ build_dist() {
   cp -r public "$B/public" || { rm -rf "$B"; return 1; }
   build_tree "$B/public" || { echo "BLOCKED: bundle build failed, not committed, not deployed"; rm -rf "$B"; return 1; }
   rm -rf public/dist; cp -r "$B/public/dist" public/dist || { rm -rf "$B"; return 1; }
-  local NEWER; NEWER=$(find public -maxdepth 2 -name '*.js' -newer public/dist/app.js -not -path 'public/dist/*' | head -5)
-  if [ -n "$NEWER" ]; then echo "BLOCKED: sources newer than the built bundle: $NEWER"; rm -rf "$B"; return 1; fi
+  # #498 the same shape as the ps pipeline in deploy-all.sh: `find ... | head -5` hands the decision to head, which exits 0
+  # whatever find did, so a find that errored produced an empty list and this guard - the one that exists to catch a stale
+  # bundle - passed silently. Decide on find's own status, and only then shorten the list for the message.
+  local NEWER FR=0
+  NEWER=$(find public -maxdepth 2 -name '*.js' -newer public/dist/app.js -not -path 'public/dist/*') || FR=$?
+  if [ "$FR" -ne 0 ]; then echo "BLOCKED: the sources-newer-than-bundle check could not run (find exit $FR), so it cannot prove the bundle is fresh"; rm -rf "$B"; return 1; fi
+  if [ -n "$NEWER" ]; then echo "BLOCKED: sources newer than the built bundle: $(printf '%s\n' "$NEWER" | head -5)"; rm -rf "$B"; return 1; fi
   rm -rf "$B"; echo "bundle rebuilt: $(ls public/dist | wc -l) files, $(wc -c < public/dist/app.js) bytes entry"
 }
 
@@ -126,7 +131,6 @@ build_css() {
   local ESB=/tmp/bt/node_modules/.bin/esbuild
   [ -x "$ESB" ] || { echo "BLOCKED: esbuild is missing, so style.min.css cannot be rebuilt"; return 1; }
   "$ESB" public/style.css --minify --outfile=public/style.min.css --log-level=error || { echo "BLOCKED: style.min.css did not build"; return 1; }
-  grep -q "thumb-cue" public/style.min.css || echo "css check: no #319 marker in the minified file (expected before #319 ships)"
   echo "css rebuilt: $(wc -c < public/style.min.css) bytes from style.css"
 }
 build_css || exit 1

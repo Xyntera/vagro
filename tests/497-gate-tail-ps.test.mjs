@@ -89,3 +89,33 @@ assert.equal(run(stubDir + ':/usr/bin:/bin'), 'RC=0', 'a contradiction between p
 /* 7. no pidfile is not a question about processes at all */
 execFileSync('/bin/rm', ['-f', pidfile]);
 assert.equal(run(stubDir + ':/usr/bin:/bin'), 'RC=1', 'no pidfile means no tail');
+
+/* 8. ps exits 0 and prints nothing: a real process whose command line we cannot read. It reads as "not the tail", which is
+      right for a reused pid and wrong for a tail whose args are hidden - safe only because the gate and the tail run as the
+      same user, and that assumption is written down in the script. Pinned here so a change to it is deliberate. */
+writeFileSync(pidfile, String(process.pid));
+stub('exit 0');
+assert.equal(run(stubDir + ':/usr/bin:/bin'), 'RC=1', 'ps ran, answered, and named nothing: read as a process that is not the tail');
+
+/* 9. both warnings tell the operator how to get unstuck, because cannot-prove deliberately leaves the gate waiting */
+for (const m of sh.match(/echo "tail pid \$p[^\n]*/g) || []) {
+  assert.match(m, /remove \/tmp\/deploy-tail\.pid/, 'the warning names the escape hatch: ' + m.slice(0, 80));
+}
+assert.match(sh, /remove \/tmp\/deploy-tail\.pid and run --resume again/, 'and says what to do after removing it');
+assert.equal((sh.match(/remove \/tmp\/deploy-tail\.pid/g) || []).length, 2, 'both warnings carry it: the contradiction and ps-unavailable');
+
+/* 10. errexit-safety is written down, and the assignments are shaped so adding set -e cannot turn the guard into a crash */
+assert.match(sh, /errexit-safe on purpose/, 'the set -e dependency is stated where ps_ask is defined');
+assert.match(sh, /out=\$\(ps -p "\$1" -o args= 2>\/dev\/null\) \|\| rc=\$\?/, 'ps_ask keeps the status without a bare assignment');
+assert.match(sh, /a=\$\(ps_ask "\$p"\) \|\| rc=\$\?/, 'and tail_alive does too');
+
+/* 11. the same pipeline-status shape in deploy-pr.sh: a find piped into head decides on head, so an errored find looked like
+       a fresh bundle. The guard exists to catch a stale bundle, so it has to decide on find's own status. */
+const pr = readFileSync(new URL('../ops/deploy/deploy-pr.sh', import.meta.url), 'utf8');
+assert.ok(!/NEWER=\$\(find [^)]*\| *head/.test(pr), 'no find | head pipeline in the newer-than-bundle guard');
+assert.match(pr, /NEWER=\$\(find [^)]*\) \|\| FR=\$\?/, 'the guard keeps find\'s status');
+assert.match(pr, /if \[ "\$FR" -ne 0 \]; then echo "BLOCKED: the sources-newer-than-bundle check could not run/, 'and blocks when find could not answer');
+assert.ok(pr.indexOf('if [ -n "$NEWER" ]') > pr.indexOf('FR='), 'the emptiness test comes after the status test, not instead of it');
+
+/* 12. the stale #319 advisory is gone: it read as "expected before #319 ships" and now means "something broke" */
+assert.ok(!/thumb-cue/.test(pr), 'no #319 advisory left in the css build');
