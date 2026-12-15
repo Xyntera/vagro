@@ -24,7 +24,8 @@ assert.ok(/try \{/.test(fn) && /catch \(e\) \{ window\.__libError/.test(fn), 'a 
 assert.ok(/globalThis\.__vagroLibrarySpots/.test(fn), 'the mount reads the spots the city published rather than inventing positions');
 assert.ok(/if \(gen !== _libGen\) return;/.test(fn), 'a load that finishes after the player travelled is dropped, not placed in the wrong city');
 assert.ok(/const parent = _libRoot = new Group\(\);/.test(fn), 'the art goes into one root group so it can be removed as a unit (#433)');
-assert.ok(/Array\.isArray\(worldData\.colliders\)\) \? worldData\.colliders : null/.test(fn), 'a placed prop registers a collider so a player cannot walk through it');
+assert.ok(/propCollider\(world, o, pl\)/.test(fn), 'a placed prop registers a collider so a player cannot walk through it (#496: through the one helper both halves of the mount call)');
+assert.ok(/^function propCollider\(world, o, pl\) \{/m.test(app), 'and that helper is where a prop collider is created');
 assert.ok(/scene\.add\(parent\)/.test(fn), 'and that group is added to the scene once');
 assert.ok(/clearLibraryArt\(\);/.test(fn), 'every mount clears the previous city\'s art first');
 assert.ok(/function clearLibraryArt\(\)/.test(app), 'the clear removes the group and disposes geometry once and texture once');

@@ -3930,6 +3930,20 @@ function clearLibraryArt() {
   window.__libBackground = 0;
   return n;
 }
+/* #496 one place a placed prop becomes solid. The slice path carried this inline and the background half had nothing at all, so
+   every prop that arrived after play - the whole rest set, lamps included - was a ghost a player walked through. Two callers,
+   one rule, and a failure leaves a trace rather than a silent ghost. */
+function propCollider(world, o, pl) {
+  try {
+    const box = new Box3().setFromObject(o);
+    const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
+    const cols = (world && Array.isArray(world.colliders)) ? world.colliders : null;
+    /* #445 lib: 1 marks a collider that is a placed prop. It still stops the player, and it is kept out of the camera's
+       footprint test - framing.js states the rule and why. */
+    if (cols && r > 0.05) cols.push({ x: pl.x, z: pl.z, r: Math.max(0.25, r * 0.8), h: Math.max(0.5, box.max.y - box.min.y), lib: 1 });
+    return true;
+  } catch (e) { window.__libColliderFailed = String((e && e.message) || e).slice(0, 140); return false; }
+}
 async function mountLibraryArt(world, city) {
   clearLibraryArt();
   const gen = _libGen;
@@ -3983,14 +3997,7 @@ async function mountLibraryArt(world, city) {
       parent.add(o); placed++;
       /* #437 a placed prop is solid: the city's own furniture registers a collider, and an imported streetlight a player walks
          through is worse than no streetlight. The radius comes from the model's own footprint, and the height from the record. */
-      try {
-        const box = new Box3().setFromObject(o);
-        const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
-        const cols = (worldData && Array.isArray(worldData.colliders)) ? worldData.colliders : null;
-        /* #445 lib: 1 marks a collider that is a placed prop. It still stops the player, and it is kept out of the camera's
-           footprint test - framing.js states the rule and why. */
-        if (cols && r > 0.05) cols.push({ x: pl.x, z: pl.z, r: Math.max(0.25, r * 0.8), h: Math.max(0.5, box.max.y - box.min.y), lib: 1 });
-      } catch (e) { window.__libColliderFailed = String((e && e.message) || e).slice(0, 140); /* a prop without a collider is not worth losing the placement over, but it is worth a trace (#450) */ }
+      propCollider(world, o, pl); /* #496 the same rule the background half uses; the world being mounted, not the module variable, so a prop that lands after a travel cannot register into the next city */
     }
     try { if (world && Array.isArray(world.colliders)) world.camColliders = cameraColliders(world.colliders); } catch (e) { /* the camera falls back to the full list */ }
     window.__libPlaced = placed; window.__libTris = triangles; window.__libFailed = failed.length;
@@ -4014,7 +4021,7 @@ async function mountLibraryArt(world, city) {
           if (!spot) return;
           /* #450 the placement is the module, so a node test can call it with a real record and a real spot */
           const o = placeBackgroundModel(model, spot, { parent, tint: LIBRARY_TINT, groundAt, flatten: flattenToCity });
-          if (o) window.__libBackground = (window.__libBackground || 0) + 1;
+          if (o) { window.__libBackground = (window.__libBackground || 0) + 1; propCollider(world, o, spot); /* #496 it arrived after play and used to be a ghost */ }
         }).then(res => { /* #450 the loader already records every model it could not place in `failed`, including a throw from
              this very callback - and nobody read it, which is the other half of how the undefined variable stayed hidden. The
              player still hears nothing; a rig does. */
