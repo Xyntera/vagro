@@ -65,6 +65,9 @@ test('the station pill cannot run under the right rail', () => {
   const r = rule('#hub-act');
   assert.match(r, /max-width:calc\(100vw - 120px\)/, 'the pill is capped at the width left of the rail');
   assert.match(r, /overflow:hidden/, 'and clips rather than spilling if a label ever exceeds it');
+  /* #582 a silent cut is worse than a visible one: with overflow hidden and no ellipsis a long label would simply end. */
+  assert.match(r, /text-overflow:ellipsis/, 'and says so with an ellipsis rather than cutting silently');
+  assert.match(r, /white-space:nowrap/, 'on one line');
   const i = app.indexOf("const TXT = { launchpad:");
   assert.ok(i > 0, 'the label map exists');
   const slice = app.slice(i, i + 1600);
