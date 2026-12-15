@@ -33,8 +33,9 @@ assert.ok(app.includes("const fallbackDead = !!state._gemNudge || !!state._fgSta
    line: the interval is cleared and its handle dropped whenever the fallback is dead. */
 assert.ok(/if \(fallbackDead\) \{ (_fgCount\('dead'\); )?if \(state\._fgTick\) \{ clearInterval\(state\._fgTick\); state\._fgTick = 0; \} \}/.test(app), 'the clock is cleared once the fallback is dead');
 assert.ok(/if \(onScreen\) \{ state\._gemNudge = true; if \(state\._fgTick\) \{ clearInterval\(state\._fgTick\); state\._fgTick = 0; \}/.test(app), 'the clock is cleared once the nudge has actually been shown');
-/* #509 the diagnostic counter wraps the arm, so this matches the shape rather than the exact line */
-assert.ok(/else if \(state\._fgT0 != null && !state\._fgTick\) \{ (_fgCount\('tickStart'\); )?state\._fgTick = setInterval\(/.test(app), 'and it is only armed once the clock exists');
+/* #512 the arm moved into one starter (_fgTickStart), so the intent is pinned at the call instead of at the setInterval: syncFirstGoal
+   starts the clock only once the clock exists, and the starter is the only thing that creates the interval. */
+assert.ok(/else if \(state\._fgT0 != null\) _fgTickStart\(\);/.test(app), 'and it is only armed once the clock exists');
 /* the returning player cannot arm it at all: the nudge condition reads the dead flag, not a raw null check */
 assert.ok(app.includes("if (!fallbackDead && state._fgT0 != null && state.stage === 'play' && !state.transit"), 'the nudge fires only while the fallback is alive');
 console.log('gem nudge: ok');
