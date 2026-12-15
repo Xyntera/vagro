@@ -12,9 +12,10 @@ const at = app.indexOf('state.city = id; state.districtIdx = -1; state._round = 
 assert.ok(at > 0, 'the city id is still adopted in one place');
 const after = app.slice(at, at + 900);
 assert.match(after, /const _b = \$\('brand-city'\); if \(_b\) _b\.textContent = /, 'the brand pill is set in the same step as the city id');
-assert.match(after, /CITY_DEFS\[id\]\.name/, 'and from the new city, not the old one');
+assert.match(after, /brandCityName\(id\)/, 'and from the new city, not the old one');
+assert.match(app, /function brandCityName\(id\) \{[^}]*CITY_DEFS\[id\]\.name/, 'through the one expression that names a city');
 
 /* the tail still writes it, which is harmless: the point is that the early write exists, so nothing can read a stale brand */
-const tailAt = app.indexOf("$('brand-city').textContent = id === 'kerala'");
+const tailAt = app.indexOf("$('brand-city').textContent = brandCityName(id)");
 assert.ok(tailAt > at, 'the tail write is still there and still after the id is adopted');
 console.log('brand at load: ok');
