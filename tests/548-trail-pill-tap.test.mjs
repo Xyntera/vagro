@@ -13,10 +13,17 @@ const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.u
 const at = app.indexOf("fg.addEventListener('click', () => {");
 assert.ok(at > 0, 'the pill click handler is where the test thinks it is');
 const handler = app.slice(at, at + 1200);
-assert.match(handler, /if \(fg\.dataset\.trail === '1'\) \{ const b = document\.getElementById\('btn-travel'\); if \(b\) b\.click\(\); else setPanel\('travel'\); return; \}/,
-  'the trail pill opens travel');
+assert.match(handler, /if \(fg\.dataset\.trail === '1'\) \{ openTravelAt\(fg\.dataset\.trailNext\); return; \}/,
+  'the trail pill opens travel on the next stop it names');
 assert.ok(handler.indexOf("dataset.trail === '1'") < handler.indexOf("pushToast('Walk up to the landmark to stamp it')"),
   'and it does so before the stamp fallback can answer for it');
-/* the trail branch still marks the pill, which is what the handler keys on */
-assert.match(app, /el\.dataset\.trail = '1';/, 'the trail branch still sets the flag the handler reads');
-console.log('548 trail pill: its tap opens travel instead of answering with the stamp instruction');
+/* the trail branch still marks the pill, which is what the handler keys on, and records the city it names */
+assert.match(app, /el\.dataset\.trail = '1'; el\.dataset\.trailNext = L\.next \|\| '';/, 'the trail branch sets the flag and the next city');
+/* #554 the focus is consumed by one render, so a plain Travel open still starts at the top */
+assert.match(app, /let travelFocus = '';/, 'the focus is one shot');
+assert.match(app, /if \(travelFocus\) \{ const li = \[\.\.\.list\.children\]\.find\(x => x\.dataset\.placeId === travelFocus\);/, 'the list finds the named row');
+assert.match(app, /li\.scrollIntoView\(\{ block: 'center' \}\)/, 'and scrolls to it');
+assert.match(app, /travelFocus = ''; \}/, 'and clears the focus afterwards');
+/* #554 the city points column says whose points they are */
+assert.match(app, /' pts earned here'/, 'the travel list labels the city points as earned here');
+console.log('548 trail pill: opens travel on the next stop, marks and scrolls to it, and the points column says what it counts');
