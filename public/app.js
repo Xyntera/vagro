@@ -724,7 +724,11 @@ function restorePanelFocus() {
 function setPanel(p) {
   const prev = state.panel;
   const opener = document.activeElement && document.activeElement.closest ? document.activeElement.closest('button, a, [role="button"]') : null;
-  closeGate();
+  closeGate(); /* #543 not reachable today, and it will be the day someone moves a button: every panel opener - menu, goals,
+     travel, passport, settings, explore, the points pill - lives inside header.lk-hud, which .lk-gate-open hides with
+     visibility:hidden and pointer-events:none, so no side panel can be opened over an open gate. If one ever can, this line
+     fires the close tone first and sfxPanel's 120 ms debounce then drops the open tone, so the player hears "closed" for a
+     panel that just opened. Whoever unhides an opener has to handle that. */
   state.panel = state.panel === p ? 'none' : p;
   document.body.classList.toggle('lk-panel-open',state.panel!=='none');
   try { sfxPanel(state.panel !== 'none'); } catch (e) {} /* #198 batch 9: the panel itself, not only its buttons */
@@ -7516,7 +7520,7 @@ function chatOpen() {
   CHATBG.n = 0; chatBadge(); CHATBG.base = null;
   if (CHAT.timer) { clearInterval(CHAT.timer); CHAT.timer = null; }
   const gen = ++CHAT.gen;
-  CHAT.seen = 0; CHAT.roomShown = '';
+  CHAT.seen = 0; CHAT.filled = false; CHAT.roomShown = ''; /* #543 a replay is history, not news */
   $('chat-thread').innerHTML = '';
   chatSyncTabs();
   chatFetch(gen);
@@ -7525,7 +7529,7 @@ function chatOpen() {
 async function chatFetch(gen) {
   if (CHAT.busy || state.panel !== 'chat' || !state.account || !state.account.playerId) return;
   const room = chatRoomKey();
-  if (room !== CHAT.roomShown) { CHAT.roomShown = room; CHAT.seen = 0; $('chat-thread').innerHTML = ''; chatSyncTabs(); } /* travel moved the area room */
+  if (room !== CHAT.roomShown) { CHAT.roomShown = room; CHAT.seen = 0; CHAT.filled = false; $('chat-thread').innerHTML = ''; chatSyncTabs(); } /* #543 travelling with the panel open replays the room */ /* travel moved the area room */
   CHAT.busy = true;
   try {
     const r = await api('/players/' + state.account.playerId + '/chat?room=' + encodeURIComponent(room) + '&after=' + CHAT.seen);
@@ -7542,9 +7546,11 @@ function chatAppend(list) {
     if (!(m.id > CHAT.seen)) continue;
     CHAT.seen = m.id;
     const mine = !!(state.account && m.sender === state.account.playerId);
-    /* #198 batch 11: the same silence from the other side. chatBgPoll covers a line that lands while you are walking; this
-       covers one that lands while you are reading the thread. CHAT.filled gates the first paint, which is history rather
-       than news, so opening the panel does not fire the cue for every line already in it. */
+    /* #198 batch 11 / #543: the same silence from the other side. chatBgPoll covers a line that lands while you are walking;
+       this covers one that lands while you are reading the thread. CHAT.filled marks a room whose first paint has already
+       happened, and it is reset to false at every replay - opening the panel, switching tab, changing room on travel - so
+       the cue fires for news only. Without those resets the cue fired for the whole history on every open after the first,
+       which is the review finding that put this line here. */
     if (!mine && CHAT.filled) { try { sfxRecv(); } catch (e) {} }
     { const RR = !mine && remotes.get(m.sender); const age = m.at ? Date.now() - new Date(m.at).getTime() : 0; if (RR && age < 15000 && typeof m.body === 'string' && m.body) { if (RR.bub) RR.bub.el.remove(); RR.bub = makeLabel('lk-say', esc(m.body.length > 60 ? m.body.slice(0, 57) + '...' : m.body)); RR.sayT = Date.now() + 6000; } }
     const li = document.createElement('li');
@@ -7582,7 +7588,7 @@ async function chatBgPoll() {
   } catch {} finally { CHATBG.busy = false; }
 }
 setInterval(chatBgPoll, 8000); setTimeout(chatBgPoll, 2500);
-function chatSetTab(tab) { if (CHAT.tab === tab) return; CHAT.tab = tab; CHAT.roomShown = ''; CHAT.seen = 0; $('chat-thread').innerHTML = ''; chatSyncTabs(); chatFetch(CHAT.gen); }
+function chatSetTab(tab) { if (CHAT.tab === tab) return; CHAT.tab = tab; CHAT.roomShown = ''; CHAT.seen = 0; CHAT.filled = false; /* #543 a tab switch is a replay */ $('chat-thread').innerHTML = ''; chatSyncTabs(); chatFetch(CHAT.gen); }
 
 /* ---- ACCOUNT: email sign-in via Privy (server-side; link or recover an explorer) ---- */
 const ACCT = { mode: 'link', step: 'email', email: '', busy: false };

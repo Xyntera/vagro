@@ -78,3 +78,15 @@ for (const id of ids) {
 assert.ok(checked >= 100, `the check has to cover every arrival point in every city (checked ${checked}, skipped ${missing.join(',')})`);
 assert.deepEqual(bad, [], 'no arrival camera sits inside or within 1.5 m of the city geometry: ' + bad.join('; '));
 console.log(`arrival camera clear: ${checked} arrival cases checked across ${ids.length - missing.length} cities, 0 blocked in play (${missing.length} cities with no build)`);
+
+/* #543 the two exemptions above rest on "72 degrees is unreachable in play", and until now that lived only in a comment. Pin
+   the premise itself: the play camera solves its distance from baseFov(), and baseFov() is 55 for every player - the 72
+   branch is the local Prague preview, which app.js sets false for a real session. If a later change makes 72 reachable, this
+   fails and the two whitelisted cities come back into scope instead of staying quietly exempt. */
+import { readFileSync as _read } from 'node:fs';
+const _app = _read(new URL('../public/app.js', import.meta.url), 'utf8');
+const _fov = _app.match(/function baseFov\(\) \{ return ([^;]+); \}/);
+assert.ok(_fov, 'baseFov is one line and readable');
+assert.match(_fov[1], /\? 72 : 55$/, 'baseFov still resolves to 55 for play and 72 only on the narrow-phone preview branch');
+assert.match(_fov[1], /^\s*\(state\._protoPrague && !fpMode && innerWidth < 640\)/, 'and the 72 branch is still gated on the preview flag');
+assert.match(_app, /cam\.dist = restingDistance\(baseFov\(\)\)/, 'the play camera distance is solved from it, so baseFov is the field of view that matters');
