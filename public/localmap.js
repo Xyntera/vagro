@@ -26,7 +26,7 @@ export function mapZoomFromStored(raw) {
   if (!Number.isFinite(n) || n < MAP_ZOOM_MIN || n > MAP_ZOOM_MAX) return MAP_ZOOM_DEFAULT;
   return n;
 }
-export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkName, getDiscovery, getVehicles, getVehiclesPaused, getTaxiPickup, getTaxiCab, getTaxiRoute, getTaxiDestination, getPractice, onChoose, onTaxi, readMapZoom, writeMapZoom }) {
+export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkName, getDiscovery, getVehicles, getTaxiPickup, getTaxiCab, getTaxiRoute, getTaxiDestination, getPractice, onChoose, onTaxi, readMapZoom, writeMapZoom }) {
   const canvas = document.getElementById('local-map'), ctx = canvas.getContext('2d');
   const taxiButton=document.createElement('button');taxiButton.type='button';taxiButton.className='lk-btn';taxiButton.textContent='Free game taxi to this stop';taxiButton.hidden=true;document.getElementById('localmap-clear').after(taxiButton);
   taxiButton.onclick=()=>{if(selected&&mapWorld===getWorld())onTaxi?.(selected);};
@@ -146,7 +146,8 @@ export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkNa
     const practice=getPractice?.();practiceNote.hidden=!practice?.active;
     if(practice?.active){const gates=practice.gates;practiceNote.textContent='Practice course: 1-4 in order. Green passed, gold next. No auto-drive.';ctx.strokeStyle='#dbe7cf';ctx.lineWidth=2;ctx.setLineDash([3,3]);ctx.beginPath();gates.forEach((q,i)=>i?ctx.lineTo(X(q.x),Z(q.z)):ctx.moveTo(X(q.x),Z(q.z)));ctx.stroke();ctx.setLineDash([]);for(const [i,q]of gates.entries()){ctx.beginPath();ctx.arc(X(q.x),Z(q.z),9,0,Math.PI*2);ctx.fillStyle=i<practice.index?'#7fc895':i===practice.index?'#ffe188':'#dbe7cf';ctx.fill();ctx.strokeStyle='#123a30';ctx.lineWidth=1;ctx.stroke();ctx.fillStyle='#123a30';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),X(q.x),Z(q.z));ctx.textAlign='start';ctx.textBaseline='alphabetic';}}
     const pickup=getTaxiPickup&&getTaxiPickup();if(pickup){ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.strokeRect(X(pickup.x)-7,Z(pickup.z)-7,14,14);}
-    vehicleNote.hidden=!getVehiclesPaused?.()&&!vehicles().some(q=>q.leftHere);vehicleNote.textContent=(getVehiclesPaused?.()?'Shared vehicle availability paused. Shared bays are hidden until connection returns. ':'')+'Parked here: vehicles you left in this city on this page. City travel or refresh clears these locations. Not shared parking.';
+    /* #527 the note no longer claims shared bays are hidden on a stale snapshot: it never hid them (the markers are drawn from getVehicles() above), and #524 made the button offer them too, so the claim described a rule that does not exist. The map and the button answer for the same objects now */
+    vehicleNote.hidden=!vehicles().some(q=>q.leftHere);vehicleNote.textContent='Parked here: vehicles you left in this city on this page. City travel or refresh clears these locations. Not shared parking.';
     const cab=getTaxiCab?.();cabNote.hidden=!cab;cabNote.textContent=cab?'Yellow arrow: your '+(cab.waiting?'waiting':'approaching')+' taxi. Gold square: pickup. White dot: you. Walk to the cab; this is not a walking route.':'';
     if(cab){const x=X(cab.x),z=Z(cab.z),dx=Math.sin(cab.heading),dz=Math.cos(cab.heading);ctx.fillStyle='#ffe15b';ctx.strokeStyle='#172f32';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+dx*10,z+dz*10);ctx.lineTo(x-dx*6+dz*6,z-dz*6-dx*6);ctx.lineTo(x-dx*3,z-dz*3);ctx.lineTo(x-dx*6-dz*6,z-dz*6+dx*6);ctx.closePath();ctx.fill();ctx.stroke();}
     if(selected){ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(X(selected.x),Z(selected.z),8,0,Math.PI*2);ctx.stroke();}

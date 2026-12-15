@@ -24,7 +24,7 @@ assert.match(app, /const p = nearestParked\(\) \|\| stickyParked\(\); if \(p\) _
 assert.match(app, /if \(p\) \{ b\.style\.display = ''; b\.textContent = 'Get in: '/, 'and only hides when there is nothing to offer');
 
 /* a tap on a visible button always does something */
-assert.match(app, /const p = nearestParked\(\) \|\| stickyParked\(\);\n  if \(!p\) \{ pushToast\(worldSnapshotStale \?/, 'enterParked falls back to the offer it was built from');
+assert.match(app, /const p = nearestParked\(\) \|\| stickyParked\(\);\n  if \(!p\) \{ pushToast\('No vehicle within reach/, 'enterParked falls back to the offer it was built from');
 assert.match(app, /'No vehicle within reach\. Step closer to one and try again\.'/, 'and a tap that cannot mount says so in one line rather than returning in silence');
 assert.ok(!/const p = nearestParked\(\); if \(!p\) \{if\(worldSnapshotStale\)/.test(app), 'the silent return is gone');
 

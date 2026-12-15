@@ -21,12 +21,24 @@ assert.ok(vmAt > 0, 'the distance multiplier still eases');
 const vmLine = app.slice(vmAt, vmAt + 400);
 assert.match(vmLine, /1 - Math\.exp\(-dt \* 8\)/, 'eased with exp, so the same elapsed time gives the same value at any frame rate');
 assert.ok(!/Math\.min\(1, dt \* \(reducedMotion\(\) \? 1e9 : 8\)\)/.test(vmLine), 'and no longer with the linear clamp that saturated at dt >= 0.125');
-/* the exp form is what makes it frame-rate independent: two frames of half the length must land near one long frame */
-const ease = dt => 1 - Math.exp(-dt * 8);
-const oneBig = 1 + (2.1 - 1) * ease(.25);
-let twoSmall = 1; for (let i = 0; i < 2; i++) twoSmall += (2.1 - twoSmall) * ease(.125);
-assert.ok(Math.abs(oneBig - twoSmall) < .02, `a 0.25 s frame and two 0.125 s frames agree (${oneBig.toFixed(3)} vs ${twoSmall.toFixed(3)})`);
-assert.ok(1 + (2.1 - 1) * Math.min(1, .25 * 8) === 2.1, 'the clamp it replaced reached the whole way in that one frame');
+/* The property, evaluated from the expression that is actually in app.js - not from a copy of it written here, which would
+   agree with itself whatever the app said. Sweep the total time against the number of sub-steps: a frame-rate independent
+   ease lands on the same value for every split of the same total. */
+const expr = /\(reducedMotion\(\) \? 1 : 1 - Math\.exp\(-dt \* 8\)\)/.exec(app);
+assert.ok(expr, 'the easing expression is the exp form in app.js');
+const ease = new Function('dt', 'reducedMotion', 'return ' + expr[0].replace(/reducedMotion\(\)/g, 'reducedMotion'));
+/* one elapsed time, split 1, 2, 4 and 8 ways: the same total must land in the same place. Different totals are supposed to
+   differ, so the spread is measured per total, not across them. */
+const spreadFor = f => { let worst = 0;
+  for (const T of [.05, .125, .25, .5]) { const out = []; for (const n of [1, 2, 4, 8]) { let v = 1; for (let i = 0; i < n; i++) v += (2.1 - v) * f(T / n); out.push(v); } worst = Math.max(worst, Math.max(...out) - Math.min(...out)); }
+  return worst; };
+const spread = spreadFor(dt => ease(dt, false));
+assert.ok(spread < .005, `every split of the same elapsed time lands in the same place (worst spread ${spread.toFixed(4)} over 16 cases)`);
+const cSpread = spreadFor(dt => Math.min(1, dt * 8));
+assert.ok(cSpread > .1, `the clamp it replaced does not (worst spread ${cSpread.toFixed(3)}), so this test can fail on a frame-dependent form`);
+/* reduced motion snaps in one frame, and that branch has to stay in front: reordering it hands those users the 400 ms pull-back */
+assert.equal(ease(.004, true), 1, 'under reduced motion one frame reaches the multiplier outright');
+assert.equal(1 + (2.1 - 1) * ease(.004, true), 2.1, 'so the pull-back is not animated for them');
 
 /* 2. the offer only names an object still in this world */
 const spAt = app.indexOf('function stickyParked() {');
