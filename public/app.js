@@ -1244,7 +1244,7 @@ function syncFirstGoal(dist) {
     const nextTxt = 'next ' + nm;
     if (num && num.textContent !== nextTxt) num.textContent = nextTxt;
     el.dataset.here = ''; el.dataset.next = ''; el.dataset.trav = ''; el.dataset.welcome = ''; el.dataset.stamp = '';
-    el.dataset.trail = '1';
+    el.dataset.trail = '1'; el.dataset.trailNext = L.next || ''; /* #554 the pill names a place, so it can open the panel on it */
     el.classList.remove('is-done'); el.classList.add('is-live');
     const al = L.name + ', ' + n + '. Next stop: ' + nm + '.';
     if (el.getAttribute('aria-label') !== al) el.setAttribute('aria-label', al);
@@ -6160,6 +6160,11 @@ function startCityTimes() {
   paintCityTimes();
   if (!cityTimeTimer) cityTimeTimer = setInterval(paintCityTimes, 1000);
 }
+/* #554 if a control names a place, the panel starts on it: a pill that says "next London" and then hands over 40 places in
+   alphabetical order has told the player the answer and then asked them to find it. The focus is one shot - consumed by the
+   next render - so a later plain open of Travel still starts at the top. */
+let travelFocus = '';
+function openTravelAt(id) { travelFocus = String(id || ''); const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); }
 async function renderTravel() {
   const seq=++travelSeq;let liveStats=true;$('travel-retry')?.remove();$('travel-results').textContent='Loading places and live stats...';
   const list = $('travel-list');
@@ -6213,10 +6218,14 @@ async function renderTravel() {
     const st = (STAGE_THEMES[c.id] || {}).name || 'City stage';
     const live = (liveStats?(c.live || []):[]).map(k => (EVENT_KINDS || {})[k] || k);
     const when = cityTimeMarkup(c.id);
-    b.innerHTML = '<strong>' + esc(c.name) + (when ? ' ' + when : '') + '</strong><span>' + esc(c.parent ? ('District of ' + (((rows.find(r => r.id === c.parent) || {}).name) || c.parent) + (c.note ? ' - ' + c.note : '')) : (c.country || '')) + '</span><em>' + (lm ? esc(String(lm).replace(/\s*\([^)]*\)\s*$/, '')) : '') + ((state._passport && state._passport[c.id]) ? ' ★' : '') + '' + '</em><em>' + esc(st) + (liveStats?' · ' + (c.online || 0) + ' online · ' + (c.points || 0) + ' pts':' · Live stats unavailable') + '</em>' + (live.length ? '<em class="lk-live">Live now: ' + esc(live.join(' + ')) + '</em>' : '');
+    b.innerHTML = '<strong>' + esc(c.name) + (when ? ' ' + when : '') + '</strong><span>' + esc(c.parent ? ('District of ' + (((rows.find(r => r.id === c.parent) || {}).name) || c.parent) + (c.note ? ' - ' + c.note : '')) : (c.country || '')) + '</span><em>' + (lm ? esc(String(lm).replace(/\s*\([^)]*\)\s*$/, '')) : '') + ((state._passport && state._passport[c.id]) ? ' ★' : '') + '' + '</em><em>' + esc(st) + (liveStats?' · ' + (c.online || 0) + ' online · ' + (c.points || 0) + ' pts earned here':' · Live stats unavailable') + '</em>' + (live.length ? '<em class="lk-live">Live now: ' + esc(live.join(' + ')) + '</em>' : '');
     b.onclick = () => enterPlace(c.id, c.name);
     li.appendChild(b); list.appendChild(li);
   }
+  if (travelFocus) { const li = [...list.children].find(x => x.dataset.placeId === travelFocus);
+    if (li) { li.classList.add('is-next'); const bt = li.querySelector('button'); if (bt) { bt.setAttribute('aria-current', 'true'); const al = bt.getAttribute('aria-label'); bt.setAttribute('aria-label', ((al || bt.textContent || '').trim() + ' - next stop on your trail').trim()); }
+      try { li.scrollIntoView({ block: 'center' }); } catch { /* an unscrollable list is not a reason to fail the open */ } }
+    travelFocus = ''; }
   const search = $('travel-search'), status = $('travel-results');
   { /* #40 recent places: up to 3 chips of the last places visited, hidden when there are none */
     $('travel-recent')?.remove(); let rc = []; try { rc = JSON.parse(localStorage.getItem('vagro.pref.recent') || '[]'); } catch {}
@@ -8206,6 +8215,6 @@ async function openHandleClaim() {
   dc.addEventListener('click', go);
   dc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
 } }
-{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fg.click(); } }); /* #358 the pill is role=button, so it must answer the keyboard as well as the thumb */ fg.addEventListener('click', () => { if (fg.dataset.welcome === '1') { setPanel('goals'); return; } if (fg.dataset.trav === '1') { pushToast('The little traveler is hiding close to the spire', 'travhint', true); return; } /* #251 */ if (fg.dataset.trail === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } /* #553 the trail pill says "next London", which is a place to go, and its tap fell through to "Walk up to the landmark to stamp it" - an instruction about a different thing. The next stop is another city, so the tap opens travel, the same action the 'next' branch takes. */
+{ const fg = document.getElementById('first-goal'); if (fg && !fg.dataset.tap) { fg.dataset.tap = '1'; fg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fg.click(); } }); /* #358 the pill is role=button, so it must answer the keyboard as well as the thumb */ fg.addEventListener('click', () => { if (fg.dataset.welcome === '1') { setPanel('goals'); return; } if (fg.dataset.trav === '1') { pushToast('The little traveler is hiding close to the spire', 'travhint', true); return; } /* #251 */ if (fg.dataset.trail === '1') { openTravelAt(fg.dataset.trailNext); return; } /* #554 the pill names the next stop, so the panel starts on it */ /* #553 the trail pill says "next London", which is a place to go, and its tap fell through to "Walk up to the landmark to stamp it" - an instruction about a different thing. The next stop is another city, so the tap opens travel, the same action the 'next' branch takes. */
     if (fg.dataset.next === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } pushToast('Walk up to the landmark to stamp it'); /* #359 the stamp pill is live in every city now, so its tap always answers */ }); } } { const cg = document.querySelector('.lk-goal'); if (cg && !cg.dataset.tap) { cg.dataset.tap = '1'; /* #338 the bar sat on screen for a whole first session saying "City goal 120/500" with the meaning hidden in a desktop title attribute; on a phone there is no hover, so the number was unreadable. One tap, one line, in the words of what it actually counts (#250: everyone's collects in this city, wrapped at the target). */ const say = () => pushToast('Everyone collecting in this city adds to it. At 500 the round closes and a new one starts.', 'citygoal', true); cg.addEventListener('click', say); cg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); say(); } }); } }
 { const dl = document.getElementById('daily-line'); if (dl && !dl.dataset.tap) { dl.dataset.tap = '1'; dl.addEventListener('click', () => { /* #334 the arrival line offers a place to go, so its tap opens travel; the goal line keeps opening goals */ if (dl.dataset.travel === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } setPanel('goals'); }); } } /* #256 the daily line opens the goals list */ /* UX: the goal pill reads as tappable, so say what to do */

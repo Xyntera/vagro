@@ -1813,6 +1813,9 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
    the one control on the card that is about the card rather than about the place. */
 #la-close { pointer-events: auto; margin-top: 10px; min-height: 44px; }
 #la-close[hidden] { display: none; }
+/* #554 the travel list opens on the place the control named: the row is marked and scrolled to, and the rest of the list stays
+   underneath so the player can still go anywhere. */
+#travel-list li.is-next button { outline: 2px solid #ff8a2a; outline-offset: 2px; background: rgba(255,138,42,.14); }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
