@@ -1493,6 +1493,15 @@ async function handleApi(req, res, url, parts) {
        The marker is set when the request says it is a test, and automatically for an automation user agent.
        It is bookkeeping only: never returned by any endpoint and never shown in the game. */
     const ua = String(req.headers['user-agent'] || '');
+    /* #548 a card id is public by design - it is in the card's own image URL and in the page HTML - so an unvalidated one lets
+       anyone who has seen a card attribute a join to it, which makes a card's arrival count indistinguishable from a real one in
+       the very funnel this work exists to read. Two gates, both cheap: the id must have the shape we mint, and a share_cards row
+       must exist for it. A bad card is simply not a card - it is dropped and the join falls through to the invite or the Referer
+       exactly as before, so validation can never cost a join. */
+    if (body && body.card) {
+      const cid = String(body.card);
+      if (!/^[A-Za-z0-9_-]{1,32}$/.test(cid) || !(await store.getShareCard(cid).catch(() => null))) body.card = '';
+    }
     const referrer = referrerOf(req.headers, body, req.url); /* #446 'none' when nothing said where they came from, so absence is a fact and not a blank */
     if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } } /* #375 */
     try { await store.setJoinSuspect(player.id, joinIsMarked ? null : suspectReason(req.headers, ua)); } catch { /* a label must never fail a join */ } /* #461 */
@@ -2822,14 +2831,13 @@ async function main() {
         const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const cityName = (CITIES.find(c => c[0] === card.city) || [])[1] || card.city;
         const head = card.title || cityName;
-        /* #545 the card route carries the sharer, so a stranger who arrives from a card is attributable the same way an
-           invite is: ref is the player who made the card, card is the card itself. The join writes `card:<id>` into the same
-           referrer column an invite writes `ref:<code>` into, so one funnel query reads both and the prefix says which door
-           they came through. Without this a card arrival was indistinguishable from someone typing the address. */
+        /* #545 the card route carries the card, so a stranger who arrives from a card is attributable the same way an invite
+           is. The join writes `card:<id>` into the same referrer column an invite writes `ref:<code>` into, so one funnel query
+           reads both and the prefix says which door they came through; the sharer comes from share_cards.player_id in one hop.
+           Without this a card arrival was indistinguishable from someone typing the address. */
         const dest = '/play?city=' + encodeURIComponent(card.city)
           + (card.at_slug ? '&at=' + encodeURIComponent(card.at_slug) : '')
-          + (card.player_id ? '&ref=' + encodeURIComponent(card.player_id) : '')
-          + '&card=' + encodeURIComponent(card.id);
+          + '&card=' + encodeURIComponent(card.id); /* #548 the sharer is not passed: share_cards.player_id already resolves it in one hop, and a player id in the invite slot kept a malformed invite shape reachable on any client that sent ref without card */
         const page = '<!doctype html><html lang="en"><head><meta charset="utf-8">'
           + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
           + '<title>' + esc(head) + ' · Vagro</title>'
