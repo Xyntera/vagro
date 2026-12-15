@@ -442,6 +442,11 @@ h2{font-size:clamp(38px,6.2vw,76px)}
 <div class="stickybar" id="sticky"><a class="btn main" href="/play">Enter the world</a></div>
 <footer>Vagro runs on X Layer. In-game collectibles only. Nothing here is a sale or a promise of value.</footer>
 <script>
+/* #517 the bare domain is where a shared link lands, and every way into the game from here is a bare /play - so an
+   ?invite= or ?ref= arriving on the landing page was dropped at the first click, which made the invite link the game
+   itself hands out useless: the code never reached the page that reads it and the join was attributed to nothing. The
+   query is carried onto every /play link instead, so the code survives the one hop it always had to survive. */
+(function(){try{var q=location.search||'';if(q.length<2)return;document.querySelectorAll('a[href="/play"]').forEach(function(a){a.setAttribute('href','/play'+q)})}catch(e){}})();
 (function(){var el=document.getElementById('hubtok');if(!el)return;var C={MONTRA:'#ff8a2a',OKB:'#6affd0',KNTQ:'#7ab8ff',ICE:'#9fe8ff'};
 function p(v){return v>=100?v.toFixed(2):v>=1?v.toFixed(3):v>=0.01?v.toFixed(4):v.toPrecision(3)}
 function m(v){return typeof v!=='number'?null:'$'+(v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'K':Math.round(v))}
