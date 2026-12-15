@@ -194,8 +194,11 @@ function chime(freqs, dur, type, opts) {
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = type || 'triangle'; o.frequency.value = f;
     if (opts && opts.detune) o.detune.value = opts.detune;
+    /* #501 an optional peak gain, defaulting to the .22 every existing cue already used, so the badge cue can be quieter
+       than a first claim without a second synth path or a change to any caller that does not pass it. */
+    const peak = (opts && opts.gain) || .22;
     g.gain.setValueAtTime(.0001, ac.currentTime + i * .07);
-    g.gain.exponentialRampToValueAtTime(.22, ac.currentTime + i * .07 + .02);
+    g.gain.exponentialRampToValueAtTime(peak, ac.currentTime + i * .07 + .02);
     g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + i * .07 + (dur || .3));
     o.connect(g).connect(ac.destination);
     o.onended=()=>{o.disconnect();g.disconnect();};
@@ -233,6 +236,32 @@ function sfxDrop() { /* #198 batch 8: the daily drop is a once-a-day reward and 
    exactly once per claim and never on a render. */
   chime([294, 392, 494], .26, 'sine');
 }
+/* #501 the badge claim was the last reward moment with no sound, and badges.js carries no audio at all. Three constraints
+   shape it, and each one is a rule rather than a taste:
+   - SHORTEST of the four reward cues. The pickup runs .32 s, the drop .26, the founder .5 and this one .09 per note, two
+     notes, so about .16 s end to end. A badge is frequent enough that a fanfare becomes wallpaper, and the founder number is
+     the once-ever moment that gets to be long.
+   - A VOICE OF ITS OWN. 932 and 1397 Hz are a perfect fifth in a register no other cue uses, and they sit at least 99 cents
+     from every pickup note at every combo step, from the drop's 294/392/494, the founder's 220/277/330/415 and the hop's
+     392/587. The pickup multiplies its notes by the combo, so "not the same chord" is not enough: the clearance is checked
+     against all five pentatonic steps, which is why 880 Hz was rejected - it is exactly the pickup's fifth step.
+   - NOT A STACK. Three badges can be minted in ten seconds, and three identical cues at once is the phase-lock problem
+     again. badgeCueGain is the whole rule, pure and testable: the first claim in a burst plays, the second plays at half,
+     the third and later are skipped. It counts claims, not renders, so a list re-render cannot make a sound. */
+let _badgeBurst = { t: 0, n: 0 };
+function badgeCueGain(n) { return n <= 1 ? .2 : n === 2 ? .1 : 0; }
+function sfxBadge() {
+  const now = performance.now();
+  if (now - _badgeBurst.t > 10000) _badgeBurst.n = 0;
+  _badgeBurst.t = now; _badgeBurst.n++;
+  const gain = badgeCueGain(_badgeBurst.n); if (!gain) return;
+  chime([932, 1397], .09, 'sine', { gain: gain });
+}
+/* #501 a mint can fail, and a success cue with no failure cue makes silence mean two things - "still minting" and "it
+   went wrong" - which is worse than no cue at all. So the failure gets its own: two notes falling 233 to 196, quieter than
+   the success, so the pair is a direction rather than a volume. 196 and 233 sit at least 99 cents from every other cue,
+   including the success notes, and falling is the one gesture nothing else in the game uses. */
+function sfxBadgeFail() { chime([233, 196], .1, 'sine', { gain: .14 }); }
 function sfxHop() { /* #198 batch 7: the hop is the most-pressed action in the game and it was the quietest - a short upward blip through the shared synth, so mute, the volume pref, Low data and an unlocked audio context all apply exactly as they do to every other cue. No sample: two oscillators. #490 a few cents of detune per fire, because a hundred identical blips a minute beat against each other. */
   chime([392, 587], .1, 'sine', { detune: (Math.random() * 2 - 1) * 12 });
 }
@@ -7715,9 +7744,10 @@ async function renderBadges() {
           if (att && att.error) throw new Error(att.error);
           const m = await loadChunk(import('/badges.js')); const hash = await m.claimBadge(att, t => { msg.textContent = t; });
           claimedMap[b.id] = hash; try { localStorage.setItem('vagroClaimed', JSON.stringify(claimedMap)); } catch {}
+          sfxBadge(); /* #501 once per claim, on the success path only: a failed mint, a locked badge or a re-render of the list says nothing */
           renderBadges().then(() => { const c = ul.querySelector('[data-badge="' + b.id + '"]'); if (c) c.classList.add('lk-mintcard-minted'); }); /* re-render from the persisted record: a passport refresh can land during the mint and rebuild the rows */
           msg.textContent = 'Minted ' + b.name + '. Transaction ' + hash.slice(0, 12) + '...';
-        } catch (e) { msg.textContent = String((e && (e.shortMessage || e.message)) || e).slice(0, 160); btn.textContent = 'Mint'; }
+        } catch (e) { sfxBadgeFail(); msg.textContent = String((e && (e.shortMessage || e.message)) || e).slice(0, 160); btn.textContent = 'Mint'; }
         btn.disabled = !state.walletVerified || !!claimedMap[b.id]; };
     }
     li.append(art, txt, btn); ul.append(li);
