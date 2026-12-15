@@ -11,8 +11,13 @@ test('the header names the order the buttons actually use', () => {
   assert.ok(!/Verify your wallet, earn the points, then claim/.test(html), 'the old order is gone');
 });
 
-test('the button states match that order', () => {
-  assert.match(app, /else if \(!ok\) \{ btn\.textContent = 'Locked'; btn\.disabled = true; \}/, 'not earned is Locked');
-  assert.match(app, /else if \(!state\.walletVerified\) \{ btn\.textContent = 'Verify wallet'/, 'earned without a wallet offers the wallet');
-  assert.match(app, /btn\.textContent = 'Mint';/, 'earned with a wallet offers the mint');
+test('the button states match that order, in that order', () => {
+  /* the order IS the claim: with the wallet branch first, an unearned badge would offer "Verify wallet" and every
+     independent regex would still pass. So compare positions, not just presence. */
+  const iLocked = app.indexOf("else if (!ok) { btn.textContent = 'Locked'");
+  const iWallet = app.indexOf("else if (!state.walletVerified) { btn.textContent = 'Verify wallet'");
+  const iMint = app.indexOf("btn.textContent = 'Mint';");
+  assert.ok(iLocked > 0 && iWallet > 0 && iMint > 0, 'all three branches exist');
+  assert.ok(iLocked < iWallet, 'not earned is decided before the wallet is offered');
+  assert.ok(iWallet < iMint, 'the wallet is offered before the mint');
 });
