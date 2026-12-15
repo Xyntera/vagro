@@ -22,13 +22,13 @@ assert.equal(referrerOf({}, {}, '/join?ref=insta'), 'ref:insta');
 assert.equal(referrerOf({}, { invite: 'insta' }, '/join'), referrerOf({}, {}, '/join?ref=insta'));
 
 /* 3. with no invite, nothing else changes: header, then document.referrer, then the join url, then the fact that nothing said */
-assert.equal(referrerOf({ referer: 'https://news.ycombinator.com/' }, { ref: 'https://elsewhere.test/', invite: '' }, '/join'), 'https://news.ycombinator.com/');
-assert.equal(referrerOf({}, { ref: 'https://instagram.com/' }, '/join'), 'https://instagram.com/');
+assert.equal(referrerOf({ referer: 'https://news.ycombinator.com/' }, { ref: 'https://elsewhere.test/', invite: '' }, '/join'), 'host:news.ycombinator.com');
+assert.equal(referrerOf({}, { ref: 'https://instagram.com/' }, '/join'), 'host:instagram.com');
 assert.equal(referrerOf({}, {}, '/join'), 'none');
 assert.equal(referrerOf(undefined, undefined, undefined), 'none');
 
 /* 4. bounded, so a hostile code cannot grow the row */
-assert.equal(referrerOf({}, { invite: 'a'.repeat(900) }, '/join').length, 300);
+assert.equal(referrerOf({}, { invite: 'a'.repeat(900) }, '/join'), 'none', 'a 900-character invite is not a code and never reaches the row');
 
 /* 5. the client reads the code when the page LOADS and keeps it, rather than reading it at join time */
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
