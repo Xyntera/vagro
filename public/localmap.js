@@ -180,7 +180,11 @@ export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkNa
   function chooseStage(key){const q=stageStop(getWorld());if(!q)return false;refresh(key);selected=q;onChoose(q);draw();return true;}
   function chooseTaxiArrival(key,target){refresh(key);selected={...target,name:target.taxiLabel||stopName(target),taxiArrival:true};draw();}
   function chooseTarget(key,target){const q=choices(getWorld()).find(q=>q.x===target.x&&q.z===target.z);if(!q)return false;refresh(key);selected={...q,direct:true,name:stopLabel(q,choices(getWorld()))};onChoose(q);draw();return true;}
-  return {refresh,tick,clear,clearCompletedDiscovery(){if(selected?.discovery&&!(getDiscovery?getDiscovery():[]).some(q=>q.current&&q.number===selected.number&&q.x===selected.x&&q.z===selected.z))clear();},chooseStage,chooseTaxiArrival,chooseTarget,get selectedVehicle(){return selected?.vehicle&&mapWorld===getWorld()&&vehicles().some(q=>q.vehicleId===selected.vehicleId)?selected.vehicleId:null;}};
+  return {refresh,tick,clear,/* #551 a stamped landmark is done, so the top bar must stop pointing at it: measured right after a first stamp, it still read
+     "Eiffel Tower (Paris) · 5 m away · nearby" while the line below had already moved on to the next city. Narrow on purpose -
+     it clears only when the selected stop sits on this city's landmark base, so a taxi, a bay or a discovery is never cleared. */
+  clearStampedLandmark(){ const lb=(getWorld()||{}).landmarkBase; if(selected&&lb&&Math.hypot(selected.x-lb.x,selected.z-lb.z)<1)clear(); },
+  clearCompletedDiscovery(){if(selected?.discovery&&!(getDiscovery?getDiscovery():[]).some(q=>q.current&&q.number===selected.number&&q.x===selected.x&&q.z===selected.z))clear();},chooseStage,chooseTaxiArrival,chooseTarget,get selectedVehicle(){return selected?.vehicle&&mapWorld===getWorld()&&vehicles().some(q=>q.vehicleId===selected.vehicleId)?selected.vehicleId:null;}};
 }
 
 //218 read-only embedded local preview. Shares world metadata, never moves player or changes full-map state.

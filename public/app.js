@@ -4815,6 +4815,7 @@ async function claimStamp(city) {
        counts today's goals, so a returning player stamping on a new day used to get the line. */
     if (r.stampsEver === 1 && Number(r.awarded) > 0 && !state._remember) { state._remember = { at: Date.now(), city };  /* #322 the stamped city, not state.city: the response can land after a travel, and the line describes a spire in the old city */ try { syncDailyLine(); } catch (e) {} } /* awarded > 0: this stamp was new, so a repeat visit to the same spire cannot arm it again */
     if (Number(r.awarded) > 0 && el) { el.textContent = '+' + r.awarded + ' points \u00b7 first stamp here'; el.hidden = false; }
+    try { localMap.clearStampedLandmark(); } catch { /* a nav marker must never fail a stamp */ } /* #551 the bar stops naming a landmark that is already in the passport */
   } catch { /* offline: the stamp still counts in the passport */ }
 }
 /* ---------- #372 postcards: one screened line left at a landmark, read by whoever lands there next ---------- */
