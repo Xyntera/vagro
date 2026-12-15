@@ -1061,10 +1061,6 @@ function showGemNudge() {
   el.dataset.nudge = '1'; el.hidden = false;
   setTimeout(() => { if (el.dataset.nudge === '1') { el.dataset.nudge = ''; el.hidden = true; } }, 7000);
 }
-/* #509 DIAGNOSTIC, temporary: the #296 fallback never fires in the hub, measured live - _fgT0 stays null and the 1 s tick
-   is never created - so the question is which branch stops it. Every entry and every early return increments a counter on
-   window.__fg, and a rig reads them. This comes out with the fix; it is not a feature and it has no UI. */
-function _fgCount(k) { try { const f = (window.__fg = window.__fg || { entry: 0, noEl: 0, dead: 0, armed: 0, tickStart: 0, tickRun: 0, early: 0, noSpeak: 0, fired: 0, notPlay: 0, transit: 0, block: 0, callSite: 0 }); f[k]++; } catch (e) {} }
 /* #512 the clock has one starter. #511 armed _fgT0 on the movement edge, and the arm worked - measured live, the timestamp
    was set on the edge and climbed for nineteen seconds - but nothing consumed it: the only code that created the 1 s interval
    lived inside syncFirstGoal, and the two things that re-enter that function are the distance-change call site (dead once the
@@ -1074,13 +1070,11 @@ function _fgCount(k) { try { const f = (window.__fg = window.__fg || { entry: 0,
 function _fgTickStart() {
   try {
     if (state._fgTick) return;
-    _fgCount('tickStart');
-    state._fgTick = setInterval(() => { _fgCount('tickRun'); try { syncFirstGoal(); } catch (e) {} }, 1000);
+    state._fgTick = setInterval(() => { try { syncFirstGoal(); } catch (e) {} }, 1000);
   } catch (e) {}
 }
 function syncFirstGoal(dist) {
-  _fgCount('entry');
-  const el = $('first-goal'); if (!el) { _fgCount('noEl'); return; }
+  const el = $('first-goal'); if (!el) return;
   /* #378 the second nudge: a player who has not moved for 25 s gets the pill's count turned into a direction. 25 s is chosen
      against the two beats already on screen - the walk card changes its line at 8 s (#366) - so the hint gets ~17 s alone
      before the instruction escalates, and both fit inside the 45 s hunt handover. Movement clears it on the next pass. */
@@ -1101,8 +1095,7 @@ function syncFirstGoal(dist) {
     /* #313 the fallback can only ever fire once, and only for a new player who has collected nothing. When it is dead the
        1 s clock has nothing left to watch, so it stops instead of running for the life of the page. */
     const fallbackDead = !!state._gemNudge || !!state._fgStamp || (state._collected || 0) >= 1;
-    if (state._moved && state._fgT0 != null) _fgCount('armed');
-    if (fallbackDead) { _fgCount('dead'); if (state._fgTick) { clearInterval(state._fgTick); state._fgTick = 0; } }
+    if (fallbackDead) { if (state._fgTick) { clearInterval(state._fgTick); state._fgTick = 0; } }
     /* #296 the fallback needs its own clock: syncFirstGoal otherwise runs on distance changes and during the traveler
        mission only, so a player walking with nothing collected could reach the mark without a single pass. */
     else if (state._fgT0 != null) _fgTickStart();
@@ -1121,13 +1114,8 @@ function syncFirstGoal(dist) {
        the only moment this line has to offer. It is 15 s of WALKING, not 15 s from spawn: the clock is armed by the first
        step (#313), and it cannot fire while the walk card is still up, because the card retires on that same step. */
     if (!fallbackDead && state._fgT0 != null) {
-      if (state.stage !== 'play') _fgCount('notPlay');
-      else if (state.transit) _fgCount('transit');
-      else if (!canSpeak()) _fgCount('noSpeak');
-      else if ((Date.now() - state._fgT0) <= 15000) _fgCount('early');
     }
     if (!fallbackDead && state._fgT0 != null && state.stage === 'play' && !state.transit && canSpeak() && (Date.now() - state._fgT0) > 15000) {
-      _fgCount('fired');
       try { showGemNudge(); } catch (e) {}
       /* #307 review: the fallback was spent the moment it was decided, even when the CSS had the card hidden, so a player
          who was in a menu at the 30 s mark lost the only text they were going to get. It is spent only once it is actually
@@ -4223,7 +4211,7 @@ function loop(t) {
        function was never called again, and the clock never started. Measured live in the hub: entry 2, both before the
        player had moved, then nothing, and the nudge that exists for exactly that player never fired. This is the one event
        that is guaranteed to happen once, and it is the event the nudge is about. */
-    if (state._fgT0 == null && !(state._collected || 0) && !state._fgStamp) { state._fgT0 = Date.now(); _fgCount('edge'); _fgTickStart(); } /* #512 the arm starts the clock it just armed: the reader used to live only inside syncFirstGoal, which the hub never re-enters while the pill is hidden */ /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
+    if (state._fgT0 == null && !(state._collected || 0) && !state._fgStamp) { state._fgT0 = Date.now(); _fgTickStart(); } /* #512 the arm starts the clock it just armed: the reader used to live only inside syncFirstGoal, which the hub never re-enters while the pill is hidden */ /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
   /* #514 the fallback's clock counts only while the player is standing in a city they can walk in. It used to run from the
      first step until it fired, whatever happened in between: a player who armed it and then sat in a menu, a ride, a
      flight or a seat kept a 1 Hz timer calling syncFirstGoal, and because _fgT0 was never reset on travel the nudge could
@@ -4240,7 +4228,6 @@ function loop(t) {
   }
   if (t - (state._mmT || 0) > 120) { state._mmT = t; try { updateMissionMarker(); } catch (e) { /* a marker must never break a frame */ } } /* #328 */
   if (!state._idleArmed && !state._mvSeen) { const _tc = document.getElementById('thumb-cue'); if (_tc && !_tc.hidden) armIdleNudge(); } /* #366 the clock starts on the first frame the player can actually see the pad and move, so the pulse lands 8 s into their session and not 8 s into the page's */
-  _fgCount('block');
   { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city];
     /* #320 one writer for the chip's text and its instruction flag: two of the five branches used to leave the flag from
        whatever the previous screen wrote, so a stale '1' rendered the legend where a crossing line belonged and a stale ''
@@ -4322,7 +4309,7 @@ function loop(t) {
          fired at spawn in any city because the spawn is 4 m outside the ring. A gap of 1.5 m to the collider is reachable
          everywhere, because the collider itself stops the player at the boundary plus .55. */
       if (!state._lmArrived && gapToBase(player.x, player.z, worldData && worldData.landmarkBase) <= 1.5) { state._lmArrived = true; showArrival(nm); fireSparkles(player.x, 1.1, player.z); }
-      if (state._fgDist !== dist || state._fgCity !== state.city) { _fgCount('callSite'); try { const f = window.__fg; f.dist = dist; f.prevDist = state._fgDist; f.px = Math.round(player.x * 10) / 10; f.pz = Math.round(player.z * 10) / 10; f.moved = !!state._moved; } catch (e) {} state._fgDist = dist; state._fgCity = state.city; syncFirstGoal(dist); } /* #163 #509 the counters here answer the two questions: does the block run, and does the rounded distance change when the player walks */
+      if (state._fgDist !== dist || state._fgCity !== state.city) { state._fgDist = dist; state._fgCity = state.city; syncFirstGoal(dist); } /* #163 */
     } else { lh.hidden = true; if (mb) mb.hidden = true; } } }
   const time = t / 1000;
   if (state._trav && player && state.stage === 'play') { const tv = state._trav;

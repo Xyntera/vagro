@@ -19,14 +19,16 @@ const body = src.slice(start, start + 700);
 assert.match(body, /if \(state\._fgTick\) return;/, 'the starter is idempotent: a second call must not create a second interval');
 assert.match(body, /setInterval\(/, 'the starter is what creates the interval');
 
-/* one interval creator for the tick, and it is the starter */
-const tickRuns = [...src.matchAll(/_fgCount\('tickRun'\)/g)];
-assert.equal(tickRuns.length, 1, 'the tick callback is written once, found ' + tickRuns.length);
-assert.ok(src.indexOf("_fgCount('tickRun')") > start && src.indexOf("_fgCount('tickRun')") < start + 700,
+/* one interval creator for the tick, and it is the starter. #515 took the #509 counters out; this pin used to ride on
+   them, so it now matches the timer itself, which is the thing that must not be copied. */
+const TIMER = 'setInterval(() => { try { syncFirstGoal(); } catch (e) {} }, 1000)';
+const timers = [...src.matchAll(/setInterval\(\(\) => \{ try \{ syncFirstGoal\(\); \} catch \(e\) \{\} \}, 1000\)/g)];
+assert.equal(timers.length, 1, 'the 1 s clock is created once, found ' + timers.length);
+assert.ok(src.indexOf(TIMER) > start && src.indexOf(TIMER) < start + 900,
   'and it lives inside the starter, not in a second copy somewhere else');
 
 /* the arm site starts what it armed */
-const armLine = src.split('\n').find(l => l.includes("_fgCount('edge')"));
+const armLine = src.split('\n').find(l => l.includes('state._fgT0 = Date.now();') && l.includes('_fgTickStart()'));
 assert.ok(armLine, 'the movement-edge arm site is still there');
 assert.match(armLine, /_fgTickStart\(\)/, 'the arm site starts the clock it just armed: ' + armLine.trim().slice(0, 120));
 
@@ -34,4 +36,4 @@ assert.match(armLine, /_fgTickStart\(\)/, 'the arm site starts the clock it just
 const sf = src.indexOf('function syncFirstGoal');
 const sfBody = src.slice(sf, sf + 6000);
 assert.match(sfBody, /_fgTickStart\(\)/, 'syncFirstGoal starts the clock through the starter');
-assert.ok(!/setInterval\(\(\) => \{ _fgCount\('tickRun'\)/.test(sfBody), 'syncFirstGoal no longer creates the interval itself');
+assert.ok(!/setInterval\(\(\) => \{ try \{ syncFirstGoal\(\); \} catch \(e\) \{\} \}, 1000\)/.test(sfBody), 'syncFirstGoal no longer creates the interval itself');
