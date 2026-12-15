@@ -166,8 +166,31 @@ turns out to be one of ours, the twelve rows are still the only sample of it and
 The exclusion is inline in the report query, the cohort cross-check and the lost-t0 weekly check, not only in the CTE
 above, because a CTE nobody selects from is a habit written down rather than a filter applied. With it inline, 2026-12-15
 07:10 UTC, seven-day window: **3 new sessions, 2 returning, 5 moved**, and the cross-check reads 5 sessions of which 4 are
-first-ever. The two splits differ by one because a returning player's second session landed inside an hour of joining and
-counts as `new` there, which is what the cross-check exists to show. The lost-t0 check returns 0 rows.
+first-ever. The lost-t0 check returns 0 rows.
+
+The one-row gap between those two splits is NOT the hour rule working as described, and it is worth writing down properly
+because the first explanation of it was wrong. Row level, same window, five sessions from four players:
+
+| player | session start (UTC) | joined (UTC) | gap | `is_new` | first session? |
+|---|---|---|---|---|---|
+| p_7b93... | 12-13 04:27:45 | 12-13 04:27:45 | 0.1 s | true | yes |
+| p_ed33... | 12-13 04:33:09 | 12-13 04:33:08 | 0.04 s | true | yes |
+| p_ed33... | 12-13 04:35:06 | 12-13 04:33:08 | 117 s | **true** | **no** |
+| p_81da... | 12-14 13:11:56 | 12-01 19:06:06 | 12 days | **false** | **yes** |
+| p_52c7... | 12-14 13:31:07 | 12-01 20:18:02 | 12 days | **false** | **yes** |
+
+So there are two effects of opposite sign, not one: a second session 117 s after joining is filed `new`, and two players
+whose account existed 12 days before their first funnel session are filed `returning`. They cancel to a gap of one. No
+`joined_at` is null anywhere in this window, so a NULL comparison is not the mechanism here, though it would be one: the
+`CASE` falls to `ELSE returning` on a null gap, and the doc's advice is to write the test as
+`coalesce((started_at - joined_at) < interval '1 hour', false)` and to report the count of null join times next to it rather
+than let a default decide silently.
+
+`is_new` answers "was this session close to the account's creation", and the cross-check answers "was this the player's
+first session". They are different questions and they agree only by coincidence at small n. Two structural differences
+will produce their own one-row gaps later and look like the hour rule: the cross-check has no seven-day window and no
+`%:anon` exclusion, while the Report has both. When the two disagree by more than one or two rows, read the rows before
+believing either explanation.
 
 Baseline, 2026-12-13 09:00 IST, with this filter applied: **0 sessions, 0 arrivals, in the two hours and in the 24 hours
 to that minute.** Unfiltered, the same windows hold 1 session and 1 arrival in two hours, 80 and 86 in two hours when the
@@ -248,6 +271,10 @@ WHERE a.moved
   AND p.name NOT ILIKE '% QA'
   AND NOT EXISTS (SELECT 1 FROM funnel_sessions f WHERE f.player_id = a.player_id)
 ORDER BY a.joined_at DESC LIMIT 50;
+
+-- and the orphan count on its own, because the JOIN above silently drops an arrival with no players row, which is one of
+-- the anomaly shapes this check exists to find. 656 such rows existed on 2026-12-15, all older than the players table.
+SELECT count(*) AS arrivals_without_player FROM arrivals a WHERE NOT EXISTS (SELECT 1 FROM players p WHERE p.id = a.player_id);
 ```
 
 Run it weekly. Any row is a play path with no tap clock, and it gets investigated rather than explained away.
