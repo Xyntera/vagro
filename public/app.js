@@ -1465,12 +1465,17 @@ function syncDailyLine() {
      six-minute session the only thing on screen was "Collect Elysium shard 2/5", while the player walked 85 m in a straight
      line to the map edge and stopped collecting. The mission pill retires after the first session (#209) and this line takes
      over, so a player who comes back gets less direction than a first-timer - the wrong way round. The nearest item's
-     distance goes in the same slot, from the same missionTarget() the chip and the world beam already use, so the count and
-     the direction cannot disagree. It is deliberately not gated on the first session: this is the line every player has. */
+     distance goes in the same slot the count uses, so the two cannot disagree, and it is deliberately not gated on the
+     first session: this is the line every player has. */
   let cs = n + '/' + pick[2];
-  if (pick[0] === 'collect' && missionStep() === 'collect') {
-    const t = missionTarget();
-    if (t && player) { const d = Math.round(Math.hypot(t.x - player.x, t.z - player.z)); if (d > 1) cs += ' · ' + d + ' m'; }
+  /* The distance follows this line's own goal, not the mission queue's step: measured on the live build, a player who had
+     collected two items but not yet stamped had the queue on 'stamp' while this line was the only thing on screen, and
+     missionTarget() answers null unless the queue is on collect. So the nearest live item is read directly from the same
+     pickups array the beam and the chip use. */
+  if (pick[0] === 'collect' && player) {
+    let bd = Infinity;
+    for (const q of pickups) { if (!q.alive) continue; const d = Math.hypot(q.x - player.x, q.z - player.z); if (d < bd) bd = d; }
+    if (bd < Infinity) { const d = Math.round(bd); if (d > 1) cs += ' · ' + d + ' m'; }
   }
   if (cnt && cnt.textContent !== cs) cnt.textContent = cs;
   el.hidden = false;
