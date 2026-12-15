@@ -20,3 +20,33 @@ const setPanel = src.slice(src.indexOf('function setPanel(p)'));
 const sp = setPanel.slice(0, setPanel.indexOf('\nfunction '));
 assert.match(sp, /sfxPanel\(state\.panel !== 'none'\)/, 'setPanel fires the cue, and tells it whether the panel opened or closed');
 console.log('539 panel cue: present, muted-aware, fired on open and close');
+
+/* 3. THE PALETTE SWEEP the badge test does, applied to this cue. 288 Hz shipped because nothing swept it: it sat 35.7 cents
+   from the daily drop's 294, inside the 40-cent bar the palette keeps, and the reviewer heard it before the suite did. This
+   collects every note the palette plays - the numbers inside every sfx body, plus the pickup ladder transposed by the
+   semitones tests/501 walks - and holds both of this cue's notes to the same 40 cents. */
+const cents = (a, b) => Math.abs(1200 * Math.log2(a / b));
+const bodyOf = (name) => {
+  const from = src.indexOf('function ' + name + '(');
+  if (from < 0) return '';
+  const next = src.slice(from + 10).search(/^(?:function|const|let|var)\b/m);
+  return src.slice(from, next < 0 ? src.length : from + 10 + next);
+};
+const line = (src.match(/const a = open \? (\d+) : (\d+), b = open \? \d+ : \d+;/) || []);
+assert.ok(line.length === 3, 'the panel cue states its two notes on one line');
+const panelNotes = [Number(line[1]), Number(line[2])];
+assert.ok(panelNotes[0] !== panelNotes[1], 'open and close are different notes');
+const others = new Set();
+for (const name of src.match(/function (sfx[A-Za-z]+)\(/g) || []) {
+  const fn = name.match(/function (sfx[A-Za-z]+)\(/)[1];
+  if (fn === 'sfxPanel') continue;
+  for (const m of bodyOf(fn).matchAll(/[^\w.]((?:[2-9][0-9]{2}|[1-3][0-9]{3}))\b/g)) others.add(Number(m[1]));
+}
+const pick = src.match(/chime\(\(p\.type\.points >= 100 \? \[([\d, ]+)\] : p\.type\.points >= 25 \? \[([\d, ]+)\] : \[([\d, ]+)\]\)/);
+if (pick) for (const grp of [pick[1], pick[2], pick[3]]) for (const f of grp.split(',').map(Number)) for (const st of [0, 2, 4, 7, 9]) others.add(f * Math.pow(2, st / 12));
+assert.ok(others.size > 12, 'the comparison set came from the palette: ' + others.size + ' notes');
+for (const n of panelNotes) {
+  const near = [...others].map(o => [o, cents(n, o)]).sort((a, b) => a[1] - b[1])[0];
+  assert.ok(near[1] >= 40, 'panel note ' + n + ' is ' + near[1].toFixed(1) + ' cents from ' + near[0].toFixed(1) + ', inside the 40-cent bar');
+}
+console.log('539 palette sweep: ' + panelNotes.join('/') + ' clear of ' + others.size + ' palette notes');
