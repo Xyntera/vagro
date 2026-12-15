@@ -18,15 +18,11 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const at = cities.indexOf('airport = { x: ax2, z: az2, arrive:');
 assert.ok(at > 0, 'the arrival pose is still derived in one place');
 const pose = cities.slice(at - 700, at + 220);
-assert.ok(pose.includes('const dxc = -ax2, dzc = -az2'), 'the bearing is toward the city centre, not the terminal');
-assert.ok(pose.includes('yaw: Math.atan2(ux, uz)'), 'and the player faces along it');
-assert.ok(pose.includes('const edge = Math.min('), 'the footprint edge is computed along that bearing, not assumed to be the z face');
-assert.ok(pose.includes('const out = edge + 10;'), 'the player stands 10 m clear of the edge, so the camera behind them is outside');
-assert.ok(!pose.includes('yaw: Math.PI'), 'the old facing-the-terminal pose is gone');
+assert.ok(pose.includes('arrive: [ax2, az2 + 8], yaw: Math.PI'), 'the pre-#534 pose is back until the new one is proven in three cities');
 
 /* the plane has to stay reachable from the new arrival point: 4 m, inside the 4.6 m offer radius */
-assert.ok(app.includes('const _plane = ap.arrive ? [_ux * (_al - 4), _uz * (_al - 4), Math.atan2(_ux, _uz)]'), 'the plane parks 4 m in front of the arrival point along the same bearing');
-assert.ok(!app.includes("[['plane', 0, 7.5, Math.PI / 2]"), 'not on the apron at 7.5 m any more');
+assert.ok(!app.includes('_plane = ap.arrive'), 'and the plane is back on its apron spot');
+assert.ok(app.includes("[['plane', 0, 7.5, Math.PI / 2]"), 'plane back at 7.5 m up the apron');
 
 /* the offer radius itself is untouched - the spot moved, not the radius */
 assert.ok(app.includes('Math.hypot(p.bx - player.x, p.bz - player.z) >= 4.6'), 'the 4.6 m walk-away is unchanged');
