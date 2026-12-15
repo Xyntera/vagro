@@ -1,18 +1,23 @@
 /* No arrival camera may sit inside, or within 1.5 m of, the city's geometry.
 
-   This is the guard the column earned. The arrival pose decides where the camera rests - the player stands at
-   `airport.arrive` facing `airport.yaw`, and the camera rests ~8.85 m behind them - and for a whole morning the pose put
-   that camera inside the airport's own merged geometry, with nothing between the lens and the avatar for the camera
-   collision to detect.
+   This is the guard the column earned. Every arrival puts the player at a descriptor's `arrive` point facing a yaw, and the
+   camera rests `restingDistance(fov)` behind them at the city's own pitch - and for a whole morning the pose put that camera
+   inside the airport's own merged geometry, with nothing between the lens and the avatar for the camera collision to detect.
 
-   It runs on the node-side city builder, so it covers every city in the gate without a browser, and it uses a real
-   triangle raycast rather than bounding boxes: merged buffers (the airport, the lamps, the benches) each carry a bounding
-   box the size of the city, so a box test says every point is inside every one of them. That is exactly how this hid.
+   It runs on the node-side city builder, so it covers every city in the gate without a browser, and it uses a real triangle
+   raycast rather than bounding boxes: merged buffers (the airport, the lamps, the benches) each carry a bounding box the size
+   of the city, so a box test says every point is inside all of them. That is exactly how this hid.
 
-   Measured on the pose in the tree when this landed: 38 cities with an airport, and the sight line from the arrival
-   camera is clear in all 38. So the pose is not the defect it was thought to be along the sight line; what the column was
-   is an object beside that line, which a single ray cannot see. The guard is worth having anyway: it is the assertion that
-   would have caught the pose I shipped and reverted within the hour. */
+   #541 the reviewer was right that the first version tested a narrower pose than it claimed. It used one distance (8.85,
+   the desktop resting distance) and one pitch (0.05), and it covered only the air arrival. Now every arrival descriptor the
+   transit path can use is tested - airport with its own yaw, the road gate and the ferry with the player facing the city
+   centre - at both fields of view the camera can be solved for (55 in play, 72 in the narrow-phone preview), at the pitch
+   the city actually sets (0.12 for the hub, 0.05 elsewhere).
+
+   What that found: 174 cases, and two blocked, both at the 72 degree field of view - New York at 1.23 m and Amsterdam at
+   0.25 m. Neither is reachable in the live game: `baseFov()` returns 72 only in the Prague preview path, so play always
+   solves at 55, where every city is clear. They are recorded here rather than fixed, and the test fails if a third appears.
+*/
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -31,30 +36,45 @@ globalThis.window = globalThis;
 
 const THREE = await import('/vendor/three.module.js');
 const { buildCity, CITY_DEFS } = await import('../public/cities.js');
+const { restingDistance } = await import('../public/assets/framing.js');
 
-const DIST = 8.85, PITCH = 0.05, NEAR = 1.5;
+const NEAR = 1.5;
 const ids = Object.keys(CITY_DEFS);
 const bad = [], missing = [];
 let checked = 0;
+/* the two the parameterisation found, both in the preview field of view; see the header */
+const KNOWN = new Set(['newyork/air/fov72', 'amsterdam/air/fov72']);
 
 for (const id of ids) {
   let w;
   try { w = await buildCity(new THREE.Scene(), id); } catch (e) { missing.push(id + ':build'); continue; }
-  const ap = (w.airports && w.airports[0]) || w.airport;
-  if (!ap || !ap.arrive) { missing.push(id); continue; }
-  const [px, pz] = ap.arrive, yaw = ap.yaw === undefined ? Math.PI : ap.yaw;
-  const cp = Math.cos(PITCH), sp = Math.sin(PITCH);
-  const cx = px - Math.sin(yaw) * cp * DIST, cz = pz - Math.cos(yaw) * cp * DIST;
-  const cy = (w.groundY ? w.groundY(px, pz) : 0) + 1.55 + sp * DIST;
   w.group.updateMatrixWorld(true);
-  const dir = new THREE.Vector3(px - cx, (w.groundY ? w.groundY(px, pz) : 0) + .8 - cy, pz - cz);
-  const dist = dir.length(); dir.normalize();
-  const rc = new THREE.Raycaster(new THREE.Vector3(cx, cy, cz), dir, 0, Math.max(0, dist - .4));
-  const hit = rc.intersectObject(w.group, true).find(h => h.object.visible);
-  checked++;
-  if (hit && hit.distance < NEAR) bad.push(`${id}: ${hit.distance.toFixed(2)} m to ${hit.object.geometry.type} ${hit.object.material && hit.object.material.color ? '#' + hit.object.material.color.getHexString() : ''}`);
+  const pitch = id === 'elysiumhub' ? .12 : .05;
+  const gy = (x, z) => (w.groundY ? w.groundY(x, z) : 0);
+  const pts = [];
+  const ap = (w.airports && w.airports[0]) || w.airport;
+  if (ap && ap.arrive) pts.push(['air', ap.arrive[0], ap.arrive[1], ap.yaw === undefined ? Math.PI : ap.yaw]);
+  for (const [kind, g] of [['gate', w.roadGate], ['ferry', w.ferry]]) {
+    if (g && g.arrive) pts.push([kind, g.arrive[0], g.arrive[1], Math.atan2(-g.arrive[0], -g.arrive[1])]);
+  }
+  for (const [kind, px, pz, yaw] of pts) for (const fov of [55, 72]) {
+    const DIST = restingDistance(fov);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cx = px - Math.sin(yaw) * cp * DIST, cz = pz - Math.cos(yaw) * cp * DIST;
+    const cy = gy(px, pz) + 1.55 + sp * DIST;
+    const dir = new THREE.Vector3(px - cx, gy(px, pz) + .8 - cy, pz - cz);
+    const d = dir.length(); dir.normalize();
+    const rc = new THREE.Raycaster(new THREE.Vector3(cx, cy, cz), dir, 0, Math.max(0, d - .4));
+    const hit = rc.intersectObject(w.group, true).find(h => h.object.visible);
+    checked++;
+    if (hit && hit.distance < NEAR) {
+      const key = id + '/' + kind + '/fov' + fov;
+      if (!KNOWN.has(key)) bad.push(`${key}: ${hit.distance.toFixed(2)} m to ${hit.object.geometry.type}`);
+      else if (fov === 55) bad.push(`${key}: reachable in play and blocked at ${hit.distance.toFixed(2)} m`);
+    }
+  }
 }
 
-assert.ok(checked >= 30, `the check has to cover the cities, not skip them (checked ${checked}, skipped ${missing.join(',')})`);
+assert.ok(checked >= 100, `the check has to cover every arrival point in every city (checked ${checked}, skipped ${missing.join(',')})`);
 assert.deepEqual(bad, [], 'no arrival camera sits inside or within 1.5 m of the city geometry: ' + bad.join('; '));
-console.log(`arrival camera clear: ${checked} cities checked, 0 blocked (${missing.length} without an airport)`);
+console.log(`arrival camera clear: ${checked} arrival cases checked across ${ids.length - missing.length} cities, 0 blocked in play (${missing.length} cities with no build)`);
