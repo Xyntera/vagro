@@ -3527,14 +3527,15 @@ const PLAZA_NOTCH = {
        updateMatrixWorld above has already fixed them. They are built once here and reused, in the same traversal order, so
        the first hit is the same object and the answer is identical. It was about a quarter of the city build. */
     const scanMeshes = [];
-    world.traverse(o => { if (o.isMesh && o.visible && o.geometry) scanMeshes.push({ o, bb: new Box3().setFromObject(o) }); });
+    world.traverse(o => { if (o.isMesh && o.visible && o.geometry) scanMeshes.push({ o, bb: new Box3().setFromObject(o), inv: o.matrixWorld.clone().invert() }); });
+    const _scanLB = new Box3(), _scanV = new Vector3();
     const blockedAt = (x, z, back) => {
       const camY = gy + 1.55 + Math.sin(CAM_PITCH) * back;
       const A = new Vector3(x, camY, z + back);            /* the lens */
       const B = new Vector3(x, gy + 1.55, z - 2);          /* two metres past the player */
       const cb = new Box3().setFromPoints([A, B]).expandByScalar(CORRIDOR_R);
       let hit = null;
-      for (const { o, bb } of scanMeshes) {
+      for (const { o, bb, inv } of scanMeshes) {
         if (hit) break;
         if (!o.visible) continue;
         if (!bb.intersectsBox(cb)) continue;
@@ -3542,10 +3543,24 @@ const PLAZA_NOTCH = {
         if (!pos) { hit = { col: null, size: 'no position' }; continue; }
         const m = o.matrixWorld, va = new Vector3(), vb = new Vector3(), vc = new Vector3(), sz = new Vector3();
         bb.getSize(sz);
+        /* #540 the corridor box carried into this mesh's own space, once per mesh per probe: a triangle that cannot reach it
+           there cannot reach it in world space either, so it is dropped before three matrix transforms are spent on it. The
+           local box is the world box's eight corners mapped in, so it contains the corridor and nothing that could hit is
+           thrown away; the triangles that survive are transformed and tested in the same order as before, which is why the
+           answer is the same triangle. Positions are read straight out of the buffer instead of through getX/getY/getZ. */
+        const lb = _scanLB.makeEmpty();
+        for (let c = 0; c < 8; c++) lb.expandByPoint(_scanV.set(c & 1 ? cb.max.x : cb.min.x, c & 2 ? cb.max.y : cb.min.y, c & 4 ? cb.max.z : cb.min.z).applyMatrix4(inv));
+        const arr = pos.array, ix = idx ? idx.array : null, it = pos.itemSize || 3;
         const triCount = idx ? idx.count / 3 : pos.count / 3;
         for (let t = 0; t < triCount && !hit; t++) {
-          const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
-          va.fromBufferAttribute(pos, i0).applyMatrix4(m); vb.fromBufferAttribute(pos, i1).applyMatrix4(m); vc.fromBufferAttribute(pos, i2).applyMatrix4(m);
+          const j0 = idx ? ix[t * 3] : t * 3, j1 = idx ? ix[t * 3 + 1] : t * 3 + 1, j2 = idx ? ix[t * 3 + 2] : t * 3 + 2;
+          const x0 = arr[j0 * it], y0 = arr[j0 * it + 1], z0 = arr[j0 * it + 2];
+          const x1 = arr[j1 * it], y1 = arr[j1 * it + 1], z1 = arr[j1 * it + 2];
+          const x2 = arr[j2 * it], y2 = arr[j2 * it + 1], z2 = arr[j2 * it + 2];
+          if (Math.max(x0, x1, x2) < lb.min.x || Math.min(x0, x1, x2) > lb.max.x) continue;
+          if (Math.max(y0, y1, y2) < lb.min.y || Math.min(y0, y1, y2) > lb.max.y) continue;
+          if (Math.max(z0, z1, z2) < lb.min.z || Math.min(z0, z1, z2) > lb.max.z) continue;
+          va.set(x0, y0, z0).applyMatrix4(m); vb.set(x1, y1, z1).applyMatrix4(m); vc.set(x2, y2, z2).applyMatrix4(m);
           if (Math.max(va.x, vb.x, vc.x) < cb.min.x || Math.min(va.x, vb.x, vc.x) > cb.max.x) continue;
           if (Math.max(va.z, vb.z, vc.z) < cb.min.z || Math.min(va.z, vb.z, vc.z) > cb.max.z) continue;
           if (Math.max(va.y, vb.y, vc.y) < cb.min.y || Math.min(va.y, vb.y, vc.y) > cb.max.y) continue;
