@@ -1811,7 +1811,7 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
    bottom of the screen for 9.2 s with a Report button and nothing that said close, Escape did nothing and a tap on empty
    screen did nothing. A player who cannot see how to close something assumes the game is stuck. 44px thumb target, and it is
    the one control on the card that is about the card rather than about the place. */
-#la-close { pointer-events: auto; margin-top: 10px; min-height: 44px; }
+#la-close { pointer-events: auto; margin-top: 10px; margin-bottom: env(safe-area-inset-bottom, 0px); min-height: 44px; } /* #560 the one button a first-time player needs stays clear of the home indicator */
 #la-close[hidden] { display: none; }
 /* #554 the travel list opens on the place the control named: the row is marked and scrolled to, and the rest of the list stays
    underneath so the player can still go anywhere. */

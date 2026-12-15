@@ -21,9 +21,11 @@ assert.ok(handler.indexOf("dataset.trail === '1'") < handler.indexOf("pushToast(
 assert.match(app, /el\.dataset\.trail = '1'; el\.dataset\.trailNext = L\.next \|\| '';/, 'the trail branch sets the flag and the next city');
 /* #554 the focus is consumed by one render, so a plain Travel open still starts at the top */
 assert.match(app, /let travelFocus = '';/, 'the focus is one shot');
-assert.match(app, /if \(travelFocus\) \{ const li = \[\.\.\.list\.children\]\.find\(x => x\.dataset\.placeId === travelFocus\);/, 'the list finds the named row');
+/* #560 the focus is taken into a local at the top of the render, so a superseded render cannot arm the next open */
+assert.match(app, /const focus = travelFocus; travelFocus = '';/, 'the render consumes the focus up front');
+assert.match(app, /if \(focus\) \{ const li = \[\.\.\.list\.children\]\.find\(x => x\.dataset\.placeId === focus\);/, 'the list finds the named row');
 assert.match(app, /li\.scrollIntoView\(\{ block: 'center' \}\)/, 'and scrolls to it');
-assert.match(app, /travelFocus = ''; \}/, 'and clears the focus afterwards');
+assert.match(app, /const focus = travelFocus; travelFocus = '';/, 'and clears the focus in the same step');
 /* #554 the city points column says whose points they are */
 assert.match(app, /' pts earned here'/, 'the travel list labels the city points as earned here');
 console.log('548 trail pill: opens travel on the next stop, marks and scrolls to it, and the points column says what it counts');
