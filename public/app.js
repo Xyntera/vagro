@@ -2068,7 +2068,11 @@ async function inviteFallback() {
   try {
     const p = await boundedRead('/players/' + encodeURIComponent(id));
     const city = p && p.player && p.player.city;
-    if (city) {
+    /* #561 only a city this build can actually load. loadCityBody releases the vehicle and clears the stage BEFORE the new
+       city arrives and returns false if it does not, so calling it with a retired or unknown id leaves the player with no
+       world while the toast says they are somewhere. An id that is not in CITY_DEFS is unresolved, and unresolved means
+       the hub. */
+    if (city && CITY_DEFS[city]) {
       if (city !== state.city) { const ok = await loadCity(city); if (ok) { pushToast('Their invite has expired, but here is where they were.', 'invite', true); return; } }
       else { pushToast('Their invite has expired, but this is where they were.', 'invite', true); return; }
     }
