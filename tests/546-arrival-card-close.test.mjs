@@ -20,7 +20,7 @@ const cardLine = html.split('\n').find(l => l.includes('id="landmark-arrival"'))
 assert.ok(cardLine.includes('id="la-close"'), 'the close button is inside the arrival card markup');
 
 /* 2. it is a thumb target that can actually be tapped, in a card that is pointer-events:none by default */
-assert.match(css, /#la-close \{ pointer-events: auto; margin-top: 10px; min-height: 44px; \}/, 'the close button is tappable and 44px tall');
+assert.match(css, /#la-close \{ pointer-events: auto; margin-top: 10px; margin-bottom: env\(safe-area-inset-bottom, 0px\); min-height: 44px; \}/, 'the close button is tappable, 44px tall, and clear of the home indicator (#560)');
 
 /* 3. it closes the card, through the same function everything else uses */
 assert.match(app, /\$\('la-close'\)/, 'the close button is wired');

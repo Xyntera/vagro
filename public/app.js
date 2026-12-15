@@ -6183,6 +6183,9 @@ function startCityTimes() {
 let travelFocus = '';
 function openTravelAt(id) { travelFocus = String(id || ''); const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); }
 async function renderTravel() {
+  /* #560 take the armed focus and clear it in the same step. It used to be cleared at the end of the render, so a render that
+     got superseded left it set and the NEXT open highlighted a place the player never asked for. */
+  const focus = travelFocus; travelFocus = '';
   const seq=++travelSeq;let liveStats=true;$('travel-retry')?.remove();$('travel-results').textContent='Loading places and live stats...';
   const list = $('travel-list');
   list.setAttribute('aria-busy', 'true');
@@ -6239,10 +6242,10 @@ async function renderTravel() {
     b.onclick = () => enterPlace(c.id, c.name);
     li.appendChild(b); list.appendChild(li);
   }
-  if (travelFocus) { const li = [...list.children].find(x => x.dataset.placeId === travelFocus);
+  if (focus) { const li = [...list.children].find(x => x.dataset.placeId === focus);
     if (li) { li.classList.add('is-next'); const bt = li.querySelector('button'); if (bt) { bt.setAttribute('aria-current', 'true'); const al = bt.getAttribute('aria-label'); bt.setAttribute('aria-label', ((al || bt.textContent || '').trim() + ' - next stop on your trail').trim()); }
       try { li.scrollIntoView({ block: 'center' }); } catch { /* an unscrollable list is not a reason to fail the open */ } }
-    travelFocus = ''; }
+  }
   const search = $('travel-search'), status = $('travel-results');
   { /* #40 recent places: up to 3 chips of the last places visited, hidden when there are none */
     $('travel-recent')?.remove(); let rc = []; try { rc = JSON.parse(localStorage.getItem('vagro.pref.recent') || '[]'); } catch {}
