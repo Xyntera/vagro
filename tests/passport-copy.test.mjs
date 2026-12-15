@@ -1,0 +1,21 @@
+/* #557 the passport used to tell players their stamps reset on refresh. They do not: the stamp is stored per player on the
+   server, the returning page sends its stored token, and /api/players/<id> answers with the stamped list (measured 4:47pm,
+   stamped:["paris"] with the token and no browser). This pins the copy to what happens, so the false sentence cannot come back. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const both = app + html;
+
+test('the passport never claims a stamp is lost on refresh or close', () => {
+  assert.ok(!/reset when you refresh/i.test(both), 'a reset-on-refresh claim is back in the copy');
+  assert.ok(!/stamps? (are|is) (only|just) (kept )?for (this|the) session/i.test(both), 'the copy calls stamps session-only');
+});
+
+test('the passport says what is true: kept with the explorer, mint to keep across devices', () => {
+  const line = 'Stamps are kept with this explorer. Mint one on X Layer to keep it across devices.';
+  assert.ok(app.includes(line), 'the passport count line lost the true sentence');
+  assert.ok(html.includes(line), 'the passport opening line lost the true sentence');
+});
