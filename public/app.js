@@ -1945,7 +1945,7 @@ function inviteBusy(on) { _inviteBusy = on; for (const id of ['invite-accept', '
 async function inviteOpen() {
   const panel = $('invite-panel'); if (!panel) return; panel.hidden = false; inviteSet('invite-code', '...'); inviteSet('invite-msg', ''); try { $('invite-close').focus({ preventScroll: true }); } catch {}
   if (!state.account?.playerId) { inviteSet('invite-code', 'Join first'); return; }
-  try { const r = await api('/players/' + state.account.playerId + '/meet-invite', { method: 'POST', body: '{}' }); inviteSet('invite-code', r.code); _inviteLink = 'https://www.vagro.xyz/?invite=' + encodeURIComponent(r.code); }
+  try { const r = await api('/players/' + state.account.playerId + '/meet-invite', { method: 'POST', body: '{}' }); inviteSet('invite-code', r.code); _inviteLink = 'https://www.vagro.xyz/?invite=' + encodeURIComponent(r.code) + '&ref=' + encodeURIComponent(state.account.playerId); } /* #517 the link carries the inviter's id as well as the ten-minute code: the code gets a friend next to you now, the id is what the join is attributed to when they arrive later (#516 reads it) */
   catch (e) { inviteSet('invite-code', '-'); inviteSet('invite-msg', inviteErr(e, 'Could not make a code. Tap Invite to retry.')); }
 }
 async function inviteTeleport(r) {
