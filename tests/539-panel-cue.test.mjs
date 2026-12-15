@@ -56,3 +56,9 @@ console.log('539 palette sweep: ' + panelNotes.join('/') + ' clear of ' + others
 const gateBody = (name) => { const i = src.indexOf('function ' + name + '('); assert.ok(i > 0, name + ' exists'); const n = src.slice(i + 10).search(/^(?:function|const|let|var)\b/m); return src.slice(i, n < 0 ? src.length : i + 10 + n); };
 assert.match(gateBody('openGate'), /sfxPanel\(true\)/, 'opening the gate plays the panel cue');
 assert.match(gateBody('closeGate'), /sfxPanel\(false\)/, 'and closing it plays the closing one');
+
+/* 5. #543 the menu is not a setPanel panel, so it was silent - the most-tapped control in the game. And the debounce has to
+   be per direction: opening the menu calls setPanel('none') first, which fires the close tone, and a direction-blind
+   debounce then dropped the open tone within 120 ms, so the menu would have sounded closed as it opened. */
+assert.match(src, /const setMobileMenu = open => \{\n\s*try \{ sfxPanel\(open\); \}/, 'opening and closing the menu plays the panel cue');
+assert.match(src, /if \(t - _panelAt < \.12 && open === _panelDir\) return; _panelAt = t; _panelDir = open;/, 'the debounce is per direction, so a close followed by an open is two sounds');
