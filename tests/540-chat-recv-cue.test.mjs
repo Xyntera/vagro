@@ -43,3 +43,11 @@ for (const n of mine) {
   assert.ok(near[1] >= 40, 'receive note ' + n + ' is ' + near[1].toFixed(1) + ' cents from ' + near[0].toFixed(1) + ', inside the 40-cent bar');
 }
 console.log('540 chat receive cue: ' + mine.join('/') + ' clear of ' + others.size + ' palette notes, fired only for messages from others');
+
+/* 5. the panel-open path. #198 batch 11: chatBgPoll covers a line that lands while you are walking; chatAppend covers one
+   that lands while you are reading the thread, and it has to be gated on CHAT.filled so the first paint of history is not
+   five cues at once. */
+const append = bodyOf('chatAppend');
+assert.match(append, /if \(!mine && CHAT\.filled\) \{ try \{ sfxRecv\(\); \} catch \(e\) \{\} \}/, 'a line from someone else in the open thread plays the cue, gated on the first fill');
+assert.match(src, /filled: false \};/, 'CHAT starts unfilled, so history is not news');
+assert.match(src, /CHAT\.filled = true;/, 'and the first successful fetch fills it');

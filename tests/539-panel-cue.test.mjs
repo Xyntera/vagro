@@ -50,3 +50,9 @@ for (const n of panelNotes) {
   assert.ok(near[1] >= 40, 'panel note ' + n + ' is ' + near[1].toFixed(1) + ' cents from ' + near[0].toFixed(1) + ', inside the 40-cent bar');
 }
 console.log('539 palette sweep: ' + panelNotes.join('/') + ' clear of ' + others.size + ' palette notes');
+
+/* 4. the gate is a panel too. #198 batch 11: openGate is how a player leaves a city and it opened with no sound at all,
+   because it does not route through setPanel. Both directions are pinned here so a later edit cannot quietly drop it. */
+const gateBody = (name) => { const i = src.indexOf('function ' + name + '('); assert.ok(i > 0, name + ' exists'); const n = src.slice(i + 10).search(/^(?:function|const|let|var)\b/m); return src.slice(i, n < 0 ? src.length : i + 10 + n); };
+assert.match(gateBody('openGate'), /sfxPanel\(true\)/, 'opening the gate plays the panel cue');
+assert.match(gateBody('closeGate'), /sfxPanel\(false\)/, 'and closing it plays the closing one');
