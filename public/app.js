@@ -5466,6 +5466,7 @@ async function arriveTransit() {
   if (g) { const [ax, az] = worldData.clamp ? worldData.clamp(g.arrive[0], g.arrive[1]) : g.arrive; player.x = ax; player.z = az; player.group.position.set(ax, worldData.groundY(ax, az), az); if (g.yaw !== undefined) cam.yaw = g.yaw; }
   /* #521 the camera is restored whether or not the airport record was found. It used to sit inside the `if (g)`, so a missing or out-of-range record left cam.target pointing into the crossing corridor (x 0, z 380, y 3) while the player stood in a city hundreds of metres away - a camera orbiting a point in another scene, which is the reported "above the city looking down, avatar not in frame" picture. */
   cam.target.set(player.x, worldData.groundY(player.x, player.z) + 1.55, player.z);
+  { const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); camera.position.set(cam.target.x - Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z - Math.cos(cam.yaw) * cp * cam.dist); camera.lookAt(cam.target); } /* #529 the camera position eases toward this pose at 5/s (updateCamera), and after a crossing it starts ~20 m away in the corridor, so the sweep it makes on the way in passes through whatever stands between it and the avatar - on arrival into Auckland the first frame a player sees had a structure down the middle of the shot. Snap it here, in the same step the target is set, the way loadCityBody's tail already does */
   chime([392, 523, 659], .35);
   markStep('city2'); /* #312 funnel: the player really did arrive somewhere else */
   ping(); pollWorld();
@@ -5482,6 +5483,7 @@ async function abortTransit() {
   const [ax, az] = worldData.clamp ? worldData.clamp(snap.x, snap.z) : [snap.x, snap.z];
   player.x = ax; player.z = az; player.dir = snap.dir; player.group.position.set(ax, worldData.groundY(ax, az), az);
   cam.target.set(ax, 1.5, az);
+  { const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); camera.position.set(cam.target.x - Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z - Math.cos(cam.yaw) * cp * cam.dist); camera.lookAt(cam.target); } /* #529 the camera position eases toward this pose at 5/s (updateCamera), and after a crossing it starts ~20 m away in the corridor, so the sweep it makes on the way in passes through whatever stands between it and the avatar - on arrival into Auckland the first frame a player sees had a structure down the middle of the shot. Snap it here, in the same step the target is set, the way loadCityBody's tail already does */
   pushToast('Turned back - still in ' + placeName(from) + '.', null, true);
   lkAnnounce('Turned back. Back in ' + placeName(from) + '.', 'transit'); // #202: the crossing message is replaced, not left behind
   ping(); pollWorld();
