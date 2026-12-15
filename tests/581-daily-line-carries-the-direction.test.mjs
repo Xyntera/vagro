@@ -25,14 +25,14 @@ function dailyBody() {
 
 test('the collect step on the daily line carries the nearest distance', () => {
   const b = dailyBody();
-  assert.match(b, /if \(pick\[0\] === 'collect' && missionStep\(\) === 'collect'\)/, 'only the collect step gets a distance');
-  assert.match(b, /const t = missionTarget\(\);/, 'the target is the mission target, the same one the chip and beam use');
+  assert.match(b, /if \(pick\[0\] === 'collect' && player\)/, 'the distance follows the line own goal, not the queue step');
+  assert.match(b, /for \(const q of pickups\) \{ if \(!q\.alive\) continue;/, 'the nearest live item, from the same pickups array the beam uses');
   assert.match(b, /cs \+= ' · ' \+ d \+ ' m'/, 'the distance goes in the count slot');
 });
 
 test('the distance is not gated on the first session', () => {
   const b = dailyBody();
-  const i = b.indexOf("pick[0] === 'collect'");
+  const i = b.indexOf("pick[0] === 'collect' && player");
   assert.ok(i > 0);
   const around = b.slice(Math.max(0, i - 300), i + 300);
   assert.ok(!/_fgStamp|prefGet\('fgoal'/.test(around), 'no first-session flag decides whether the direction shows');
