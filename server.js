@@ -989,9 +989,18 @@ const collectRate = new Map(), joinRate = new Map();
    dyno and it resets on deploy, which is a hole for an abuser and a kindness for a launch wave. */
 const joinBucketMap = new Map();
 const JOIN_BURST = Number(process.env.JOIN_BURST) || 20, JOIN_PER_HOUR = Number(process.env.JOIN_PER_HOUR) || 120;
+/* #503 a SHADOW limit at ten joins a minute per IP: it logs and never refuses. Twelve unmarked joins arrived from a Node
+   client (ua "node") over three days, four at a time in two pairs, and the existing burst of 20 with a 120/hour refill lets
+   that through by design - it is a ceiling for abuse, not an observation. Ten a minute is below what a household or a
+   shared carrier NAT can plausibly produce and far above a real player, so a day of shadow logs says what a real arrival
+   looks like against it before anything is refused. Nothing is blocked on the UA: a UA is trivially forged and an unusual
+   client is still a player, which is why the UA is logged here and the decision is made on rate. */
+const JOIN_SHADOW_PER_MIN = Number(process.env.JOIN_SHADOW_PER_MIN) || 10;
+const joinShadowMap = new Map();
 const JOIN_GLOBAL_MAX = Number(process.env.JOIN_GLOBAL_MAX) || 3000;
 const joinGlobalRate = new Map();
 const joinRefused = { bucket: 0, global: 0 };
+const joinShadow = { seen: 0 };
 const clientErrRate = new Map(), clientErrors = []; /* #21 */
 // ping write-amplification protection: every allowed ping is a store read + write, so bound them.
 // Two layers: pre-auth per-IP (bounds total ping traffic incl. invalid tokens, no ID lookup so no
@@ -1456,6 +1465,12 @@ async function handleApi(req, res, url, parts) {
         store.recordJoinRefusal('ip-bucket', clientIp(req)).catch(() => {});
         console.warn('[JOIN_REFUSED] reason=ip-bucket burst=' + JOIN_BURST + ' refill=' + JOIN_PER_HOUR + '/h refused_total=' + joinRefused.bucket);
         return send(res, 429, { error: 'too many new players from this network right now, please try again in a few minutes' });
+      }
+      /* #503 shadow only: this never refuses a join. It exists so a day of real traffic shows what a real arrival looks
+         like against ten a minute, and so a scripted burst is visible in the log the moment it happens. */
+      if (!bucket(joinShadowMap, clientIp(req), Date.now(), JOIN_SHADOW_PER_MIN, JOIN_SHADOW_PER_MIN * 60)) {
+        joinShadow.seen++;
+        console.warn('[JOIN_SHADOW] over=' + JOIN_SHADOW_PER_MIN + '/min ip=' + clientIp(req) + ' ua=' + JSON.stringify(joinUa.slice(0, 90)) + ' shadow_total=' + joinShadow.seen + ' (not refused)');
       }
     }
     const body = await readBody(req);
