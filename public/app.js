@@ -304,6 +304,20 @@ function sfxFounder() { /* #198 batch 8: a founder number is a once-ever moment 
    (#493): only the ping that set progress.founderCue is told it was the first. */
   chime([220, 277, 330, 415], .5, 'sine');
 }
+function sfxMute(nowMuted) { /* #547 the Sound toggle is the one control that governs every other cue and it was the only
+   silent one that changes what the player hears: muting it left the player with no way to know the tap landed except the label
+   changing under their thumb. This cue deliberately does NOT consult state.muted - it is the confirmation of that state, so a
+   muted gate would make the muting direction inaudible and the unmuting direction the only thing you hear. It still respects
+   Low data and a running context, like every other cue in the palette. Falling when sound goes off, rising when it comes back.
+   1680/945: 81 and 76 cents from the nearest palette note, the roomiest pair in a crowded low end. */
+  if (lowData()) return; const ac = audio(); if (!ac || ac.state !== 'running') return;
+  const t = ac.currentTime;
+  const a = nowMuted ? 1680 : 945, b = nowMuted ? 945 : 1680;
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + .1);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .11);
+  o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .12);
+}
 function sfxDrop() { /* #198 batch 8: the daily drop is a once-a-day reward and it arrived as a toast with no sound. #492 not a
    re-pitch of the pickup: the pickup is a triangle chord at 523/659/784 (or 1047 for a 100+ item) and it multiplies every note
    by the combo, so any two of its notes would collide at some k - and the drop spawns where the player stands, so the two land
@@ -6681,7 +6695,7 @@ gamesWire();
   $('btn-monsoon').onclick = () => setMonsoon(!state.monsoon);
   $('btn-ride').onclick = () => {if(document.body.classList.contains('lk-ride-open'))closeRideSheets();else openRideSheet('ride-menu');}; $('btn-calltaxi').onclick = openTaxiPanel; document.querySelectorAll('#ride-menu [data-veh]').forEach(b => { b.onclick = () => toggleRide(b.dataset.veh); });
   $('ride-menu').addEventListener('keydown', ev => { const items = [...$('ride-menu').querySelectorAll('[role="menuitem"]')]; const i = items.indexOf(document.activeElement); if (!items.length) return; if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); const n = i < 0 ? 0 : (i + (ev.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; items[n].focus(); } else if (ev.key === 'Home') { ev.preventDefault(); items[0].focus(); } else if (ev.key === 'End') { ev.preventDefault(); items[items.length - 1].focus(); } }); /* #200 the list is role=menu, so Up/Down/Home/End move between its items; Tab keeps working */
-  $('btn-mute').onclick = () => { state.muted = !state.muted; $('btn-mute').textContent = state.muted ? 'Muted' : 'Sound'; if (rainNode) rainNode.g.gain.value = state.muted ? 0 : .12; if (transitNode) transitNode.g.gain.value = state.muted ? 0 : .03; };
+  $('btn-mute').onclick = () => { state.muted = !state.muted; $('btn-mute').textContent = state.muted ? 'Muted' : 'Sound'; if (rainNode) rainNode.g.gain.value = state.muted ? 0 : .12; if (transitNode) transitNode.g.gain.value = state.muted ? 0 : .03; try { sfxMute(state.muted); } catch (e) {} /* #547 the toggle confirms itself in both directions, after the flip so the falling note is the state it just entered */ };
 
   { /* list item 34: photo mode */
     const bar = document.createElement('div'); bar.id = 'photo-bar';
