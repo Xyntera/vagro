@@ -163,6 +163,12 @@ from the UA. Nothing is blocked on a UA either: the join endpoint logs a `[JOIN_
 minute and refuses nothing, so a real arrival on an unusual client is seen rather than turned away. If this UA pattern
 turns out to be one of ours, the twelve rows are still the only sample of it and should be read, not deleted.
 
+The exclusion is inline in the report query, the cohort cross-check and the lost-t0 weekly check, not only in the CTE
+above, because a CTE nobody selects from is a habit written down rather than a filter applied. With it inline, 2026-12-15
+07:10 UTC, seven-day window: **3 new sessions, 2 returning, 5 moved**, and the cross-check reads 5 sessions of which 4 are
+first-ever. The two splits differ by one because a returning player's second session landed inside an hour of joining and
+counts as `new` there, which is what the cross-check exists to show. The lost-t0 check returns 0 rows.
+
 Baseline, 2026-12-13 09:00 IST, with this filter applied: **0 sessions, 0 arrivals, in the two hours and in the 24 hours
 to that minute.** Unfiltered, the same windows hold 1 session and 1 arrival in two hours, 80 and 86 in two hours when the
 rig marker is the only exclusion, and 3 unmarked arrivals in 24 hours - and every one of those three is ours (two
@@ -181,6 +187,10 @@ WITH s AS (
          LAG(f.started_at) OVER (PARTITION BY f.player_id ORDER BY f.started_at) AS prev_start
   FROM funnel_sessions f JOIN players p ON p.id = f.player_id
   WHERE p.test_marker IS NULL
+    AND coalesce(p.ua,'') NOT ILIKE '%curl/%'      -- #503 the four probe shapes, inline, because this query is the one
+    AND coalesce(p.ua,'') NOT ILIKE '%HeadlessChrome%'  -- people run: a CTE defined above and never selected from is a
+    AND coalesce(p.ua,'') <> 'node'                -- habit written down, not a filter applied
+    AND p.name NOT ILIKE '% QA'
 ), w AS (
   SELECT *, (started_at - joined_at) < interval '1 hour' AS is_new,
             (prev_start IS NOT NULL AND started_at - prev_start < interval '60 seconds') AS is_reload
@@ -206,7 +216,13 @@ FROM w GROUP BY 1, 2 ORDER BY 1, 2;
 
 ```sql
 SELECT count(*) FILTER (WHERE rn = 1) AS first_ever_sessions, count(*) AS all_sessions
-FROM (SELECT session_id, row_number() OVER (PARTITION BY player_id ORDER BY started_at) AS rn FROM funnel_sessions) t;
+FROM (SELECT f.session_id, row_number() OVER (PARTITION BY f.player_id ORDER BY f.started_at) AS rn
+      FROM funnel_sessions f JOIN players p ON p.id = f.player_id
+      WHERE p.test_marker IS NULL
+        AND coalesce(p.ua,'') NOT ILIKE '%curl/%'
+        AND coalesce(p.ua,'') NOT ILIKE '%HeadlessChrome%'
+        AND coalesce(p.ua,'') <> 'node'
+        AND p.name NOT ILIKE '% QA') t;
 ```
 
 If the two splits disagree by more than a few percent, say so in the report rather than picking one.
@@ -223,8 +239,13 @@ visible only if something looks for it: a player who moved but has no funnel row
 
 ```sql
 SELECT a.player_id, a.moved, a.joined_at
-FROM arrivals a
+FROM arrivals a JOIN players p ON p.id = a.player_id
 WHERE a.moved
+  AND p.test_marker IS NULL
+  AND coalesce(p.ua,'') NOT ILIKE '%curl/%'
+  AND coalesce(p.ua,'') NOT ILIKE '%HeadlessChrome%'
+  AND coalesce(p.ua,'') <> 'node'
+  AND p.name NOT ILIKE '% QA'
   AND NOT EXISTS (SELECT 1 FROM funnel_sessions f WHERE f.player_id = a.player_id)
 ORDER BY a.joined_at DESC LIMIT 50;
 ```

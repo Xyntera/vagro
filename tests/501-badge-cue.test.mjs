@@ -74,11 +74,18 @@ const durOf = (name) => {
 assert.ok(durOf('sfxBadge') < durOf('sfxDrop') && durOf('sfxBadge') < durOf('sfxFounder'), 'the badge note is shorter than the drop and the founder');
 assert.equal(durOf('sfxBadge'), .09, 'at .09 s per note, two notes and a .07 stagger, about .16 s end to end');
 
-/* the comparison set is every frequency in the file, not just the chime cues: the self-built ones carry their own, and the
-   first draft's 1397 sat 3.7 cents from the clap's 1400 - a unison to the ear that a chime-only set would have passed */
+/* the comparison set is every NUMBER between 40 and 8000 in the CODE of every sfx body, with comments stripped first. It is
+   not a set of notes: it also holds filter frequencies (2400, 1400), offsets and the like, so it is a superset of what is
+   actually played, which is the safe direction - a bar that is too hard to pass only rejects a note early. Comments are
+   stripped because the cues here carry long explanations full of frequencies, and a number in prose is not a sound: the
+   first version of this test read them, and it started failing when the near-miss note 466.16 was written into the failure
+   cue's comment. Read the count as coverage of the file, not as a count of distinct sounds.
+   The set exists because the first draft's 1397 sat 3.7 cents from the clap's 1400: a unison to the ear that a chime-only
+   set would have passed. */
 const taken = new Set();
 for (const m of app.matchAll(/^function (sfx[A-Za-z]+)\(/gm)) {
-  for (const n of bodyOf(m[1]).matchAll(/\b(\d+(?:\.\d+)?)\b/g)) {
+  const code = bodyOf(m[1]).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+  for (const n of code.matchAll(/\b(\d+(?:\.\d+)?)\b/g)) {
     const v = parseFloat(n[1]);
     if (v >= 40 && v <= 8000) taken.add(v);
   }
@@ -91,7 +98,7 @@ const ladder = [...[pick[1], pick[2], pick[3]].flatMap(x => x.split(',').map(Num
 for (const f of ladder) for (const st of [0, 2, 4, 7, 9]) taken.add(f * Math.pow(2, st / 12));
 const badgeNotes = [1247, 1483, 464, 368];
 for (const f of badgeNotes) taken.delete(f);
-assert.ok(taken.size > 40, 'the comparison set was built from the file: ' + taken.size + ' frequencies');
+assert.ok(taken.size > 25, 'the comparison set was built from the code of every cue: ' + taken.size + ' numbers');
 for (const f of badgeNotes) {
   const near = [...taken].map(t => [t, cents(f, t)]).sort((a, b) => a[1] - b[1])[0];
   assert.ok(near[1] >= 40, 'badge note ' + f + ' is ' + near[1].toFixed(1) + ' cents from ' + near[0].toFixed(1) + ', too close');

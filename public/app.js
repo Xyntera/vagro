@@ -193,7 +193,18 @@ function chime(freqs, dur, type, opts) {
   /* #501 a cue that fires after a wallet signature and an on-chain confirmation is seconds to tens of seconds after the
      gesture, and on a phone the player has often locked the screen or switched apps by then, which suspends the context.
      A success sound that arrives late, or two notes that land in a clump on resume, is worse than no sound, so this is a
-     silent return and not a resume. The next real gesture resumes the context for everything. */
+     silent return and not a resume. The next real gesture resumes the context for everything.
+
+     The check is uniform on purpose, and the founder cue is the case that makes it a decision rather than a default: it
+     fires from a ping rather than a gesture, so a sleeping context now drops it, and it is the one cue that plays once in
+     a player's life. It stays uniform because a resume without a gesture would be refused by autoplay policy anyway, so a
+     "late" founder chord is not actually available to buy, and the founder number is on the passport - the moment is not
+     lost, only unannounced.
+
+     One consequence to leave alone: the first tap after returning to a tab loses the tick and the jump cue, because
+     noteAudioGesture's resume is asynchronous, so the context is still suspended while the handler that asked runs. The
+     footstep recovers on its own. Nobody should "fix" this by making the check synchronous; it cannot be, and a cue that
+     waits for a resume is the clump this comment is about. */
   if (ac.state !== 'running') return;
   freqs.forEach((f, i) => {
     const o = ac.createOscillator(), g = ac.createGain();
@@ -284,9 +295,12 @@ function sfxBadge() {
   chime([1247, 1483], .09, 'sine', { gain: gain });
 }
 /* #501 a mint can fail, and a success cue with no failure cue makes silence mean two things - "still minting" and "it
-   went wrong" - which is worse than no cue at all. So the failure gets its own: two notes falling 233 to 196, quieter than
-   the success, so the pair is a direction rather than a volume. 196 and 233 sit at least 99 cents from every other cue,
-   including the success notes, and falling is the one gesture nothing else in the game uses. */
+   went wrong" - which is worse than no cue at all. So the failure gets its own: two notes falling 464 to 368, quieter than
+   the success, so the pair is a direction rather than a volume. Both sit at least 91 cents from every other number the
+   file plays, including the success notes, and falling is the one gesture nothing else in the game uses.
+   One near-miss worth writing down: 464 is 8 cents from 523 x 2^(-2/12) = 466.16, a pentatonic step the pickup never plays
+   because its k only multiplies upward. That is unreachable today, and it is the note this cue would land on if the pickup
+   ever gained a downward transposition - so if that happens, move this note rather than widening the bar. */
 function sfxBadgeFail() { chime([464, 368], .1, 'sine', { gain: .14 }); }
 function sfxHop() { /* #198 batch 7: the hop is the most-pressed action in the game and it was the quietest - a short upward blip through the shared synth, so mute, the volume pref, Low data and an unlocked audio context all apply exactly as they do to every other cue. No sample: two oscillators. #490 a few cents of detune per fire, because a hundred identical blips a minute beat against each other. */
   chime([392, 587], .1, 'sine', { detune: (Math.random() * 2 - 1) * 12 });
