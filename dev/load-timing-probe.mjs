@@ -2,9 +2,8 @@
    Run: node dev/load-timing-probe.mjs [--city newyork] [--runs 2] [--throttle 4] [--net slow3g|none]
    Cold navigation to the first frame the player can move, split at real timestamps:
      wire      navigationStart -> the last script's responseEnd   (every byte of code has arrived)
-     parse+exec+boot  last script responseEnd -> the first screen is visible (the module graph parsed and evaluated; on this
-                      build the intro overlay is shown from the HTML, so this boundary can land at zero and the work shows up
-                      in the next one instead)
+     parse+exec+boot  last script responseEnd -> the first screen is visible. #518: the first screen is the JOIN CARD, and
+                      it is drawn by script, so this boundary is where the card's own work shows up
      card+tap  first screen visible -> the tap                     (a scripted tap here, a person reading the card on a phone)
      build     city load start -> playable                         (the game's own city-load clock)
      firstframe playable -> the first frame drawn after it
@@ -50,18 +49,33 @@ const runOnce = async (index) => {
     /* in-page marks: when the first screen actually became visible, and when the tap happened. A rig-side poll would add its
        own latency to the phase it is measuring, which is exactly the mistake to avoid here. */
     await p.evaluateOnNewDocument(() => {
-      window.__tIntro = null; window.__tTap = null;
-      const look = () => { const el = document.getElementById('intro'); if (el && !el.hidden && window.__tIntro === null) window.__tIntro = performance.now(); };
-      new MutationObserver(look).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+      window.__tIntro = null; window.__tTap = null; window.__probeErr = null;
+      /* #518 the first screen is the join card: #intro and #intro-skip are gone from the build, so a probe waiting for them
+         timed out and then threw on a null click. Second, and this is the bug the 2026-12-13 correction already describes
+         and the file still had: at document-start `document.documentElement` does not exist yet, so observing it threw and
+         every line after it - the interval included - never ran, which is why the in-page mark has always read null. The
+         observer now attaches to `document`, which does exist, and any throw is recorded rather than swallowed. */
+      const vis = el => { if (!el || el.hidden) return false; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+      const look = () => { try { const el = document.getElementById('ob-join'); if (vis(el) && window.__tIntro === null) window.__tIntro = performance.now(); } catch (e) { window.__probeErr = String(e).slice(0, 120); } };
+      try { new MutationObserver(look).observe(document, { subtree: true, attributes: true, attributeFilter: ['hidden'] }); } catch (e) { window.__probeErr = 'observer: ' + String(e).slice(0, 100); }
       const iv = setInterval(() => { look(); if (window.__tIntro !== null) clearInterval(iv); }, 20);
     });
     await p.goto('http://localhost:' + PORT + '/play?ref=loadt', { waitUntil: 'domcontentloaded' });
     /* wait for the first screen, then tap through the same path a player takes */
-    for (let i = 0; i < 600; i++) { await sleep(100); const ok = await p.evaluate(() => !!(window.__lk && document.getElementById('intro-skip'))); if (ok) break; }
-    await p.evaluate(() => { window.__tTap = performance.now(); document.getElementById('intro-skip').click(); });
-    await sleep(300);
+    /* the card is the first screen, so the tap is the join button on it. FAIL LOUDLY: a card that never appears is a broken
+       run, not a slow one, and ninety seconds of waiting then a null click is how this probe stayed quietly wrong. */
+    let cardUp = false;
+    for (let i = 0; i < 150; i++) { await sleep(100); if (await p.evaluate(() => window.__tIntro !== null)) { cardUp = true; break; } }
+    if (!cardUp) {
+      const why = await p.evaluate(() => ({ err: window.__probeErr, hasLk: !!window.__lk, stage: window.__lk && window.__lk.state && window.__lk.state.stage,
+        hasJoin: !!document.getElementById('ob-join'), hidden: (document.getElementById('ob-join') || {}).hidden,
+        age: Math.round(performance.now()) }));
+      console.error('FAIL the join card never became visible in 15 s: ' + JSON.stringify(why));
+      await browser.close(); done(3);
+    }
     await p.evaluate(() => { const c = document.getElementById('ob-adult'); if (c) { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); }
       const n = document.getElementById('ob-name'); if (n) { n.value = 'LoadProbe'; n.dispatchEvent(new Event('input', { bubbles: true })); }
+      window.__tTap = performance.now();
       const j = document.getElementById('ob-join'); if (j) j.click(); });
     /* the first frame after the player can move */
     /* "the player can move" is stage play AND no city load in flight: since #362 the build can start behind the card, and a
@@ -105,8 +119,8 @@ try {
   const pct = (part, total) => total > 0 ? Math.round(100 * part / total) : 0;
   const md = ['# Where the loading wait goes - ' + CITY + (WARM ? ' (warm cache)' : ' (cold cache)'), '',
     'Headless Chrome, CPU ' + THROTTLE + 'x, network ' + NET + ', 393x873 at DPR 2.75, software GPU, fresh browser profile per run.', '',
-    'Boundaries are real timestamps, all taken in the page: last script responseEnd (every byte of code has arrived), the intro overlay becoming visible (MutationObserver), the tap, the city-load start and playable (the game\'s own clock), and the first frame after playable.', '',
-    'The intro overlay is shown from the HTML, so it can become visible before the last script arrives: when that happens the parse+exec column reads 0 and the same work appears in card+tap, which is really "boot" plus the scripted tap.', '',
+    'Boundaries are real timestamps, all taken in the page: last script responseEnd (every byte of code has arrived), the join card becoming visible (MutationObserver on `document`, not on documentElement), the tap, the city-load start and playable (the game\'s own clock), and the first frame after playable.', '',
+    'The join card is drawn by script, so it cannot be visible before the last script arrives: the parse+exec column now carries the card\'s own work rather than reading 0.', '',
     '| run | total ms | wire | parse+exec+boot | card+tap | tap->build | city build | first frame |', '| --- | --- | --- | --- | --- | --- | --- | --- |'];
   for (const [i, r] of rows.entries()) {
     const wire = r.lastScript, parse = Math.max(0, (r.tIntro || r.domInteractive) - r.lastScript),
