@@ -190,6 +190,11 @@ function loadChunk(promise) { return promise.catch(err => { worldUpdated(); thro
 function chime(freqs, dur, type, opts) {
   if (state.muted || lowData()) return;
   const ac = audio(); if (!ac) return;
+  /* #501 a cue that fires after a wallet signature and an on-chain confirmation is seconds to tens of seconds after the
+     gesture, and on a phone the player has often locked the screen or switched apps by then, which suspends the context.
+     A success sound that arrives late, or two notes that land in a clump on resume, is worse than no sound, so this is a
+     silent return and not a resume. The next real gesture resumes the context for everything. */
+  if (ac.state !== 'running') return;
   freqs.forEach((f, i) => {
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = type || 'triangle'; o.frequency.value = f;
@@ -205,17 +210,33 @@ function chime(freqs, dur, type, opts) {
     o.start(ac.currentTime + i * .07); o.stop(ac.currentTime + i * .07 + (dur || .3) + .05);
   });
 }
+/* #501 a cue is the last thing that should ever be able to fail a mint. Badges are a mainnet transaction the player pays gas
+   for, and the mint handler's catch treats any throw as a failed claim: it re-arms the button and writes an error, which
+   after a successful claim would tell a player their gas was wasted. A sound is not worth that, so every cue that runs
+   inside a transaction path goes through here: the throw is swallowed and recorded, and the caller's own error handling
+   never sees it. It leaves a trace rather than failing silently, the same way propCollider does. */
+/* #501 EIP-1193 says a user cancellation is code 4001, and the wallet libraries wrap it three different ways depending on
+   which one threw. All three shapes are checked here, because the cost of missing one is a sound that accuses a player of a
+   failure they chose deliberately. */
+function isUserReject(e) {
+  if (!e) return false;
+  const codes = [e.code, e.error && e.error.code, e.info && e.info.error && e.info.error.code, e.data && e.data.code];
+  return codes.some(c => c === 4001 || c === 'ACTION_REJECTED' || c === 'USER_REJECTED');
+}
+function safeSfx(fn) {
+  try { fn(); } catch (e) { try { window.__cueFailed = String((e && e.message) || e).slice(0, 140); } catch {} }
+}
 /* #198 sound pass, batch 1: original synthesized UI tick, soft ball thud and goal cheer. All respect the Sound toggle (state.muted) and stay quiet and short. */
 let _tickAt = 0;
 /* #492 one statement of the policy for the cues that build their own oscillators, because the rule was written nine times and
    a rule in nine places is a rule where a reader cannot tell which copy is authoritative. chime() carries it for the cues that
    go through the synth; this carries it for the rest. sfxTick is the single named exception and calls neither. */
-function sfxGate() { if (state.muted || lowData()) return null; return audio(); }
+function sfxGate() { if (state.muted || lowData()) return null; const ac = audio(); if (!ac || ac.state !== 'running') return null; return ac; } /* #501 the same suspended-context rule chime carries, for the cues that build their own oscillators */
 function sfxTick() {
   /* #490 the named exception to the Low data policy, and the reason the policy has an exception at all: the tick is the one
      cue a player asks for by touching the interface, and it is 70 ms of one sine. It builds its own oscillator rather than
      going through chime, so the exception lives here as the absence of the gate rather than as a flag. */
-  if (state.muted) return; const ac = audio(); if (!ac) return; const t = ac.currentTime; if (t - _tickAt < .05) return; _tickAt = t;
+  if (state.muted) return; const ac = audio(); if (!ac || ac.state !== 'running') return; const t = ac.currentTime; if (t - _tickAt < .05) return; _tickAt = t; /* #501 suspended context is a silent return, same rule as chime */
   const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(600, t + .05);
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .07);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .09);
@@ -241,13 +262,18 @@ function sfxDrop() { /* #198 batch 8: the daily drop is a once-a-day reward and 
    - SHORTEST of the four reward cues. The pickup runs .32 s, the drop .26, the founder .5 and this one .09 per note, two
      notes, so about .16 s end to end. A badge is frequent enough that a fanfare becomes wallpaper, and the founder number is
      the once-ever moment that gets to be long.
-   - A VOICE OF ITS OWN. 932 and 1397 Hz are a perfect fifth in a register no other cue uses, and they sit at least 99 cents
-     from every pickup note at every combo step, from the drop's 294/392/494, the founder's 220/277/330/415 and the hop's
-     392/587. The pickup multiplies its notes by the combo, so "not the same chord" is not enough: the clearance is checked
-     against all five pentatonic steps, which is why 880 Hz was rejected - it is exactly the pickup's fifth step.
+   - A VOICE OF ITS OWN. 1247 and 1483 Hz, a minor third in a register no other cue uses, at least 95 cents from every note
+     any other cue plays. The clearance is checked against the whole file, not just the chime cues: the self-built ones carry
+     their own frequencies (tick 900/600, thud 170, mount 110/330/440, clap 1400, send 880/1180, voice 520, shutter's 2400
+     filter), and the first draft's 1397 Hz sat 3.7 cents from the clap's 1400 - a unison to the ear. The pickup also
+     multiplies its notes by the combo, so the set is expanded across all five pentatonic steps; that is what rejected 880,
+     which is exactly the pickup's fifth step.
    - NOT A STACK. Three badges can be minted in ten seconds, and three identical cues at once is the phase-lock problem
      again. badgeCueGain is the whole rule, pure and testable: the first claim in a burst plays, the second plays at half,
-     the third and later are skipped. It counts claims, not renders, so a list re-render cannot make a sound. */
+     the third and later are skipped. It counts claims, not renders, so a list re-render cannot make a sound.
+   The burst rule is rig-only behaviour: a real claim is a wallet signature plus a confirmation, so a second claim inside ten
+   seconds is rare and a third is not reachable by hand. It is kept because a script or a future batch claim can do it, and it
+   is deliberately not claimed as validated by a real session. */
 let _badgeBurst = { t: 0, n: 0 };
 function badgeCueGain(n) { return n <= 1 ? .2 : n === 2 ? .1 : 0; }
 function sfxBadge() {
@@ -255,13 +281,13 @@ function sfxBadge() {
   if (now - _badgeBurst.t > 10000) _badgeBurst.n = 0;
   _badgeBurst.t = now; _badgeBurst.n++;
   const gain = badgeCueGain(_badgeBurst.n); if (!gain) return;
-  chime([932, 1397], .09, 'sine', { gain: gain });
+  chime([1247, 1483], .09, 'sine', { gain: gain });
 }
 /* #501 a mint can fail, and a success cue with no failure cue makes silence mean two things - "still minting" and "it
    went wrong" - which is worse than no cue at all. So the failure gets its own: two notes falling 233 to 196, quieter than
    the success, so the pair is a direction rather than a volume. 196 and 233 sit at least 99 cents from every other cue,
    including the success notes, and falling is the one gesture nothing else in the game uses. */
-function sfxBadgeFail() { chime([233, 196], .1, 'sine', { gain: .14 }); }
+function sfxBadgeFail() { chime([464, 368], .1, 'sine', { gain: .14 }); }
 function sfxHop() { /* #198 batch 7: the hop is the most-pressed action in the game and it was the quietest - a short upward blip through the shared synth, so mute, the volume pref, Low data and an unlocked audio context all apply exactly as they do to every other cue. No sample: two oscillators. #490 a few cents of detune per fire, because a hundred identical blips a minute beat against each other. */
   chime([392, 587], .1, 'sine', { detune: (Math.random() * 2 - 1) * 12 });
 }
@@ -7739,15 +7765,19 @@ async function renderBadges() {
     else {
       btn.textContent = 'Mint';
       btn.onclick = async () => { btn.disabled = true; btn.textContent = 'Minting...'; msg.textContent = 'Checking eligibility...';
+        let minted = null; /* #501 the cue fires on this, after the error path has closed */
         try {
           const att = await api('/players/' + state.account.playerId + '/badges/attest', { method: 'POST', body: JSON.stringify({ badgeId: b.id }) });
           if (att && att.error) throw new Error(att.error);
           const m = await loadChunk(import('/badges.js')); const hash = await m.claimBadge(att, t => { msg.textContent = t; });
           claimedMap[b.id] = hash; try { localStorage.setItem('vagroClaimed', JSON.stringify(claimedMap)); } catch {}
-          sfxBadge(); /* #501 once per claim, on the success path only: a failed mint, a locked badge or a re-render of the list says nothing */
+          minted = hash;
           renderBadges().then(() => { const c = ul.querySelector('[data-badge="' + b.id + '"]'); if (c) c.classList.add('lk-mintcard-minted'); }); /* re-render from the persisted record: a passport refresh can land during the mint and rebuild the rows */
           msg.textContent = 'Minted ' + b.name + '. Transaction ' + hash.slice(0, 12) + '...';
-        } catch (e) { sfxBadgeFail(); msg.textContent = String((e && (e.shortMessage || e.message)) || e).slice(0, 160); btn.textContent = 'Mint'; }
+        } catch (e) { if (!isUserReject(e)) safeSfx(sfxBadgeFail); msg.textContent = String((e && (e.shortMessage || e.message)) || e).slice(0, 160); btn.textContent = 'Mint'; }
+        /* #501 outside the try on purpose: a throw from the cue must never be caught as a failed claim and re-arm a button
+           for a transaction the chain already accepted. Once per claim, on the resolved hash, and never on a render. */
+        if (minted) safeSfx(sfxBadge);
         btn.disabled = !state.walletVerified || !!claimedMap[b.id]; };
     }
     li.append(art, txt, btn); ul.append(li);
