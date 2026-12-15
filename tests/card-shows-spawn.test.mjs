@@ -14,7 +14,7 @@ assert.ok(/if \(state\.stage === 'onboard' && player && worldData && worldData\.
 assert.ok(/const sp = firstRunSpawn\(worldData\.spawn\.x, worldData\.spawn\.z\);/.test(app),
   'it uses the same spawn point the reveal uses');
 /* it moves the avatar rather than rebuilding it: rebuilding cost about 0.46 s of tap-to-playable in an A/B */
-const block = app.slice(app.indexOf("if (state.stage === 'onboard' && player && worldData && worldData.spawn"), app.indexOf('updateCamera(dt);'));
+const block = app.slice(app.indexOf("if (state.stage === 'onboard' && player && worldData && worldData.spawn"), app.indexOf('updateCamera(dtRaw);'));
 assert.ok(block.length > 100 && block.length < 900, 'the block under test is the block');
 assert.ok(block.includes('player.x = sp[0]; player.z = sp[1];'), 'the avatar is moved');
 assert.ok(!block.includes('spawnPlayer(sp[0], sp[1])'), 'and not rebuilt');
