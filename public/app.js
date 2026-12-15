@@ -309,6 +309,15 @@ function sfxShutter(on) { /* #198 batch 6: a camera click when a clip starts, a 
     src.connect(f).connect(g).connect(ac.destination); src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); }; src.start(t + d);
   });
 }
+function sfxSplash() { /* #500 the water was the last frequent action with no sound of its own: splashStep draws a ring on every stroke and nothing played, so stepping into the sea or a pool looked wet and sounded like nothing. One burst on the dry-to-water edge, built from filtered noise like the thunder, closed in a quarter of a second so it reads as water rather than as weather. Not a loop: a swim stroke that hisses forever is worse than silence. */
+  const ac = sfxGate(); if (!ac) return; const t = ac.currentTime;
+  const len = Math.floor(ac.sampleRate * .3), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf;
+  f.type = 'bandpass'; f.Q.value = .8; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(320, t + .22);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.14, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .28);
+  src.connect(f).connect(g).connect(ac.destination); src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); }; src.start(t);
+}
 function sfxThunder() { /* #198 batch 6: a low rolling rumble when the rain starts. Filtered noise, no samples. */
   const ac = sfxGate(); if (!ac) return; const t = ac.currentTime;
   const len = Math.floor(ac.sampleRate * 1.4), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
@@ -3228,7 +3237,7 @@ function updatePlayer(dt) {
   if (player.vkind === 'taxi' && state.taxi && state.taxi.phase === 'drive' && player._px !== undefined && taxiBodyOffRoad(player.x, player.z, player.dir)) { player.x = player._px; player.z = player._pz; player.dir = player._pd; } // ride cabs: the whole swept body stays on the asphalt union - no field/kerb cutting at turns; blocked-frame probe + budgets in taxiStep keep progress or refuse honestly // revert heading too: turning in place can swing the body over water without moving the centre // whole oriented footprint stays off the water (was centre-point only: wheels/body visibly overhung the pond edge)
   if (player.vkind && !onBoat && !flying && player._px !== undefined && onStageRect(player.x, player.z, .6) && !onStageRect(player._px, player._pz, .6)) { player.x = player._px; player.z = player._pz;  if (usePhys) { player._vx = 0; player._vz = 0; } } // vehicles may leave but never enter the stage platform, ramp or court
   const swimming = !player.vkind && worldData.inSwim && worldData.inSwim(player.x, player.z); // 118t: pool OR sea swim band
-  if (swimming !== !!state._swim) { state._swim = swimming; if (swimming) pushToast(worldData.inSea && worldData.inSea(player.x, player.z) ? 'Swimming. Head back to the shore to get out.' : 'Swimming. Walk out any side.', 'swim', true); } // 118t: sea-specific exit hint
+  if (swimming !== !!state._swim) { state._swim = swimming; if (swimming) { pushToast(worldData.inSea && worldData.inSea(player.x, player.z) ? 'Swimming. Head back to the shore to get out.' : 'Swimming. Walk out any side.', 'swim', true); sfxSplash(); } } // 118t: sea-specific exit hint; #500 the entry had rings and no sound
   player.group.position.set(player.x, worldData.groundY(player.x, player.z) - (swimming ? .45 : 0), player.z);
   player.group.rotation.y = player.dir;
   if(player.group.visible)animateAvatar(player.group, dt, player.moving && !player.vkind, (keys['shift'] || state.runTouch) ? 1.4 : 1, swimming, player.vkind ? null : myEmote);
