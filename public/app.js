@@ -294,7 +294,10 @@ function sfxPanel(open) {
   /* 348/285: at least 40 cents from every other note in the palette, which is the rule tests/501 holds the badge cue to. The
      first tuning was 460, fifteen cents from the badge's 464; the second was 288, which sat 35.7 cents from the daily drop's
      294 and was found by the reviewer's ear rather than by a test, because nothing swept this cue. tests/539 now sweeps it. */
-  const a = open ? 348 : 285, b = open ? 285 : 348;
+  /* #549 the direction was inverted against this comment: open played 348 -> 285, the fall, and close played the rise, so every
+     panel in the game sounded like it was doing the opposite of what it did. Measured on the live build before the swap:
+     opening Help played 348->285, closing it played 285->348. Open now rises, close falls, matching the tick it sits beside. */
+  const a = open ? 285 : 348, b = open ? 348 : 285;
   o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + .08);
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.04, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .085);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .1);
@@ -304,6 +307,19 @@ function sfxFounder() { /* #198 batch 8: a founder number is a once-ever moment 
    that plays once in a player's life, so it is a phrase rather than a blip. The gate that makes it once-ever is server-side
    (#493): only the ping that set progress.founderCue is told it was the first. */
   chime([220, 277, 330, 415], .5, 'sine');
+}
+function sfxToggle(on) { /* #549 three menu controls switch a mode and none of them said so: first person, scene text and
+   fullscreen all change what the player sees with no sound at all, and a mode you cannot hear land is a mode you check twice.
+   Rising when the mode goes on, falling when it goes off, through the same gate as every other cue - mute, Low data and an
+   unlocked context. 1820/1965: 57 cents from the nearest palette note at each end and 770 apart, which is the roomiest pair
+   left that a phone speaker actually reproduces; the low end of this palette is already crowded. */
+  if (state.muted || lowData()) return; const ac = audio(); if (!ac || ac.state !== 'running') return;
+  const t = ac.currentTime;
+  const a = on ? 1820 : 1965, b = on ? 1965 : 1820;
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
+  o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + .07);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.045, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .08);
+  o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .09);
 }
 function sfxMute(nowMuted) { /* #547 the Sound toggle is the one control that governs every other cue and it was the only
    silent one that changes what the player hears: muting it left the player with no way to know the tap landed except the label
@@ -6643,7 +6659,7 @@ gamesWire();
     const value=Number($('camera-distance').value);if(Number.isFinite(value))cam.dist=clamp(value,4.5,Number($('camera-distance').max));
     syncCameraDistance();
   });
-  $('camera-distance-reset').addEventListener('click',e=>{e.stopPropagation();/* keep the menu open so the slider is seen moving */if($('mmenu').hidden||state.stage!=='play'||state.graphicsDown||(cam.fp&&!(player&&player.vkind)))return;cam.dist=12;syncCameraDistance();}); /* #122 back to the default distance (12) */
+  $('camera-distance-reset').addEventListener('click',e=>{e.stopPropagation();try { sfxTick(); } catch (e2) {} /* #549 *//* keep the menu open so the slider is seen moving */if($('mmenu').hidden||state.stage!=='play'||state.graphicsDown||(cam.fp&&!(player&&player.vkind)))return;cam.dist=12;syncCameraDistance();}); /* #122 back to the default distance (12) */
   $('menu-close').onclick=()=>{setMobileMenu(false);$('btn-menu').focus();};
   $('btn-menu').onclick = () => setMobileMenu($('mmenu').hidden);
   $('mmenu').addEventListener('click', e => { if (e.target.closest('button')) setMobileMenu(false); });
@@ -6692,11 +6708,11 @@ gamesWire();
   $('btn-endtaxi').onclick=()=>{if(['drive','stopped'].includes(state.taxi?.phase))endTaxiRide();else if(state.taxi)cancelTaxi('Taxi cancelled.');};
   $('btn-look').onclick = () => setPanel('look');
   $('btn-moves').onclick = () => setPanel('look');
-  $('btn-view').onclick = () => toggleFP();
-  const recenter=document.createElement('button');recenter.type='button';recenter.className='lk-icon';recenter.id='btn-recenter';recenter.textContent='Center';recenter.setAttribute('aria-label','Center camera behind the direction you face, keeping zoom and view mode');$('btn-view').after(recenter);recenter.onclick=recenterView;$('mmenu-settings').append(recenter);
+  $('btn-view').onclick = () => { toggleFP(); try { sfxToggle(cam.fp); } catch (e) {} }; /* #549 first person is a mode switch and it was silent */
+  const recenter=document.createElement('button');recenter.type='button';recenter.className='lk-icon';recenter.id='btn-recenter';recenter.textContent='Center';recenter.setAttribute('aria-label','Center camera behind the direction you face, keeping zoom and view mode');$('btn-view').after(recenter);recenter.onclick=()=>{ try { sfxTick(); } catch (e) {} recenterView(); }; /* #549 a camera nudge is a button press, not a mode: the same tick every other control plays */$('mmenu-settings').append(recenter);
   // Optional page-only scene view: retain safety/status/action controls.
   const sceneDetails=document.createElement('button');sceneDetails.type='button';sceneDetails.id='btn-scene-details';sceneDetails.className='lk-icon';sceneDetails.textContent='Scene text';sceneDetails.setAttribute('aria-label','Hide city goal, landmark hint and movement hints');sceneDetails.setAttribute('aria-pressed','false');$('btn-view').after(sceneDetails);$('mmenu-settings').append(sceneDetails);
-  sceneDetails.onclick=()=>{const hidden=document.body.classList.toggle('lk-scene-text-hidden');sceneDetails.textContent='Scene text';sceneDetails.setAttribute('aria-label',hidden?'Show city goal, landmark hint and movement hints':'Hide city goal, landmark hint and movement hints');sceneDetails.setAttribute('aria-pressed',String(hidden));sceneDetails.setAttribute('aria-label',hidden?'Show city goal, landmark hint and movement hints':'Hide city goal, landmark hint and movement hints');};
+  sceneDetails.onclick=()=>{const hidden=document.body.classList.toggle('lk-scene-text-hidden');try { sfxToggle(!hidden); } catch (e) {} /* #549 */sceneDetails.textContent='Scene text';sceneDetails.setAttribute('aria-label',hidden?'Show city goal, landmark hint and movement hints':'Hide city goal, landmark hint and movement hints');sceneDetails.setAttribute('aria-pressed',String(hidden));sceneDetails.setAttribute('aria-label',hidden?'Show city goal, landmark hint and movement hints':'Hide city goal, landmark hint and movement hints');};
   $('btn-monsoon').onclick = () => setMonsoon(!state.monsoon);
   $('btn-ride').onclick = () => {if(document.body.classList.contains('lk-ride-open'))closeRideSheets();else openRideSheet('ride-menu');}; $('btn-calltaxi').onclick = openTaxiPanel; document.querySelectorAll('#ride-menu [data-veh]').forEach(b => { b.onclick = () => toggleRide(b.dataset.veh); });
   $('ride-menu').addEventListener('keydown', ev => { const items = [...$('ride-menu').querySelectorAll('[role="menuitem"]')]; const i = items.indexOf(document.activeElement); if (!items.length) return; if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); const n = i < 0 ? 0 : (i + (ev.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; items[n].focus(); } else if (ev.key === 'Home') { ev.preventDefault(); items[0].focus(); } else if (ev.key === 'End') { ev.preventDefault(); items[items.length - 1].focus(); } }); /* #200 the list is role=menu, so Up/Down/Home/End move between its items; Tab keeps working */
@@ -6798,7 +6814,7 @@ gamesWire();
   { const de = document.documentElement, fb = $('btn-full'), reqF = de.requestFullscreen || de.webkitRequestFullscreen, exF = document.exitFullscreen || document.webkitExitFullscreen, isF = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
     if (fb) { if (!reqF) { fb.hidden = true; fb.style.display = 'none'; } else {
       fb.onclick = () => { try { const r = isF() ? exF.call(document) : reqF.call(de); if (r && r.catch) r.catch(() => { fb.textContent = 'Not allowed'; setTimeout(() => { fb.textContent = isF() ? 'Exit' : 'Fullscreen'; }, 1800); }); } catch { /* not allowed here */ } };
-      const sync = () => { fb.textContent = isF() ? 'Exit' : 'Fullscreen'; fb.setAttribute('aria-label', isF() ? 'Exit full screen' : 'Full screen'); };
+      const sync = () => { fb.textContent = isF() ? 'Exit' : 'Fullscreen'; fb.setAttribute('aria-label', isF() ? 'Exit full screen' : 'Full screen'); try { sfxToggle(isF()); } catch (e) {} /* #549 only on a real change: the event fires when the browser granted it, so a refusal stays silent rather than lying about the mode */ };
       document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync); } } }
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => setPanel('none'));
   $('look-save').onclick = saveLook;
