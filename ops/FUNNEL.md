@@ -130,10 +130,10 @@ WHERE first_move_ms < 0 OR first_collect_ms < 0 OR first_stamp_ms < 0
 
 ## Human filter (read this before any number)
 
-`test_marker IS NULL` is not the same as "a person". Three things slip through it, all of them ours: QA accounts named
-`Explorer####<Name> QA`, browser probes whose user agent is a headless Chrome, and scripted probes whose user agent is
-`curl`. On 2026-12-13 every one of the three "unmarked" arrivals in 24 hours was one of those. Use this CTE for any
-sentence that says "players":
+`test_marker IS NULL` is not the same as "a person". Four things slip through it: QA accounts named
+`Explorer####<Name> QA`, browser probes whose user agent is a headless Chrome, scripted probes whose user agent is
+`curl`, and scripted probes whose user agent is `node`. On 2026-12-13 every one of the three "unmarked" arrivals in 24
+hours was one of the first three. Use this CTE for any sentence that says "players":
 
 ```sql
 -- humans only: unmarked by the rig marker, and not one of our own probes
@@ -143,8 +143,25 @@ WITH human AS (
     AND p.name NOT ILIKE '% QA'
     AND coalesce(p.ua,'') NOT ILIKE '%curl/%'
     AND coalesce(p.ua,'') NOT ILIKE '%HeadlessChrome%'
+    AND coalesce(p.ua,'') <> 'node'
 )
 ```
+
+### `ua = 'node'`, added 2026-12-15
+
+A client that sends Node's default fetch user agent joins as an unmarked player and reads as one in every query that
+only checks `test_marker`. Twelve such players existed by 2026-12-15, in three groups of four: 12-13 16:36, 12-14 12:40
+and 12-15 01:05 UTC. Each group is two pairs about 0.6 s apart with 20 to 27 s between the pairs, every name matches
+`[A-Z][a-z0-9]{4}`, and every session has no city, no `load_ms`, no `load_tap_ms`, no `load_tap_source` and no
+`first_move_ms`. One of the twelve moved. That is a script, not four people, and it inflates any count that does not
+exclude it: on 2026-12-15 the "unmarked session in the last 120 minutes" set was four of these and nothing else.
+
+The twelve are now marked `rig-ua-node` so every tool that only checks `test_marker` is honest without changing, and the
+exclusion stays in the CTE and in the cohort query as well, because the marker is a label a future row could arrive
+without. The exclusion is by UA and not by account, because the accounts are indistinguishable from a player's row apart
+from the UA. Nothing is blocked on a UA either: the join endpoint logs a `[JOIN_SHADOW]` line when one IP passes ten joins a
+minute and refuses nothing, so a real arrival on an unusual client is seen rather than turned away. If this UA pattern
+turns out to be one of ours, the twelve rows are still the only sample of it and should be read, not deleted.
 
 Baseline, 2026-12-13 09:00 IST, with this filter applied: **0 sessions, 0 arrivals, in the two hours and in the 24 hours
 to that minute.** Unfiltered, the same windows hold 1 session and 1 arrival in two hours, 80 and 86 in two hours when the
