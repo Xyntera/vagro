@@ -200,7 +200,20 @@ the existing burst of 20 with a 120/hour refill is a ceiling for abuse rather th
 lines is what tells a real arrival apart from a script. Nothing is blocked on a user agent: a UA is trivially forged and
 a player on an unusual client is still a player.
 
-The rows are kept rather than deleted. They are the only sample of the behaviour, and the ids are:
+The rows are gone, deleted on 15 December on main's instruction: four in the first purge (p_54b9b2fe73cfd15c61,
+p_adfcdfa6d01a32bb42, p_45d33fc9ab88774ce4, p_8c61d862bb96445ae1) and eight in the second (the remaining ids below), each
+with its `funnel_sessions` and `arrivals` rows. The table now holds 1372 players, 245 sessions and 1149 arrivals, with zero
+`rig-` rows of any kind.
+
+We had said at 07:00 that the twelve were the only sample of the behaviour and should be kept, and at 08:07 we approved a
+purge of "the eight older rig players" without saying that `rig-ua-node` sat outside that phrase. The builder read
+rig-marked as rig-marked and cleared all twelve. That is our instruction's mistake rather than a misreading of it, and it
+is written down here instead of being tidied away.
+
+It is recoverable rather than lost: the script runs about twice a day, so the next occurrence is the live sample, and the
+`[JOIN_SHADOW]` line records it as it arrives.
+
+The ids below are the record of the sample, not live rows:
 p_9de1c71349972f38cc, p_e16e50f78a9a4d3fde, p_fedb067498f010afd8, p_341697276bf2f959e7, p_a9118c677d1ca8b70f,
 p_ee1b1784a014d5bf1c, p_adce0976886c8fc339, p_9877d9384f3acb43bd, p_54b9b2fe73cfd15c61, p_adfcdfa6d01a32bb42,
 p_45d33fc9ab88774ce4, p_8c61d862bb96445ae1.
