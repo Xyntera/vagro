@@ -39,16 +39,44 @@ if [ "$MODE" = resume ]; then
   # looking healthy is the same class of bug as the unauthenticated fetch: trusting a proxy for the thing itself.
   # #437 fail closed: if ps is missing or errors we cannot prove the tail is dead, and starting a second tail is the
   # double-merge this guard exists to prevent. Only an explicit "no such process" counts as dead.
+  # #497 ps gets three answers, not two: it ran and the pid is a process (0), it ran and there is no such process (1),
+  # or it could not answer at all (2). The pipeline below used to hand ps's exit status to grep, so "ps produced nothing"
+  # arrived as "grep found no match" - and with kill -0 answering, that read as "the pid is not a tail, the tail is gone",
+  # which starts a second tail beside a live one. kill is a bash builtin and answers on a box with no ps on PATH, so the
+  # case is real: it is the double-merge this guard exists to prevent. A pipeline cannot carry two statuses, so ps is
+  # asked in a command substitution where its own status survives.
+  ps_ask() { # $1 pid. 0 = ran, args printed; 1 = ran, no such process; 2 = could not answer
+    local out rc
+    out=$(ps -p "$1" -o args= 2>/dev/null); rc=$?
+    case "$rc" in
+      0) printf '%s' "$out"; return 0 ;;
+      1) return 1 ;;
+      *) return 2 ;;
+    esac
+  }
+  # #437 fail closed: only a proved-dead tail may be replaced. Proved dead means ps answered and said either "no such
+  # process" or "a process that is not a tail", and kill -0 agrees where it can speak. Anything we cannot prove - ps
+  # missing, ps erroring, or ps contradicting kill -0 - counts as alive, because starting a second tail is the failure
+  # that matters. #497: the old code got both halves of that wrong in the same way - it called the tail gone when ps was
+  # silent, and called it alive when ps had plainly said there was no such process.
   tail_alive() {
     [ -s "$PIDF" ] || return 1
     local p; p=$(cat "$PIDF")
-    if kill -0 "$p" 2>/dev/null; then
-      ps -p "$p" -o args= 2>/dev/null | grep -q 'deploy-tail.sh' && return 0
-      # the pid answers but is not a tail: it was reused, so the tail is gone
+    local live=0; kill -0 "$p" 2>/dev/null && live=1
+    local a rc; a=$(ps_ask "$p"); rc=$?
+    if [ "$rc" -eq 0 ]; then
+      printf '%s' "$a" | grep -q 'deploy-tail.sh' && return 0   # a real process, and it is the tail
+      return 1                                                  # a real process, and it is not: the pid was reused
+    fi
+    if [ "$rc" -eq 1 ]; then
+      # ps ran and reported no such process. That proves the tail gone only when the pid does not answer either; if it
+      # does answer, the two disagree and we cannot prove which is right, so it stays alive.
+      if [ "$live" -eq 1 ]; then
+        echo "tail pid $p answers to kill -0 but ps reports no such process; treating it as alive to avoid a second tail" >&2
+        return 0
+      fi
       return 1
     fi
-    # kill -0 failed: either the process is gone (dead) or we cannot signal it. If ps cannot tell us, assume alive.
-    if ps -p "$p" -o pid= >/dev/null 2>&1; then return 1; fi   # ps ran and found nothing: dead
     echo "cannot prove tail pid $p is dead (ps unavailable); treating it as alive to avoid a second tail" >&2
     return 0
   }
