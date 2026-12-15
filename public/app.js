@@ -3735,7 +3735,8 @@ function updateRemotes(dt) {
     const moving = dist > .05;
     const k = R.vkind ? 3 : 7;
     if (dist > (R.vkind ? 30 : 12)) { g.position.set(R.tx, worldData.groundY(R.tx, R.tz), R.tz); }
-    else { g.position.x += dx * Math.min(1, dt * k); g.position.z += dz * Math.min(1, dt * k); }
+    /* #531 exp form, not the linear clamp: Math.min(1, dt * k) saturates at dt >= 1/k, so on a frame slower than about 330 ms a remote avatar teleported to its latest position in one step and on a slow phone the whole roster converged at half rate. The same ease written by time, so the same elapsed time gives the same result at any frame rate. */
+    else { const e = 1 - Math.exp(-dt * k); g.position.x += dx * e; g.position.z += dz * e; }
     g.position.y = worldData.groundY(g.position.x, g.position.z) - (!R.vkind && worldData.inSwim && worldData.inSwim(g.position.x, g.position.z) ? .45 : 0); //406 sample terrain and swim state at the interpolated body, not its future network target
     let d = R.dir - g.rotation.y;
     while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
@@ -4244,7 +4245,7 @@ function loop(t) {
      build that fails, every frame. The rest of the frame is now inside the same guard, and the two callees that used to
      read the world from outside it are null-tolerant as well. */
   if (worldData) {
-  updateRemotes(dt);
+  updateRemotes(dtRaw); /* #531 real frame time, bounded at 0.25 s like the camera: a remote avatar is drawn, not simulated, so it has no physics reason to inherit the 0.05 s clamp */
   if (t - localMapLast > 250) { localMap.tick(state.city, cam.yaw);discovery.tick();outing.render();if(state.panel==='explore'){drawExploreMap($('explore-map-preview'),worldData,player);outing.render();footballVisit.render();} localMapLast = t; }
   { if (moveHintWant && !moveHintTried && player && state.stage === 'play') { moveHintWant = false; if (!maybeShowMoveHint()) moveHintWant = true; } } /* #208 */
   /* #313 only a real walk records the cue as seen. The walk is player.moving, the same flag the ping sends,

@@ -17,7 +17,7 @@ const loop = app.slice(loopAt - 1400, loopAt + 900);
 for (const fn of ['updateCamera(dtRaw)', 'updateBalls(dt)', 'updateWaves(dt)', 'updateBoatWake(dt)', 'updateDustPuffs(dt)']) {
   assert.ok(loop.includes(fn), fn + ' is still called from the loop');
 }
-const guard = loop.slice(loop.indexOf('if (worldData) {'), loop.indexOf('updateRemotes(dt)'));
+const guard = loop.slice(loop.indexOf('if (worldData) {'), loop.indexOf('updateRemotes(dtRaw)'));
 assert.ok(/if \(worldData\) \{/.test(guard), 'the world-dependent updaters are behind an if (worldData) guard');
 for (const fn of ['updateCamera(dtRaw)', 'updateBalls(dt)', 'updateWaves(dt)', 'updateBoatWake(dt)', 'updateDustPuffs(dt)']) {
   assert.ok(guard.indexOf(fn) > guard.indexOf('if (worldData) {'), fn + ' runs inside the guard, not before it');
@@ -26,7 +26,7 @@ for (const fn of ['updateCamera(dtRaw)', 'updateBalls(dt)', 'updateWaves(dt)', '
 const arm = app.indexOf('requestAnimationFrame(loop);');
 assert.ok(arm > 0 && arm < loopAt, 'the loop re-arms before the frame work');
 /* updateRemotes touches only the remote roster, which exists without a world */
-assert.ok(loop.includes('updateRemotes(dt)'), 'the remotes still update with no world');
+assert.ok(loop.includes('updateRemotes(dtRaw)'), 'the remotes still update with no world, and on real frame time since #531');
 
 /* the failure screen tells the player what Retry does */
 assert.ok(/Retry reloads this page/.test(app), 'the failure copy says what Retry does');
