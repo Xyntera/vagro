@@ -48,6 +48,25 @@ import { shapeStick, stepRunHold, jumpDecision, jumpFromClick, jumpHopActive, RU
 import { watchHelpControls, helpUsesTouch } from '/help-controls.js'; // #179 Help copy: pointer coarse / maxTouchPoints, not the user agent
 watchHelpControls(typeof document !== 'undefined' ? document.documentElement : null);
 
+/* #516 an invite link carries ?ref=<code>, and the code has to be read when the page LOADS and kept, not read at join
+   time: a player who lands on ?ref=abc, plays for a minute and only then joins must still attribute to abc, and the app
+   rewrites the URL on the way through so location.search is not something to rely on later. sessionStorage is the belt
+   behind that brace - it survives the join card reloading and a page resumed from the background, which is exactly the
+   mobile case where a tab is killed between landing and joining. The stored value is the code alone; join-referrer.js
+   decides what it means and gives it precedence over a Referer header, because a ?ref= is a deliberate act by the person
+   who sent the link and a Referer is an accident of navigation. */
+let _inviteRef = '';
+function inviteRefCapture() {
+  try {
+    const q = (new URLSearchParams((typeof location !== 'undefined' && location.search) || '')).get('ref');
+    const v = String(q || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+    if (v) { _inviteRef = v; try { sessionStorage.setItem('vagro_invite', v); } catch (e) {} return; }
+    if (!_inviteRef) { try { _inviteRef = String(sessionStorage.getItem('vagro_invite') || '').slice(0, 64); } catch (e) {} }
+  } catch (e) { /* an invite code must never stop the page from loading */ }
+}
+inviteRefCapture();
+try { addEventListener('pageshow', inviteRefCapture); addEventListener('visibilitychange', inviteRefCapture); } catch (e) {}
+
 const HAIR_STYLES = ['Short', 'Plait', 'Bun', 'Mullappoo', 'Curly', 'Ponytail', 'Long', 'Spiky'];
 const ITEM_TYPES = [
   { name: 'flower', en: 'Flower', points: 5, w: .42 },
@@ -108,7 +127,7 @@ async function recoverStaleSession() {
   sessionRecovery = (async () => {
     try {
       const district = COUNTRIES.some(c => c.id === acc.district) ? acc.district : 'none';
-      const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset(), ref: (typeof document !== 'undefined' ? document.referrer : '') }) }); /* #375 the player's own clock */ /* #446 where they came from, when the header did not carry it */
+      const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset(), ref: (typeof document !== 'undefined' ? document.referrer : ''), invite: _inviteRef || '' }) }); /* #516 the recovery join carries the code too, so an invite is not lost to a host that forgot the account */ /* #375 the player's own clock */ /* #446 where they came from, when the header did not carry it */
       if (acc !== state.account) return false; // account changed while rejoining; leave the newer one alone
       state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
       state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */ /* #304 lifetime stamps, from the login payload */
@@ -5106,7 +5125,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   const rnd = n => Math.floor(Math.random() * n); // new explorers get a random look from the existing options; they can change it any time in Look
   const look = { preset: rnd(8), skin: rnd(8), hair: rnd(8), hairColor: rnd(4) };
   try {
-    const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look, tz: -new Date().getTimezoneOffset(), ref: (typeof document !== 'undefined' ? document.referrer : '') }) }); /* #375 */ /* #446 */
+    const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look, tz: -new Date().getTimezoneOffset(), ref: (typeof document !== 'undefined' ? document.referrer : ''), invite: _inviteRef || '' }) }); /* #375 */ /* #446 */ /* #516 the invite code travels in its own field so the server can rank a deliberate act above an accidental Referer */
     state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district, look: r.player.look };
     state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */
     saveAccount();
