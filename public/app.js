@@ -5291,7 +5291,13 @@ function parkAirportAircraft() {
   const apRot = worldData.airports ? -Math.PI / 2 : 0, cs = Math.cos(apRot), sn = Math.sin(apRot);
   let apIdx = 0;
   for (const ap of apList) {
-    for (const [kind, lx, lz, dir] of [['plane', 0, 7.5, Math.PI / 2], ['heli', 16, 10, -0.5]]) {
+    /* #534 the plane is parked where the player arrives, not 7.5 m up the apron: the arrival point now stands 10 m clear of
+       the airfield edge facing the city, so a plane left on the apron would be outside the 4.6 m offer radius. It goes 4 m in
+       front of the arrival point along the same bearing, which keeps arriving and immediately taking a plane. */
+    const _ax = ap.arrive ? ap.arrive[0] - ap.x : 0, _az = ap.arrive ? ap.arrive[1] - ap.z : 0;
+    const _al = Math.hypot(_ax, _az) || 1, _ux = _ax / _al, _uz = _az / _al;
+    const _plane = ap.arrive ? [_ux * (_al - 4), _uz * (_al - 4), Math.atan2(_ux, _uz)] : [0, 7.5, Math.PI / 2];
+    for (const [kind, lx, lz, dir] of [['plane', _plane[0], _plane[1], _plane[2]], ['heli', 16, 10, -0.5]]) {
       const x = ap.x + lx * cs + lz * sn, z = ap.z - lx * sn + lz * cs;
       if (!parkSpotClear(x, z, kind, dir)) continue;
       const id = state.city + ':air:' + apIdx + ':' + kind;

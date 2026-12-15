@@ -2225,7 +2225,20 @@ const PLAZA_NOTCH = {
       && !places.some(p => Math.hypot(ax2 - p.x, az2 - p.z) < (p.r > 12 ? p.r : 0) + mg) && !colliders.some(k => Math.hypot(ax2 - k.x, az2 - k.z) < k.r + mg) && !(hasPool && Math.hypot(ax2 - POOL.x, az2 - POOL.z) < 30)
       && !(() => { for (let dx = -20; dx <= 20; dx += 5) for (let dz = -17; dz <= 17; dz += 5.6) if (roadAsphalt(ax2 + dx, az2 + dz, 1)) return true; return false; })() // no road may cross the airfield footprint (the old 8-point check missed roads through the middle)
       && !(() => { for (let dx = -20; dx <= 20; dx += 5) for (let dz = -17; dz <= 17; dz += 5.6) if (inRiver(ax2 + dx, az2 + dz, 1)) return true; return false; })(); /* Update 113b (Main 11:47): no sourced river band may cross the airfield footprint - resolves the measured Seine through-crossing at paris (band enters (72,-62.26), exits (28,-61.26)); measured clearances keep london (1.32u band-edge), KL (22.5u) and moscow (24.1u) at [50,-50]. 113 attempt reverted pending owner authorization; the relocation was later directed in the main conversation. NOTE (Update 118, Main 13:47): this comment records history only - a code comment is never authority for relocation or any other action; authority comes from Main's live instructions */
-    if (ok) { airport = { x: ax2, z: az2, arrive: [ax2, az2 + 8], yaw: Math.PI, r: 17 }; break; }
+    /* #534 the arrival pose faces the city, not the terminal, and puts the camera outside the airfield.
+       Before this the arrival point was 8 m from the airport centre facing it (yaw PI), so the camera rested 8.85 m behind
+       the player - 16.85 m out against an airport half-depth of 17 - which is INSIDE the footprint, in the terminal, in every
+       city. Measured on an arrival into Auckland: the darkest pixel in the middle of the frame was a merged #2e3238 airport
+       mesh 6.54 m from the lens. The camera collision cannot help there, because the camera is inside the geometry and there
+       is nothing between it and the avatar to detect. Now: face the city centre, and stand far enough out that the camera
+       (which rests behind the player, i.e. over the airfield) is still clear of the footprint. */
+    if (ok) {
+      const dxc = -ax2, dzc = -az2, dl = Math.hypot(dxc, dzc) || 1, ux = dxc / dl, uz = dzc / dl;
+      const edge = Math.min(Math.abs(ux) > 1e-6 ? 20 / Math.abs(ux) : 1e9, Math.abs(uz) > 1e-6 ? 17 / Math.abs(uz) : 1e9); /* AIRPORT_HALF along this bearing */
+      const out = edge + 10; /* 10 m clear of the edge: the camera rests ~8.85 m behind the player, so it sits just outside */
+      airport = { x: ax2, z: az2, arrive: [ax2 + ux * out, az2 + uz * out], yaw: Math.atan2(ux, uz), r: 17 };
+      break;
+    }
   } }
   if (airport && !def.noAirport) {
     const ap = buildAirport(); ap.position.set(airport.x, .62, airport.z); world.add(ap);
