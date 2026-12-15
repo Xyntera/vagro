@@ -16,6 +16,13 @@ const clean = v => String(v == null ? '' : v).trim().slice(0, CAP);
 function referrerOf(headers, body, url) {
   const h = headers || {};
   const b = body || {};
+  /* #545 a card is ranked above the invite, not beside it, because a card landing page carries both: the sharer in ref
+     and the card in card. The client stores that ref in the invite slot - the existing path, unchanged - so an invite-first
+     order made the card branch unreachable and a card arrival recorded as `ref:<player id>`, indistinguishable from an
+     invite. Card first writes `card:<id>`, and share_cards.player_id still resolves the sharer in the same hop, so nothing
+     is lost by preferring it. Both are deliberate acts and both outrank the Referer header, which is an accident. */
+  const card = clean(b.card);
+  if (card) return ('card:' + card).slice(0, CAP);
   /* #516 an invite code is a deliberate act by the person who sent the link, so it is ranked above everything else -
      above the Referer header, which is only an accident of how the browser got here. Without this order an invite
      opened through any site that sets a Referer would be recorded as that site and the invite would measure nothing.
@@ -23,10 +30,6 @@ function referrerOf(headers, body, url) {
      door the code came through. */
   const invite = clean(b.invite);
   if (invite) return ('ref:' + invite).slice(0, CAP);
-  /* #545 a card is the same deliberate act as an invite and is ranked with it: a stranger who arrives from a share card is
-     attributed to the card, and the prefix keeps the two doors apart in the one column both write to. */
-  const card = clean(b.card);
-  if (card) return ('card:' + card).slice(0, CAP);
   const fromHeader = clean(h.referer || h.referrer);
   if (fromHeader) return fromHeader;
   const fromBody = clean(b.ref || b.referrer);
