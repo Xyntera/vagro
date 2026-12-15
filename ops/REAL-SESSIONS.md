@@ -173,3 +173,34 @@ nulls are the age of an account, not a dropped header. Check that pair before re
 
 A returned account that never rejoins has no arrivals row either, which is the second thing that made two 1 December accounts
 look like probes: they resumed a session without joining again.
+
+## `ua = 'node'` joins, 2026-12-15
+
+Not sessions, and the reason the funnel counts moved. Twelve unmarked players arrived from a client sending Node's
+default fetch user agent, in three groups of four:
+
+| group | UTC | shape |
+|---|---|---|
+| 1 | 12-13 16:36:05 to 16:36:43 | two pairs, 0.6 s within a pair, 27 s between pairs |
+| 2 | 12-14 12:40:43 to 12:41:12 | two pairs, 0.6 s within a pair, 27 s between pairs |
+| 3 | 12-15 01:05:46 to 01:06:07 | two pairs, 0.6 s within a pair, 20 s between pairs |
+
+Every name matches `[A-Z][a-z0-9]{4}` (T71is, Tk351, Tjl9p and so on). Every session row has no city, no `load_ms`, no
+`load_tap_ms`, no `load_tap_source` and no `first_move_ms`, so there is no sample to bucket; the arrival rows carry the
+`players.city` column default, which is why two of them say `kerala`. One of the twelve has `moved = true`.
+
+What this is: a script that joins four players in two pairs, twice a day or so, from a Node HTTP client. What it is not:
+four people, and not one of our own rigs, which are marked and send a browser user agent. It is also not a load test -
+`loadtest.js` pings existing marked players and never joins.
+
+Two changes came out of it. The human filter in `ops/FUNNEL.md` now excludes `ua = 'node'`, and the twelve rows are marked
+`rig-ua-node`, so a count that only checks `test_marker` is honest without being rewritten. The join endpoint gained a
+shadow limit: ten joins a minute per IP logs `[JOIN_SHADOW]` with the IP and the user agent and refuses nothing, because
+the existing burst of 20 with a 120/hour refill is a ceiling for abuse rather than an observation, and a day of shadow
+lines is what tells a real arrival apart from a script. Nothing is blocked on a user agent: a UA is trivially forged and
+a player on an unusual client is still a player.
+
+The rows are kept rather than deleted. They are the only sample of the behaviour, and the ids are:
+p_9de1c71349972f38cc, p_e16e50f78a9a4d3fde, p_fedb067498f010afd8, p_341697276bf2f959e7, p_a9118c677d1ca8b70f,
+p_ee1b1784a014d5bf1c, p_adce0976886c8fc339, p_9877d9384f3acb43bd, p_54b9b2fe73cfd15c61, p_adfcdfa6d01a32bb42,
+p_45d33fc9ab88774ce4, p_8c61d862bb96445ae1.
