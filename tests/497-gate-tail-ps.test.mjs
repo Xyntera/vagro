@@ -104,10 +104,39 @@ for (const m of sh.match(/echo "tail pid \$p[^\n]*/g) || []) {
 assert.match(sh, /remove \/tmp\/deploy-tail\.pid and run --resume again/, 'and says what to do after removing it');
 assert.equal((sh.match(/remove \/tmp\/deploy-tail\.pid/g) || []).length, 2, 'both warnings carry it: the contradiction and ps-unavailable');
 
-/* 10. errexit-safety is written down, and the assignments are shaped so adding set -e cannot turn the guard into a crash */
+/* 10. errexit-safety, proved by behaviour rather than by the text of the assignment. The failure mode is errexit turning
+       cannot-prove into a crash, and that is only observable under set -e, so a second harness sets it. With the shipped
+       code the ps-unavailable case reaches "RC=0"; with a bare `a=$(ps_ask "$p")` the shell exits at the assignment and no
+       RC line is printed at all. Asserted both ways below: the real script passes, and the bare-assignment variant is shown
+       to fail, so the case cannot pass for a reason other than the one it exists for. */
 assert.match(sh, /errexit-safe on purpose/, 'the set -e dependency is stated where ps_ask is defined');
-assert.match(sh, /out=\$\(ps -p "\$1" -o args= 2>\/dev\/null\) \|\| rc=\$\?/, 'ps_ask keeps the status without a bare assignment');
-assert.match(sh, /a=\$\(ps_ask "\$p"\) \|\| rc=\$\?/, 'and tail_alive does too');
+
+const errexitHarness = join(work, 'errexit.sh');
+const writeErrexit = (bare) => {
+  const psAskText = psAsk[0];
+  const tailText = bare
+    ? tailAlive[0].replace(/local a rc=0; a=\$\(ps_ask "\$p"\) \|\| rc=\$\?/, 'local a rc; a=$(ps_ask "$p"); rc=$?')
+    : tailAlive[0];
+  if (bare) assert.notEqual(tailText, tailAlive[0], 'the variant differs from the shipped function');
+  writeFileSync(errexitHarness, ['#!/bin/bash', 'set -e', 'PIDF="$PIDF"', psAskText, tailText, 'tail_alive; echo "RC=$?"'].join('\n') + '\n');
+  return tailText;
+};
+const runErrexit = () => {
+  try { return execFileSync('/usr/bin/bash', [errexitHarness], { encoding: 'utf8', env: { PATH: noPs, PIDF: pidfile, HOME: work } }).trim(); }
+  catch (e) { return 'EXITED ' + (e.status === null ? 'signal' : e.status); }
+};
+
+writeFileSync(pidfile, String(process.pid));
+const shipped = writeErrexit(false);
+assert.match(shipped, /\|\| rc=\$\?/, 'the shipped tail_alive keeps the status without a bare assignment');
+assert.equal(runErrexit(), 'RC=0', 'under set -e, ps unavailable with a live pid still answers alive rather than crashing');
+
+const bare = writeErrexit(true);
+assert.ok(!/a=\$\(ps_ask "\$p"\) \|\| rc=\$\?/.test(bare), 'the variant really is a bare assignment');
+const bareResult = runErrexit();
+assert.notEqual(bareResult, 'RC=0', 'and with a bare assignment the same case dies under set -e, which is the failure this case exists to catch');
+console.log('# errexit harness: shipped=' + 'RC=0' + ' bare=' + bareResult);
+writeErrexit(false);
 
 /* 11. the same pipeline-status shape in deploy-pr.sh: a find piped into head decides on head, so an errored find looked like
        a fresh bundle. The guard exists to catch a stale bundle, so it has to decide on find's own status. */
@@ -119,3 +148,16 @@ assert.ok(pr.indexOf('if [ -n "$NEWER" ]') > pr.indexOf('FR='), 'the emptiness t
 
 /* 12. the stale #319 advisory is gone: it read as "expected before #319 ships" and now means "something broke" */
 assert.ok(!/thumb-cue/.test(pr), 'no #319 advisory left in the css build');
+
+/* 13. the find guard rests on one fact about the tool: GNU find exits non-zero when its -newer reference does not exist.
+       Proved in three lines here rather than by a one-off run, so it keeps being proved. */
+const findDir = mkdtempSync(join(tmpdir(), 'find-newer-'));
+writeFileSync(join(findDir, 'a.js'), '// one file\n');
+let findStatus = 0;
+try { execFileSync('/usr/bin/find', ['.', '-name', '*.js', '-newer', '/nonexistent-reference'], { cwd: findDir, stdio: 'pipe' }); }
+catch (e) { findStatus = e.status; }
+assert.equal(findStatus, 1, 'find exits 1 when the -newer reference is missing, which is what makes the guard able to block');
+let findOk = 0;
+try { execFileSync('/usr/bin/find', ['.', '-name', '*.js', '-newer', join(findDir, 'a.js')], { cwd: findDir, stdio: 'pipe' }); }
+catch (e) { findOk = e.status; }
+assert.equal(findOk, 0, 'and exits 0 on a normal run, so the guard does not block a healthy build');
