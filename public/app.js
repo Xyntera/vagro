@@ -1461,7 +1461,17 @@ function syncDailyLine() {
   const n = Math.min(s.n[pick[0]] || 0, pick[2]);
   const lab = $('daily-label'), cnt = $('daily-count');
   if (lab && lab.textContent !== pick[1]) lab.textContent = pick[1];
-  const cs = n + '/' + pick[2];
+  /* #581 the count without the direction is the bug, not the count. Measured on a fresh player: from 37 s to the end of a
+     six-minute session the only thing on screen was "Collect Elysium shard 2/5", while the player walked 85 m in a straight
+     line to the map edge and stopped collecting. The mission pill retires after the first session (#209) and this line takes
+     over, so a player who comes back gets less direction than a first-timer - the wrong way round. The nearest item's
+     distance goes in the same slot, from the same missionTarget() the chip and the world beam already use, so the count and
+     the direction cannot disagree. It is deliberately not gated on the first session: this is the line every player has. */
+  let cs = n + '/' + pick[2];
+  if (pick[0] === 'collect' && missionStep() === 'collect') {
+    const t = missionTarget();
+    if (t && player) { const d = Math.round(Math.hypot(t.x - player.x, t.z - player.z)); if (d > 1) cs += ' · ' + d + ' m'; }
+  }
   if (cnt && cnt.textContent !== cs) cnt.textContent = cs;
   el.hidden = false;
 }
