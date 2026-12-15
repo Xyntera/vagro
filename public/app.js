@@ -1065,6 +1065,19 @@ function showGemNudge() {
    is never created - so the question is which branch stops it. Every entry and every early return increments a counter on
    window.__fg, and a rig reads them. This comes out with the fix; it is not a feature and it has no UI. */
 function _fgCount(k) { try { const f = (window.__fg = window.__fg || { entry: 0, noEl: 0, dead: 0, armed: 0, tickStart: 0, tickRun: 0, early: 0, noSpeak: 0, fired: 0, notPlay: 0, transit: 0, block: 0, callSite: 0 }); f[k]++; } catch (e) {} }
+/* #512 the clock has one starter. #511 armed _fgT0 on the movement edge, and the arm worked - measured live, the timestamp
+   was set on the edge and climbed for nineteen seconds - but nothing consumed it: the only code that created the 1 s interval
+   lived inside syncFirstGoal, and the two things that re-enter that function are the distance-change call site (dead once the
+   rounded metre stops moving) and a 700 ms repaint gated on the pill being visible, and the pill is hidden at spawn in the hub.
+   So the armed clock sat there with no reader. The interval is created here, once, and both the edge and syncFirstGoal call it,
+   because a second copy of this setInterval is how the next one of these gets missed. */
+function _fgTickStart() {
+  try {
+    if (state._fgTick) return;
+    _fgCount('tickStart');
+    state._fgTick = setInterval(() => { _fgCount('tickRun'); try { syncFirstGoal(); } catch (e) {} }, 1000);
+  } catch (e) {}
+}
 function syncFirstGoal(dist) {
   _fgCount('entry');
   const el = $('first-goal'); if (!el) { _fgCount('noEl'); return; }
@@ -1092,7 +1105,7 @@ function syncFirstGoal(dist) {
     if (fallbackDead) { _fgCount('dead'); if (state._fgTick) { clearInterval(state._fgTick); state._fgTick = 0; } }
     /* #296 the fallback needs its own clock: syncFirstGoal otherwise runs on distance changes and during the traveler
        mission only, so a player walking with nothing collected could reach the mark without a single pass. */
-    else if (state._fgT0 != null && !state._fgTick) { _fgCount('tickStart'); state._fgTick = setInterval(() => { _fgCount('tickRun'); try { syncFirstGoal(); } catch (e) {} }, 1000); }
+    else if (state._fgT0 != null) _fgTickStart();
     /* #316 the card only speaks when the player can actually walk: not in a vehicle, not in the air, not sitting, not
        swimming, and not behind a panel, a card that owns the screen, or the journey overlay (#journey is inset:0 at z-60
        for 6-12 s during a trip and only toggles its own hidden attribute, so the card underneath still computes as visible). Telling a pilot to drag to walk is the same defect
@@ -4210,7 +4223,7 @@ function loop(t) {
        function was never called again, and the clock never started. Measured live in the hub: entry 2, both before the
        player had moved, then nothing, and the nudge that exists for exactly that player never fired. This is the one event
        that is guaranteed to happen once, and it is the event the nudge is about. */
-    if (state._fgT0 == null && !(state._collected || 0) && !state._fgStamp) { state._fgT0 = Date.now(); _fgCount('edge'); } /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
+    if (state._fgT0 == null && !(state._collected || 0) && !state._fgStamp) { state._fgT0 = Date.now(); _fgCount('edge'); _fgTickStart(); } /* #512 the arm starts the clock it just armed: the reader used to live only inside syncFirstGoal, which the hub never re-enters while the pill is hidden */ /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
   if (t - (state._mmT || 0) > 120) { state._mmT = t; try { updateMissionMarker(); } catch (e) { /* a marker must never break a frame */ } } /* #328 */
   if (!state._idleArmed && !state._mvSeen) { const _tc = document.getElementById('thumb-cue'); if (_tc && !_tc.hidden) armIdleNudge(); } /* #366 the clock starts on the first frame the player can actually see the pad and move, so the pulse lands 8 s into their session and not 8 s into the page's */
   _fgCount('block');
