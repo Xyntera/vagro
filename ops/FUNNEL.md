@@ -318,3 +318,23 @@ on any browser we drive ourselves so the row is marked at the source instead of 
 
 Corollary for numbers: a `first_play_ms` from a rig is a rig's number. The first three production values (735, 760, 761 ms)
 came from Explorer2508 and are not a baseline for anything human.
+
+## Invite attribution, and the two things called "invite" (#516)
+
+`players.referrer` holds one of four things, in this order of precedence: `ref:<code>` when the join carried an invite
+code, the Referer header when the browser sent one, the client's own `document.referrer`, and the literal `none` when
+nothing said anything. The invite code wins over the header on purpose: a `?ref=` is a deliberate act by the person who
+sent the link, a Referer is an accident of how the browser got there, and an invite silently overwritten by whichever
+site the player clicked through measures the wrong thing.
+
+Reading it afterwards is one hop: `SELECT referrer, count(*) FROM players WHERE referrer LIKE 'ref:%' GROUP BY 1` gives
+which code produced how many players, and those players join to `funnel_sessions`, `arrivals` and `stamps` like any
+other. What it does not give is a graph. Nothing records "A invited B" as a relationship, so the funnel can say which
+code brought a player and cannot say how many friends a player brought without reading the code as the inviter's id.
+One hop is enough for what we want to know now; do not read this as a referral tree.
+
+Two mechanisms are called invite and only one of them can attribute anything. The **Friend invite** in the game makes a
+code on the server that lives ten minutes in memory for live co-presence: it stores nothing, so a join through it is
+recorded as `none`. The **invite link** is `?ref=<code>` on `/play`, captured when the page loads and kept in
+`sessionStorage` until the join, and it is the one that ends up in `players.referrer`. If a report says an invite brought
+someone, it is talking about the link, never the ten-minute code.
