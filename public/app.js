@@ -197,9 +197,11 @@ function chime(freqs, dur, type, opts) {
 
      The check is uniform on purpose, and the founder cue is the case that makes it a decision rather than a default: it
      fires from a ping rather than a gesture, so a sleeping context now drops it, and it is the one cue that plays once in
-     a player's life. It stays uniform because a resume without a gesture would be refused by autoplay policy anyway, so a
-     "late" founder chord is not actually available to buy, and the founder number is on the passport - the moment is not
-     lost, only unannounced.
+     a player's life. It stays uniform because in the state that actually produces the silence - Safari's interrupted
+     context after a screen lock, where the page is alive and the context will not start without a gesture - a resume is
+     not available to buy, and in the state where a resume would be allowed (Chrome, a previously-activated context) the
+     cue fires normally anyway. So a "late" founder chord is not a thing that exists, and the founder number is on the
+     passport: the moment is not lost, only unannounced.
 
      One consequence to leave alone: the first tap after returning to a tab loses the tick and the jump cue, because
      noteAudioGesture's resume is asynchronous, so the context is still suspended while the handler that asked runs. The
