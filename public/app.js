@@ -2072,9 +2072,13 @@ async function inviteFallback() {
        city arrives and returns false if it does not, so calling it with a retired or unknown id leaves the player with no
        world while the toast says they are somewhere. An id that is not in CITY_DEFS is unresolved, and unresolved means
        the hub. */
-    if (city && CITY_DEFS[city]) {
-      if (city !== state.city) { const ok = await loadCity(city); if (ok) { pushToast('Their invite has expired, but here is where they were.', 'invite', true); return; } }
-      else { pushToast('Their invite has expired, but this is where they were.', 'invite', true); return; }
+    /* #562 the sentence has to be true: the city is the one in their record NOW, not one captured when the invite was made,
+       so it says "last in <city>" rather than implying a fixed past spot. And a link that still reports where someone is
+       months after they stopped playing is a window nobody asked for, so anyone not seen for 30 days is unresolved. */
+    if (city && CITY_DEFS[city] && p.player.recent !== false) {
+      const lastIn = 'Their invite has expired. They were last in ' + ((CITY_DEFS[city] || {}).name || city) + '.';
+      if (city !== state.city) { const ok = await loadCity(city); if (ok) { pushToast(lastIn, 'invite', true); return; } }
+      else { pushToast(lastIn, 'invite', true); return; }
     }
   } catch { /* a failed lookup falls through to the hub, never to an error */ }
   pushToast('That invite has expired. You are in the hub.', 'invite', true);
