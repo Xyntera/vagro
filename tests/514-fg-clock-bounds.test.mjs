@@ -44,7 +44,7 @@ assert.ok(body, 'the starter can be lifted out of the file for a behavioural che
 const calls = [];
 const state = {};
 const fakeSetInterval = (fn, ms) => { calls.push(ms); return calls.length; };
-const starter = new Function('state', '_fgCount', 'setInterval', 'syncFirstGoal', 'return (' + body + ')')(state, () => {}, fakeSetInterval, () => {});
+const starter = new Function('state', 'setInterval', 'syncFirstGoal', 'return (' + body + ')')(state, fakeSetInterval, () => {});
 starter();
 starter();
 assert.equal(calls.length, 1, 'two calls create one interval, found ' + calls.length);
