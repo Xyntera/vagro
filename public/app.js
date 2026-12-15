@@ -6340,7 +6340,7 @@ function renderPassport() {
     }).catch(() => { if (state.account === account) state._founderFor = null; });
   }
   const tn = Object.keys(state._travFound || {}).length;
-  $('passport-count').textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. Stamps are kept with this explorer. Mint one on X Layer to keep them across devices.'
+  $('passport-count').textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. Stamps are kept with this explorer. Mint one on X Layer to keep them across devices. Sign in with an email to get the explorer itself back on another phone.'
     /* #564 the traveler count sits on the same line, and travelers are the one thing here that does reset: _travFound is
        client-only and never seeded from the server. Saying it is the difference between a panel that is quiet and one that
        is read as covering both counts. */

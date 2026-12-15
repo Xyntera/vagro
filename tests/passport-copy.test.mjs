@@ -14,12 +14,16 @@ test('the passport never claims a stamp is lost on refresh or close', () => {
   assert.ok(!/stamps? (are|is) (only|just) (kept )?for (this|the) session/i.test(both), 'the copy calls stamps session-only');
 });
 
+test('the panel says what moves the explorer itself, not only the stamp', () => {
+  assert.match(app, /Sign in with an email to get the explorer itself back on another phone\./, 'the wallet does not bring the explorer back; email does');
+});
+
 test('the panel says travelers reset, because they are the one thing that does', () => {
   assert.match(app, /Travelers met reset when you refresh\./, 'the traveler count is not left looking persistent');
 });
 
 test('the passport says what is true: kept with the explorer, mint to keep across devices', () => {
-  const line = 'Stamps are kept with this explorer. Mint one on X Layer to keep them across devices.';
+  const line = 'Stamps are kept with this explorer. Mint one on X Layer to keep them across devices. Sign in with an email to get the explorer itself back on another phone.';
   assert.ok(app.includes(line), 'the passport count line lost the true sentence');
   assert.ok(html.includes(line), 'the passport opening line lost the true sentence');
 });
