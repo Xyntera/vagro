@@ -55,7 +55,7 @@ watchHelpControls(typeof document !== 'undefined' ? document.documentElement : n
    mobile case where a tab is killed between landing and joining. The stored value is the code alone; join-referrer.js
    decides what it means and gives it precedence over a Referer header, because a ?ref= is a deliberate act by the person
    who sent the link and a Referer is an accident of navigation. */
-let _inviteRef = '', _cardRef = '';
+let _inviteRef = '', _cardRef = '', _inviteLinkCode = '';
 function inviteRefCapture() {
   try {
     /* #545 a share card carries its own id, which is what the join records, so a card arrival is attributed to the card rather
@@ -69,6 +69,11 @@ function inviteRefCapture() {
     if (v) { _inviteRef = v; _cardRef = ''; try { sessionStorage.setItem('vagro_invite', v); sessionStorage.removeItem('vagro_card'); } catch (e) {} return; }
     if (!_cardRef) { try { _cardRef = String(sessionStorage.getItem('vagro_card') || '').slice(0, 32); } catch (e) {} }
     if (!_inviteRef) { try { _inviteRef = String(sessionStorage.getItem('vagro_invite') || '').slice(0, 64); } catch (e) {} }
+    /* #563 the invite's own code is what an invite row should carry, not the inviter's player id. It comes in ?invite=, it is
+       six characters of A-Z0-9, and it is sticky for the tab the same way the card id is. */
+    const iv = String(qs.get('invite') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (iv.length === 6) { _inviteLinkCode = iv; try { sessionStorage.setItem('vagro_invitecode', iv); } catch (e) {} }
+    else { try { const sv = String(sessionStorage.getItem('vagro_invitecode') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (sv.length === 6) _inviteLinkCode = sv; } catch (e) {} }
   } catch (e) { /* an invite code must never stop the page from loading */ }
 }
 inviteRefCapture();
@@ -134,7 +139,7 @@ async function recoverStaleSession() {
   sessionRecovery = (async () => {
     try {
       const district = COUNTRIES.some(c => c.id === acc.district) ? acc.district : 'none';
-      const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset(), ref: (typeof document !== 'undefined' ? document.referrer : ''), invite: _inviteRef || '', card: _cardRef || '' }) }); /* #516 the recovery join carries the code too, so an invite is not lost to a host that forgot the account */ /* #375 the player's own clock */ /* #446 where they came from, when the header did not carry it */
+      const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset(), ref: ((typeof document !== 'undefined' ? document.referrer : '') || _inviteRef || ''), invite: _inviteLinkCode || '', card: _cardRef || '' }) }); /* #516 the recovery join carries the code too, so an invite is not lost to a host that forgot the account */ /* #375 the player's own clock */ /* #446 where they came from, when the header did not carry it */
       if (acc !== state.account) return false; // account changed while rejoining; leave the newer one alone
       state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
       state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */ /* #304 lifetime stamps, from the login payload */
@@ -5272,7 +5277,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   const rnd = n => Math.floor(Math.random() * n); // new explorers get a random look from the existing options; they can change it any time in Look
   const look = { preset: rnd(8), skin: rnd(8), hair: rnd(8), hairColor: rnd(4) };
   try {
-    const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look, tz: -new Date().getTimezoneOffset(), ref: (typeof document !== 'undefined' ? document.referrer : ''), invite: _inviteRef || '', card: _cardRef || '' }) }); /* #375 */ /* #446 */ /* #516 the invite code travels in its own field so the server can rank a deliberate act above an accidental Referer */
+    const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look, tz: -new Date().getTimezoneOffset(), ref: ((typeof document !== 'undefined' ? document.referrer : '') || _inviteRef || ''), invite: _inviteLinkCode || '', card: _cardRef || '' }) }); /* #375 */ /* #446 */ /* #516 the invite code travels in its own field so the server can rank a deliberate act above an accidental Referer */
     state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district, look: r.player.look };
     state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */
     saveAccount();

@@ -24,7 +24,7 @@ const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.u
 /* 1. precedence: a card is a deliberate act and outranks an invite, because the card page carries both values and the
    client stores its ref in the invite slot; both outrank the Referer header, which is an accident */
 assert.equal(referrerOf({}, { invite: 'p_52c757a8b36663bb8f', card: 'CARD9' }, '/play'), 'card:CARD9', 'a card outranks the invite it travels with');
-assert.equal(referrerOf({}, { invite: 'FRIEND1' }, '/play'), 'ref:FRIEND1', 'an invite on its own still records as an invite');
+assert.equal(referrerOf({}, { invite: 'FRND01' }, '/play'), 'ref:FRND01', 'an invite on its own still records as an invite');
 assert.equal(referrerOf({ referer: 'https://news.example/x' }, { card: 'CARD9' }, '/play'), 'card:CARD9', 'a card outranks an accidental Referer');
 assert.equal(referrerOf({}, { card: 'CARD9' }, '/play'), 'card:CARD9', 'and is recorded on its own');
 assert.equal(referrerOf({ referer: 'https://news.example/x' }, {}, '/play'), 'host:news.example', 'a bare Referer records as the site it came from, not the URL');

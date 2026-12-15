@@ -28,6 +28,9 @@ const clean = v => String(v == null ? '' : v).trim().slice(0, CAP);
    nothing is saved), so shape is the only gate available and that is stated rather than implied. A value that fails its
    shape is dropped rather than stored as free text, and dropping never costs a join. */
 const SLUG = /^[A-Za-z0-9_-]{1,32}$/;
+/* #563 an invite code is six characters of A-Z0-9 (meetCode in server.js). It is the only thing `ref:` may carry, so a player
+   id can no longer sit in that column looking like an invite. Anything else a client tags with goes under `tag:`. */
+const CODE = /^[A-Z0-9]{6}$/;
 const HOST = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)+$/;
 
 function hostOf(value) {
@@ -54,19 +57,21 @@ function referrerOf(headers, body, url) {
      opened through any site that sets a Referer would be recorded as that site and the invite would measure nothing.
      The stored shape is the same `ref:<slug>` the ?ref= branch below writes, so a funnel query does not care which
      door the code came through. #557 it must have the shape of a code: an invite slot carrying a sentence is not an invite. */
-  const invite = clean(b.invite);
-  if (SLUG.test(invite)) return ('ref:' + invite).slice(0, CAP);
+  const invite = clean(b.invite).toUpperCase();
+  if (CODE.test(invite)) return ('ref:' + invite).slice(0, CAP);
   const fromHeader = hostOf(h.referer || h.referrer);
   if (fromHeader) return ('host:' + fromHeader).slice(0, CAP);
   /* #557 the body's ref/referrer arrives from the client's own document.referrer, so it can be a URL or a short tag. A URL
      becomes the same host shape the header would have produced; anything else must be a slug or it is dropped. */
   const fromBody = clean(b.ref || b.referrer);
-  if (SLUG.test(fromBody)) return ('ref:' + fromBody).slice(0, CAP);
+  if (SLUG.test(fromBody)) return ('tag:' + fromBody).slice(0, CAP);
   const bodyHost = hostOf(fromBody);
   if (bodyHost) return ('host:' + bodyHost).slice(0, CAP);
   try {
     const q = clean(new URL(String(url || '/'), 'http://local').searchParams.get('ref'));
-    if (SLUG.test(q)) return ('ref:' + q).slice(0, CAP);
+    const qu = q.toUpperCase();
+    if (CODE.test(qu)) return ('ref:' + qu).slice(0, CAP);
+    if (SLUG.test(q)) return ('tag:' + q).slice(0, CAP);
   } catch { /* an unparseable url is not a reason to lose the join */ }
   return 'none';
 }
