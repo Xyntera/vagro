@@ -15,9 +15,16 @@ const clean = v => String(v == null ? '' : v).trim().slice(0, CAP);
 
 function referrerOf(headers, body, url) {
   const h = headers || {};
+  const b = body || {};
+  /* #516 an invite code is a deliberate act by the person who sent the link, so it is ranked above everything else -
+     above the Referer header, which is only an accident of how the browser got here. Without this order an invite
+     opened through any site that sets a Referer would be recorded as that site and the invite would measure nothing.
+     The stored shape is the same `ref:<code>` the ?ref= branch below writes, so a funnel query does not care which
+     door the code came through. */
+  const invite = clean(b.invite);
+  if (invite) return ('ref:' + invite).slice(0, CAP);
   const fromHeader = clean(h.referer || h.referrer);
   if (fromHeader) return fromHeader;
-  const b = body || {};
   const fromBody = clean(b.ref || b.referrer);
   if (fromBody) return fromBody;
   try {
