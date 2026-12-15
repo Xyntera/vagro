@@ -10,12 +10,16 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 const both = app + html;
 
 test('the passport never claims a stamp is lost on refresh or close', () => {
-  assert.ok(!/reset when you refresh/i.test(both), 'a reset-on-refresh claim is back in the copy');
+  assert.ok(!/(stamps?|landmark stamps?)[^.]{0,80}reset when you refresh/i.test(both), 'a reset-on-refresh claim about stamps is back in the copy');
   assert.ok(!/stamps? (are|is) (only|just) (kept )?for (this|the) session/i.test(both), 'the copy calls stamps session-only');
 });
 
+test('the panel says travelers reset, because they are the one thing that does', () => {
+  assert.match(app, /Travelers met reset when you refresh\./, 'the traveler count is not left looking persistent');
+});
+
 test('the passport says what is true: kept with the explorer, mint to keep across devices', () => {
-  const line = 'Stamps are kept with this explorer. Mint one on X Layer to keep it across devices.';
+  const line = 'Stamps are kept with this explorer. Mint one on X Layer to keep them across devices.';
   assert.ok(app.includes(line), 'the passport count line lost the true sentence');
   assert.ok(html.includes(line), 'the passport opening line lost the true sentence');
 });
