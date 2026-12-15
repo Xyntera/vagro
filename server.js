@@ -2822,7 +2822,14 @@ async function main() {
         const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const cityName = (CITIES.find(c => c[0] === card.city) || [])[1] || card.city;
         const head = card.title || cityName;
-        const dest = '/play?city=' + encodeURIComponent(card.city) + (card.at_slug ? '&at=' + encodeURIComponent(card.at_slug) : '');
+        /* #545 the card route carries the sharer, so a stranger who arrives from a card is attributable the same way an
+           invite is: ref is the player who made the card, card is the card itself. The join writes `card:<id>` into the same
+           referrer column an invite writes `ref:<code>` into, so one funnel query reads both and the prefix says which door
+           they came through. Without this a card arrival was indistinguishable from someone typing the address. */
+        const dest = '/play?city=' + encodeURIComponent(card.city)
+          + (card.at_slug ? '&at=' + encodeURIComponent(card.at_slug) : '')
+          + (card.player_id ? '&ref=' + encodeURIComponent(card.player_id) : '')
+          + '&card=' + encodeURIComponent(card.id);
         const page = '<!doctype html><html lang="en"><head><meta charset="utf-8">'
           + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
           + '<title>' + esc(head) + ' · Vagro</title>'
@@ -2838,7 +2845,6 @@ async function main() {
           + '<meta name="twitter:title" content="' + esc(head) + '">'
           + '<meta name="twitter:description" content="Someone stamped this place in Vagro. Tap to walk there.">'
           + '<meta name="twitter:image" content="https://www.vagro.xyz/s/' + esc(card.id) + '.jpg">'
-          + '<meta http-equiv="refresh" content="0;url=' + esc(dest) + '">'
           + '<style>html,body{margin:0;height:100%;background:#07090b;color:#f1f5f7;font:16px/1.5 system-ui,sans-serif}'
           + 'main{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:18px;padding:24px;box-sizing:border-box;text-align:center}'
           + 'img{max-width:100%;height:auto;border-radius:14px;border:1px solid rgba(255,138,42,.35)}'

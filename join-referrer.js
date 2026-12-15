@@ -23,6 +23,10 @@ function referrerOf(headers, body, url) {
      door the code came through. */
   const invite = clean(b.invite);
   if (invite) return ('ref:' + invite).slice(0, CAP);
+  /* #545 a card is the same deliberate act as an invite and is ranked with it: a stranger who arrives from a share card is
+     attributed to the card, and the prefix keeps the two doors apart in the one column both write to. */
+  const card = clean(b.card);
+  if (card) return ('card:' + card).slice(0, CAP);
   const fromHeader = clean(h.referer || h.referrer);
   if (fromHeader) return fromHeader;
   const fromBody = clean(b.ref || b.referrer);

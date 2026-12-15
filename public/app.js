@@ -55,9 +55,15 @@ watchHelpControls(typeof document !== 'undefined' ? document.documentElement : n
    mobile case where a tab is killed between landing and joining. The stored value is the code alone; join-referrer.js
    decides what it means and gives it precedence over a Referer header, because a ?ref= is a deliberate act by the person
    who sent the link and a Referer is an accident of navigation. */
-let _inviteRef = '';
+let _inviteRef = '', _cardRef = '';
 function inviteRefCapture() {
   try {
+    /* #545 a share card carries its own id as well as the sharer in ref: the id is what the join records, so a card arrival
+       is attributed to the card rather than looking like someone who typed the address. */
+    const cq = (new URLSearchParams((typeof location !== 'undefined' && location.search) || '')).get('card');
+    const cv = String(cq || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
+    if (cv) { _cardRef = cv; try { sessionStorage.setItem('vagro_card', cv); } catch (e) {} }
+    else if (!_cardRef) { try { _cardRef = String(sessionStorage.getItem('vagro_card') || '').slice(0, 32); } catch (e) {} }
     const q = (new URLSearchParams((typeof location !== 'undefined' && location.search) || '')).get('ref');
     const v = String(q || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
     if (v) { _inviteRef = v; try { sessionStorage.setItem('vagro_invite', v); } catch (e) {} return; }
@@ -127,7 +133,7 @@ async function recoverStaleSession() {
   sessionRecovery = (async () => {
     try {
       const district = COUNTRIES.some(c => c.id === acc.district) ? acc.district : 'none';
-      const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset(), ref: (typeof document !== 'undefined' ? document.referrer : ''), invite: _inviteRef || '' }) }); /* #516 the recovery join carries the code too, so an invite is not lost to a host that forgot the account */ /* #375 the player's own clock */ /* #446 where they came from, when the header did not carry it */
+      const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset(), ref: (typeof document !== 'undefined' ? document.referrer : ''), invite: _inviteRef || '', card: _cardRef || '' }) }); /* #516 the recovery join carries the code too, so an invite is not lost to a host that forgot the account */ /* #375 the player's own clock */ /* #446 where they came from, when the header did not carry it */
       if (acc !== state.account) return false; // account changed while rejoining; leave the newer one alone
       state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
       state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */ /* #304 lifetime stamps, from the login payload */
@@ -5208,7 +5214,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   const rnd = n => Math.floor(Math.random() * n); // new explorers get a random look from the existing options; they can change it any time in Look
   const look = { preset: rnd(8), skin: rnd(8), hair: rnd(8), hairColor: rnd(4) };
   try {
-    const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look, tz: -new Date().getTimezoneOffset(), ref: (typeof document !== 'undefined' ? document.referrer : ''), invite: _inviteRef || '' }) }); /* #375 */ /* #446 */ /* #516 the invite code travels in its own field so the server can rank a deliberate act above an accidental Referer */
+    const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look, tz: -new Date().getTimezoneOffset(), ref: (typeof document !== 'undefined' ? document.referrer : ''), invite: _inviteRef || '', card: _cardRef || '' }) }); /* #375 */ /* #446 */ /* #516 the invite code travels in its own field so the server can rank a deliberate act above an accidental Referer */
     state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district, look: r.player.look };
     state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */
     saveAccount();
