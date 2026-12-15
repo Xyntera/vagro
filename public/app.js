@@ -3488,7 +3488,14 @@ function updateCamera(dt) {
   const specR = state._spec && remotes.get(state._spec); /* #84 spectate: the camera follows a nearby friend until you move, press Stop or they leave */
   if (state._spec && (!specR || player.moving)) specStop();
   else if (specR) { cam.target.lerp(_v.set(specR.group.position.x, specR.group.position.y + 1.7, specR.group.position.z), 1 - Math.exp(-dt * 6)); }
-  if (!state._spec)   cam.target.lerp(_v.set(player.x, worldData.groundY(player.x, player.z) + (FLYK.has(player.vkind) ? 1.7 : big ? 2.4 : 1.55) + (player.alt || 0) - (swimNow ? .45 : 0), player.z), 1 - Math.exp(-dt * 6));
+  if (!state._spec) { const ay = worldData.groundY(player.x, player.z) + (FLYK.has(player.vkind) ? 1.7 : big ? 2.4 : 1.55) + (player.alt || 0) - (swimNow ? .45 : 0);
+    cam.target.lerp(_v.set(player.x, ay, player.z), 1 - Math.exp(-dt * 6));
+    /* #521 and it can never sit further from the avatar than this. A lerped target is a lag, and a lag is a camera pointed
+       at where the player was; the whole rig is positioned off this point (camera.position.set relative to cam.target, then
+       lookAt), so a target that has run away takes the height and the aim with it and the avatar leaves the frame entirely.
+       Three metres is a little over the settled gap's worth of slack and still lets the follow feel soft. */
+    const _dx = cam.target.x - player.x, _dy = cam.target.y - ay, _dz = cam.target.z - player.z, _d = Math.hypot(_dx, _dy, _dz);
+    if (_d > 3) { const _k = 3 / _d; cam.target.set(player.x + _dx * _k, ay + _dy * _k, player.z + _dz * _k); } }
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
   // first person applies on foot only; any vehicle temporarily renders third person and FP resumes on exit
   { // 201b: enclosed-space auto-FP (Prague nave): save the user's fp preference on entry, restore on exit; fires only on transitions, so a manual toggle while inside sticks until the next crossing
@@ -4190,7 +4197,12 @@ function loop(t) {
     state._cityBusy = false;
     state._cityReveal = 0;
   }
-  const dt = Math.min(.05, (t - lastT) / 1000 || .016); lastT = t;
+  /* #521 two deltas: physics keeps its 0.05 clamp so a hitch cannot teleport the player, but the CAMERA must not inherit it.
+     At 10 fps the clamped 0.05 halves the follow's convergence rate and at 5 fps quarters it, so the camera falls behind
+     exactly when the phone is struggling - measured in a moving plane: gap 18.4 for the flyster against an intended 11.5,
+     27.8 for the plane against 18.6, on a rig running 10-15 fps. The camera gets the real frame time, bounded only at a
+     quarter second so a tab returning from the background does not snap. */
+  const dtRaw = Math.min(.25, (t - lastT) / 1000 || .016), dt = Math.min(.05, dtRaw); lastT = t;
   if(state._cityBusy||state.graphicsDown||renderer.getContext().isContextLost())return;
   perfTick(t);
   { const n = Math.min(3, Math.ceil(dt / .02)), h = dt / n; for (let i = 0; i < n; i++) updatePlayer(h); } /* slow frames (under 50fps) are split into equal sub-steps of at most 20ms, so a hitch cannot make a vehicle tunnel or turn differently than at full speed; 60fps+ frames stay a single step (no judder) */
@@ -4213,7 +4225,7 @@ function loop(t) {
       player.x = sp[0]; player.z = sp[1]; if (player.group) player.group.position.set(sp[0], worldData.groundY(sp[0], sp[1]), sp[1]);
       cam.target.set(sp[0], worldData.groundY(sp[0], sp[1]) + 1.55, sp[1]); } catch (e) { /* the card still works without it */ }
   }
-  updateCamera(dt);
+  updateCamera(dtRaw);
     updateBalls(dt); // 118v
     updateWaves(dt); // 118x
     updateBoatWake(dt); // #16
@@ -5406,7 +5418,10 @@ function loadTransit(dest, apIdx, kind, label) {
   player.x = kind === 'road' ? roadX(380, roadPhase(dest)) : 0; player.z = 380; player.dir = Math.PI / 2; // facing -z, toward the beacon
   player.alt = kind === 'air' ? 18 : 0;
   cam.yaw = Math.PI; cam.pitch = .3; cam.dist = 16;
-  cam.target.set(player.x, 3, 380);
+  /* #521 the target used to be set at y = 3 while an air crossing puts the aircraft at 18: for the first seconds of every
+     flight the camera orbited a point fifteen metres below the plane, pitched down, with the plane above the frame. It now
+     starts on the aircraft, and the clamp above means it cannot fall behind it either. */
+  cam.target.set(player.x, 3 + (player.alt || 0), 380);
   $('brand-city').textContent = (kind === 'air' ? 'Flight to ' : kind === 'road' ? 'Drive to ' : 'Crossing to ') + label;
   transitSound(true, kind);
   ping();
@@ -5420,7 +5435,9 @@ async function arriveTransit() {
   await enterPlace(dest, placeName(dest));
   if (state.city !== dest || !player || !worldData) return;
   const g = kind === 'air' ? ((worldData.airports && worldData.airports[apIdx || 0]) || worldData.airport) : kind === 'road' ? worldData.roadGate : worldData.ferry;
-  if (g) { const [ax, az] = worldData.clamp ? worldData.clamp(g.arrive[0], g.arrive[1]) : g.arrive; player.x = ax; player.z = az; player.group.position.set(ax, worldData.groundY(ax, az), az); if (g.yaw !== undefined) cam.yaw = g.yaw; cam.target.set(ax, 1.5, az); }
+  if (g) { const [ax, az] = worldData.clamp ? worldData.clamp(g.arrive[0], g.arrive[1]) : g.arrive; player.x = ax; player.z = az; player.group.position.set(ax, worldData.groundY(ax, az), az); if (g.yaw !== undefined) cam.yaw = g.yaw; }
+  /* #521 the camera is restored whether or not the airport record was found. It used to sit inside the `if (g)`, so a missing or out-of-range record left cam.target pointing into the crossing corridor (x 0, z 380, y 3) while the player stood in a city hundreds of metres away - a camera orbiting a point in another scene, which is the reported "above the city looking down, avatar not in frame" picture. */
+  cam.target.set(player.x, worldData.groundY(player.x, player.z) + 1.55, player.z);
   chime([392, 523, 659], .35);
   markStep('city2'); /* #312 funnel: the player really did arrive somewhere else */
   ping(); pollWorld();
@@ -5853,7 +5870,9 @@ function startJourney(kind, dest, apIdx, label) {
       state._journeyGo = true; const ok = await enterPlace(dest, placeName(dest)); state._journeyGo = false;
       if (ok && state.city === dest && player && worldData) {
         const g = kind === 'air' ? ((worldData.airports && worldData.airports[apIdx || 0]) || worldData.airport) : kind === 'road' ? worldData.roadGate : worldData.ferry;
-        if (g) { const [ax, az] = worldData.clamp ? worldData.clamp(g.arrive[0], g.arrive[1]) : g.arrive; player.x = ax; player.z = az; player.group.position.set(ax, worldData.groundY(ax, az), az); if (g.yaw !== undefined) cam.yaw = g.yaw; cam.target.set(ax, 1.5, az); }
+        if (g) { const [ax, az] = worldData.clamp ? worldData.clamp(g.arrive[0], g.arrive[1]) : g.arrive; player.x = ax; player.z = az; player.group.position.set(ax, worldData.groundY(ax, az), az); if (g.yaw !== undefined) cam.yaw = g.yaw; }
+  /* #521 the camera is restored whether or not the airport record was found. It used to sit inside the `if (g)`, so a missing or out-of-range record left cam.target pointing into the crossing corridor (x 0, z 380, y 3) while the player stood in a city hundreds of metres away - a camera orbiting a point in another scene, which is the reported "above the city looking down, avatar not in frame" picture. */
+  cam.target.set(player.x, worldData.groundY(player.x, player.z) + 1.55, player.z);
         $('j-text').textContent = 'Welcome to ' + placeName(dest);
       }
     } catch (e) { console.error(e); state._journeyGo = false; pushToast('The trip hit a problem. You are still where you were.'); }

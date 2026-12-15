@@ -8,18 +8,18 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
-const loopAt = app.indexOf('updateCamera(dt);');
+const loopAt = app.indexOf('updateCamera(dtRaw);');
 assert.ok(loopAt > 0, 'the frame loop was found');
 /* the guard is written just above the updaters, so read the window that starts at it */
 const loop = app.slice(loopAt - 1400, loopAt + 900);
 
 /* every updater that reads worldData.colliders or worldData.groundY is inside the world guard */
-for (const fn of ['updateCamera(dt)', 'updateBalls(dt)', 'updateWaves(dt)', 'updateBoatWake(dt)', 'updateDustPuffs(dt)']) {
+for (const fn of ['updateCamera(dtRaw)', 'updateBalls(dt)', 'updateWaves(dt)', 'updateBoatWake(dt)', 'updateDustPuffs(dt)']) {
   assert.ok(loop.includes(fn), fn + ' is still called from the loop');
 }
 const guard = loop.slice(loop.indexOf('if (worldData) {'), loop.indexOf('updateRemotes(dt)'));
 assert.ok(/if \(worldData\) \{/.test(guard), 'the world-dependent updaters are behind an if (worldData) guard');
-for (const fn of ['updateCamera(dt)', 'updateBalls(dt)', 'updateWaves(dt)', 'updateBoatWake(dt)', 'updateDustPuffs(dt)']) {
+for (const fn of ['updateCamera(dtRaw)', 'updateBalls(dt)', 'updateWaves(dt)', 'updateBoatWake(dt)', 'updateDustPuffs(dt)']) {
   assert.ok(guard.indexOf(fn) > guard.indexOf('if (worldData) {'), fn + ' runs inside the guard, not before it');
 }
 /* and the loop still re-arms itself before it does any work, so a throw cannot end rendering */
