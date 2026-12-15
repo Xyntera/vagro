@@ -6307,7 +6307,7 @@ function renderPassport() {
     }).catch(() => { if (state.account === account) state._founderFor = null; });
   }
   const tn = Object.keys(state._travFound || {}).length;
-  $('passport-count').textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. These session stamps reset when you refresh or close the game; any stamps you mint on-chain below stay on Elysium.' + (Object.keys(got).length >= ids.length ? ' Passport complete!' : '');
+  $('passport-count').textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. Stamps are kept with this explorer. Mint one on Elysium to keep it across devices.' + (Object.keys(got).length >= ids.length ? ' Passport complete!' : '');
   { /* #41 passport ring: orange progress ring of landmark stamps collected */
     let ring = $('passport-ring'); if (!ring) { ring = document.createElement('div'); ring.id = 'passport-ring'; ring.className = 'lk-ring'; $('passport-count').before(ring); }
     const n = Object.keys(got).length, tot = Math.max(1, ids.length), C = 2 * Math.PI * 34;
