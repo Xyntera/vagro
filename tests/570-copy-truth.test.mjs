@@ -26,9 +26,10 @@ const claims = [
     holds: /function stampsOf\(address player\)/.test(elysium) && /stampsOf\(account\)/.test(elysium)
   },
   {
-    sentence: 'Sign in with an email to get the explorer itself back on another phone.',
-    fact: 'email sign-in exists as a link and a recover route, and nothing recovers a player by wallet alone',
-    holds: /privy\/verify/.test(app) || /privy\/verify/.test(server)
+    sentence: 'Sign in with the same email you used here to get the explorer itself back on another phone.',
+    fact: 'the email is LINKED to a player id and looked up on the way back - a route existing is not the same fact',
+    holds: /async privyLinkOfPlayer\(playerId\)/.test(server) && /async getPrivyLink\(privyId\)/.test(server)
+        && /privy\/verify/.test(server)
   },
   {
     sentence: 'Travelers met reset when you refresh.',
@@ -38,7 +39,8 @@ const claims = [
   {
     sentence: 'Their invite has expired. They were last in ',
     fact: 'the fallback reads the city from the public player route and refuses anyone not seen in 30 days',
-    holds: /recent/.test(server) && /boundedRead\('\/players\/' \+ encodeURIComponent\(id\)\)/.test(app) && /p\.player\.recent !== false/.test(app)
+    holds: /const recent = seen > 0 && Date\.now\(\) - seen < 30 \* 86400000;/.test(server) && /recent,/.test(server)
+        && /boundedRead\('\/players\/' \+ encodeURIComponent\(id\)\)/.test(app) && /p\.player\.recent !== false/.test(app)
   }
 ];
 
@@ -49,6 +51,16 @@ for (const c of claims) {
   });
 }
 
-test('no sentence claims a stamp is lost on refresh', () => {
-  assert.ok(!/(stamps?|landmark stamps?)[^.]{0,80}reset when you refresh/i.test(copy), 'the old false sentence is back');
+test('no sentence claims a stamp is lost on refresh, close or reload', () => {
+  /* Only the strings that reach the screen: a toast, or text written into an element. The whole-file version of this test
+     matched comments, which is how a check turns into noise. The shape matters as much as the wording - "your stamps reset
+     when you close the game" and "stamps do not survive a reload" both say the false thing and neither uses the old phrase. */
+  const spoken = [];
+  for (const m of app.matchAll(/pushToast\((['"])((?:\\.|(?!\1).)*)\1/g)) spoken.push(m[2]);
+  for (const m of app.matchAll(/\.textContent\s*=\s*(['"])((?:\\.|(?!\1).)*)\1/g)) spoken.push(m[2]);
+  for (const m of html.matchAll(/>([^<>]{8,200})</g)) spoken.push(m[1]);
+  const bad = spoken.filter(t => /stamps?/i.test(t)
+    && /\b(reset|resets|lost|gone|cleared|disappear|not survive|do not survive)\b/i.test(t)
+    && /\b(refresh|refreshing|reload|reloading|close|closing|session)\b/i.test(t));
+  assert.deepEqual(bad, [], 'a sentence a player can read claims stamps are lost: ' + bad.join(' / '));
 });

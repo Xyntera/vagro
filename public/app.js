@@ -63,17 +63,18 @@ function inviteRefCapture() {
        a card link clears the invite slot and an invite link clears the card slot, because both are sticky in sessionStorage and
        without this an invite opened after a card in the same tab lost to the older card. */
     const qs = new URLSearchParams((typeof location !== 'undefined' && location.search) || '');
+    /* #575 FIRST, before either branch below returns. The link the app hands out is ?invite=<code>&ref=<inviter id>, so the ref
+       branch always fires - with the capture after it, the code never reached _inviteLinkCode and every real invite recorded
+       the inviter's player id as a tag. Measured by opening the generated link, not by hand-building ?invite= alone. */
+    const iv = String(qs.get('invite') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (iv.length === 6) { _inviteLinkCode = iv; try { sessionStorage.setItem('vagro_invitecode', iv); } catch (e) {} }
+    else { try { const sv = String(sessionStorage.getItem('vagro_invitecode') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (sv.length === 6) _inviteLinkCode = sv; } catch (e) {} }
     const cv = String(qs.get('card') || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
     const v = String(qs.get('ref') || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
     if (cv) { _cardRef = cv; _inviteRef = ''; try { sessionStorage.setItem('vagro_card', cv); sessionStorage.removeItem('vagro_invite'); } catch (e) {} return; }
     if (v) { _inviteRef = v; _cardRef = ''; try { sessionStorage.setItem('vagro_invite', v); sessionStorage.removeItem('vagro_card'); } catch (e) {} return; }
     if (!_cardRef) { try { _cardRef = String(sessionStorage.getItem('vagro_card') || '').slice(0, 32); } catch (e) {} }
     if (!_inviteRef) { try { _inviteRef = String(sessionStorage.getItem('vagro_invite') || '').slice(0, 64); } catch (e) {} }
-    /* #563 the invite's own code is what an invite row should carry, not the inviter's player id. It comes in ?invite=, it is
-       six characters of A-Z0-9, and it is sticky for the tab the same way the card id is. */
-    const iv = String(qs.get('invite') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-    if (iv.length === 6) { _inviteLinkCode = iv; try { sessionStorage.setItem('vagro_invitecode', iv); } catch (e) {} }
-    else { try { const sv = String(sessionStorage.getItem('vagro_invitecode') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (sv.length === 6) _inviteLinkCode = sv; } catch (e) {} }
   } catch (e) { /* an invite code must never stop the page from loading */ }
 }
 inviteRefCapture();
@@ -1330,7 +1331,9 @@ function syncFirstGoal(dist) {
   /* #573 the first-session offer was the only case that ever named another city. A returning player who has stamped here and
      finished the local steps got a hidden pill and an empty corner: the answer to "is there anywhere else" was only in the
      menu, which is where a session goes to die. The offer now also stands when there is nothing local left to do. */
-  const nowhereLocal = (missionStep() == null && !!state._fgStamp);
+  /* #575 missionStep() is also null while the player does not exist yet, during a city load and during a crossing, so the
+     condition has to say "in play and not travelling" rather than trusting the pill to be hidden for other reasons. */
+  const nowhereLocal = (state.stage === 'play' && !state.transit && missionStep() == null && !!state._fgStamp);
   if ((state._fgNext && fgNextActive()) || nowhereLocal) {
     const lab = $('first-goal-label'), num = $('first-goal-count');
     if (lab && lab.textContent !== 'Visit another city') lab.textContent = 'Visit another city';
@@ -6361,7 +6364,7 @@ function renderPassport() {
     }).catch(() => { if (state.account === account) state._founderFor = null; });
   }
   const tn = Object.keys(state._travFound || {}).length;
-  $('passport-count').textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. Stamps are kept with this explorer. Mint one on Elysium to keep them across devices. Sign in with an email to get the explorer itself back on another phone.'
+  $('passport-count').textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. Stamps are kept with this explorer. Mint one on Elysium to keep them across devices. Sign in with the same email you used here to get the explorer itself back on another phone.'
     /* #564 the traveler count sits on the same line, and travelers are the one thing here that does reset: _travFound is
        client-only and never seeded from the server. Saying it is the difference between a panel that is quiet and one that
        is read as covering both counts. */
