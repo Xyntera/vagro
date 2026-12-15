@@ -30,9 +30,10 @@ assert.equal(referrerOf({}, { card: 'CARD9' }, '/play'), 'card:CARD9', 'and is r
 assert.equal(referrerOf({ referer: 'https://news.example/x' }, {}, '/play'), 'https://news.example/x', 'a bare Referer still records as itself');
 assert.equal(referrerOf({}, {}, '/play'), 'none', 'and absence is still a fact');
 
-/* 2. the landing page hands both through, and has no meta refresh */
-assert.match(server, /'&ref=' \+ encodeURIComponent\(card\.player_id\)/, 'the destination carries the sharer');
-assert.match(server, /'&card=' \+ encodeURIComponent\(card\.id\)/, 'and the card id');
+/* 2. the landing page hands the card through, and has no meta refresh. #548 the sharer is no longer passed: share_cards.player_id
+   resolves it in one hop, and a player id in the invite slot kept a malformed invite shape reachable. */
+assert.ok(!server.includes("'&ref=' + encodeURIComponent(card.player_id)"), 'the destination no longer carries the sharer');
+assert.match(server, /'&card=' \+ encodeURIComponent\(card\.id\)/, 'and does carry the card id');
 assert.ok(!server.includes('http-equiv="refresh"'), 'the card page does not redirect a crawler away from its own tags');
 
 /* 3. the client captures the card and sends it with the join, on both join paths */

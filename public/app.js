@@ -58,15 +58,16 @@ watchHelpControls(typeof document !== 'undefined' ? document.documentElement : n
 let _inviteRef = '', _cardRef = '';
 function inviteRefCapture() {
   try {
-    /* #545 a share card carries its own id as well as the sharer in ref: the id is what the join records, so a card arrival
-       is attributed to the card rather than looking like someone who typed the address. */
-    const cq = (new URLSearchParams((typeof location !== 'undefined' && location.search) || '')).get('card');
-    const cv = String(cq || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
-    if (cv) { _cardRef = cv; try { sessionStorage.setItem('vagro_card', cv); } catch (e) {} }
-    else if (!_cardRef) { try { _cardRef = String(sessionStorage.getItem('vagro_card') || '').slice(0, 32); } catch (e) {} }
-    const q = (new URLSearchParams((typeof location !== 'undefined' && location.search) || '')).get('ref');
-    const v = String(q || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
-    if (v) { _inviteRef = v; try { sessionStorage.setItem('vagro_invite', v); } catch (e) {} return; }
+    /* #545 a share card carries its own id, which is what the join records, so a card arrival is attributed to the card rather
+       than looking like someone who typed the address. #548 the most recent link a player clicked is the one that brought them:
+       a card link clears the invite slot and an invite link clears the card slot, because both are sticky in sessionStorage and
+       without this an invite opened after a card in the same tab lost to the older card. */
+    const qs = new URLSearchParams((typeof location !== 'undefined' && location.search) || '');
+    const cv = String(qs.get('card') || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
+    const v = String(qs.get('ref') || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+    if (cv) { _cardRef = cv; _inviteRef = ''; try { sessionStorage.setItem('vagro_card', cv); sessionStorage.removeItem('vagro_invite'); } catch (e) {} return; }
+    if (v) { _inviteRef = v; _cardRef = ''; try { sessionStorage.setItem('vagro_invite', v); sessionStorage.removeItem('vagro_card'); } catch (e) {} return; }
+    if (!_cardRef) { try { _cardRef = String(sessionStorage.getItem('vagro_card') || '').slice(0, 32); } catch (e) {} }
     if (!_inviteRef) { try { _inviteRef = String(sessionStorage.getItem('vagro_invite') || '').slice(0, 64); } catch (e) {} }
   } catch (e) { /* an invite code must never stop the page from loading */ }
 }
@@ -741,7 +742,7 @@ function restorePanelFocus() {
   const candidate = isShown(back) ? back : $('btn-menu');
   if (isShown(candidate)) candidate.focus({ preventScroll: true });
 }
-function setPanel(p) {
+function setPanel(p, quiet) {
   const prev = state.panel;
   const opener = document.activeElement && document.activeElement.closest ? document.activeElement.closest('button, a, [role="button"]') : null;
   closeGate(); /* #543 not reachable today, and it will be the day someone moves a button: every panel opener - menu, goals,
@@ -751,7 +752,7 @@ function setPanel(p) {
      panel that just opened. Whoever unhides an opener has to handle that. */
   state.panel = state.panel === p ? 'none' : p;
   document.body.classList.toggle('lk-panel-open',state.panel!=='none');
-  try { sfxPanel(state.panel !== 'none'); } catch (e) {} /* #198 batch 9: the panel itself, not only its buttons */
+  if (!quiet) { try { sfxPanel(state.panel !== 'none'); } catch (e) {} } /* #198 batch 9: the panel itself, not only its buttons. #548 quiet is for a programmatic reset: a caller that is already making its own sound must not stack a second tone on the same gesture */
   if(state.panel!=='none'){closeRideSheets();state._resetInput?.();}
   if (state.panel !== 'none' && typeof hideArrival === 'function') hideArrival(); // a side panel owns the screen; don't float the arrival banner over it
   (state.panel==='voice'?$('voice-feedback'):state.panel==='echo'?$('echo-feedback'):toastHome).appendChild($('toasts'));
@@ -6604,10 +6605,14 @@ gamesWire();
   // One labeled menu on every screen: the world keeps movement and nearby actions.
   const mmenuQ = window.matchMedia('(max-width: 640px), (max-height: 500px) and (orientation: landscape)');
   const setMobileMenu = open => {
-    try { sfxPanel(open); } catch (e) {} /* #543 the menu is the most-tapped control in the game and it opened silently - it does not go through setPanel */
     $('mmenu').hidden = !open;
     document.body.classList.toggle('lk-menu-open',open);
-    if(open){closeRideSheets();setPanel('none');state._resetInput?.();$('camera-distance').max=String(Math.max(15,cam.dist));syncCameraDistance();$('menu-close').focus();menuFadeSync();}
+    if(open){closeRideSheets();setPanel('none', true);state._resetInput?.();$('camera-distance').max=String(Math.max(15,cam.dist));syncCameraDistance();$('menu-close').focus();menuFadeSync();}
+    /* #548 the menu's tone fires LAST, after the setPanel('none') reset it performs on open, and that reset is quiet: the reset
+       is a consequence of the menu opening, not a gesture of its own. Firing first let the close tone land after the open tone,
+       so the loudest control in the game said "closed" as it opened, and the per-direction debounce let both through. One
+       gesture, one tone, and on open it is the open tone. */
+    try { sfxPanel(open); } catch (e) {} /* #543 the menu is the most-tapped control in the game and it opened silently - it does not go through setPanel */
     $('btn-menu').setAttribute('aria-expanded', String(open));
   };
   function applyMenuMode() {

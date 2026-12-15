@@ -55,4 +55,7 @@ const exceptions = cueNames.filter(c => {
   return !(/lowData\(\)/.test(body) || /sfxGate\(\)/.test(body) || /chime\(/.test(body));
 });
 assert.deepEqual(exceptions, ['sfxTick'], 'exactly one cue is exempt from the Low data policy, got ' + JSON.stringify(exceptions));
+/* #548 the mute exception is pinned the same way the Low data one is: a second name typed into MUTE_EXEMPT would otherwise
+   pass every assertion above while playing with Sound off. */
+assert.deepEqual(MUTE_EXEMPT, ['sfxMute'], 'exactly one cue is exempt from the mute gate, and it is the mute confirmation: got ' + JSON.stringify(MUTE_EXEMPT));
 console.log('sound cues: ok');
