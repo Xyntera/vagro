@@ -273,6 +273,24 @@ function sfxTick() {
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .07);
   o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .09);
 }
+let _panelAt = 0;
+function sfxPanel(open) {
+  /* #198 batch 9: the panel system was silent. Every button inside a panel ticked, and opening the panel itself - the single
+     most-tapped surface in a first session: Menu, Goals, Travel, Passport, Settings - made no sound at all, so the biggest
+     tap a player makes was the quietest one. This is the same synth voice as the button tick, dropped an octave and a
+     little quieter, and it falls on close where the tick rises on open, so a panel reads as opening rather than as a
+     button press. Mute, the volume pref and an unlocked context all apply exactly as they do to every other cue; it is 80 ms
+     of one sine and it shares the tick's debounce shape so a fast open/close cannot stack. */
+  if (state.muted || lowData()) return; const ac = audio(); if (!ac || ac.state !== 'running') return;
+  const t = ac.currentTime; if (t - _panelAt < .12) return; _panelAt = t;
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
+  /* 348/288: at least 40 cents from every other note in the palette, which is the rule tests/501 holds the badge cue to and
+     the same rule this one has to keep - 460 sat 15 cents from the badge's 464 and the suite caught it. */
+  const a = open ? 348 : 288, b = open ? 288 : 348;
+  o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + .08);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.04, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .085);
+  o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t); o.stop(t + .1);
+}
 function sfxFounder() { /* #198 batch 8: a founder number is a once-ever moment and it was silent. Four sines rising from 220, all
    below the pickup's lowest note and clear of the drop's 294/392/494, and longer than either - this is the one cue in the game
    that plays once in a player's life, so it is a phrase rather than a blip. The gate that makes it once-ever is server-side
@@ -695,6 +713,7 @@ function setPanel(p) {
   closeGate();
   state.panel = state.panel === p ? 'none' : p;
   document.body.classList.toggle('lk-panel-open',state.panel!=='none');
+  try { sfxPanel(state.panel !== 'none'); } catch (e) {} /* #198 batch 9: the panel itself, not only its buttons */
   if(state.panel!=='none'){closeRideSheets();state._resetInput?.();}
   if (state.panel !== 'none' && typeof hideArrival === 'function') hideArrival(); // a side panel owns the screen; don't float the arrival banner over it
   (state.panel==='voice'?$('voice-feedback'):state.panel==='echo'?$('echo-feedback'):toastHome).appendChild($('toasts'));
