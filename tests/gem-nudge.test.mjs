@@ -29,9 +29,12 @@ assert.ok(!app.includes("if (state._fgT0 == null) { state._fgT0 = Date.now();"),
 
 /* 3. the 1 s clock stops when it can no longer fire, and stops when it has fired */
 assert.ok(app.includes("const fallbackDead = !!state._gemNudge || !!state._fgStamp || (state._collected || 0) >= 1;"), 'the dead condition covers all three ways the fallback ends');
-assert.ok(/if \(fallbackDead\) \{ if \(state\._fgTick\) \{ clearInterval\(state\._fgTick\); state\._fgTick = 0; \} \}/.test(app), 'the clock is cleared once the fallback is dead');
+/* #509 the diagnostic counter sits between the condition and the clear, so this asserts the clear rather than the exact
+   line: the interval is cleared and its handle dropped whenever the fallback is dead. */
+assert.ok(/if \(fallbackDead\) \{ (_fgCount\('dead'\); )?if \(state\._fgTick\) \{ clearInterval\(state\._fgTick\); state\._fgTick = 0; \} \}/.test(app), 'the clock is cleared once the fallback is dead');
 assert.ok(/if \(onScreen\) \{ state\._gemNudge = true; if \(state\._fgTick\) \{ clearInterval\(state\._fgTick\); state\._fgTick = 0; \}/.test(app), 'the clock is cleared once the nudge has actually been shown');
-assert.ok(app.includes("else if (state._fgT0 != null && !state._fgTick) state._fgTick = setInterval("), 'and it is only armed once the clock exists');
+/* #509 the diagnostic counter wraps the arm, so this matches the shape rather than the exact line */
+assert.ok(/else if \(state\._fgT0 != null && !state\._fgTick\) \{ (_fgCount\('tickStart'\); )?state\._fgTick = setInterval\(/.test(app), 'and it is only armed once the clock exists');
 /* the returning player cannot arm it at all: the nudge condition reads the dead flag, not a raw null check */
 assert.ok(app.includes("if (!fallbackDead && state._fgT0 != null && state.stage === 'play' && !state.transit"), 'the nudge fires only while the fallback is alive');
 console.log('gem nudge: ok');
