@@ -26,3 +26,14 @@ test('the client sends the code from ?invite=, not the player id from ?ref=', ()
   assert.ok(!/invite: _inviteRef/.test(app), 'the ref slot is no longer sent as an invite');
   assert.match(app, /invite: _inviteLinkCode \|\| ''/, 'the join sends the link code');
 });
+
+test('a card link clears the sticky invite code, so a failed card cannot credit someone else', () => {
+  /* the code slot is sticky for the tab, and a card that fails the gate falls through to the invite - so the card branch has
+     to clear it in the same step it clears the ref slot */
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const i = app.indexOf("if (cv) { _cardRef = cv; _inviteRef = '';");
+  assert.ok(i > 0, 'the card branch exists');
+  const branch = app.slice(i, i + 900);
+  assert.match(branch, /_inviteLinkCode = ''/, 'the code is cleared with the ref slot');
+  assert.match(branch, /sessionStorage\.removeItem\('vagro_invitecode'\)/, 'and the stored copy goes with it');
+});

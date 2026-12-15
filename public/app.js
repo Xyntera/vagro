@@ -71,7 +71,10 @@ function inviteRefCapture() {
     else { try { const sv = String(sessionStorage.getItem('vagro_invitecode') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (sv.length === 6) _inviteLinkCode = sv; } catch (e) {} }
     const cv = String(qs.get('card') || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
     const v = String(qs.get('ref') || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
-    if (cv) { _cardRef = cv; _inviteRef = ''; try { sessionStorage.setItem('vagro_card', cv); sessionStorage.removeItem('vagro_invite'); } catch (e) {} return; }
+    if (cv) { _cardRef = cv; _inviteRef = ''; _inviteLinkCode = '';
+      /* #576 the code slot is sticky too, and a card that fails the gate falls through to the invite - so without clearing it
+         here, opening a card link later in the same tab could credit a different person's invite for this join. */
+      try { sessionStorage.setItem('vagro_card', cv); sessionStorage.removeItem('vagro_invite'); sessionStorage.removeItem('vagro_invitecode'); } catch (e) {} return; }
     if (v) { _inviteRef = v; _cardRef = ''; try { sessionStorage.setItem('vagro_invite', v); sessionStorage.removeItem('vagro_card'); } catch (e) {} return; }
     if (!_cardRef) { try { _cardRef = String(sessionStorage.getItem('vagro_card') || '').slice(0, 32); } catch (e) {} }
     if (!_inviteRef) { try { _inviteRef = String(sessionStorage.getItem('vagro_invite') || '').slice(0, 64); } catch (e) {} }
