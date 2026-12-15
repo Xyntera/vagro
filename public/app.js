@@ -405,6 +405,19 @@ function applyVol() { /* #198: the Volume row takes effect on the next sound; th
   const ac = audio(); if (!ac || !ac._out) return; const g = volGain(prefGet('vol', VOL_DEFAULT));
   try { ac._out.gain.setTargetAtTime(g, ac.currentTime, .02); } catch { ac._out.gain.value = g; }
 }
+let _recvAt = 0;
+function sfxRecv() { /* #198 batch 10: a message from someone else arrives silently. The badge already counted it - chatBgPoll
+  increments CHATBG.n and paints the dot on Menu - so the game knew and the player did not, which in a world with two people in
+  it is the cue that matters most. Two notes rising, 302 then 403: clear of every other note in the palette by at least 40
+  cents (46 from the drop's 294, 48 from the drop's 392), soft, and debounced so a burst of lines is one sound rather than five.
+  Through sfxGate, so mute, Low data and an unlocked context all apply exactly as they do to every other cue. */
+  const ac = sfxGate(); if (!ac) return; const t = ac.currentTime; if (t - _recvAt < .8) return; _recvAt = t;
+  [[302, 0, .09, 'sine', .05], [403, .08, .12, 'sine', .042]].forEach(([f, d, len, ty, v]) => {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = ty; o.frequency.setValueAtTime(f, t + d);
+    g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(v, t + d + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d + len);
+    o.connect(g).connect(ac.destination); o.onended = () => { o.disconnect(); g.disconnect(); }; o.start(t + d); o.stop(t + d + len + .02);
+  });
+}
 function sfxSend() { /* #198 batch 6: a soft outgoing blip when your line posts in chat or a message. Original synth, quiet, off when muted or low data. */
   const ac = sfxGate(); if (!ac) return; const t = ac.currentTime;
   [[880, 0, .07, 'sine', .045], [1180, .05, .1, 'sine', .035]].forEach(([f, d, len, ty, v]) => {
@@ -7554,7 +7567,12 @@ async function chatBgPoll() {
     const r = await api('/players/' + state.account.playerId + '/chat?room=global&after=' + (CHATBG.base || 0));
     const ms = (r && r.messages) || [];
     if (CHATBG.base === null) { CHATBG.base = ms.length ? ms[ms.length - 1].id : 0; }
-    else if (ms.length) { CHATBG.base = ms[ms.length - 1].id; CHATBG.n += ms.filter(m => m.sender !== state.account.playerId).length; chatBadge(); }
+    else if (ms.length) {
+      CHATBG.base = ms[ms.length - 1].id;
+      const fromOthers = ms.filter(m => m.sender !== state.account.playerId).length;
+      CHATBG.n += fromOthers; chatBadge();
+      if (fromOthers) sfxRecv(); /* #198 batch 10: the dot is not a sound */
+    }
   } catch {} finally { CHATBG.busy = false; }
 }
 setInterval(chatBgPoll, 8000); setTimeout(chatBgPoll, 2500);
