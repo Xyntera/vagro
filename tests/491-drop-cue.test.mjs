@@ -14,7 +14,12 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 assert.match(app, /^function sfxDrop\(\) \{/m, 'there is one drop cue');
 /* #506 the slice used to run to the next cue, so any cue added between the drop and the hop leaked its prose into these
    assertions: a streak cue saying "a fifth" broke the "not described as a fifth" check below, which is about the drop's
-   own 294/392/494. It now ends at the drop's own closing brace. */
+   own 294/392/494.
+
+   BAN THE NEXT-FUNCTION FORM IN THIS FILE. Slicing from one function's name to the next function's name makes a test's
+   subject whatever happens to sit between them, so it is wrong about what it is testing the moment somebody adds code in
+   the gap - and that is the third time tonight a test has been wrong about its own subject. Bound a function by its own
+   closing brace (as here), or by the first `\n}` after its opening line, and never by a neighbour's name. */
 const dropAt = app.indexOf('function sfxDrop() {');
 const fn = app.slice(dropAt, app.indexOf('\n}', dropAt) + 2);
 assert.match(fn, /chime\(\[294, 392, 494\], \.26, 'sine'\);/, 'three sines rising from 294, through the shared synth');
