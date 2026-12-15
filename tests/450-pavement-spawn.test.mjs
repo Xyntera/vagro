@@ -56,8 +56,11 @@ for (const id of ['lima', 'paris', 'marrakesh']) {
   else assert.equal(w.spawn.x, 0, id + ' a fallback spawn is the centreline');
 }
 const probeSrc = readFileSync(new URL('../public/cities.js', import.meta.url), 'utf8');
-assert.match(probeSrc, /world\.traverse\(o => \{/, 'the probe walks the real merged geometry');
-assert.match(probeSrc, /if \(!bb\.intersectsBox\(cb\)\) return;/, 'broad phase: bounding boxes against the corridor box, which cannot miss an overlapping object');
+/* #538 the probe collects the meshes it will test once, in traversal order, and reuses their world boxes instead of
+   walking the world again for every arm step: the same objects, the same order, the same answer, without rebuilding the
+   same boxes 14,225 times for one city. The broad phase is unchanged in what it asks. */
+assert.match(probeSrc, /world\.traverse\(o => \{ if \(o\.isMesh && o\.visible && o\.geometry\) scanMeshes\.push/, 'the probe walks the real merged geometry');
+assert.match(probeSrc, /if \(!bb\.intersectsBox\(cb\)\) continue;/, 'broad phase: bounding boxes against the corridor box, which cannot miss an overlapping object');
 
 assert.match(probeSrc, /const R = 2\.5, gy = \.62;/, 'the probe carries its own radius and ground height');
 /* #475 the dead camBack constant is gone. It held the hub's 8.85 hard-coded, which is the value whose reuse in every city was
