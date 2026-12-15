@@ -3672,17 +3672,35 @@ function updateCamera(dt) {
      on a 4x-throttled phone viewport: occDebug().xr is 0 on foot in every state, including an arrival into Auckland with a
      structure filling the middle of the frame. The raycast and the x-ray are the same for a walking player as for a driving
      one; only the vehicle x-ray above needs a vehicle to exist, and occXrayOn() already ignores a null. */
-  if (worldData.group) {
+  /* #533 REVERTED on foot, deliberately. #530 let this run while walking and the ray runs low through the street, so a bench,
+     a fence, a low wall or a car could x-ray the character; on foot that look had never been seen because the path had never
+     run there. The narrowing below and the shorter hold are kept, but the on-foot case goes back to no x-ray at all until it
+     is proven with two frames: not ghosted past a low prop, and handled behind a building. A missing feature beats a
+     character that ghosts down every street. */
+  if (vk && worldData.group) {
     cam._visibleOccWait = (cam._visibleOccWait || 0) - dt;
     if (cam._visibleOccWorld !== worldData || cam._visibleOccWait <= 0) {
       cam._visibleOccWorld = worldData; cam._visibleOccWait = .15;
-      _cd.set(player.x, worldData.groundY(player.x, player.z) + (player.alt || 0) + .8, player.z).sub(camera.position);
+      const _chestY = worldData.groundY(player.x, player.z) + (player.alt || 0) + .8;
+      _cd.set(player.x, _chestY, player.z).sub(camera.position);
       const distance = _cd.length();
       _cr.set(camera.position, _cd.normalize()); _cr.far = Math.max(0, distance - .5);
       worldData.group.updateWorldMatrix(true, true);
-      cam._visibleOccBlocked = distance > .5 && _cr.intersectObject(worldData.group, true).some(h => h.object.visible && h.distance < distance - .5);
+      /* #533 the ray runs from a camera 8.85 m back and about 1.6 m above the chest, so it crosses the street low: a bench,
+         a fence, a low wall, a parked car or ground on a slope all sit on it. Only something that would actually hide the
+         avatar counts - its own top has to be at least .6 m above the point the ray is aimed at, the avatar's chest. */
+      cam._visibleOccBlocked = distance > .5 && _cr.intersectObject(worldData.group, true).some(h => {
+        if (!h.object.visible || h.distance >= distance - .5) return false;
+        const g = h.object.geometry; if (!g) return false;
+        if (!g.boundingBox) { try { g.computeBoundingBox(); } catch (e) { return false; } }
+        if (!g.boundingBox) return false;
+        const mw = h.object.matrixWorld.elements, sy = Math.hypot(mw[1], mw[5], mw[9]) || 1;
+        return mw[13] + g.boundingBox.max.y * sy >= _chestY + .6;
+      });
     }
-    if (cam._visibleOccBlocked) { occXrayOn(player.veh); if(player.group.visible)occXrayOn(player.group); cam._occX = .35; }
+    /* #533 .15 s, not .35 s: at a .15 s sample cadence a .35 s hold kept the ghost up for two samples after the view was
+       clear, which reads as a flicker every time the player passes something. */
+    if (cam._visibleOccBlocked) { occXrayOn(player.veh); if(player.group.visible)occXrayOn(player.group); cam._occX = .15; }
   } else { cam._visibleOccBlocked = false; cam._visibleOccWorld = null; cam._visibleOccWait = 0; }
   if (cam._shake > .002) { camera.position.y += Math.sin(performance.now() * .06) * cam._shake; cam._shake *= Math.exp(-dt * 7); } else cam._shake = 0; /* #88 landing jolt decays in about half a second */
   worldData.clothingVenue?.cameraCutaway(camera,player,!fpMode&&!vk,dt);
