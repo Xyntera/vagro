@@ -45,9 +45,16 @@ if [ "$MODE" = resume ]; then
   # which starts a second tail beside a live one. kill is a bash builtin and answers on a box with no ps on PATH, so the
   # case is real: it is the double-merge this guard exists to prevent. A pipeline cannot carry two statuses, so ps is
   # asked in a command substitution where its own status survives.
+  # #498 errexit-safe on purpose: both assignments below are `cmd || rc=$?`, not `cmd; rc=$?`. This script has no set -e
+  # today, so the distinction is invisible - but with errexit on, a bare `a=$(ps_ask "$p")` that returns 2 would abort the
+  # whole gate instead of falling through to cannot-prove, and the guard would become a crash. Nobody should have to
+  # discover that while tidying up. #498 also: ps exiting 0 with no args is a real process whose command line we cannot
+  # read, which is only safe to read as "not the tail" because the gate and the tail run as the same user; a tail started
+  # by another user would be misread as a reused pid, so if the gate is ever run as root on someone else's pidfile this is
+  # the line to revisit.
   ps_ask() { # $1 pid. 0 = ran, args printed; 1 = ran, no such process; 2 = could not answer
-    local out rc
-    out=$(ps -p "$1" -o args= 2>/dev/null); rc=$?
+    local out rc=0
+    out=$(ps -p "$1" -o args= 2>/dev/null) || rc=$?
     case "$rc" in
       0) printf '%s' "$out"; return 0 ;;
       1) return 1 ;;
@@ -63,7 +70,7 @@ if [ "$MODE" = resume ]; then
     [ -s "$PIDF" ] || return 1
     local p; p=$(cat "$PIDF")
     local live=0; kill -0 "$p" 2>/dev/null && live=1
-    local a rc; a=$(ps_ask "$p"); rc=$?
+    local a rc=0; a=$(ps_ask "$p") || rc=$?
     if [ "$rc" -eq 0 ]; then
       printf '%s' "$a" | grep -q 'deploy-tail.sh' && return 0   # a real process, and it is the tail
       return 1                                                  # a real process, and it is not: the pid was reused
@@ -72,12 +79,12 @@ if [ "$MODE" = resume ]; then
       # ps ran and reported no such process. That proves the tail gone only when the pid does not answer either; if it
       # does answer, the two disagree and we cannot prove which is right, so it stays alive.
       if [ "$live" -eq 1 ]; then
-        echo "tail pid $p answers to kill -0 but ps reports no such process; treating it as alive to avoid a second tail" >&2
+        echo "tail pid $p answers to kill -0 but ps reports no such process; treating it as alive to avoid a second tail. If you have checked by hand that no tail is running, remove /tmp/deploy-tail.pid and run --resume again." >&2
         return 0
       fi
       return 1
     fi
-    echo "cannot prove tail pid $p is dead (ps unavailable); treating it as alive to avoid a second tail" >&2
+    echo "cannot prove tail pid $p is dead (ps unavailable); treating it as alive to avoid a second tail. If you have checked by hand that no tail is running, remove /tmp/deploy-tail.pid and run --resume again." >&2
     return 0
   }
   if tail_alive; then
