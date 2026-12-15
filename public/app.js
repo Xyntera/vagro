@@ -314,6 +314,11 @@ function badgeCueGain(n) { return n <= 1 ? .2 : n === 2 ? .1 : 0; }
    so it is not the pickup ladder and not the badge bell. Fired once per session, on the pill becoming visible, because
    showVisit can run again on the same screen and a repeat would be a cue for a refresh rather than for the streak. */
 function sfxStreak() { chime([855, 1141], .12, 'sine'); }
+/* #519 the invite panel was the one action in the HUD that did nothing you could hear: the code appears after a round trip,
+   so the panel's text changes with no other signal that anything happened, and a player who tapped Invite on a slow
+   connection cannot tell the request from a tap that missed. Two sines rising, short, the same shape as the streak cue and
+   quieter than the stamp. One cue per action: it fires when a code arrives, which is a click handler and never a repaint. */
+function sfxInvite() { chime([659, 988], .1, 'sine', { gain: .13 }); }
 function sfxBadge() {
   const now = performance.now();
   if (now - _badgeBurst.t > 10000) _badgeBurst.n = 0;
@@ -1945,7 +1950,7 @@ function inviteBusy(on) { _inviteBusy = on; for (const id of ['invite-accept', '
 async function inviteOpen() {
   const panel = $('invite-panel'); if (!panel) return; panel.hidden = false; inviteSet('invite-code', '...'); inviteSet('invite-msg', ''); try { $('invite-close').focus({ preventScroll: true }); } catch {}
   if (!state.account?.playerId) { inviteSet('invite-code', 'Join first'); return; }
-  try { const r = await api('/players/' + state.account.playerId + '/meet-invite', { method: 'POST', body: '{}' }); inviteSet('invite-code', r.code); _inviteLink = 'https://www.vagro.xyz/?invite=' + encodeURIComponent(r.code) + '&ref=' + encodeURIComponent(state.account.playerId); } /* #517 the link carries the inviter's id as well as the ten-minute code: the code gets a friend next to you now, the id is what the join is attributed to when they arrive later (#516 reads it) */
+  try { const r = await api('/players/' + state.account.playerId + '/meet-invite', { method: 'POST', body: '{}' }); inviteSet('invite-code', r.code); _inviteLink = 'https://www.vagro.xyz/?invite=' + encodeURIComponent(r.code) + '&ref=' + encodeURIComponent(state.account.playerId); safeSfx(sfxInvite); } /* #519 the cue belongs to the moment the code arrives, not to the tap: the tap is answered by the panel opening */ /* #517 the link carries the inviter's id as well as the ten-minute code: the code gets a friend next to you now, the id is what the join is attributed to when they arrive later (#516 reads it) */
   catch (e) { inviteSet('invite-code', '-'); inviteSet('invite-msg', inviteErr(e, 'Could not make a code. Tap Invite to retry.')); }
 }
 async function inviteTeleport(r) {
