@@ -2,9 +2,12 @@
 
    #545 measured first: the card landing page unfurled correctly but sent the visitor to /play?city=...&at=... with no
    identity at all, so a card arrival was indistinguishable from someone typing the address. The landing page now carries the
-   sharer in ref and the card in card, the join sends both, and join-referrer ranks a card with an invite - a deliberate act
-   by the person who shared it, above the accidental Referer header - writing `card:<id>` into the same column an invite
-   writes `ref:<code>` into, so one funnel query reads both and the prefix says which door they came through.
+   sharer in ref and the card in card, the join sends both, and join-referrer writes `card:<id>` into the same column an
+   invite writes `ref:<code>` into, so one funnel query reads both and the prefix says which door they came through.
+
+   The card outranks the invite on purpose: the card page carries both values, and the client stores its ref in the invite
+   slot, so an invite-first order made the card branch unreachable. A live rig arrival recorded `ref:p_52c...` that way,
+   which is exactly the invite shape this change exists to tell apart.
 
    Also pinned here: the page no longer carries a meta refresh. A crawler that follows one lands on /play and unfurls the
    game's generic tags instead of the card, which is the whole reason the page exists. */
@@ -18,8 +21,10 @@ const { referrerOf } = req('../join-referrer.js');
 const server = readFileSync(fileURLToPath(new URL('../server.js', import.meta.url)), 'utf8');
 const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.url)), 'utf8');
 
-/* 1. precedence: an invite is a deliberate act, a card is the same kind of act, the Referer header is an accident */
-assert.equal(referrerOf({}, { invite: 'FRIEND1', card: 'CARD9' }, '/play'), 'ref:FRIEND1', 'an invite still outranks a card');
+/* 1. precedence: a card is a deliberate act and outranks an invite, because the card page carries both values and the
+   client stores its ref in the invite slot; both outrank the Referer header, which is an accident */
+assert.equal(referrerOf({}, { invite: 'p_52c757a8b36663bb8f', card: 'CARD9' }, '/play'), 'card:CARD9', 'a card outranks the invite it travels with');
+assert.equal(referrerOf({}, { invite: 'FRIEND1' }, '/play'), 'ref:FRIEND1', 'an invite on its own still records as an invite');
 assert.equal(referrerOf({ referer: 'https://news.example/x' }, { card: 'CARD9' }, '/play'), 'card:CARD9', 'a card outranks an accidental Referer');
 assert.equal(referrerOf({}, { card: 'CARD9' }, '/play'), 'card:CARD9', 'and is recorded on its own');
 assert.equal(referrerOf({ referer: 'https://news.example/x' }, {}, '/play'), 'https://news.example/x', 'a bare Referer still records as itself');
