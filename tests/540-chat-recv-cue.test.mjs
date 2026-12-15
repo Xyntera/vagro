@@ -51,3 +51,12 @@ const append = bodyOf('chatAppend');
 assert.match(append, /if \(!mine && CHAT\.filled\) \{ try \{ sfxRecv\(\); \} catch \(e\) \{\} \}/, 'a line from someone else in the open thread plays the cue, gated on the first fill');
 assert.match(src, /filled: false \};/, 'CHAT starts unfilled, so history is not news');
 assert.match(src, /CHAT\.filled = true;/, 'and the first successful fetch fills it');
+
+/* 6. #543 the replay resets. The reviewer's finding: CHAT.filled was set once and never cleared, while CHAT.seen is reset to
+   0 at three places that replay the whole room - opening the panel, switching tab, and the room change on travel - so every
+   open after the first fired the cue for lines the player had already read. Each replay site now clears the flag. */
+for (const [label, re] of [
+  ['opening the panel', /function chatOpen\(\) \{[\s\S]{0,400}?CHAT\.seen = 0; CHAT\.filled = false;/],
+  ['the room change on travel', /if \(room !== CHAT\.roomShown\) \{ CHAT\.roomShown = room; CHAT\.seen = 0; CHAT\.filled = false;/],
+  ['switching tab', /function chatSetTab\(tab\) \{[\s\S]{0,200}?CHAT\.seen = 0; CHAT\.filled = false;/],
+]) assert.match(src, re, label + ' is a replay and has to clear the flag');
