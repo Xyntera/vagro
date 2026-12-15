@@ -3411,6 +3411,7 @@ function updatePlayer(dt) {
    was written, which happens before the top bar has its text, so the comparison failed once and never ran again. This
    re-checks whenever either side is set. A crossing keeps its label (it names where you are going, not where you are), and
    a real district or landmark keeps it because the top bar names the city, not the district. */
+function brandCityName(id) { /* #525 the same 200-character ternary lived at the load and in the tail; the next format change would land in one of them */ return id === 'kerala' ? 'Kerala' : (innerWidth <= 520 && CITY_DEFS[id].name.includes(' - ') ? CITY_DEFS[id].name.split(' - ').pop() : CITY_DEFS[id].name); }
 function syncDistrictTag() {
   try {
     if (state.transit) return;
@@ -3478,7 +3479,7 @@ function updateCamera(dt) {
     vehicle ? vehicle.speed : (keys.shift || state.runTouch ? 8.4 : 5.4);
   const targetSpeed = player.moving ? Math.min(1, speed / 21) : 0;
   cam._spd = targetSpeed + ((cam._spd || 0) - targetSpeed) * Math.exp(-3 * dt);
-  const vk = player.vkind, big = vk && vk !== 'scooter' && vk !== 'bicycle', vm = (vk === "plane" || vk === "heli" ? 2.1 : big ? 1.3 : 1), dd = cam.dist * (cam._vm = cam._vm == null ? 1 : cam._vm + (vm - cam._vm) * Math.min(1, dt * (reducedMotion() ? 1e9 : 8))) * (1 + (reducedMotion() ? 0 : (vk && !FLYK.has(vk) ? .12 : .18)) * (cam._spd || 0)); /* #77 ground vehicles pull back at most 12% with speed, none under reduced motion; first person ignores dd */ /* #145 the vehicle distance multiplier ramps in under ~400 ms on every mode switch (rate 8/s) instead of jumping; first mount starts at x1 (was: snapped straight to the vehicle multiplier); under reduced motion it snaps, no animation */ // pull back slightly with speed
+  const vk = player.vkind, big = vk && vk !== 'scooter' && vk !== 'bicycle', vm = (vk === "plane" || vk === "heli" ? 2.1 : big ? 1.3 : 1), dd = cam.dist * (cam._vm = cam._vm == null ? 1 : cam._vm + (vm - cam._vm) * (reducedMotion() ? 1 : 1 - Math.exp(-dt * 8)) /* #525 frame-rate independent like every other ease in here: the linear clamp saturated at dt >= 0.125, so on a slow phone the plane's x2.1 pulled back in one frame; exp() gives the same curve at any dt */) * (1 + (reducedMotion() ? 0 : (vk && !FLYK.has(vk) ? .12 : .18)) * (cam._spd || 0)); /* #77 ground vehicles pull back at most 12% with speed, none under reduced motion; first person ignores dd */ /* #145 the vehicle distance multiplier ramps in under ~400 ms on every mode switch (rate 8/s) instead of jumping; first mount starts at x1 (was: snapped straight to the vehicle multiplier); under reduced motion it snaps, no animation */ // pull back slightly with speed
   const swimNow = !vk && worldData.inSwim && worldData.inSwim(player.x, player.z); // 118t // avatar rides .45 lower while swimming; keep the eye with it
   if (state._ride) { /* #72 ride along: your avatar sits in a friend's ground vehicle and goes where it goes */
     const rr = remotes.get(state._ride);
@@ -5307,6 +5308,7 @@ let _parkOffer = null;
 function stickyParked() {
   const p = _parkOffer;
   if (!p || player.pk === p || parkedBusy(p)) return null;
+  if (!parked.includes(p)) return null; /* #525 a vehicle can leave the world without a rider the client can see - someone takes it beyond the remote sync radius, or a refresh stops listing it. The offer then outlived its object and a tap mounted a stale one the server denied, re-arming on every walk back */
   if (Math.hypot(p.bx - player.x, p.bz - player.z) >= 4.6) return null; /* they walked away from it: the offer lapses */
   return p;
 }
@@ -5675,7 +5677,7 @@ async function loadCityBody(id, gen, opts) {
      for the whole city build the pill still named the city the player had left - measured on a throttled arrival into
      Auckland, it read "Elysium Hub" for about a second after the world was Auckland. Same phase boundary as the rest of
      tonight: a consumer reading a value from before the thing it belongs to was ready. */
-  { const _b = $('brand-city'); if (_b) _b.textContent = id === 'kerala' ? 'Kerala' : (innerWidth <= 520 && CITY_DEFS[id].name.includes(' - ') ? CITY_DEFS[id].name.split(' - ').pop() : CITY_DEFS[id].name); }
+  { const _b = $('brand-city'); if (_b) _b.textContent = brandCityName(id); if (_b) syncDistrictTag(); /* #525 the tag is re-synced in the same step: it hides only when its words equal the brand's, so a brand naming the new city beside a tag holding the old one left the duplicate up */ }
   if (id !== 'kerala') { cam.pitch = id === 'elysiumhub' ? .12 : .05; cam.dist = restingDistance(baseFov()); window.__camRest = restingDistanceInfo(baseFov()); /* #481 the resting distance is solved for the field of view the camera will actually use: 55 on a desktop, 72 on a narrow phone. It was solved at a fixed 55 and the report was published for camera.fov, so on a phone the avatar sat at 0.14 of frame height against a target of 0.19 while __camRest said 0.19 */ /* #462 every city takes the same solve now: the framing table's 18 to 24 m was a distance a street cannot deliver, and the clamp was pulling it to 3.41 in Lima */ /* #445 the hub's first frame is the shop window: the resting distance is solved from the viewport so the avatar covers about 30% of the frame height on a phone and 19% on a desktop, instead of a constant that read as a bust on both */ /* #301 first-frame framing: the hub spawn showed mostly bare plaza (bottom 40% of the phone frame) with the avatar high and small; closer and less downward puts the plaza and the city ahead in that space */ /* #181 lower, farther spawn camera: less asphalt, whole landmark in frame (hub unchanged) */ const SF = SPAWN_FRAMING[id]; if (SF !== undefined) cam.pitch = SF; /* #462 the pitch stays per city; the distance is solved, not tabled */ /* #23: tall landmarks 36 m ahead were cropped at the top of the 390x844 spawn view; a lower, farther camera fits them. Spawn only, wheel/drag unchanged. */ } //614 mobile starts closer too; wheel/drag remain available
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
@@ -5777,7 +5779,7 @@ async function loadCityBody(id, gen, opts) {
     camera.position.set(cam.target.x - Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z - Math.cos(cam.yaw) * cp * cam.dist); camera.lookAt(cam.target); }
   hideBuildFailure(); /* #295 a good load clears the previous failure */
   state._trav = null; if (id !== 'kerala' && LANDMARK_NAMES[id]) spawnTraveler(id);
-  $('brand-city').textContent = id === 'kerala' ? 'Kerala' : (innerWidth <= 520 && CITY_DEFS[id].name.includes(' - ') ? CITY_DEFS[id].name.split(' - ').pop() : CITY_DEFS[id].name); syncDistrictTag(); /* phones: the long district title pushed the pts pill to a second row, show only the district */
+  $('brand-city').textContent = brandCityName(id); syncDistrictTag(); /* phones: the long district title pushed the pts pill to a second row, show only the district */
   if (!alive()) return false;
   state._cityBusy = false; // spawn is in place, so the arrival ping may publish this city
   ping(); pollWorld();

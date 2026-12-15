@@ -13,7 +13,8 @@ assert.ok(app.includes('if (state.transit) return;'), 'a crossing keeps its labe
 assert.ok(app.includes("const a = (dt.textContent || '').trim(), b = (bc.textContent || '').trim();"), 'it compares the label text with the top bar text');
 assert.ok(app.includes('if (a && b && a === b) tag.hidden = true;'), 'and hides the label only when they are the same words');
 /* it runs where the top bar's city is written */
-assert.ok(app.includes("$('brand-city').textContent = id === 'kerala' ? 'Kerala' : (innerWidth <= 520 && CITY_DEFS[id].name.includes(' - ') ? CITY_DEFS[id].name.split(' - ').pop() : CITY_DEFS[id].name); syncDistrictTag();"), 'the check runs after the top bar is written');
+assert.ok(app.includes("$('brand-city').textContent = brandCityName(id); syncDistrictTag();"), 'the check runs after the top bar is written');
+assert.ok(app.includes("if (_b) _b.textContent = brandCityName(id); if (_b) syncDistrictTag();"), 'and it runs with the early write too, so the label never sits beside a brand naming another city (#525)');
 /* and where the corner label's own text is written */
 assert.ok(/\$\('dt-en'\)\.textContent = state\.transit \?/.test(app) && /syncDistrictTag\(\); \} \/\/ 150: crossing label replaces the city tag mid-transit/.test(app), 'and after the corner label is written');
 assert.ok(app.split('syncDistrictTag()').length - 1 >= 3, 'both writers call it');
