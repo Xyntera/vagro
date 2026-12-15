@@ -4768,6 +4768,18 @@ function showArrival(nm) {
         tl.textContent = L ? (L.name + ' \u00b7 ' + L.count + ' of ' + L.stops + ' \u00b7 next ' + ((CITY_DEFS[L.next] || {}).name || L.next)) : '';
         tl.hidden = !L;
     } }
+    /* #572 the card is the one moment every new player meets, and in a city with no trail on it the card ended with "in your
+       passport" and no next step - the hub is exactly that case. One line, the same nouns the chip uses, and only when the
+       trail line is not already saying it. */
+    { const nx = $('la-next'); if (nx) {
+        let line = '';
+        if (!(state._trailLine && state._trailCity === state.city)) {
+          const step = missionStep();
+          if (step === 'collect') line = 'Next: collect the glowing items here';
+          else if (step === 'traveler') line = 'Next: find the little traveler hiding nearby';
+        }
+        nx.textContent = line; nx.hidden = !line;
+    } }
   } catch { /* toast is cosmetic */ }
   window.LW_SESSION_PASSPORT = state._passport; window.LW_PLAYER_NAME = (state.account && state.account.name) || window.LW_PLAYER_NAME; if (window.LWElysium && window.LWElysium.sessionStamp) window.LWElysium.sessionStamp(state.city);
   if (Object.keys(state._passport).length >= Object.keys(LANDMARK_NAMES).length && !state._passportDone) { state._passportDone = true; for (let i = 1; i <= 3; i++) setTimeout(() => { if (player) fireSparkles(player.x, 1.1 + i * .5, player.z); }, i * 450); } // full passport: one extra sparkle salute, session flag only
