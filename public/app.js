@@ -5456,6 +5456,7 @@ function loadTransit(dest, apIdx, kind, label) {
 async function arriveTransit() {
   { const h = document.querySelector('.lk-hints'); if (h && state._hints0) h.innerHTML = state._hints0; for (const id of ['btn-run', 'btn-jump', 'btn-sit', 'btn-ride']) { const b = $(id); if (b) b.style.display = ''; } const pn = $('presence-num'); if (pn) { if (state._pres0) { pn.textContent = state._pres0.n; state._pres0 = null; } const dim = pn.parentElement && pn.parentElement.querySelector('.lk-pill-dim'); if (dim && state._presDim0) { dim.textContent = state._presDim0; state._presDim0 = null; } } } // 150: restore on-foot HUD + presence pill (pollWorld refreshes the count)
   const t = state.transit; if (!t) return; state.transit = null;
+  { const lh = $('landmark-hint'); if (lh) lh.hidden = true; } /* #526 the crossing line must not outlive the crossing. The city build ahead blocks the frame loop for a second or more, and the brand pill is written inside that build (#523), so without this the chip sits there naming the flight while the pill already names the city the player is standing in. Hidden now; the next frame writes the line that belongs there */
   transitSound(false);
   setVehicle(player, null, 0); player.alt = 0; // the route vehicle never persists into the destination city
   const dest = t.dest, kind = t.kind, apIdx = t.apIdx;
@@ -5472,6 +5473,7 @@ async function arriveTransit() {
 async function abortTransit() {
   { const h = document.querySelector('.lk-hints'); if (h && state._hints0) h.innerHTML = state._hints0; for (const id of ['btn-run', 'btn-jump', 'btn-sit', 'btn-ride']) { const b = $(id); if (b) b.style.display = ''; } const pn = $('presence-num'); if (pn) { if (state._pres0) { pn.textContent = state._pres0.n; state._pres0 = null; } const dim = pn.parentElement && pn.parentElement.querySelector('.lk-pill-dim'); if (dim && state._presDim0) { dim.textContent = state._presDim0; state._presDim0 = null; } } } // 150: restore on-foot HUD + presence pill (pollWorld refreshes the count)
   const t = state.transit; if (!t) return; state.transit = null;
+  { const lh = $('landmark-hint'); if (lh) lh.hidden = true; } /* #526 same rule as arriveTransit: no crossing line survives the crossing, including the one that turns back */
   transitSound(false);
   setVehicle(player, null, 0); player.alt = 0;
   const from = t.from, snap = t.snap;
