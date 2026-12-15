@@ -54,6 +54,17 @@ const claims = [
   }
 ];
 
+/* The other way this sentence can be false: a brand-new player shown the card that says the world remembers them, when it
+   has never met them. The branch is gated on a saved account, and this pins the gate itself rather than trusting the read. */
+test('the returning card is not shown to a player with no saved account', () => {
+  const i = app.indexOf("const saved = loadAccount()?.playerId;");
+  assert.ok(i > 0, 'the saved-account gate exists');
+  const block = app.slice(i, i + 700);
+  assert.match(block, /if \(saved\) \{/, 'the card copy is inside that gate');
+  assert.match(block, /if \(head\) head\.textContent = 'The world is where you left\\u00a0it\.';/, 'and it is the copy the gate guards');
+  assert.ok(!/head\.textContent = 'The world is where you left/.test(app.slice(0, i)), 'no earlier line sets that copy for everyone');
+});
+
 for (const c of claims) {
   test('the sentence and its fact stay together: ' + c.sentence.trim(), () => {
     assert.ok(copy.includes(c.sentence), 'the sentence is gone from the panel or the page: ' + c.sentence);
