@@ -1505,7 +1505,15 @@ async function handleApi(req, res, url, parts) {
        exactly as before, so validation can never cost a join. */
     if (body && body.card) {
       const cid = String(body.card);
-      if (!/^[A-Za-z0-9_-]{1,32}$/.test(cid) || !(await store.getShareCard(cid).catch(() => null))) body.card = '';
+      const shaped = /^[A-Za-z0-9_-]{1,32}$/.test(cid);
+      const exists = shaped && Boolean(await store.getShareCard(cid).catch(() => null));
+      if (!exists) {
+        body.card = '';
+        /* #566 a card that has the shape we mint but no row is a legitimate arrival losing its attribution - a deleted card,
+           or a card id from a build that no longer exists. Silence hides that, so it is counted next to the refusals in the
+           same table (reason 'card-missing'). A counter must never cost a join. */
+        if (shaped) { try { await store.recordJoinRefusal('card-missing', clientIp(req)); } catch { /* never fail a join for a count */ } }
+      }
     }
     const referrer = referrerOf(req.headers, body, req.url); /* #446 'none' when nothing said where they came from, so absence is a fact and not a blank */
     if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } } /* #375 */

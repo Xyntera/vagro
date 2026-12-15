@@ -27,5 +27,5 @@ assert.match(app, /if \(focus\) \{ const li = \[\.\.\.list\.children\]\.find\(x 
 assert.match(app, /li\.scrollIntoView\(\{ block: 'center' \}\)/, 'and scrolls to it');
 assert.match(app, /const focus = travelFocus; travelFocus = '';/, 'and clears the focus in the same step');
 /* #554 the city points column says whose points they are */
-assert.match(app, /' pts earned here'/, 'the travel list labels the city points as earned here');
+assert.match(app, /' pts earned by everyone here'/, /* #566 the label names the group */ 'the travel list labels the city points as earned here');
 console.log('548 trail pill: opens travel on the next stop, marks and scrolls to it, and the points column says what it counts');
