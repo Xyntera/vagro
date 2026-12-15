@@ -14,10 +14,10 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
 const at = app.indexOf('//478 check the rendered world too');
 assert.ok(at > 0, 'the rendered-world check is still there');
-const block = app.slice(at, at + 2400);
+const block = app.slice(at, at + 4200);
 
-assert.ok(!block.includes('if (vk && worldData.group)'), 'the riding-only gate is gone');
-assert.ok(block.includes('if (worldData.group) {'), 'and the check runs whenever a world is up, on foot included');
+assert.ok(block.includes('if (vk && worldData.group)'), 'the riding-only gate is back: #533 reverted the on-foot path until it is proven');
+assert.ok(block.includes('its own top has to be at least .6 m above the point the ray is aimed at'), 'and the narrowing that came with it is in place');
 assert.ok(block.includes('_cr.intersectObject(worldData.group, true)'), 'it is still the rendered world that is raycast, not the old occluder proxies');
 assert.ok(block.includes('occXrayOn(player.veh);') && block.includes('occXrayOn(player.group)'), 'the vehicle and the avatar are both x-rayed when blocked, and occXrayOn ignores a null vehicle');
 assert.ok(block.includes('cam._visibleOccWait = (cam._visibleOccWait || 0) - dt;'), 'the throttle is real frame time, so it does not run every frame on a slow phone');
