@@ -29,7 +29,7 @@ assert.match(gate, /body\.card = ''/, 'a rejected card is dropped, never a reaso
 /* 2. a dropped card falls through to whatever else said where they came from */
 assert.equal(referrerOf({}, { card: '' }, '/play'), 'none', 'an empty card is not an attribution');
 assert.equal(referrerOf({}, { card: '', invite: 'FRIEND1' }, '/play'), 'ref:FRIEND1', 'and the invite still records');
-assert.equal(referrerOf({ referer: 'https://news.example/x' }, { card: '' }, '/play'), 'https://news.example/x', 'and the Referer still records');
+assert.equal(referrerOf({ referer: 'https://news.example/x' }, { card: '' }, '/play'), 'host:news.example', 'and the Referer still records, as its host');
 
 /* 3. the landing page carries the card only */
 assert.ok(!server.includes("'&ref=' + encodeURIComponent(card.player_id)"), 'no sharer player id in the destination');

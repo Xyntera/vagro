@@ -27,7 +27,7 @@ assert.equal(referrerOf({}, { invite: 'p_52c757a8b36663bb8f', card: 'CARD9' }, '
 assert.equal(referrerOf({}, { invite: 'FRIEND1' }, '/play'), 'ref:FRIEND1', 'an invite on its own still records as an invite');
 assert.equal(referrerOf({ referer: 'https://news.example/x' }, { card: 'CARD9' }, '/play'), 'card:CARD9', 'a card outranks an accidental Referer');
 assert.equal(referrerOf({}, { card: 'CARD9' }, '/play'), 'card:CARD9', 'and is recorded on its own');
-assert.equal(referrerOf({ referer: 'https://news.example/x' }, {}, '/play'), 'https://news.example/x', 'a bare Referer still records as itself');
+assert.equal(referrerOf({ referer: 'https://news.example/x' }, {}, '/play'), 'host:news.example', 'a bare Referer records as the site it came from, not the URL');
 assert.equal(referrerOf({}, {}, '/play'), 'none', 'and absence is still a fact');
 
 /* 2. the landing page hands the card through, and has no meta refresh. #548 the sharer is no longer passed: share_cards.player_id
