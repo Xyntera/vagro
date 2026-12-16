@@ -3,14 +3,14 @@
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import path from 'path'; import fs from 'fs';
+delete process.env.DATABASE_URL; /* #601 before any spawn in this file: a strip that runs after boot() is a strip that runs too late */
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PORT = 8957, B = 'http://localhost:' + PORT;
 const DATA = '/tmp/lk-pick-test-' + process.pid + '.json';
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, stdio: 'ignore',
   env: Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' }) });
 const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-/* #601 this file spawns a server and inherited DATABASE_URL from whatever shell started the suite: on 16 Dec that put four players in production. Strip it here as well as in the gate. */
-delete process.env.DATABASE_URL;
+
 
 process.on('exit', cleanup);
 let up = false;
