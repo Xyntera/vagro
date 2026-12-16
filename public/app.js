@@ -3154,7 +3154,6 @@ async function resyncPointsRetry(attempts = 5, delay = 2000) {
   return false;
 }
 async function onCollect(p) {
-  try { stampCardGivesWay(); } catch (e) { /* a card must never block a pickup */ }
   const account=state.account;
   const collectSeq=state._collectSeq=(state._collectSeq||0)+1;
   const cty = state.city, gen = state._cityGen, sync = pickupSetId; // pinned: response handlers must not touch a city the player has since left
@@ -4830,11 +4829,12 @@ function showArrival(nm) {
   try { claimStamp(state.city); } catch { /* a reward must never block a stamp */ } /* #380 */
   if (!panelOpen) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); state._cardAt = player ? { x: player.x, z: player.z, t: Date.now() } : null; }
 }
-/* #339 the stamp card is a reward, not a wall. A new player stamps, the gems are two metres away and glowing, and the first
-   thing they do is walk into one - behind a modal that says "Goal done: Stamp a landmark". So the card gives way to the player:
-   the first pickup closes it, and so does walking 2.5 m away from where it opened, after a 1.5 s beat so a glance is not a
-   dismissal. A player who stands still and reads keeps the full eight seconds. */
-function stampCardGivesWay() { const el = $('landmark-arrival'); if (el && !el.hidden) { hideArrival(); return true; } return false; }
+/* #339 the stamp card is a reward, not a wall, and it gives way to the player: walking 2.5 m away from where it opened, after
+   a 1.5 s beat so a glance is not a dismissal, closes it. A player who stands still and reads keeps the full eight seconds.
+   #592 a pickup no longer closes it. Measured on the live build at 360x640 with a gem inside the stamp ring: the card opened
+   and was gone again in 110 ms in one run and 242 ms in another, so the one moment the loop tells a player they did something
+   - the landmark name and fact, "Goal done: Stamp a landmark", the points line and the passport line - was never read. The
+   pickup rule was standing in for "the player has moved on", and the walk-away rule says that itself. */
 function hideArrival() { const el = $('landmark-arrival'); if (el) { el.hidden = true; el.classList.remove('is-cards'); } clearTimeout(arrivalTimer); state._cardAt = null;
 }
 /* #423 the stamp card used to be a one-shot: it hid itself after eight seconds and nothing in that city brought it back.
