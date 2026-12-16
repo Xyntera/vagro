@@ -39,8 +39,11 @@ const claims = [
   },
   {
     sentence: 'The world is where you left\\u00a0it.',
-    fact: 'the card is only shown for a saved account, and its one tap restores that account rather than creating a new one',
-    holds: /const saved = loadAccount\(\)\?\.playerId;/.test(app)
+    fact: 'the card is only shown once the server answers with that same player (a saved id alone is not proof), and its one tap restores that account rather than creating a new one',
+    holds: /const acc = loadAccount\(\);/.test(app)
+        && /fetch\('\/api\/players\/' \+ encodeURIComponent\(acc\.playerId\)/.test(app)
+        && /resumable = !!\(j && j\.player && j\.player\.id === acc\.playerId\)/.test(app)
+        && /if \(!resumable\) return;/.test(app)
         && /head\.textContent = 'The world is where you left\\u00a0it\.'/.test(app)
         && /\$\('ob-join'\)\.textContent = 'Continue adventure';/.test(app)
         && /if \(acc && acc\.playerId\) \{\s*state\.account = acc;/.test(app)
@@ -56,12 +59,17 @@ const claims = [
 
 /* The other way this sentence can be false: a brand-new player shown the card that says the world remembers them, when it
    has never met them. The branch is gated on a saved account, and this pins the gate itself rather than trusting the read. */
-test('the returning card is not shown to a player with no saved account', () => {
-  const i = app.indexOf("const saved = loadAccount()?.playerId;");
-  assert.ok(i > 0, 'the saved-account gate exists');
-  const block = app.slice(i, i + 700);
-  assert.match(block, /if \(saved\) \{/, 'the card copy is inside that gate');
-  assert.match(block, /if \(head\) head\.textContent = 'The world is where you left\\u00a0it\.';/, 'and it is the copy the gate guards');
+test('the returning card is not shown to a player whose save the server does not answer for', () => {
+  const i = app.indexOf('/* #587 the returning card is a claim');
+  assert.ok(i > 0, 'the returning-card gate exists');
+  const end = app.indexOf('})(); }', i);
+  assert.ok(end > i, 'the gate is one block');
+  const block = app.slice(i, end);
+  assert.match(block, /if \(acc && acc\.playerId\) \(async \(\) => \{/, 'the gate is a saved id AND a read');
+  const readAt = block.indexOf("fetch('/api/players/'");
+  const claimAt = block.indexOf("head.textContent = 'The world is where you left\\u00a0it.'");
+  assert.ok(readAt > 0 && claimAt > readAt, 'the copy sits after the read, so an unproven save never shows it');
+  assert.match(block, /if \(!resumable\) return;/, 'and a save the server does not answer for leaves the new-player card');
   assert.ok(!/head\.textContent = 'The world is where you left/.test(app.slice(0, i)), 'no earlier line sets that copy for everyone');
 });
 

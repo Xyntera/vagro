@@ -184,7 +184,10 @@ export function createLocalMap({ getWorld, getPlayer, getCityName, getLandmarkNa
      "Eiffel Tower (Paris) · 5 m away · nearby" while the line below had already moved on to the next city. Narrow on purpose -
      it clears only when the selected stop sits on this city's landmark base, so a taxi, a bay or a discovery is never cleared. */
   clearStampedLandmark(){ const lb=(getWorld()||{}).landmarkBase, nm=getLandmarkName&&getLandmarkName(); if(!selected)return; /* the landmark stop is a place, not the base: match it by the landmark's own name first, and fall back to the base's ring so a renamed stop still clears */ const byName=!!(nm&&String(selected.name||'').indexOf(nm)===0); const ring=(getWorld()||{}).landmarkArrivalR||8; /* #566 a taxi stop or a discovery inside the ring is not the landmark: the comment above promises they are never cleared, so the
-     ring test excludes them rather than relying on where they happen to sit */ const byRing=!!(lb&&!selected.vehicle&&!selected.discovery&&Math.hypot(selected.x-lb.x,selected.z-lb.z)<=ring+4); if(byName||byRing)clear(); },
+     ring test excludes them rather than relying on where they happen to sit. #586 the two flags it named were not the whole list:
+     a taxi arrival is built as {...target,name,taxiArrival:true} and a pickup as {...pickup,name,pickup:true}, and neither carries
+     vehicle or discovery - so a destination inside the ring was still cleared by a stamp, which is exactly what the promise says
+     cannot happen. The guard now tests the flags those selections really set, rather than the two the comment happened to name. */ const byRing=!!(lb&&!selected.vehicle&&!selected.discovery&&!selected.taxiArrival&&!selected.pickup&&Math.hypot(selected.x-lb.x,selected.z-lb.z)<=ring+4); if(byName||byRing)clear(); },
   clearCompletedDiscovery(){if(selected?.discovery&&!(getDiscovery?getDiscovery():[]).some(q=>q.current&&q.number===selected.number&&q.x===selected.x&&q.z===selected.z))clear();},chooseStage,chooseTaxiArrival,chooseTarget,get selectedVehicle(){return selected?.vehicle&&mapWorld===getWorld()&&vehicles().some(q=>q.vehicleId===selected.vehicleId)?selected.vehicleId:null;}};
 }
 

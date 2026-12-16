@@ -13,8 +13,10 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 /* the change itself: there is one card, and it is the join panel, not the intro screen */
 assert.ok(!html.includes('id="intro"'), 'the intro card is gone from the markup');
 assert.ok(html.includes('id="onboard"'), 'and the join panel is the card');
-/* the branch is inside the join setup, and it is keyed on a saved account */
-assert.ok(app.includes('{ const saved = loadAccount()?.playerId;'), 'the panel is decided by whether an account is saved');
+/* the branch is inside the join setup, and it is keyed on a saved account the server still answers for: #587 replaced the
+   bare saved-id test, because a stale id showed the returning line and then started a fresh explorer */
+assert.ok(app.includes('{ const acc = loadAccount();'), 'the panel is decided by whether an account is saved');
+assert.ok(app.includes("fetch('/api/players/' + encodeURIComponent(acc.playerId)"), 'and by the server answering for that same player');
 /* a saved account gets one line, and it is about them */
 assert.ok(app.includes("if (head) head.textContent = 'The world is where you left\\u00a0it.';"),
   'a returning player gets one line instead of the pitch');
@@ -34,8 +36,11 @@ assert.ok(html.includes('<p class="lk-note" id="ob-promise">Your first gem is ab
 assert.ok(app.includes('/* the card is cosmetic: the load never depends on this */'), 'and a failure in the copy cannot touch the load');
 /* the break is after "you", not after "left": a phone at 390px wraps the line, and "it." alone on the second line reads as a widow */
 assert.ok(app.includes('The world is where you left\\u00a0it.'), 'a non-breaking space keeps "left it." together');
-/* the timing is untouched: no new timer, no new await in this block */
-assert.ok(!/(setTimeout|setInterval)\([\s\S]{0,80}ob-join/.test(app), 'no timer was added around the card');
+/* the card's own swap has no timer around it. #587 added one timer in this block, and it bounds the player READ (1.5 s,
+   aborted on timeout) rather than the card: the copy is applied in the same turn the read answers, and a read that does not
+   answer leaves the new-player card alone. */
+assert.ok(!/(setTimeout|setInterval)\([\s\S]{0,80}ob-join/.test(app), 'no timer was added around the card itself');
+assert.ok(app.includes('}, 1500)'), 'the one timer in the block bounds the read');
 /* #383 the label the app sets must survive the boot script's hand-over. handOver() used to restore the button's markup
    label whenever it differed from the one captured at boot, which silently put "Play" back over "Continue adventure"
    for a returning player - the source still read correctly, and only the screen was wrong. It may undo its own
