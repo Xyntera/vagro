@@ -4412,6 +4412,10 @@ function loop(t) {
      never the player's position: the spawn drifts by itself and a position check retired the cue untouched.
      It runs whether or not the card is still up, so a player who taps the world first and then walks still counts. */
   { const ca = state._cardAt; if (ca && player) { const el = $('landmark-arrival'); if (el && !el.hidden && Date.now() - ca.t > 1500 && Math.hypot(player.x - ca.x, player.z - ca.z) > 2.5) hideArrival(); } } /* #339 */
+  /* #596 a card that is up has to stay true: its "Next:" line is drawn from the mission step, and the player can finish that
+     step while the card is still on screen. Redrawn only when the step actually changes, so a card that is not up costs one
+     hidden check. */
+  { const el = $('landmark-arrival'); if (el && !el.hidden) { const st = missionStep(); if (state._cardStep !== st) { state._cardStep = st; try { syncCardNext(); } catch (e) { /* a line must never break a frame */ } } } }
   if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff();
     /* #511 arm the fallback's clock on the MOVEMENT EDGE. It used to be armed inside syncFirstGoal, which is only called
        when a rounded metre of distance changes - so a player who took one step and stopped could cross no boundary, the
@@ -4773,6 +4777,24 @@ async function shareCard() {
 }
 /* ---------- landmark arrival moment (client-side only; no points, no persistence, no sharing) ---------- */
 let arrivalTimer = 0;
+/* #572 the card is the one moment every new player meets, and in a city with no trail on it the card ended with "in your
+   passport" and no next step - the hub is exactly that case. One line, the same nouns the chip uses, and only when the trail
+   line is not already saying it.
+   #596 one writer, called from two places: the card's own open, and the frame loop when the mission step moves under a card
+   that is still up. 1299 lets the card live its full eight seconds, which is long enough to finish the step the line names
+   while the line is still on screen - measured on the live build, collecting the last item with the card open left "Next:
+   collect the glowing items here" up for the rest of the card's life. */
+function syncCardNext() {
+  const nx = $('la-next'); if (!nx) return;
+  let line = '';
+  if (!(state._trailLine && state._trailCity === state.city)) {
+    const step = missionStep();
+    if (step === 'collect') line = 'Next: collect the glowing items here';
+    else if (step === 'traveler') line = 'Next: find the little traveler hiding nearby';
+  }
+  if (nx.textContent !== line) nx.textContent = line;
+  nx.hidden = !line;
+}
 function showArrival(nm) {
   const el = $('landmark-arrival'); if (!el) return;
   prefSet('fgstampcity', state.city); /* #214 the next-step pill retires once the player reaches a different city */
@@ -4801,18 +4823,7 @@ function showArrival(nm) {
         tl.textContent = L ? (L.name + ' \u00b7 ' + L.count + ' of ' + L.stops + ' \u00b7 next ' + ((CITY_DEFS[L.next] || {}).name || L.next)) : '';
         tl.hidden = !L;
     } }
-    /* #572 the card is the one moment every new player meets, and in a city with no trail on it the card ended with "in your
-       passport" and no next step - the hub is exactly that case. One line, the same nouns the chip uses, and only when the
-       trail line is not already saying it. */
-    { const nx = $('la-next'); if (nx) {
-        let line = '';
-        if (!(state._trailLine && state._trailCity === state.city)) {
-          const step = missionStep();
-          if (step === 'collect') line = 'Next: collect the glowing items here';
-          else if (step === 'traveler') line = 'Next: find the little traveler hiding nearby';
-        }
-        nx.textContent = line; nx.hidden = !line;
-    } }
+    syncCardNext(); /* #596 the same line the frame loop redraws when the step changes */
   } catch { /* toast is cosmetic */ }
   window.LW_SESSION_PASSPORT = state._passport; window.LW_PLAYER_NAME = (state.account && state.account.name) || window.LW_PLAYER_NAME; if (window.LWX Layer && window.LWX Layer.sessionStamp) window.LWX Layer.sessionStamp(state.city);
   if (Object.keys(state._passport).length >= Object.keys(LANDMARK_NAMES).length && !state._passportDone) { state._passportDone = true; for (let i = 1; i <= 3; i++) setTimeout(() => { if (player) fireSparkles(player.x, 1.1 + i * .5, player.z); }, i * 450); } // full passport: one extra sparkle salute, session flag only
@@ -4831,7 +4842,7 @@ function showArrival(nm) {
   el.hidden = !!panelOpen; // stamp lands either way; the banner yields to any open side panel
   try { postcardsShow(state.city); state._pcShownAt = Date.now(); } catch { /* a postcard never blocks a stamp */ } /* #372 */
   try { claimStamp(state.city); } catch { /* a reward must never block a stamp */ } /* #380 */
-  if (!panelOpen) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); state._cardAt = player ? { x: player.x, z: player.z, t: Date.now() } : null; }
+  if (!panelOpen) { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); state._cardAt = player ? { x: player.x, z: player.z, t: Date.now() } : null; state._cardStep = missionStep(); }
 }
 /* #339 the stamp card is a reward, not a wall, and it gives way to the player: walking 2.5 m away from where it opened, after
    a 1.5 s beat so a glance is not a dismissal, closes it. A player who stands still and reads keeps the full eight seconds.
@@ -6314,7 +6325,10 @@ async function renderTravel() {
     const where = c.parent ? ('District of ' + (((rows.find(r => r.id === c.parent) || {}).name) || c.parent) + (c.note ? ' - ' + c.note : '')) : (c.country || '');
     const lmName = lm ? String(lm).replace(/\s*\([^)]*\)\s*$/, '') : '';
     b.innerHTML = '<strong>' + esc(c.name) + (when ? ' ' + when : '') + '</strong><span>' + esc(where) + '</span><em>' + (lm ? esc(lmName) : '') + ((state._passport && state._passport[c.id]) ? ' ★' : '') + '' + '</em><em>' + esc(st) + (liveStats?' · ' + (c.online || 0) + ' online · ' + (c.points || 0) + ' pts earned by everyone here':' · Live stats unavailable') + '</em>' + (live.length ? '<em class="lk-live">Live now: ' + esc(live.join(' + ')) + '</em>' : '');
-    b.setAttribute('aria-label', [c.name, where, lmName].filter(Boolean).join('. ') + '.');
+    /* #597 the passport mark is in the visible row, so it belongs in the spoken one too: without it a screen reader user
+       could not tell a city they had stamped from one they had not, which is the one thing the old text-dump label did say.
+       The points column stays out. */
+    b.setAttribute('aria-label', [c.name, where, lmName, (state._passport && state._passport[c.id]) ? 'stamped' : ''].filter(Boolean).join('. ') + '.');
     b.onclick = () => enterPlace(c.id, c.name);
     li.appendChild(b); list.appendChild(li);
   }
