@@ -50,7 +50,10 @@ test('the pill sits above the ride bar, not on its Run and Jump row', () => {
   assert.match(slice, /const barH = \(rb && rb\.offsetHeight\) \? rb\.offsetHeight : 0;/, 'the slot is measured from the ride bar height');
   assert.match(slice, /const want = barH > 0 \? \(84 \+ barH \+ 8\) \+ 'px' : '';/, 'the bar bottom offset, its height and an 8 px gap - and no slot at all when the bar cannot be measured');
   assert.match(slice, /b\.style\.bottom = want;/, 'the pill is placed with that slot');
-  assert.match(slice, /if \(fgB && top < fgB \+ 4\) b\.hidden = true;/, 'and it yields to the mission line when a short screen leaves no room');
+  /* #594 the guard is two-sided now: the pill must clear the mission line below AND the brand pill above, and hides when the
+     band between them is too short. The intent this pins is unchanged - a short screen makes the pill give way - so it is
+     matched on the whole two-sided condition rather than on one spelling of it. */
+  assert.match(slice, /if \(\(fgB && top < fgB \+ 4\) \|\| \(brandB && top < brandB \+ 4\)\) b\.hidden = true;/, 'and it yields to the mission line, and to the brand pill, when a short screen leaves no room');
 });
 
 test('the stylesheet fallback is the same slot, not the old 190 px', () => {

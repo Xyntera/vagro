@@ -49,6 +49,6 @@ test('the label rule declares its white-space once', () => {
 });
 
 test('the pill still yields to the mission line when the band is too short', () => {
-  assert.match(app, /if \(fgB && top < fgB \+ 4\) b\.hidden = true;/, 'the yield branch is untouched');
+  assert.match(app, /if \(\(fgB && top < fgB \+ 4\) \|\| \(brandB && top < brandB \+ 4\)\) b\.hidden = true;/, 'the yield branch is untouched and now guards both edges');
   assert.match(app, /const top = window\.innerHeight - lift - b\.offsetHeight;|const top = window\.innerHeight - \(84 \+ barH \+ 8\)/, 'and it still measures from the pill slot');
 });
