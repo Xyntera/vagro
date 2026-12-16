@@ -1812,7 +1812,11 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
 
 /* #402 the credits link is a tap target, not a word in a sentence: 44px tall wherever it appears, so a player on a phone
    can actually reach the attribution rather than hunting for a 14px line. */
-.lk-credits-row { margin: 2px 0 6px; }
+/* #588 the credits sentence broke with one word alone on its last line on the first screen every player sees: measured on
+   the live build, 360 px gave "... this world is made" and then "of." on its own line (14 px of text in a 318 px row), and
+   320 px gave "made of." alone. text-wrap: pretty asks the browser to avoid exactly that short last line; where it is not
+   supported the paragraph wraps as before, so nothing depends on it. */
+.lk-credits-row { margin: 2px 0 6px; text-wrap: pretty; }
 .lk-credits-row a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; color: #ffb066; font-weight: 700; }
 .lk-credits-row a:focus-visible { outline: 2px solid #ffb066; outline-offset: 2px; border-radius: 6px; }
 
