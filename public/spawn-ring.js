@@ -20,3 +20,27 @@ export function gapToBase(x, z, base) {
   const dz = Math.max(0, Math.abs(z - base.z) - (base.hd || 0));
   return Math.hypot(dx, dz);
 }
+
+/* #600 two players arriving in the same city landed on the identical standing point, so the first second of a meeting was one
+   body with a stranger's name on it. A player who has not moved yet steps aside once, away from a player standing in the same
+   square metre - and only the one with the larger id steps, so exactly one of the pair moves, the first arrival keeps the point
+   the spawn probe cleared, and two clients can never chase each other. */
+export function stepAside(me, others, myId, gap = 1.9, reach = 1.6) {
+  if (!me) return null;
+  const mine = String(myId == null ? '' : myId);
+  let near = null, nd = reach;
+  for (const o of others || []) {
+    if (!o || o.x === undefined || o.z === undefined) continue;
+    if (mine && String(o.id == null ? '' : o.id) >= mine) continue; /* the smaller id keeps its ground */
+    const d = Math.hypot(o.x - me.x, o.z - me.z);
+    if (d < nd) { nd = d; near = o; }
+  }
+  if (!near) return null;
+  let dx = me.x - near.x, dz = me.z - near.z;
+  const m = Math.hypot(dx, dz);
+  if (m < .05) { /* on the same square metre there is no direction to step back along: step along the hub's arrival ring instead */
+    const tx = -(me.z + 26), tz = me.x, t = Math.hypot(tx, tz) || 1;
+    dx = tx / t; dz = tz / t;
+  } else { dx /= m; dz /= m; }
+  return { x: +(me.x + dx * gap).toFixed(2), z: +(me.z + dz * gap).toFixed(2), from: +nd.toFixed(2) };
+}

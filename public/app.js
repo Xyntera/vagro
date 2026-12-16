@@ -36,7 +36,7 @@ import { planLibrary, forCity } from '/assets/plan.js'; /* #413 the imported lib
 import { loadRecords, loadRest, fetchManifest } from '/assets/library-loader.js';
 import { planCityArt } from '/assets/spots.js';
 import { restingDistance, restingDistanceInfo, cameraColliders } from '/assets/framing.js';
-import { standingPoint, gapToBase } from '/spawn-ring.js'; /* #475 the hub projection and the landmark footprint gap, shared with the probe */
+import { standingPoint, gapToBase, stepAside } from '/spawn-ring.js'; /* #475 the hub projection and the landmark footprint gap, shared with the probe */
 import { placeBackgroundModel } from '/assets/bg-place.js';
 import { TINT_EXEMPT_CATEGORIES } from '/assets/plan.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
@@ -3034,6 +3034,15 @@ async function pollWorld() {
     }
     for (const [id, R] of remotes) {
       if (!seen.has(id)) { if (R.veh) { scene.remove(R.veh); disposeVehicleModel(R.veh); } scene.remove(R.group); disposeModel(R.group); R.tag.el.remove(); remotes.delete(id); }
+    }
+    /* #600 two players arriving in the same city used to stand on the identical spawn point: the first second of a meeting was
+       one body with a stranger's name on it. A player who has not moved yet steps aside once, and only the larger id steps, so one
+       of the pair moves and neither client can chase the other. The first arrival keeps the point the spawn probe cleared. */
+    if (!state._spawnNudged && !state._moved && player) {
+      const others = [];
+      for (const rp of r.players) { if (!rp.pos || (state.account && rp.id === state.account.playerId)) continue; others.push({ id: rp.id, x: rp.pos.x || 0, z: rp.pos.z || 0 }); }
+      const aside = stepAside(player, others, state.account && state.account.playerId);
+      if (aside) { state._spawnNudged = 1; player.x = aside.x; player.z = aside.z; if (player.group) player.group.position.set(player.x, worldData.groundY(player.x, player.z), player.z); }
     }
     state._online = r.online || 1; /* #212 how many explorers are in this city right now: the meet link only makes sense with company */
     $('presence-num').textContent = r.online || 1;
