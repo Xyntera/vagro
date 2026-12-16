@@ -13,6 +13,9 @@ const srv = spawn(process.execPath, ['server.js'], {
   stdio: 'ignore',
 });
 const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
+/* #601 this file spawns a server and inherited DATABASE_URL from whatever shell started the suite: on 16 Dec that put four players in production. Strip it here as well as in the gate. */
+delete process.env.DATABASE_URL;
+
 process.on('exit', cleanup);
 let up = false;
 for (let i = 0; i < 100 && !up; i++) { await new Promise(r => setTimeout(r, 100)); up = await fetch(B + '/api/health').then(r => r.ok).catch(() => false); }

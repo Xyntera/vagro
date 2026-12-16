@@ -8,6 +8,8 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 /* #411 the port is taken from the kernel instead of derived from the pid: a pid-derived number can land inside the
    ephemeral range and collide with something already listening, which showed up as a server that never came up. */
 import net from 'net';
+/* #601 this file spawns a server and inherited DATABASE_URL from whatever shell started the suite: on 16 Dec that put four players in production. Strip it here as well as in the gate. */
+delete process.env.DATABASE_URL;
 const freePort = () => new Promise(res => { const srv0 = net.createServer(); srv0.once('error', () => res(0)); srv0.listen(0, '127.0.0.1', () => { const p = srv0.address().port; srv0.close(() => res(p)); }); });
 const PORT = await freePort(), B = 'http://localhost:' + PORT;
 const DATA = '/tmp/lk-freeze-test-' + process.pid + '.json';
