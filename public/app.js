@@ -6578,8 +6578,22 @@ function boot() {
      branch now decides what the join panel is. A saved account gets one line, no form and one button, and that
      button runs exactly the resume path the intro card ran (below, in the ob-join handler). A new player gets the
      name box, the 18+ tick and Play, with the gem promise under it. */
-  { const saved = loadAccount()?.playerId;
-    if (saved) {
+  /* #587 the returning card is a claim about this player's own world, so it waits for the resume path's own answer. A saved
+     id in localStorage only proves a save: the free host forgets players (the read path already mints a new explorer when it
+     does), and a stale id used to show "The world is where you left it." and then start a fresh explorer - the sentence being
+     false, which is the class of bug this build has spent two days removing. The card now stays the new-player card until
+     /players/<id> answers with that same player. A 404, an error or the 1.5 s timeout leaves it as it is, and nothing is
+     deleted: a stale id is simply not believed, and the next load asks again. */
+  { const acc = loadAccount();
+    if (acc && acc.playerId) (async () => {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 1500) : 0;
+      let resumable = false;
+      try {
+        const r = await fetch('/api/players/' + encodeURIComponent(acc.playerId), { signal: ctl ? ctl.signal : undefined, headers: { 'x-vagro-session': SESSION_SID } });
+        if (r.ok) { const j = await r.json(); resumable = !!(j && j.player && j.player.id === acc.playerId); }
+      } catch (e) { resumable = false; } finally { if (timer) clearTimeout(timer); }
+      if (!resumable) return; /* the saved id is not a resumable account: do not claim the world remembers anything */
       try {
         const head = document.querySelector('.lk-onboard .lk-h1'), sub = document.querySelector('.lk-onboard .lk-sub');
         if (head) head.textContent = 'The world is where you left\u00a0it.';
@@ -6589,7 +6603,7 @@ function boot() {
         $('ob-join').textContent = 'Continue adventure';
         $('ob-join').disabled = false;
       } catch (e) { /* the card is cosmetic: the load never depends on this */ }
-    } }
+    })(); }
   try { startPrebuild(); } catch (e) { /* a prebuild is an optimisation: the tap and the join work without it */ }
   /* #49: copy a meet link for this city's landmark — clipboard only, inline text feedback, no pop-up */
   $('meet-link-btn').onclick = async () => {

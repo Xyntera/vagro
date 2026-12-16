@@ -15,7 +15,7 @@ const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.u
 
 assert.match(map, /clearStampedLandmark\(\)\{/, 'the clear exists');
 assert.match(map, /const byName=!!\(nm&&String\(selected\.name\|\|''\)\.indexOf\(nm\)===0\)/, 'it matches the landmark by its own name: the landmark stop is a place, not the base');
-assert.match(map, /const byRing=!!\(lb&&!selected\.vehicle&&!selected\.discovery&&Math\.hypot\(selected\.x-lb\.x,selected\.z-lb\.z\)<=ring\+4\)/, /* #566 taxis and discoveries are spared */ 'with the base ring as the fallback');
+assert.match(map, /const byRing=!!\(lb&&!selected\.vehicle&&!selected\.discovery&&!selected\.taxiArrival&&!selected\.pickup&&Math\.hypot\(selected\.x-lb\.x,selected\.z-lb\.z\)<=ring\+4\)/, /* #566 taxis and discoveries are spared */ 'with the base ring as the fallback');
 assert.match(map, /if\(byName\|\|byRing\)clear\(\);/, 'and it clears only when one of those matches');
 assert.match(app, /try \{ localMap\.clearStampedLandmark\(\); \} catch/, 'a successful stamp clears it');
 const at = app.indexOf("el.textContent = '+' + r.awarded + ' points");

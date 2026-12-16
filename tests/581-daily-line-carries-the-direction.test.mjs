@@ -58,3 +58,26 @@ test('the count and the tap read one source', () => {
   assert.match(h, /for \(const q of pickups\) \{ if \(!q\.alive\) continue;/, 'the shared nearest-pickup reader');
   assert.match(h, /const n = nearestPickupPoint\(\);/, 'and the count uses it rather than its own loop');
 });
+
+test('no writer builds a count of its own: every write to the count slot is empty or the shared string', () => {
+  /* The reviewer's point on the first version of this pin: counting occurrences of collectCountText( proves neither existing
+     site can go back to an inline count, but a THIRD draw path added later with `n + '/' + need` would leave the count at 3
+     and pass. So the pin is on every write to the slot instead. The two legitimate writers that are not the shared string
+     are the ones that CLEAR it - the return line and the last-arrival line - and they are allowed to write nothing. */
+  /* scoped to the line's own function: the variable names are reused elsewhere in a 7000-line file (a read receipt uses
+     `rc` for an <em>), and a pin that matches those is a pin that fails for the wrong reason */
+  const body = app.slice(app.indexOf('function syncDailyLine('), app.indexOf('setInterval(() => { try { syncDailyLine(); }'));
+  assert.ok(body.length > 500, 'the daily-line function is found');
+  const vars = [...body.matchAll(/(\w+)\s*=\s*\$\(\s*'daily-count'\s*\)/g)].map(m => m[1]);
+  assert.ok(vars.length >= 2, 'the count slot writers are found, got: ' + vars.join(', '));
+  const writes = [];
+  for (const v of vars) for (const m of body.matchAll(new RegExp('\\b' + v + '\\.textContent\\s*=(?!=)\\s*([^;]+);', 'g'))) writes.push(m[1].trim());
+  assert.ok(writes.length >= 3, 'writes found: ' + writes.join(' | '));
+  /* the slot also carries a whole sentence in one state (an echo line), which is not a count and is allowed; what is not
+     allowed is a COUNT built anywhere but cs, which is what the slash marks */
+  for (const w of writes) {
+    if (w === 'cs') continue;
+    assert.ok(!/'\/'/.test(w), 'a count is built outside the shared string: ' + w + ' (all writes: ' + writes.join(' | ') + ')');
+  }
+  assert.match(body, /const cs = pick\[0\] === 'collect' \? collectCountText\(n, pick\[2\]\) : n \+ '\/' \+ pick\[2\];/, 'and cs is the one place a count is built');
+});
