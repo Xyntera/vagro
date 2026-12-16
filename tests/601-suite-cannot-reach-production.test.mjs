@@ -12,7 +12,7 @@
    entry point strips the variable itself, and no test file may strip it after it has already spawned a server. */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -55,6 +55,36 @@ for (const url of ['postgres://u:p@/x?host=localhost&host=db.example.com', 'post
   assert.match(err, /db\.example\.com/, 'naming the host that would have been used: ' + err.slice(0, 200));
 }
 
+/* 2c. hostaddr does not override the authority: pg-connection-string sets both host and hostaddr and pg connects to host, so
+      `postgres://u:p@db.example.com/x?hostaddr=localhost` reads as local to a guard that skips the authority whenever any query
+      key exists, and connects to the remote host. It is refused here, naming the authority. */
+{
+  const { code, err } = await boot({ DATABASE_URL: 'postgres://u:p@db.example.com/x?hostaddr=localhost' });
+  assert.equal(code, 2, 'a hostaddr that does not override the authority is refused, got ' + code + ': ' + err.slice(0, 160));
+  assert.match(err, /db\.example\.com/, 'naming the host pg would actually connect to: ' + err.slice(0, 200));
+}
+
+/* 2d. the resolve family on every form it comes in, and a custom lookup that turns an allowed name into a remote address */
+{
+  const preload = path.join(ROOT, 'tests/support/no-remote-db.mjs');
+  const probe = path.join(ROOT, 'tests/support/.probe-' + process.pid + '.mjs');
+  writeFileSync(probe, `import dns from 'node:dns'; import net from 'node:net';
+const out = [];
+try { dns.resolve4('db.example.com', () => {}); out.push('resolve4 allowed'); } catch (e) { out.push('resolve4 ' + (/REFUSING/.test(e.message) ? 'refused' : 'other')); }
+try { new dns.Resolver().resolve4('db.example.com', () => {}); out.push('Resolver allowed'); } catch (e) { out.push('Resolver ' + (/REFUSING/.test(e.message) ? 'refused' : 'other')); }
+try { net.connect({ port: 5432, host: 'localhost', lookup: (h, o, cb) => cb(null, '1.2.3.4', 4) }).on('error', e => console.log(out.concat('custom lookup ' + (/REFUSING/.test(e.message) ? 'refused' : 'other')).join(' | '))); } catch (e) { console.log(out.concat('custom lookup ' + (/REFUSING/.test(e.message) ? 'refused' : 'other')).join(' | ')); }
+setTimeout(() => console.log(out.join(' | ')), 300);`);
+  const out = await new Promise((res) => {
+    const p = spawn(process.execPath, ['--import', preload, probe], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH } });
+    let s2 = ''; p.stdout.on('data', d => { s2 += String(d); }); p.stderr.on('data', d => { s2 += String(d); });
+    p.on('exit', () => res(s2));
+  });
+  rmSync(probe, { force: true });
+  assert.match(out, /resolve4 refused/, 'the callback resolve4 is refused: ' + out.slice(0, 200));
+  assert.match(out, /Resolver refused/, 'a Resolver instance is refused: ' + out.slice(0, 200));
+  assert.match(out, /custom lookup refused/, 'a custom lookup returning a remote address is refused: ' + out.slice(0, 200));
+}
+
 /* 3. the escape is DYNO alone. NODE_ENV=production is a variable a person sets by hand when they want to exercise a
       production branch, so it must not open the door - the reviewer's route 1 */
 {
@@ -64,7 +94,13 @@ for (const url of ['postgres://u:p@/x?host=localhost&host=db.example.com', 'post
   const server = readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.ok(server.includes('if (process.env.DYNO) return null;'), 'the dyno is the only escape');
   assert.ok(!server.includes("process.env.NODE_ENV === 'production') return null"), 'NODE_ENV no longer opens it');
-  assert.ok(server.includes("replace(/^\\[|\\]$/g, '')"), 'a bracketed IPv6 host is read as the address it is, not as a mismatch');
+  /* one definition of "this machine", shared rather than kept in step by hand */
+  const shared = readFileSync(path.join(ROOT, 'db-host.js'), 'utf8');
+  assert.ok(shared.includes("replace(/^\\[|\\]$/g, '')"), 'a bracketed IPv6 host is read as the address it is, not as a mismatch');
+  assert.ok(server.includes("require('./db-host.js')"), 'the boot guard uses the shared definition');
+  const preloadSrc = readFileSync(path.join(ROOT, 'tests/support/no-remote-db.mjs'), 'utf8');
+  assert.ok(preloadSrc.includes("import dbHost from '../../db-host.js'"), 'and so does the socket guard');
+  assert.ok(preloadSrc.includes('const local = isLocalHost;'), 'with no second list of its own');
 }
 
 /* 4. a test that builds its own database client never meets the boot guard, so the suite process itself refuses any socket
@@ -89,7 +125,7 @@ for (const url of ['postgres://u:p@/x?host=localhost&host=db.example.com', 'post
   assert.ok(check.includes('delete suiteEnv.DATABASE_URL;'), 'npm run check strips the variable for its child');
   assert.ok(check.includes("suiteEnv.NODE_OPTIONS = ((suiteEnv.NODE_OPTIONS || '') + ' --import ./tests/support/no-remote-db.mjs').trim();"), 'and carries the socket guard in NODE_OPTIONS, so a child spawned with {...process.env} inherits it');
   assert.ok(check.includes('env: suiteEnv'), 'the child gets that environment, not the shell');
-  assert.ok(check.includes("'--import', './tests/support/no-remote-db.mjs'"), 'and the socket guard is loaded into it');
+  assert.ok(!check.includes("['--import', './tests/support/no-remote-db.mjs', '--test']"), 'and the guard is not also passed twice on the command line');
 }
 
 /* 5. the gate stops passing the variable down in both passes */
@@ -98,7 +134,7 @@ for (const url of ['postgres://u:p@/x?host=localhost&host=db.example.com', 'post
   const runs = gate.split('\n').filter(l => !l.trim().startsWith('#') && /node\s+(?:[^\s|]+\s+)*--test/.test(l));
   assert.equal(runs.length, 2, 'the gate still runs two passes: ' + runs.length);
   assert.deepEqual(runs.filter(l => !l.includes('env -u DATABASE_URL')), [], 'both passes run with the variable unset');
-  assert.deepEqual(runs.filter(l => !l.includes('--import ./tests/support/no-remote-db.mjs')), [], 'and both load the socket guard');
+  assert.deepEqual(runs.filter(l => l.includes('node --import')), [], 'and neither loads it twice on the command line');
   assert.deepEqual(runs.filter(l => !l.includes("NODE_OPTIONS='--import ./tests/support/no-remote-db.mjs'")), [], 'and hand it to their children too');
   assert.deepEqual(runs.filter(l => l.includes('VAGRO_SUITE')), [], 'no pass sets a flag that does nothing');
 }

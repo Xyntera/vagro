@@ -1,5 +1,6 @@
 const { suspectReason, automationReason } = require('./join-suspect.js');
 const { referrerOf } = require('./join-referrer.js');
+const { isLocalHost, dbHostsOf } = require('./db-host.js'); /* #601 one definition of this machine, shared with the suite's socket guard */
 /**
  * Little Kerala - independent full-stack recreation (UI + API in one app).
  * Serves the game from ./public and the JSON API under /api.
@@ -2810,27 +2811,12 @@ async function presenceCount() {
    running the suite - npm run check, node --test tests/<file>, any wrapper - walked past it. Production is now identified by
    the dyno instead: this process refuses any database that is not on this machine unless it is running on Heroku, so a test
    context is the default rather than something a caller has to remember to declare. */
-function dbHostsOf(url) {
-  /* pg-connection-string iterates searchParams and keeps the LAST host, and URLSearchParams.get returns the FIRST. A URL with
-     the host given twice therefore had the guard reading one value and the driver using another; every value is read here and
-     one non-local value is enough to refuse. */
-  const hosts = [];
-  const q = url.indexOf('?');
-  if (q >= 0) {
-    try { const qs = new URLSearchParams(url.slice(q + 1));
-      for (const k of ['host', 'hostaddr']) for (const v of qs.getAll(k)) if (v) hosts.push(v.replace(/^\[|\]$/g, ''));
-    } catch {}
-  }
-  if (!hosts.length) { try { hosts.push(new URL(url).hostname.replace(/^\[|\]$/g, '')); } catch { return null; } }
-  return hosts;
-}
 function suiteDbRefusal(url) {
   if (!url) return null;
   if (process.env.DYNO) return null; /* the dyno is the only escape, and only Heroku sets DYNO: NODE_ENV=production is a variable a person sets by hand, so it must not open the door */
   const hosts = dbHostsOf(url);
   if (hosts === null) return 'DATABASE_URL is not a URL this server can read';
-  const isLocal = (h) => !h || h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '0.0.0.0';
-  const remote = hosts.filter(h => !isLocal(h));
+  const remote = hosts.filter(h => !isLocalHost(h));
   if (!remote.length) return null;
   return 'this is not the production dyno and DATABASE_URL points at ' + remote.join(', ') + ', which is not this machine. Tests and local runs use their own throwaway store; unset DATABASE_URL, point it at localhost, or run on the dyno.';
 }
