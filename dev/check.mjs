@@ -17,5 +17,5 @@ if (bad) process.exit(1);
 /* #601 the committed way to run the suite is a way to reach production if it inherits the shell: this child gets no
    DATABASE_URL and the suite flag, so npm run check is safe by construction rather than by the caller's memory. */
 const suiteEnv = { ...process.env }; delete suiteEnv.DATABASE_URL; suiteEnv.NODE_OPTIONS = ((suiteEnv.NODE_OPTIONS || '') + ' --import ./tests/support/no-remote-db.mjs').trim();
-const t = spawnSync(process.execPath, ['--import', './tests/support/no-remote-db.mjs', '--test'], { cwd: root, stdio: 'inherit', env: suiteEnv });
+const t = spawnSync(process.execPath, ['--test'], { cwd: root, stdio: 'inherit', env: suiteEnv }); /* the guard arrives through NODE_OPTIONS, once */
 process.exit(t.status === null ? 1 : t.status);
