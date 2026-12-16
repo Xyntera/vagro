@@ -48,14 +48,14 @@ test('the pill sits above the ride bar, not on its Run and Jump row', () => {
   assert.ok(i > 0, 'the station pill is created');
   const slice = app.slice(i, i + 3600);
   assert.match(slice, /const barH = \(rb && rb\.offsetHeight\) \? rb\.offsetHeight : 0;/, 'the slot is measured from the ride bar height');
-  assert.match(slice, /const lift = 84 \+ barH \+ 8;/, 'the bar bottom offset, its height and an 8 px gap');
+  assert.match(slice, /const want = barH > 0 \? \(84 \+ barH \+ 8\) \+ 'px' : '';/, 'the bar bottom offset, its height and an 8 px gap - and no slot at all when the bar cannot be measured');
   assert.match(slice, /b\.style\.bottom = want;/, 'the pill is placed with that slot');
   assert.match(slice, /if \(fgB && top < fgB \+ 4\) b\.hidden = true;/, 'and it yields to the mission line when a short screen leaves no room');
 });
 
 test('the stylesheet fallback is the same slot, not the old 190 px', () => {
   const r = rule('#hub-act');
-  assert.match(r, /bottom:calc\(env\(safe-area-inset-bottom,0px\) \+ 238px\)/, 'the pre-script position is the no-car slot');
+  assert.match(r, /bottom:238px/, 'the pre-script position is the no-car slot'); /* #590 a plain px: the ride bar it clears is at a plain bottom:84px and the page sets viewport-fit=cover, so the env() term floated the pill above the bar */
   assert.ok(!/\+ 190px/.test(r), 'the position that sat on the Run button is gone');
 });
 
