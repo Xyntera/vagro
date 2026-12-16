@@ -6686,7 +6686,7 @@ function boot() {
                controls. The mission keeps the screen: the panel is still in the menu, the mission has nowhere else. */
             const fg = $('first-goal');
             const fgB = (fg && !fg.hidden && fg.getBoundingClientRect().height) ? fg.getBoundingClientRect().bottom : 0;
-            const top = window.innerHeight - lift - b.offsetHeight;
+            const top = window.innerHeight - (84 + barH + 8) - b.offsetHeight; /* #591 the same slot the pill is written with: `lift` was removed by #590 and this line still read it, which threw inside the tick and its catch hid the pill at every station */
             if (fgB && top < fgB + 4) b.hidden = true;
           }
           /* #589 the standdown also requires the board to be in FRONT of the camera. Measured walking away from the spire: the

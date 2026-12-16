@@ -46,7 +46,7 @@ test('the pill sits above the ride bar, not on its Run and Jump row', () => {
      row when a vehicle is parked beside you, so the slot is measured from the bar's own height. */
   const i = app.indexOf("b.id = 'hub-act'");
   assert.ok(i > 0, 'the station pill is created');
-  const slice = app.slice(i, i + 3600);
+  const slice = app.slice(i, i + 5600); /* #591 the window is a search bound, not a length: the comments that explain the slot pushed the yield branch past the old 3600 */
   assert.match(slice, /const barH = \(rb && rb\.offsetHeight\) \? rb\.offsetHeight : 0;/, 'the slot is measured from the ride bar height');
   assert.match(slice, /const want = barH > 0 \? \(84 \+ barH \+ 8\) \+ 'px' : '';/, 'the bar bottom offset, its height and an 8 px gap - and no slot at all when the bar cannot be measured');
   assert.match(slice, /b\.style\.bottom = want;/, 'the pill is placed with that slot');
