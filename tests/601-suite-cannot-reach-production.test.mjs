@@ -85,6 +85,61 @@ setTimeout(() => console.log(out.join(' | ')), 300);`);
   assert.match(out, /custom lookup refused/, 'a custom lookup returning a remote address is refused: ' + out.slice(0, 200));
 }
 
+/* 2e. a name that merely starts with 127. is not this machine: the old /^127\./ test allowed 127.0.0.1.evil.com, which is an
+      ordinary hostname. The property is "the host is the loopback address", not "the text starts with 127." */
+{
+  const { code, err } = await boot({ DATABASE_URL: 'postgres://u:p@127.0.0.1.evil.com/x' });
+  assert.equal(code, 2, 'a prefix-shaped host is refused, got ' + code + ': ' + err.slice(0, 160));
+  assert.match(err, /127\.0\.0\.1\.evil\.com/, 'naming it');
+  const shared = readFileSync(path.join(ROOT, 'db-host.js'), 'utf8');
+  assert.ok(shared.includes("require('node:net').isIP(host) === 4 && host.split('.')[0] === '127'"), 'the rule tests the address, not the text');
+  assert.ok(!shared.includes('/^127\\./'), 'and the prefix test is gone');
+}
+
+/* 2f. dns.promises.Resolver is its own class, and the dgram patch must stay transparent to the shapes it does not police */
+{
+  const preload = path.join(ROOT, 'tests/support/no-remote-db.mjs');
+  const probe = path.join(ROOT, 'tests/support/.probe2-' + process.pid + '.mjs');
+  writeFileSync(probe, `import dp from 'node:dns/promises'; import dgram from 'node:dgram';
+const out = [];
+try { await new dp.Resolver().resolve4('db.example.com'); out.push('promises.Resolver allowed'); } catch (e) { out.push('promises.Resolver ' + (/REFUSING/.test(e.message) ? 'refused' : 'other')); }
+const s = dgram.createSocket('udp4');
+await new Promise(res => s.bind(0, '127.0.0.1', res));
+await new Promise(res => s.connect(9, '127.0.0.1', res));
+s.send('x', (err) => { out.push('connected send(msg, cb) ' + (err ? 'error ' + err.code : 'passed')); res2(); });
+const res2 = () => { console.log(out.join(' | ')); process.exit(0); };
+setTimeout(res2, 500);`);
+  const out = await new Promise((res) => {
+    const p = spawn(process.execPath, ['--import', preload, probe], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH } });
+    let s2 = ''; p.stdout.on('data', d => { s2 += String(d); }); p.stderr.on('data', d => { s2 += String(d); });
+    p.on('exit', () => res(s2));
+  });
+  rmSync(probe, { force: true });
+  assert.match(out, /promises\.Resolver refused/, 'the promise Resolver class is refused too: ' + out.slice(0, 200));
+  assert.match(out, /connected send\(msg, cb\) passed/, 'and a connected socket send still works: ' + out.slice(0, 200));
+}
+
+/* 2g. the gaps are pinned AS GAPS, so the day one of them closes or widens, a test fails and somebody reads the header
+      instead of the header going stale. These assert the current, known-open behaviour on purpose. */
+{
+  const preload = path.join(ROOT, 'tests/support/no-remote-db.mjs');
+  const child = await new Promise((res) => {
+    /* a child started without NODE_OPTIONS carrying the preload: the gap the header names */
+    const p = spawn(process.execPath, ['-e', "require('net').connect(5432,'db.example.com').on('error', e => console.log('child ' + e.code)); setTimeout(()=>{},200);"], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH } });
+    let out = ''; p.stdout.on('data', d => { out += String(d); }); p.stderr.on('data', d => { out += String(d); });
+    p.on('exit', () => res(out));
+  });
+  assert.match(child, /child ENOTFOUND/, 'a child without the preload still reaches the resolver - that gap is documented, not closed: ' + child.slice(0, 160));
+  const worker = await new Promise((res) => {
+    const p = spawn(process.execPath, ['--import', preload, '-e',
+      "const { Worker } = require('node:worker_threads'); const w = new Worker(\"require('net').connect(5432,'db.example.com').on('error', e => require('node:worker_threads').parentPort.postMessage(e.code))\", { eval: true }); w.on('message', m => console.log('worker ' + m)); setTimeout(()=>process.exit(0), 800);"],
+      { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH } });
+    let out = ''; p.stdout.on('data', d => { out += String(d); }); p.stderr.on('data', d => { out += String(d); });
+    p.on('exit', () => res(out));
+  });
+  assert.match(worker, /worker ENOTFOUND/, 'a Worker thread has its own realm and reaches the resolver - also documented: ' + worker.slice(0, 160));
+}
+
 /* 3. the escape is DYNO alone. NODE_ENV=production is a variable a person sets by hand when they want to exercise a
       production branch, so it must not open the door - the reviewer's route 1 */
 {

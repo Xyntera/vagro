@@ -3,10 +3,13 @@
    They had two: server.js compared exact strings and no-remote-db.mjs also allowed ::ffff:127.0.0.1 and any 127.* address. The
    server's was stricter, so nothing leaked, but two hand-kept lists that must agree and nothing asserting it is how the next
    change to one becomes a hole in the other. */
+/* THE PROPERTY: the host is this machine - the loopback address itself, or one of the exact names for it. A prefix test is
+   not that property: `127.0.0.1.evil.com` starts with "127." and is an ordinary hostname that can resolve anywhere, and it was
+   allowed here (and in the suite guard) until #601e. So the address is parsed as an address and the first octet is checked. */
 function isLocalHost(h) {
-  const host = String(h == null ? '' : h).toLowerCase();
+  const host = String(h == null ? '' : h).toLowerCase().replace(/^\[|\]$/g, '');
   if (!host || host === 'localhost' || host === '::1' || host === '0.0.0.0' || host === '::ffff:127.0.0.1') return true;
-  return /^127\./.test(host);
+  return require('node:net').isIP(host) === 4 && host.split('.')[0] === '127';
 }
 
 /* Every host a DATABASE_URL names, in the precedence pg-connection-string uses.
