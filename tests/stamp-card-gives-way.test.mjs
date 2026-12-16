@@ -17,10 +17,17 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
 /* the pickup handler, comments stripped: the fix's own comment names the call it removed, and a pin that matches prose fails
    for the wrong reason */
+/* the whole handler, to its closing brace: a 400-character window is a search bound, not a length, and the day the handler
+   grows a call past character 400 the pin stops covering it while still passing (#596 review) */
 const collect = (() => {
   const i = app.indexOf('async function onCollect(p) {');
   assert.ok(i > 0, 'the pickup handler exists');
-  return app.slice(i, i + 400).replace(/\/\*[\s\S]*?\*\//g, '');
+  const end = app.indexOf('\n}', i);
+  assert.ok(end > i, 'the handler has a closing brace at the top level');
+  const body = app.slice(i, end).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(body.length > 400, 'the window really is the whole handler: ' + body.length + ' characters');
+  assert.ok(/collectSeq/.test(body), 'and it is the pickup handler, not an earlier brace');
+  return body;
 })();
 
 assert.ok(!/stampCardGivesWay/.test(collect), 'a pickup does not close the stamp card');
