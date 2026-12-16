@@ -46,6 +46,15 @@ async function boot(env) {
   assert.match(err, /db\.example\.com/, 'naming that host');
 }
 
+/* 2b. the host given twice: pg-connection-string keeps the LAST value, URLSearchParams.get returns the FIRST, so the guard
+      read one and the driver used another. Both shapes are refused, naming the remote host. The mirror case, a remote authority
+      with ?host=localhost, resolves to this machine in the driver and is correctly allowed - it is the query that wins. */
+for (const url of ['postgres://u:p@/x?host=localhost&host=db.example.com', 'postgres://u:p@localhost/x?host=db.example.com']) {
+  const { code, err } = await boot({ DATABASE_URL: url });
+  assert.equal(code, 2, 'a duplicate host is refused: ' + url + ' -> ' + code + ' ' + err.slice(0, 160));
+  assert.match(err, /db\.example\.com/, 'naming the host that would have been used: ' + err.slice(0, 200));
+}
+
 /* 3. the escape is DYNO alone. NODE_ENV=production is a variable a person sets by hand when they want to exercise a
       production branch, so it must not open the door - the reviewer's route 1 */
 {
@@ -69,7 +78,7 @@ async function boot(env) {
     p.on('exit', c => res({ code: c, out }));
   });
   const remote = await run("require('net').connect(5432, 'db.example.com').on('error', e => { console.log('CONNECTED-ATTEMPT ' + e.code); }); setTimeout(() => {}, 50);");
-  assert.match(remote.out, /REFUSING: a suite process tried to connect to db\.example\.com/, 'a raw pg-style socket to another machine is refused: ' + remote.out.slice(0, 200));
+  assert.match(remote.out, /REFUSING: a suite process tried to reach db\.example\.com/, 'a raw pg-style socket to another machine is refused: ' + remote.out.slice(0, 200));
   const local = await run("require('net').connect(1, '127.0.0.1').on('error', e => { console.log('LOCAL-REFUSED ' + e.code); }); setTimeout(() => {}, 50);");
   assert.match(local.out, /LOCAL-REFUSED ECONNREFUSED/, 'and this machine is still allowed, so the guard is not simply blocking all sockets: ' + local.out.slice(0, 200));
 }
@@ -78,7 +87,7 @@ async function boot(env) {
 {
   const check = readFileSync(path.join(ROOT, 'dev/check.mjs'), 'utf8');
   assert.ok(check.includes('delete suiteEnv.DATABASE_URL;'), 'npm run check strips the variable for its child');
-  assert.ok(/const suiteEnv = \{ \.\.\.process\.env, VAGRO_SUITE: '1' \}/.test(check), 'and marks the child as a suite run');
+  assert.ok(check.includes("suiteEnv.NODE_OPTIONS = ((suiteEnv.NODE_OPTIONS || '') + ' --import ./tests/support/no-remote-db.mjs').trim();"), 'and carries the socket guard in NODE_OPTIONS, so a child spawned with {...process.env} inherits it');
   assert.ok(check.includes('env: suiteEnv'), 'the child gets that environment, not the shell');
   assert.ok(check.includes("'--import', './tests/support/no-remote-db.mjs'"), 'and the socket guard is loaded into it');
 }
@@ -88,8 +97,10 @@ async function boot(env) {
   const gate = readFileSync(path.join(ROOT, 'ops/deploy/deploy-pr.sh'), 'utf8');
   const runs = gate.split('\n').filter(l => !l.trim().startsWith('#') && /node\s+(?:[^\s|]+\s+)*--test/.test(l));
   assert.equal(runs.length, 2, 'the gate still runs two passes: ' + runs.length);
-  assert.deepEqual(runs.filter(l => !l.includes('env -u DATABASE_URL VAGRO_SUITE=1')), [], 'both passes run with the variable unset');
+  assert.deepEqual(runs.filter(l => !l.includes('env -u DATABASE_URL')), [], 'both passes run with the variable unset');
   assert.deepEqual(runs.filter(l => !l.includes('--import ./tests/support/no-remote-db.mjs')), [], 'and both load the socket guard');
+  assert.deepEqual(runs.filter(l => !l.includes("NODE_OPTIONS='--import ./tests/support/no-remote-db.mjs'")), [], 'and hand it to their children too');
+  assert.deepEqual(runs.filter(l => l.includes('VAGRO_SUITE')), [], 'no pass sets a flag that does nothing');
 }
 
 /* 6. no test file may spawn a server before it strips the variable - the ordering hole the second read found in ping-rate,
@@ -106,7 +117,9 @@ async function boot(env) {
     const src = readFileSync(full, 'utf8');
     const firstSpawn = src.search(SPAWN);
     if (firstSpawn < 0) continue;
-    if (!src.includes('...process.env')) continue; /* an env literal that inherits nothing cannot carry the variable */
+    /* an env literal that inherits nothing cannot carry the variable - but a literal that copies it by name can */
+    const inherits = src.includes('...process.env') || /DATABASE_URL:\s*process\.env\.DATABASE_URL/.test(src);
+    if (!inherits) continue;
     const strip = src.indexOf('delete process.env.DATABASE_URL');
     const stripSafe = strip >= 0 || src.includes('delete env.DATABASE_URL') || src.includes("DATABASE_URL: ''");
     if (!stripSafe) { offenders.push(String(f) + ' (inherits the environment and never strips it)'); continue; }

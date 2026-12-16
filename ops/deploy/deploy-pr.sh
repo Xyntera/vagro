@@ -182,14 +182,14 @@ block(){ cd "$REPO"; echo "BLOCKED: $1. Not pushed, not deployed. Commit $SHA st
 # class of bug this whole night was about: a new test file that nobody adds to a list never runs, and nothing goes red to say
 # so. The redundant run costs about 13 s and cannot hide a test. If contention comes back, the next lever is
 # --test-concurrency on the main pass, not file lists.
-cd "$G"; VAGRO_SLOW=1 timeout "$SUITE_TIMEOUT" env -u DATABASE_URL VAGRO_SUITE=1 node --import ./tests/support/no-remote-db.mjs --test tests/475-welcome-trigger.test.mjs tests/side-streets.test.mjs > /tmp/slowsuite.txt 2>&1; SLOWRC=$?   # #482 the compute-heavy files run here, away from the wall-clock tests
+cd "$G"; VAGRO_SLOW=1 timeout "$SUITE_TIMEOUT" env -u DATABASE_URL NODE_OPTIONS='--import ./tests/support/no-remote-db.mjs' node --import ./tests/support/no-remote-db.mjs --test tests/475-welcome-trigger.test.mjs tests/side-streets.test.mjs > /tmp/slowsuite.txt 2>&1; SLOWRC=$?   # #482 the compute-heavy files run here, away from the wall-clock tests
 SLOWFAIL=$(grep -E "^# fail " /tmp/slowsuite.txt | tail -1 | awk '{print $3}')
 echo "slow pass (all cities) on $SHA: fail=${SLOWFAIL:-?} exit=$SLOWRC"
 if [ "$SLOWRC" != 0 ] || [ "${SLOWFAIL:-x}" != 0 ]; then
   tail -20 /tmp/slowsuite.txt
   block "the all-cities pass is not green (fail=${SLOWFAIL:-?} exit=$SLOWRC)"
 fi
-cd "$G"; timeout "$SUITE_TIMEOUT" env -u DATABASE_URL VAGRO_SUITE=1 node --import ./tests/support/no-remote-db.mjs --test > /tmp/lastsuite.txt 2>&1; RC=$?
+cd "$G"; timeout "$SUITE_TIMEOUT" env -u DATABASE_URL NODE_OPTIONS='--import ./tests/support/no-remote-db.mjs' node --import ./tests/support/no-remote-db.mjs --test > /tmp/lastsuite.txt 2>&1; RC=$?
 PASS=$(grep -E "^# pass " /tmp/lastsuite.txt | tail -1 | awk '{print $3}'); FAIL=$(grep -E "^# fail " /tmp/lastsuite.txt | tail -1 | awk '{print $3}')
 echo "gate run on $SHA: pass=$PASS fail=$FAIL exit=$RC"
 if [ "$RC" != 0 ] || [ "${FAIL:-x}" != 0 ] || [ "${PASS:-0}" -lt 1 ]; then
