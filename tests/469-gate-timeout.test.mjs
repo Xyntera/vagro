@@ -18,8 +18,8 @@ assert.equal(decl[1], '180', 'and it is 180 s: ' + decl[1]);
    assertion is that no invocation bypasses the variable rather than that there is only one. */
 /* #601 both passes now run through `env -u DATABASE_URL VAGRO_SUITE=1` as well, so the budget variable is asserted with an
    optional env prefix in front of the command rather than directly against `node --test`. */
-const uses = pr.match(/timeout\s+"\$SUITE_TIMEOUT"\s+(?:env [^|]*?\s+)?node --test/g) || [];
-const all = pr.match(/timeout\s+\S+\s+(?:env [^|]*?\s+)?node --test/g) || [];
+const uses = pr.match(/timeout\s+"\$SUITE_TIMEOUT"\s+(?:env [^|]*?\s+)?node\s+(?:[^\s|]+\s+)*--test/g) || [];
+const all = pr.match(/timeout\s+\S+\s+(?:env [^|]*?\s+)?node\s+(?:[^\s|]+\s+)*--test/g) || [];
 assert.ok(uses.length >= 1, 'the suite runs through the variable');
 assert.equal(uses.length, all.length, 'and every node --test invocation goes through it: ' + uses.length + ' of ' + all.length);
 assert.ok(!/timeout 105 node --test/.test(pr), 'and no inline number is left behind');
