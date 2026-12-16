@@ -32,4 +32,20 @@ function suspectReason(headers, userAgent) {
   return null;
 }
 
-module.exports = { suspectReason, UA_RULES };
+/* #598 the three signals the 2026-12-16 read actually saw on the Dec 8 burst - 32 accounts that joined, earned nothing and
+   were never heard from again: a user agent that is not a browser, a zero timezone, and an auto-generated name. Each reason is
+   recorded by name so a wrong rule can be found and every account it touched can be unmarked, and the reasons are joined
+   because one account can match more than one of them. A zero timezone alone is a UK or UTC player, so it only counts when the
+   browser headers are missing too. */
+function automationReason(headers, info) {
+  const h = headers || {}, o = info || {};
+  const out = [];
+  const base = suspectReason(h, o.ua);
+  if (base) out.push(base);
+  const tz = Number(o.tz);
+  if (tz === 0 && !h['accept-language'] && !h['sec-fetch-mode']) out.push('tz:zero');
+  if (/^explorer\d{4}$/i.test(String(o.name || ''))) out.push('name:auto');
+  return out.join('+') || null;
+}
+
+module.exports = { suspectReason, automationReason, UA_RULES };

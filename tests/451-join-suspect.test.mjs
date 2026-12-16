@@ -20,6 +20,7 @@ assert.equal(suspectReason({ 'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) C
 /* the server stores it, and does not use it as a test marker - the exemption from the join limit stays with the keyed marker */
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 assert.match(server, /ALTER TABLE players ADD COLUMN IF NOT EXISTS join_suspect text/, 'the column exists');
-assert.match(server, /store\.setJoinSuspect\(player\.id, joinIsMarked \? null : suspectReason\(req\.headers, ua\)\)/, 'and is written from the join path, only for unmarked joins');
+/* #598 the join now asks a wider question than the UA alone: the same call, with the timezone and the generated name in hand */
+assert.match(server, /store\.setJoinSuspect\(player\.id, joinIsMarked \? null : automationReason\(req\.headers, \{ ua, tz: player\.tzOffset, name: player\.name \}\)\)/, 'and is written from the join path, only for unmarked joins');
 assert.match(server, /const joinIsMarked = markerFor\(/, 'the keyed marker still decides the exemption');
 assert.ok(!/isTest = .*join_suspect/.test(server), 'and the suspect flag never grants the exemption');
