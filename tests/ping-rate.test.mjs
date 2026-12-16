@@ -2,6 +2,7 @@ import { spawn } from 'child_process';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let pass = 0, fail = 0; const T = (name, ok, extra) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? ' | ' + extra : '')); };
 import path from 'path'; import { fileURLToPath } from 'url'; const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+delete process.env.DATABASE_URL; /* #601 before any spawn in this file: a strip that runs after boot() is a strip that runs too late */
 async function boot(port, env, tag) {
   const s = spawn('node', ['server.js'], { cwd: REPO, env: { ...process.env, PORT: String(port), DATA_FILE: `/tmp/lk-${tag}.json`, VOICE_ENABLED: '0', ...env }, stdio: 'ignore' });
   for (let i = 0; i < 40; i++) { try { const r = await fetch(`http://localhost:${port}/api/health`); if (r.ok) return s; } catch {} await sleep(300); }
@@ -13,8 +14,7 @@ const ping = (port, id, token, body) => fetch(`http://localhost:${port}/api/play
 // ---- boot1: small player bucket (8/3s), huge IP bucket ----
 let s1 = await boot(8961, { PING_RL_PLAYER: '5', PING_RL_WIN: '800', PING_RL_IP: '1000' }, 'rl1');
 const A = await join(8961), B = await join(8961);
-/* #601 this file spawns a server and inherited DATABASE_URL from whatever shell started the suite: on 16 Dec that put four players in production. Strip it here as well as in the gate. */
-delete process.env.DATABASE_URL;
+
 
 
 // 1. valid-token spam: first 8 pass, then 429

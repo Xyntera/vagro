@@ -14,5 +14,8 @@ for (const f of files) {
 }
 console.log(`syntax: ${files.length - bad}/${files.length} files OK`);
 if (bad) process.exit(1);
-const t = spawnSync(process.execPath, ['--test'], { cwd: root, stdio: 'inherit' });
+/* #601 the committed way to run the suite is a way to reach production if it inherits the shell: this child gets no
+   DATABASE_URL and the suite flag, so npm run check is safe by construction rather than by the caller's memory. */
+const suiteEnv = { ...process.env, VAGRO_SUITE: '1' }; delete suiteEnv.DATABASE_URL;
+const t = spawnSync(process.execPath, ['--test'], { cwd: root, stdio: 'inherit', env: suiteEnv });
 process.exit(t.status === null ? 1 : t.status);

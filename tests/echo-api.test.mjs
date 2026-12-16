@@ -6,14 +6,14 @@ import { spawn } from 'child_process';
 async function waitFor(fn, ceiling = 8000, step = 100) { const t0 = Date.now(); for (;;) { if (await fn()) return true; if (Date.now() - t0 > ceiling) return false; await new Promise(r => setTimeout(r, step)); } }
 import { fileURLToPath } from 'url';
 import path from 'path'; import fs from 'fs';
+delete process.env.DATABASE_URL; /* #601 before any spawn in this file: a strip that runs after boot() is a strip that runs too late */
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PORT = 8959, B = 'http://localhost:' + PORT;
 const DATA = '/tmp/lk-echo-test-' + process.pid + '.json';
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, stdio: 'ignore',
   env: Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false', WATCH_BASE_MS: '120', WATCH_PER_MOVE_MS: '80' }) }); /* #479 the protocol at a tenth of the scale */
 const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-/* #601 this file spawns a server and inherited DATABASE_URL from whatever shell started the suite: on 16 Dec that put four players in production. Strip it here as well as in the gate. */
-delete process.env.DATABASE_URL;
+
 
 process.on('exit', cleanup);
 let up = false;
