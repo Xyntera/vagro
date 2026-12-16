@@ -104,7 +104,10 @@ test('the scanner can see the sentence it was written for', () => {
   assert.ok(spoken.some(t => /Stamps are kept with this explorer/.test(t)), 'the passport line is visible to the scanner');
   assert.ok(spoken.length > 40, 'the scanner found a plausible number of strings, not two: ' + spoken.length);
   /* and it can see inside an innerHTML row, which is where most of the panel is built */
-  assert.ok(spoken.some(t => /lk-stamp|District of/.test(t)), 'the scanner can see an innerHTML row');
+  /* #595 the witness moved: 'District of' used to sit inside the travel row's innerHTML and now sits in a const the row reads,
+     which the scanner does not scan - so it stopped proving anything about innerHTML. These strings only exist inside innerHTML
+     expressions, so one of them is the witness now. */
+  assert.ok(spoken.some(t => /lk-stamp|pts earned by everyone here|lk-live/.test(t)), 'the scanner can see an innerHTML row');
 });
 
 test('no sentence claims a stamp is lost on refresh, close or reload', () => {

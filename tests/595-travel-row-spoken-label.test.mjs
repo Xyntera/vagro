@@ -1,0 +1,26 @@
+/* #595 a travel row's spoken label is a destination, not the row's text dump.
+
+   The row button carried no aria-label, so the next-stop branch fell back to textContent and a screen reader read the name, the
+   clock, the country, the landmark, the stage, "0 online" and "12,345 pts earned by everyone here" before reaching the suffix.
+   The row now names itself from the parts a traveller chooses on - name, where it is, its landmark - and the next-stop branch
+   appends to that label instead of to the text dump. The visible row is unchanged: the points column is still on screen.
+
+   Fails on the pre-change file: no aria-label was set when the row was built, and the suffix was appended to textContent. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+const code = app.replace(/\/\*[\s\S]*?\*\//g, '');
+
+assert.ok(code.includes("b.setAttribute('aria-label', [c.name, where, lmName].filter(Boolean).join('. ') + '.');"),
+  'the row names itself from name, where and landmark');
+assert.ok(code.includes("const where = c.parent ? ('District of '"), 'where it is, computed once and used by the visible row too');
+assert.ok(code.includes("const lmName = lm ? String(lm).replace("), 'the landmark, stripped of its parenthetical');
+
+assert.ok(code.includes("bt.setAttribute('aria-label', ((al || (bt.textContent || '').trim()).replace(/\\.$/, '') + '. Next stop on your trail.').trim())"),
+  'the next-stop branch appends to the label it now finds');
+assert.ok(!code.includes("(al || bt.textContent || '').trim() + ' - next stop on your trail'"),
+  'the text-dump fallback is gone');
+assert.ok(code.includes("' pts earned by everyone here'"), 'the visible points column is untouched');
+
+console.log('a travel row names a destination when spoken: ok');

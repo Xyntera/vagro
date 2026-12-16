@@ -6306,12 +6306,20 @@ async function renderTravel() {
     const st = (STAGE_THEMES[c.id] || {}).name || 'City stage';
     const live = (liveStats?(c.live || []):[]).map(k => (EVENT_KINDS || {})[k] || k);
     const when = cityTimeMarkup(c.id);
-    b.innerHTML = '<strong>' + esc(c.name) + (when ? ' ' + when : '') + '</strong><span>' + esc(c.parent ? ('District of ' + (((rows.find(r => r.id === c.parent) || {}).name) || c.parent) + (c.note ? ' - ' + c.note : '')) : (c.country || '')) + '</span><em>' + (lm ? esc(String(lm).replace(/\s*\([^)]*\)\s*$/, '')) : '') + ((state._passport && state._passport[c.id]) ? ' ★' : '') + '' + '</em><em>' + esc(st) + (liveStats?' · ' + (c.online || 0) + ' online · ' + (c.points || 0) + ' pts earned by everyone here':' · Live stats unavailable') + '</em>' + (live.length ? '<em class="lk-live">Live now: ' + esc(live.join(' + ')) + '</em>' : '');
+    /* #595 the row's spoken label is built from the parts a traveller chooses on, not from the row's own text. The button carries
+       no aria-label, so the next-stop branch below fell back to textContent: a screen reader read the name, the clock, the
+       country, the landmark, the stage, "0 online" and "12,345 pts earned by everyone here" before it ever reached the suffix.
+       Measured on the live build, the London row's label was 96 characters and most of it was the points column. The visible row
+       is unchanged - the points column is still there for the eye, it just is not what a destination is called. */
+    const where = c.parent ? ('District of ' + (((rows.find(r => r.id === c.parent) || {}).name) || c.parent) + (c.note ? ' - ' + c.note : '')) : (c.country || '');
+    const lmName = lm ? String(lm).replace(/\s*\([^)]*\)\s*$/, '') : '';
+    b.innerHTML = '<strong>' + esc(c.name) + (when ? ' ' + when : '') + '</strong><span>' + esc(where) + '</span><em>' + (lm ? esc(lmName) : '') + ((state._passport && state._passport[c.id]) ? ' ★' : '') + '' + '</em><em>' + esc(st) + (liveStats?' · ' + (c.online || 0) + ' online · ' + (c.points || 0) + ' pts earned by everyone here':' · Live stats unavailable') + '</em>' + (live.length ? '<em class="lk-live">Live now: ' + esc(live.join(' + ')) + '</em>' : '');
+    b.setAttribute('aria-label', [c.name, where, lmName].filter(Boolean).join('. ') + '.');
     b.onclick = () => enterPlace(c.id, c.name);
     li.appendChild(b); list.appendChild(li);
   }
   if (focus) { const li = [...list.children].find(x => x.dataset.placeId === focus);
-    if (li) { li.classList.add('is-next'); const bt = li.querySelector('button'); if (bt) { bt.setAttribute('aria-current', 'true'); const al = bt.getAttribute('aria-label'); bt.setAttribute('aria-label', ((al || bt.textContent || '').trim() + ' - next stop on your trail').trim()); }
+    if (li) { li.classList.add('is-next'); const bt = li.querySelector('button'); if (bt) { bt.setAttribute('aria-current', 'true'); const al = bt.getAttribute('aria-label'); bt.setAttribute('aria-label', ((al || (bt.textContent || '').trim()).replace(/\.$/, '') + '. Next stop on your trail.').trim()); }
       try { li.scrollIntoView({ block: 'center' }); } catch { /* an unscrollable list is not a reason to fail the open */ } }
   }
   const search = $('travel-search'), status = $('travel-results');
