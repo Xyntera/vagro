@@ -2802,8 +2802,21 @@ async function presenceCount() {
   return Object.values(counts).reduce((a, b) => a + b, 0);
 }
 
+/* #601 the suite must never touch the live database. On 16 Dec a test that inherited DATABASE_URL from the shell booted this
+   server against production Postgres and joined four players into it while the gate was running. Every test file is supposed to
+   strip the variable, and seven of them did not, so the refusal lives here instead: with VAGRO_SUITE=1 (set by the gate) a
+   database that is not on this machine stops the boot rather than trusting each test to remember. */
+function suiteDbRefusal(url) {
+  if (process.env.VAGRO_SUITE !== '1' || !url) return null;
+  let host = '';
+  try { host = new URL(url).hostname; } catch { return 'DATABASE_URL is not a URL'; }
+  if (!host || host === 'localhost' || host === '127.0.0.1' || host === '::1') return null;
+  return 'the suite would write to ' + host + ', which is not this machine. Tests use their own throwaway store; unset DATABASE_URL or point it at localhost.';
+}
+
 async function main() {
   Events.setBootAt(Date.now());
+  { const refusal = suiteDbRefusal(process.env.DATABASE_URL); if (refusal) { console.error('REFUSING: ' + refusal); process.exit(2); } }
   store = process.env.DATABASE_URL ? await initPostgres(process.env.DATABASE_URL) : initJson(DATA_FILE);
   if (store.integrityReport) { /* #20 nightly integrity log: one line, counts only (no names, ids or tokens) */
     const runIntegrity = async () => { try { const r = await store.integrityReport(); const bad = r.negative_points + r.missing_token + r.missing_name + r.verified_without_wallet + (r.unmarked_qa_named || 0); /* #448 an unmarked QA row is a person to every count, so the line says ATTENTION */ console.log('[integrity] ' + (bad ? 'ATTENTION ' : 'ok ') + JSON.stringify(r)); } catch (e) { console.log('[integrity] check failed: ' + String(e && e.message || e).slice(0, 120)); } };

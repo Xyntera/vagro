@@ -13,6 +13,9 @@ const PORT = await freePort();
 const DATA = '/tmp/lk-distcache-' + process.pid + '.json';
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, stdio: 'ignore', env: Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' }) });
 const cleanup = () => { try { srv.kill('SIGKILL'); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
+/* #601 this file spawns a server and inherited DATABASE_URL from whatever shell started the suite: on 16 Dec that put four players in production. Strip it here as well as in the gate. */
+delete process.env.DATABASE_URL;
+
 process.on('exit', cleanup);
 
 const base = 'http://127.0.0.1:' + PORT;

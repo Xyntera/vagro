@@ -11,6 +11,9 @@ for (let i = 0; i < 5; i++) players['pc_s' + i] = { id: 'pc_s' + i, name: 'S' + 
 fs.writeFileSync('/tmp/lk-pcount.json', JSON.stringify({ players, districts: {}, cities: {} }));
 const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '8960', DATA_FILE: '/tmp/lk-pcount.json' }, stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* #601 this file spawns a server and inherited DATABASE_URL from whatever shell started the suite: on 16 Dec that put four players in production. Strip it here as well as in the gate. */
+delete process.env.DATABASE_URL;
+
 let up = false;
 for (let i = 0; i < 40; i++) { await sleep(500); try { const r = await fetch(B + '/api/health'); if (r.ok) { up = true; break; } } catch {} }
 if (!up) { console.log('server did not start'); process.exit(1); }
