@@ -6684,6 +6684,9 @@ function boot() {
                floating it about 34 px too high on a notched phone. And when the bar could not be measured at all the fallback
                was 0, which wrote 92 px - BELOW the stylesheet's own 238 px fallback. Now: no env term, and no inline bottom at
                all when the bar is unmeasurable, so the stylesheet's value stands. */
+            /* #594 84 is the ride bar's own offset from the bottom of the layout viewport - a floor, not a typical bar height.
+               Measured on three screens, the bar itself was 94, 146 and 130 px tall, and it grows again with a vehicle parked
+               beside you; the measured height is added to this constant rather than replacing it. */
             const want = barH > 0 ? (84 + barH + 8) + 'px' : '';
             if (b.style.bottom !== want) b.style.bottom = want;
             /* On a short screen with a car parked beside you there is no band between the mission line and the
@@ -6691,7 +6694,16 @@ function boot() {
             const fg = $('first-goal');
             const fgB = (fg && !fg.hidden && fg.getBoundingClientRect().height) ? fg.getBoundingClientRect().bottom : 0;
             const top = window.innerHeight - (84 + barH + 8) - b.offsetHeight; /* #591 the same slot the pill is written with: `lift` was removed by #590 and this line still read it, which threw inside the tick and its catch hid the pill at every station */
-            if (fgB && top < fgB + 4) b.hidden = true;
+            /* #594 the guard is two-sided. It only ever looked down, at the mission pill, and that left the pill free to run
+               off the TOP of a short screen: measured at 390x300 with the bar at 130 px, the station pill landed at 34..78 and
+               sat under the brand pill, which is drawn around 24..70. So the band the pill has to fit into is between the brand
+               pill's bottom and the mission pill's top, and if the slot does not clear both edges the pill hides - the station
+               is still reachable from the menu, and a pill drawn over the brand bar reads as a rendering fault, not a shortcut.
+               Kept as a guard rather than deleted: the collision is real in the geometry even when a new player cannot stand in
+               it, and it costs one comparison. */
+            const brand = document.querySelector('.lk-brand');
+            const brandB = (brand && brand.getBoundingClientRect().height) ? brand.getBoundingClientRect().bottom : 0;
+            if ((fgB && top < fgB + 4) || (brandB && top < brandB + 4)) b.hidden = true;
           }
           /* #589 the standdown also requires the board to be in FRONT of the camera. Measured walking away from the spire: the
              player entered a tower's 35 m radius with the board behind them and lost the chip, the goal pill and the daily line

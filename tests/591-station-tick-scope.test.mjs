@@ -34,9 +34,11 @@ test('the yield branch measures the pill slot itself instead of reading a name t
 test('every name the tick reads inside the hit branch is declared in that branch', () => {
   const b = block();
   const start = b.indexOf('if (hit) {');
-  const end = b.indexOf('}', b.indexOf('if (fgB && top < fgB + 4)'));
+  /* #594 the guard's text changed shape (it is two-sided now), so the window ends at the hide it performs rather than at a
+     string that no longer exists - a test anchored to one spelling of a line stops checking anything the day it is reworded */
+  const end = b.indexOf('}', b.indexOf('b.hidden = true;', start));
   const inner = b.slice(start, end);
-  for (const name of ['rb', 'barH', 'want', 'fg', 'fgB', 'top']) {
+  for (const name of ['rb', 'barH', 'want', 'fg', 'fgB', 'top', 'brand', 'brandB']) {
     const declared = new RegExp('(const|let) ' + name + '\\b').test(inner);
     assert.ok(declared, name + ' is declared inside the branch that uses it');
   }
