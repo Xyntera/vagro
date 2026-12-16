@@ -2,6 +2,7 @@
 const B = 'http://localhost:8960'; let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 import { spawn } from 'child_process';
 import fs from 'fs';
+delete process.env.DATABASE_URL; /* #601 before any spawn in this file: a strip that runs after boot() is a strip that runs too late */
 const now = Date.now();
 const players = {};
 for (let i = 0; i < 150; i++) players['pc_k' + i] = { id: 'pc_k' + i, name: 'K' + i, district: 'none', city: 'kerala', points: 0, look: {}, pos: { x: i % 50, z: 0, dir: 0 }, lastSeen: now - 1000, createdAt: now };
@@ -11,8 +12,7 @@ for (let i = 0; i < 5; i++) players['pc_s' + i] = { id: 'pc_s' + i, name: 'S' + 
 fs.writeFileSync('/tmp/lk-pcount.json', JSON.stringify({ players, districts: {}, cities: {} }));
 const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '8960', DATA_FILE: '/tmp/lk-pcount.json' }, stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-/* #601 this file spawns a server and inherited DATABASE_URL from whatever shell started the suite: on 16 Dec that put four players in production. Strip it here as well as in the gate. */
-delete process.env.DATABASE_URL;
+
 
 let up = false;
 for (let i = 0; i < 40; i++) { await sleep(500); try { const r = await fetch(B + '/api/health'); if (r.ok) { up = true; break; } } catch {} }

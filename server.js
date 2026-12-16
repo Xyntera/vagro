@@ -2803,15 +2803,28 @@ async function presenceCount() {
 }
 
 /* #601 the suite must never touch the live database. On 16 Dec a test that inherited DATABASE_URL from the shell booted this
-   server against production Postgres and joined four players into it while the gate was running. Every test file is supposed to
-   strip the variable, and seven of them did not, so the refusal lives here instead: with VAGRO_SUITE=1 (set by the gate) a
-   database that is not on this machine stops the boot rather than trusting each test to remember. */
+   server against production Postgres and joined four players into it while the gate was running.
+
+   The first attempt at this guard keyed on a VAGRO_SUITE flag, and that was the wrong shape: the only thing that set the flag
+   was the gate, which already strips the variable, so the guard protected the path that never needed it and every other way of
+   running the suite - npm run check, node --test tests/<file>, any wrapper - walked past it. Production is now identified by
+   the dyno instead: this process refuses any database that is not on this machine unless it is running on Heroku, so a test
+   context is the default rather than something a caller has to remember to declare. */
+function dbHostOf(url) {
+  /* pg honours ?host= and ?hostaddr= over the authority, so the guard reads the same host the driver would */
+  const q = url.indexOf('?');
+  if (q >= 0) {
+    try { const qs = new URLSearchParams(url.slice(q + 1)); const h = qs.get('host') || qs.get('hostaddr'); if (h) return h.replace(/^\[|\]$/g, ''); } catch {}
+  }
+  try { return new URL(url).hostname.replace(/^\[|\]$/g, ''); } catch { return null; }
+}
 function suiteDbRefusal(url) {
-  if (process.env.VAGRO_SUITE !== '1' || !url) return null;
-  let host = '';
-  try { host = new URL(url).hostname; } catch { return 'DATABASE_URL is not a URL'; }
-  if (!host || host === 'localhost' || host === '127.0.0.1' || host === '::1') return null;
-  return 'the suite would write to ' + host + ', which is not this machine. Tests use their own throwaway store; unset DATABASE_URL or point it at localhost.';
+  if (!url) return null;
+  if (process.env.DYNO || process.env.NODE_ENV === 'production') return null; /* the dyno is the only place a remote database is expected */
+  const host = dbHostOf(url);
+  if (host === null) return 'DATABASE_URL is not a URL this server can read';
+  if (!host || host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '0.0.0.0') return null;
+  return 'this is not the production dyno and DATABASE_URL points at ' + host + ', which is not this machine. Tests and local runs use their own throwaway store; unset DATABASE_URL, point it at localhost, or run on the dyno.';
 }
 
 async function main() {
