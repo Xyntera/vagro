@@ -69,7 +69,12 @@ for (const name of ['connect', 'createConnection']) {
 /* a UDP send to a literal address never touches dns, so it needs its own check (measured: 8.8.8.8:53 left the process) */
 const origSend = dgram.Socket.prototype.send;
 dgram.Socket.prototype.send = function send(...args) {
-  const address = typeof args[2] === 'string' ? args[2] : (args[0] && typeof args[0] === 'object' ? args[0].address : undefined);
+  /* only the forms that carry a destination are policed: send(msg, port, address[, cb]) and
+     send(msg, offset, length, port, address[, cb]). A connected socket's send(msg[, cb]) carries none and must pass through
+     untouched - an earlier version read args[2] as an address in every shape and broke that documented signature. */
+  let address;
+  if (typeof args[1] === 'number' && typeof args[2] === 'string') address = args[2];
+  else if (typeof args[3] === 'number' && typeof args[4] === 'string') address = args[4];
   if (address && !local(address)) refuse(address);
   return origSend.apply(this, args);
 };
@@ -82,6 +87,16 @@ dns.lookup = function lookup(hostname, options, cb) {
 };
 const origPLookup = dnsP.lookup;
 dnsP.lookup = async function lookup(hostname, options) { if (!local(hostname)) refuse(hostname); return origPLookup.call(this, hostname, options); };
+/* dns.promises.Resolver is a different class with its own prototype: patching dns.Resolver.prototype left it open, which made
+   the header's sentence literally true and the hole still there. */
+{
+  const PR = dnsP.Resolver && dnsP.Resolver.prototype;
+  if (PR) for (const m of ['resolve4', 'resolve6', 'resolveTxt', 'resolveAny', 'resolveCname', 'resolveMx', 'resolveNs', 'resolveSrv', 'resolvePtr', 'reverse', 'lookup']) {
+    const onResolver = PR[m];
+    if (typeof onResolver !== 'function') continue;
+    PR[m] = async function (hostname, ...rest) { if (!local(hostname)) refuse(hostname); return onResolver.call(this, hostname, ...rest); };
+  }
+}
 const RESOLVERS = ['resolve4', 'resolve6', 'resolveTxt', 'resolveAny', 'resolveCname', 'resolveMx', 'resolveNs', 'resolveSrv', 'resolvePtr', 'reverse'];
 for (const m of RESOLVERS) {
   const promiseForm = dnsP[m];
