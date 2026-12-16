@@ -12,8 +12,8 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const code = app.replace(/\/\*[\s\S]*?\*\//g, '');
 
-assert.ok(code.includes("b.setAttribute('aria-label', [c.name, where, lmName].filter(Boolean).join('. ') + '.');"),
-  'the row names itself from name, where and landmark');
+assert.ok(/b\.setAttribute\('aria-label', \[c\.name, where, lmName, \(state\._passport && state\._passport\[c\.id\]\) \? 'stamped' : ''\]\.filter\(Boolean\)\.join\('\. '\) \+ '\.'\);/.test(code),
+  'the row names itself from name, where, landmark and whether it is stamped');
 assert.ok(code.includes("const where = c.parent ? ('District of '"), 'where it is, computed once and used by the visible row too');
 assert.ok(code.includes("const lmName = lm ? String(lm).replace("), 'the landmark, stripped of its parenthetical');
 
@@ -22,5 +22,11 @@ assert.ok(code.includes("bt.setAttribute('aria-label', ((al || (bt.textContent |
 assert.ok(!code.includes("(al || bt.textContent || '').trim() + ' - next stop on your trail'"),
   'the text-dump fallback is gone');
 assert.ok(code.includes("' pts earned by everyone here'"), 'the visible points column is untouched');
+
+/* #597 the passport mark is visible in the row, so it is spoken too - and the points column is still not part of the name */
+assert.ok(code.includes("(state._passport && state._passport[c.id]) ? 'stamped' : ''"), 'a stamped city says so when spoken');
+const li = code.indexOf("b.setAttribute('aria-label', [c.name");
+const label = code.slice(li, code.indexOf(';', li));
+assert.ok(!/pts earned|online/.test(label), 'and the points column is not in the label');
 
 console.log('a travel row names a destination when spoken: ok');
