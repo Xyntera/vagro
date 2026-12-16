@@ -40,4 +40,14 @@ assert.match(app, /import \{ standingPoint, gapToBase, stepAside \} from '\/spaw
 assert.ok(app.includes('if (!state._spawnNudged && !state._moved && player) {'), 'it runs once, and only before the player has walked');
 assert.ok(app.includes('const aside = stepAside(player, others, state.account && state.account.playerId);'), 'and it reads the player it is about');
 
+/* two players escaping the same neighbour do not land on each other: this is what happened when four stood on one tile */
+{
+  const crowd = [{ id: 'p_a', x: 1.6, z: -16.8 }];
+  const e1 = stepAside({ x: 1.6, z: -16.8 }, crowd, 'p_m');
+  const e2 = stepAside({ x: 1.6, z: -16.8 }, crowd, 'p_z');
+  assert.ok(e1 && e2, 'both step');
+  assert.ok(Math.hypot(e1.x - e2.x, e1.z - e2.z) > 1.2, 'and they do not land on each other: ' + JSON.stringify([e1, e2]));
+  assert.ok(Math.hypot(e1.x - 1.6, e1.z + 16.8) > 1.8, 'each is still a body length from the player they stepped away from');
+}
+
 console.log('two arrivals do not land in each other: ok');
