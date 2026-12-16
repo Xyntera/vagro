@@ -1105,7 +1105,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[t
 #net-banner{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);white-space:nowrap;transform:translateX(-50%);z-index:90;padding:8px 16px;border-radius:999px;background:#f5a65b;color:#1a1008;font:600 13px/1.2 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #net-banner[hidden]{display:none}
 
-#hub-act{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 238px);z-index:60;box-sizing:border-box;max-width:calc(100vw - 120px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;justify-content:center;min-height:44px;padding:12px 20px;border-radius:999px;border:1px solid #f5a65b;background:rgba(20,22,30,.92);color:#ffd9b0;font:600 14px/1.1 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 18px rgba(255,138,42,.35);white-space:nowrap}
+/* #590 the pill's slot is measured from the same edge as the ride bar's own bottom:84px. It used to add
+   env(safe-area-inset-bottom) on top, which on a notched phone (this page sets viewport-fit=cover, so the layout viewport
+   covers the whole screen and env() is ~34px) floated the pill about 34px higher than the bar it sits above. Measured at a
+   hub station with a car parked 5.4 m away at 320x568: pill bottom 8px above the bar's top edge, which is the gap the
+   layout is meant to have; the same 8px holds with the taller bar. */
+#hub-act{position:fixed;left:50%;transform:translateX(-50%);bottom:238px;z-index:60;box-sizing:border-box;max-width:calc(100vw - 120px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;justify-content:center;min-height:44px;padding:12px 20px;border-radius:999px;border:1px solid #f5a65b;background:rgba(20,22,30,.92);color:#ffd9b0;font:600 14px/1.1 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 18px rgba(255,138,42,.35)}
 #hub-act[hidden]{display:none}
 /* #582 the ellipsis has to live on a real child box, not on the flex container: with min-width:0 it can shrink and the
    overflow then reports itself instead of ending mid-word. Same shape as .pp-who #pp-name. */

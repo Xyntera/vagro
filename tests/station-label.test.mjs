@@ -15,6 +15,6 @@ assert.ok(/@media \(max-width: 640px\) \{\s*body:has\(#move-hint/.test(css), 'an
 /* neither the button nor the card moves */
 /* #579 the button's slot moved from 190px to 238px: 190 sat on the ride bar's Run and Jump row, so the pill is now
    above the bar (84px of bar plus its measured height plus an 8px gap, with 238 the no-car default the script starts from). */
-assert.ok(css.includes("#hub-act{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 238px);"), 'the station button keeps its own slot');
+assert.ok(css.includes("#hub-act{position:fixed;left:50%;transform:translateX(-50%);bottom:238px;"), 'the station button keeps its own slot'); /* #590 no safe-area term: the ride bar it sits above is at a plain bottom:84px, and this page sets viewport-fit=cover, so the extra term floated the pill ~34px too high on a notched phone */
 assert.ok(!/body:has\(#(hub-act|move-hint)[^{]*\{[^}]*\b(hub-act|move-hint)\b[^{]*bottom/.test(css), 'nothing in the new rule repositions the button or the card');
 console.log('station label: ok');

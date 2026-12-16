@@ -6675,8 +6675,12 @@ function boot() {
           if (hit) {
             const rb = $('ride-bar');
             const barH = (rb && rb.offsetHeight) ? rb.offsetHeight : 0;
-            const lift = 84 + barH + 8;
-            const want = 'calc(env(safe-area-inset-bottom,0px) + ' + lift + 'px)';
+            /* #590 two things here were wrong together. The bar sits 84 px from the bottom of the LAYOUT viewport (this page
+               sets viewport-fit=cover, so that is the physical edge), and the pill added env(safe-area-inset-bottom) on top,
+               floating it about 34 px too high on a notched phone. And when the bar could not be measured at all the fallback
+               was 0, which wrote 92 px - BELOW the stylesheet's own 238 px fallback. Now: no env term, and no inline bottom at
+               all when the bar is unmeasurable, so the stylesheet's value stands. */
+            const want = barH > 0 ? (84 + barH + 8) + 'px' : '';
             if (b.style.bottom !== want) b.style.bottom = want;
             /* On a short screen with a car parked beside you there is no band between the mission line and the
                controls. The mission keeps the screen: the panel is still in the menu, the mission has nowhere else. */
