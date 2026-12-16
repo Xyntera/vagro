@@ -15,7 +15,7 @@ test('a shape-valid card with no row is counted, not silently dropped', () => {
 });
 
 test('the ring test leaves taxi and discovery selections alone', () => {
-  assert.match(map, /!selected\.vehicle&&!selected\.discovery&&Math\.hypot/, 'byRing excludes taxi and discovery stops');
+  assert.match(map, /!selected\.vehicle&&!selected\.discovery&&!selected\.taxiArrival&&!selected\.pickup&&Math\.hypot/, 'byRing excludes taxi and discovery stops');
 });
 
 test('the city points label says who earned them', () => {
