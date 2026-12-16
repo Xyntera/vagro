@@ -1,28 +1,34 @@
 /* #601 no suite process may open a TCP connection to another machine, and no name resolution in a suite process may leave it.
 
-   WHAT IS CHECKED, EXACTLY (this header used to say "any connection", which was more than the code did):
-   - net.Socket.prototype.connect, net.connect and net.createConnection, by host name or address. Any host that is not this
-     machine is refused synchronously, before the socket leaves.
-   - a custom `lookup` passed to connect, wrapped so every address it returns must be local. Without this, a local name that
-     resolves to a remote address would pass the host check and connect anyway.
-   - dns.lookup, dns.promises.lookup and the resolve* family, so a name cannot be resolved out of the process even when no
-     socket is opened.
-   WHAT IS NOT CHECKED, so nobody believes otherwise: a dgram UDP send, a Worker thread (its own module realm, so these patches
-   do not follow it), a child process started without NODE_OPTIONS carrying this file, and a unix socket path - which is local
-   by definition. None of those is a route to the database, because pg goes through net.connect with a host name.
+   WHAT IS CHECKED, AND WHAT WAS MEASURED FOR EACH SENTENCE BELOW. Where an API is asynchronous the refusal arrives through
+   its error callback or rejected promise rather than as a throw, so "refused" below means the call fails with the REFUSING
+   error, not that it throws:
+   - net.Socket.prototype.connect, net.connect and net.createConnection, by host name or address: refused synchronously.
+   - a custom `lookup` passed to connect: wrapped, so every address it returns must be local (measured: a lookup returning a
+     remote address was allowed before this and is refused now).
+   - dns.lookup in both call shapes, dns.promises.lookup, the whole resolve family on the callback form, the promise form and
+     dns.Resolver.prototype (measured after this change: dns.resolve4, dns.resolveTxt, new dns.Resolver().resolve4,
+     dns.promises.resolve4 and dns.promises.lookup all fail with REFUSING; at 1311 the callback half and the Resolver
+     prototype reached the resolver, because only the promise half was patched).
+   - dgram.send, by address: refused. A literal address never reaches dns, so this needed its own check (measured: 8.8.8.8:53
+     left the process before this, and is refused after it). A name is caught by the patched dns.lookup as well.
+   NOT CHECKED: a Worker thread (its own module realm, so these patches do not follow it - measured: the worker got a socket),
+   and a child process started without NODE_OPTIONS carrying this file. A unix socket path is local by definition.
 
-   THE COST WE ACCEPT, knowingly: the suite can no longer use a remote test database at all. Local-only is the definition of
-   safe here, and a remote CI database is foreclosed by this file. That is the trade for closing the path that wrote four
-   players to production. */
+   THE COST WE ACCEPT, and it is wider than "no remote CI database": both guards test the NAME and neither resolves it, so any
+   local database reached by a name - a compose service called `db`, host.docker.internal, a *.local machine name - is refused
+   even though it is on this machine. Only a literal loopback address (localhost, 127.x, ::1) is allowed. That is the trade for
+   closing the path that wrote four players to production, and it will bite the next person who runs a database in docker.
+
+   */
 import net from 'node:net';
+import dbHost from '../../db-host.js'; /* the same definition of "this machine" the server's boot guard uses */
+const { isLocalHost } = dbHost;
 import dns from 'node:dns';
 import dnsP from 'node:dns/promises';
+import dgram from 'node:dgram';
 
-const local = (h) => {
-  const host = String(h == null ? '' : h).toLowerCase();
-  if (!host || host === 'localhost' || host === '::1' || host === '0.0.0.0' || host === '::ffff:127.0.0.1') return true;
-  return /^127\./.test(host);
-};
+const local = isLocalHost;
 const refuse = (what) => { throw new Error('REFUSING: a suite process tried to reach ' + what + '. The suite may only talk to this machine (#601).'); };
 
 /* a custom lookup can turn an allowed name into a remote address, so it is wrapped rather than trusted */
@@ -60,6 +66,14 @@ for (const name of ['connect', 'createConnection']) {
   net[name] = wrapped;
 }
 
+/* a UDP send to a literal address never touches dns, so it needs its own check (measured: 8.8.8.8:53 left the process) */
+const origSend = dgram.Socket.prototype.send;
+dgram.Socket.prototype.send = function send(...args) {
+  const address = typeof args[2] === 'string' ? args[2] : (args[0] && typeof args[0] === 'object' ? args[0].address : undefined);
+  if (address && !local(address)) refuse(address);
+  return origSend.apply(this, args);
+};
+
 const origLookup = dns.lookup;
 dns.lookup = function lookup(hostname, options, cb) {
   if (typeof options === 'function') { cb = options; options = {}; }
@@ -68,8 +82,12 @@ dns.lookup = function lookup(hostname, options, cb) {
 };
 const origPLookup = dnsP.lookup;
 dnsP.lookup = async function lookup(hostname, options) { if (!local(hostname)) refuse(hostname); return origPLookup.call(this, hostname, options); };
-for (const m of ['resolve4', 'resolve6', 'resolveTxt', 'resolveAny', 'resolveCname', 'resolveMx', 'resolveNs', 'resolveSrv', 'resolvePtr']) {
-  const original = dnsP[m];
-  if (typeof original !== 'function') continue;
-  dnsP[m] = async function (hostname, ...rest) { if (!local(hostname)) refuse(hostname); return original.call(this, hostname, ...rest); };
+const RESOLVERS = ['resolve4', 'resolve6', 'resolveTxt', 'resolveAny', 'resolveCname', 'resolveMx', 'resolveNs', 'resolveSrv', 'resolvePtr', 'reverse'];
+for (const m of RESOLVERS) {
+  const promiseForm = dnsP[m];
+  if (typeof promiseForm === 'function') dnsP[m] = async function (hostname, ...rest) { if (!local(hostname)) refuse(hostname); return promiseForm.call(this, hostname, ...rest); };
+  const callbackForm = dns[m];
+  if (typeof callbackForm === 'function') dns[m] = function (hostname, ...rest) { if (!local(hostname)) refuse(hostname); return callbackForm.call(this, hostname, ...rest); };
+  const onResolver = dns.Resolver && dns.Resolver.prototype && dns.Resolver.prototype[m];
+  if (typeof onResolver === 'function') dns.Resolver.prototype[m] = function (hostname, ...rest) { if (!local(hostname)) refuse(hostname); return onResolver.call(this, hostname, ...rest); };
 }
