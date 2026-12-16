@@ -2820,7 +2820,7 @@ function dbHostOf(url) {
 }
 function suiteDbRefusal(url) {
   if (!url) return null;
-  if (process.env.DYNO || process.env.NODE_ENV === 'production') return null; /* the dyno is the only place a remote database is expected */
+  if (process.env.DYNO) return null; /* the dyno is the only escape, and only Heroku sets DYNO: NODE_ENV=production is a variable a person sets by hand, so it must not open the door */
   const host = dbHostOf(url);
   if (host === null) return 'DATABASE_URL is not a URL this server can read';
   if (!host || host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '0.0.0.0') return null;

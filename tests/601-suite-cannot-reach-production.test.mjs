@@ -46,12 +46,32 @@ async function boot(env) {
   assert.match(err, /db\.example\.com/, 'naming that host');
 }
 
-/* 3. the dyno is the one place a remote database is expected: no refusal there */
+/* 3. the escape is DYNO alone. NODE_ENV=production is a variable a person sets by hand when they want to exercise a
+      production branch, so it must not open the door - the reviewer's route 1 */
 {
+  const { code, err } = await boot({ DATABASE_URL: 'postgres://u:p@db.example.com:5432/x', NODE_ENV: 'production' });
+  assert.equal(code, 2, 'NODE_ENV=production alone does not let a remote database through, got ' + code + ': ' + err.slice(0, 160));
+  assert.match(err, /REFUSING/, 'and still refuses by name');
   const server = readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-  assert.ok(server.includes("if (process.env.DYNO || process.env.NODE_ENV === 'production') return null;"), 'production is the dyno, not a flag');
-  assert.ok(!/suiteDbRefusal\(url\) \{\s*if \(process\.env\.VAGRO_SUITE/.test(server), 'the refusal no longer depends on VAGRO_SUITE');
+  assert.ok(server.includes('if (process.env.DYNO) return null;'), 'the dyno is the only escape');
+  assert.ok(!server.includes("process.env.NODE_ENV === 'production') return null"), 'NODE_ENV no longer opens it');
   assert.ok(server.includes("replace(/^\\[|\\]$/g, '')"), 'a bracketed IPv6 host is read as the address it is, not as a mismatch');
+}
+
+/* 4. a test that builds its own database client never meets the boot guard, so the suite process itself refuses any socket
+      that is not on this machine - the reviewer's route 2 */
+{
+  const preload = path.join(ROOT, 'tests/support/no-remote-db.mjs');
+  const run = (code) => new Promise((res) => {
+    const p = spawn(process.execPath, ['--import', preload, '-e', code], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH } });
+    let out = '';
+    p.stdout.on('data', d => { out += String(d); }); p.stderr.on('data', d => { out += String(d); });
+    p.on('exit', c => res({ code: c, out }));
+  });
+  const remote = await run("require('net').connect(5432, 'db.example.com').on('error', e => { console.log('CONNECTED-ATTEMPT ' + e.code); }); setTimeout(() => {}, 50);");
+  assert.match(remote.out, /REFUSING: a suite process tried to connect to db\.example\.com/, 'a raw pg-style socket to another machine is refused: ' + remote.out.slice(0, 200));
+  const local = await run("require('net').connect(1, '127.0.0.1').on('error', e => { console.log('LOCAL-REFUSED ' + e.code); }); setTimeout(() => {}, 50);");
+  assert.match(local.out, /LOCAL-REFUSED ECONNREFUSED/, 'and this machine is still allowed, so the guard is not simply blocking all sockets: ' + local.out.slice(0, 200));
 }
 
 /* 4. the committed entry point is safe by construction, not by the caller remembering */
@@ -59,31 +79,38 @@ async function boot(env) {
   const check = readFileSync(path.join(ROOT, 'dev/check.mjs'), 'utf8');
   assert.ok(check.includes('delete suiteEnv.DATABASE_URL;'), 'npm run check strips the variable for its child');
   assert.ok(/const suiteEnv = \{ \.\.\.process\.env, VAGRO_SUITE: '1' \}/.test(check), 'and marks the child as a suite run');
-  assert.ok(check.includes("spawnSync(process.execPath, ['--test'], { cwd: root, stdio: 'inherit', env: suiteEnv })"), 'the child gets that environment, not the shell');
+  assert.ok(check.includes('env: suiteEnv'), 'the child gets that environment, not the shell');
+  assert.ok(check.includes("'--import', './tests/support/no-remote-db.mjs'"), 'and the socket guard is loaded into it');
 }
 
 /* 5. the gate stops passing the variable down in both passes */
 {
   const gate = readFileSync(path.join(ROOT, 'ops/deploy/deploy-pr.sh'), 'utf8');
-  const runs = gate.split('\n').filter(l => !l.trim().startsWith('#') && l.includes('node --test'));
+  const runs = gate.split('\n').filter(l => !l.trim().startsWith('#') && /node\s+(?:[^\s|]+\s+)*--test/.test(l));
   assert.equal(runs.length, 2, 'the gate still runs two passes: ' + runs.length);
   assert.deepEqual(runs.filter(l => !l.includes('env -u DATABASE_URL VAGRO_SUITE=1')), [], 'both passes run with the variable unset');
+  assert.deepEqual(runs.filter(l => !l.includes('--import ./tests/support/no-remote-db.mjs')), [], 'and both load the socket guard');
 }
 
 /* 6. no test file may spawn a server before it strips the variable - the ordering hole the second read found in ping-rate,
-      where boot() ran at line 14 and the strip at line 17 */
+      where boot() ran at line 14 and the strip at line 17. The scan reads ALL of tests/ including support/, and it matches
+      the whole family of spawn calls, because the next shared spawner will live in support/ and may not use spawn() */
 {
   const dir = path.join(ROOT, 'tests');
   const offenders = [];
-  for (const f of readdirSync(dir)) {
-    if (!f.endsWith('.test.mjs') || f === path.basename(fileURLToPath(import.meta.url))) continue;
-    const src = readFileSync(path.join(dir, f), 'utf8');
-    if (!src.includes('spawn(') || !src.includes('process.env')) continue;
+  const SPAWN = /\b(spawn|spawnSync|execFile|execFileSync|exec|execSync|fork)\s*\(/;
+  for (const f of readdirSync(dir, { recursive: true })) {
+    if (!String(f).endsWith('.mjs')) continue;
+    const full = path.join(dir, String(f));
+    if (full === fileURLToPath(import.meta.url) || full.endsWith('no-remote-db.mjs')) continue;
+    const src = readFileSync(full, 'utf8');
+    const firstSpawn = src.search(SPAWN);
+    if (firstSpawn < 0) continue;
+    if (!src.includes('...process.env')) continue; /* an env literal that inherits nothing cannot carry the variable */
     const strip = src.indexOf('delete process.env.DATABASE_URL');
     const stripSafe = strip >= 0 || src.includes('delete env.DATABASE_URL') || src.includes("DATABASE_URL: ''");
-    if (!stripSafe) { offenders.push(f + ' (never strips it)'); continue; }
-    const firstSpawn = src.indexOf('spawn(');
-    if (strip >= 0 && firstSpawn >= 0 && strip > firstSpawn) offenders.push(f + ' (strips after it spawns)');
+    if (!stripSafe) { offenders.push(String(f) + ' (inherits the environment and never strips it)'); continue; }
+    if (strip >= 0 && strip > firstSpawn) offenders.push(String(f) + ' (strips after it spawns)');
   }
   assert.deepEqual(offenders, [], 'these spawn a server and would inherit the live database: ' + offenders.join(', '));
 }
