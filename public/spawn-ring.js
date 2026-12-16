@@ -42,5 +42,12 @@ export function stepAside(me, others, myId, gap = 1.9, reach = 1.6) {
     const tx = -(me.z + 26), tz = me.x, t = Math.hypot(tx, tz) || 1;
     dx = tx / t; dz = tz / t;
   } else { dx /= m; dz /= m; }
-  return { x: +(me.x + dx * gap).toFixed(2), z: +(me.z + dz * gap).toFixed(2), from: +nd.toFixed(2) };
+  /* two players escaping the same neighbour in the same direction would land on each other again - which is what happened when
+     four stood on one tile - so each id turns its own escape by up to 28 degrees and takes its own length */
+  let h = 2166136261;
+  for (let i = 0; i < mine.length; i++) { h ^= mine.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  const ang = ((h % 1001) / 1000 - .5) * 1.0; /* -0.5 .. +0.5 rad */
+  const ca = Math.cos(ang), sa = Math.sin(ang), len = gap * (1 + ((h >>> 10) % 5) * .06);
+  const rx = dx * ca - dz * sa, rz = dx * sa + dz * ca;
+  return { x: +(me.x + rx * len).toFixed(2), z: +(me.z + rz * len).toFixed(2), from: +nd.toFixed(2) };
 }
