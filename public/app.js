@@ -4777,7 +4777,7 @@ function showArrival(nm) {
   const el = $('landmark-arrival'); if (!el) return;
   prefSet('fgstampcity', state.city); /* #214 the next-step pill retires once the player reaches a different city */
   if (prefGet('starkey', '') !== '1') { prefSet('starkey', '1'); state._starLegend = true; } /* #215 the star says what it means, in place, for the first stamp only */
-  const justStamped = bumpGoal('stamp', null, 1, { quiet: true }); sfxStamp(); markStep('stamp'); try { touch('_firstStampMs'); } catch (e) {}
+  bumpGoal('stamp', null, 1, { quiet: true }); sfxStamp(); markStep('stamp'); try { touch('_firstStampMs'); } catch (e) {} /* #593 the answer was only ever used for the card's Goal done line, which is gone: the points line under it already confirms the stamp, and it was the one sentence on the card telling the player something they had just done themselves */
   /* #299 the line a first session ends on. It is armed only when the player arrived with no stamp at all, in any city:
      the rule is about the session, not about which spire. The number is the streak the server returned for this visit. */
   /* #303 the line is armed from the stamp route's answer (stampsEver === 1), not here: the only honest first-ever test is
@@ -4821,7 +4821,11 @@ function showArrival(nm) {
   $('la-name').textContent = nm.replace(/\s*\([^)]*\)\s*$/, '');
   const fact = LANDMARK_FACTS[state.city] || '';
   { const sub = $('la-sub'); if (sub) { sub.textContent = fact; sub.dataset.base = fact; sub.hidden = !fact; } }
-  { const gl = $('la-goal'); if (gl) { if (justStamped) { gl.textContent = 'Goal done: Stamp a landmark'; gl.hidden = false; } else { gl.textContent = ''; gl.hidden = true; } } } /* #249 the goal news is part of the arrival, not a second element */
+  /* #593 the card no longer says Goal done: Stamp a landmark. Measured on the live build, a first stamp's card carried six lines
+     and three buttons: the name, the landmark fact, the goal line, the points line, the passport line and the next step. The goal
+     line is the only one that tells the player something they did themselves, and the points line under it confirms it better.
+     The element stays and is cleared here, because reopening the card (#423) draws the same card and it must never inherit text. */
+  { const gl = $('la-goal'); if (gl) { gl.textContent = ''; gl.hidden = true; } }
 
   const panelOpen = state.panel && state.panel !== 'none';
   el.hidden = !!panelOpen; // stamp lands either way; the banner yields to any open side panel
@@ -4833,7 +4837,7 @@ function showArrival(nm) {
    a 1.5 s beat so a glance is not a dismissal, closes it. A player who stands still and reads keeps the full eight seconds.
    #592 a pickup no longer closes it. Measured on the live build at 360x640 with a gem inside the stamp ring: the card opened
    and was gone again in 110 ms in one run and 242 ms in another, so the one moment the loop tells a player they did something
-   - the landmark name and fact, "Goal done: Stamp a landmark", the points line and the passport line - was never read. The
+   - the landmark name and fact, the points line and the passport line - was never read. The
    pickup rule was standing in for "the player has moved on", and the walk-away rule says that itself. */
 function hideArrival() { const el = $('landmark-arrival'); if (el) { el.hidden = true; el.classList.remove('is-cards'); } clearTimeout(arrivalTimer); state._cardAt = null;
 }
