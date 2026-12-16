@@ -53,5 +53,5 @@ test('the chip the rule hides is the element the game writes and shows', () => {
 test('the class the rule keys on is still driven by the distance to a token tower', () => {
   assert.match(app, /document\.body\.classList\.toggle\('lk-at-board', atBoard\)/, 'the tick still toggles the class');
   assert.match(app, /p\.name\.charAt\(0\) === '\$' && p\.name\.indexOf\('Tower'\) > 0/, 'a board is still a $<SYM> Tower place');
-  assert.match(app, /< \(p\.r \|\| 6\) \+ 29/, 'and the radius is still the one that brings the player back out of it');
+  assert.match(app, /if \(d >= \(p\.r \|\| 6\) \+ 29\) return false;/, 'and the radius is still the one that brings the player back out of it'); /* #589 the radius became an early return when the facing test joined it */
 });

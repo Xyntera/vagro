@@ -6647,6 +6647,7 @@ function boot() {
   $('btn-settings').onclick = () => setPanel('settings');
   $('btn-goals').onclick = () => setPanel('goals');
   { // Elysium Hub stations: a one-tap button appears next to a station (Launchpad, Badges, Travel)
+    const BOARD_FACE_DOT = 0.5; /* #589 how far off dead ahead a token board may be and still count as being read */
     const b = document.createElement('button'); b.id = 'hub-act'; b.type = 'button'; b.hidden = true; document.body.appendChild(b);
     /* #582 the label lives in its own span: text-overflow does not apply to a flex container's anonymous text item, so the
        ellipsis the cap needs only renders when the text is a child box that can shrink. */
@@ -6684,7 +6685,16 @@ function boot() {
             const top = window.innerHeight - lift - b.offsetHeight;
             if (fgB && top < fgB + 4) b.hidden = true;
           }
-          atBoard = worldData.places.some(p => typeof p.name === 'string' && p.name.charAt(0) === '$' && p.name.indexOf('Tower') > 0 && Math.hypot(p.x - player.x, p.z - player.z) < (p.r || 6) + 29);
+          /* #589 the standdown also requires the board to be in FRONT of the camera. Measured walking away from the spire: the
+             player entered a tower's 35 m radius with the board behind them and lost the chip, the goal pill and the daily line
+             for a board that was not on screen at all. 35 m was a cheap proxy for #376's intent ("the board is what the player
+             is reading"); this is the thing itself. BOARD_FACE_DOT is 0.5 - a 60 degree half-angle - which is deliberately
+             generous: a phone's horizontal field of view is narrower, so a player who has begun turning back toward the board
+             regains the HUD slightly before the face is legible rather than after. */
+          atBoard = worldData.places.some(p => { if (!(typeof p.name === 'string' && p.name.charAt(0) === '$' && p.name.indexOf('Tower') > 0)) return false;
+            const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz);
+            if (d >= (p.r || 6) + 29) return false;
+            return d > 0 && (Math.sin(cam.yaw) * dx + Math.cos(cam.yaw) * dz) / d > BOARD_FACE_DOT; });
         }
       } catch { b.hidden = true; }
       /* #290 the market-data caveat belongs with the prices. It used to be the first sentence a new player read on arrival, in the toast slot above the goal pill; now it sits under the screen whenever the player is at a token board, and it never appears on arrival. */
