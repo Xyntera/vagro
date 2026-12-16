@@ -1690,7 +1690,13 @@ body:has(#ride-menu.open) #first-goal, body:has(#taxi-panel.open) #first-goal { 
 /* #295 the HUD yields to a token board: the goal pill and daily line drop to the bottom-left, clear of the prices, and come back when you walk away */
 /* #375 at the price board the goal pill and daily line stand down rather than drop onto the thumb ring: the board is what
 t   the player is reading, and a pill laid across the thumb cue is unreadable and in the way. */
-body.lk-at-board #first-goal, body.lk-at-board #daily-line { display: none !important; }
+/* #585 the landmark chip was the third instruction on that screen and it was left out of the standdown. Measured on the
+   live build standing 6.9 m from the $OKB board at 320x568: the chip laid out 12..256 x 150..184 and sat across the price
+   line, cutting "$61.841" through the digits - the largest number on the face, unreadable at reading distance. At 360x640
+   the same chip sits just above the price and the price reads fine, so it is the tight viewport, not the camera. The board
+   owns the screen there, so the chip stands down with the goal pill and the daily line, and the 500 ms tick that sets the
+   class brings it back the moment the player walks out of the board radius. */
+body.lk-at-board #first-goal, body.lk-at-board #daily-line, body.lk-at-board #landmark-hint { display: none !important; }
 
 /* #372 postcards on the arrival card: one screened line, and who it came from */
 /* #388 the card must not own the thumb: touches fall through it to the world, and only the buttons take a tap */
