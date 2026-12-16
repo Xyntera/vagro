@@ -17,8 +17,10 @@ assert.ok(/AND join_suspect IS NULL/.test(setter), 'the label is written once, f
 
 const pingAt = src.indexOf("action === 'ping'");
 assert.ok(pingAt > 0, 'the ping handler is still in server.js');
-const ping = src.slice(pingAt, pingAt + 2000);
-assert.ok(/suspectReason\(req\.headers/.test(ping), 'the ping path asks the same question the join path asks');
+/* #598 a 2000-character window was a search bound, not a length: widening the label call pushed the setJoinSuspect write past
+   it and this pin stopped covering the thing it names while still passing. 4000 covers the handler's whole suspect block. */
+const ping = src.slice(pingAt, pingAt + 4000);
+assert.ok(/automationReason\(req\.headers/.test(ping), 'the ping path asks the same question the join path asks (#598 widened both to one function)');
 assert.ok(/setJoinSuspect\(player\.id/.test(ping), 'and stores the answer against the player');
 assert.ok(!/setTestMarker/.test(ping), 'without turning a suspect session into a marked one, which would exempt it from the join limit');
 /* #466 reviewer, 10:27pm on #464: a keyed rig that pings before it joins was labelled first and first-write-wins kept the label,

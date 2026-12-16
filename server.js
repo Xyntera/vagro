@@ -1,4 +1,4 @@
-const { suspectReason } = require('./join-suspect.js');
+const { suspectReason, automationReason } = require('./join-suspect.js');
 const { referrerOf } = require('./join-referrer.js');
 /**
  * Little Kerala - independent full-stack recreation (UI + API in one app).
@@ -203,6 +203,15 @@ async function initPostgres(databaseUrl) {
   /* #371 the city-load sample the client measures: the build and the player's own tap-to-playable wait, plus the source
      of the tap so a machine's row can be excluded by construction rather than by guessing from its name. */
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int`);
+  /* #598 the session row becomes the record of a session, not just a load sample: what the player did in it, when it ended,
+     and whether they had been here before. Until now "what was the last thing before it ended" lived only on arrivals, which
+     holds one row per PLAYER (first insert wins), so a second session recorded nothing - and the read of 2026-12-16 could not
+     compare a player who returned with one who did not, because no account had both a first session and a later one on record. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS moved boolean not null default false, ADD COLUMN IF NOT EXISTS stamped boolean not null default false, ADD COLUMN IF NOT EXISTS collected int not null default 0, ADD COLUMN IF NOT EXISTS chat boolean not null default false, ADD COLUMN IF NOT EXISTS travelled boolean not null default false, ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS last_screen text, ADD COLUMN IF NOT EXISTS last_ping_at timestamptz, ADD COLUMN IF NOT EXISTS ended_at timestamptz, ADD COLUMN IF NOT EXISTS previous_session_exists boolean not null default false`);
+  /* #598 one column, one write: did this account ever stamp a landmark. It is the cheapest fact that makes the whole existing
+     population answerable, including every account that predates the session instrumentation. */
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS reached_stamp boolean not null default false`);
   await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_player_started ON funnel_sessions (player_id, started_at)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_started ON funnel_sessions (started_at)`);
   /* #344 where a player actually went. The two real sessions of 2026-12-13 left a 153-second hole between the first pickup and
@@ -413,7 +422,11 @@ async function initPostgres(databaseUrl) {
     /* #349 which spires this player has already stamped. The count alone could not answer the question the mission asks - "is this
        spire done?" - so a returning player was told to walk to one that pays nothing. One indexed read per login. */
     async stampedCities(playerId) { const r = await pool.query('SELECT city FROM stamps WHERE player_id=$1', [playerId]); return r.rows.map(x => x.city); },
-    async claimStamp(playerId, city) { const r = await pool.query('INSERT INTO stamps (player_id, city) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city]); return r.rowCount > 0; },
+    async claimStamp(playerId, city) {
+      const r = await pool.query('INSERT INTO stamps (player_id, city) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city]);
+      if (r.rowCount > 0) await pool.query('UPDATE players SET reached_stamp=true WHERE id=$1', [playerId]); /* #598 */
+      return r.rowCount > 0;
+    },
     /* #241 the stamp row and the points move together or not at all. The old order inserted the row and paid afterwards, so
        a failed payout left a stamped city with no points, and the retry paid nothing because the row was already there -
        there is no DELETE for a stamp anywhere, so that loss was permanent. One transaction, both writes, same reward. */
@@ -427,7 +440,7 @@ async function initPostgres(databaseUrl) {
           await c.query('COMMIT');
           return { first: false, total: p.rows[0] ? Number(p.rows[0].points) : null };
         }
-        const up = await c.query('UPDATE players SET points = LEAST($3, points::bigint + $2)::int WHERE id=$1 RETURNING points, COALESCE(city, \'kerala\') AS city, test_marker', [playerId, points, POINT_CAP]);
+        const up = await c.query('UPDATE players SET points = LEAST($3, points::bigint + $2)::int, reached_stamp = true WHERE id=$1 RETURNING points, COALESCE(city, \'kerala\') AS city, test_marker', [playerId, points, POINT_CAP]); /* #598 the stamp path is the only place that can set it honestly */
         if (!up.rows[0]) { await c.query('ROLLBACK'); return { first: false, total: null }; }
         if (!up.rows[0].test_marker && Number(points) > 0) {
           await c.query('INSERT INTO city_points (player_id, city, points) VALUES ($1,$2,$3) ON CONFLICT (player_id, city) DO UPDATE SET points = city_points.points + $3', [playerId, up.rows[0].city, Number(points)]);
@@ -495,8 +508,14 @@ async function initPostgres(databaseUrl) {
     /* #310 the funnel is its own table. arrivals feeds the welcome line and the traveler card, both of which read one row
        per player; asking it to hold one row per page load broke those two. This table means one thing: a page load. */
     async funnelInsert(playerId, sid, city) {
-      await pool.query('INSERT INTO funnel_sessions (session_id, player_id, city) VALUES ($1,$2,$3) ON CONFLICT (session_id) DO NOTHING',
-        [playerId + ':' + String(sid || '').slice(0, 24), playerId, city || null]);
+      const sk = playerId + ':' + String(sid || '').slice(0, 24);
+      /* #598 two writes, both about the row being opened. First: the previous session, if it never got an end, ends at its own
+         last ping - a session that stopped by closing the tab and one that stopped by travelling were the same row before this.
+         Second: previous_session_exists is computed BEFORE the insert, so it answers "had this account been here before", which
+         is the property the return question needs and which a date comparison against joined_at could not give. */
+      await pool.query('UPDATE funnel_sessions SET ended_at = COALESCE(last_ping_at, started_at) WHERE player_id=$1 AND session_id<>$2 AND ended_at IS NULL', [playerId, sk]);
+      await pool.query('INSERT INTO funnel_sessions (session_id, player_id, city, previous_session_exists) VALUES ($1,$2,$3,EXISTS(SELECT 1 FROM funnel_sessions WHERE player_id=$2)) ON CONFLICT (session_id) DO NOTHING',
+        [sk, playerId, city || null]);
       /* #310 the retention sweep is not a login's job: it runs on its own timer (see funnelSweep below), so the request that
          happens to cross the hour never pays for it. */
     },
@@ -533,6 +552,31 @@ async function initPostgres(databaseUrl) {
       await pool.query(`INSERT INTO funnel_sessions (session_id, player_id, city, ${key}) VALUES ($1,$2,$3,$4)
         ON CONFLICT (session_id) DO UPDATE SET ${key} = COALESCE(funnel_sessions.${key}, EXCLUDED.${key})`, [sk, playerId, city || null, n]);
     },
+    /* #598 the same actions, written to the SESSION row. arrivals keeps its one-row-per-player meaning because the welcome
+       line and the traveler card read it; this is the record that makes two sessions of the same player comparable. */
+    async markSession(playerId, sid, key, val) {
+      const sk = playerId + ':' + String(sid || '').slice(0, 24);
+      const col = { moved: 'moved', stamped: 'stamped', chat: 'chat', travelled: 'travelled', goal_done: 'goal_done' }[key];
+      if (col) {
+        const r = await pool.query(`UPDATE funnel_sessions SET ${col}=true WHERE session_id=$1`, [sk]);
+        if (!r.rowCount) await pool.query(`INSERT INTO funnel_sessions (session_id, player_id, ${col}) VALUES ($1,$2,true) ON CONFLICT (session_id) DO NOTHING`, [sk, playerId]);
+        return;
+      }
+      if (key === 'collected') {
+        const r = await pool.query('UPDATE funnel_sessions SET collected=GREATEST(collected,$2) WHERE session_id=$1', [sk, Number(val) || 0]);
+        if (!r.rowCount) await pool.query('INSERT INTO funnel_sessions (session_id, player_id, collected) VALUES ($1,$2,$3) ON CONFLICT (session_id) DO NOTHING', [sk, playerId, Number(val) || 0]);
+        return;
+      }
+      if (key === 'last_screen') {
+        const r = await pool.query('UPDATE funnel_sessions SET last_screen=$2 WHERE session_id=$1', [sk, String(val || '').slice(0, 40)]);
+        if (!r.rowCount) await pool.query('INSERT INTO funnel_sessions (session_id, player_id, last_screen) VALUES ($1,$2,$3) ON CONFLICT (session_id) DO NOTHING', [sk, playerId, String(val || '').slice(0, 40)]);
+        return;
+      }
+      /* city and from_city stay on arrivals: they are about the journey, not the session */
+    },
+    /* #598 the heartbeat that gives a session an end. One indexed UPDATE by primary key per ping; the end is then the last
+       ping, accurate to one ping interval, with no new client call and no new door. */
+    async touchSession(playerId, sid) { await pool.query('UPDATE funnel_sessions SET last_ping_at=now() WHERE session_id=$1', [playerId + ':' + String(sid || '').slice(0, 24)]); },
     /* the only write path for an arrival's actions: four booleans, a high-water mark, and the last screen seen */
     async markArrival(playerId, key, val) {
       const col = { moved: 'moved', stamped: 'stamped', chat: 'chat', travelled: 'travelled', goal_done: 'goal_done' }[key];
@@ -791,7 +835,7 @@ function initJson(file) {
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async funnelInsert() {}, async funnelMark() {}, async recordPosition() {}, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async funnelMark() {}, async recordPosition() {}, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1517,7 +1561,7 @@ async function handleApi(req, res, url, parts) {
     }
     const referrer = referrerOf(req.headers, body, req.url); /* #446 'none' when nothing said where they came from, so absence is a fact and not a blank */
     if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } } /* #375 */
-    try { await store.setJoinSuspect(player.id, joinIsMarked ? null : suspectReason(req.headers, ua)); } catch { /* a label must never fail a join */ } /* #461 */
+    try { await store.setJoinSuspect(player.id, joinIsMarked ? null : automationReason(req.headers, { ua, tz: player.tzOffset, name: player.name })); } catch { /* a label must never fail a join */ } /* #461 #598 */
     try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); await store.funnelInsert(player.id, SID_OF(req), player.city || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
     /* #449 the header carries a name, not just a yes: x-vagro-test: qa-vesper marks the row qa-vesper at creation, so a
        collaborator's QA account is labelled without a later UPDATE. The bare 1 still means rig, and anything that does not
@@ -2134,7 +2178,9 @@ async function handleApi(req, res, url, parts) {
       if (!hit(pingPlayerRate, player.id, Date.now(), PING_RL_WIN, PING_RL_PLAYER)) return send(res, 429, { error: 'pinging too fast' });
       const body = await readBody(req);
       const sid = SID_OF(req); /* #310 one normaliser: the same validated value the insert uses, so a request without a sid cannot create pid:anon rows that read as sessions that never moved */
-      const mark = (k, v) => store.markArrival(player.id, k, v).catch(() => {});
+      /* #598 every mark lands twice: on arrivals (one row per player, which the welcome line and traveler card read) and on
+         this session's own row, which is what makes a returner comparable with a player who never came back. */
+      const mark = (k, v) => { store.markArrival(player.id, k, v).catch(() => {}); store.markSession(player.id, sid, k, v).catch(() => {}); };
       /* #464 main, 7:17pm: "a session that arrives with no browser should still be marked even if it never joins a city". The
          join handler is not the only door: a client that loads the page and pings never reaches it, and the probes that hit
          tonight did exactly that. The ping is the first request any client makes, so the label is written here as well, and
@@ -2143,12 +2189,13 @@ async function handleApi(req, res, url, parts) {
              and a test is not a suspect. Without this a keyed rig that pings before it joins is labelled first, and first-write-wins
              then keeps the label after the join has established what it is, so the account carries test_marker and join_suspect
              and is excluded twice for two different reasons. Reviewer, 10:27pm on #464. */
-        const why = suspectReason(req.headers, String(req.headers['user-agent'] || ''));
+        const why = automationReason(req.headers, { ua: String(req.headers['user-agent'] || ''), tz: player.tzOffset, name: player.name }); /* #598 */
         const proved = markerFor(req.headers['x-vagro-test'], req.headers['user-agent'], req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest;
         if (why && !proved) await store.setJoinSuspect(player.id, why); } catch { /* a label must never fail a ping */ }
       const firstGot = []; /* #313 filled below, at the writes themselves, and echoed to the client */
       let founderCueFirst = false, founderCueAsked = false; /* #493 declared out here: the response below is outside the block that sets it */
       player.lastSeen = Date.now();
+      store.touchSession(player.id, sid).catch(() => {}); /* #598 the session's end is its last ping */
       // While another tab owns this account's live vehicle claim, it also owns
       // the advertised driver position/city. A background tab cannot move that driver.
       const pingTab580 = typeof body?.tab === 'string' && /^[a-z0-9]{4,16}$/.test(body.tab) ? body.tab : 'x';
@@ -2732,6 +2779,9 @@ async function funnelSweep() {
       await c.query('SET LOCAL statement_timeout = 5000');
       await c.query(`DELETE FROM funnel_sessions WHERE started_at < now() - interval '${FUNNEL_RETENTION_DAYS} days'`);
       await c.query(`DELETE FROM positions WHERE ts < now() - interval '${FUNNEL_RETENTION_DAYS} days'`); /* #344 same retention, same sweep */
+      /* #598 a session that never got an end - a closed tab whose next open never came - ends at its last ping once it has been
+         quiet for half an hour. Same statement as the one funnelInsert runs, so both routes give the same answer. */
+      await c.query(`UPDATE funnel_sessions SET ended_at = COALESCE(last_ping_at, started_at) WHERE ended_at IS NULL AND COALESCE(last_ping_at, started_at) < now() - interval '30 minutes'`);
     }
     await c.query('COMMIT');
   } catch { try { if (c) await c.query('ROLLBACK'); } catch { /* the release in finally is what matters */ } }
