@@ -13,6 +13,9 @@ const ping = (port, id, token, body) => fetch(`http://localhost:${port}/api/play
 // ---- boot1: small player bucket (8/3s), huge IP bucket ----
 let s1 = await boot(8961, { PING_RL_PLAYER: '5', PING_RL_WIN: '800', PING_RL_IP: '1000' }, 'rl1');
 const A = await join(8961), B = await join(8961);
+/* #601 this file spawns a server and inherited DATABASE_URL from whatever shell started the suite: on 16 Dec that put four players in production. Strip it here as well as in the gate. */
+delete process.env.DATABASE_URL;
+
 
 // 1. valid-token spam: first 8 pass, then 429
 let codes = []; for (let i = 0; i < 16; i++) codes.push(await ping(8961, A.id, A.token));
