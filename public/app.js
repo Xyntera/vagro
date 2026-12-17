@@ -6681,7 +6681,7 @@ function boot() {
     clearTimeout(b._meetT); b._meetT = setTimeout(() => { b.textContent = prev; }, 2000);
   };
   /* #196 phones: the landmark chip shows only a pin and the distance (data-d); the full text stays in the DOM for screen readers. */
-  { const lht = $('landmark-hint-text'); if (lht) { const syncD = () => { const mm = /(\d+) m\b/.exec(lht.textContent || ''); const v = mm ? mm[1] + ' m' : '';
+  { const lht = $('landmark-hint-text'); if (lht) { const syncD = () => { const mm = /(\d+)[\u00a0 ]m\b/.exec(lht.textContent || ''); const v = mm ? mm[1] + '\u00a0m' : ''; /* #605 this reader was written for a plain space and stopped matching every line that goes through metres() (#604), which would have dropped the compact chip's styling silently the first time a metres() string reached it without data-instr. It takes either separator now and rebuilds the unit glued, like the writer. */
       /* #364 in a label-only district the chip is the only thing that names the landmark, so it keeps its words: a bare
          "36 m" tells a player a number and not what it is. Cities keep the compact pin and distance, because there the
          top bar and the arrival card already carry the name. */
