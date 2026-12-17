@@ -17,7 +17,9 @@ assert.ok(css.includes('body:has(#first-goal:not([hidden])) #landmark-hint-text'
 assert.ok(!app.includes('getComputedStyle(pillEl)'), 'no computed visibility test decides this');
 assert.ok(app.includes("if (stepNow === 'trail') {"), 'the pill keeps the trail step and the chip stands down (#328)');
 assert.ok(app.includes("lh.hidden = true;") , 'so the chip is hidden on that step');
-assert.ok(app.includes("else { lh.hidden = false; lh.classList.add('is-share'); setChip(nm.replace("), 'the share line returns only when there is no step at all');
+/* #602 the share line names the place through landmarkPlaceName now, so this pin follows the same call one step in; the
+   property it guards is unchanged - the share line returns only when no mission step owns the chip. */
+assert.ok(app.includes("else { lh.hidden = false; lh.classList.add('is-share'); setChip(landmarkPlaceName("), 'the share line returns only when there is no step at all');
 /* the target itself is the nearest live pickup, which missionTarget already answers for the collect step */
 assert.ok(app.includes("for (const q of pickups) { if (!q.alive) continue;"), 'collect aims at a live pickup, not a dead one');
 assert.ok(app.includes("if (step === 'traveler' && state._trav) return { x: state._trav.x, z: state._trav.z, kind: 'traveler' };"), 'and the traveler step aims at the traveler');
