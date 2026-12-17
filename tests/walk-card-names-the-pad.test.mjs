@@ -11,7 +11,10 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 
 assert.ok(html.includes('<b>Drag the pad to walk.</b>'), 'the card names the object: the pad');
 assert.ok(!html.includes('Drag to walk to the gem.'), 'and the old sentence is gone');
-assert.ok(app.includes("sp.textContent !== 'drag the pad to walk'"), 'the nudge names the pad too, so the two states agree');
+/* #599 the nudge no longer writes to a span the card does not have: it writes the card's own <b>, and its line names the pad
+   the same way the static sentence does, so the two states still agree about the object. */
+assert.ok(app.includes("moveHintEscalation(state._lmName, state._lmDist)"), "the nudge line comes from the live goal");
+assert.ok(app.includes("'Drag the pad · ' + name"), 'and it names the pad, as the static card does');
 assert.ok(!/drag anywhere to walk/.test(app.replace(/\/\*[\s\S]*?\*\//g, '')), 'no live string still claims dragging anywhere walks');
 /* one sentence, no second line, no arrow: the ring highlights the pad and the sentence says what it is */
 assert.ok(!/move-hint[\s\S]{0,200}(second line|→|➜)/.test(html), 'the card stays one sentence');
