@@ -43,9 +43,13 @@ assert.ok(app.includes('state._lmName = nmPlace;'), 'and the walk card gets the 
 assert.ok(!app.includes("'Stamp · ' + nmShort + ' · '"), 'the long name is no longer what the chip says');
 
 /* and the text is capped short of the icon rail at every phone width */
-const cap = css.match(/#landmark-hint-text\s*\{[^}]*max-width:\s*calc\(100vw - (\d+)px\)/);
-assert.ok(cap, 'the chip text has a viewport-relative cap');
+/* #603 the cap that actually binds is the compact chip's own rule, and the box it sits in is 26 px wider than the text
+   (padding 12+12 and a border), so the reserve has to cover the left margin, the rail, air AND that box. */
+const cap = css.match(/#landmark-hint-text\[data-d\][^{]*\{[^}]*max-width:\s*calc\(100vw - (\d+)px\)/);
+assert.ok(cap, 'the compact chip text has a viewport-relative cap');
 const reserve = Number(cap[1]);
-assert.ok(reserve >= 97, 'the cap leaves the 77 px rail plus the 12 px left margin plus air, got ' + reserve);
-assert.ok(reserve <= 140, 'and does not throw away half the screen, got ' + reserve);
+assert.ok(reserve >= 123, 'the cap covers the 12 px left margin, the 77 px rail, 8 px of air and the 26 px box, got ' + reserve);
+assert.ok(reserve <= 160, 'and does not throw away half the screen, got ' + reserve);
+assert.ok(/\[data-d\][^{]*\{[^}]*white-space:\s*normal/.test(css), 'and the line wraps rather than ellipsizing, so a long name is still readable');
+assert.ok(!/\[data-d\][^{]*\{[^}]*text-overflow:\s*ellipsis/.test(css), 'no ellipsis on the compact chip');
 console.log('landmark chip at the narrow widths: ok');

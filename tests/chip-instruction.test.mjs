@@ -21,5 +21,8 @@ assert.ok(app.includes("+ ' ★ · Share this card', true); }"), 'the share line
 assert.ok(app.includes("(lht.dataset.instr === '1' ? txt : v)"), 'the chip renders the words when the text is an instruction');
 assert.ok(!app.includes("/^Stamp · /.test(txt)"), 'and no longer guesses from a prefix');
 /* a long instruction is readable up to the edge rather than cut mid-word */
-assert.ok(/text-overflow: ellipsis; \} \/\* #318/.test(css), 'the chip ellipsises a long instruction');
+/* #603 the ellipsis is gone on purpose: at 320 a real landmark name needs 265-293 px against a 197 px line, so an ellipsis
+   hid the destination - the one thing this line is for. It wraps now. The property this file guards is unchanged: the chip
+   carries words rather than a bare distance. */
+assert.ok(!/text-overflow: ellipsis; \} \/\* #318/.test(css), 'the chip no longer ellipsises a long instruction');
 console.log('chip instruction: ok');
