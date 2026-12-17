@@ -26,7 +26,9 @@ assert.equal(moveHintEscalation('', 9), null, 'no name, no claim');
 assert.equal(moveHintEscalation('X Layer Spire', NaN), null, 'no distance, no claim');
 
 /* the two numbers come from where the chip computes them, so the card and the chip cannot disagree */
-assert.ok(app.includes('state._lmName = nmShort; state._lmDist = dist;'), 'the card reads the chip\'s own numbers');
+/* #601 the card now takes the chip's short place name rather than its full landmark name, which is the same number from the
+   same statement, so the intent of this pin is unchanged. */
+assert.ok(app.includes('const nmPlace = landmarkPlaceName(nmShort); state._lmName = nmPlace; state._lmDist = dist;'), 'the card reads the chip\'s own numbers');
 
 /* and it only speaks to a player who has not walked and still has the stamp to do */
 const nudge = app.slice(app.indexOf('function idleNudgeOn('), app.indexOf('function idleNudgeOff('));
