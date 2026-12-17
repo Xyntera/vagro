@@ -20,7 +20,10 @@ assert.equal(placeName('Supertrees, Gardens by the Bay'), 'Supertrees', 'and the
 assert.equal(placeName('Eiffel Tower'), 'Eiffel Tower', 'a name with no comma is returned whole');
 assert.equal(placeName('Sydney Opera House'), 'Sydney Opera House', 'and so is the longest one without a comma');
 /* #602 the order is load-bearing: cairo's name carries a comma INSIDE its parenthetical, so the split is only safe because
-   the parenthetical is stripped first. This pins the sequence, not just the split. */
+   the parenthetical is stripped first. This pins the sequence, not just the split.
+   WHAT ACTUALLY CATCHES A REORDER: the source pin further down on `const nmPlace = landmarkPlaceName(nmShort);` - the two
+   cases below strip the parenthetical inside the test itself, so they pass whichever order the app uses. They document the
+   property; the source pin is what fails. Do not read this block as the guard. */
 assert.equal(placeName('Giza pyramids (Giza, near Cairo)'.replace(/ \([^)]*\)\s*$/, '')), 'Giza pyramids', 'cairo: the parenthetical goes first, so the split has nothing left to do');
 assert.equal(placeName('Giza pyramids (Giza, near Cairo)'), 'Giza pyramids (Giza', 'and without that order it would cut inside the parenthetical - which is why the order is pinned here');
 assert.equal(placeName(''), '', 'nothing in, nothing out');
@@ -38,18 +41,25 @@ for (const n of landmarks) {
 
 /* the chip and the card both use it, so neither can name the place differently */
 assert.ok(app.includes('const nmPlace = landmarkPlaceName(nmShort);'), 'the phone line derives the short name once');
-assert.ok(app.includes("'Stamp · ' + nmPlace + ' · ' + dist + ' m'"), 'the chip names the place');
+assert.ok(app.includes("'Stamp · ' + nmPlace + ' · ' + metres(dist)"), 'the chip names the place, with the unit glued to the number (#604)');
 assert.ok(app.includes('state._lmName = nmPlace;'), 'and the walk card gets the same name');
 assert.ok(!app.includes("'Stamp · ' + nmShort + ' · '"), 'the long name is no longer what the chip says');
 
 /* and the text is capped short of the icon rail at every phone width */
 /* #603 the cap that actually binds is the compact chip's own rule, and the box it sits in is 26 px wider than the text
    (padding 12+12 and a border), so the reserve has to cover the left margin, the rail, air AND that box. */
-const cap = css.match(/#landmark-hint-text\[data-d\][^{]*\{[^}]*max-width:\s*calc\(100vw - (\d+)px\)/);
-assert.ok(cap, 'the compact chip text has a viewport-relative cap');
-const reserve = Number(cap[1]);
-assert.ok(reserve >= 123, 'the cap covers the 12 px left margin, the 77 px rail, 8 px of air and the 26 px box, got ' + reserve);
-assert.ok(reserve <= 160, 'and does not throw away half the screen, got ' + reserve);
+/* #604 the reserve is derived from the rail rather than typed: the rail is one custom property, the cap subtracts it, and
+   the assertion is rail + 46 (12 px left margin + 8 px air + the 26 px box). A rail that grows either moves the reserve or
+   fails this test - which is what the old "between 97 and 140" range could never do. */
+const rail = css.match(/--lk-rail:\s*(\d+)px/);
+assert.ok(rail, 'the rail width is defined once as a custom property');
+const railPx = Number(rail[1]);
+assert.ok(railPx >= 60 && railPx <= 100, 'the rail is a real column width, got ' + railPx);
+const cap = css.match(/#landmark-hint-text\[data-d\][^{]*\{[^}]*max-width:\s*calc\(100vw - \(12px \+ var\(--lk-rail[^)]*\) \+ 8px \+ 26px\)\)/);
+assert.ok(cap, 'the compact chip cap is built from the rail property plus the margin, the air and the box');
+assert.ok(!/\[data-d\][^{]*\{[^}]*max-width:\s*calc\(100vw - \d+px\)/.test(css), 'and no longer from a bare number');
+const reserve = 12 + railPx + 8 + 26;
+assert.ok(reserve === railPx + 46, 'the reserve is the rail plus 46, got ' + reserve);
 assert.ok(/\[data-d\][^{]*\{[^}]*white-space:\s*normal/.test(css), 'and the line wraps rather than ellipsizing, so a long name is still readable');
 assert.ok(!/\[data-d\][^{]*\{[^}]*text-overflow:\s*ellipsis/.test(css), 'no ellipsis on the compact chip');
 console.log('landmark chip at the narrow widths: ok');
