@@ -704,8 +704,10 @@ let idleNudgeT = 0;
 /* #601 the line that names the destination names the place, not its description. "Big Ben, Elizabeth Tower" is 27 characters
    of which the last 16 are the tower's other name; measured on the live build at 320, 360 and 393, the chip ran under the
    icon rail at every one of them and clipped mid-word at the two narrowest. The first comma is where a landmark's own name
-   ends and its description begins, in both names in LANDMARK_NAMES that have one (london, singapore), and every other name
-   has none and is returned unchanged. */
+   ends and its description begins. The order matters and is pinned by the test: cairo's name is 'Giza pyramids (Giza, near
+   Cairo)', which HAS a comma, and it survives only because the parenthetical is stripped before the split - landmarkPlaceName
+   never sees that one. london and singapore are the two names where the split itself is what shortens them, and every other
+   name has no comma and is returned unchanged. */
 function landmarkPlaceName(name) {
   const s = String(name == null ? '' : name);
   const i = s.indexOf(',');
@@ -4514,7 +4516,7 @@ function loop(t) {
           const d = tgt ? Math.round(Math.hypot(tgt.x - player.x, tgt.z - player.z)) : null;
           setChip(d == null ? (STEP_FULL[stepNow] || 'Next') : ((STEP_SHORT[stepNow] || 'Next') + ' · ' + d + ' m'), true);
         }
-        else { lh.hidden = false; lh.classList.add('is-share'); setChip(nm.replace(/ \([^)]*\)\s*$/, '') + ' ★ · Share this card', true); }
+        else { lh.hidden = false; lh.classList.add('is-share'); setChip(landmarkPlaceName(nm.replace(/ \([^)]*\)\s*$/, '')) + ' ★ · Share this card', true); } /* #602 the share state was the one caller still on the parenthetical strip alone: one stamp earlier the chip said "Big Ben" and the very next state said "Big Ben, Elizabeth Tower ★ · Share this card" - the same element, the same long name, one state later. Every line that names the landmark now goes through landmarkPlaceName. */
       } else {
         /* #302 incident 1: on a phone the Stamp pill is hidden by CSS (#187) and this chip is meant to carry the stamp
            instruction. Hiding it here too left a player who collected a gem away from the spire with nothing to read.
