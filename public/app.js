@@ -713,9 +713,13 @@ function landmarkPlaceName(name) {
   const i = s.indexOf(',');
   return (i > 0 ? s.slice(0, i) : s).trim();
 }
+/* #604 "37 m" is two tokens, so at the exact width where the line wraps the unit can be left alone on a second line - which
+   is what 390 and 391 px do to the longest names. A non-breaking space makes the number and its unit one token, so a wrap
+   can only ever fall before the whole measurement. One helper, so every line that prints a distance prints it the same way. */
+function metres(n) { return Math.round(n) + '\u00a0m'; }
 function moveHintEscalation(name, dist) {
   if (!name || !Number.isFinite(dist)) return null;
-  return 'Drag the pad · ' + name + ' · ' + Math.round(dist) + ' m';
+  return 'Drag the pad · ' + name + ' · ' + metres(dist);
 }
 function idleNudgeOn() {
   try {
@@ -4538,10 +4542,10 @@ function loop(t) {
          gets the short stamp line like everyone else. The legend keeps its desktop rendering. */
       const phoneInstr = phoneHud && !state._remember;
       const hintsLine = 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler');
-      const plainLine = nmPlace + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '');
+      const plainLine = nmPlace + ' · ' + metres(dist) + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '');
       /* #318 on a phone the chip IS the instruction, so it wins over the verbose Hints line: that line is a legend, and a
          legend rendered in a 306px chip is a wall of text that runs into the icon rail. */
-      const t = discovery.hudHint || (phoneInstr ? 'Stamp · ' + nmPlace + ' · ' + dist + ' m' : (hintsOn ? hintsLine : plainLine));
+      const t = discovery.hudHint || (phoneInstr ? 'Stamp · ' + nmPlace + ' · ' + metres(dist) : (hintsOn ? hintsLine : plainLine));
       /* #318 whether the chip is carrying an INSTRUCTION is decided here, where the text is chosen, and recorded on the element:
        the phone rule used to test for a "Stamp · " prefix, so with Hints on - where the text is the long hints line - it read
        the chip as a bare distance and showed a player "17 m" with no words at all. */
