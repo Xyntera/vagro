@@ -693,11 +693,26 @@ function hideMoveHint(remember) {
    seconds for as long as the player still has not moved. On the first glow the walk card's second line swaps to
    "drag anywhere to walk". Same ring, same card, no new element, no extra text, and all of it stops on the first move. */
 let idleNudgeT = 0;
+/* #599 the one escalation a stuck player gets has never fired. #366 meant to swap the walk card's second line at the eight
+   second glow, and it queried a <span> the card has never had (index.html: one <b>, no span), so the card said the same
+   sentence for as long as the player stood there. Measured on the live domain, a marked account at phone size that never
+   touches anything reads "Drag the pad to walk." at 2, 8, 14, 20, 26, 32, 40, 50, 60 and 70 seconds - and that player is
+   the largest bucket there is: the accounts that never earn a point are the ones that never move.
+   The property: once the player has been shown how to walk and has not walked, the card names WHAT to walk to, from the
+   same two numbers the chip is already using (the landmark's short name and its distance). One line, same element, no new
+   card, and only while the mission is still the stamp - a player who has stamped here is not told to go and stamp. */
+function moveHintEscalation(name, dist) {
+  if (!name || !Number.isFinite(dist)) return null;
+  return 'Drag the pad · ' + name + ' · ' + Math.round(dist) + ' m';
+}
 function idleNudgeOn() {
-  const sp = moveHintEl() && moveHintEl().querySelector('span');
-  /* #341 the nudge used to say "drag anywhere to walk", which the pad measurement contradicts: a drag on the world moves the
-     player 0.00 m and a drag on the pad moves them 3.55 m. The card names the pad in both states now. */
-  if (sp && sp.textContent !== 'drag the pad to walk') sp.textContent = 'drag the pad to walk';
+  try {
+    const b = moveHintEl() && moveHintEl().querySelector('b');
+    if (!b || state._mvSeen) return;
+    if (missionStep() !== 'stamp') return;
+    const line = moveHintEscalation(state._lmName, state._lmDist);
+    if (line && b.textContent !== line) b.textContent = line;
+  } catch (e) { /* a hint never fails a frame */ }
 }
 function idleNudgeOff() {
   const tc = document.getElementById('thumb-cue'); if (tc) tc.classList.remove('is-idle');
@@ -4507,7 +4522,7 @@ function loop(t) {
           lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;
         }
         else { lh.hidden = true; lh.classList.remove('is-share'); if (mb) mb.hidden = true; }
-      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); /* #320 on a phone the chip is the instruction, so Hints on does not put the hundred-character legend in it: that player
+      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); state._lmName = nmShort; state._lmDist = dist; /* #599 the walk card's escalation reads these two numbers where they are computed, so the card and the chip cannot name different places or different distances */ /* #320 on a phone the chip is the instruction, so Hints on does not put the hundred-character legend in it: that player
          gets the short stamp line like everyone else. The legend keeps its desktop rendering. */
       const phoneInstr = phoneHud && !state._remember;
       const hintsLine = 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler');
