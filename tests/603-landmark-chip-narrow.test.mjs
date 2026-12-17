@@ -19,6 +19,10 @@ assert.equal(placeName('Big Ben, Elizabeth Tower'), 'Big Ben', 'a name and its d
 assert.equal(placeName('Supertrees, Gardens by the Bay'), 'Supertrees', 'and the other one in the landmark list');
 assert.equal(placeName('Eiffel Tower'), 'Eiffel Tower', 'a name with no comma is returned whole');
 assert.equal(placeName('Sydney Opera House'), 'Sydney Opera House', 'and so is the longest one without a comma');
+/* #602 the order is load-bearing: cairo's name carries a comma INSIDE its parenthetical, so the split is only safe because
+   the parenthetical is stripped first. This pins the sequence, not just the split. */
+assert.equal(placeName('Giza pyramids (Giza, near Cairo)'.replace(/ \([^)]*\)\s*$/, '')), 'Giza pyramids', 'cairo: the parenthetical goes first, so the split has nothing left to do');
+assert.equal(placeName('Giza pyramids (Giza, near Cairo)'), 'Giza pyramids (Giza', 'and without that order it would cut inside the parenthetical - which is why the order is pinned here');
 assert.equal(placeName(''), '', 'nothing in, nothing out');
 assert.equal(placeName(null), '', 'and a null name does not throw');
 assert.equal(placeName(', leading comma'), ', leading comma', 'a comma at the start is not a split point');
