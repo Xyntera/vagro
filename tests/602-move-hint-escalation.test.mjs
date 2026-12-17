@@ -15,13 +15,18 @@ assert.ok(card.includes('<b>'), 'the card has its one line in a <b>');
 assert.ok(!card.includes('<span'), 'and no span for a second line, which is what the old nudge wrote to');
 
 /* the escalation, evaluated as the function it is rather than matched as text */
+/* #604 the line prints its distance through metres(), so the helper comes with it: the unit is glued to the number and the
+   expected strings below carry a non-breaking space. */
+const mAt = app.indexOf('function metres(');
+assert.ok(mAt > 0, 'the distance helper exists');
+const metres = new Function(app.slice(mAt, app.indexOf('\n}', mAt) + 2) + '\nreturn metres;')();
 const at = app.indexOf('function moveHintEscalation(');
 assert.ok(at > 0, 'the escalation exists');
 const body = app.slice(at, app.indexOf('\n}', at) + 2);
-const moveHintEscalation = new Function(body + '\nreturn moveHintEscalation;')();
-assert.equal(moveHintEscalation('X Layer Spire', 9), 'Drag the pad · X Layer Spire · 9 m', 'it names the place and the distance');
-assert.equal(moveHintEscalation('Eiffel Tower', 36.9), 'Drag the pad · Eiffel Tower · 37 m', 'and rounds the distance the way the chip does');
-assert.equal(moveHintEscalation('Big Ben, Elizabeth Tower', 12), 'Drag the pad · Big Ben, Elizabeth Tower · 12 m', 'a name with a comma needs no article');
+const moveHintEscalation = new Function('metres', body + '\nreturn moveHintEscalation;')(metres);
+assert.equal(moveHintEscalation('X Layer Spire', 9), 'Drag the pad · X Layer Spire · 9\u00a0m', 'it names the place and the distance');
+assert.equal(moveHintEscalation('Eiffel Tower', 36.9), 'Drag the pad · Eiffel Tower · 37\u00a0m', 'and rounds the distance the way the chip does');
+assert.equal(moveHintEscalation('Big Ben, Elizabeth Tower', 12), 'Drag the pad · Big Ben, Elizabeth Tower · 12\u00a0m', 'a name with a comma needs no article');
 assert.equal(moveHintEscalation('', 9), null, 'no name, no claim');
 assert.equal(moveHintEscalation('X Layer Spire', NaN), null, 'no distance, no claim');
 
