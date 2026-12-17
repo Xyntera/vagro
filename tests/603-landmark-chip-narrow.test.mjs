@@ -58,8 +58,14 @@ assert.ok(railPx >= 60 && railPx <= 100, 'the rail is a real column width, got '
 const cap = css.match(/#landmark-hint-text\[data-d\][^{]*\{[^}]*max-width:\s*calc\(100vw - \(12px \+ var\(--lk-rail[^)]*\) \+ 8px \+ 26px\)\)/);
 assert.ok(cap, 'the compact chip cap is built from the rail property plus the margin, the air and the box');
 assert.ok(!/\[data-d\][^{]*\{[^}]*max-width:\s*calc\(100vw - \d+px\)/.test(css), 'and no longer from a bare number');
-const reserve = 12 + railPx + 8 + 26;
-assert.ok(reserve === railPx + 46, 'the reserve is the rail plus 46, got ' + reserve);
+/* #605 a pin that cannot fail is worse than no pin: this line asserted (12 + rail + 8 + 26) === rail + 46, true whatever the
+   rail is. The two assertions above it do the work, so it is gone. */
+
+/* #605 the compact chip's reader is part of this format: it parses "N m" back out of the line and must accept the
+   non-breaking space metres() writes, or the compact styling is silently lost the first time a metres() string reaches it.
+   Grep for the format, not the function. */
+assert.ok(app.includes('/(\\d+)[\\u00a0 ]m\\b/'), 'the compact chip reader accepts a non-breaking space before the unit');
+assert.ok(app.includes("mm[1] + '\\u00a0m'"), 'and rebuilds the distance glued, like the writer does');
 assert.ok(/\[data-d\][^{]*\{[^}]*white-space:\s*normal/.test(css), 'and the line wraps rather than ellipsizing, so a long name is still readable');
 assert.ok(!/\[data-d\][^{]*\{[^}]*text-overflow:\s*ellipsis/.test(css), 'no ellipsis on the compact chip');
 console.log('landmark chip at the narrow widths: ok');
