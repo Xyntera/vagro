@@ -34,5 +34,9 @@ assert.ok(nudge.includes('state._mvSeen'), 'a player who has moved is not nudged
 assert.ok(nudge.includes("missionStep() !== 'stamp'"), 'and a player who has stamped here is not told to go and stamp');
 assert.ok(nudge.includes("querySelector('b')"), 'the nudge writes the line the card actually shows');
 assert.ok(!nudge.includes("querySelector('span')"), 'and no longer writes to an element the card does not have');
+/* #600 the stylesheet kept a rule for that same span. It is dead style for an element that does not exist, and leaving it
+   there is how the next reader concludes the card has a second line. The property: nothing styles a span inside the card. */
+const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+assert.ok(!/#move-hint\s+span\b/.test(css), 'no rule styles a second line the card does not have');
 assert.ok(nudge.includes('moveHintEscalation('), 'it builds the line in one place');
 console.log('move hint escalation: ok');
