@@ -701,6 +701,16 @@ let idleNudgeT = 0;
    The property: once the player has been shown how to walk and has not walked, the card names WHAT to walk to, from the
    same two numbers the chip is already using (the landmark's short name and its distance). One line, same element, no new
    card, and only while the mission is still the stamp - a player who has stamped here is not told to go and stamp. */
+/* #601 the line that names the destination names the place, not its description. "Big Ben, Elizabeth Tower" is 27 characters
+   of which the last 16 are the tower's other name; measured on the live build at 320, 360 and 393, the chip ran under the
+   icon rail at every one of them and clipped mid-word at the two narrowest. The first comma is where a landmark's own name
+   ends and its description begins, in both names in LANDMARK_NAMES that have one (london, singapore), and every other name
+   has none and is returned unchanged. */
+function landmarkPlaceName(name) {
+  const s = String(name == null ? '' : name);
+  const i = s.indexOf(',');
+  return (i > 0 ? s.slice(0, i) : s).trim();
+}
 function moveHintEscalation(name, dist) {
   if (!name || !Number.isFinite(dist)) return null;
   return 'Drag the pad · ' + name + ' · ' + Math.round(dist) + ' m';
@@ -4522,14 +4532,14 @@ function loop(t) {
           lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;
         }
         else { lh.hidden = true; lh.classList.remove('is-share'); if (mb) mb.hidden = true; }
-      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); state._lmName = nmShort; state._lmDist = dist; /* #599 the walk card's escalation reads these two numbers where they are computed, so the card and the chip cannot name different places or different distances */ /* #320 on a phone the chip is the instruction, so Hints on does not put the hundred-character legend in it: that player
+      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const nmPlace = landmarkPlaceName(nmShort); state._lmName = nmPlace; state._lmDist = dist; /* #599 the walk card's escalation reads these two numbers where they are computed, so the card and the chip cannot name different places or different distances */ /* #320 on a phone the chip is the instruction, so Hints on does not put the hundred-character legend in it: that player
          gets the short stamp line like everyone else. The legend keeps its desktop rendering. */
       const phoneInstr = phoneHud && !state._remember;
       const hintsLine = 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler');
-      const plainLine = nmShort + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '');
+      const plainLine = nmPlace + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '');
       /* #318 on a phone the chip IS the instruction, so it wins over the verbose Hints line: that line is a legend, and a
          legend rendered in a 306px chip is a wall of text that runs into the icon rail. */
-      const t = discovery.hudHint || (phoneInstr ? 'Stamp · ' + nmShort + ' · ' + dist + ' m' : (hintsOn ? hintsLine : plainLine));
+      const t = discovery.hudHint || (phoneInstr ? 'Stamp · ' + nmPlace + ' · ' + dist + ' m' : (hintsOn ? hintsLine : plainLine));
       /* #318 whether the chip is carrying an INSTRUCTION is decided here, where the text is chosen, and recorded on the element:
        the phone rule used to test for a "Stamp · " prefix, so with Hints on - where the text is the long hints line - it read
        the chip as a bare distance and showed a player "17 m" with no words at all. */

@@ -39,7 +39,9 @@ assert.ok(app.includes("const stampInstruction = missionStep() === 'stamp' && !(
 assert.ok(app.includes("if (phoneHud && !state._remember) {"), 'and the same one rule carries the words for a returning player (#511 removed the collect requirement)');
 assert.ok(standDown > flagInit, 'and after the flag it reads is initialised');
 /* the chip carries the words, not a bare distance: the CSS prefix only exists while the pill is visible */
-assert.ok(app.includes("'Stamp · ' + nmShort + ' · ' + dist + ' m'"), 'the phone chip names what to do, not just how far');
+/* #601 the chip names the landmark by its own name (nmPlace) rather than its full description (nmShort); the property this
+   pins is unchanged - the phone chip carries words, not a bare distance. */
+assert.ok(app.includes("'Stamp · ' + nmPlace + ' · ' + dist + ' m'"), 'the phone chip names what to do, not just how far');
 /* the phone chip renders attr(data-d), so the instruction has to survive that path too */
 assert.ok(app.includes("(lht.dataset.instr === '1' ? txt : v)"), 'the compact phone chip renders the words when the text is the instruction');
 /* #310 t0 is the tap, not the world: the funnel's first-touch numbers include the wait the player actually had */
