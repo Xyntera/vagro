@@ -1432,29 +1432,54 @@ function collectCountText(have, need) {
    unfinished goal (#256). So the line was written and never seen. This is the smallest thing that gives it the slot:
    one flag syncDailyLine reads, no second element, no scheduler, no toast. The daily line is only stood down while the
    slot is live and it recomputes its own goal afterwards, so nothing in it is reset. */
-function shareSlotLive() {
-  try { return !!(state._shareSlot && state._shareSlot.city === state.city && Date.now() < state._shareSlot.until); }
+const SHARE_SLOT_MS = 6000, SHARE_SLOT_GRACE_MS = 1500; /* #1322 the grace is half a pass: syncDailyLine runs every 3 s, so a
+   deadline of exactly +6000 can be landed on by the closing pass and the visible window collapses to one interval */
+function shareSeen(city) { try { const l = JSON.parse(prefGet('shareSeen', '[]')); return Array.isArray(l) && l.indexOf(city) >= 0; } catch (e) { return false; } }
+function markShareSeen(city) { try { const l = JSON.parse(prefGet('shareSeen', '[]')); const a = Array.isArray(l) ? l : []; if (a.indexOf(city) < 0) { a.push(city); prefSet('shareSeen', JSON.stringify(a.slice(-60))); } } catch (e) {} }
+/* #1322 the refusal list is closed against the ELEMENT, not against the cases we happened to find: the last entry asks
+   whether #landmark-hint-text is actually holding the share line, so any other writer of that chip - the discovery hint,
+   the hints line, the plain line, a writer added next month - refuses by construction. The goal pill is named because it
+   stands the chip down from CSS (style.css:1575) without touching its text, so the element check cannot see it. */
+function shareRefusals() {
+  const fg = $('first-goal'), t = $('landmark-hint-text'), mh = moveHintEl();
+  return [
+    ['mission step', () => !!missionStep()],
+    ['panel', () => !!(state.panel && state.panel !== 'none')],
+    ['walk hint', () => !!(mh && !mh.hidden)],
+    ['card', () => document.body.classList.contains('lk-card-up')],
+    ['goal pill', () => !!(fg && !fg.hidden)],
+    ['another writer', () => !(t && /Share this card\s*$/.test((t.textContent || '').trim()))],
+  ];
+}
+function shareSlotLive(now) {
+  try { now = now || Date.now(); return !!(state._shareSlot && state._shareSlot.city === state.city && now < state._shareSlot.until); }
   catch (e) { return false; }
 }
-function armShareSlot() {
+function armShareSlot(now) {
+  now = now || Date.now();
   try {
-    if (!state._passport || !state._passport[state.city]) return; /* stamped in this city: the state the line is about */
-    if (state._remember) return;                            /* the return line still owns the slot */
-    if (!state._shareSeen) state._shareSeen = {};
-    if (state._shareSeen[state.city]) return;               /* at most once per city per session */
-    if (missionStep()) return;                              /* a mission step is asking for the slot */
-    if (state.panel && state.panel !== 'none') return;       /* a panel owns the screen */
-    const mh = moveHintEl(); if (mh && !mh.hidden) return;   /* the walk hint is asking */
-    if (document.body.classList.contains('lk-card-up')) return; /* a card is up */
-    state._shareSeen[state.city] = 1;
-    state._shareSlot = { city: state.city, until: Date.now() + 6000 };
-  } catch (e) {}
+    if (!state._passport || !state._passport[state.city]) return false; /* stamped in this city: the state the line is about */
+    if (state._remember) return false;                       /* the return line still owns the slot */
+    if (shareSeen(state.city)) return false;                 /* #1322 once per city, period: stored, not per page load */
+    if (state._shareSlot && state._shareSlot.city === state.city && now < state._shareSlot.until) return false;
+    for (const [, refuses] of shareRefusals()) { if (refuses()) return false; }
+    state._shareSlot = { city: state.city, until: now + SHARE_SLOT_MS + SHARE_SLOT_GRACE_MS, rendered: false };
+    return true;
+  } catch (e) { return false; }
 }
 function syncDailyLine() {
   const el = $('daily-line'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
-  if (shareSlotLive()) { el.hidden = true; return; } /* #1321 the share line owns the slot for its six seconds */
-  armShareSlot(); /* #1321 this pass is the only caller: it decides the lull itself and does nothing outside it */
+  /* #1322 arm FIRST and draw in the same pass. The old order checked the live slot before arming, so the arming pass drew
+     the daily line and only the next pass showed the chip: the window was one pass interval, about three seconds, and it
+     closed on the pass that landed exactly on the deadline. The shot is spent when it renders, not when it arms, so a
+     backgrounded tab or a slow frame gives the slot back instead of burning the city's one chance. */
+  armShareSlot();
+  if (shareSlotLive()) {
+    if (!state._shareSlot.rendered) { state._shareSlot.rendered = true; markShareSeen(state.city); }
+    el.hidden = true; return;
+  }
+  if (state._shareSlot && !state._shareSlot.rendered) state._shareSlot = null; /* a window that never drew is given back */
   /* #299 while the return line is up it owns this slot; opening a panel ends it, and it never comes back in this session */
   if (state._remember && state.panel && state.panel !== 'none') state._remember = null; /* #300 a panel ends it */
   /* #321 the return line is about the spire the player just stamped, not about the city they arrive in next. A player who
