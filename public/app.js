@@ -1425,9 +1425,36 @@ function collectCountText(have, need) {
   if (n) { const d = Math.round(n.d); if (d > 1) cs += ' · ' + d + ' m'; }
   return cs;
 }
+/* #1321 the share line gets the slot for six seconds, once per city per session, in the one lull where it is true and
+   nothing else is asking: the player has stamped this city and the traveler step has been given up (missionStep() null).
+   It was measured on the live build that the invite had never rendered at all - in that state the daily line is up, and
+   style.css:1576 stands the chip's text down whenever #daily-line is not [hidden], while syncDailyLine always carries one
+   unfinished goal (#256). So the line was written and never seen. This is the smallest thing that gives it the slot:
+   one flag syncDailyLine reads, no second element, no scheduler, no toast. The daily line is only stood down while the
+   slot is live and it recomputes its own goal afterwards, so nothing in it is reset. */
+function shareSlotLive() {
+  try { return !!(state._shareSlot && state._shareSlot.city === state.city && Date.now() < state._shareSlot.until); }
+  catch (e) { return false; }
+}
+function armShareSlot() {
+  try {
+    if (!state._passport || !state._passport[state.city]) return; /* stamped in this city: the state the line is about */
+    if (state._remember) return;                            /* the return line still owns the slot */
+    if (!state._shareSeen) state._shareSeen = {};
+    if (state._shareSeen[state.city]) return;               /* at most once per city per session */
+    if (missionStep()) return;                              /* a mission step is asking for the slot */
+    if (state.panel && state.panel !== 'none') return;       /* a panel owns the screen */
+    const mh = moveHintEl(); if (mh && !mh.hidden) return;   /* the walk hint is asking */
+    if (document.body.classList.contains('lk-card-up')) return; /* a card is up */
+    state._shareSeen[state.city] = 1;
+    state._shareSlot = { city: state.city, until: Date.now() + 6000 };
+  } catch (e) {}
+}
 function syncDailyLine() {
   const el = $('daily-line'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
+  if (shareSlotLive()) { el.hidden = true; return; } /* #1321 the share line owns the slot for its six seconds */
+  armShareSlot(); /* #1321 this pass is the only caller: it decides the lull itself and does nothing outside it */
   /* #299 while the return line is up it owns this slot; opening a panel ends it, and it never comes back in this session */
   if (state._remember && state.panel && state.panel !== 'none') state._remember = null; /* #300 a panel ends it */
   /* #321 the return line is about the spire the player just stamped, not about the city they arrive in next. A player who
