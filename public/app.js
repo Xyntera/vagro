@@ -1432,10 +1432,23 @@ function collectCountText(have, need) {
    unfinished goal (#256). So the line was written and never seen. This is the smallest thing that gives it the slot:
    one flag syncDailyLine reads, no second element, no scheduler, no toast. The daily line is only stood down while the
    slot is live and it recomputes its own goal afterwards, so nothing in it is reset. */
-const SHARE_SLOT_MS = 6000, SHARE_SLOT_GRACE_MS = 1500; /* #1322 the grace is half a pass: syncDailyLine runs every 3 s, so a
-   deadline of exactly +6000 can be landed on by the closing pass and the visible window collapses to one interval */
-function shareSeen(city) { try { const l = JSON.parse(prefGet('shareSeen', '[]')); return Array.isArray(l) && l.indexOf(city) >= 0; } catch (e) { return false; } }
-function markShareSeen(city) { try { const l = JSON.parse(prefGet('shareSeen', '[]')); const a = Array.isArray(l) ? l : []; if (a.indexOf(city) < 0) { a.push(city); prefSet('shareSeen', JSON.stringify(a.slice(-60))); } } catch (e) {} }
+const SHARE_SLOT_MS = 6000, SHARE_PASS_MS = 3000; /* #1323 the pass interval syncDailyLine runs on */
+const SHARE_SLOT_UNTIL_MS = SHARE_SLOT_MS - SHARE_PASS_MS / 2; /* #1323 4500, not 7500: the window closes on a PASS, so the
+   deadline has to sit between the pass that should draw and the pass that should close. At 7500 the passes at 0, 3000 and 6000
+   all drew and the daily line only came back at 9000 - nine seconds hidden, not six. At 4500 the passes at 0 and 3000 draw and
+   the one at 6000 closes it, which is six seconds on the cadence, five on a throttled five-second one, never nine. */
+function shareSeen(city) {
+  /* #1323 the memory list is not a cache of the pref, it is the fallback: prefSet swallows a failed write (Safari private mode,
+     a full quota, storage disabled), and a stored flag that fails open hides the daily line almost continuously and leaves the
+     share line owning the slot for good. The session still remembers even when the store does not. */
+  if (state._shareSeenMem && state._shareSeenMem.indexOf(city) >= 0) return true;
+  try { const l = JSON.parse(prefGet('shareSeen', '[]')); return Array.isArray(l) && l.indexOf(city) >= 0; } catch (e) { return false; }
+}
+function markShareSeen(city) {
+  if (!state._shareSeenMem) state._shareSeenMem = [];
+  if (state._shareSeenMem.indexOf(city) < 0) state._shareSeenMem.push(city);
+  try { const l = JSON.parse(prefGet('shareSeen', '[]')); const a = Array.isArray(l) ? l : []; if (a.indexOf(city) < 0) { a.push(city); prefSet('shareSeen', JSON.stringify(a.slice(-60))); } } catch (e) {}
+}
 /* #1322 the refusal list is closed against the ELEMENT, not against the cases we happened to find: the last entry asks
    whether #landmark-hint-text is actually holding the share line, so any other writer of that chip - the discovery hint,
    the hints line, the plain line, a writer added next month - refuses by construction. The goal pill is named because it
@@ -1452,18 +1465,19 @@ function shareRefusals() {
   ];
 }
 function shareSlotLive(now) {
-  try { now = now || Date.now(); return !!(state._shareSlot && state._shareSlot.city === state.city && now < state._shareSlot.until); }
+  try { if (now === undefined) now = Date.now(); /* #1323 not `now ||`: a simulated clock that starts at 0 is silently replaced by the real one */
+    return !!(state._shareSlot && state._shareSlot.city === state.city && now < state._shareSlot.until); }
   catch (e) { return false; }
 }
 function armShareSlot(now) {
-  now = now || Date.now();
+  if (now === undefined) now = Date.now();
   try {
     if (!state._passport || !state._passport[state.city]) return false; /* stamped in this city: the state the line is about */
     if (state._remember) return false;                       /* the return line still owns the slot */
     if (shareSeen(state.city)) return false;                 /* #1322 once per city, period: stored, not per page load */
     if (state._shareSlot && state._shareSlot.city === state.city && now < state._shareSlot.until) return false;
     for (const [, refuses] of shareRefusals()) { if (refuses()) return false; }
-    state._shareSlot = { city: state.city, until: now + SHARE_SLOT_MS + SHARE_SLOT_GRACE_MS, rendered: false };
+    state._shareSlot = { city: state.city, until: now + SHARE_SLOT_UNTIL_MS, rendered: false };
     return true;
   } catch (e) { return false; }
 }
