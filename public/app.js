@@ -7839,7 +7839,7 @@ function freezeBeatStart() {
 function freezeStop() { clearInterval(freezeTimer); freezeTimer = null; freezeBeatStop(); }
 function freezeOpen() { freezeStop(); freezePoll(); freezeTimer = setInterval(freezePoll, 500); }
 async function freezeCall(path, body) {
-  if (!state.account || !state.account.token) { pushToast('Join first to play'); return; }
+  if (!state.account || !state.account.token) { refuse('Join first to play'); return; }
   if (freezeBusy) return; freezeBusy = true;
   const seq=++freezeSeq, me=state.account.playerId; freezeBarrier=seq;
   try {
