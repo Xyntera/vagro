@@ -5020,7 +5020,15 @@ function showArrival(nm) {
          so the line and the cue used to fire every time the player walked back to the same landmark. The #1331 comment
          claimed once per trail and the code did not: showArrival is per arrival, guarded only by _lmArrived, which resets on
          a city change. Announced once per trail, ever, by a pref keyed on the trail's own name. */
-      else if (prefGet('trailann:' + t.name, '') !== '1') { prefSet('trailann:' + t.name, '1'); pushToast(t.name + ' complete. Badge earned in your Passport.', 'trail-progress'); try { sfxTrail(); } catch (e) {} }
+      /* #1344 the guard has to fail closed when storage does. prefSet swallows a failed write and prefGet returns the default,
+         so with storage blocked - private mode, quota, storage switched off - the pref read back empty every time and the
+         same trail announced on every arrival: the exact defect #1322 fixed for the share window. The in-memory set is the
+         authority for this session; the pref only carries it across reloads. Per device, not per account, on purpose: the
+         announcement is about what this screen has already told the person holding it, and a second player on the same
+         device should not be told a trail they never walked is complete. */
+      else if (!(state._trailAnn && state._trailAnn[t.name]) && prefGet('trailann:' + t.name, '') !== '1') {
+        (state._trailAnn = state._trailAnn || {})[t.name] = 1; prefSet('trailann:' + t.name, '1');
+        pushToast(t.name + ' complete. Badge earned in your Passport.', 'trail-progress'); try { sfxTrail(); } catch (e) {} }
       break;
     }
     { const tl = $('la-trail'); if (tl) {
