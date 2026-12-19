@@ -2272,7 +2272,7 @@ function inviteWire() {
 async function inviteFallback() {
   let id = '';
   try { const q = new URLSearchParams(location.search); id = q.get('ref') || q.get('join') || ''; } catch { /* no url: nothing to resolve */ }
-  if (!/^p_[a-z0-9]{6,40}$/i.test(id) || id === state.account?.playerId) { pushToast('That invite has expired.', 'invite', true); return; }
+  if (!/^p_[a-z0-9]{6,40}$/i.test(id) || id === state.account?.playerId) { pushToast('That invite has expired.', 'invite', true); try { sfxNo(); } catch (e) {} return; }
   try {
     const p = await boundedRead('/players/' + encodeURIComponent(id));
     const city = p && p.player && p.player.city;
@@ -2289,7 +2289,7 @@ async function inviteFallback() {
       else { pushToast(lastIn, 'invite', true); return; }
     }
   } catch { /* a failed lookup falls through to the hub, never to an error */ }
-  pushToast('That invite has expired. You are in the hub.', 'invite', true);
+  pushToast('That invite has expired. You are in the hub.', 'invite', true); try { sfxNo(); } catch (e) {}
 }
 async function inviteFromUrl() { let c = ''; try { c = new URLSearchParams(location.search).get('invite') || ''; } catch {} if (c) { const ok = await invitePeek(c); if (!ok) { const pn = $('invite-panel'); if (pn) pn.hidden = true; await inviteFallback(); } } }
 /* #76 invite link: vagro.xyz/?join=<inviter id> puts you next to the inviter if they were seen in the last 5 minutes. Runs once per page load; any failure leaves the normal spawn. */
