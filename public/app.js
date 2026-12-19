@@ -1639,6 +1639,10 @@ function syncDailyLine() {
      watched the line silently become "Say hello in chat" without finishing anything. One goal stays put until it is
      done or the player changes city; only then does the next one step up. */
   if (state._dailyCity !== state.city) { state._dailyCity = state.city; state._dailyKey = null; }
+  /* #1348 the held goal is session state and nothing cleared it when the day rolled, so a tab left open past midnight kept
+     yesterday's goal in the slot while the rotation - and therefore the panel - had already moved to today's. The hold is for
+     one day, so it ends with the day. */
+  if (state._goalDay !== s.day) { state._goalDay = s.day; state._dailyKey = null; }
   /* #1338 company arriving has to change the slot, not only company leaving. _online is 1 before the first world poll, so a
      player who joins a city that already has people had chat filtered out of the pick before the poll came back and never
      saw it again. The held goal is released when the set changes only if the player has not started it - #309's rule that a
@@ -1689,7 +1693,10 @@ function renderGoals() {
   const dayIdx = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000) % GOALS.length; /* #375 the player's own day */
   const order = GOALS.slice(dayIdx).concat(GOALS.slice(0, dayIdx));
   const pick = order.find(g => (s.n[g[0]] || 0) < g[2] && offeredKeys.has(g[0])); /* #374 the goal the day is about, chosen from the same rotation and the same set as the slot */
-  const feat = pick ? pick[0] : null;
+  /* #1348 the marker is the slot's own answer, not a second computation of it. The slot holds a goal (#309) and only falls back
+     to the rotation, so recomputing here disagreed in the two cases that matter: a held goal with progress when company
+     arrives, and a tab left open past midnight. Two surfaces describing the same day must not be able to disagree. */
+  const feat = (state._dailyKey && offeredKeys.has(state._dailyKey)) ? state._dailyKey : (pick ? pick[0] : null);
   for (const [k, label, need] of GOALS) {
     const on = offeredKeys.has(k), n = Math.min(s.n[k] || 0, need), done = n >= need;
     const li = document.createElement('li'); li.className = 'gl-item' + (done ? ' is-done' : '') + (k === feat ? ' is-today' : '');
