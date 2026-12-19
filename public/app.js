@@ -5271,7 +5271,7 @@ async function postcardsShow(city, opts) {
     const w = document.createElement('b'); w.textContent = (c.mine ? 'You' : (c.author || 'An explorer')) + (c.mine ? ' \u00b7 your line' : (c.country ? ' \u00b7 ' + c.country : ''));
     const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'lk-pc-report'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report this postcard');
     rb.addEventListener('click', async () => { /* #373 one tap: the line goes for this player, and two reports hide it for everyone */
-      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); } else refuse('Could not report that'); } catch { refuse('Could not report that'); }
+      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); } else refuse('Could not report that', 'report', true); } catch (e) { refuse(e && e.status >= 400 && e.status < 500 && e.message ? e.message : 'Could not report that', 'report', true); }
     });
     const foot = document.createElement('div'); foot.className = 'lk-pc-foot'; foot.append(w, rb);
     d.append(t, foot); wrap.append(d);
@@ -5361,8 +5361,14 @@ setInterval(() => { try { const el = $('landmark-arrival'); document.body.classL
            in, the passport line says what is true. */
         { const sub = $('la-sub'); if (sub) { sub.dataset.base = 'In your passport \u00b7 your line is here'; sub.textContent = sub.dataset.base; } }
         postcardsShow(state.city); clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
-      else refuse((r && r.error) || 'Could not post that');
-    } catch { refuse('Could not post that'); }
+      else refuse((r && r.error) || 'Could not post that', 'postcard', true);
+    } catch (e) {
+      /* #1383 api() throws on any non-2xx, so the branch above never sees a refusal: the 429 ("a few postcards an hour is
+         plenty") and the 422 ("keep it friendly: no links, handles or contact details") both arrived as "Could not post
+         that". The server's own sentence is the useful one, so a 4xx says it and only a failure keeps the generic line -
+         the same rule the chat box uses. */
+      refuse(e && e.status >= 400 && e.status < 500 && e.message ? e.message : 'Could not post that', 'postcard', true);
+    }
     finally { sb.disabled = false; }
   });
 } }
