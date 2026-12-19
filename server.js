@@ -501,6 +501,12 @@ async function initPostgres(databaseUrl) {
     async getShareCard(id) { const r = await pool.query('SELECT id, player_id, city, at_slug, title, jpeg, bytes FROM share_cards WHERE id=$1', [id]); return r.rows[0] || null; },
     /* #373 a report is one tap and one row per player per card; the second report hides the card from every reader */
     async reportPostcard(cardId, playerId) {
+      /* #1388 a report is a claim about a card that exists. Nothing here checked that, and a card id is public (it is in the
+         card's own row and in the reads it takes), so any id - a forged one, or one from a list that is no longer current -
+         came back `{ok:true, reports:1}` and the client took the card off the screen with "Reported". The id is checked
+         against postcards before the report is written, so a report nobody can see is neither confirmed nor stored. */
+      const card = await pool.query('SELECT id FROM postcards WHERE id=$1', [cardId]);
+      if (!card.rowCount) return null;
       await pool.query('INSERT INTO postcard_reports (postcard_id, player_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [cardId, playerId]);
       const r = await pool.query('SELECT count(*)::int AS n FROM postcard_reports WHERE postcard_id=$1', [cardId]);
       const n = r.rows[0].n;
@@ -1774,6 +1780,7 @@ async function handleApi(req, res, url, parts) {
       if (!Number.isFinite(id) || id <= 0) return send(res, 400, { error: 'unknown postcard' });
       if (!hit(reportHits, player.id, Date.now(), 3600000, 20)) return send(res, 429, { error: 'too many reports, try again later' });
       const r = await store.reportPostcard(Math.trunc(id), player.id);
+      if (!r) return send(res, 404, { error: 'that postcard is gone' }); /* #1388 no card, no confirmation */
       return send(res, 200, { ok: true, ...r });
     }
     if (HASH_TOKENS && authRes === 'legacy') { const h = hashToken(String(req.headers.authorization).slice(7)); await store.setToken(player.id, h, player.token); player.token = h; }
