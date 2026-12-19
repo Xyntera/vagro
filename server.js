@@ -1891,7 +1891,6 @@ async function handleApi(req, res, url, parts) {
     }
 
     if (action === 'chat') { /* world text chat: global room + one room per city; in-memory, last 100 per room */
-      try { await store.markArrival(player.id, 'chat'); } catch { /* measurement only */ }
       const now = Date.now();
       if (req.method === 'POST') {
         if (!hit(chatHits, player.id, now, 60000, CHAT_RATE)) return send(res, 429, { error: 'too many messages' });
@@ -1903,6 +1902,11 @@ async function handleApi(req, res, url, parts) {
         if (Safety.badWords(text) || Safety.contactInfo(text)) return send(res, 422, { error: 'keep it friendly: no bad words, links or phone numbers' });
         const m = { id: ++chatSeq, at: new Date(now).toISOString(), sender: player.id, name: player.name, body: text };
         const r = chatRoom(room); r.msgs.push(m); if (r.msgs.length > CHAT_KEEP) r.msgs.splice(0, r.msgs.length - CHAT_KEEP);
+        /* #1375 the arrival mark is written where the fact is known - the message was accepted - not at the top of the
+           route. It used to run before the rate-limit check and before any validation, so a 429, an empty body, an unknown
+           room or a safety rejection all told the arrivals record that this player had chatted. That column is what the
+           funnel and the returning-session watch read, so a rejected first message read as a player who talked. */
+        try { await store.markArrival(player.id, 'chat'); } catch { /* measurement only */ }
         return send(res, 201, { message: m });
       }
       if (req.method === 'GET') {
