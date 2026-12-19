@@ -39,6 +39,17 @@ assert.match(net, /p\.label\.el\.style\.display = 'block'/, 'and its label comes
 assert.match(net, /state\.apiDown = true/, 'the session is marked as offline');
 assert.match(net, /refuse\('Not saved - you are offline\./, 'and the player is told once, as a refusal');
 
+/* #1382b the rig found what the code could not: a restored gem under the player's feet is collected again on the next frame,
+   so the counter ran 15 -> 440 in under three seconds and the goal completed off collects that never happened. The guard has
+   to come before anything is consumed, and the restore has to hold the next attempt. */
+const guard = body.indexOf('navigator.onLine === false');
+assert.ok(guard > 0, 'the offline guard exists');
+assert.ok(guard < body.indexOf('p.alive = false'), 'and comes before the pickup is consumed');
+assert.ok(guard < body.indexOf("markStep('pickup')"), 'and before the funnel mark');
+assert.ok(guard < body.indexOf('bumpGoal('), 'and before the goal is bumped');
+assert.match(body.slice(guard, guard + 400), /refuse\('Not saved - you are offline\./, 'it refuses with the same words');
+assert.match(net, /state\._collectHoldUntil = Date\.now\(\) \+ 30000/, 'and the restore holds the next attempt for a while');
+
 /* the branch is a branch: the refusals the server really gave are not swept into it */
 assert.match(body, /if \(st === 410\)/, '410 still runs recovery');
 assert.match(body, /st===429\)pauseCollectingRate\(\)/, '429 still pauses the rate');
