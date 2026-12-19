@@ -49,7 +49,7 @@ test('the tap turns the camera, and not only when the mission queue says collect
   const tap = app.slice(i, i + 1200);
   assert.match(tap, /state\._dailyKey === 'collect' \|\| missionStep\(\) === 'collect'/, 'the line own goal decides');
   assert.match(tap, /const p = nearestPickupPoint\(\)/, 'the target is the same nearest live pickup the count reads');
-  assert.match(tap, /cam\.yaw = Math\.atan2\(p\.x - player\.x, p\.z - player\.z\)/, 'one shot yaw, no easing target');
+  assert.match(tap, /cam\.yaw = bearingTo\(p\.x, p\.z\)/, 'one shot yaw, no easing target'); /* #1372 through the shared bearing helper */
   assert.match(tap, /pushToast\(Math\.round\(p\.d\) \+ ' m that way'/, 'and it says how far');
 });
 
