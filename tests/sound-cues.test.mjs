@@ -17,10 +17,10 @@ for (const c of cues) {
 const wired = [
   ['chat send', /chatAppend\(\[r\.message\]\);.*sfxSend\(\)/],
   ['direct message send', /await dmApi\('\/dm'.*sfxSend\(\)/],
-  /* #1359 the join cue moved off the render line and behind the await, so this points at the two places it can now play:
-     the synchronous transport, and the success path of the LiveKit join */
-  ['voice join', /if \(V\.transport !== 'livekit'\) sfxVoice\(true\)/],
-  ['voice join (livekit)', /await voiceLiveKitJoin\(session, listenOnly\); sfxVoice\(true\)/],
+  /* #1359 the join cue moved off the render line and behind the await. #1378 then removed the second place it could play:
+     the non-LiveKit transport rang it for a player who could hear nobody, and is now a refusal. One place left, and it is
+     the success path. */
+  ['voice join', /await voiceLiveKitJoin\(session, listenOnly\); sfxVoice\(true\)/],
   ['voice leave', /if\(wasOn\)sfxVoice\(false\)/],
   ['rain starts', /if \(on\) sfxThunder\(\)/],
   ['clip starts', /if \(ok\) \{ sfxShutter\(true\)/],
