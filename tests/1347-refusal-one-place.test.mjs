@@ -23,7 +23,11 @@ const uses = [...app.matchAll(/refuse\(/g)].length - 1;
 assert.ok(uses >= 20, 'refusals go through the helper: ' + uses);
 
 /* the failure lines that used to be silent now refuse, checked by the words rather than a list of line numbers */
-const failureWords = /Could not |Climb out of|Land first|expired|too low|dry ground|is not in a car|Walk closer|Park your own|unavailable|Nobody has walked/;
+/* A WORD LIST, NOT A PROOF. It cannot see a refusal that arrives as a variable (cancelTaxi's eight messages), and it cannot
+   tell an empty state from a refusal: "Nobody has walked in here yet" was swept in here by its words in #1347 and had to be
+   taken back out in #1350 because the player was being told a true fact, not refused. Treat a pass here as "the failures that
+   are worded this way are cued", never as "the class is closed". #1351 replaces the vocabulary with a kind on the toast. */
+const failureWords = /Could not |Climb out of|Land first|expired|too low|dry ground|is not in a car|Walk closer|Park your own|unavailable/;
 const offenders = [];
 for (const m of app.matchAll(/pushToast\(/g)) {
   const line = app.slice(m.index, app.indexOf('\n', m.index));
