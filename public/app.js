@@ -2386,6 +2386,10 @@ async function inviteJoin() {
     if (r.city !== state.city) { const ok = await loadCity(r.city); if (!ok || state.city !== r.city) return; }
     if (!player) return;
     player.x = r.x + 2.5; player.z = r.z + 2; cam.target.set(player.x, 1.6, player.z);
+    /* #1370 you arrive beside your friend, so look at them. The camera keeps whatever yaw the tab loaded with, which is the
+       spawn direction of a city you are no longer standing in - a player who taps a join link lands next to their friend
+       facing a wall and has to turn around to find out where they are. Same formula as the "N m that way" line. */
+    cam.yaw = Math.atan2(r.x - player.x, r.z - player.z);
     pushToast('You joined your friend here.', 'invite', true);
   } catch {}
 }
