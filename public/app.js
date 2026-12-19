@@ -1098,7 +1098,17 @@ function bumpGoal(key, city, amt, opts) {
     if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) { prefSet('fgoal', '1'); state._fgNext = true; } syncFirstGoal(); } /* #326 the pill cached _fgNext as false at the first sync of the session, so finishing the stamp left it reading "Done" with no next step: set it here, at the moment the stamp lands */ /* #163 #209 once stamped, the welcome goal never comes back */
     if (s.n[key] >= g[2]) { /* #249 a caller that shows the news itself (the arrival card) passes quiet, so the player sees one element instead of a card and a toast stacked under it */
       if (!(opts && opts.quiet)) { pushToast('Goal done: ' + g[1], 'goal'); sfxGoal(false); } /* #1325 the toast has words; this is the part that carries across the room. Quiet stays quiet: the caller is showing its own news and, for a stamp, its own cue. */
-      if (goalsOffered().every(x => (s.n[x[0]] || 0) >= x[2])) setTimeout(() => { pushToast('All of today\'s goals done. See you tomorrow.', 'goal'); sfxGoal(true); }, 1200);
+      if (goalsOffered().every(x => (s.n[x[0]] || 0) >= x[2])) {
+        /* #1362 the greeting is retired here, where the fact is known, not in the pill's render. #1361 set the mark inside
+           syncFirstGoal, in a branch that needs the greeting to be on screen at the instant the day closes - and the one goal
+           most likely to close the day last, "Visit 2 cities", completes during a crossing, when the pill is hidden and the
+           700ms interval skips the render entirely. So the mark was skipped on exactly the path it was written for.
+           Consequence, deliberate: the mark is per session, so a tab left open across midnight gets no greeting for the new
+           day while the slot and the panel reset to it. That is the second long-lived-tab consequence in two days, after the
+           slot moving at midnight (#1348); both are "the session is the session" and both are written down where they happen. */
+        if (state._returning) state._fgWelcomeDone = 1;
+        setTimeout(() => { pushToast('All of today\'s goals done. See you tomorrow.', 'goal'); sfxGoal(true); }, 1200);
+      }
       return true;
     }
   } catch { /* goals are cosmetic */ }
@@ -1419,7 +1429,7 @@ function syncFirstGoal(dist) {
       if (el.hidden) el.hidden = false;
       return;
   } }
-  if (el.dataset.welcome === '1') { el.dataset.welcome = ''; state._fgWelcomeDone = 1; if (!el.hidden) el.hidden = true; return; } /* #217 all five done: the line retires */ /* #1361 and it stays retired for the session */
+  if (el.dataset.welcome === '1') { el.dataset.welcome = ''; if (!el.hidden) el.hidden = true; return; } /* #217 all five done: the line retires */ /* #1362 the session mark is written where the day closes, not here */
   /* #214 after the first stamp the same pill points at the next real step, and retires when the player actually arrives somewhere new */
   if (state._fgNext == null) state._fgNext = prefGet('fgoal', '0') === '1';
   /* #251 second mission: find the little traveler already hiding beside the spire. In this city, finishable in under a minute, no new system. */
