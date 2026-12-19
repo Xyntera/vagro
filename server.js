@@ -384,7 +384,7 @@ async function initPostgres(databaseUrl) {
         [id, city || null, Number(x) || 0, Number(z) || 0]);
     },
     /* #381 the day a traveler was met is the player's own day, the same clock the streak uses */
-    async claimTraveler(playerId, city, day) { const r = await pool.query('INSERT INTO traveler_meets (player_id, city, day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city, day]); return r.rowCount > 0; },    async claimTraveler(playerId, city, day) { const r = await pool.query('INSERT INTO traveler_meets (player_id, city, day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city, day]); return r.rowCount > 0; },
+    async claimTraveler(playerId, city, day) { const r = await pool.query('INSERT INTO traveler_meets (player_id, city, day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING player_id', [playerId, city, day]); return r.rowCount > 0; }, /* #1385 the same method was written twice in this object literal; the second copy won and the first was dead */
     /* #241b the same fix one surface over: the traveler meet row and its payout move together, so a met traveler can never
        be recorded with no points. Taken as part of the #241 work rather than as its own issue. */
     async claimTravelerPaid(playerId, city, day, points) {
@@ -1729,6 +1729,13 @@ async function handleApi(req, res, url, parts) {
       const body = await readBody(req);
       const city = String(body.city || '');
       if (!CITIES.some(c => c[0] === city)) return send(res, 400, { error: 'unknown city' });
+      /* #1385 the payout is for meeting the traveller who is here, so the player has to be here. Without this the route
+         answered for any city in the world, and one player could meet every city's traveller in a day from one spot.
+         What the check reads - the last city this player's ping reported - is itself the client's word, so this raises the
+         cost of the abuse rather than proving where anyone stands; proving it would mean validating a recorded position,
+         which is more machinery than a 20-60 point payout carries. Say that plainly rather than implying the hole is shut. */
+      const here = arrivalCity.get(player.id) || player.city || '';
+      if (city !== here) return send(res, 409, { error: 'You have to be in ' + ((CITIES.find(c => c[0] === city) || [])[1] || city) + ' to meet the traveller there.' });
       const last = await store.recentArrival(city, player.id);
       if (!last) return send(res, 200, { ok: true, none: true, awarded: 0, points: Number(player.points) || 0 });
       const who = await store.getPlayer(last.player_id);
@@ -1738,7 +1745,10 @@ async function handleApi(req, res, url, parts) {
       const agoMin = Math.max(0, Math.round((Date.now() - Date.parse(last.joined_at)) / 60000));
       const km = last.from_city ? kmBetween(last.from_city, city) : null;
       const pts = km == null ? 20 : travelerReward(km);
-      const day = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000);
+      /* #1385 the day is the server's, not the client's. player.tzOffset comes from the join and ping bodies, so flipping it
+         moved the day boundary and the same traveller paid twice on the same real day. streak.js already says days are UTC
+         calendar days and the client never decides; this key now follows the same rule. */
+      const day = dayOf(Date.now());
       /* #241b one call, one transaction: the meet row and its payout cannot come apart, so a met traveler is never
          recorded with no points. Same fix as the stamp, one surface over. */
       const claim = await store.claimTravelerPaid(player.id, city + ':' + last.player_id, day, pts);
