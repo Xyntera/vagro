@@ -402,9 +402,11 @@ function sfxTrail() { /* #1331 finishing a trail is a badge and a line in the pa
 function sfxReturn() { /* #1330 the returning player's one line - what happened while they were away - is the only thing on the
    screen that is about them, and it arrived in a deliberately quiet toast with no sound at all. Two warm notes a fifth apart,
    higher and rounder than the connection cue's rising pair and lower than the goal chime, so a welcome is not a reward and not
-   a status change. Fires once per session: the caller sets state._welcomed before it speaks, and the read can run again on the
+   a status change. #1333: they were 659 and 988, which is the invite cue note for note - a welcome and an invite arriving as the
+   same sound - so the pair moved to 635 and 1014 - and not to the first pair I tried, which the gate refused because its upper note
+   sat inside the mute cue's own note by less than the palette bar (#501, #539, #542) allows. Fires once per session: the caller sets state._welcomed before it speaks, and the read can run again on the
    same screen. Through chime(), so mute, the volume pref, Low data and the unlocked-context rule apply. */
-  chime([659, 988], .13, 'sine', { gain: .1 });
+  chime([635, 1014], .13, 'sine', { gain: .1 });
 }
 function sfxSaveLost() { /* #1329 the two session-recovery lines are the worst news the game can give a player - the server
    forgot the session, or it cannot be reached and nothing will save - and both arrived in a toast with no sound, on a screen
