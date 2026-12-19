@@ -9,9 +9,12 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
-const at = app.indexOf("else if (prefGet('trailann:'");
+/* found by the line it prints, then walked back to its enclosing else-if, so a change to the guard's shape (as #1344 made)
+   does not break the test that checks the guard's meaning */
+const lineAt = app.indexOf('complete. Badge earned in your Passport.');
+assert.ok(lineAt > 0, 'the completion line exists');
+const at = app.lastIndexOf('else if (', lineAt);
 assert.ok(at > 0, 'the completion branch is guarded by a per-trail flag');
-/* the branch, brace-matched, with the leading `else ` dropped so it can run on its own */
 const open = app.indexOf('{', at);
 let depth = 0, i = open;
 for (; i < app.length; i++) {
@@ -22,10 +25,11 @@ const branch = app.slice(app.indexOf('if (', at), i + 1);
 
 const store = new Map();
 const toasts = [], cues = [];
-const run = new Function('prefGet', 'prefSet', 'pushToast', 'sfxTrail', 't', branch);
+const run = new Function('prefGet', 'prefSet', 'pushToast', 'sfxTrail', 'state', 't', branch);
 const t = { name: 'Riverside' };
+const state = {};
 const call = () => run(k => (store.has(k) ? store.get(k) : undefined), (k, v) => store.set(k, v),
-  (...a) => toasts.push(a), () => cues.push(1), t);
+  (...a) => toasts.push(a), () => cues.push(1), state, t);
 
 call();
 assert.equal(toasts.length, 1, 'the first arrival at a finished trail announces it');
@@ -36,8 +40,8 @@ assert.equal(cues.length, 1, 'and does not play the cue again');
 
 /* per trail, not per session: a second trail still gets its own announcement */
 run(k => (store.has(k) ? store.get(k) : undefined), (k, v) => store.set(k, v),
-  (...a) => toasts.push(a), () => cues.push(1), { name: 'Coastline' });
+  (...a) => toasts.push(a), () => cues.push(1), state, { name: 'Coastline' });
 assert.equal(toasts.length, 2, 'another trail still announces');
 
 /* and the cue lives inside the guarded branch, so it cannot outrun the line */
-assert.ok(/prefSet\('trailann:' \+ t\.name, '1'\);[\s\S]*sfxTrail\(\)/.test(branch), 'the flag is written before the cue');
+assert.ok(/prefSet\('trailann:' \+ t\.name, '1'\)[\s\S]*sfxTrail\(\)/.test(branch), 'the flag is written before the cue');
