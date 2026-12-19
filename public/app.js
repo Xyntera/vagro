@@ -378,6 +378,12 @@ function badgeCueGain(n) { return n <= 1 ? .2 : n === 2 ? .1 : 0; }
    From day two the pill gets two notes rising 855 to 1141, a fifth at least 49 cents from every number the other cues play,
    so it is not the pickup ladder and not the badge bell. Fired once per session, on the pill becoming visible, because
    showVisit can run again on the same screen and a repeat would be a cue for a refresh rather than for the streak. */
+function sfxNet(back) { /* #1327 the world poll going stale and coming back was a banner and a toast with no sound, and that is the one
+   state where a player needs to know before they blame the game for being broken. Falling pair when the connection goes, rising
+   pair when it returns - two different events, two different cues, the same family. Through chime(), so mute, the volume pref,
+   Low data and the unlocked-context rule all apply. */
+  chime(back ? [523, 784] : [392, 262], .12, 'sine', { gain: .12 });
+}
 function sfxPickup() { /* #1326 a pickup is the most repeated action in the game and it was silent: the sparkles and the pop-out
    carry it visually, and a player collecting five in a row heard nothing. Two short notes a fifth apart, triangle so it is
    brighter than the hop, and a few cents of pitch spread per pickup (#490) because five identical blips in a row beat against
@@ -3093,6 +3099,7 @@ function taxiStep(dt) {
 /* ---------- remotes ---------- */
 let worldConnection=null,worldSnapshotStale=false;
 function worldConnectionStatus(stale){
+ if (stale !== worldSnapshotStale) { try { sfxNet(!stale); } catch (e) {} } /* #1327 only a real change speaks: the banner also toggles with stage and transit, and a cue on every call would fire on entering a panel */
  worldSnapshotStale=stale;
  for(const R of remotes.values()){R.tag.el.innerHTML=R.base+(stale?' <span>· last known</span>':R.emote?' <span class="lk-emote">· '+EMO[R.emote]+'</span>':'');}
  if(!worldConnection){worldConnection=document.createElement('aside');worldConnection.id='world-connection';worldConnection.setAttribute('role','status');const text=document.createElement('span');text.textContent='Nearby players are not updating. Their positions may be old. Shared beach balls are paused. What you do now may not be saved. You can keep exploring.'; /* #330 the banner told the player about everyone else and never about their own move: a dead connection that looks alive is the one thing they cannot diagnose, and this is the sentence that says it */const retry=document.createElement('button');retry.type='button';retry.textContent='Retry connection';retry.onclick=async()=>{retry.disabled=true;try{await ping();await pollWorld();}finally{retry.disabled=false;}};worldConnection.append(text,retry);document.body.append(worldConnection);}
