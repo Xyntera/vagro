@@ -1113,6 +1113,11 @@ function goalsLeft() {
 }
 function fgWelcome() {
   if (!state._returning) return null;
+  /* #1361 a greeting retires for the session once the goals it counts are done. #1338 made the offered set grow when company
+     arrives, so a player who finished their four goals alone could finish the day, read "All of today's goals done", and then
+     see "Welcome back. 1 daily goal left" reappear the moment someone joined the city - the greeting for an arrival that had
+     already been greeted. The slot still picks the newly offered goal; it just does not re-greet them. */
+  if (state._fgWelcomeDone) return null;
   const left = goalsLeft(); if (!left) return null;
   const nm = (state.account && state.account.name) || '';
   return { label: nm ? 'Welcome back, ' + nm + '.' : 'Welcome back.', count: left + (left === 1 ? ' daily goal left' : ' daily goals left') };
@@ -1414,7 +1419,7 @@ function syncFirstGoal(dist) {
       if (el.hidden) el.hidden = false;
       return;
   } }
-  if (el.dataset.welcome === '1') { el.dataset.welcome = ''; if (!el.hidden) el.hidden = true; return; } /* #217 all five done: the line retires */
+  if (el.dataset.welcome === '1') { el.dataset.welcome = ''; state._fgWelcomeDone = 1; if (!el.hidden) el.hidden = true; return; } /* #217 all five done: the line retires */ /* #1361 and it stays retired for the session */
   /* #214 after the first stamp the same pill points at the next real step, and retires when the player actually arrives somewhere new */
   if (state._fgNext == null) state._fgNext = prefGet('fgoal', '0') === '1';
   /* #251 second mission: find the little traveler already hiding beside the spire. In this city, finishable in under a minute, no new system. */
