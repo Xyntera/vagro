@@ -19,9 +19,14 @@
 Index: `(player_id, started_at)`. Retention: rows older than **30 days** are deleted, swept at most once an hour on insert.
 The funnel only needs recent sessions, so it does not keep history.
 
-`arrivals` is a different table with a different meaning: **one row per player**, the social record behind the welcome line
-("N people walked into your city") and the traveler card (which reads the newest row's `from_city`). It must never be keyed
-per session, and nothing in the funnel writes to it.
+`arrivals` is a different table with a different meaning: **one row per session**, keyed on `session_id`, the social record
+behind the welcome line ("N people walked into your city") and the traveler card (which reads the newest row's `from_city`).
+Nothing in the funnel writes to it.
+
+#1379 corrects this line: it said "one row per player", which the schema has never been. Measured on 20 Dec 2026 - 665
+arrival rows across 128 accounts, `session_id` as the primary key. Read it as a session record: a per-player rate computed
+over `arrivals` divides session rows by nothing and comes out several times too high. For "one row per player", aggregate
+`arrivals` by `player_id`, or use `players` itself.
 
 ## The load sample, and which taps count
 
