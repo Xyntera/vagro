@@ -378,6 +378,12 @@ function badgeCueGain(n) { return n <= 1 ? .2 : n === 2 ? .1 : 0; }
    From day two the pill gets two notes rising 855 to 1141, a fifth at least 49 cents from every number the other cues play,
    so it is not the pickup ladder and not the badge bell. Fired once per session, on the pill becoming visible, because
    showVisit can run again on the same screen and a repeat would be a cue for a refresh rather than for the streak. */
+function sfxGoal(allDone) { /* #1325 a daily goal completing was a toast and nothing else, in a game where the stamp, the streak,
+   the drop and the badge all speak. Two rising notes for one goal, three for the fifth - the same family as the streak chime but
+   a different shape, so the player hears which kind of thing happened without reading the line. Goes through chime(), so mute,
+   the volume pref, Low data and an unlocked audio context apply exactly as they do to every other cue. */
+  chime(allDone ? [659, 880, 1319] : [784, 1047], .11, 'sine', { gain: .12 });
+}
 function sfxStreak() { chime([855, 1141], .12, 'sine'); }
 /* #519 the invite panel was the one action in the HUD that did nothing you could hear: the code appears after a round trip,
    so the panel's text changes with no other signal that anything happened, and a player who tapped Invite on a slow
@@ -1012,8 +1018,8 @@ function bumpGoal(key, city, amt, opts) {
     localStorage.setItem('vagro.goals', JSON.stringify(s)); _goalsFast = null;
     if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) { prefSet('fgoal', '1'); state._fgNext = true; } syncFirstGoal(); } /* #326 the pill cached _fgNext as false at the first sync of the session, so finishing the stamp left it reading "Done" with no next step: set it here, at the moment the stamp lands */ /* #163 #209 once stamped, the welcome goal never comes back */
     if (s.n[key] >= g[2]) { /* #249 a caller that shows the news itself (the arrival card) passes quiet, so the player sees one element instead of a card and a toast stacked under it */
-      if (!(opts && opts.quiet)) pushToast('Goal done: ' + g[1], 'goal');
-      if (GOALS.every(x => (s.n[x[0]] || 0) >= x[2])) setTimeout(() => pushToast('All of today\'s goals done. See you tomorrow.', 'goal'), 1200);
+      if (!(opts && opts.quiet)) { pushToast('Goal done: ' + g[1], 'goal'); sfxGoal(false); } /* #1325 the toast has words; this is the part that carries across the room. Quiet stays quiet: the caller is showing its own news and, for a stamp, its own cue. */
+      if (GOALS.every(x => (s.n[x[0]] || 0) >= x[2])) setTimeout(() => { pushToast('All of today\'s goals done. See you tomorrow.', 'goal'); sfxGoal(true); }, 1200);
       return true;
     }
   } catch { /* goals are cosmetic */ }
