@@ -384,6 +384,13 @@ function sfxNet(back) { /* #1327 the world poll going stale and coming back was 
    Low data and the unlocked-context rule all apply. */
   chime(back ? [523, 784] : [392, 262], .12, 'sine', { gain: .12 });
 }
+function sfxSaved() { /* #1332 saving the show to the phone's calendar is a download the browser handles silently, so the only sign
+   it worked is a toast at the bottom of a panel the player is reading the show in. One short high note: a confirmation is a
+   single note and its pitch is what carries the meaning, high for done and the low single note of #1328 for refused, so the
+   two can never be confused and neither is a melody to get tired of. Through chime(), so mute, the volume pref, Low data and
+   the unlocked-context rule apply. */
+  chime([1319], .08, 'sine', { gain: .08 });
+}
 function sfxTrail() { /* #1331 finishing a trail is a badge and a line in the passport, and it was the one achievement in the build
    that made no sound: the stamp, the streak, the drop and the on-chain badge all speak. Four notes climbing a fifth apart - the
    longest rising figure here, because it is the longest piece of work a player can finish - and it is not the goal chime
@@ -6300,8 +6307,8 @@ function addShowToCalendar(e, cityId) {
     const text = buildIcs({ id: e.id, title: 'Vagro: ' + title, city: name, startsAt: e.startsAt || e.starts_at, endsAt: e.endsAt || e.ends_at });
     const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' })), l = document.createElement('a');
     l.href = url; l.download = icsFileName(name, title); l.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-    pushToast('Calendar file saved to your device', 'events', true);
-  } catch { pushToast('Could not make the calendar file', 'events', true); }
+    pushToast('Calendar file saved to your device', 'events', true); try { sfxSaved(); } catch (e) {}
+  } catch { pushToast('Could not make the calendar file', 'events', true); try { sfxNo(); } catch (e) {} }
 }
 const calButton = (e, cityId) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-btn lk-btn-ghost lk-ev-cal'; b.textContent = 'Add to calendar'; b.onclick = () => addShowToCalendar(e, cityId); return b; };
 /* #4 all-cities events board: live and upcoming shows everywhere, below the local list */
