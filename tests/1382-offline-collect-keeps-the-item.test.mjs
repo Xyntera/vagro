@@ -47,8 +47,20 @@ assert.ok(guard > 0, 'the offline guard exists');
 assert.ok(guard < body.indexOf('p.alive = false'), 'and comes before the pickup is consumed');
 assert.ok(guard < body.indexOf("markStep('pickup')"), 'and before the funnel mark');
 assert.ok(guard < body.indexOf('bumpGoal('), 'and before the goal is bumped');
-assert.match(body.slice(guard, guard + 400), /refuse\('Not saved - you are offline\./, 'it refuses with the same words');
-assert.match(net, /state\._collectHoldUntil = Date\.now\(\) \+ 30000/, 'and the restore holds the next attempt for a while');
+assert.match(body.slice(guard, guard + 700), /refuse\('Not saved - you are offline\./, 'it refuses with the same words');
+
+/* #1384 the guard must set the hold BEFORE it refuses, or the render loop calls it sixty times a second: the pickup is still
+   alive, and the loop's skip list knows nothing about apiDown. Both the guard and the restore branch use the same hold, and it
+   is short enough not to lock every gem in the city. */
+const guardBlock = body.slice(guard, body.indexOf('return;', guard));
+assert.match(guardBlock, /state\._collectHoldUntil = Date\.now\(\) \+ 3000/, 'the guard holds the next attempt itself');
+assert.ok(guardBlock.indexOf('_collectHoldUntil') < guardBlock.indexOf('refuse('), 'and sets it before the refusal');
+assert.match(net, /state\._collectHoldUntil = Date\.now\(\) \+ 3000/, 'the restore branch holds it too, and for seconds not half a minute');
+assert.ok(!/_collectHoldUntil = Date\.now\(\) \+ 30000/.test(body), 'no half-minute hold is left anywhere in onCollect');
+
+/* a reconnect ends the pause, or a player back online stands on a gem for the rest of the hold with nothing on screen */
+const online = app.slice(app.indexOf("window.addEventListener('online'"), app.indexOf("window.addEventListener('online'") + 400);
+assert.match(online, /state\._collectHoldUntil = 0/, 'the online handler clears the hold');
 
 /* the branch is a branch: the refusals the server really gave are not swept into it */
 assert.match(body, /if \(st === 410\)/, '410 still runs recovery');
