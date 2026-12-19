@@ -2888,6 +2888,9 @@ function cancelTaxi(msg, kind) {
      your destination, or being dropped off near it, sounded like being turned down - the same mistake as #1350 in the other
      direction: the cue followed the place the line was printed rather than what happened. Arrivals already ring the door chime
      (sfxTaxi('end')), so they are information and say so at the call site. */
+  /* #1357 the default is "heard", not "silent", and that is a bet on the next call site: most of the ways a ride ends are
+     failures, so an unlabelled message is assumed to be one. A future cancelTaxi(someSuccessMessage) with no kind would play
+     the door-shut note - the exact bug #1354 fixed. Pass 'info' on anything that is not bad news. */
   if (msg) { if (kind === 'info') pushToast(msg, 'taxi'); else refuse(msg, 'taxi'); }
 }
 // Every occupied ride ending uses a clear pedestrian exit, including automatic arrivals.
@@ -3320,7 +3323,7 @@ async function ping() {
     if (!pr?.positionSuppressed && g === state._cityGen && c === state.city) { state._pingAckGen = g; state.apiDown = false; } if (pr && state._steps && state._steps.size) state._steps.clear(); /* #312 sent */ //294 current authenticated ping restores ordinary world polling after a temporary collecting failure
     const currentPark556=parkSeq556>=parkPingApplied556;if(currentPark556)parkPingApplied556=parkSeq556;
     if (pr && Array.isArray(pr.firstGot)) { const got = state._firstGot || (state._firstGot = {}); for (const k of pr.firstGot) got[k] = 1; } /* #313 the server has these; stop sending them */
-    if (currentPark556 && pr && pr.pvDenied && g === state._cityGen && c === state.city && pk && player.pk === pk && entry === player._parkEntry) { loseParkedClaim('That vehicle is taken.'); }
+    if (currentPark556 && pr && pr.pvDenied && g === state._cityGen && c === state.city && pk && player.pk === pk && entry === player._parkEntry) { loseParkedClaim('That vehicle is taken.', 'refusal'); }
   } catch {} finally {clearTimeout(timeout);}
 }
 
@@ -5720,7 +5723,10 @@ function parkAirportAircraft() {
     apIdx++;
   }
 }
-function loseParkedClaim(message){if(player.pk&&!player.pk.localDrop)player.pk._deniedPoll563=worldPollSeq;player._parkClaimLost=true;try{setVehicle(player,null,0);}finally{player._parkClaimLost=false;}pushToast(message,'park',true);}
+function loseParkedClaim(message, kind){if(player.pk&&!player.pk.localDrop)player.pk._deniedPoll563=worldPollSeq;player._parkClaimLost=true;try{setVehicle(player,null,0);}finally{player._parkClaimLost=false;}/* #1357 losing a parked vehicle to someone else is a refusal, and it was silent because the message arrives as a variable
+   and no scan of literal text can see it - the same shape as cancelTaxi in #1351. The default stays heard: most of the ways a
+   player loses a claim are refusals, and the alternative default would make a new one silent by omission. */
+  if (kind === 'info') pushToast(message,'park',true); else refuse(message,'park',true);}
 function parkedBusy(p) { if(p.localDrop)return false; if(p._deniedPoll563!==undefined&&worldPollApplied<=p._deniedPoll563)return true; if (state.selfPv === p.id && player.pk !== p) return true; for (const R of remotes.values()) if (R.pv === p.id) return true; return false; }
 function nearestParked() {
   /* #524 availability used to be `(!worldSnapshotStale || p.localDrop) && !parkedBusy(p)`, and the snapshot half was wrong:
@@ -5818,7 +5824,7 @@ function updateParked() {
     if (player.pk === p) continue;
     const busy = parkedBusy(p); p.mesh.visible = !busy; if(p.col.off!==busy){p.col.off=busy;invalidateTaxiNavigation();}
   }
-  if (player.pk) for (const [id, R] of remotes) if (R.pv === player.pk.id && me && id < me) { loseParkedClaim('Someone else got in first.'); break; }
+  if (player.pk) for (const [id, R] of remotes) if (R.pv === player.pk.id && me && id < me) { loseParkedClaim('Someone else got in first.', 'refusal'); break; }
   { const fl = FLYK.has(player.vkind); document.body.classList.toggle('lk-flying', fl); document.body.classList.toggle('lk-riding', !!player.vkind); document.body.classList.toggle('lk-bike', player.vkind === 'bike'); document.body.classList.toggle('lk-sitting', myEmote === 'sit'); document.body.classList.toggle('lk-swimming', !player.vkind && !!worldData.inSwim && worldData.inSwim(player.x, player.z)); /* #316 the walk card stands down in these states too, so the state has to be on the body */ { const jb = $('btn-jump'); if (jb) { const jt = player.vkind === 'bike' ? 'Wheelie' : 'Jump'; if (jb.textContent !== jt) jb.textContent = jt; } } /* #204: this ran every frame and rewrote the same text, forcing a style pass each time */ { const g = $('gas'); if (g) { g.style.display = fl ? '' : 'none'; if (fl) { const v = Math.round((player.gas == null ? 1 : player.gas) * 100), a = Math.round(player.alt || 0); g.firstElementChild.style.width = v + '%'; const t = v + '% · ' + a + ' m'; if (g.lastElementChild.textContent !== t) g.lastElementChild.textContent = t; g.setAttribute('aria-label', 'Thrust gas ' + v + ' percent, altitude ' + a + ' meters'); g.classList.toggle('low', v < 20); } } } for (const id of ['btn-fup', 'btn-fdown']) { const e = $(id); if (e) e.style.display = fl ? '' : 'none'; } }
   const b = $('btn-enter'); if (!b) return;
   const swim = !player.vkind && worldData.inSwim && worldData.inSwim(player.x, player.z); // 118t: pool OR sea swim band
@@ -7373,7 +7379,7 @@ async function voiceJoin(listenOnly) {
   if (jr && jr.hear) { V.hearSet = new Set(jr.hear); V.inSet = new Set(jr.inbound || []); } if (jr && jr.room) V.room = jr.room;
   try { if (!V.ac && (window.AudioContext || window.webkitAudioContext)) { V.ac = new (window.AudioContext || window.webkitAudioContext)(); const ac=V.ac;ac.onstatechange=()=>{if(V.ac===ac&&V.on)voiceRender();};if (V.ac.state === 'suspended') V.ac.resume().catch(() => {}); } } catch {}
   V.on = true; $('voice-intro').hidden = true; $('voice-live').hidden = false; voiceScopeRender(); sfxVoice(true); /* #198 batch 6 */
-  if (V.transport === 'livekit') { try { await voiceLiveKitJoin(session, listenOnly); } catch (e) { if (session === voiceSession) { const msg = /resting/.test(String(e && e.message)) ? 'Voice is resting for this month.' : 'Voice service unavailable. Try again soon.'; voiceCleanup(); pushToast(msg); return; } } } /* no peer-to-peer fallback: that path exposed player IP addresses */
+  if (V.transport === 'livekit') { try { await voiceLiveKitJoin(session, listenOnly); } catch (e) { if (session === voiceSession) { const msg = /resting/.test(String(e && e.message)) ? 'Voice is resting for this month.' : 'Voice service unavailable. Try again soon.'; voiceCleanup(); refuse(msg); /* #1357 the player tapped Join voice and it did not happen; the message is built in a variable, so no scan could see it */ return; } } } /* no peer-to-peer fallback: that path exposed player IP addresses */
   if (V.stream) voiceLevelWatch(V.stream, session);
   clearInterval(V.timer); V.timer = setInterval(voicePoll, 1000); clearInterval(V.st); V.st = setInterval(voiceStats, 2000); voicePoll();
   if (!V.resumeHook) { V.resumeHook = true; const resumeAudio = () => { if (!V.on) return; if (V.ac && (V.ac.state === 'suspended' || V.ac.state === 'interrupted')) V.ac.resume().catch(() => {}); for (const p of V.peers.values()) if (p.audio) p.audio.play().catch(() => {}); for (const a of V.lkAudio.values()) a.el.play().catch(() => {}); }; document.addEventListener('touchend', resumeAudio, { passive: true }); document.addEventListener('click', resumeAudio); } // mobile browsers can re-suspend audio after the join gesture; any later tap revives it
