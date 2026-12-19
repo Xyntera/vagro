@@ -7,7 +7,10 @@
 
    This runs the reporter against fixture output rather than pinning its text: a failing file must name the test and show its
    assertion block, and a green file must say so without inventing a failure. It fails on d6f70b0, where the script does not
-   exist and the workflow prints only the tail. */
+   exist and the workflow prints only the tail.
+
+   #1387 closes two holes: the reason above the first `not ok` (a file that throws while loading), and the branch that exits
+   before the reporter when the run printed no summary at all. */
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -63,5 +66,38 @@ const wf = readFileSync(new URL('../.github/workflows/suite.yml', import.meta.ur
 assert.match(wf, /bash ops\/deploy\/print-failures\.sh \/tmp\/suite\.txt/, 'the workflow prints the failures');
 assert.match(wf, /if \[ "\$fail" != "0" \] \|\| \[ "\$pass" -lt 1 \]; then bash ops\/deploy\/print-failures\.sh/, 'on the failing branch only');
 assert.match(wf, /echo "suite reported failures"; exit 1; fi/, 'and still fails the check');
+
+/* #1387 the reason can sit above the first `not ok`. A test file that throws while it loads prints its AssertionError
+   before TAP names the file, so a report that starts at the first `not ok` shows the file and not why it failed. */
+const threw = [
+  'tests/9999-throws.test.mjs:3',
+  '  assert.ok(false);',
+  '  ^',
+  'AssertionError [ERR_ASSERTION]: module-level boom',
+  '    at file:///runner/tests/9999-throws.test.mjs:3:8',
+  '# Subtest: tests/9999-throws.test.mjs',
+  'not ok 1 - tests/9999-throws.test.mjs',
+  '  ---',
+  '  duration_ms: 11.2',
+  '  ...',
+  '# fail 1',
+].join('\n');
+const threwOut = run(threw);
+assert.match(threwOut, /tests\/9999-throws\.test\.mjs/, 'a load-time throw still names the file');
+assert.match(threwOut, /module-level boom/, 'and the lines before the first failure are printed, which is where the reason is');
+
+/* #1387 a run that dies before its summary prints no `not ok` at all. The old branch said "no failing tests" about a run
+   that never finished; the reason is in the tail and nowhere else. */
+const died = [
+  'node:internal/modules/esm/loader:1',
+  "Error: Cannot find module './missing.mjs'",
+  '    at async ModuleLoader.resolve (node:internal/modules/esm/loader:1:1)',
+].join('\n');
+const diedOut = run(died);
+assert.match(diedOut, /Cannot find module/, 'a run with no summary prints its reason');
+assert.ok(!/no failing tests/.test(diedOut), 'and does not call an unfinished run green');
+
+/* and the workflow reports from that branch, which used to exit before the reporter */
+assert.match(wf, /if \[ -z "\$fail" \] \|\| \[ -z "\$pass" \]; then bash ops\/deploy\/print-failures\.sh \/tmp\/suite\.txt/, 'the no-summary branch reports too');
 
 console.log('1381 CI: failing runs name their tests, green runs stay quiet, the verdict is unchanged');
