@@ -3457,6 +3457,12 @@ async function onCollect(p) {
         const gl0 = document.querySelector('.lk-goal'); if (gl0) gl0.style.display = ''; /* the class rule beats [hidden], so the inline display is what holds it back */
         try { showVisit({ streak: state._streakN || 0 }); } catch (e) {}
       } markStep('pickup'); /* #369 the arrival record counts pickups here, at the pickup itself: the points the server holds are not the same number (pickups are awarded client-side), so deriving a count from them read 0 for a player who collected five */
+      /* #1380 DECISION, not an oversight: that mark is written before the server call that can refuse the award (409 moving
+         too fast, 429 collecting too fast, 410 gone), so a refused collect still marks the funnel. That is right for this
+         column and wrong for the chat one, and the difference is the question being asked. A chat mark answers "did this
+         player say something", which the server knows and the client only guesses; a pickup mark answers "did this player
+         walk to an item and tap it", which the player has already done by the time the award is refused. This column counts
+         engagement; the award is the points column and that one is server-side. Do not "fix" this to match chat. */
   if (p.slot === null) setTimeout(() => { if (account===state.account && sync===pickupSetId && pickups.includes(p) && state.city === cty && gen === state._cityGen) respawnPickup(p); }, rand(16000, 35000));
   const pending = p.slot === null && !!state.account; // slot-less (fallback) collects: the server alone decides the award, so no number until it answers
   /* #332 the exact words this pickup put in the slot, kept per pickup: a lost race can then tell whether its own praise is
