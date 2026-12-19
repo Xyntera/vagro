@@ -47,7 +47,7 @@ reach either.
 | All of today's goals done | three notes rising, on the closing line | `sfxGoal(true)` (#1325) |
 | Picking up an item (Dec 19) | two short triangle notes, a few cents of pitch spread per pickup | `sfxPickup` (#1326) |
 | The world poll going stale, and coming back | falling pair when it goes, rising pair when it returns | `sfxNet` (#1327) |
-| Any refusal ("Land first", "That invite has expired", a failed save, a car that is not in a car) | one short low note, the same note everywhere | `sfxNo` (#1328, #1334, #1336) |
+| A refusal (a failed save, an expired invite, "Land first", a car that is not in a car) | one short low note, the same note wherever it is wired | `sfxNo` (#1328, #1334, #1336) |
 | The server forgetting or not reachable ("progress will not save") | three low notes that sag | `sfxSaveLost` (#1329) |
 | A returning player's welcome line | two warm notes rising, once per session | `sfxReturn` (#1330, re-pitched in #1333) |
 | Finishing a trail | four notes climbing, once per trail ever | `sfxTrail` (#1331, frequency fixed in #1339) |
@@ -55,13 +55,24 @@ reach either.
 | Saving a show to the phone's calendar | one short high note | `sfxSaved` (#1332) |
 | Meeting the last traveler at a meeting point | two notes a fifth apart, between the news and confirmation registers | `sfxMeet` (#1335) |
 
-## The palette rule
+## The palette rule, and what is actually enforced
 
-Two different events do not share a cue. A cue that is a single note is held at least 40 cents from every other cue's
-notes, because it has nothing but its pitch to tell it apart (`tests/1333-cue-collision.test.mjs`). Longer figures may
-share a single note with another figure - a note inside a melody is not the same cue - but no two cues may play the same
-set of notes, and that is checked over every cue that spells its notes out, including the computed one (`sfxPickup`,
-whose jitter band is pinned at its real distance from the nearest palette note).
+Two different events do not share a cue.
+
+- A cue that plays a **single** note is held at least 40 cents from every note any other cue plays, and clear of the
+  pickup's whole jitter band. It has nothing but its pitch to tell it apart, so this is the one kind of cue that cannot
+  share anything. Enforced over every single-note cue in `tests/1345-single-note-bar.test.mjs`. This is why the
+  confirmation note moved off 1319 in #1345: it was the goal chime's third note exactly.
+- No two cues may play the **same set** of notes. Enforced in `tests/1333-cue-collision.test.mjs` over every cue that
+  spells its notes out.
+- Longer figures may share a single note with another figure: a note inside a melody is not the same cue. The build does
+  this in fifteen pairs by design, so a global 40-cent bar across all cues would be false and is not claimed.
+- `sfxPickup` is computed (`f` and `f * 1.5` with a random spread), so the literal-array scan cannot see it. The 1333
+  test computes its band from the source and pins the distance from the band's **endpoints** to the palette: 2.84 cents
+  today. That is a drift pin, not a palette proof - three palette notes (the goal chime's 880 and 1319, the streak's 855)
+  sit **inside** the band, so the true nearest distance is 0 cents and the pickup cue overlaps them. Tolerated because a
+  triangle blip at .055s and a sine figure at .1-.13s are not confusable, and because the jitter is what stops repeated
+  pickups beating (#490). A future change to the spread has to re-decide this.
 
 ## What is deliberately silent
 
@@ -73,7 +84,12 @@ whose jitter band is pinned at its real distance from the nearest palette note).
   traffic. Its refusals speak.
 - Copying text to the clipboard. The toast is the confirmation.
 - The ride path and voice: both already have their own cues (`sfxTaxi`, `sfxVoice`, `sfxRecv`, `sfxSend`); only their
-  refusals were silent, and they now speak.
+  refusals were silent, and the ones in front of #1334 and #1336 now speak.
+- **The refusal class is not closed, and this document said it was.** #1328, #1334 and #1336 wired the refusals in front
+  of them - the ride refusals, the expired invites, the four "Land first" branches - and stopped there. A rough scan of
+  `public/app.js` for failure and refusal lines that carry no cue finds about two dozen; the reviewer's curated list named
+  thirteen. Taking the class properly (every refusal in one place, so a new one cannot be silent by accident) is its own
+  commit and has not been done.
 - Instruction and status lines about something the player just tapped: the city goal bar, tips, stage and quality
   changes, the Ludo and football status lines, emote status. The tap already ticked.
 - The passport, the map and the leaderboard. These are reading surfaces.

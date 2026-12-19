@@ -7,12 +7,12 @@
    would be false and would have to be deleted the first time it ran. The 40-cent bar below applies only to the two-note
    welcome, which has nothing but its notes to tell it apart.
 
-   (2) covers the cue that spells nothing out: sfxPickup is computed from a base and a random spread, so a regex over literal
-   note arrays skips it - which is how #1333's first version left it outside every check while its comment claimed otherwise.
-   Its band is computed here from the source, and its closest approach to any other note is pinned, because that distance is
-   the thing a future change to the spread would move. It is 2.8 cents from the streak note today and deliberately so: a
-   triangle blip at .055s and a sine pair at .12s are not confusable, and the jitter is what stops five pickups in a row
-   beating against each other (#490). If someone widens the spread, this fails and the decision gets made again on purpose.
+   (2) is a DRIFT PIN, not a palette proof, and #1346 corrects the claim that it was one. sfxPickup is computed from a base
+   and a random spread, so a regex over literal note arrays skips it. This test computes its band from the source and pins
+   the distance from the band's ENDPOINTS to the palette - 2.84 cents today. The nearest note inside the band is 0 cents
+   away: the goal chime's 880 and 1319 and the streak's 855 all sit inside it. So the pickup cue does overlap other cues,
+   deliberately (a triangle blip at .055s against sine figures at .1-.13s, plus the #490 jitter that stops repeated pickups
+   beating), and this pin exists so that changing the spread forces the decision again rather than to prove the palette.
 
    Fails on 1332, where the welcome still plays the invite's notes. */
 import assert from 'node:assert/strict';
