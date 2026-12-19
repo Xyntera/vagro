@@ -719,6 +719,14 @@ function pushToast(text, key, deco, kind) {
    keeping straight: a refusal that goes through here or carries the kind is heard, and the scan in the test is a backstop
    for the ones that do not. */
 function refuse(text, key, deco) { pushToast(text, key, deco, 'refusal'); }
+/* #1386 what to say when a call fails. A 4xx carries the server's own sentence and that is the useful one; a 5xx or a network
+   failure does not, and api()'s fallback message when the body has no error is literally "api 422", which is not a sentence
+   for a player. One rule, used everywhere a refusal follows an api() call. */
+function refusalText(e, fallback) {
+  const m = e && e.message ? String(e.message) : '';
+  if (e && e.status >= 400 && e.status < 500 && m && !/^api \d+$/.test(m)) return m;
+  return fallback;
+}
 /* ---------- stage / panels ---------- */
 function setStage(s) {
   if(s!=='play')closeRideSheets();
@@ -2238,7 +2246,7 @@ async function stDone() { ST.req = false; ST.drvId = null; ST.drvName = null; st
 async function stCall() {
   if (!state.account) { refuse('Join first to call a driver.', 'taxi', true); return; }
   if (!(await stProbe())) { refuse('Player taxis are not switched on yet.', 'taxi', true); return; }
-  try { await stApi({ op: 'request' }); } catch (e) { refuse('Could not call a driver. Move a little and try again.', 'taxi', true); return; }
+  try { await stApi({ op: 'request' }); } catch (e) { refuse(refusalText(e, 'Could not call a driver. Move a little and try again.'), 'taxi', true); return; }
   ST.req = true; closeRideSheets(); pushToast('Calling a driver. Wait where you are.', 'taxi', true); stTick();
 }
 async function stTick() {
@@ -5278,7 +5286,7 @@ async function postcardsShow(city, opts) {
     const w = document.createElement('b'); w.textContent = (c.mine ? 'You' : (c.author || 'An explorer')) + (c.mine ? ' \u00b7 your line' : (c.country ? ' \u00b7 ' + c.country : ''));
     const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'lk-pc-report'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report this postcard');
     rb.addEventListener('click', async () => { /* #373 one tap: the line goes for this player, and two reports hide it for everyone */
-      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); } else refuse('Could not report that', 'report', true); } catch (e) { refuse(e && e.status >= 400 && e.status < 500 && e.message ? e.message : 'Could not report that', 'report', true); }
+      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); } } catch (e) { refuse(refusalText(e, 'Could not report that'), 'report', true); }
     });
     const foot = document.createElement('div'); foot.className = 'lk-pc-foot'; foot.append(w, rb);
     d.append(t, foot); wrap.append(d);
@@ -5368,13 +5376,13 @@ setInterval(() => { try { const el = $('landmark-arrival'); document.body.classL
            in, the passport line says what is true. */
         { const sub = $('la-sub'); if (sub) { sub.dataset.base = 'In your passport \u00b7 your line is here'; sub.textContent = sub.dataset.base; } }
         postcardsShow(state.city); clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
-      else refuse((r && r.error) || 'Could not post that', 'postcard', true);
+
     } catch (e) {
       /* #1383 api() throws on any non-2xx, so the branch above never sees a refusal: the 429 ("a few postcards an hour is
          plenty") and the 422 ("keep it friendly: no links, handles or contact details") both arrived as "Could not post
          that". The server's own sentence is the useful one, so a 4xx says it and only a failure keeps the generic line -
          the same rule the chat box uses. */
-      refuse(e && e.status >= 400 && e.status < 500 && e.message ? e.message : 'Could not post that', 'postcard', true);
+      refuse(refusalText(e, 'Could not post that'), 'postcard', true);
     }
     finally { sb.disabled = false; }
   });
@@ -5698,7 +5706,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
     window.LW_PLAYER_NAME = r.player.name; if (window.LWElysium && window.LWElysium.sessionStamp) window.LWElysium.sessionStamp(state.city);
     try { resyncPoints(); } catch { /* #377 seed the streak pill on the very first session: nothing called showVisit until a later resync, so a day-one player never saw "1 day streak" */ }
     if (state.wallet) walletLink().then(() => walletSignIn()).catch(() => {});
-    if (state.emailTicket) { const tk = state.emailTicket; state.emailTicket = null; api('/privy/verify', { method: 'POST', body: JSON.stringify({ mode: 'link', ticket: tk, playerId: r.player.id }) }).then(() => pushToast('Explorer saved to your email', 'invite', true)).catch(() => refuse('Could not save the email, try the Email button in the menu')); }
+    if (state.emailTicket) { const tk = state.emailTicket; state.emailTicket = null; api('/privy/verify', { method: 'POST', body: JSON.stringify({ mode: 'link', ticket: tk, playerId: r.player.id }) }).then(() => pushToast('Explorer saved to your email', 'invite', true)).catch((e) => refuse(refusalText(e, 'Could not save the email, try the Email button in the menu'), 'email', true)); }
   } catch (err) {
     /* #394 a refused join is not a session. The server answers 429 with one plain sentence when its own guard turns a
        player away, and that refusal used to be swallowed here: the player was dropped into a session that could never
@@ -7503,7 +7511,7 @@ async function voiceJoin(listenOnly) {
   /* #1359 the join cue plays after the join is known to have worked, not before it is attempted. It used to sit on the line
      above, so a failed LiveKit join played the rising "you joined" figure and then the door-shut note from the failure - the
      player heard yes and no for one tap. */
-  { try { await voiceLiveKitJoin(session, listenOnly); sfxVoice(true); } catch (e) { if (session === voiceSession) { const msg = /resting/.test(String(e && e.message)) ? 'Voice is resting for this month.' : 'Voice service unavailable. Try again soon.'; voiceCleanup(); refuse(msg); /* #1357 the player tapped Join voice and it did not happen; the message is built in a variable, so no scan could see it */ return; } } } /* no peer-to-peer fallback: that path exposed player IP addresses */
+  { try { await voiceLiveKitJoin(session, listenOnly); sfxVoice(true); } catch (e) { if (session === voiceSession) { const msg = /resting/.test(String(e && e.message)) ? 'Voice is resting for this month.' : refusalText(e, 'Voice service unavailable. Try again soon.'); /* #1386 the server's sentence when it has one, the generic line otherwise */ voiceCleanup(); refuse(msg); /* #1357 the player tapped Join voice and it did not happen; the message is built in a variable, so no scan could see it */ return; } } } /* no peer-to-peer fallback: that path exposed player IP addresses */
   if (V.stream) voiceLevelWatch(V.stream, session);
   clearInterval(V.timer); V.timer = setInterval(voicePoll, 1000); clearInterval(V.st); V.st = setInterval(voiceStats, 2000); voicePoll();
   if (!V.resumeHook) { V.resumeHook = true; const resumeAudio = () => { if (!V.on) return; if (V.ac && (V.ac.state === 'suspended' || V.ac.state === 'interrupted')) V.ac.resume().catch(() => {}); for (const p of V.peers.values()) if (p.audio) p.audio.play().catch(() => {}); for (const a of V.lkAudio.values()) a.el.play().catch(() => {}); }; document.addEventListener('touchend', resumeAudio, { passive: true }); document.addEventListener('click', resumeAudio); } // mobile browsers can re-suspend audio after the join gesture; any later tap revives it
@@ -8383,7 +8391,7 @@ function dmWire() {
          for rate, and before this it was the quietest "no" in the game. Every 4xx from this route is the same class (429 too
          fast, 422 unsafe words, 400 empty or unknown room), so all of them refuse with their own words; a 5xx or a network
          failure is not a refusal and keeps the status line. */
-      const msg = e.status === 429 ? 'Slow down a little.' : e.message;
+      const msg = e.status === 429 ? 'Slow down a little.' : refusalText(e, 'Could not send that.');
       if (e.status >= 400 && e.status < 500) refuse(msg, 'chat', true); else chatStatus(msg, true);
     }
     finally { $('chat-send').disabled = false; }
