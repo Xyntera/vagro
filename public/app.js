@@ -384,6 +384,13 @@ function sfxNet(back) { /* #1327 the world poll going stale and coming back was 
    Low data and the unlocked-context rule all apply. */
   chime(back ? [523, 784] : [392, 262], .12, 'sine', { gain: .12 });
 }
+function sfxMeet() { /* #1335 meeting the last traveler at a meeting point is the only social moment in the build that pays
+   points, and it arrived in a toast with no sound. Two notes a fifth apart, rising, set between the low news cues and the high
+   confirmations so it reads as another person rather than as a reward or a warning: 477 and 717, both clear of every note the
+   palette already plays by more than the 40-cent bar (#501, #539, #542). Through chime(), so mute, the volume pref, Low data
+   and the unlocked-context rule apply. */
+  chime([477, 717], .11, 'triangle', { gain: .1 });
+}
 function sfxSaved() { /* #1332 saving the show to the phone's calendar is a download the browser handles silently, so the only sign
    it worked is a toast at the bottom of a panel the player is reading the show in. One short high note: a confirmation is a
    single note and its pitch is what carries the meaning, high for done and the low single note of #1328 for refused, so the
@@ -5068,7 +5075,7 @@ async function meetTraveler(city) {
     let carried = false;
     try { syncDailyLine(); const dl0 = $('daily-line'); carried = !!(dl0 && dl0.getBoundingClientRect().width > 0 && / was here /.test(dl0.textContent || '')); } catch (e) {}
     if (!carried) { if (Number(r.awarded) > 0) pushToast('Last arrival: ' + who + ' \u00b7 +' + r.awarded + ' points', 'travmeet', true);
-    else pushToast('Last arrival: ' + who + ' \u00b7 met today', 'travmeet', true); }
+    else pushToast('Last arrival: ' + who + ' \u00b7 met today', 'travmeet', true); try { sfxMeet(); } catch (e) {} }
   } catch { pushToast('You found the little traveler!', 'trav', true); /* offline: still tell them they found someone */ }
 }
 /* #380 the first stamp of a landmark pays, and the card says so next to the score: the number moves at the moment they did
