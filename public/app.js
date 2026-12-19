@@ -2701,7 +2701,7 @@ function shoreHint(B) {
 }
 function toggleRide(kind) {
   if (!player || state.transit) return; // 150: the route vehicle is the crossing
-  if ((player.alt || 0) > .3) { pushToast('Land first.', 'fly'); return; }
+  if ((player.alt || 0) > .3) { pushToast('Land first.', 'fly'); try { sfxNo(); } catch (e) {} return; }
   if (state.taxi) {if(['drive','stopped'].includes(state.taxi.phase)){if(!endTaxiRide())return;}else cancelTaxi();}
   const next = player.vkind === kind ? null : kind;
   if(!next&&kind!=='boat'){if(parkCurrentVehicle()){closeRideSheets();ping();}return;}
@@ -2741,7 +2741,7 @@ function openTaxiPanel() {
   if (state.journey) return;
   closeRideSheets();
   if (!player) return;
-  if ((player.alt || 0) > .3) { pushToast('Land first.', 'fly'); return; }
+  if ((player.alt || 0) > .3) { pushToast('Land first.', 'fly'); try { sfxNo(); } catch (e) {} return; }
   if (state.taxi) {if(['drive','stopped'].includes(state.taxi.phase))endTaxiRide();else cancelTaxi('Taxi cancelled.');return;}
   if (player.vkind === 'boat') { pushToast('Come ashore first, taxis do not sail.', 'taxi'); return; }
   if (worldData.inPool && worldData.inPool(player.x, player.z)) { pushToast('Climb out of the pool first.', 'taxi'); return; }
@@ -5694,7 +5694,7 @@ function markParked(p) {
 }
 function enterParked() {
   if (!player || state.taxi || player.pk) return;
-  if ((player.alt || 0) > .3) { pushToast('Land first, then get in.', 'park'); return; }
+  if ((player.alt || 0) > .3) { pushToast('Land first, then get in.', 'park'); try { sfxNo(); } catch (e) {} return; }
   if (worldData.inSwim?.(player.x, player.z) || worldData.inPool?.(player.x, player.z)) { pushToast('Climb out of the water first.', 'park'); return; }
   /* #522 a tap on a visible button must always do something. The sticky offer is the fallback here for the same reason it is
      the fallback in the writer: the button the player is looking at was built from an offer, so the tap must try that offer
@@ -5775,7 +5775,7 @@ function vehicleExitPoint(){
 let localParkSeq=0;
 function parkCurrentVehicle(){
  if(!player?.veh||player.vkind==='boat'||state.taxi)return false;
- if((player.alt||0)>.3){pushToast('Land first, then get out.','park');return false;}
+ if((player.alt||0)>.3){pushToast('Land first, then get out.','park');try{sfxNo();}catch(e){}return false;}
  const exit=vehicleExitPoint();if(!exit){pushToast('No clear place to get out here. Move to open ground and try again.','park',true);return false;}
  if(!player.pk){const col={x:player.x,z:player.z,r:player.vkind==='bike'?.9:1.9,off:true,h:parkedVehH(player.vkind)},p={id:'local-'+(++localParkSeq),kind:player.vkind,bx:player.x,bz:player.z,dir:player.dir,mesh:player.veh,col,localDrop:true};parked.push(p);worldData.colliders.push(col);player.pk=p;}
  setVehicle(player,null,0);player.x=exit.x;player.z=exit.z;state._resetInput?.();updateParked();return true;
