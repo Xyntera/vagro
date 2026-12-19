@@ -2328,7 +2328,13 @@ async function inviteOpen() {
 async function inviteTeleport(r) {
   if (r.city !== state.city) { const ok = await loadCity(r.city); if (!ok || state.city !== r.city) return false; }
   if (!player) return false;
-  player.x = r.x + 2.5; player.z = r.z + 2; cam.target.set(player.x, 1.6, player.z); return true;
+  player.x = r.x + 2.5; player.z = r.z + 2; cam.target.set(player.x, 1.6, player.z);
+  /* #1373 you arrive for a reason, so look at the reason. #1370 wrote that for the join link's own copy of this placement
+     and missed this one, which is the copy the meet-invite accept uses - so a player who accepted an invite still landed
+     beside their friend facing whatever the tab loaded with. The bearing is bearingTo's, the same one the clue view and the
+     "N m that way" line use. */
+  cam.yaw = bearingTo(r.x, r.z);
+  return true;
 }
 let _inviteCode = '';
 async function invitePeek(code) {
@@ -2387,14 +2393,9 @@ async function inviteJoin() {
   try {
     const r = await boundedRead('/near?id=' + encodeURIComponent(id));
     if (!r || !r.city || !Number.isFinite(r.x) || !Number.isFinite(r.z)) return;
-    if (r.city !== state.city) { const ok = await loadCity(r.city); if (!ok || state.city !== r.city) return; }
-    if (!player) return;
-    player.x = r.x + 2.5; player.z = r.z + 2; cam.target.set(player.x, 1.6, player.z);
-    /* #1370 you arrive beside your friend, so look at them. The camera keeps whatever yaw the tab loaded with, which is the
-       spawn direction of a city you are no longer standing in - a player who taps a join link lands next to their friend
-       facing a wall and has to turn around to find out where they are. The bearing is bearingTo's (#1372), the same one
-       the clue view and the "N m that way" line use, so the three cannot drift apart. */
-    cam.yaw = bearingTo(r.x, r.z);
+    /* #1373 one placement, not two: this used to repeat inviteTeleport's four lines, which is how #1370 came to turn the
+       camera on this path and not on the accept path. The placement and the camera both live in inviteTeleport now. */
+    if (!await inviteTeleport(r)) return;
     pushToast('You joined your friend here.', 'invite', true);
   } catch {}
 }
