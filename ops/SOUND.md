@@ -1,7 +1,7 @@
 # Sound in Vagro: what plays, and what is deliberately silent
 
-Written for the #198 sound pass and refreshed for the Dec 19 pass (#1325-#1340), where ten cues were added and the
-refusal class was closed. Every sound is synthesised in the browser with the Web Audio API. There are no
+Written for the #198 sound pass and refreshed for the Dec 19 pass (#1325-#1349), where ten cues were added and refusals were
+consolidated behind one helper. The refusal class is **not** closed - see "What is deliberately silent" below. Every sound is synthesised in the browser with the Web Audio API. There are no
 audio files, no samples and no downloads: the whole pass adds 0 bytes of media to the page, which is why it does not
 touch the cold-start cost in #188.
 
@@ -53,6 +53,7 @@ reach either.
 | Finishing a trail | four notes climbing, once per trail ever | `sfxTrail` (#1331, frequency fixed in #1339) |
 | Meeting every little traveler in the world | the same figure as a finished trail: same kind of event | `sfxTrail` (#1337) |
 | Saving a show to the phone's calendar | one short high note | `sfxSaved` (#1332) |
+| Saving your look | the same note as the calendar save: same event, something the player changed was written down | `sfxSaved` (#1342) |
 | Meeting the last traveler at a meeting point | two notes a fifth apart, between the news and confirmation registers | `sfxMeet` (#1335) |
 
 ## The palette rule, and what is actually enforced
@@ -85,11 +86,11 @@ Two different events do not share a cue.
 - Copying text to the clipboard. The toast is the confirmation.
 - The ride path and voice: both already have their own cues (`sfxTaxi`, `sfxVoice`, `sfxRecv`, `sfxSend`); only their
   refusals were silent, and the ones in front of #1334 and #1336 now speak.
-- **The refusal class is not closed, and this document said it was.** #1328, #1334 and #1336 wired the refusals in front
-  of them - the ride refusals, the expired invites, the four "Land first" branches - and stopped there. A rough scan of
-  `public/app.js` for failure and refusal lines that carry no cue finds about two dozen; the reviewer's curated list named
-  thirteen. Taking the class properly (every refusal in one place, so a new one cannot be silent by accident) is its own
-  commit and has not been done.
+- **The refusal class was wired by hand and is now one helper, not a guarantee.** #1328, #1334 and #1336 wired the refusals
+  in front of them and stopped there; #1347 replaced the hand-written cue with `refuse()`, moved every known failure and
+  refusal through it, and added a scan that fails the suite when a `pushToast` line reads like a failure and carries no cue.
+  That scan is a word list, not a proof: a refusal worded in a way the list does not know would still be silent. It is the
+  best structural answer available without a single chokepoint, and it is honest about being a heuristic.
 - Instruction and status lines about something the player just tapped: the city goal bar, tips, stage and quality
   changes, the Ludo and football status lines, emote status. The tap already ticked.
 - The passport, the map and the leaderboard. These are reading surfaces.
