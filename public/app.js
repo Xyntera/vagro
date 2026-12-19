@@ -2871,13 +2871,16 @@ function cancelTaxi(msg) {
   state.taxi = null;taxiControl();taxiStatus();
   if (player.vkind === 'taxi') setVehicle(player, null, 0);
   $('btn-ride').classList.remove('is-on');
-  if (msg) pushToast(msg, 'taxi');
+  /* #1351 every ride failure in the game ends here, and the message arrives as a variable, so no scan of literal text could
+     see any of them. One line and the whole family speaks, in the one refusal note: the player asked for a ride and there is
+     no ride. */
+  if (msg) refuse(msg, 'taxi');
 }
 // Every occupied ride ending uses a clear pedestrian exit, including automatic arrivals.
 function finishTaxiRide(msg,arrival=false){
  const t=state.taxi;if(!['drive','stopped'].includes(t?.phase))return false;
  const exit=vehicleExitPoint();
- if(!exit){t.finish={msg,arrival};t.phase='stopped';state._resetInput?.();taxiControl();taxiStatus();pushToast('Taxi stopped. No clear place to get out here.','taxi',true);return false;}
+ if(!exit){t.finish={msg,arrival};t.phase='stopped';state._resetInput?.();taxiControl();taxiStatus();refuse('Taxi stopped. No clear place to get out here.','taxi',true);return false;}
  cancelTaxi(msg);player.x=exit.x;player.z=exit.z;state._resetInput?.(); sfxTaxi('end'); /* #198 batch 5 */
  if(arrival&&t.drop?.walk>6)localMap.chooseTaxiArrival(state.city,t.target);
  if(arrival&&state._taxiFrom){const fare=Math.max(1,Math.round(Math.hypot(player.x-state._taxiFrom.x,player.z-state._taxiFrom.z)/40));let tot=0;try{tot=(+localStorage.getItem('lk.ride.credits')||0)+fare;localStorage.setItem('lk.ride.credits',String(tot));}catch{}pushToast('Fare: '+fare+' ride credit'+(fare===1?'':'s')+' (free, separate from season points). Rides so far: '+tot,'taxi');}
