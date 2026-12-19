@@ -30,12 +30,12 @@ const listener = (needle) => {
 
 const send = listener("sb.addEventListener('click', async () =>");
 assert.match(send, /catch \(e\) \{/, 'the postcard send catches the error it was given');
-assert.match(send, /e\.status >= 400 && e\.status < 500 && e\.message \? e\.message : 'Could not post that'/, 'a 4xx says the server words, anything else keeps the generic line');
-assert.match(send, /refuse\([^)]*'postcard', true\)/, 'and it is a refusal, not a status line');
+assert.match(send, /refuse\(refusalText\(e, 'Could not post that'\)/, 'a 4xx says the server words, anything else keeps the generic line (the rule lives in refusalText since #1386)');
+assert.match(send, /refuse\(refusalText\(e, 'Could not post that'\), 'postcard', true\)/, 'and it is a refusal, not a status line');
 
 const report = listener("rb.addEventListener('click', async () =>");
 assert.match(report, /catch \(e\) \{/, 'the report tap catches the error');
-assert.match(report, /e\.status >= 400 && e\.status < 500 && e\.message \? e\.message : 'Could not report that'/, 'and keeps the 429 sentence instead of a generic one');
+assert.match(report, /refuse\(refusalText\(e, 'Could not report that'\)/, 'and keeps the 429 sentence instead of a generic one');
 
 /* the old shape is gone: no catch that discards the error and refuses generically */
 assert.ok(!/catch \{ refuse\('Could not post that'\); \}/.test(code), 'the discarding catch is gone from the postcard send');
