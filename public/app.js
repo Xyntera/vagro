@@ -1736,7 +1736,10 @@ function renderGoals() {
     const on = offeredKeys.has(k), n = Math.min(s.n[k] || 0, need), done = n >= need;
     const li = document.createElement('li'); li.className = 'gl-item' + (done ? ' is-done' : '') + (k === feat ? ' is-today' : '');
     const t = document.createElement('span'); t.textContent = label;
-    const c = document.createElement('b'); c.textContent = !on ? 'Needs company' : (done ? 'Done' : n + '/' + need);
+    /* #1366 "Needs company" is for a goal the player cannot do yet, not for one they have already done. The first version
+       checked the offer before the result, so a player who said hello in chat and then found themselves alone again watched
+       their finished goal turn back into "Needs company" - the panel forgetting work they had done. Done wins. */
+    const c = document.createElement('b'); c.textContent = done ? 'Done' : (on ? n + '/' + need : 'Needs company');
     const bar = document.createElement('i'); bar.style.setProperty('--p', Math.round((on ? n : 0) / need * 100) + '%');
     li.append(t, c, bar); ul.append(li);
   }
