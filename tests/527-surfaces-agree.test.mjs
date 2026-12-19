@@ -17,7 +17,7 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const map = readFileSync(new URL('../public/localmap.js', import.meta.url), 'utf8');
 
 /* 1. one sentence, and no claim about the connection */
-assert.ok(app.includes("if (!p) { pushToast('No vehicle within reach. Step closer to one and try again.', 'park', true); return; }"), 'a tap that cannot mount says the one line, whatever the snapshot says');
+assert.ok(app.includes("if (!p) { refuse('No vehicle within reach. Step closer to one and try again.', 'park', true); return; }"), 'a tap that cannot mount says the one line, whatever the snapshot says');
 assert.ok(!app.includes('Shared vehicle availability is paused'), 'and the paused line is gone from the tap');
 assert.ok(!app.includes('Retry the connection, or use a vehicle parked on this page'), 'including the part that blamed the connection');
 

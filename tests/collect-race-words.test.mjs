@@ -18,10 +18,10 @@ assert.ok(app.includes("const tel = p.slot == null ? null : document.querySelect
 assert.ok(app.includes("if (tel) tel.dataset.slot = String(p.slot); }"), 'the stamp is the slot id, not the words');
 assert.ok(app.includes("const tslot = p.slot == null ? null : document.querySelector('#toasts .lk-toast[data-key=\"collect\"]');"),
   'the 409 looks at what is actually in the slot');
-assert.ok(app.includes("if (tslot && tslot.dataset.slot === String(p.slot)) pushToast('Someone got there first', 'collect', true); }"),
+assert.ok(app.includes("if (tslot && tslot.dataset.slot === String(p.slot)) refuse('Someone got there first', 'collect', true); }"),
   'and replaces only a toast carrying its own stamp, dropping the sentence when the player has moved on');
 assert.ok(!/tslot\.textContent === praiseText/.test(app), 'the word comparison is gone: two identical pickups push identical words');
-assert.ok(!/if \(p\.slot !== null && st === 409\) \{ removePickup\(p\); syncPickups\(\); pushToast\('Someone got there first'/.test(app),
+assert.ok(!/if \(p\.slot !== null && st === 409\) \{ removePickup\(p\); syncPickups\(\); refuse\('Someone got there first'/.test(app),
   'the unconditional replace from #331 is gone');
 /* the score still corrects whether or not the sentence is spoken */
 assert.ok(app.includes('await resyncPoints(); // drop the optimistic points the server did not accept'),
