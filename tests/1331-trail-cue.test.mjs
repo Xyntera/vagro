@@ -31,4 +31,6 @@ const i = app.indexOf("complete. Badge earned in your Passport.");
 assert.ok(i > 0, 'the completion line is still there');
 const line = app.slice(i - 40, i + 220);
 assert.ok(/sfxTrail\(\)/.test(line), 'and it calls the trail cue');
-assert.equal((app.match(/sfxTrail\(\)/g) || []).length, 2, 'one definition, one call site');
+/* a floor, not a total: the same cue is reused by a second collection event in #1337, and a total here would make every later
+   caller edit this file - which is the third time a count pin has cost a blocked gate run */
+assert.ok((app.match(/sfxTrail\(\)/g) || []).length >= 2, 'the cue is still wired');
