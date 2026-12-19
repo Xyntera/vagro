@@ -7,7 +7,31 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+const raw = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+
+/* #1360 scan the code, not the prose. A comment that quotes the old line verbatim - "was: refuse('Join first to play')" - is
+   how a careful person documents a removal, and it satisfied both the "found a call site" and "it carries the kind" checks,
+   so three real call sites could be deleted and replaced by one comment about them. Comments are stripped here instead, which
+   makes the call-site heuristic unnecessary rather than cleverer. String literals are respected so a // inside a URL is not
+   mistaken for a comment. */
+const app = (() => {
+  let out = '', i = 0, mode = 'code';
+  while (i < raw.length) {
+    const c = raw[i], n = raw[i + 1];
+    if (mode === 'code') {
+      if (c === '/' && n === '*') { mode = 'block'; i += 2; continue; }
+      if (c === '/' && n === '/') { mode = 'line'; i += 2; continue; }
+      if (c === "'" || c === '"' || c === '`') { mode = c; out += c; i++; continue; }
+      out += c; i++; continue;
+    }
+    if (mode === 'block') { if (c === '*' && n === '/') { mode = 'code'; i += 2; } else { if (c === '\n') out += '\n'; i++; } continue; }
+    if (mode === 'line') { if (c === '\n') { mode = 'code'; out += '\n'; } i++; continue; }
+    if (c === '\\') { out += c + (n || ''); i += 2; continue; }
+    if (c === mode) mode = 'code';
+    out += c; i++;
+  }
+  return out;
+})();
 
 /* the kind exists, and the cue follows it */
 const at = app.indexOf('function pushToast(');
@@ -39,16 +63,11 @@ for (const text of lines) {
      that - a copy the test could not see. */
   const found = [...app.matchAll(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))];
   assert.ok(found.length > 0, 'line still exists: ' + text);
-  let callSites = 0;
   for (const m of found) {
     const before = app.slice(Math.max(0, m.index - 40), m.index);
-    /* only a call site is a call site: a comment or a label that merely quotes the sentence is not one, and failing the build
-       for it is a false positive waiting for the next person who explains themselves in a comment (#1358) */
-    if (!/(pushToast|refuse)\(/.test(before)) continue;
-    callSites++;
-    assert.ok(/refuse\(|, 'refusal'\)/.test(before), 'every copy carries the refusal kind: ' + text);
+    assert.ok(/(pushToast|refuse)\(/.test(before), 'the sentence is only ever used as a toast: ' + text);
+    assert.ok(/refuse\(|, 'refusal'\)/.test(before), 'and every copy carries the refusal kind: ' + text);
   }
-  assert.ok(callSites > 0, 'the sentence is still used at a call site, not only quoted: ' + text);
 }
 
 /* the empty state did not get swept back in */
