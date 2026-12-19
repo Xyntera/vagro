@@ -394,9 +394,11 @@ function sfxMeet() { /* #1335 meeting the last traveler at a meeting point is th
 function sfxSaved() { /* #1332 saving the show to the phone's calendar is a download the browser handles silently, so the only sign
    it worked is a toast at the bottom of a panel the player is reading the show in. One short high note: a confirmation is a
    single note and its pitch is what carries the meaning, high for done and the low single note of #1328 for refused, so the
-   two can never be confused and neither is a melody to get tired of. Through chime(), so mute, the volume pref, Low data and
+   two can never be confused and neither is a melody to get tired of. #1345: it was the goal chime's third note exactly, and
+   inside the pickup's jitter band, so a single note that is supposed to stand alone was two collisions; this one is clear of
+   every note the build plays and of the whole pickup band by more than the palette bar. Through chime(), so mute, the volume pref, Low data and
    the unlocked-context rule apply. */
-  chime([1319], .08, 'sine', { gain: .08 });
+  chime([1108], .08, 'sine', { gain: .08 });
 }
 function sfxTrail() { /* #1331 finishing a trail is a badge and a line in the passport, and it was the one achievement in the build
    that made no sound: the stamp, the streak, the drop and the on-chain badge all speak. Four notes climbing a fifth apart - the
