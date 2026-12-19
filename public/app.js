@@ -153,11 +153,11 @@ async function recoverStaleSession() {
       if (state.panel === 'passport') { renderPassport(); takeReadReceipts(); }
       state._pingAckGen = -1; // collects gate until a ping under the new session acks this city
       if (V.on) voiceCleanup(); // voice was joined under the forgotten id; user taps once to rejoin
-      pushToast('The game server slept and forgot this session - you are back as ' + r.player.name + '. Points restart on this free demo host.', 'session-recover');
+      pushToast('The game server slept and forgot this session - you are back as ' + r.player.name + '. Points restart on this free demo host.', 'session-recover'); try { sfxSaveLost(); } catch (e) {}
       return true;
     } catch {
       if (acc !== state.account) return false;
-      pushToast('The game server is unreachable right now - you can keep exploring, progress will not save.', 'session-recover');
+      pushToast('The game server is unreachable right now - you can keep exploring, progress will not save.', 'session-recover'); try { sfxSaveLost(); } catch (e) {}
       return false;
     } finally { setTimeout(() => { sessionRecovery = null; }, 5000); }
   })();
@@ -383,6 +383,14 @@ function sfxNet(back) { /* #1327 the world poll going stale and coming back was 
    pair when it returns - two different events, two different cues, the same family. Through chime(), so mute, the volume pref,
    Low data and the unlocked-context rule all apply. */
   chime(back ? [523, 784] : [392, 262], .12, 'sine', { gain: .12 });
+}
+function sfxSaveLost() { /* #1329 the two session-recovery lines are the worst news the game can give a player - the server
+   forgot the session, or it cannot be reached and nothing will save - and both arrived in a toast with no sound, on a screen
+   the player is looking at the world rather than at the bottom of. Three low notes that sag, slower and longer than anything
+   else in the build: a two-note fall is the connection cue (#1327) and a rising pair is a reward, so the shape that has to
+   mean "something was lost" is neither. Through chime(), so mute, the volume pref, Low data and the unlocked-context rule
+   apply. Not a loop: it fires once per recovery attempt, and the recovery promise dedupes the attempts. */
+  chime([330, 262, 196], .16, 'sine', { gain: .1 });
 }
 function sfxNo() { /* #1328 the game says no in a toast and nothing else: a player taps a car across the road, the sheet
    closes on a line they may not read, and the tap reads as broken rather than as refused. One short low note, single and dull
