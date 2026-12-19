@@ -1740,7 +1740,10 @@ function renderGoals() {
        checked the offer before the result, so a player who said hello in chat and then found themselves alone again watched
        their finished goal turn back into "Needs company" - the panel forgetting work they had done. Done wins. */
     const c = document.createElement('b'); c.textContent = done ? 'Done' : (on ? n + '/' + need : 'Needs company');
-    const bar = document.createElement('i'); bar.style.setProperty('--p', Math.round((on ? n : 0) / need * 100) + '%');
+    /* #1367 the fill has to agree with the label. #1366 made a finished goal read Done whatever the world looks like now, and
+       left the bar taking its width from the offer alone, so the same row said Done above an empty bar - the split #1366 set
+       out to remove, moved from the text to the fill. Done fills it. */
+    const bar = document.createElement('i'); bar.style.setProperty('--p', Math.round((done ? need : (on ? n : 0)) / need * 100) + '%');
     li.append(t, c, bar); ul.append(li);
   }
 }
@@ -7738,7 +7741,7 @@ async function ludoCall(path, body) {
   try {
     const r = await api('/players/' + state.account.playerId + '/ludo' + path, body ? { method: 'POST', body: JSON.stringify(body) } : undefined);
     /* #200 a roll with no legal move silently passes the turn and clears the dice, so the press looked like it did nothing */
-    if (wasMyRoll && r.game && r.game.log && /no move possible/i.test(r.game.log[r.game.log.length - 1] || '')) refuse('No move possible. Roll again.', 'ludo');
+    if (wasMyRoll && r.game && r.game.log && /no move possible/i.test(r.game.log[r.game.log.length - 1] || '')) pushToast('No move possible. Roll again.', 'ludo') /* #1368 the roll happened and this is its outcome, not a refusal of the tap: the player asked to roll and they rolled. Same shape as "Nobody has walked in here yet" in #1350 - the cue belongs to the act of refusing, not to words that read like a no. */;
     if(seq===ludoSeq&&me===(state.account&&state.account.playerId)){ludoApplied=seq;ludoStale=false;ludoG = r.game; ludoRender();}
   } catch (e) { pushToast(String(e.message || e)); await ludoPoll(true); }
   ludoBusy = false;

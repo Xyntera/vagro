@@ -18,5 +18,6 @@ const cell = body.slice(body.indexOf("createElement('b')"), body.indexOf("create
 assert.ok(/done \? 'Done' : \(on \? n \+ '\/' \+ need : 'Needs company'\)/.test(cell), 'done is tested first: ' + cell.slice(0, 120));
 assert.ok(cell.indexOf("done ?") < cell.indexOf("on ?"), 'and the offer test comes second');
 
-/* the bar still shows progress for a done goal */
-assert.ok(/Math\.round\(\(on \? n : 0\) \/ need \* 100\)/.test(body), 'the bar is unchanged by this');
+/* #1367 the bar follows the same rule as the label: a done goal fills it, whatever the offer says */
+assert.ok(/Math\.round\(\(done \? need : \(on \? n : 0\)\) \/ need \* 100\)/.test(body), 'the fill agrees with the label');
+assert.ok(body.indexOf("done ? 'Done'") < body.indexOf('done ? need'), 'and both read done from the same value');
