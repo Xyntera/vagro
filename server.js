@@ -1911,8 +1911,13 @@ async function handleApi(req, res, url, parts) {
         /* #1375 the arrival mark is written where the fact is known - the message was accepted - not at the top of the
            route. It used to run before the rate-limit check and before any validation, so a 429, an empty body, an unknown
            room or a safety rejection all told the arrivals record that this player had chatted. That column is what the
-           funnel and the returning-session watch read, so a rejected first message read as a player who talked. */
-        try { await store.markArrival(player.id, 'chat'); } catch { /* measurement only */ }
+           funnel and the returning-session watch read, so a rejected first message read as a player who talked.
+           #1380 this is now the ONLY writer of that fact, on both tables. The client's ping also mapped the chat step onto
+           these columns (mark('chat') in the ping's steps), so arrivals.chat had two doors - this one, which knows the
+           message was accepted, and a client claim that was merely correct today because the client marks the step after
+           the POST resolves. One fact, one writer: a client that ever marked optimistically could not reopen the hole,
+           because the server would no longer be reading the claim. */
+        try { await store.markArrival(player.id, 'chat'); await store.markSession(player.id, SID_OF(req), 'chat'); } catch { /* measurement only */ }
         return send(res, 201, { message: m });
       }
       if (req.method === 'GET') {
@@ -2226,7 +2231,7 @@ async function handleApi(req, res, url, parts) {
          city2 is not derived here: the first ping reports the city the player spawned in, so a server-side diff
          marked every join as a city change. The client reports it when it actually arrives somewhere else. */
       try {
-        if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st); if (st === 'stamp') mark('stamped'); else if (st === 'pickup') mark('collected', Number(player.points) - JOIN_BONUS); else if (st === 'chat') mark('chat'); }
+        if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st); /* #1380 chat is not mapped here: the chat route writes it, and only when it accepted the message. */ if (st === 'stamp') mark('stamped'); else if (st === 'pickup') mark('collected', Number(player.points) - JOIN_BONUS); }
         /* #298 the client sends each first-touch once, already in ms from its session start. #313 these three are awaited and
            only echoed when the write RESOLVED: echoing what the body carried would tell the client to stop sending a key the
            server failed to store, and that session's number would be gone with no retry. Three awaits on the one ping per

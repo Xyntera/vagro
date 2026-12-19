@@ -339,6 +339,13 @@ has the same row, so any cleanup would delete real ones.
 The client's own daily goal was never affected: `bumpGoal('chat')` runs only after the POST resolves, and `api()` throws on
 any non-ok response, so a refused message never advanced it.
 
+**One writer, from #1380.** `chat` is written only by the chat route, and only in its accepted branch, on both tables. Before
+that it had a second writer: the client's ping mapped its `chat` step onto these columns, so `arrivals.chat` was
+server-authoritative through one door and client-asserted through the other, and `funnel_sessions.chat` had only ever had the
+client's claim. The client's claim was correct at the time - it marks the step after the POST resolves - but the guarantee
+was "the client does not lie today", not "the client cannot lie". The ping no longer maps that step; if a future client marks
+it optimistically, the column cannot record it.
+
 ## Invite attribution, and the two things called "invite" (#516)
 
 `players.referrer` holds one of four things, in this order of precedence: `ref:<code>` when the join carried an invite
