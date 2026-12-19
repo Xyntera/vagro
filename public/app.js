@@ -2384,20 +2384,33 @@ async function inviteFallback() {
   refuse('That invite has expired. You are in the hub.', 'invite', true);
 }
 async function inviteFromUrl() { let c = ''; try { c = new URLSearchParams(location.search).get('invite') || ''; } catch {} if (c) { const ok = await invitePeek(c); if (!ok) { const pn = $('invite-panel'); if (pn) pn.hidden = true; await inviteFallback(); } } }
-/* #76 invite link: vagro.xyz/?join=<inviter id> puts you next to the inviter if they were seen in the last 5 minutes. Runs once per page load; any failure leaves the normal spawn. */
-let _inviteDone = false;
+/* #76 invite link: vagro.xyz/?join=<inviter id> puts you next to the inviter if they were seen in the last 5 minutes. Any
+   failure leaves the normal spawn. */
+/* #1374 a join link is a handshake, not a leash. The link stays in the URL, so a page load after a successful join used to
+   run this again and pull the player back to wherever their friend is now - a player who joined, walked 400 m and had their
+   tab reloaded lost the walk. It was worse than the yank: it made a share link a way to cross a city without travelling,
+   and the traversal is the game.
+   The guard is per inviter, not per link: the same friend's link places you once, a different friend's link still works.
+   The in-memory copy is the fast path within a load and sessionStorage is the copy that survives a reload - the same store
+   the invite code uses, and for the same reason (it has to outlive a reload but not the tab). A lasting pref would be wrong
+   here: the inviter id never changes, so a stored "joined this friend" would burn that friend's link permanently. */
+let _inviteDone = '';
 async function inviteJoin() {
-  if (_inviteDone) return; _inviteDone = true;
   let id = ''; try { id = new URLSearchParams(location.search).get('join') || ''; } catch {}
   if (!/^p_[a-z0-9]{6,40}$/i.test(id) || id === state.account?.playerId) return;
+  if (_inviteDone === id) return; /* already placed by this load */
+  try { if (sessionStorage.getItem('vagro_joined_' + id) === '1') { _inviteDone = id; return; } } catch { /* storage blocked: the in-memory copy still covers this load */ }
+  _inviteDone = id;
   try {
     const r = await boundedRead('/near?id=' + encodeURIComponent(id));
-    if (!r || !r.city || !Number.isFinite(r.x) || !Number.isFinite(r.z)) return;
+    if (!r || !r.city || !Number.isFinite(r.x) || !Number.isFinite(r.z)) { _inviteDone = ''; return; }
     /* #1373 one placement, not two: this used to repeat inviteTeleport's four lines, which is how #1370 came to turn the
        camera on this path and not on the accept path. The placement and the camera both live in inviteTeleport now. */
-    if (!await inviteTeleport(r)) return;
+    if (!await inviteTeleport(r)) { _inviteDone = ''; return; }
+    /* the mark is written where the fact is known - the player has been placed - not where the link was read */
+    try { sessionStorage.setItem('vagro_joined_' + id, '1'); } catch { /* storage blocked: a reload will place them again, as it did before this guard */ }
     pushToast('You joined your friend here.', 'invite', true);
-  } catch {}
+  } catch { _inviteDone = ''; }
 }
 /* #49 meet link: /play?city=<id>&at=<slug> travels to that city and points the map
    bearing at its landmark. Runs once per page load; a bad link is ignored whole

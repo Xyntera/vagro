@@ -41,9 +41,13 @@ assert.ok(placements.length > 0, 'the placement is still in the file');
 for (const p of placements) assert.ok(p > open && p < close, 'a second copy of the invite placement is outside inviteTeleport');
 
 /* both arrival paths use it */
-const joinAt = code.indexOf("pushToast('You joined your friend here.'");
-assert.ok(joinAt > 0, 'the join link still speaks');
-assert.ok(/if \(!await inviteTeleport\(r\)\) return;/.test(code.slice(joinAt - 600, joinAt)), 'the join link places the player through inviteTeleport');
+/* inviteJoin's own body, brace-matched: a fixed window before the toast stopped reaching the call as soon as the guard
+   above it grew (#1374), which is the same slice-the-window mistake this file was written to avoid */
+const joinAt = code.indexOf('async function inviteJoin(');
+assert.ok(joinAt > 0, 'the join link still exists');
+const joinBody = code.slice(...(() => { const [o, c] = braceAt(joinAt); return [o, c + 1]; })());
+assert.ok(/await inviteTeleport\(r\)/.test(joinBody), 'the join link places the player through inviteTeleport');
+assert.ok(/pushToast\('You joined your friend here\.'/.test(joinBody), 'and still speaks when it lands');
 
 const acceptAt = code.indexOf("'/meet-invite?accept=1&code='");
 assert.ok(acceptAt > 0, 'the accept path still exists');
