@@ -27,7 +27,18 @@ assert.ok(/chime\(/.test(body), 'through chime()');
 assert.ok(!/AudioContext|createOscillator/.test(body), 'and no context of its own');
 
 /* every refusal branch that already speaks in a toast now speaks in the same note */
-const ride = app.slice(app.indexOf('function rideStart('), app.indexOf('function rideStart(') + 1600);
+/* the function's own body, brace-matched: a fixed character window starts pulling in the next function as the file grows,
+   which is how this broke on #1365 */
+const ride = (() => {
+  const at = app.indexOf('function rideStart(');
+  const open = app.indexOf('{', at);
+  let depth = 0, i = open;
+  for (; i < app.length; i++) {
+    if (app[i] === '{') depth++;
+    else if (app[i] === '}') { depth--; if (!depth) break; }
+  }
+  return app.slice(open, i + 1);
+})();
 const rideRefusals = ride.match(/refuse\([^\n]*'ride', true\);/g) || [];
 assert.equal(rideRefusals.length, 3, 'three refusals in rideStart');
 assert.equal((ride.match(/refuse\(/g) || []).length, 3, 'and each one goes through the refusal helper');

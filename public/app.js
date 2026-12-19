@@ -2270,7 +2270,7 @@ function specStop() {
   state._spec = null; $('spec-chip')?.remove();
 }
 function specStart(id, name) {
-  if (!remotes.get(id)) { pushToast('They are not in this city right now.', 'spec', true); return; }
+  if (!remotes.get(id)) { refuse('They are not in this city right now.', 'spec', true); return; }
   specStop(); state._spec = id; closeRideSheets?.(); state.panel = 'none'; setPanel('none');
   const c = document.createElement('div'); c.id = 'spec-chip'; c.setAttribute('role', 'status');
   const t = document.createElement('span'); t.textContent = 'Watching ' + name;
@@ -4333,7 +4333,7 @@ function stageTick(dt) {
       const select=document.createElement('select');select.setAttribute('aria-label','Stage dance style');select.id='stage-dance-style';
       for(const move of STAGE_DANCES){const o=document.createElement('option');o.value=move;o.textContent=danceName(move);select.append(o);}select.value=stageDanceChoice;select.onchange=()=>{stageDanceChoice=select.value;};chip.append(select);
       if(mePerforming){const change=document.createElement('button');change.textContent='Change';change.className='stage-change';change.type='button';change.onclick=()=>{if(worldData===chipWorld&&state.stage==='play'&&!state.transit&&!state.journey&&!player.vkind&&onStage(player.x,player.z)&&stageDanceChoice!==myEmote)sendEmote(stageDanceChoice);};chip.append(change);}
-      if(joinGroup){const join=document.createElement('button');join.type='button';join.textContent='Join '+danceName(joinGroup.move)+' ('+joinGroup.count+')';join.dataset.stageMove='join';join.onclick=()=>{if(worldSnapshotStale||worldData!==chipWorld||state.stage!=='play'||state.transit||state.journey||player.vkind||!onStage(player.x,player.z))return;const fresh=stageGroups(remotes.values(),worldData.stage).find(g=>g.move===joinGroup.move);if(!fresh){pushToast('That dance ended. Choose a move or wait for the next one.','stage');return;}stageDanceChoice=fresh.move;if(myEmote!==fresh.move)sendEmote(fresh.move);};chip.append(join);}
+      if(joinGroup){const join=document.createElement('button');join.type='button';join.textContent='Join '+danceName(joinGroup.move)+' ('+joinGroup.count+')';join.dataset.stageMove='join';join.onclick=()=>{if(worldSnapshotStale||worldData!==chipWorld||state.stage!=='play'||state.transit||state.journey||player.vkind||!onStage(player.x,player.z))return;const fresh=stageGroups(remotes.values(),worldData.stage).find(g=>g.move===joinGroup.move);if(!fresh){refuse('That dance ended. Choose a move or wait for the next one.','stage');return;}stageDanceChoice=fresh.move;if(myEmote!==fresh.move)sendEmote(fresh.move);};chip.append(join);}
       const note=document.createElement('small');note.className='stage-note';note.id='stage-timing-note';note.textContent=worldSnapshotStale?'8s moves · nearby updates paused':'8s moves · shared beat · updates may lag';chip.append(note);select.setAttribute('aria-describedby','stage-timing-note');
     }
     for(const move of moves){const b=document.createElement('button');b.type='button';b.dataset.stageMove=move;b.className='stage-primary';b.textContent=move==='stop'?'Stop':move==='clap'?'Clap':move==='start'?'Start dance':danceName(move);
@@ -6928,7 +6928,7 @@ function boot() {
       if (lht.dataset.d !== want) lht.dataset.d = want; }; new MutationObserver(syncD).observe(lht, { childList: true, characterData: true, subtree: true }); syncD(); } }
   /* #196 Invite (copy meet link) also lives in the Menu, optional */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-friends')) { const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'mmenu-friends'; fb.className = 'lk-icon'; fb.textContent = 'Friends'; fb.onclick = () => openFriends(); mp.append(fb); } } /* #195 */
-  { const mp = $('mmenu-play'); if (mp && !$('mmenu-invite')) { const ib = document.createElement('button'); ib.type = 'button'; ib.id = 'mmenu-invite'; ib.className = 'lk-icon'; ib.textContent = 'Meet link'; ib.setAttribute('aria-label', 'Copy a meet link for this city\u2019s landmark'); ib.onclick = async () => { const slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark; if (!slug || !LANDMARK_NAMES[state.city]) { pushToast('No invite link in this spot'); return; } try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); pushToast('Invite link copied'); } catch { refuse('Copy failed'); } }; mp.append(ib); } }
+  { const mp = $('mmenu-play'); if (mp && !$('mmenu-invite')) { const ib = document.createElement('button'); ib.type = 'button'; ib.id = 'mmenu-invite'; ib.className = 'lk-icon'; ib.textContent = 'Meet link'; ib.setAttribute('aria-label', 'Copy a meet link for this city\u2019s landmark'); ib.onclick = async () => { const slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark; if (!slug || !LANDMARK_NAMES[state.city]) { refuse('No invite link in this spot'); return; } try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); pushToast('Invite link copied'); } catch { refuse('Copy failed'); } }; mp.append(ib); } }
 
   $('points-pill').onclick = () => setPanel('board');
   $('btn-help').onclick = () => setPanel('help');
@@ -7340,7 +7340,7 @@ function micBtnRender() { // on-screen voice toggle (tap to talk, tap again to m
 }
 async function micToggle() {
   if (!state.account || !state.account.token) { refuse('Join the game first'); return; }
-  if (!window.RTCPeerConnection) { pushToast('This browser does not support voice chat.'); return; }
+  if (!window.RTCPeerConnection) { refuse('This browser does not support voice chat.'); return; }
   if (V.busy) return;
   if (!V.on) { await voiceJoin(false); }
   else if (V.listenOnly) {
@@ -7383,7 +7383,7 @@ async function voiceJoin(listenOnly) {
   if(state._positionSuppressed){pushToast('Another tab is driving this account. Park there before joining voice here.');return;}
   if (state._protoPrague) { pushToast('Voice is off in this local preview.'); return; } // 172 (Main 6:42): voice stays out of the host room while the preview lives
   if (!state.account || !state.account.token) { refuse('Join the game first'); return; }
-  if (!window.RTCPeerConnection) { pushToast('This browser does not support voice chat.'); return; }
+  if (!window.RTCPeerConnection) { refuse('This browser does not support voice chat.'); return; }
   if (!listenOnly && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { refuse('Microphone is not available here. You can join listen-only.'); return; }
   if(V.leaving){refuse('Finishing voice exit. Try again in a moment.');return;}
   if (V.busy) return; // a join/upgrade is already in flight - never double-join
@@ -7735,7 +7735,7 @@ async function ludoCall(path, body) {
   try {
     const r = await api('/players/' + state.account.playerId + '/ludo' + path, body ? { method: 'POST', body: JSON.stringify(body) } : undefined);
     /* #200 a roll with no legal move silently passes the turn and clears the dice, so the press looked like it did nothing */
-    if (wasMyRoll && r.game && r.game.log && /no move possible/i.test(r.game.log[r.game.log.length - 1] || '')) pushToast('No move possible. Roll again.', 'ludo');
+    if (wasMyRoll && r.game && r.game.log && /no move possible/i.test(r.game.log[r.game.log.length - 1] || '')) refuse('No move possible. Roll again.', 'ludo');
     if(seq===ludoSeq&&me===(state.account&&state.account.playerId)){ludoApplied=seq;ludoStale=false;ludoG = r.game; ludoRender();}
   } catch (e) { pushToast(String(e.message || e)); await ludoPoll(true); }
   ludoBusy = false;
