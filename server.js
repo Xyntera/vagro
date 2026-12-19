@@ -190,6 +190,12 @@ async function initPostgres(databaseUrl) {
      launch was blocked by the guard rather than by capacity. */
   await pool.query(`CREATE TABLE IF NOT EXISTS join_refusals (id bigserial primary key, at timestamptz not null default now(), reason text not null, ip_hash text)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS join_refusals_at ON join_refusals (at)`);
+  /* #1377 arrivals.chat and funnel_sessions.chat are not comparable across 3cee3bd (PR #658). Until that commit the chat
+     route marked the arrival as its first statement, before the rate limit and before any validation, so a 429, an empty
+     body, an unknown room or a safety rejection all set chat = true. From 3cee3bd the mark is written only when the message
+     was accepted. A series that steps down across that date is the fix, not the players. Do not try to clean old rows: the
+     column cannot tell a refused message from an accepted one after the fact, and a player who later chatted legitimately
+     has the same row. */
   await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, goal_done boolean not null default false, from_city text, updated_at timestamptz not null default now())`); /* #371 goal_done: did this session finish the five-item goal, as opposed to how many items they picked up */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS from_city text`);

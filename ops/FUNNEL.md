@@ -319,6 +319,21 @@ on any browser we drive ourselves so the row is marked at the source instead of 
 Corollary for numbers: a `first_play_ms` from a rig is a rig's number. The first three production values (735, 760, 761 ms)
 came from Explorer2508 and are not a baseline for anything human.
 
+## The chat column, and where it changed (#1377)
+
+`arrivals.chat` and `funnel_sessions.chat` mean "this player talked in the world chat". **Rows written before 3cee3bd
+(PR #658, 20 Dec 2026, 2:14am IST) do not mean that.** Until that commit the chat route marked the arrival as its first
+statement - before the rate limit and before any validation - so a message refused with 429, an empty body, an unknown
+room or a safety rejection all set `chat = true`. From 3cee3bd the mark is written only in the accepted branch.
+
+So: a series that steps down across that date is the fix landing, not the players going quiet. Say which side of the line
+a chat figure sits on whenever one is quoted, the same way #1338 requires for goal completions. Do not clean the old rows -
+the column cannot tell a refused message from an accepted one after the fact, and a player who later chatted legitimately
+has the same row, so any cleanup would delete real ones.
+
+The client's own daily goal was never affected: `bumpGoal('chat')` runs only after the POST resolves, and `api()` throws on
+any non-ok response, so a refused message never advanced it.
+
 ## Invite attribution, and the two things called "invite" (#516)
 
 `players.referrer` holds one of four things, in this order of precedence: `ref:<code>` when the join carried an invite
