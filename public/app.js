@@ -384,6 +384,13 @@ function sfxNet(back) { /* #1327 the world poll going stale and coming back was 
    Low data and the unlocked-context rule all apply. */
   chime(back ? [523, 784] : [392, 262], .12, 'sine', { gain: .12 });
 }
+function sfxNo() { /* #1328 the game says no in a toast and nothing else: a player taps a car across the road, the sheet
+   closes on a line they may not read, and the tap reads as broken rather than as refused. One short low note, single and dull
+   so it is not a pair like the connection cue and not a rising shape like a reward - a refusal is the one thing in the build
+   that should sound like a door and not like a prize. Through chime(), so mute, the volume pref, Low data and the
+   unlocked-context rule all apply. */
+  chime([175], .1, 'triangle', { gain: .07 });
+}
 function sfxPickup() { /* #1326 a pickup is the most repeated action in the game and it was silent: the sparkles and the pop-out
    carry it visually, and a player collecting five in a row heard nothing. Two short notes a fifth apart, triangle so it is
    brighter than the hop, and a few cents of pitch spread per pickup (#490) because five identical blips in a row beat against
@@ -2142,9 +2149,9 @@ function rideStop() {
 }
 function rideStart(id, name) {
   const rr = remotes.get(id);
-  if (!rr || !rr.veh || FLYK.has(rr.vkind) || rr.vkind === 'boat') { pushToast('They are not in a car right now.', 'ride', true); return; }
-  if (player.vkind) { pushToast('Park your own vehicle first.', 'ride', true); return; }
-  if (Math.hypot(rr.group.position.x - player.x, rr.group.position.z - player.z) > 14) { pushToast('Walk closer to their car first.', 'ride', true); return; }
+  if (!rr || !rr.veh || FLYK.has(rr.vkind) || rr.vkind === 'boat') { pushToast('They are not in a car right now.', 'ride', true); try { sfxNo(); } catch (e) {} return; }
+  if (player.vkind) { pushToast('Park your own vehicle first.', 'ride', true); try { sfxNo(); } catch (e) {} return; }
+  if (Math.hypot(rr.group.position.x - player.x, rr.group.position.z - player.z) > 14) { pushToast('Walk closer to their car first.', 'ride', true); try { sfxNo(); } catch (e) {} return; }
   specStop(); rideStop(); state._ride = id; state.panel = 'none'; setPanel('none');
   const c = document.createElement('div'); c.id = 'ride-chip'; c.className = 'lk-chip-live';
   const t = document.createElement('span'); t.textContent = 'Riding with ' + name; lkAnnounce('Riding with ' + name, 'chip');
@@ -5403,7 +5410,7 @@ async function saveLook() {
     if(unchanged&&state.panel==='look'){setPanel('none');pushToast(account?.token?'Look saved':'Look applied here. Online sharing is unavailable.','look-save');}
     else if(!unchanged)lookSaveStatus('Previous look saved. Your newer changes still need Save.');
   } catch {
-    if(account===state.account){lookSaveStatus('Could not save. Your preview is kept here. Try Save again.');if(state.panel!=='look')pushToast('Could not save your look. Reopen Look to retry.','look-save');}
+    if(account===state.account){lookSaveStatus('Could not save. Your preview is kept here. Try Save again.');if(state.panel!=='look')pushToast('Could not save your look. Reopen Look to retry.','look-save');try{sfxNo();}catch(e){}}
   } finally {lookSaving=false;button.disabled=false;button.textContent='Save';}
 }
 
