@@ -25,7 +25,7 @@ assert.ok(/catch \(err\) \{[\s\S]{0,200}recordBuildFailure\(err, id, 'loadCityDa
 const dataCatch = body.slice(dataCatchAt, body.indexOf('if (!alive()) return false;', dataCatchAt));
 assert.ok(/state\._cityBusy = false/.test(dataCatch), 'the busy flag is cleared, so a second attempt can run');
 assert.ok(/hideCityLoad\(\)/.test(dataCatch), 'the loader is taken down');
-assert.ok(/pushToast\(/.test(dataCatch), 'the player is told');
+assert.ok(/refuse\(/.test(dataCatch), 'the player is told, and told audibly: a failed city load is a refusal (#1347)');
 assert.ok(/You are still in/.test(dataCatch), 'and told where they still are, because the old world is still standing');
 assert.ok(/return false;/.test(dataCatch), 'and the load stops there');
 

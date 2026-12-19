@@ -38,4 +38,4 @@ assert.ok(no[0][0] < freqs[0], 'and lower than the confirmation: ' + no[0][0] + 
 const saved = app.slice(app.indexOf('Calendar file saved to your device') - 20, app.indexOf('Calendar file saved to your device') + 120);
 assert.ok(/sfxSaved\(\)/.test(saved), 'the saved line confirms');
 const failed = app.slice(app.indexOf('Could not make the calendar file') - 20, app.indexOf('Could not make the calendar file') + 140);
-assert.ok(/sfxNo\(\)/.test(failed), 'and the failed line refuses in the same note as every other refusal');
+assert.ok(/refuse\(/.test(failed), 'and the failed line refuses through the one refusal helper');

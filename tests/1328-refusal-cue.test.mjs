@@ -28,9 +28,9 @@ assert.ok(!/AudioContext|createOscillator/.test(body), 'and no context of its ow
 
 /* every refusal branch that already speaks in a toast now speaks in the same note */
 const ride = app.slice(app.indexOf('function rideStart('), app.indexOf('function rideStart(') + 1600);
-const rideRefusals = ride.match(/pushToast\([^\n]*'ride', true\);/g) || [];
+const rideRefusals = ride.match(/refuse\([^\n]*'ride', true\);/g) || [];
 assert.equal(rideRefusals.length, 3, 'three refusals in rideStart');
-assert.equal((ride.match(/sfxNo\(\)/g) || []).length, 3, 'and each one calls the refusal cue');
+assert.equal((ride.match(/refuse\(/g) || []).length, 3, 'and each one goes through the refusal helper');
 
-const look = app.slice(app.indexOf('Could not save your look.'), app.indexOf('Could not save your look.') + 260);
-assert.ok(/sfxNo\(\)/.test(look), 'a failed look save answers the same way');
+const look = app.slice(app.indexOf('Could not save your look.') - 40, app.indexOf('Could not save your look.') + 260);
+assert.ok(/refuse\(/.test(look), 'a failed look save answers the same way');

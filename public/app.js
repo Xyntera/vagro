@@ -704,6 +704,11 @@ function pushToast(text, key, deco) {
   setTimeout(() => el.remove(), key === 'welcome-back' ? 5000 : 3400); /* #387 the return line gets five seconds: on a return it is often the only thing worth reading */
 }
 
+/* #1347 a refusal is one event, so it is made in one place: the line the player reads and the one note that says it did not
+   happen. Every refusal used to be a pushToast plus a hand-written sfxNo call, which is how two of them ended up silent and
+   how the same cue ended up written out eleven times. Anything that refuses now calls this, and the test beside it pins that
+   sfxNo is called here and nowhere else, so a new refusal cannot be silent by accident. */
+function refuse(text, key, deco) { pushToast(text, key, deco); try { sfxNo(); } catch (e) {} }
 /* ---------- stage / panels ---------- */
 function setStage(s) {
   if(s!=='play')closeRideSheets();
@@ -2181,7 +2186,7 @@ async function stDone() { ST.req = false; ST.drvId = null; ST.drvName = null; st
 async function stCall() {
   if (!state.account) { pushToast('Join first to call a driver.', 'taxi', true); return; }
   if (!(await stProbe())) { pushToast('Player taxis are not switched on yet.', 'taxi', true); return; }
-  try { await stApi({ op: 'request' }); } catch (e) { pushToast('Could not call a driver. Move a little and try again.', 'taxi', true); return; }
+  try { await stApi({ op: 'request' }); } catch (e) { refuse('Could not call a driver. Move a little and try again.', 'taxi', true); return; }
   ST.req = true; closeRideSheets(); pushToast('Calling a driver. Wait where you are.', 'taxi', true); stTick();
 }
 async function stTick() {
@@ -2210,9 +2215,9 @@ function rideStop() {
 }
 function rideStart(id, name) {
   const rr = remotes.get(id);
-  if (!rr || !rr.veh || FLYK.has(rr.vkind) || rr.vkind === 'boat') { pushToast('They are not in a car right now.', 'ride', true); try { sfxNo(); } catch (e) {} return; }
-  if (player.vkind) { pushToast('Park your own vehicle first.', 'ride', true); try { sfxNo(); } catch (e) {} return; }
-  if (Math.hypot(rr.group.position.x - player.x, rr.group.position.z - player.z) > 14) { pushToast('Walk closer to their car first.', 'ride', true); try { sfxNo(); } catch (e) {} return; }
+  if (!rr || !rr.veh || FLYK.has(rr.vkind) || rr.vkind === 'boat') { refuse('They are not in a car right now.', 'ride', true); return; }
+  if (player.vkind) { refuse('Park your own vehicle first.', 'ride', true); return; }
+  if (Math.hypot(rr.group.position.x - player.x, rr.group.position.z - player.z) > 14) { refuse('Walk closer to their car first.', 'ride', true); return; }
   specStop(); rideStop(); state._ride = id; state.panel = 'none'; setPanel('none');
   const c = document.createElement('div'); c.id = 'ride-chip'; c.className = 'lk-chip-live';
   const t = document.createElement('span'); t.textContent = 'Riding with ' + name; lkAnnounce('Riding with ' + name, 'chip');
@@ -2301,7 +2306,7 @@ function inviteWire() {
 async function inviteFallback() {
   let id = '';
   try { const q = new URLSearchParams(location.search); id = q.get('ref') || q.get('join') || ''; } catch { /* no url: nothing to resolve */ }
-  if (!/^p_[a-z0-9]{6,40}$/i.test(id) || id === state.account?.playerId) { pushToast('That invite has expired.', 'invite', true); try { sfxNo(); } catch (e) {} return; }
+  if (!/^p_[a-z0-9]{6,40}$/i.test(id) || id === state.account?.playerId) { refuse('That invite has expired.', 'invite', true); return; }
   try {
     const p = await boundedRead('/players/' + encodeURIComponent(id));
     const city = p && p.player && p.player.city;
@@ -2318,7 +2323,7 @@ async function inviteFallback() {
       else { pushToast(lastIn, 'invite', true); return; }
     }
   } catch { /* a failed lookup falls through to the hub, never to an error */ }
-  pushToast('That invite has expired. You are in the hub.', 'invite', true); try { sfxNo(); } catch (e) {}
+  refuse('That invite has expired. You are in the hub.', 'invite', true);
 }
 async function inviteFromUrl() { let c = ''; try { c = new URLSearchParams(location.search).get('invite') || ''; } catch {} if (c) { const ok = await invitePeek(c); if (!ok) { const pn = $('invite-panel'); if (pn) pn.hidden = true; await inviteFallback(); } } }
 /* #76 invite link: vagro.xyz/?join=<inviter id> puts you next to the inviter if they were seen in the last 5 minutes. Runs once per page load; any failure leaves the normal spawn. */
@@ -2723,7 +2728,7 @@ function shoreHint(B) {
 }
 function toggleRide(kind) {
   if (!player || state.transit) return; // 150: the route vehicle is the crossing
-  if ((player.alt || 0) > .3) { pushToast('Land first.', 'fly'); try { sfxNo(); } catch (e) {} return; }
+  if ((player.alt || 0) > .3) { refuse('Land first.', 'fly'); return; }
   if (state.taxi) {if(['drive','stopped'].includes(state.taxi.phase)){if(!endTaxiRide())return;}else cancelTaxi();}
   const next = player.vkind === kind ? null : kind;
   if(!next&&kind!=='boat'){if(parkCurrentVehicle()){closeRideSheets();ping();}return;}
@@ -2738,7 +2743,7 @@ function toggleRide(kind) {
     if (!B || !B.nearShore(player.x, player.z)) { pushToast('Sail back to the shore to get off.'); return; }
     [player.x, player.z] = B.toLand(player.x, player.z);
   }
-  if (next && next !== 'boat' && worldData.inSwim && worldData.inSwim(player.x, player.z)) { pushToast('Climb out of the water first.'); return; } // 118t: no mounting vehicles while swimming (pool or sea)
+  if (next && next !== 'boat' && worldData.inSwim && worldData.inSwim(player.x, player.z)) { refuse('Climb out of the water first.'); return; } // 118t: no mounting vehicles while swimming (pool or sea)
   if(next&&next!=='boat'&&player.veh&&player.vkind!=='boat'&&!parkCurrentVehicle())return;
   setVehicle(player, next, idSeed(state.account ? state.account.playerId : 'x')); sfxMount(!!next); /* #198 batch 4 */
   document.querySelectorAll('#ride-menu [data-veh]').forEach(b => b.classList.toggle('is-on', b.dataset.veh === next)); $('btn-ride').classList.toggle('is-on', !!next); closeRideSheets();
@@ -2763,10 +2768,10 @@ function openTaxiPanel() {
   if (state.journey) return;
   closeRideSheets();
   if (!player) return;
-  if ((player.alt || 0) > .3) { pushToast('Land first.', 'fly'); try { sfxNo(); } catch (e) {} return; }
+  if ((player.alt || 0) > .3) { refuse('Land first.', 'fly'); return; }
   if (state.taxi) {if(['drive','stopped'].includes(state.taxi.phase))endTaxiRide();else cancelTaxi('Taxi cancelled.');return;}
   if (player.vkind === 'boat') { pushToast('Come ashore first, taxis do not sail.', 'taxi'); return; }
-  if (worldData.inPool && worldData.inPool(player.x, player.z)) { pushToast('Climb out of the pool first.', 'taxi'); return; }
+  if (worldData.inPool && worldData.inPool(player.x, player.z)) { refuse('Climb out of the pool first.', 'taxi'); return; }
   const ps = taxiPlaces();
   if (!ps.length) { pushToast('No taxi stops here yet.', 'taxi'); return; }
   const box = $('taxi-panel'),sourceWorld=worldData;box.replaceChildren();
@@ -3638,7 +3643,7 @@ function updatePlayer(dt) {
     if (player.gas == null) player.gas = 1;
     const wantUp = (keys[' '] || state.flyUp) ? 1 : 0, dn = (keys['x'] || state.flyDown) ? 1 : 0, was = player.alt || 0;
     const up = wantUp && (player.gas > FLY.minStart || was > .3) && player.gas > 0 ? 1 : 0;
-    if (wantUp && !up && was <= .3 && (state.gasToastAt || 0) < Date.now()) { state.gasToastAt = Date.now() + 4000; pushToast('Thrust tank too low to lift off. It refills on the ground.', 'fly'); }
+    if (wantUp && !up && was <= .3 && (state.gasToastAt || 0) < Date.now()) { state.gasToastAt = Date.now() + 4000; refuse('Thrust tank too low to lift off. It refills on the ground.', 'fly'); }
     else if (was > .3 && !parkSpotClearLand(player.x, player.z) && player.gas <= FLY.reserve + .001 && (state.reserveToastAt || 0) < Date.now()) { state.reserveToastAt = Date.now() + 6000; pushToast('Low-reserve hover. Steer to clear ground to land.', 'fly'); }
     const factor = FLY.minThrust + (1 - FLY.minThrust) * Math.min(1, player.gas / FLY.taperBelow);
     let alt = was;
@@ -4348,7 +4353,7 @@ function appendDiscoveryCollection(archive){
 }
 function openDiscoveryCollection(){discoveryCollectionView=true;$('discovery-trail-name').textContent='WORLD DISCOVERY COLLECTION';$('discovery-summary').textContent='Five existing city walks, one collection. Pause and return between cities without losing finds on this page.';$('discovery-stories').replaceChildren();appendDiscoveryCollection(true);$('discovery-continue').textContent='Back to the world';if(state.panel!=='discovery')setPanel('discovery');$('panel-discovery').scrollTop=0;}
 const collectionButton=document.createElement('button');collectionButton.className='lk-btn';collectionButton.id='explore-collection';collectionButton.textContent='World discovery collection';collectionButton.onclick=openDiscoveryCollection;$('explore-discovery').after(collectionButton);
-const localMap = createLocalMap({getVehicles:()=>parked.filter(p=>player?.pk!==p&&!parkedBusy(p)) /* #524 same rule as nearestParked: these vehicles are local, so a stale snapshot is not a reason to hide them */.map(p=>({x:p.bx,z:p.bz,name:(p.leftHere?'Parked here: ':'Free vehicle bay: ')+VEH[p.kind].label.replace(/ \(.*$/,''),vehicle:true,leftHere:!!p.leftHere,vehicleId:p.id,r:4.6})),getTaxiCab:()=>{const t=state.taxi;return t?.car&&['arrive','wait'].includes(t.phase)?{x:t.car.position.x,z:t.car.position.z,heading:t.car.rotation.y,waiting:t.phase==='wait'}:null;},getTaxiDestination:()=>['drive','stopped'].includes(state.taxi?.phase)&&state.taxi.drop?{target:state.taxi.target,drop:state.taxi.drop,name:state.taxi.target.taxiLabel||state.taxi.target.name,stopped:state.taxi.phase==='stopped'}:null,getPractice:()=>drivePractice?.snapshot, getTaxiRoute:()=>['drive','stopped'].includes(state.taxi?.phase)&&state.taxi.route?.length?[[player.x,player.z],...state.taxi.route.map(q=>[q[0],q[1]])]:null, getTaxiPickup:()=>state.taxi&&['arrive','wait'].includes(state.taxi.phase)?state.taxi.bay:null, getDiscovery:()=>discovery.mapStops,  getLandmarkName: () => state._protoPrague ? null : LANDMARK_NAMES[state.city], getWorld: () => worldData, getPlayer: () => player, getCityName: () => state._protoPrague ? 'Prague (proto)' : state.city === 'kerala' ? 'Kerala' : (CITY_DEFS[state.city] || {}).name || 'City', onChoose: () => setPanel('none'),onTaxi:target=>{if(state.journey||state.transit||state.taxi||!player||(player.alt||0)>.3||player.vkind==='boat'||worldData.inPool?.(player.x,player.z)){pushToast('Step onto dry ground and finish your current ride first.','taxi');return;}const stop=taxiPlaces().find(p=>p.x===target.x&&p.z===target.z);if(!stop)return;startTaxi(stop);if(state.taxi)setPanel('none');}, readMapZoom:()=>prefGet('mapzoom',''), writeMapZoom:v=>prefSet('mapzoom',v) });
+const localMap = createLocalMap({getVehicles:()=>parked.filter(p=>player?.pk!==p&&!parkedBusy(p)) /* #524 same rule as nearestParked: these vehicles are local, so a stale snapshot is not a reason to hide them */.map(p=>({x:p.bx,z:p.bz,name:(p.leftHere?'Parked here: ':'Free vehicle bay: ')+VEH[p.kind].label.replace(/ \(.*$/,''),vehicle:true,leftHere:!!p.leftHere,vehicleId:p.id,r:4.6})),getTaxiCab:()=>{const t=state.taxi;return t?.car&&['arrive','wait'].includes(t.phase)?{x:t.car.position.x,z:t.car.position.z,heading:t.car.rotation.y,waiting:t.phase==='wait'}:null;},getTaxiDestination:()=>['drive','stopped'].includes(state.taxi?.phase)&&state.taxi.drop?{target:state.taxi.target,drop:state.taxi.drop,name:state.taxi.target.taxiLabel||state.taxi.target.name,stopped:state.taxi.phase==='stopped'}:null,getPractice:()=>drivePractice?.snapshot, getTaxiRoute:()=>['drive','stopped'].includes(state.taxi?.phase)&&state.taxi.route?.length?[[player.x,player.z],...state.taxi.route.map(q=>[q[0],q[1]])]:null, getTaxiPickup:()=>state.taxi&&['arrive','wait'].includes(state.taxi.phase)?state.taxi.bay:null, getDiscovery:()=>discovery.mapStops,  getLandmarkName: () => state._protoPrague ? null : LANDMARK_NAMES[state.city], getWorld: () => worldData, getPlayer: () => player, getCityName: () => state._protoPrague ? 'Prague (proto)' : state.city === 'kerala' ? 'Kerala' : (CITY_DEFS[state.city] || {}).name || 'City', onChoose: () => setPanel('none'),onTaxi:target=>{if(state.journey||state.transit||state.taxi||!player||(player.alt||0)>.3||player.vkind==='boat'||worldData.inPool?.(player.x,player.z)){refuse('Step onto dry ground and finish your current ride first.','taxi');return;}const stop=taxiPlaces().find(p=>p.x===target.x&&p.z===target.z);if(!stop)return;startTaxi(stop);if(state.taxi)setPanel('none');}, readMapZoom:()=>prefGet('mapzoom',''), writeMapZoom:v=>prefSet('mapzoom',v) });
 const outing=createOuting({canHandoff:()=>!worldInputOwned()&&!DANCES.includes(myEmote),getCity:()=>state._protoPrague?'prague':state.city,getWorld:()=>worldData,isReady:()=>!!player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!player.vkind&&(player.alt||0)<.3&&!worldData?.inPool?.(player.x,player.z)&&!worldData?.inWater?.(player.x,player.z),onNavigate:q=>q?localMap.chooseTarget(state.city,q):localMap.chooseStage(state.city),onDiscovery:()=>{if(discovery.start())setPanel('none');},onMessage:t=>{if(state.panel==='none')pushToast(t,'outing',true);},hasStory:()=>discovery.collection.some(q=>q.city==='sydney'&&q.seen.length>0)});
 const footballVisit=createFootballVisit({getPractice:f=>({near:!!f&&!!football?.canStart(f),active:!!football?.isPractice(f)}),onPractice:f=>{if(!football?.canStart(f))return;if(football.isPractice(f)||football.startPractice(f))setPanel('none');},getCity:()=>state.city,getWorld:()=>worldData,getPlayer:()=>player,isReady:()=>!!player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!player.vkind&&(player.alt||0)<.3&&!worldData?.inPool?.(player.x,player.z)&&!worldData?.inWater?.(player.x,player.z),onNavigate:q=>localMap.chooseTarget(state.city,q)});
 let localMapLast = 0;
@@ -4971,11 +4976,11 @@ async function shareCard() {
     const dryRun = !!window.__lkDryShare;
     const r = await api('/share', { method: 'POST', body: JSON.stringify({ playerId: state.account.playerId, city: state.city, at: MEET_LANDMARKS[state.city] || '', title: shareTitle(), jpeg: b64, dry: dryRun || undefined }) });
     if (dryRun) { if (r && r.jpeg) { window.__lkDryCard = r.jpeg; pushToast('Dry run: the card is rendered, nothing was published'); } else pushToast('Dry run failed: ' + ((r && r.error) || 'no image back')); return; }
-    if (!r || !r.url) { pushToast('Could not make the card'); return; }
+    if (!r || !r.url) { refuse('Could not make the card'); return; }
     const text = shareTitle() + ' - ' + nm + ' in Vagro';
     if (navigator.share) { try { await navigator.share({ title: text, text, url: r.url }); return; } catch { /* they closed the sheet: fall through to copying */ } }
     try { await navigator.clipboard.writeText(r.url); pushToast('Card link copied'); } catch { pushToast('Card link: ' + r.url); }
-  } catch { pushToast('Could not make the card'); }
+  } catch { refuse('Could not make the card'); }
   finally { if (btn) btn.disabled = false; }
 }
 /* ---------- landmark arrival moment (client-side only; no points, no persistence, no sharing) ---------- */
@@ -5096,7 +5101,7 @@ async function meetTraveler(city) {
     if (!r || !r.ok) return;
     if (typeof r.points === 'number') setPoints(r.points);
     /* #382 a real person, or nothing: the last player who actually arrived here, with how long ago */
-    if (r.none) { pushToast('Nobody has walked in here yet', 'travmeet', true); state._lastArrival = null; return; }
+    if (r.none) { refuse('Nobody has walked in here yet', 'travmeet', true); state._lastArrival = null; return; }
     const ago = r.agoMin == null ? '' : (r.agoMin < 60 ? r.agoMin + ' min ago' : r.agoMin < 1440 ? Math.round(r.agoMin / 60) + ' h ago' : Math.round(r.agoMin / 1440) + ' days ago');
     const who = r.name + (r.country ? ', ' + r.country : '') + (ago ? ' \u00b7 here ' + ago : '');
     /* #334 the only sentence on screen that proves another person exists, kept past the three seconds the toast lives: the slot
@@ -5153,7 +5158,7 @@ async function postcardsShow(city, opts) {
     const w = document.createElement('b'); w.textContent = (c.mine ? 'You' : (c.author || 'An explorer')) + (c.mine ? ' \u00b7 your line' : (c.country ? ' \u00b7 ' + c.country : ''));
     const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'lk-pc-report'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report this postcard');
     rb.addEventListener('click', async () => { /* #373 one tap: the line goes for this player, and two reports hide it for everyone */
-      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); } else pushToast('Could not report that'); } catch { pushToast('Could not report that'); }
+      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); } else refuse('Could not report that'); } catch { refuse('Could not report that'); }
     });
     const foot = document.createElement('div'); foot.className = 'lk-pc-foot'; foot.append(w, rb);
     d.append(t, foot); wrap.append(d);
@@ -5243,8 +5248,8 @@ setInterval(() => { try { const el = $('landmark-arrival'); document.body.classL
            in, the passport line says what is true. */
         { const sub = $('la-sub'); if (sub) { sub.dataset.base = 'In your passport \u00b7 your line is here'; sub.textContent = sub.dataset.base; } }
         postcardsShow(state.city); clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
-      else pushToast((r && r.error) || 'Could not post that');
-    } catch { pushToast('Could not post that'); }
+      else refuse((r && r.error) || 'Could not post that');
+    } catch { refuse('Could not post that'); }
     finally { sb.disabled = false; }
   });
 } }
@@ -5484,7 +5489,7 @@ async function saveLook() {
     if(unchanged&&state.panel==='look'){setPanel('none');pushToast(account?.token?'Look saved':'Look applied here. Online sharing is unavailable.','look-save');}
     else if(!unchanged)lookSaveStatus('Previous look saved. Your newer changes still need Save.');
   } catch {
-    if(account===state.account){lookSaveStatus('Could not save. Your preview is kept here. Try Save again.');if(state.panel!=='look')pushToast('Could not save your look. Reopen Look to retry.','look-save');try{sfxNo();}catch(e){}}
+    if(account===state.account){lookSaveStatus('Could not save. Your preview is kept here. Try Save again.');if(state.panel!=='look')refuse('Could not save your look. Reopen Look to retry.','look-save');}
   } finally {lookSaving=false;button.disabled=false;button.textContent='Save';}
 }
 
@@ -5514,7 +5519,7 @@ async function walletConnect() {
     walletBadgeRender();
     if (state.account && state.account.playerId) { await walletLink().catch(() => {}); walletSignIn().catch(() => {}); }
     return address;
-  } catch (e) { pushToast(e && e.code === 4001 ? 'Wallet connection cancelled.' : 'Could not switch the wallet to X Layer. You can switch networks in your wallet and retry.'); return null; }
+  } catch (e) { refuse(e && e.code === 4001 ? 'Wallet connection cancelled.' : 'Could not switch the wallet to X Layer. You can switch networks in your wallet and retry.'); return null; }
 }
 
 async function walletSignIn() { /* one signature proves wallet ownership; no gas, no transaction */
@@ -5567,7 +5572,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
     window.LW_PLAYER_NAME = r.player.name; if (window.LWX Layer && window.LWX Layer.sessionStamp) window.LWX Layer.sessionStamp(state.city);
     try { resyncPoints(); } catch { /* #377 seed the streak pill on the very first session: nothing called showVisit until a later resync, so a day-one player never saw "1 day streak" */ }
     if (state.wallet) walletLink().then(() => walletSignIn()).catch(() => {});
-    if (state.emailTicket) { const tk = state.emailTicket; state.emailTicket = null; api('/privy/verify', { method: 'POST', body: JSON.stringify({ mode: 'link', ticket: tk, playerId: r.player.id }) }).then(() => pushToast('Explorer saved to your email', 'invite', true)).catch(() => pushToast('Could not save the email, try the Email button in the menu')); }
+    if (state.emailTicket) { const tk = state.emailTicket; state.emailTicket = null; api('/privy/verify', { method: 'POST', body: JSON.stringify({ mode: 'link', ticket: tk, playerId: r.player.id }) }).then(() => pushToast('Explorer saved to your email', 'invite', true)).catch(() => refuse('Could not save the email, try the Email button in the menu')); }
   } catch (err) {
     /* #394 a refused join is not a session. The server answers 429 with one plain sentence when its own guard turns a
        player away, and that refusal used to be swallowed here: the player was dropped into a session that could never
@@ -5729,8 +5734,8 @@ function markParked(p) {
 }
 function enterParked() {
   if (!player || state.taxi || player.pk) return;
-  if ((player.alt || 0) > .3) { pushToast('Land first, then get in.', 'park'); try { sfxNo(); } catch (e) {} return; }
-  if (worldData.inSwim?.(player.x, player.z) || worldData.inPool?.(player.x, player.z)) { pushToast('Climb out of the water first.', 'park'); return; }
+  if ((player.alt || 0) > .3) { refuse('Land first, then get in.', 'park'); return; }
+  if (worldData.inSwim?.(player.x, player.z) || worldData.inPool?.(player.x, player.z)) { refuse('Climb out of the water first.', 'park'); return; }
   /* #522 a tap on a visible button must always do something. The sticky offer is the fallback here for the same reason it is
      the fallback in the writer: the button the player is looking at was built from an offer, so the tap must try that offer
      even if the snapshot has gone stale in between, rather than returning in silence. */
@@ -5810,7 +5815,7 @@ function vehicleExitPoint(){
 let localParkSeq=0;
 function parkCurrentVehicle(){
  if(!player?.veh||player.vkind==='boat'||state.taxi)return false;
- if((player.alt||0)>.3){pushToast('Land first, then get out.','park');try{sfxNo();}catch(e){}return false;}
+ if((player.alt||0)>.3){refuse('Land first, then get out.','park');return false;}
  const exit=vehicleExitPoint();if(!exit){pushToast('No clear place to get out here. Move to open ground and try again.','park',true);return false;}
  if(!player.pk){const col={x:player.x,z:player.z,r:player.vkind==='bike'?.9:1.9,off:true,h:parkedVehH(player.vkind)},p={id:'local-'+(++localParkSeq),kind:player.vkind,bx:player.x,bz:player.z,dir:player.dir,mesh:player.veh,col,localDrop:true};parked.push(p);worldData.colliders.push(col);player.pk=p;}
  setVehicle(player,null,0);player.x=exit.x;player.z=exit.z;state._resetInput?.();updateParked();return true;
@@ -5960,7 +5965,7 @@ function showBuildFailure(rec) {
   const retry = $('city-load-retry');
   if (retry && !retry._wired) { retry._wired = 1; retry.onclick = () => { hideBuildFailure(); try { location.reload(); } catch (_) {} }; }
   const copy = $('city-load-copy');
-  if (copy && !copy._wired) { copy._wired = 1; copy.onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(window.__lkBuildFailures || [], null, 1)); pushToast('Details copied'); } catch (_) { pushToast('Could not copy'); } }; }
+  if (copy && !copy._wired) { copy._wired = 1; copy.onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(window.__lkBuildFailures || [], null, 1)); pushToast('Details copied'); } catch (_) { refuse('Could not copy'); } }; }
 }
 function hideBuildFailure() {
   const el = $('city-load'), box = $('city-load-fail');
@@ -6072,7 +6077,7 @@ async function loadCityBody(id, gen, opts) {
     state._cityBusy = false; state._cityReveal = 0;
     hideCityLoad();
     const here = worldData ? ((CITY_DEFS && CITY_DEFS[state.city] && CITY_DEFS[state.city].name) || 'the Hub') : null;
-    pushToast(here ? 'Could not reach that city. You are still in ' + here + '.'
+    refuse(here ? 'Could not reach that city. You are still in ' + here + '.'
       : 'Could not reach the city. Check your connection and try again.', null, true);
     return false;
   }
@@ -6170,7 +6175,7 @@ async function loadCityBody(id, gen, opts) {
     if (err && err.cityLoadStop) return false;
     console.error('city build failed', id, err);
     if (id === 'elysiumhub' || id === 'kerala') { state._cityBusy = false; state._cityReveal = 0; showBuildFailure(_fail); throw err; /* #295 the screen stays up with a retry rather than an empty world */ }
-    pushToast('That city could not load. Taking you to the Hub.', null, true);
+    refuse('That city could not load. Taking you to the Hub.', null, true);
     return loadCityBody('elysiumhub', gen);
   }
   if (!alive()) return false;
@@ -6352,7 +6357,7 @@ function addShowToCalendar(e, cityId) {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' })), l = document.createElement('a');
     l.href = url; l.download = icsFileName(name, title); l.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
     pushToast('Calendar file saved to your device', 'events', true); try { sfxSaved(); } catch (e) {}
-  } catch { pushToast('Could not make the calendar file', 'events', true); try { sfxNo(); } catch (e) {} }
+  } catch { refuse('Could not make the calendar file', 'events', true); }
 }
 const calButton = (e, cityId) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-btn lk-btn-ghost lk-ev-cal'; b.textContent = 'Add to calendar'; b.onclick = () => addShowToCalendar(e, cityId); return b; };
 /* #4 all-cities events board: live and upcoming shows everywhere, below the local list */
@@ -6693,7 +6698,7 @@ async function sendEmote(e) {
    // A late failure must not clear a newer move or alter the next city/player.
    if(seq!==emoteRequestSeq||owner!==player||city!==state.city)return;
    if(next&&myEmote===next){myEmote=null;syncLocalEmoteTag();}
-   pushToast(next?'Could not confirm sharing. Stopped here; others may still see the move briefly.':'Stopped on this screen. Others may still see the previous move briefly.','emote-status');
+   refuse(next?'Could not confirm sharing. Stopped here; others may still see the move briefly.':'Stopped on this screen. Others may still see the previous move briefly.','emote-status');
   }
 }
 
@@ -7176,7 +7181,7 @@ gamesWire();
     };
     const snap = (postcard, restore) => { state._snapCb = async raw => {
       try {
-        if (!raw) { pushToast('Could not take the photo', 'photo', true); return; }
+        if (!raw) { refuse('Could not take the photo', 'photo', true); return; }
         let blob = raw; if (postcard) { try { blob = await makePostcard(raw, placeName(state.city)) || raw; } catch { blob = raw; } }
         const file = new File([blob], postcard ? 'vagro-postcard.png' : 'vagro-photo.png', { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Vagro' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
@@ -7640,7 +7645,7 @@ function voiceRender() {
       const vb = document.createElement('button'); vb.className = 'lk-mini'; vb.textContent = 'Vol ' + Math.round(voiceVol(m.id) * 100) + '%'; vb.setAttribute('aria-label', 'Volume for ' + m.name);
       vb.onclick = () => { const cur = voiceVol(m.id), nx = cur === 1 ? .65 : cur === .65 ? .35 : 1; if (nx === 1) V.vol.delete(String(m.id)); else V.vol.set(String(m.id), nx); try { localStorage.setItem('lk.voice.vol', JSON.stringify(Object.fromEntries(V.vol))); } catch {} if (p && p.audio) p.audio.volume = nx; const la = V.lkAudio.get(m.id); if (la) la.el.volume = nx; voiceRender(); };
       const rb = document.createElement('button'); rb.className = 'lk-mini'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report ' + m.name);
-      rb.onclick = async () => { const why = prompt('What happened? (short note, saved for the site owner)'); if (why === null) return; try { await vApi('/report', { target: m.id, reason: why }); V.blocked.add(m.id); if (p && p.audio) p.audio.muted = true; const lar = V.lkAudio.get(m.id); if (lar) lar.el.muted = true; const n = V.pan.get(m.id); if (n) n.g.gain.value = 0; pushToast('Reported and muted ' + m.name); voiceRender(); } catch { pushToast('Could not send report'); } };
+      rb.onclick = async () => { const why = prompt('What happened? (short note, saved for the site owner)'); if (why === null) return; try { await vApi('/report', { target: m.id, reason: why }); V.blocked.add(m.id); if (p && p.audio) p.audio.muted = true; const lar = V.lkAudio.get(m.id); if (lar) lar.el.muted = true; const n = V.pan.get(m.id); if (n) n.g.gain.value = 0; pushToast('Reported and muted ' + m.name); voiceRender(); } catch { refuse('Could not send report'); } };
       const fb = document.createElement('button'); fb.className = 'lk-mini'; const isF = !!friendsGet()[m.id]; fb.textContent = isF ? '\u2605 Friend' : '\u2606 Friend'; fb.setAttribute('aria-label', (isF ? 'Remove friend ' : 'Add friend ') + m.name);
       fb.onclick = () => { const o = friendsGet(); if (o[m.id]) delete o[m.id]; else o[m.id] = String(m.name || 'Player').slice(0, 24); friendsSet(o); fb.textContent = o[m.id] ? '\u2605 Friend' : '\u2606 Friend'; friendsRender(true); };
       li.appendChild(mb); li.appendChild(vb); li.appendChild(fb); li.appendChild(rb);
