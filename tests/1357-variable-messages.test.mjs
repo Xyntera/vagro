@@ -23,7 +23,9 @@ for (const text of ["loseParkedClaim('That vehicle is taken.', 'refusal')", "los
 /* the voice join failure */
 const v = app.indexOf("'Voice service unavailable. Try again soon.'");
 assert.ok(v > 0, 'the voice failure message still exists');
-const line = app.slice(v, v + 120);
+/* #1386 the sentence is now the fallback argument of refusalText, so the refusal is a little further from the string than
+   it used to be - the property is unchanged: this failure refuses rather than toasting */
+const line = app.slice(v, v + 400);
 assert.ok(/refuse\(msg\)/.test(line), 'and the failure refuses');
 assert.ok(!/pushToast\(msg\)/.test(line), 'instead of a plain toast');
 

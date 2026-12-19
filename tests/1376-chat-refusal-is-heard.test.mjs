@@ -29,12 +29,18 @@ const run = async (err) => {
   };
   const seen = { refused: [], status: [], appended: [], goals: 0, steps: 0, sfx: 0 };
   const api = async () => { if (err) throw err; return { message: { id: 1, body: 'hello there' } }; };
-  const fn = new Function('$', 'api', 'state', 'chatStatus', 'refuse', 'bumpGoal', 'markStep', 'sfxSend', 'chatAppend', 'chatRoomKey', src);
+  /* #1386 the 4xx rule lives in refusalText now, so the harness passes the real one rather than a stand-in */
+  const rAt = app.indexOf('function refusalText(');
+  const rOpen = app.indexOf('{', rAt);
+  let rd = 0, ri = rOpen;
+  for (; ri < app.length; ri++) { if (app[ri] === '{') rd++; else if (app[ri] === '}') { rd--; if (!rd) break; } }
+  const refusalText = new Function(app.slice(rAt, ri + 1) + '\nreturn refusalText;')();
+  const fn = new Function('$', 'api', 'state', 'chatStatus', 'refuse', 'bumpGoal', 'markStep', 'sfxSend', 'chatAppend', 'chatRoomKey', 'refusalText', src);
   fn($, api, { account: { playerId: 'p_self000000' } },
     (t, bad) => seen.status.push([t, !!bad]),
     (t, key, deco) => seen.refused.push([t, key, deco]),
     () => { seen.goals++; }, () => { seen.steps++; }, () => { seen.sfx++; },
-    (m) => seen.appended.push(m), () => 'mumbai');
+    (m) => seen.appended.push(m), () => 'mumbai', refusalText);
   await $('chat-form').onsubmit({ preventDefault() {} });
   return seen;
 };
