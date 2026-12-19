@@ -23,4 +23,6 @@ for (const text of ['You joined your friend here.', 'Look applied here.']) {
   const line = app.slice(i - 40, i + 120);
   assert.ok(!/sfxNo\(\)/.test(line), 'not a refusal: ' + text);
 }
-assert.equal((app.match(/sfxNo\(\)/g) || []).length, 8, 'the definition plus seven refusal sites');
+/* deliberately not a total count: pinning the number of refusal sites broke the next commit that wired two more (#1336), and
+   the property here is that these two branches speak, not how many branches exist in the game */
+assert.ok((app.match(/sfxNo\(\)/g) || []).length >= 8, 'no refusal site lost its cue');
