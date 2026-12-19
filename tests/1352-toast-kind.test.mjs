@@ -39,10 +39,16 @@ for (const text of lines) {
      that - a copy the test could not see. */
   const found = [...app.matchAll(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))];
   assert.ok(found.length > 0, 'line still exists: ' + text);
+  let callSites = 0;
   for (const m of found) {
-    const before = app.slice(Math.max(0, m.index - 30), m.index);
+    const before = app.slice(Math.max(0, m.index - 40), m.index);
+    /* only a call site is a call site: a comment or a label that merely quotes the sentence is not one, and failing the build
+       for it is a false positive waiting for the next person who explains themselves in a comment (#1358) */
+    if (!/(pushToast|refuse)\(/.test(before)) continue;
+    callSites++;
     assert.ok(/refuse\(|, 'refusal'\)/.test(before), 'every copy carries the refusal kind: ' + text);
   }
+  assert.ok(callSites > 0, 'the sentence is still used at a call site, not only quoted: ' + text);
 }
 
 /* the empty state did not get swept back in */
