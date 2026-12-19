@@ -8314,7 +8314,15 @@ function dmWire() {
     try {
       const r = await api('/players/' + state.account.playerId + '/chat', { method: 'POST', body: JSON.stringify({ room: chatRoomKey(), body: text }) });
       $('chat-input').value = ''; if (r.message) chatAppend([r.message]); chatStatus(''); bumpGoal('chat'); markStep('chat'); sfxSend(); /* #198 batch 6 */ /* #368 the arrival record learns that this player talked */
-    } catch (e) { chatStatus(e.status === 429 ? 'Slow down a little.' : e.message, true); }
+    } catch (e) {
+      /* #1376 the player asked to say something and the server said no, so it is a refusal and it is heard: the same cue as
+         every other refusal, not a status line alone. A 429 is the one that matters - it is the server refusing this message
+         for rate, and before this it was the quietest "no" in the game. Every 4xx from this route is the same class (429 too
+         fast, 422 unsafe words, 400 empty or unknown room), so all of them refuse with their own words; a 5xx or a network
+         failure is not a refusal and keeps the status line. */
+      const msg = e.status === 429 ? 'Slow down a little.' : e.message;
+      if (e.status >= 400 && e.status < 500) refuse(msg, 'chat', true); else chatStatus(msg, true);
+    }
     finally { $('chat-send').disabled = false; }
   };
   $('call-check').onclick=callInboxCheck;$('call-check-open').onclick=callInboxOpen;$('call-cleanup-retry').onclick=callRetryCleanup;$('btn-messages').onclick=dmShowInbox;$('dm-inbox-back').onclick=dmShowInbox;$('dm-inbox-more').onclick=()=>dmInboxLoad(true);
