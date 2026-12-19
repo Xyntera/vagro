@@ -20,7 +20,6 @@ assert.ok(build({ _returning: 1 }, 1), 'a returning player with goals left is gr
 assert.equal(build({ _returning: 1, _fgWelcomeDone: 1 }, 1), null, 'but not after the greeting retired for the session');
 assert.equal(build({ _returning: 0 }, 1), null, 'and never on a first visit');
 
-/* the retirement is what sets it */
-assert.ok(/state\._fgWelcomeDone = 1/.test(app), 'the retirement marks the session');
-const retire = app.slice(app.indexOf("el.dataset.welcome === '1'"), app.indexOf("el.dataset.welcome === '1'") + 160);
-assert.ok(/_fgWelcomeDone = 1/.test(retire), 'and it is set on the line that retires the pill');
+/* the mark is written where the day closes, not by the pill's render - #1362 moved it there because the pill is hidden
+   during a crossing and the city goal, which closes the day most often, completes during one */
+assert.ok(/state\._returning\) state\._fgWelcomeDone = 1/.test(app), 'the day closing marks the session, for returners');
