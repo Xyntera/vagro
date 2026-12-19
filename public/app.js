@@ -1481,6 +1481,14 @@ function armShareSlot(now) {
     return true;
   } catch (e) { return false; }
 }
+/* #1324 a goal that needs someone else there is only offered when someone else is there. "Say hello in chat 0/1" sat in the
+   slot for a player alone in a city - nearly every session in a world this quiet - and the words ask for something the player
+   cannot do in the way they read. Chat is offered from two explorers upward (state._online counts the city, the reader
+   included, and is 1 before the first world poll); when it is skipped the day's rotation hands the slot to "Visit 2 cities" or
+   "Travel 400 m on a vehicle", both of which one player can finish alone. */
+function goalOffered(g) {
+  try { if (g[0] !== 'chat') return true; return (state._online || 1) >= 2; } catch (e) { return g[0] !== 'chat'; }
+}
 function syncDailyLine() {
   const el = $('daily-line'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
@@ -1562,7 +1570,7 @@ function syncDailyLine() {
   if (state._dailyCity !== state.city) { state._dailyCity = state.city; state._dailyKey = null; }
   if (state._dailyKey) {
     const held = GOALS.find(g => g[0] === state._dailyKey);
-    if (held && (s.n[held[0]] || 0) < held[2]) pick = held; else state._dailyKey = null;
+    if (held && (s.n[held[0]] || 0) < held[2] && goalOffered(held)) pick = held; else state._dailyKey = null; /* #1324 company leaving releases a chat goal rather than leaving it in the slot */
   }
   /* #374 the day's featured goal rotates with the calendar, so a returning player is not handed the same task every
      day. The order is a rotation of the five goals by day number; the local check still decides what is finishable here. */
@@ -1571,7 +1579,7 @@ function syncDailyLine() {
   /* #374 the day's goal is the day's goal: the rotation decides, not what happens to be finishable on this corner. The
      local filter used to drop city and route, so every day landed on chat once the other two were done - the same task
      in different clothes. Every goal in the list is achievable anywhere, so the day picks it and the player does it. */
-  if (!pick) { for (const g of order) if ((s.n[g[0]] || 0) < g[2]) { pick = g; break; } if (pick) state._dailyKey = pick[0]; }
+  if (!pick) { for (const g of order) if ((s.n[g[0]] || 0) < g[2] && goalOffered(g)) { pick = g; break; } if (pick) state._dailyKey = pick[0]; } /* #1324 and the rotation never lands on a goal that needs company that is not there */
   if (!pick) { if (!renderLastArrival()) el.hidden = true; return; }
   const n = Math.min(s.n[pick[0]] || 0, pick[2]);
   const lab = $('daily-label'), cnt = $('daily-count');
