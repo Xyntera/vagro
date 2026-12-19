@@ -2227,7 +2227,7 @@ function stChip(text, btns) {
 async function stDone() { ST.req = false; ST.drvId = null; ST.drvName = null; stChip(null); try { await stApi({ op: 'cancel' }); } catch {} }
 async function stCall() {
   if (!state.account) { refuse('Join first to call a driver.', 'taxi', true); return; }
-  if (!(await stProbe())) { pushToast('Player taxis are not switched on yet.', 'taxi', true); return; }
+  if (!(await stProbe())) { refuse('Player taxis are not switched on yet.', 'taxi', true); return; }
   try { await stApi({ op: 'request' }); } catch (e) { refuse('Could not call a driver. Move a little and try again.', 'taxi', true); return; }
   ST.req = true; closeRideSheets(); pushToast('Calling a driver. Wait where you are.', 'taxi', true); stTick();
 }
@@ -2815,7 +2815,7 @@ function openTaxiPanel() {
   if (player.vkind === 'boat') { refuse('Come ashore first, taxis do not sail.', 'taxi'); return; }
   if (worldData.inPool && worldData.inPool(player.x, player.z)) { refuse('Climb out of the pool first.', 'taxi'); return; }
   const ps = taxiPlaces();
-  if (!ps.length) { pushToast('No taxi stops here yet.', 'taxi'); return; }
+  if (!ps.length) { refuse('No taxi stops here yet.', 'taxi'); return; }
   const box = $('taxi-panel'),sourceWorld=worldData;box.replaceChildren();
   const title=document.createElement('div');title.className='lk-sub';title.textContent='Free taxi to...';
   stProbe().then(on=>{ if (on && box.isConnected && title.isConnected && !$('st-call')) { const sb=document.createElement('button'); sb.type='button'; sb.id='st-call'; sb.className='lk-ridebtn'; sb.textContent='Call a player driver'; sb.onclick=stCall; title.after(sb); } });
@@ -3704,7 +3704,7 @@ function updatePlayer(dt) {
     if (!up && !dn && was > 0 && was < .6) alt = 0;
     const safeHere = parkSpotClearLand(player.x, player.z);
     if (alt <= .05) { // landing: only on clear ground (never pool or water); otherwise hover
-      if (safeHere) { alt = 0; if (was > .05) { const vd = -(player._vvel || 0); if (vd > 5 && prefGet('shake', '1') === '1' && !reducedMotion()) cam._shake = Math.min(.12, vd * .012); } } else { alt = Math.max(alt, 2.2); if ((was > 2.3 || dn) && Date.now() >= (state.landingToastAt || 0)) { state.landingToastAt=Date.now()+4000;pushToast('No safe place to land here (pool, water or buildings). Hovering.', 'fly'); } }
+      if (safeHere) { alt = 0; if (was > .05) { const vd = -(player._vvel || 0); if (vd > 5 && prefGet('shake', '1') === '1' && !reducedMotion()) cam._shake = Math.min(.12, vd * .012); } } else { alt = Math.max(alt, 2.2); if ((was > 2.3 || dn) && Date.now() >= (state.landingToastAt || 0)) { state.landingToastAt=Date.now()+4000;refuse('No safe place to land here (pool, water or buildings). Hovering.', 'fly'); } }
     }
     player._vvel = dt > 0 ? (Math.min(40, Math.max(0, alt)) - was) / dt : 0;
     if (!state._flewToast && alt >= 10 && (player.vkind === 'plane' || player.vkind === 'heli')) { state._flewToast = true; let seen = false; try { seen = localStorage.getItem('vagroPilot') === '1'; if (!seen) localStorage.setItem('vagroPilot', '1'); } catch (e) {} if (!seen) pushToast('Pilot badge earned - your flight was logged.', 'fly'); }
