@@ -12,10 +12,11 @@ const at = app.indexOf('function cancelTaxi(');
 assert.ok(at > 0, 'cancelTaxi exists');
 const body = app.slice(at, app.indexOf('\n}', at) + 2);
 assert.ok(/refuse\(msg, 'taxi'\)/.test(body), 'the ride failure goes through the refusal helper');
-assert.ok(!/pushToast\(msg/.test(body), 'and not through a plain toast');
+/* #1354 split the message in two: an arrival is information, a failure is a refusal. This test keeps the failure half. */
+assert.ok(/refuse\(msg, 'taxi'\)/.test(body), 'and a failure goes through the refusal helper');
 
 /* the ride endings that carry a message still route through it, so the family speaks without touching each message */
-assert.ok(/cancelTaxi\(msg\)/.test(app), 'finishTaxiRide still ends through cancelTaxi');
+assert.ok(/cancelTaxi\(msg, kind \|\| \(arrival \? 'info' : 'refusal'\)\)/.test(app), 'finishTaxiRide still ends through cancelTaxi, and says which kind of news it is');
 
 /* and the no-exit case, which reports its own line, refuses too */
 const stopped = app.slice(app.indexOf("'Taxi stopped. No clear place to get out here.'") - 40, app.indexOf("'Taxi stopped. No clear place to get out here.'") + 40);
