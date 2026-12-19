@@ -30,6 +30,9 @@ jobs:
           fail=$(grep -E "^# fail [0-9]+" /tmp/suite.txt | tail -1 | awk '{print $3}')
           echo "node --test exit=$rc pass=${pass:-none} fail=${fail:-none}"
           if [ -z "$fail" ] || [ -z "$pass" ]; then echo "no suite summary: the run did not complete"; exit 1; fi
-          if [ "$fail" != "0" ] || [ "$pass" -lt 1 ]; then echo "suite reported failures"; exit 1; fi
+          # #1381 a red check has to name itself: the failing test list and its assertion block, printed from the same file the
+          # verdict was read from. Without this a run gives a count and no name, and the full output only ever existed on the
+          # runner - on 20 Dec that cost an hour and left one failure unexplained.
+          if [ "$fail" != "0" ] || [ "$pass" -lt 1 ]; then bash ops/deploy/print-failures.sh /tmp/suite.txt; echo "suite reported failures"; exit 1; fi
           if [ "$rc" != "0" ]; then echo "note: node --test exited $rc with a green summary (a lingering child); the summary is the verdict"; fi
           exit 0
