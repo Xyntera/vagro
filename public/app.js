@@ -2782,7 +2782,7 @@ function openTaxiPanel() {
   closeRideSheets();
   if (!player) return;
   if ((player.alt || 0) > .3) { refuse('Land first.', 'fly'); return; }
-  if (state.taxi) {if(['drive','stopped'].includes(state.taxi.phase))endTaxiRide();else cancelTaxi('Taxi cancelled.');return;}
+  if (state.taxi) {if(['drive','stopped'].includes(state.taxi.phase))endTaxiRide();else cancelTaxi('Taxi cancelled.', 'info');return;}
   if (player.vkind === 'boat') { refuse('Come ashore first, taxis do not sail.', 'taxi'); return; }
   if (worldData.inPool && worldData.inPool(player.x, player.z)) { refuse('Climb out of the pool first.', 'taxi'); return; }
   const ps = taxiPlaces();
@@ -2871,7 +2871,7 @@ function taxiStatus(){
 function disposeTaxiCar(car) {
   scene.remove(car); disposeVehicleModel(car);
 }
-function cancelTaxi(msg) {
+function cancelTaxi(msg, kind) {
   const t = state.taxi; if (!t) return;
   if (t.car) { disposeTaxiCar(t.car); t.car = null; }
   state.taxi = null;taxiControl();taxiStatus();
@@ -2880,19 +2880,23 @@ function cancelTaxi(msg) {
   /* #1351 every ride failure in the game ends here, and the message arrives as a variable, so no scan of literal text could
      see any of them. One line and the whole family speaks, in the one refusal note: the player asked for a ride and there is
      no ride. */
-  if (msg) refuse(msg, 'taxi');
+  /* #1354 the message this carries is not always bad news. #1351 wired every one of them to the refusal note, so arriving at
+     your destination, or being dropped off near it, sounded like being turned down - the same mistake as #1350 in the other
+     direction: the cue followed the place the line was printed rather than what happened. Arrivals already ring the door chime
+     (sfxTaxi('end')), so they are information and say so at the call site. */
+  if (msg) { if (kind === 'info') pushToast(msg, 'taxi'); else refuse(msg, 'taxi'); }
 }
 // Every occupied ride ending uses a clear pedestrian exit, including automatic arrivals.
-function finishTaxiRide(msg,arrival=false){
+function finishTaxiRide(msg,arrival=false,kind){
  const t=state.taxi;if(!['drive','stopped'].includes(t?.phase))return false;
  const exit=vehicleExitPoint();
  if(!exit){t.finish={msg,arrival};t.phase='stopped';state._resetInput?.();taxiControl();taxiStatus();refuse('Taxi stopped. No clear place to get out here.','taxi',true);return false;}
- cancelTaxi(msg);player.x=exit.x;player.z=exit.z;state._resetInput?.(); sfxTaxi('end'); /* #198 batch 5 */
+ cancelTaxi(msg, kind || (arrival ? 'info' : 'refusal'));player.x=exit.x;player.z=exit.z;state._resetInput?.(); sfxTaxi('end'); /* #198 batch 5 */ /* #1354 an arrival is not a refusal */
  if(arrival&&t.drop?.walk>6)localMap.chooseTaxiArrival(state.city,t.target);
  if(arrival&&state._taxiFrom){const fare=Math.max(1,Math.round(Math.hypot(player.x-state._taxiFrom.x,player.z-state._taxiFrom.z)/40));let tot=0;try{tot=(+localStorage.getItem('lk.ride.credits')||0)+fare;localStorage.setItem('lk.ride.credits',String(tot));}catch{}pushToast('Fare: '+fare+' ride credit'+(fare===1?'':'s')+' (free, separate from season points). Rides so far: '+tot,'taxi');}
  return true;
 }
-function endTaxiRide(){const f=state.taxi?.finish;return finishTaxiRide(f?.msg||'Taxi ride ended here.',!!f?.arrival);}
+function endTaxiRide(){const f=state.taxi?.finish;const m=f?.msg||'Taxi ride ended here.';return finishTaxiRide(m,!!f?.arrival,'info');} /* #1354 the player ending a ride is not a refusal */
 /* taxi waypoint routing: A* over a coarse occupancy grid so rides do not get stuck on buildings */
 function taxiBlockedAt(x, z, m) {
   if (worldData.plaza && Math.hypot(x - worldData.plaza.x, z - worldData.plaza.z) < worldData.plaza.r + m) return true; // the landmark plaza is for walking: taxis detour, never cut across
@@ -7133,7 +7137,7 @@ gamesWire();
   addEventListener('keydown', e => { if ((e.key === 'b' || e.key === 'B') && !e.repeat && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) wheelie(); });
   const sb = $('btn-sit'); if (sb) sb.onclick = () => sendEmote('sit'); }
   $('collect-retry').onclick=()=>recoverCollecting();
-  $('btn-endtaxi').onclick=()=>{if(['drive','stopped'].includes(state.taxi?.phase))endTaxiRide();else if(state.taxi)cancelTaxi('Taxi cancelled.');};
+  $('btn-endtaxi').onclick=()=>{if(['drive','stopped'].includes(state.taxi?.phase))endTaxiRide();else if(state.taxi)cancelTaxi('Taxi cancelled.', 'info');};
   $('btn-look').onclick = () => setPanel('look');
   $('btn-moves').onclick = () => setPanel('look');
   $('btn-view').onclick = () => { toggleFP(); try { sfxToggle(cam.fp); } catch (e) {} }; /* #549 first person is a mode switch and it was silent */
