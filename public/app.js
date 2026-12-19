@@ -696,19 +696,25 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) silen
 
 /* ---------- toasts ---------- */
 const toastHome=$('toasts').parentElement;
-function pushToast(text, key, deco) {
+function pushToast(text, key, deco, kind) {
   if (key) document.querySelectorAll('#toasts .lk-toast[data-key="' + key + '"]').forEach(n => n.remove());
   const el = document.createElement('div');
   el.className = 'lk-toast' + (deco ? ' lk-deco' : '') + (key === 'welcome-back' ? ' lk-quiet' : ''); el.textContent = text; if (key) el.dataset.key = key; /* #386 the welcome line is a greeting, not an instruction: visibly lighter than the mission pill */
   $('toasts').appendChild(el); while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
   setTimeout(() => el.remove(), key === 'welcome-back' ? 5000 : 3400); /* #387 the return line gets five seconds: on a return it is often the only thing worth reading */
+  /* #1352 the cue follows the kind, not the words. A toast that refuses an action says so at the call site, and the note comes
+     from here, so a new refusal is silent only if someone deliberately labels it something else. This is the difference between
+     a class and a vocabulary: the vocabulary could not see a message that arrived as a variable, and it swept a true empty
+     state into the refusals (#1350). Only refusal carries a cue automatically - the other kinds are informational and the cues
+     they do have are explicit, because a sound on every toast is the noise the first pass was written to avoid. */
+  if (kind === 'refusal') { try { sfxNo(); } catch (e) {} }
 }
 
 /* #1347 a refusal is one event, so it is made in one place: the line the player reads and the one note that says it did not
    happen. Every refusal used to be a pushToast plus a hand-written sfxNo call, which is how two of them ended up silent and
    how the same cue ended up written out eleven times. Anything that refuses now calls this, and the test beside it pins that
    sfxNo is called here and nowhere else, so a new refusal cannot be silent by accident. */
-function refuse(text, key, deco) { pushToast(text, key, deco); try { sfxNo(); } catch (e) {} }
+function refuse(text, key, deco) { pushToast(text, key, deco, 'refusal'); }
 /* ---------- stage / panels ---------- */
 function setStage(s) {
   if(s!=='play')closeRideSheets();
@@ -2191,7 +2197,7 @@ function stChip(text, btns) {
 }
 async function stDone() { ST.req = false; ST.drvId = null; ST.drvName = null; stChip(null); try { await stApi({ op: 'cancel' }); } catch {} }
 async function stCall() {
-  if (!state.account) { pushToast('Join first to call a driver.', 'taxi', true); return; }
+  if (!state.account) { refuse('Join first to call a driver.', 'taxi', true); return; }
   if (!(await stProbe())) { pushToast('Player taxis are not switched on yet.', 'taxi', true); return; }
   try { await stApi({ op: 'request' }); } catch (e) { refuse('Could not call a driver. Move a little and try again.', 'taxi', true); return; }
   ST.req = true; closeRideSheets(); pushToast('Calling a driver. Wait where you are.', 'taxi', true); stTick();
@@ -2206,7 +2212,7 @@ async function stTick() {
     const d = await stApi();
     if (ST.req) {
       if (state._ride && state._ride === ST.drvId) { stChip(null); /* already riding: only the riding chip shows, not 'is coming' */ if (!d.mine) { ST.req = false; ST.drvId = null; rideStop(); pushToast('Ride finished.', 'taxi', true); } /* driver tapped Done: end the ride for the rider too */ }
-      else if (!d.mine) { ST.req = false; ST.drvId = null; stChip(null); pushToast('No driver came. Try again.', 'taxi', true); }
+      else if (!d.mine) { ST.req = false; ST.drvId = null; stChip(null); refuse('No driver came. Try again.', 'taxi', true); }
       else if (d.mine.driver) { ST.drvId = d.mine.driver; ST.drvName = d.mine.driverName || 'Driver'; stChip(ST.drvName + ' is coming', [['Get in', () => { stChip(null); rideStart(ST.drvId, ST.drvName); }], ['Cancel', stDone]]); }
       else stChip('Waiting for a driver', [['Cancel', stDone]]);
     } else if (drv && d.assigned) { ST.last = d.assigned.rider; stChip('Pick up ' + d.assigned.name, [['Done', async () => { ST.last = null; stChip(null); try { await stApi({ op: 'done' }); } catch {} }]]); }
@@ -2777,7 +2783,7 @@ function openTaxiPanel() {
   if (!player) return;
   if ((player.alt || 0) > .3) { refuse('Land first.', 'fly'); return; }
   if (state.taxi) {if(['drive','stopped'].includes(state.taxi.phase))endTaxiRide();else cancelTaxi('Taxi cancelled.');return;}
-  if (player.vkind === 'boat') { pushToast('Come ashore first, taxis do not sail.', 'taxi'); return; }
+  if (player.vkind === 'boat') { refuse('Come ashore first, taxis do not sail.', 'taxi'); return; }
   if (worldData.inPool && worldData.inPool(player.x, player.z)) { refuse('Climb out of the pool first.', 'taxi'); return; }
   const ps = taxiPlaces();
   if (!ps.length) { pushToast('No taxi stops here yet.', 'taxi'); return; }
@@ -2823,9 +2829,9 @@ function openTaxiPanel() {
 function startTaxi(p) {
   state._taxiFrom={x:player.x,z:player.z}; /* #32 fare distance */
   const bay = taxiPickupBay(); // the cab only uses the road network - pickup happens at a legal roadside bay
-  if (!bay) { pushToast('No clear roadside pickup here. Step closer to a road and try again.', 'taxi', true); return; }
+  if (!bay) { refuse('No clear roadside pickup here. Step closer to a road and try again.', 'taxi', true); return; }
   const drop = taxiDropoff(p.x, p.z, p.r || 0, bay.x, bay.z); // reachability is bay->curb: the player walks to the bay, the cab drives the roads
-  if (!drop) { pushToast('No clear road for a taxi to ' + p.name.replace(/ \(.*$/, '') + ' right now. Try walking or another stop.', 'taxi', true); return; }
+  if (!drop) { refuse('No clear road for a taxi to ' + p.name.replace(/ \(.*$/, '') + ' right now. Try walking or another stop.', 'taxi', true); return; }
   const horiz = bay.ax ? bay.ax === 'z' : (bay.z === 0 || bay.z === 40 || Math.abs(Math.abs(bay.z) - 78) < .01);
   const approach=chooseTaxiApproach(bay,horiz,(x,z,m)=>worldData.roadAsphalt(x,z,m),taxiBlockedAt,(x0,z0,x1,z1)=>taxiClearLine(x0,z0,x1,z1,2.4));
   const {x:ax,z:az,heading}=approach;
@@ -3430,7 +3436,7 @@ async function onCollect(p) {
          player reads why, once; if anything else has taken the slot - a later pickup, a goal, a hint - the sentence is dropped and
          the score does the talking, because interrupting a player who has moved on is worse than silence. */
       const tslot = p.slot == null ? null : document.querySelector('#toasts .lk-toast[data-key="collect"]');
-      if (tslot && tslot.dataset.slot === String(p.slot)) pushToast('Someone got there first', 'collect', true); } /* the resync below still drops the points the server did not award */
+      if (tslot && tslot.dataset.slot === String(p.slot)) refuse('Someone got there first', 'collect', true); } /* the resync below still drops the points the server did not award */
     else if (st !== 429) state.apiDown = true;
     await resyncPoints(); // drop the optimistic points the server did not accept (latest-resync-wins, safe across travel)
   }
@@ -5750,8 +5756,8 @@ function enterParked() {
      the fallback in the writer: the button the player is looking at was built from an offer, so the tap must try that offer
      even if the snapshot has gone stale in between, rather than returning in silence. */
   const p = nearestParked() || stickyParked();
-  if (!p) { pushToast('No vehicle within reach. Step closer to one and try again.', 'park', true); return; } /* #527 one sentence for both cases: #524 made availability independent of the snapshot, so the connection line described a rule that no longer exists and sent the player to retry a connection that was never the problem */
-  if (!clearVehicleExit(worldData, player.x, player.z, p.bx, p.bz, p.col, .45)) { pushToast('No clear way to this vehicle. Walk around the obstacle and try again.', 'park', true); return; }
+  if (!p) { refuse('No vehicle within reach. Step closer to one and try again.', 'park', true); return; } /* #527 one sentence for both cases: #524 made availability independent of the snapshot, so the connection line described a rule that no longer exists and sent the player to retry a connection that was never the problem */
+  if (!clearVehicleExit(worldData, player.x, player.z, p.bx, p.bz, p.col, .45)) { refuse('No clear way to this vehicle. Walk around the obstacle and try again.', 'park', true); return; }
   if (player.vkind) setVehicle(player, null, 0);
   player.x = p.bx; player.z = p.bz; player.dir = p.dir;
   setVehicle(player, p.kind, 0, p.mesh);
@@ -5826,7 +5832,7 @@ let localParkSeq=0;
 function parkCurrentVehicle(){
  if(!player?.veh||player.vkind==='boat'||state.taxi)return false;
  if((player.alt||0)>.3){refuse('Land first, then get out.','park');return false;}
- const exit=vehicleExitPoint();if(!exit){pushToast('No clear place to get out here. Move to open ground and try again.','park',true);return false;}
+ const exit=vehicleExitPoint();if(!exit){refuse('No clear place to get out here. Move to open ground and try again.','park',true);return false;}
  if(!player.pk){const col={x:player.x,z:player.z,r:player.vkind==='bike'?.9:1.9,off:true,h:parkedVehH(player.vkind)},p={id:'local-'+(++localParkSeq),kind:player.vkind,bx:player.x,bz:player.z,dir:player.dir,mesh:player.veh,col,localDrop:true};parked.push(p);worldData.colliders.push(col);player.pk=p;}
  setVehicle(player,null,0);player.x=exit.x;player.z=exit.z;state._resetInput?.();updateParked();return true;
 }
@@ -6441,7 +6447,7 @@ async function renderEvents() {
   const go = document.createElement('button'); go.className = 'lk-btn'; go.type = 'button'; go.textContent = 'Put it on the stage';
   go.onclick = async () => {
     if(!current()){pushToast('Shows changed. Reopen Shows before choosing.');return;}
-    if (!state.account) return pushToast('Join first to host a show');
+    if (!state.account) return refuse('Join first to host a show');
     await eventAction('',{kind:evKind,city:city||'kerala',startsAt:evStart?new Date(Date.now()+evStart*60000).toISOString():'now'},'Show added.',city,gen,me);
   };
   host.appendChild(go);
@@ -6883,7 +6889,7 @@ function boot() {
       if (lht.dataset.d !== want) lht.dataset.d = want; }; new MutationObserver(syncD).observe(lht, { childList: true, characterData: true, subtree: true }); syncD(); } }
   /* #196 Invite (copy meet link) also lives in the Menu, optional */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-friends')) { const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'mmenu-friends'; fb.className = 'lk-icon'; fb.textContent = 'Friends'; fb.onclick = () => openFriends(); mp.append(fb); } } /* #195 */
-  { const mp = $('mmenu-play'); if (mp && !$('mmenu-invite')) { const ib = document.createElement('button'); ib.type = 'button'; ib.id = 'mmenu-invite'; ib.className = 'lk-icon'; ib.textContent = 'Meet link'; ib.setAttribute('aria-label', 'Copy a meet link for this city\u2019s landmark'); ib.onclick = async () => { const slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark; if (!slug || !LANDMARK_NAMES[state.city]) { pushToast('No invite link in this spot'); return; } try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); pushToast('Invite link copied'); } catch { pushToast('Copy failed'); } }; mp.append(ib); } }
+  { const mp = $('mmenu-play'); if (mp && !$('mmenu-invite')) { const ib = document.createElement('button'); ib.type = 'button'; ib.id = 'mmenu-invite'; ib.className = 'lk-icon'; ib.textContent = 'Meet link'; ib.setAttribute('aria-label', 'Copy a meet link for this city\u2019s landmark'); ib.onclick = async () => { const slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark; if (!slug || !LANDMARK_NAMES[state.city]) { pushToast('No invite link in this spot'); return; } try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); pushToast('Invite link copied'); } catch { refuse('Copy failed'); } }; mp.append(ib); } }
 
   $('points-pill').onclick = () => setPanel('board');
   $('btn-help').onclick = () => setPanel('help');
@@ -7274,7 +7280,7 @@ function voiceWire() {
     setTimeout(() => { try { ac.close(); } catch {} }, 900);
     pushToast('Did you hear two beeps? If not, turn up your phone volume and check the silent switch.', 'voice', true);
     const tb = $('voice-test'); tb.textContent = 'Two beeps? If not, turn up volume and check the silent switch.' + (state.muted ? ' Game sound is Off, but this voice test still plays.' : '') + ' Tap to test again.'; clearTimeout(tb._t); tb._t = setTimeout(() => { tb.textContent = 'Test my sound'; }, 8000);
-  } catch { pushToast('This browser could not play a test sound.', 'voice', true); } };
+  } catch { refuse('This browser could not play a test sound.', 'voice', true); } };
   $('voice-join').onclick = () => voiceJoin(false);
   $('voice-listen').onclick = () => voiceJoin(true);
   { const dl = $('voice-denied-listen'); if (dl) dl.onclick = () => { $('voice-denied').hidden = true; voiceJoin(true); }; } /* Vesper QA: mic blocked offers listen-only right in the panel */
@@ -7294,7 +7300,7 @@ function micBtnRender() { // on-screen voice toggle (tap to talk, tap again to m
   if (!on) b.classList.remove('lk-mic-speaking');
 }
 async function micToggle() {
-  if (!state.account || !state.account.token) { pushToast('Join the game first'); return; }
+  if (!state.account || !state.account.token) { refuse('Join the game first'); return; }
   if (!window.RTCPeerConnection) { pushToast('This browser does not support voice chat.'); return; }
   if (V.busy) return;
   if (!V.on) { await voiceJoin(false); }
@@ -7337,10 +7343,10 @@ function voiceWatchCapture(stream,session){
 async function voiceJoin(listenOnly) {
   if(state._positionSuppressed){pushToast('Another tab is driving this account. Park there before joining voice here.');return;}
   if (state._protoPrague) { pushToast('Voice is off in this local preview.'); return; } // 172 (Main 6:42): voice stays out of the host room while the preview lives
-  if (!state.account || !state.account.token) { pushToast('Join the game first'); return; }
+  if (!state.account || !state.account.token) { refuse('Join the game first'); return; }
   if (!window.RTCPeerConnection) { pushToast('This browser does not support voice chat.'); return; }
-  if (!listenOnly && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { pushToast('Microphone is not available here. You can join listen-only.'); return; }
-  if(V.leaving){pushToast('Finishing voice exit. Try again in a moment.');return;}
+  if (!listenOnly && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { refuse('Microphone is not available here. You can join listen-only.'); return; }
+  if(V.leaving){refuse('Finishing voice exit. Try again in a moment.');return;}
   if (V.busy) return; // a join/upgrade is already in flight - never double-join
   V.busy = true;
   const session=++voiceSession;
@@ -7680,7 +7686,7 @@ function ludoOpen() {
 async function ludoCall(path, body) {
   const wasMyRoll = !!(ludoG && ludoG.status === 'playing' && ludoG.turn === ludoG.you && ludoG.phase === 'roll');
   if(ludoStale&&['/roll','/move'].includes(path))return;
-  if (!state.account || !state.account.token) { pushToast('Join first to play'); return; }
+  if (!state.account || !state.account.token) { refuse('Join first to play'); return; }
   if (ludoBusy) return; ludoBusy = true;
   const seq=++ludoSeq, me=state.account.playerId; ludoBarrier=seq;
   try {
@@ -7718,7 +7724,7 @@ const ECHO_LABEL = { dance: 'Dance', party: 'Party', bhangra: 'Bhangra', disco: 
 function echoStop() { clearInterval(echoTimer); echoTimer = null; echoDemo++; echoAnimRev = 0; }
 function echoOpen() { echoStop(); echoPoll(); echoTimer = setInterval(echoPoll, 1500); }
 async function echoCall(path, body) {
-  if (!state.account || !state.account.token) { pushToast('Join first to play'); return; }
+  if (!state.account || !state.account.token) { refuse('Join first to play'); return; }
   if (echoBusy) return; echoBusy = true;
   const seq=++echoSeq, me=state.account.playerId; echoBarrier=seq;
   try {
