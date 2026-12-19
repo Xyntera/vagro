@@ -1073,13 +1073,14 @@ function goalStateFast() { const t = Date.now(); if (!_goalsFast || t - _goalsFa
 function bumpGoal(key, city, amt, opts) {
   try {
     const s = goalState(), g = GOALS.find(x => x[0] === key); if (!g) return false;
+    if (!goalOffered(g)) return false; /* #1338 not in the set the player was given, so it cannot move the day */
     const before = s.n[key] || 0; if (before >= g[2]) return false;
     if (key === 'city') { if (!city || s.cities.includes(city)) return; s.cities.push(city); s.n.city = s.cities.length; } else s.n[key] = Math.min(g[2], before + (amt || 1));
     localStorage.setItem('vagro.goals', JSON.stringify(s)); _goalsFast = null;
     if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) { prefSet('fgoal', '1'); state._fgNext = true; } syncFirstGoal(); } /* #326 the pill cached _fgNext as false at the first sync of the session, so finishing the stamp left it reading "Done" with no next step: set it here, at the moment the stamp lands */ /* #163 #209 once stamped, the welcome goal never comes back */
     if (s.n[key] >= g[2]) { /* #249 a caller that shows the news itself (the arrival card) passes quiet, so the player sees one element instead of a card and a toast stacked under it */
       if (!(opts && opts.quiet)) { pushToast('Goal done: ' + g[1], 'goal'); sfxGoal(false); } /* #1325 the toast has words; this is the part that carries across the room. Quiet stays quiet: the caller is showing its own news and, for a stamp, its own cue. */
-      if (GOALS.every(x => (s.n[x[0]] || 0) >= x[2])) setTimeout(() => { pushToast('All of today\'s goals done. See you tomorrow.', 'goal'); sfxGoal(true); }, 1200);
+      if (goalsOffered().every(x => (s.n[x[0]] || 0) >= x[2])) setTimeout(() => { pushToast('All of today\'s goals done. See you tomorrow.', 'goal'); sfxGoal(true); }, 1200);
       return true;
     }
   } catch { /* goals are cosmetic */ }
@@ -1089,7 +1090,7 @@ function bumpGoal(key, city, amt, opts) {
    First visits never see it (state._returning is read before the first play), and it retires by itself once all five are done. */
 function goalsLeft() {
   const st = goalState(); let n = 0;
-  for (const g of GOALS) if ((st.n[g[0]] || 0) < g[2]) n++;
+  for (const g of goalsOffered()) if ((st.n[g[0]] || 0) < g[2]) n++; /* #1338 the same set the slot picks from */
   return n;
 }
 function fgWelcome() {
@@ -1555,6 +1556,12 @@ function armShareSlot(now) {
 function goalOffered(g) {
   try { if (g[0] !== 'chat') return true; return (state._online || 1) >= 2; } catch (e) { return g[0] !== 'chat'; }
 }
+/* #1338 the property #1324 was half of: the goals a player can see, the goals they can complete, and the goals the day
+   counts are one set, and it is computed here and nowhere else. The offer filter alone left goalsLeft() and the all-done
+   check counting all five, so a solo player who finished the four they were offered never got the day to close, and a
+   returning solo player read "1 daily goal left" for a goal that was never in the slot. bumpGoal also refuses to advance a
+   goal that is not offered, so typing in chat cannot finish a goal the player was never given. */
+function goalsOffered() { return GOALS.filter(goalOffered); }
 function syncDailyLine() {
   const el = $('daily-line'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
@@ -1634,6 +1641,16 @@ function syncDailyLine() {
      watched the line silently become "Say hello in chat" without finishing anything. One goal stays put until it is
      done or the player changes city; only then does the next one step up. */
   if (state._dailyCity !== state.city) { state._dailyCity = state.city; state._dailyKey = null; }
+  /* #1338 company arriving has to change the slot, not only company leaving. _online is 1 before the first world poll, so a
+     player who joins a city that already has people had chat filtered out of the pick before the poll came back and never
+     saw it again. The held goal is released when the set changes only if the player has not started it - #309's rule that a
+     goal does not move under someone mid-task still holds. */
+  { const ok = goalsOffered().map(g => g[0]).join(',');
+    if (state._offeredKey !== ok) {
+      state._offeredKey = ok;
+      const held0 = state._dailyKey && GOALS.find(g => g[0] === state._dailyKey);
+      if (held0 && (s.n[held0[0]] || 0) === 0) state._dailyKey = null;
+    } }
   if (state._dailyKey) {
     const held = GOALS.find(g => g[0] === state._dailyKey);
     if (held && (s.n[held[0]] || 0) < held[2] && goalOffered(held)) pick = held; else state._dailyKey = null; /* #1324 company leaving releases a chat goal rather than leaving it in the slot */
