@@ -3451,6 +3451,11 @@ async function onCollect(p) {
      stop this is before anything happens at all: no network, no collect. navigator.onLine is not proof of reachability, which
      is why the failure branch still exists - this only catches the case the player can see for themselves. */
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    /* #1384 the hold has to come first. Without it the pickup stays alive, the render loop's only skip list is
+       _collectRecovery / _pickupsReady / _pingAckGen / _collectHoldUntil, and nothing there knows about apiDown - so an
+       offline player standing on a gem called this sixty times a second, and each call rebuilt the toast and rang the refusal
+       note: a toast that never expired, a continuous buzz, and sixty timers a second. One refusal, then the loop skips. */
+    state._collectHoldUntil = Date.now() + 3000;
     refuse('Not saved - you are offline. Try again when you are back.', 'collect', true);
     return;
   }
@@ -3529,8 +3534,10 @@ async function onCollect(p) {
       p.alive = true; p.popT = undefined; p.model.visible = true; p.model.scale.set(.25, .25, .25); p.growT = 0;
       if (p.label && p.label.el) p.label.el.style.display = 'block';
       /* hold the next attempt: the restored item is under the player's feet, and without this the render loop collects it again
-         on the next frame - the rig measured that as a 15 to 440 point run in under three seconds */
-      state._collectHoldUntil = Date.now() + 30000;
+         on the next frame - the rig measured that as a 15 to 440 point run in under three seconds. Three seconds, not thirty:
+         the hold is one number for the whole city, so a long one stops the player collecting any gem anywhere for its
+         duration, and the guard above already handles the standing-on-it case. #1384 */
+      state._collectHoldUntil = Date.now() + 3000;
       state.apiDown = true;
       refuse('Not saved - you are offline. Try again when you are back.', 'collect', true);
     }
@@ -6849,7 +6856,7 @@ function startPresence() {
     const bar = document.createElement('div'); bar.id = 'net-banner'; bar.setAttribute('role', 'status'); bar.hidden = true; bar.textContent = 'You are offline. Reconnecting...'; document.body.appendChild(bar);
     const set = off => { bar.hidden = !off; };
     window.addEventListener('offline', () => set(true));
-    window.addEventListener('online', () => { set(false); state.apiDown = false; pollWorld(); ping(); /* #350 a returning player who opens the game offline, or whose five resync attempts all miss on a bad connection, kept an empty passport - and so was told to stamp a spire they had already stamped - until they opened the board or collected. The player read is what seeds the passport (#349), and nothing re-ran it on reconnect: ping carries drop and position flags, not the player record. */ try { resyncPointsRetry(); } catch (e) { /* the next online event or the board will retry */ } pushToast('Back online', 'net'); });
+    window.addEventListener('online', () => { set(false); state.apiDown = false; state._collectHoldUntil = 0; /* #1384 a reconnect ends the pause: the hold is only there to stop a retry loop while there is no network */ pollWorld(); ping(); /* #350 a returning player who opens the game offline, or whose five resync attempts all miss on a bad connection, kept an empty passport - and so was told to stamp a spire they had already stamped - until they opened the board or collected. The player read is what seeds the passport (#349), and nothing re-ran it on reconnect: ping carries drop and position flags, not the player record. */ try { resyncPointsRetry(); } catch (e) { /* the next online event or the board will retry */ } pushToast('Back online', 'net'); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { set(navigator.onLine === false); pollWorld(); } });
     set(navigator.onLine === false);
   }
