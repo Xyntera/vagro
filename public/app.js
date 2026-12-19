@@ -973,6 +973,10 @@ const DUSK_SKY = duskCool('#8fd3ee'), DUSK_FOG = duskCool('#a8dcee');
 function applyDuskGrade(w) { w.sky = duskCool(w.sky || '#8fd3ee'); w.fog = duskCool(w.fog || '#a8dcee'); w.sun = w.sun ? [duskWarm(w.sun[0]), w.sun[1] * .9] : ['#ffc98f', 1.72]; return w; }
 let player = null, playerVel = new Vector3();
 const cam = { yaw: Math.PI, pitch: .42, dist: 8.2, fp: false, target: new Vector3() };
+/* #1372 one bearing, one formula: the yaw that looks from the player at a point is computed here and nowhere else.
+   Three places used to type Math.atan2(x - player.x, z - player.z) out by hand - the join link, the clue view and the
+   "N m that way" line - so they agreed only because the three expressions happened to match. They now cannot drift. */
+function bearingTo(x, z) { return Math.atan2(x - player.x, z - player.z); }
 const keys = {};
 const remotes = new Map();
 const pickups = [];
@@ -2388,8 +2392,9 @@ async function inviteJoin() {
     player.x = r.x + 2.5; player.z = r.z + 2; cam.target.set(player.x, 1.6, player.z);
     /* #1370 you arrive beside your friend, so look at them. The camera keeps whatever yaw the tab loaded with, which is the
        spawn direction of a city you are no longer standing in - a player who taps a join link lands next to their friend
-       facing a wall and has to turn around to find out where they are. Same formula as the "N m that way" line. */
-    cam.yaw = Math.atan2(r.x - player.x, r.z - player.z);
+       facing a wall and has to turn around to find out where they are. The bearing is bearingTo's (#1372), the same one
+       the clue view and the "N m that way" line use, so the three cannot drift apart. */
+    cam.yaw = bearingTo(r.x, r.z);
     pushToast('You joined your friend here.', 'invite', true);
   } catch {}
 }
@@ -4381,7 +4386,7 @@ const discovery=createDiscovery({onLook:target=>{
  if(!player||player.vkind||state.stage!=='play'||state.panel!=='none'||state.transit||state.journey||!Number.isFinite(target.x)||!Number.isFinite(target.y)||!Number.isFinite(target.z))return;
  const dx=target.x-player.x,dz=target.z-player.z;if(Math.hypot(dx,dz)<.1)return;
  const prior={fp:cam.fp,yaw:cam.yaw,pitch:cam.pitch},w=worldData,p=player,anchor={x:p.x,z:p.z},token={};
- state._resetInput?.();if(!cam.fp)toggleFP();cam.yaw=Math.atan2(dx,dz);
+ state._resetInput?.();if(!cam.fp)toggleFP();cam.yaw=bearingTo(target.x,target.z);
  const eyeY=worldData.groundY(player.x,player.z)+1.67+(player.alt||0);cam.pitch=clamp(-Math.atan2(target.y-eyeY,Math.hypot(dx,dz)),-1.25,1.25);cam._clueView=token;
  const available=()=>cam._clueView===token&&worldData===w&&player===p&&cam.fp&&!player.vkind&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&Math.hypot(player.x-anchor.x,player.z-anchor.z)<.15;
  pushToast('Clue view. Drag to adjust. Back to question restores your previous view.','camera');
@@ -8698,5 +8703,5 @@ async function openHandleClaim() {
        on stamp, and the old test sent the tap to the goals panel instead of turning the camera. The line's own goal decides,
        and the target is the same nearest live pickup the count beside it reads. */
     if ((state._dailyKey === 'collect' || missionStep() === 'collect')) { const p = nearestPickupPoint(); if (p && p.d > 0.5) {
-      cam.yaw = Math.atan2(p.x - player.x, p.z - player.z); pushToast(Math.round(p.d) + ' m that way', 'goal', true); return; } }
+      cam.yaw = bearingTo(p.x, p.z); pushToast(Math.round(p.d) + ' m that way', 'goal', true); return; } }
     if (dl.dataset.travel === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); else setPanel('travel'); return; } setPanel('goals'); }); } } /* #256 the daily line opens the goals list */ /* UX: the goal pill reads as tappable, so say what to do */

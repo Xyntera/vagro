@@ -11,7 +11,8 @@ const at = app.indexOf("You joined your friend here.");
 assert.ok(at > 0, 'the friend-join path still exists');
 const before = app.slice(Math.max(0, at - 900), at);
 assert.ok(/player\.x = r\.x \+ 2\.5/.test(before), 'the player is still placed beside them');
-assert.ok(/cam\.yaw = Math\.atan2\(r\.x - player\.x, r\.z - player\.z\)/.test(before), 'and the camera turns to face them');
+assert.ok(/cam\.yaw = bearingTo\(r\.x, r\.z\)/.test(before), 'and the camera turns to face them');
 
-/* the same formula the "N m that way" line uses, so the two cannot disagree about which way is which */
-assert.ok(/cam\.yaw = Math\.atan2\(p\.x - player\.x, p\.z - player\.z\)/.test(app), 'the bearing formula matches the existing one');
+/* #1372 moved the bearing formula into bearingTo, which the clue view and the "N m that way" line now share. The old
+   assertion here matched the same atan2 text twice, which is what let the two agree by luck rather than by construction;
+   the formula itself is measured in tests/1372-one-bearing, and this one only has to see the camera turn. */
