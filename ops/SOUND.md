@@ -86,11 +86,15 @@ Two different events do not share a cue.
 - Copying text to the clipboard. The toast is the confirmation.
 - The ride path and voice: both already have their own cues (`sfxTaxi`, `sfxVoice`, `sfxRecv`, `sfxSend`); only their
   refusals were silent, and the ones in front of #1334 and #1336 now speak.
-- **The refusal class was wired by hand and is now one helper, not a guarantee.** #1328, #1334 and #1336 wired the refusals
-  in front of them and stopped there; #1347 replaced the hand-written cue with `refuse()`, moved every known failure and
-  refusal through it, and added a scan that fails the suite when a `pushToast` line reads like a failure and carries no cue.
-  That scan is a word list, not a proof: a refusal worded in a way the list does not know would still be silent. It is the
-  best structural answer available without a single chokepoint, and it is honest about being a heuristic.
+- **Refusals now carry their intent, which is the closest thing to a guarantee this build has.** #1328, #1334 and #1336
+  wired refusals by hand and stopped at the ones in front of them; #1347 put the cue behind one helper; #1350 had to take back
+  an empty state the helper's word list had swept in; #1351 found the largest silent family (every ride failure, arriving as a
+  variable message) and #1352 finished the job by giving `pushToast` a kind: `'refusal'` plays the refusal note from inside the
+  toast, and the thirty-plus call sites say so at the call site.
+  What that does and does not buy: a new refusal is silent only if someone labels it as something else on purpose, which is a
+  visible mistake in review rather than an invisible omission. It does not cover a refusal written as a bare `pushToast` with
+  no kind - the vocabulary scan in `tests/1347-refusal-one-place.test.mjs` is the backstop for those, and it is a word list,
+  not a proof.
 - Instruction and status lines about something the player just tapped: the city goal bar, tips, stage and quality
   changes, the Ludo and football status lines, emote status. The tap already ticked.
 - The passport, the map and the leaderboard. These are reading surfaces.
