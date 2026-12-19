@@ -1,9 +1,10 @@
 /* #1347 the refusal cue was wired by hand at eleven sites, and that is how two refusals ended up silent and how the same
    one-line cue got written out eleven times. A class held together by remembering is not a class.
 
-   The property: a refusal is made in one place. sfxNo is called inside refuse() and nowhere else, so a new refusal cannot be
-   silent by accident, and every failure line that used to push a toast on its own now goes through it. Fails on 1346, where
-   sfxNo is called at eleven separate sites and twenty failure lines play nothing. */
+   #1352 moved the class to where it belongs - a kind on the toast - so this file now guards the helper's delegation rather
+   than the whole class: refuse() must hand the kind through, and sfxNo must still be called from one place. The word-list scan
+   below is the backstop for refusals written as a bare pushToast with no kind; it is a heuristic and it says so. Fails on
+   1346, where sfxNo was called at eleven separate sites and twenty failure lines played nothing. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
