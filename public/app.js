@@ -5108,7 +5108,9 @@ async function shareCard() {
     const text = shareTitle() + ' - ' + nm + ' in Vagro';
     if (navigator.share) { try { await navigator.share({ title: text, text, url: r.url }); return; } catch { /* they closed the sheet: fall through to copying */ } }
     try { await navigator.clipboard.writeText(r.url); pushToast('Card link copied'); } catch { pushToast('Card link: ' + r.url); }
-  } catch { refuse('Could not make the card'); }
+  /* #1389 every refusal the share route can send is a sentence the player can act on - sign in, unknown city, a JPEG
+     under 300 KB, test accounts do not publish - and all of them arrived as this one line. Same rule as #1383/#1386. */
+  } catch (e) { refuse(refusalText(e, 'Could not make the card'), 'card', true); }
   finally { if (btn) btn.disabled = false; }
 }
 /* ---------- landmark arrival moment (client-side only; no points, no persistence, no sharing) ---------- */
