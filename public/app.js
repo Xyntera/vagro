@@ -1465,16 +1465,6 @@ function syncFirstGoal(dist) {
   el.classList.toggle('is-done', !!state._fgStamp);
   if (state._fgStamp && !el._bye) el._bye = setTimeout(() => { el.hidden = true; state._fgNext = true; syncFirstGoal(); }, 8000); /* outlasts the arrival card so Done is still there when it fades */
 }
-/* #258 the rule, not a one-off reorder: a daily goal reaches the HUD only if it can be finished where the player is standing, in any city.
-   collect needs a live pickup near enough to walk to; stamp needs a landmark in this city that is not stamped yet.
-   chat is offered now that it has been measured (one message finishes it anywhere). City and route stay out: they cannot be finished on the spot. */
-function dailyGoalLocal(g) {
-  const k = g[0];
-  if (k === 'collect') { if (!player) return false; return pickups.some(p => p.alive !== false && Math.hypot(p.x - player.x, p.z - player.z) < 60); }
-  if (k === 'stamp') return !!(LANDMARK_NAMES[state.city] && !(state._passport && state._passport[state.city]));
-  if (k === 'chat') return true; /* #282 measured: one message completes it, and the chat control is on screen in every city, so it is finishable where the player stands. Ranked after collect and stamp by the GOALS order. */
-  return false;
-}
 /* #256 the HUD always carries one unfinished daily goal, and it moves on the moment that goal completes. */
 /* #581 the count without the direction is the bug, not the count. Measured on a fresh player at 393x873: from 37 s to the
    end of a six-minute session the only thing on screen was "Collect Elysium shard 2/5", while the player walked 85 m in a
@@ -1654,7 +1644,9 @@ function syncDailyLine() {
     } }
   if (state._dailyKey) {
     const held = GOALS.find(g => g[0] === state._dailyKey);
-    if (held && (s.n[held[0]] || 0) < held[2] && goalOffered(held)) pick = held; else state._dailyKey = null; /* #1324 company leaving releases a chat goal rather than leaving it in the slot */
+    if (held && (s.n[held[0]] || 0) < held[2] && goalOffered(held)) pick = held; else state._dailyKey = null; /* #1324 company leaving releases a chat goal rather than leaving it in the slot. #1343 this release does not look at
+     progress, which is safe only because chat is the one filterable goal and it is binary: the day a filterable goal gets a
+     partial count, this has to keep a started goal the way the arriving path does below */
   }
   /* #374 the day's featured goal rotates with the calendar, so a returning player is not handed the same task every
      day. The order is a rotation of the five goals by day number; the local check still decides what is finishable here. */
@@ -1682,11 +1674,21 @@ setInterval(() => { try { syncDailyLine(); } catch (e) {} }, 3000);
 setInterval(() => { try { const fg = $('first-goal'); if (fg && !fg.hidden) syncFirstGoal(); } catch (e) {} }, 700); /* #281 the pill only repainted when the landmark distance changed, so a stale count (a spawn showing 191 m instead of 9 m) could sit there indefinitely */
 function renderGoals() {
   const s = goalState(), ul = $('goal-list'); ul.replaceChildren();
-  const feat = GOALS[Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000) % GOALS.length][0]; /* #374 the goal the day is about, marked in the list; #375 on the player's own day */
+  /* #1343 the panel is the third surface of the same set. #1338 made bumpGoal refuse a goal that is not offered, so a row the
+     panel still drew for chat sat there permanently at 0/1 with nothing saying why - the exact thing #1324 set out to stop, on
+     a different screen. Every goal stays listed, because it is a real goal, but a goal that needs company says so instead of
+     showing a count it cannot move, and it is never marked as the day's goal while it is not offered. */
+  const offered = goalsOffered(), offeredKeys = new Set(offered.map(g => g[0]));
+  const dayIdx = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000) % GOALS.length; /* #375 the player's own day */
+  const order = GOALS.slice(dayIdx).concat(GOALS.slice(0, dayIdx));
+  const pick = order.find(g => (s.n[g[0]] || 0) < g[2] && offeredKeys.has(g[0])); /* #374 the goal the day is about, chosen from the same rotation and the same set as the slot */
+  const feat = pick ? pick[0] : null;
   for (const [k, label, need] of GOALS) {
-    const n = Math.min(s.n[k] || 0, need), li = document.createElement('li'); li.className = 'gl-item' + (n >= need ? ' is-done' : '') + (k === feat ? ' is-today' : '');
-    const t = document.createElement('span'); t.textContent = label; const c = document.createElement('b'); c.textContent = n >= need ? 'Done' : n + '/' + need;
-    const bar = document.createElement('i'); bar.style.setProperty('--p', Math.round(n / need * 100) + '%');
+    const on = offeredKeys.has(k), n = Math.min(s.n[k] || 0, need), done = n >= need;
+    const li = document.createElement('li'); li.className = 'gl-item' + (done ? ' is-done' : '') + (k === feat ? ' is-today' : '');
+    const t = document.createElement('span'); t.textContent = label;
+    const c = document.createElement('b'); c.textContent = !on ? 'Needs company' : (done ? 'Done' : n + '/' + need);
+    const bar = document.createElement('i'); bar.style.setProperty('--p', Math.round((on ? n : 0) / need * 100) + '%');
     li.append(t, c, bar); ul.append(li);
   }
 }
