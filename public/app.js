@@ -712,8 +712,12 @@ function pushToast(text, key, deco, kind) {
 
 /* #1347 a refusal is one event, so it is made in one place: the line the player reads and the one note that says it did not
    happen. Every refusal used to be a pushToast plus a hand-written sfxNo call, which is how two of them ended up silent and
-   how the same cue ended up written out eleven times. Anything that refuses now calls this, and the test beside it pins that
-   sfxNo is called here and nowhere else, so a new refusal cannot be silent by accident. */
+   how the same cue ended up written out eleven times.
+   #1355 corrected this comment, which had gone stale twice over: the note is not played here any more, it is played by the
+   kind inside pushToast (#1352), and "a new refusal cannot be silent by accident" was false - the freeze call was a bare
+   pushToast the scan could not see, and any refusal written that way still is silent. What is true is narrower and worth
+   keeping straight: a refusal that goes through here or carries the kind is heard, and the scan in the test is a backstop
+   for the ones that do not. */
 function refuse(text, key, deco) { pushToast(text, key, deco, 'refusal'); }
 /* ---------- stage / panels ---------- */
 function setStage(s) {

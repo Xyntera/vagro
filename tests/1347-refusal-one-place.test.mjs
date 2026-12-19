@@ -16,8 +16,7 @@ assert.equal(calls.length, 2, 'the definition and the helper call, nothing else'
 const helperAt = app.indexOf('function refuse(');
 assert.ok(helperAt > 0, 'the helper exists');
 const helper = app.slice(helperAt, app.indexOf('\n', helperAt));
-assert.ok(/pushToast\(text, key, deco, 'refusal'\)/.test(helper), 'it still shows the line, labelled as a refusal');
-assert.ok(/pushToast\(text, key, deco, 'refusal'\)/.test(helper), 'and the note comes from the kind');
+assert.ok(/pushToast\(text, key, deco, 'refusal'\)/.test(helper), 'it shows the line and labels it as a refusal, which is where the note comes from');
 
 /* the helper is actually used, and by more than the handful of sites that were already cued */
 const uses = [...app.matchAll(/refuse\(/g)].length - 1;
