@@ -401,8 +401,9 @@ function sfxSaved() { /* #1332 saving the show to the phone's calendar is a down
 function sfxTrail() { /* #1331 finishing a trail is a badge and a line in the passport, and it was the one achievement in the build
    that made no sound: the stamp, the streak, the drop and the on-chain badge all speak. Four notes climbing a fifth apart - the
    longest rising figure here, because it is the longest piece of work a player can finish - and it is not the goal chime
-   (#1325, three notes) nor the streak (#506, two). Fires only on the completion branch, which the trail loop reaches once per
-   trail per city, so it cannot become the sound of walking around. Through chime(), so mute, the volume pref, Low data and the
+   (#1325, three notes) nor the streak (#506, two). Fires only on the completion branch, and #1339 makes that branch one-time per trail
+   (it used to run on every arrival at a stop on a finished trail, which made this cue the sound of walking back to the same
+   landmark), so it cannot become the sound of walking around. Through chime(), so mute, the volume pref, Low data and the
    unlocked-context rule apply. */
   chime([523, 659, 784, 1047], .1, 'sine', { gain: .11 });
 }
@@ -5013,7 +5014,11 @@ function showArrival(nm) {
     for (const t of trails) if (t.cities.includes(state.city)) {
       const r = trailProgress(t, state._passport, wc, vis);
       if (r.next) { state._trailLine = { name: t.name, count: r.count, stops: r.stops.length, next: r.next }; state._trailCity = state.city; }
-      else { pushToast(t.name + ' complete. Badge earned in your Passport.', 'trail-progress'); try { sfxTrail(); } catch (e) {} }
+      /* #1339 finishing a trail is a one-time event, and this branch runs on every arrival at any city that is a stop on it,
+         so the line and the cue used to fire every time the player walked back to the same landmark. The #1331 comment
+         claimed once per trail and the code did not: showArrival is per arrival, guarded only by _lmArrived, which resets on
+         a city change. Announced once per trail, ever, by a pref keyed on the trail's own name. */
+      else if (prefGet('trailann:' + t.name, '') !== '1') { prefSet('trailann:' + t.name, '1'); pushToast(t.name + ' complete. Badge earned in your Passport.', 'trail-progress'); try { sfxTrail(); } catch (e) {} }
       break;
     }
     { const tl = $('la-trail'); if (tl) {
