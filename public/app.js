@@ -3444,6 +3444,16 @@ async function resyncPointsRetry(attempts = 5, delay = 2000) {
 }
 async function onCollect(p) {
   const account=state.account;
+  /* #1382b offline, nothing is consumed and nothing is credited. The failure branch below can put a pickup back and hold the
+     next attempt, but by then the item has already been taken out of the world, the praise has played and the points are on
+     the counter - and a player standing on a restored gem collects it again on the next frame, which the rig measured at 15 to
+     440 points in under three seconds with the goal completing off collects that never happened. So the cheapest place to
+     stop this is before anything happens at all: no network, no collect. navigator.onLine is not proof of reachability, which
+     is why the failure branch still exists - this only catches the case the player can see for themselves. */
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    refuse('Not saved - you are offline. Try again when you are back.', 'collect', true);
+    return;
+  }
   const collectSeq=state._collectSeq=(state._collectSeq||0)+1;
   const cty = state.city, gen = state._cityGen, sync = pickupSetId; // pinned: response handlers must not touch a city the player has since left
   p.alive = false; p.popT = 0; p.label.el.style.display = 'none'; // pop-out below replaces the old instant vanish; label still hides at once
@@ -3518,6 +3528,9 @@ async function onCollect(p) {
          have hidden the model by the time a failed fetch returns */
       p.alive = true; p.popT = undefined; p.model.visible = true; p.model.scale.set(.25, .25, .25); p.growT = 0;
       if (p.label && p.label.el) p.label.el.style.display = 'block';
+      /* hold the next attempt: the restored item is under the player's feet, and without this the render loop collects it again
+         on the next frame - the rig measured that as a 15 to 440 point run in under three seconds */
+      state._collectHoldUntil = Date.now() + 30000;
       state.apiDown = true;
       refuse('Not saved - you are offline. Try again when you are back.', 'collect', true);
     }
