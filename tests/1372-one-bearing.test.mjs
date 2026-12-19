@@ -66,9 +66,8 @@ while ((m = re.exec(code))) {
 assert.equal(inline.length, 0, 'a player-relative bearing is still computed by hand: ' + inline.join(' | '));
 
 /* the three call sites, each named by its own line rather than by a count */
-const joinAt = code.indexOf("pushToast('You joined your friend here.'");
-assert.ok(joinAt > 0, 'the join-link arrival line is still there');
-assert.ok(/cam\.yaw = bearingTo\(r\.x, r\.z\);/.test(code.slice(joinAt - 400, joinAt)), 'the join link turns the camera through the one helper');
+/* #1373 moved the join link's bearing into inviteTeleport, where the accept path shares it; that path is held by
+   tests/1373-invite-teleport-turns. The scan above still covers it: any bearing that came back inline would be caught. */
 
 const clueAt = code.indexOf('cam._clueView=token;');
 assert.ok(clueAt > 0, 'the clue view is still there');

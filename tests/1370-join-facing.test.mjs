@@ -10,9 +10,9 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const at = app.indexOf("You joined your friend here.");
 assert.ok(at > 0, 'the friend-join path still exists');
 const before = app.slice(Math.max(0, at - 900), at);
-assert.ok(/player\.x = r\.x \+ 2\.5/.test(before), 'the player is still placed beside them');
-assert.ok(/cam\.yaw = bearingTo\(r\.x, r\.z\)/.test(before), 'and the camera turns to face them');
+assert.ok(/inviteTeleport\(r\)/.test(before), 'the join link places the player through the one invite placement');
 
-/* #1372 moved the bearing formula into bearingTo, which the clue view and the "N m that way" line now share. The old
-   assertion here matched the same atan2 text twice, which is what let the two agree by luck rather than by construction;
-   the formula itself is measured in tests/1372-one-bearing, and this one only has to see the camera turn. */
+/* #1373 moved the placement and the camera turn into inviteTeleport, which the accept path shares; this test keeps only the
+   join link's own claim - that it arrives through that placement rather than a second copy of it. The turn itself, the
+   helper, and both callers are held by tests/1373-invite-teleport-turns, and the bearing formula is measured in
+   tests/1372-one-bearing. */
