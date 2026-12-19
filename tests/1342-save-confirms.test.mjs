@@ -22,7 +22,7 @@ assert.ok(cueAt > 0 && cueAt < toastAt, 'the cue comes before the toast branch')
 
 /* and a failed save still refuses, in the other note */
 const fail = app.slice(app.indexOf('Could not save. Your preview is kept here.'), app.indexOf('Could not save. Your preview is kept here.') + 260);
-assert.ok(/sfxNo\(\)/.test(fail), 'the failure still refuses');
+assert.ok(/refuse\(/.test(fail), 'the failure still refuses');
 assert.ok(!/sfxSaved\(\)/.test(fail), 'and does not confirm');
 
 /* every save site uses the same confirmation: the calendar file and the look are the same event */

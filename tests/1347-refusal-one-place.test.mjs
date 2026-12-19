@@ -1,0 +1,36 @@
+/* #1347 the refusal cue was wired by hand at eleven sites, and that is how two refusals ended up silent and how the same
+   one-line cue got written out eleven times. A class held together by remembering is not a class.
+
+   The property: a refusal is made in one place. sfxNo is called inside refuse() and nowhere else, so a new refusal cannot be
+   silent by accident, and every failure line that used to push a toast on its own now goes through it. Fails on 1346, where
+   sfxNo is called at eleven separate sites and twenty failure lines play nothing. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+
+/* one call site for the cue, and it is the helper */
+const calls = [...app.matchAll(/sfxNo\(\)/g)];
+assert.equal(calls.length, 2, 'the definition and the helper call, nothing else');
+const helperAt = app.indexOf('function refuse(');
+assert.ok(helperAt > 0, 'the helper exists');
+const helper = app.slice(helperAt, app.indexOf('\n', helperAt));
+assert.ok(/pushToast\(text, key, deco\)/.test(helper), 'it still shows the line');
+assert.ok(/sfxNo\(\)/.test(helper), 'and plays the note');
+
+/* the helper is actually used, and by more than the handful of sites that were already cued */
+const uses = [...app.matchAll(/refuse\(/g)].length - 1;
+assert.ok(uses >= 20, 'refusals go through the helper: ' + uses);
+
+/* the failure lines that used to be silent now refuse, checked by the words rather than a list of line numbers */
+const failureWords = /Could not |Climb out of|Land first|expired|too low|dry ground|is not in a car|Walk closer|Park your own|unavailable|Nobody has walked/;
+const offenders = [];
+for (const m of app.matchAll(/pushToast\(/g)) {
+  const line = app.slice(m.index, app.indexOf('\n', m.index));
+  if (!failureWords.test(line)) continue;
+  if (/refuse\(/.test(line)) continue;
+  /* a line that describes a success or a neutral state is not a refusal */
+  if (/You joined |Look saved|Badge earned|met every little traveler/.test(line)) continue;
+  offenders.push(line.trim().slice(0, 90));
+}
+assert.deepEqual(offenders, [], 'no failure line is left silent: ' + JSON.stringify(offenders, null, 1));

@@ -7,12 +7,12 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
-const lines = [...app.matchAll(/pushToast\('Land first[^']*',\s*'(?:fly|park)'\);/g)];
+const lines = [...app.matchAll(/refuse\('Land first[^']*',\s*'(?:fly|park)'\);/g)];
 assert.equal(lines.length, 4, 'four land-first branches');
 for (const m of lines) {
   const line = app.slice(m.index, m.index + m[0].length + 40);
-  assert.ok(/sfxNo\(\)/.test(line), 'each one refuses in the shared note: ' + m[0].slice(0, 40));
+  assert.ok(/refuse\(/.test(line), 'each one refuses through the one helper: ' + m[0].slice(0, 40));
 }
 
 /* a floor, not a count: the next refusal wired in must not have to edit this file */
-assert.ok((app.match(/sfxNo\(\)/g) || []).length >= 12, 'no refusal site lost its cue');
+assert.ok((app.match(/refuse\(/g) || []).length >= 12, 'no refusal site lost its cue');
