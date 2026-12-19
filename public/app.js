@@ -384,6 +384,13 @@ function sfxNet(back) { /* #1327 the world poll going stale and coming back was 
    Low data and the unlocked-context rule all apply. */
   chime(back ? [523, 784] : [392, 262], .12, 'sine', { gain: .12 });
 }
+function sfxReturn() { /* #1330 the returning player's one line - what happened while they were away - is the only thing on the
+   screen that is about them, and it arrived in a deliberately quiet toast with no sound at all. Two warm notes a fifth apart,
+   higher and rounder than the connection cue's rising pair and lower than the goal chime, so a welcome is not a reward and not
+   a status change. Fires once per session: the caller sets state._welcomed before it speaks, and the read can run again on the
+   same screen. Through chime(), so mute, the volume pref, Low data and the unlocked-context rule apply. */
+  chime([659, 988], .13, 'sine', { gain: .1 });
+}
 function sfxSaveLost() { /* #1329 the two session-recovery lines are the worst news the game can give a player - the server
    forgot the session, or it cannot be reached and nothing will save - and both arrived in a toast with no sound, on a screen
    the player is looking at the world rather than at the bottom of. Three low notes that sag, slower and longer than anything
@@ -3267,7 +3274,7 @@ function pauseCollectingRate(){
 async function resyncPoints() { // applies only if it is still the latest resync requested, so an older response can never clobber a newer score
   const sq = (state._ptsSeq = (state._ptsSeq || 0) + 1);
   const account=state.account;
-  try { const me = await boundedRead('/players/' + account.playerId); if(account!==state.account||sq!==state._ptsSeq)return false;setPoints(me.player.points);if(Number.isFinite(Number(me.player.stampsEver))){state._stampsEver=Number(me.player.stampsEver);if(state._fgStamp===false&&state._stampsEver>=1)state._fgStamp=true;} seedPassport(me.player); /* #349 the resumed session never calls /join - measured on the live domain, a returning profile made no join request at all - so the passport has to be seeded from the read it does make */ /* #307 a returning player's flag arrives after the first pill sync, so it is corrected here rather than left false */ /* #307 a returning player restores from localStorage and never sees the join payload, so the lifetime count has to arrive here too */ if(me.visit)showVisit(me.visit);if(me.welcome&&me.welcome.line&&!state._welcomed){state._welcomed=1;pushToast(me.welcome.line,'welcome-back',true);}return true; } catch {return false;} /* #385 what happened while they were away, one line, only when something real did */
+  try { const me = await boundedRead('/players/' + account.playerId); if(account!==state.account||sq!==state._ptsSeq)return false;setPoints(me.player.points);if(Number.isFinite(Number(me.player.stampsEver))){state._stampsEver=Number(me.player.stampsEver);if(state._fgStamp===false&&state._stampsEver>=1)state._fgStamp=true;} seedPassport(me.player); /* #349 the resumed session never calls /join - measured on the live domain, a returning profile made no join request at all - so the passport has to be seeded from the read it does make */ /* #307 a returning player's flag arrives after the first pill sync, so it is corrected here rather than left false */ /* #307 a returning player restores from localStorage and never sees the join payload, so the lifetime count has to arrive here too */ if(me.visit)showVisit(me.visit);if(me.welcome&&me.welcome.line&&!state._welcomed){state._welcomed=1;pushToast(me.welcome.line,'welcome-back',true);try{sfxReturn();}catch(e){}}return true; } catch {return false;} /* #385 what happened while they were away, one line, only when something real did */
 }
 // #134: the boot resync is the only thing that lifts the pill off its hardcoded
 // 15-point default, and it used to run exactly once — a cold free host (10s abort)
