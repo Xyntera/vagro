@@ -5108,7 +5108,7 @@ async function meetTraveler(city) {
     if (!r || !r.ok) return;
     if (typeof r.points === 'number') setPoints(r.points);
     /* #382 a real person, or nothing: the last player who actually arrived here, with how long ago */
-    if (r.none) { refuse('Nobody has walked in here yet', 'travmeet', true); state._lastArrival = null; return; }
+    if (r.none) { pushToast('Nobody has walked in here yet', 'travmeet', true); /* #1350 this is an answer, not a refusal: the player tapped the arrival chip and got the true state of a quiet city (#334). #1347 classified it by its words and made the game rude; the cue belongs to the act of refusing, not to the vocabulary of the line. */ state._lastArrival = null; return; }
     const ago = r.agoMin == null ? '' : (r.agoMin < 60 ? r.agoMin + ' min ago' : r.agoMin < 1440 ? Math.round(r.agoMin / 60) + ' h ago' : Math.round(r.agoMin / 1440) + ' days ago');
     const who = r.name + (r.country ? ', ' + r.country : '') + (ago ? ' \u00b7 here ' + ago : '');
     /* #334 the only sentence on screen that proves another person exists, kept past the three seconds the toast lives: the slot
