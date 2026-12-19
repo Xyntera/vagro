@@ -1128,7 +1128,17 @@ function fgWelcome() {
      see "Welcome back. 1 daily goal left" reappear the moment someone joined the city - the greeting for an arrival that had
      already been greeted. The slot still picks the newly offered goal; it just does not re-greet them. */
   if (state._fgWelcomeDone) return null;
-  const left = goalsLeft(); if (!left) return null;
+  const left = goalsLeft();
+  if (!left) {
+    /* #1363 the day can close without a goal completing: when company leaves, the chat goal drops out of the offered set and
+       the count reaches zero by subtraction. The mark has to be written wherever the zero is first seen, so it is written
+       here as well as in bumpGoal - and BOTH are needed, which is why they are commented together. bumpGoal's line covers a
+       completion that happens while the pill is hidden (a crossing, the trail line, the collect step); this line covers a
+       shrink with no completion at all. Deleting either one puts back a path where the greeting returns for a day that
+       already closed. */
+    if (state._returning) state._fgWelcomeDone = 1;
+    return null;
+  }
   const nm = (state.account && state.account.name) || '';
   return { label: nm ? 'Welcome back, ' + nm + '.' : 'Welcome back.', count: left + (left === 1 ? ' daily goal left' : ' daily goals left') };
 }
