@@ -7337,8 +7337,18 @@ try { JSON.parse(localStorage.getItem('lk.voice.blocked') || '[]').forEach(x => 
 V.vol = new Map(); try { Object.entries(JSON.parse(localStorage.getItem('lk.voice.vol') || '{}')).forEach(([k, v]) => { if ([.35, .65].includes(v)) V.vol.set(k, v); }); } catch {}
 const voiceVol = id => V.vol.get(String(id)) || 1;
 const vApi = (p, body) => api('/players/' + state.account.playerId + '/voice' + p + '?tab=' + encodeURIComponent(TAB_ID), body === undefined ? undefined : { method: 'POST', body: JSON.stringify(body) });
+/* #1378 the transport has to be known before the room is entered, not after, so the fetch that learns it is kept as a
+   promise the join can wait on. The old line fired and forgot: a join that started before it landed saw V.transport null
+   and went ahead with no media path at all. */
+let _voiceTransportP = null;
+function voiceTransport() {
+  if (V.transport) return Promise.resolve(V.transport);
+  if (!_voiceTransportP) _voiceTransportP = fetch('/api/voice-ice').then(r => r.ok ? r.json() : null).then(c => { if (c && Array.isArray(c.iceServers) && c.iceServers.length) V.ice = c.iceServers; if (c && c.transport) V.transport = c.transport; return V.transport; })
+    .catch(() => { _voiceTransportP = null; return null; }); /* a failed fetch is not remembered: the next attempt asks again, so a dropped network does not disable voice for the session */
+  return _voiceTransportP;
+}
 function voiceWire() {
-  fetch('/api/voice-ice').then(r => r.ok ? r.json() : null).then(c => { if (c && Array.isArray(c.iceServers) && c.iceServers.length) V.ice = c.iceServers; if (c && c.transport) V.transport = c.transport; }).catch(() => {});
+  voiceTransport(); /* prefetch; the join awaits this same promise */
   fetch('/api/health').then(r => r.json()).then(h => { $('btn-voice').hidden = !h.voice; $('btn-mic').hidden = !h.voice; SOCIAL_ON = h.social === true;PAIR_UI_ON=h.pairVoice===true&&h.voice===true;$('btn-messages').hidden=!SOCIAL_ON;if(SOCIAL_ON&&h.dmRetentionDays)$('dm-retention').textContent='Messages are stored as readable text on the server and expire after '+h.dmRetentionDays+' days. Backups may keep copies longer.'; { const vb = document.getElementById('voice-blocked'); if (vb) vb.hidden = !SOCIAL_ON; } if (h.voiceMax) $('voice-max-n').textContent = h.voiceMax; }).catch(() => {});
   $('voice-scope-area').onclick = () => voiceSetScope('area');
   $('voice-scope-global').onclick = () => voiceSetScope('global');
@@ -7435,12 +7445,20 @@ async function voiceJoin(listenOnly) {
   if(session!==voiceSession)return;
   if (jr && jr.hear) { V.hearSet = new Set(jr.hear); V.inSet = new Set(jr.inbound || []); } if (jr && jr.room) V.room = jr.room;
   try { if (!V.ac && (window.AudioContext || window.webkitAudioContext)) { V.ac = new (window.AudioContext || window.webkitAudioContext)(); const ac=V.ac;ac.onstatechange=()=>{if(V.ac===ac&&V.on)voiceRender();};if (V.ac.state === 'suspended') V.ac.resume().catch(() => {}); } } catch {}
+  /* #1378 there is one media path and it is LiveKit. The old code read the transport only to decide which cue to play, so a
+     server reporting anything else - or a client whose /api/voice-ice had not landed yet - marked the player in the room,
+     showed the live panel and played "you joined", with no audio in either direction: the mesh path was removed when it
+     exposed player IP addresses, so there was nothing else to attach to. A player sat in a room nobody could hear while the
+     panel said they were in it. Ask the transport before the room is entered and refuse if it is not one we can carry media
+     on - a join that cannot work is a refusal, not a silent no-op. */
+  const transport = await voiceTransport();
+  if (session !== voiceSession) return;
+  if (transport !== 'livekit') { voiceCleanup(); refuse('Voice is unavailable right now. Text chat still works.', 'voice', true); return; }
   V.on = true; $('voice-intro').hidden = true; $('voice-live').hidden = false; voiceScopeRender();
   /* #1359 the join cue plays after the join is known to have worked, not before it is attempted. It used to sit on the line
      above, so a failed LiveKit join played the rising "you joined" figure and then the door-shut note from the failure - the
-     player heard yes and no for one tap. The transport without an await has nothing to wait for, so it keeps its cue here. */
-  if (V.transport !== 'livekit') sfxVoice(true); /* #198 batch 6 */
-  if (V.transport === 'livekit') { try { await voiceLiveKitJoin(session, listenOnly); sfxVoice(true); } catch (e) { if (session === voiceSession) { const msg = /resting/.test(String(e && e.message)) ? 'Voice is resting for this month.' : 'Voice service unavailable. Try again soon.'; voiceCleanup(); refuse(msg); /* #1357 the player tapped Join voice and it did not happen; the message is built in a variable, so no scan could see it */ return; } } } /* no peer-to-peer fallback: that path exposed player IP addresses */
+     player heard yes and no for one tap. */
+  { try { await voiceLiveKitJoin(session, listenOnly); sfxVoice(true); } catch (e) { if (session === voiceSession) { const msg = /resting/.test(String(e && e.message)) ? 'Voice is resting for this month.' : 'Voice service unavailable. Try again soon.'; voiceCleanup(); refuse(msg); /* #1357 the player tapped Join voice and it did not happen; the message is built in a variable, so no scan could see it */ return; } } } /* no peer-to-peer fallback: that path exposed player IP addresses */
   if (V.stream) voiceLevelWatch(V.stream, session);
   clearInterval(V.timer); V.timer = setInterval(voicePoll, 1000); clearInterval(V.st); V.st = setInterval(voiceStats, 2000); voicePoll();
   if (!V.resumeHook) { V.resumeHook = true; const resumeAudio = () => { if (!V.on) return; if (V.ac && (V.ac.state === 'suspended' || V.ac.state === 'interrupted')) V.ac.resume().catch(() => {}); for (const p of V.peers.values()) if (p.audio) p.audio.play().catch(() => {}); for (const a of V.lkAudio.values()) a.el.play().catch(() => {}); }; document.addEventListener('touchend', resumeAudio, { passive: true }); document.addEventListener('click', resumeAudio); } // mobile browsers can re-suspend audio after the join gesture; any later tap revives it
