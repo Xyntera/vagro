@@ -1,0 +1,51 @@
+/* #1382 a collect that never reached the server does not consume the pickup.
+
+   Offline, the collect POST rejects with no status. The old catch fell straight through to state.apiDown = true and a resync:
+   the pickup stayed consumed, the praise and the optimistic points stayed on the screen, and the player only found out when
+   the next successful resync quietly took the points back - a number that goes up and then down with no explanation. The item
+   itself was gone from the world until a reconnect re-synced the slots.
+
+   The property: a collect that did not save leaves the world as it found it and says so once. A refusal that the server
+   actually gave (409/410/429) is unchanged - the server answered, so the item was really gone or really rate-limited.
+
+   This is a structural test: onCollect is bound to the DOM, the camera and the world, and the honest unit here is the shape of
+   its failure branches, brace-matched rather than sliced. It fails on 07c9605, where the network branch does not exist. */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+
+const at = app.indexOf('async function onCollect(');
+assert.ok(at > 0, 'onCollect exists');
+const open = app.indexOf('{', at);
+let depth = 0, i = open;
+for (; i < app.length; i++) {
+  if (app[i] === '{') depth++;
+  else if (app[i] === '}') { depth--; if (!depth) break; }
+}
+const body = app.slice(open, i + 1);
+
+const netAt = body.indexOf('else if (!st) {');
+assert.ok(netAt > 0, 'the no-answer branch exists');
+
+/* the branch puts the pickup back the way a respawn does, not by half */
+const net = body.slice(netAt, body.indexOf('await resyncPoints()', netAt));
+assert.match(net, /p\.alive = true/, 'the pickup is alive again');
+assert.match(net, /p\.popT = undefined/, 'the pop-out is cancelled');
+assert.match(net, /p\.model\.visible = true/, 'the model is shown again, since the pop-out may already have hidden it');
+assert.match(net, /p\.model\.scale\.set\(\.25, \.25, \.25\)/, 'and it grows back in from the respawn size');
+assert.match(net, /p\.growT = 0/, 'through the same grow-in a respawn uses');
+assert.match(net, /p\.label\.el\.style\.display = 'block'/, 'and its label comes back');
+assert.match(net, /state\.apiDown = true/, 'the session is marked as offline');
+assert.match(net, /refuse\('Not saved - you are offline\./, 'and the player is told once, as a refusal');
+
+/* the branch is a branch: the refusals the server really gave are not swept into it */
+assert.match(body, /if \(st === 410\)/, '410 still runs recovery');
+assert.match(body, /st===429\)pauseCollectingRate\(\)/, '429 still pauses the rate');
+assert.match(body, /st === 409\) \{ removePickup\(p\); syncPickups\(\)/, '409 still removes the pickup it lost');
+
+/* the network branch comes before the generic one, so it is not shadowed */
+const generic = body.indexOf("else if (st !== 429) state.apiDown = true;");
+assert.ok(generic > netAt, 'the no-answer branch is checked before the generic apiDown line');
+
+console.log('1382 offline collect: the pickup comes back, the player is told, server refusals are unchanged');

@@ -3508,6 +3508,19 @@ async function onCollect(p) {
          the score does the talking, because interrupting a player who has moved on is worse than silence. */
       const tslot = p.slot == null ? null : document.querySelector('#toasts .lk-toast[data-key="collect"]');
       if (tslot && tslot.dataset.slot === String(p.slot)) refuse('Someone got there first', 'collect', true); } /* the resync below still drops the points the server did not award */
+    else if (!st) {
+      /* #1382 no answer is not a refusal and it is not an award. Offline, the POST rejects with no status, and the old code fell
+         straight to apiDown + resyncPoints: the pickup stayed consumed, the praise and the points stayed on screen, and the
+         player only learned it had not saved when the next successful resync quietly took the points back. Put the item back
+         so nothing is actually lost, and say once that it did not save. The points are left to the resync that follows, which
+         is the same path a refused collect already takes - subtracting them here would fight a resync that is in flight. */
+      /* put it back the way a respawned pickup comes back (spawnPickup's own idiom), because the pop-out animation may already
+         have hidden the model by the time a failed fetch returns */
+      p.alive = true; p.popT = undefined; p.model.visible = true; p.model.scale.set(.25, .25, .25); p.growT = 0;
+      if (p.label && p.label.el) p.label.el.style.display = 'block';
+      state.apiDown = true;
+      refuse('Not saved - you are offline. Try again when you are back.', 'collect', true);
+    }
     else if (st !== 429) state.apiDown = true;
     await resyncPoints(); // drop the optimistic points the server did not accept (latest-resync-wins, safe across travel)
   }
