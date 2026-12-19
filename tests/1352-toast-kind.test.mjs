@@ -28,7 +28,9 @@ const lines = [
   'No clear way to this vehicle', 'No clear place to get out here', 'Someone got there first',
   'Join first to host a show', 'Join the game first', 'Microphone is not available here',
   'Finishing voice exit. Try again in a moment', 'Join first to play',
-  /* 'Copy failed' is a button label, not a toast - the copy path has no toast at all, so there is no cue to place */
+  /* 'Copy failed' appears twice: an inline button label at 6877 that is not a toast at all, and the menu copy button, which
+     is a toast and is already cued through refuse. The outcome is right; the earlier comment here claimed there was no toast
+     anywhere, which was wrong (#1356). */
   'This browser could not play a test sound',
 ];
 for (const text of lines) {
