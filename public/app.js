@@ -378,6 +378,14 @@ function badgeCueGain(n) { return n <= 1 ? .2 : n === 2 ? .1 : 0; }
    From day two the pill gets two notes rising 855 to 1141, a fifth at least 49 cents from every number the other cues play,
    so it is not the pickup ladder and not the badge bell. Fired once per session, on the pill becoming visible, because
    showVisit can run again on the same screen and a repeat would be a cue for a refresh rather than for the streak. */
+function sfxPickup() { /* #1326 a pickup is the most repeated action in the game and it was silent: the sparkles and the pop-out
+   carry it visually, and a player collecting five in a row heard nothing. Two short notes a fifth apart, triangle so it is
+   brighter than the hop, and a few cents of pitch spread per pickup (#490) because five identical blips in a row beat against
+   each other. Quiet: it fires more often than anything else in the build. Goes through chime(), so mute, the volume pref, Low
+   data and the unlocked-context rule all apply. */
+  const f = 880 * (1 + (Math.random() - 0.5) * 0.06);
+  chime([f, f * 1.5], .055, 'triangle', { gain: .09 });
+}
 function sfxGoal(allDone) { /* #1325 a daily goal completing was a toast and nothing else, in a game where the stamp, the streak,
    the drop and the badge all speak. Two rising notes for one goal, three for the fifth - the same family as the streak chime but
    a different shape, so the player hears which kind of thing happened without reading the line. Goes through chime(), so mute,
@@ -3278,7 +3286,7 @@ async function onCollect(p) {
   const collectSeq=state._collectSeq=(state._collectSeq||0)+1;
   const cty = state.city, gen = state._cityGen, sync = pickupSetId; // pinned: response handlers must not touch a city the player has since left
   p.alive = false; p.popT = 0; p.label.el.style.display = 'none'; // pop-out below replaces the old instant vanish; label still hides at once
-  fireSparkles(p.x, worldData.groundY() + 1.25, p.z); if (bumpGoal('collect')) state._goalDone = 1; /* #371 goal_done is this session's fifth pickup, not today's total: a player who finished the goal in an earlier session must not read as done here */ state._collected = (state._collected || 0) + 1;
+  fireSparkles(p.x, worldData.groundY() + 1.25, p.z); sfxPickup(); /* #1326 the sparkles have a sound */ if (bumpGoal('collect')) state._goalDone = 1; /* #371 goal_done is this session's fifth pickup, not today's total: a player who finished the goal in an earlier session must not read as done here */ state._collected = (state._collected || 0) + 1;
       /* #297 the first collect is the handover point: the walk hint has been followed, so it retires and the pill takes
          over; the city goal and the streak were held back on the first screen and come back with it. */
       if (state._collected === 1) {
