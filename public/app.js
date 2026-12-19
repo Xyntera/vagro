@@ -7378,8 +7378,12 @@ async function voiceJoin(listenOnly) {
   if(session!==voiceSession)return;
   if (jr && jr.hear) { V.hearSet = new Set(jr.hear); V.inSet = new Set(jr.inbound || []); } if (jr && jr.room) V.room = jr.room;
   try { if (!V.ac && (window.AudioContext || window.webkitAudioContext)) { V.ac = new (window.AudioContext || window.webkitAudioContext)(); const ac=V.ac;ac.onstatechange=()=>{if(V.ac===ac&&V.on)voiceRender();};if (V.ac.state === 'suspended') V.ac.resume().catch(() => {}); } } catch {}
-  V.on = true; $('voice-intro').hidden = true; $('voice-live').hidden = false; voiceScopeRender(); sfxVoice(true); /* #198 batch 6 */
-  if (V.transport === 'livekit') { try { await voiceLiveKitJoin(session, listenOnly); } catch (e) { if (session === voiceSession) { const msg = /resting/.test(String(e && e.message)) ? 'Voice is resting for this month.' : 'Voice service unavailable. Try again soon.'; voiceCleanup(); refuse(msg); /* #1357 the player tapped Join voice and it did not happen; the message is built in a variable, so no scan could see it */ return; } } } /* no peer-to-peer fallback: that path exposed player IP addresses */
+  V.on = true; $('voice-intro').hidden = true; $('voice-live').hidden = false; voiceScopeRender();
+  /* #1359 the join cue plays after the join is known to have worked, not before it is attempted. It used to sit on the line
+     above, so a failed LiveKit join played the rising "you joined" figure and then the door-shut note from the failure - the
+     player heard yes and no for one tap. The transport without an await has nothing to wait for, so it keeps its cue here. */
+  if (V.transport !== 'livekit') sfxVoice(true); /* #198 batch 6 */
+  if (V.transport === 'livekit') { try { await voiceLiveKitJoin(session, listenOnly); sfxVoice(true); } catch (e) { if (session === voiceSession) { const msg = /resting/.test(String(e && e.message)) ? 'Voice is resting for this month.' : 'Voice service unavailable. Try again soon.'; voiceCleanup(); refuse(msg); /* #1357 the player tapped Join voice and it did not happen; the message is built in a variable, so no scan could see it */ return; } } } /* no peer-to-peer fallback: that path exposed player IP addresses */
   if (V.stream) voiceLevelWatch(V.stream, session);
   clearInterval(V.timer); V.timer = setInterval(voicePoll, 1000); clearInterval(V.st); V.st = setInterval(voiceStats, 2000); voicePoll();
   if (!V.resumeHook) { V.resumeHook = true; const resumeAudio = () => { if (!V.on) return; if (V.ac && (V.ac.state === 'suspended' || V.ac.state === 'interrupted')) V.ac.resume().catch(() => {}); for (const p of V.peers.values()) if (p.audio) p.audio.play().catch(() => {}); for (const a of V.lkAudio.values()) a.el.play().catch(() => {}); }; document.addEventListener('touchend', resumeAudio, { passive: true }); document.addEventListener('click', resumeAudio); } // mobile browsers can re-suspend audio after the join gesture; any later tap revives it
