@@ -32,10 +32,15 @@ const lines = [
   'This browser could not play a test sound',
 ];
 for (const text of lines) {
-  const i = app.indexOf(text);
-  assert.ok(i > 0, 'line still exists: ' + text);
-  const before = app.slice(Math.max(0, i - 30), i);
-  assert.ok(/refuse\(|, 'refusal'\)/.test(before), 'carries the refusal kind: ' + text);
+  /* every occurrence, not the first: indexOf found one copy per sentence, so a second silent copy of a listed sentence passed
+     this test while silencing the first one failed it (#1355). The third "Join first to play" at the freeze call was exactly
+     that - a copy the test could not see. */
+  const found = [...app.matchAll(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))];
+  assert.ok(found.length > 0, 'line still exists: ' + text);
+  for (const m of found) {
+    const before = app.slice(Math.max(0, m.index - 30), m.index);
+    assert.ok(/refuse\(|, 'refusal'\)/.test(before), 'every copy carries the refusal kind: ' + text);
+  }
 }
 
 /* the empty state did not get swept back in */
