@@ -5468,6 +5468,7 @@ async function saveLook() {
     const unchanged=JSON.stringify(lookDraft)===JSON.stringify(submitted);
     document.querySelectorAll('#toasts [data-key="look-save"]').forEach(el=>el.remove());
     lookSaveStatus(account?.token?'Look saved.':'Look applied here. Online sharing is unavailable.');
+    try { sfxSaved(); } catch (e) {} /* #1342 a save confirms: the same note the calendar file gets, because it is the same event - something the player changed was written down. It sits on the save, not on the toast, so a player whose look is saved without the panel closing still hears it. */
     if(unchanged&&state.panel==='look'){setPanel('none');pushToast(account?.token?'Look saved':'Look applied here. Online sharing is unavailable.','look-save');}
     else if(!unchanged)lookSaveStatus('Previous look saved. Your newer changes still need Save.');
   } catch {
