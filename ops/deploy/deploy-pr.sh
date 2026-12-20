@@ -199,6 +199,16 @@ if [ "$RC" != 0 ] || [ "${FAIL:-x}" != 0 ] || [ "${PASS:-0}" -lt 1 ]; then
   # person re-runs it; that is the honest failure mode.
   block "suite not green (fail=$FAIL exit=$RC); failing files: $(echo $FILES | tr '\n' ' ')"
 fi
+# #1424j the gate's output is the release manifest: the pass count is the number in every report, so what the release actually
+# contains belongs in the same block. On 20 Dec a tree holding two unrelated changes was committed and deployed as one, and
+# nothing in the gate's output said so - the tree was clean by the time the gate ran, because this script commits everything
+# first. So the paths in the commit are printed, and a tree that is still dirty at gate time is refused rather than described.
+REL=$(git -C "$G" show --name-only --format= "$SHA" | sed '/^[[:space:]]*$/d' | tr '\n' ' ')
+echo "release: $SHA touches $(printf '%s' "$REL" | wc -w) paths: $REL"
+DIRTYNOW=$(git -C "$REPO" status --porcelain | sed '/^[[:space:]]*$/d' | wc -l)
+AHEAD=$(git -C "$REPO" rev-list --count origin/main..HEAD 2>/dev/null || echo '?')
+echo "tree: $DIRTYNOW uncommitted path(s), $AHEAD commit(s) ahead of origin/main"
+if [ "${VAGRO_GATE_STRICT:-1}" = "1" ] && [ "$DIRTYNOW" -gt 0 ]; then block "the tree has $DIRTYNOW uncommitted path(s) at gate time, so the release contains more than $SHA"; fi
 echo "GATE GREEN for $SHA"; cd "$REPO"
 if [ -n "$GATE_ONLY" ]; then echo "GATE_ONLY: push and deploy skipped"; rm -rf "$G"; exit 0; fi
 # #416 the token comes from the environment first, so nothing secret lives in the repo; the vault path is only the
