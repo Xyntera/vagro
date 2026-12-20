@@ -1106,6 +1106,7 @@ function renderSettings() {
   const s = $('st-sound'); s.textContent = state.muted ? 'Off' : 'On'; s.setAttribute('aria-pressed', String(!state.muted)); s.classList.toggle('is-on', !state.muted);
   { const v = prefGet('vol', VOL_DEFAULT); document.querySelectorAll('#panel-settings [data-vol]').forEach(b => { const on = b.dataset.vol === v; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }); } /* #198 */
 }
+const GOAL_COUNT_WORDS = { 1: 'One', 2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five' }; /* #1405 the panel's header counts the offered set in words */
 const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]]; /* #33 daily route challenge: distance on any ride, bike, car, boat or aircraft */
 function goalDay() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function goalState() { try { const s = JSON.parse(localStorage.getItem('vagro.goals') || '{}'); if (s.day === goalDay()) return s; } catch { /* fresh day */ } return { day: goalDay(), n: {}, cities: [] }; }
@@ -1757,18 +1758,31 @@ function renderGoals() {
   const feat = (state._dailyKey && offeredKeys.has(state._dailyKey)) ? state._dailyKey : (pick ? pick[0] : null);
   for (const [k, label, need] of GOALS) {
     const on = offeredKeys.has(k), n = Math.min(s.n[k] || 0, need), done = n >= need;
+    /* #1405 the row goes entirely when the goal cannot be done here, instead of staying at 0/1 under "Needs company": a
+       first-timer in a quiet city read a permanent reminder that nobody was around, on a goal they could not move. A goal
+       that is already done still draws, whatever the world looks like now, which is the #1366 lesson kept: finished work is
+       never erased by company leaving. When company arrives the row appears - a goal appearing is a good moment rather than a
+       standing absence. The chat button stays in the menu, so nothing is lost in discovery. */
+    if (!on && !done) continue;
     const li = document.createElement('li'); li.className = 'gl-item' + (done ? ' is-done' : '') + (k === feat ? ' is-today' : '');
     const t = document.createElement('span'); t.textContent = label;
     /* #1366 "Needs company" is for a goal the player cannot do yet, not for one they have already done. The first version
        checked the offer before the result, so a player who said hello in chat and then found themselves alone again watched
        their finished goal turn back into "Needs company" - the panel forgetting work they had done. Done wins. */
-    const c = document.createElement('b'); c.textContent = done ? 'Done' : (on ? n + '/' + need : 'Needs company');
+    const c = document.createElement('b'); c.textContent = done ? 'Done' : n + '/' + need; /* #1405 an unoffered row is not drawn, so the cell only ever holds a count */
     /* #1367 the fill has to agree with the label. #1366 made a finished goal read Done whatever the world looks like now, and
        left the bar taking its width from the offer alone, so the same row said Done above an empty bar - the split #1366 set
        out to remove, moved from the text to the fill. Done fills it. */
-    const bar = document.createElement('i'); bar.style.setProperty('--p', Math.round((done ? need : (on ? n : 0)) / need * 100) + '%');
+    const bar = document.createElement('i'); bar.style.setProperty('--p', Math.round((done ? need : n) / need * 100) + '%');
     li.append(t, c, bar); ul.append(li);
   }
+  /* #1405 the panel's own total is the offered set, not a fixed five. The header said "Five small things to do today" over a
+     list of four for every solo player - the same disagreement #1338 closed between the slot, the count and the all-done
+     check, on the one surface that still carried a number of its own. One writer: this line is drawn here, from the same
+     offered set the rows come from. */
+  { const sub = $('goals-sub'); if (sub) { const n = offered.length;
+      sub.textContent = (n === 1 ? 'One small thing to do today' : (GOAL_COUNT_WORDS[n] || String(n)) + ' small things to do today')
+        + '. Progress is kept on this device and resets at midnight. No points are paid for these, they are for fun.'; } }
 }
 /* Jason J-4: the Menu is taller than a phone screen, so a real fade marks the cut row and disappears at the end of the sheet. */
 function menuFadeSync() {
