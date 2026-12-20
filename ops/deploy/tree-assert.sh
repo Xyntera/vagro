@@ -19,19 +19,28 @@ fi
 # happily peels a branch, a tag or a reflog entry - and the worst case is the one that matters: if the tested argument were
 # "main", then after the merge main IS the merge commit, the assertion would compare the built tree with itself and print green.
 # The resume path reads the tested sha from line 1 of a state file, with no shape check of its own, so the shape is checked here.
+# #1424w ORDER: shape, then fetch, then commit. The first version of #1424v did the commit test inside this loop, before the
+# fetch below, so the one case the fetch exists for - a merge commit that is on GitHub and not yet here - was rejected at the
+# commit test and the fetch never ran. It failed closed with the wrong reason, which is the failure #1424r was written to stop.
 for x in "$TSHA" "$BSHA"; do
   case "$x" in
     *[!0-9a-f]*) echo "TREE MISMATCH: '$x' is not a full commit id"; exit 1;;
   esac
   [ "${#x}" -eq 40 ] || { echo "TREE MISMATCH: '$x' is ${#x} characters, not a 40-character commit id"; exit 1; }
-  git cat-file -e "${x}^{commit}" 2>/dev/null || { echo "TREE MISMATCH: '$x' is not a commit in this repository"; exit 1; }
 done
 # #1424r the merge commit is created on GitHub, so it does not exist locally until it is fetched. The first version of this
 # check ran before the fetch and read an unresolvable sha as a different tree: it refused a correct release for the wrong
 # reason, which is the failure this whole file exists to prevent, in the other direction. Fetch the built sha when it is
 # missing, and resolve with --verify so an object that is genuinely absent reports "unreadable" rather than echoing the
 # argument back as if it were a hash.
-git cat-file -e "${BSHA}^{commit}" 2>/dev/null || git fetch -q origin "$BSHA" 2>/dev/null || true
+# #1424w whichever argument is not here yet gets one fetch attempt, then both are required to be commits. A sha that is on
+# GitHub and not local must reach the commit test as "not fetched", not as "not a commit".
+for x in "$TSHA" "$BSHA"; do
+  git cat-file -e "${x}^{commit}" 2>/dev/null || git fetch -q origin "$x" 2>/dev/null || true
+done
+for x in "$TSHA" "$BSHA"; do
+  git cat-file -e "${x}^{commit}" 2>/dev/null || { echo "TREE MISMATCH: '$x' is not a commit in this repository after a fetch"; exit 1; }
+done
 TT=$(git rev-parse --verify --quiet "$TSHA^{tree}" 2>/dev/null)
 BT=$(git rev-parse --verify --quiet "$BSHA^{tree}" 2>/dev/null)
 if [ -z "$TT" ] || [ -z "$BT" ]; then

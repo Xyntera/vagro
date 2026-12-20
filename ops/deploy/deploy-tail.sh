@@ -115,8 +115,18 @@ for i in $(seq 1 6); do
 done
 echo "mergeable: ${MSTATUS:-null}"
 [ "$MSTATUS" = "true" ] || fail "PR #$PR is not mergeable (mergeable=$MSTATUS, state=$(curl -s -H "$AH" "$API/pulls/$PR" | jq -r '.merge_state_status // "?"')). A conflicting PR gets no workflow run, so no suite check can exist and nothing can be merged here. Rebuild the release commit on current main and re-gate."
+# #1424w one sha can have more than one suite run - it happened twice on 21 Dec - and head -1 takes whichever GitHub lists
+# first. If the older run failed and the newer passed, a correct release was refused with "the GitHub suite did not pass",
+# and the operator's next move is to re-run the check, which is the habit that ends in a bypass. Read all the runs for this
+# sha: any completed success is the evidence the suite passed on this tree; otherwise wait while any run is still going;
+# otherwise report the latest by start time.
 CS=""; for i in $(seq 1 30); do
-  CS=$(curl -s -H "$AH" "$API/commits/$SHA/check-runs" | jq -r '.check_runs[]? | select(.name=="suite") | "\(.status) \(.conclusion)"' | head -1)
+  CS=$(curl -s -H "$AH" "$API/commits/$SHA/check-runs" | jq -r '[.check_runs[]? | select(.name=="suite")]
+    | if length == 0 then ""
+      elif any(.[]; .status == "completed" and .conclusion == "success") then "completed success"
+      elif any(.[]; .status != "completed") then "pending"
+      else (sort_by(.started_at // .completed_at // "") | reverse | .[0] | "\(.status) \(.conclusion)")
+      end')
   case "$CS" in completed*) break;; esac
   sleep 8
 done
