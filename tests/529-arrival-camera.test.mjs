@@ -17,7 +17,16 @@ const SNAP = "{ const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); camera
 for (const [name, anchor] of [['arriveTransit', '  cam.target.set(player.x, worldData.groundY(player.x, player.z) + 1.55, player.z);\n'], ['abortTransit', '  cam.target.set(ax, 1.5, az);\n']]) {
   const at = app.indexOf(name === 'arriveTransit' ? 'async function arriveTransit() {' : 'async function abortTransit() {');
   assert.ok(at > 0, `${name} is still there`);
-  const body = app.slice(at, at + 2600);
+  /* #1397 the window was 2,600 characters from the function's first line, and #1397's failure branch pushed the camera snap
+     past it - a false fail, which the gate caught, but the same shape as the windows that false-pass. Brace-match the body
+     so the test reads the function and not a guess at its length. */
+  const open = app.indexOf('{', at);
+  let depth = 0, i = open;
+  for (; i < app.length; i++) {
+    if (app[i] === '{') depth++;
+    else if (app[i] === '}') { depth--; if (!depth) break; }
+  }
+  const body = app.slice(open, i + 1);
   assert.ok(body.includes(anchor.trim()), `${name} still sets the camera target`);
   assert.ok(body.includes(SNAP), `${name} snaps the camera position to that target in the same step`);
   assert.ok(body.indexOf(anchor.trim()) < body.indexOf(SNAP), 'and after the target, so it uses the new one');

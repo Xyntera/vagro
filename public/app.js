@@ -6024,7 +6024,11 @@ async function arriveTransit() {
   transitSound(false);
   setVehicle(player, null, 0); player.alt = 0; // the route vehicle never persists into the destination city
   const dest = t.dest, kind = t.kind, apIdx = t.apIdx;
-  await enterPlace(dest, placeName(dest));
+  const arrived = await enterPlace(dest, placeName(dest));
+  /* #1397 same shape as abortTransit: a destination that did not load left the player at the corridor position with the
+     camera over the wrong place and no line. enterPlace already speaks for its own refusal (a trip in progress), so this
+     speaks only for the load failure it returns false for without a word. */
+  if (!arrived && state.city !== dest && !(state.journey && !state._journeyGo)) { refuse('Could not reach ' + placeName(dest) + '. Try again from the gate.', 'transit', true); return; }
   if (state.city !== dest || !player || !worldData) return;
   const g = kind === 'air' ? ((worldData.airports && worldData.airports[apIdx || 0]) || worldData.airport) : kind === 'road' ? worldData.roadGate : worldData.ferry;
   if (g) { const [ax, az] = worldData.clamp ? worldData.clamp(g.arrive[0], g.arrive[1]) : g.arrive; player.x = ax; player.z = az; player.group.position.set(ax, worldData.groundY(ax, az), az); if (g.yaw !== undefined) cam.yaw = g.yaw; }
@@ -6043,7 +6047,11 @@ async function abortTransit() {
   setVehicle(player, null, 0); player.alt = 0;
   const from = t.from, snap = t.snap;
   const ok = await loadCity(from);
-  if (!ok || state.city !== from || !player || !worldData) return;
+  /* #1397 a load that failed used to leave the player standing in the corridor with no line at all: the toast below only
+     runs after this return, so the one case where nothing was restored was also the one case with nothing said. The race
+     (a later crossing won while this load was in flight) still says nothing, because nothing went wrong. */
+  if (!ok) { refuse('Could not get you back to ' + placeName(from) + '. Try again.', 'transit', true); return; }
+  if (state.city !== from || !player || !worldData) return;
   const [ax, az] = worldData.clamp ? worldData.clamp(snap.x, snap.z) : [snap.x, snap.z];
   player.x = ax; player.z = az; player.dir = snap.dir; player.group.position.set(ax, worldData.groundY(ax, az), az);
   cam.target.set(ax, 1.5, az);
