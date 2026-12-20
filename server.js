@@ -529,9 +529,16 @@ async function initPostgres(databaseUrl) {
       await pool.query('UPDATE funnel_sessions SET ended_at = COALESCE(last_ping_at, started_at) WHERE player_id=$1 AND session_id<>$2 AND ended_at IS NULL', [playerId, sk]);
       await pool.query('INSERT INTO funnel_sessions (session_id, player_id, city, previous_session_exists) VALUES ($1,$2,$3,EXISTS(SELECT 1 FROM funnel_sessions WHERE player_id=$2)) ON CONFLICT (session_id) DO NOTHING',
         [sk, playerId, city || null]);
-      /* #310 the retention sweep is not a login's job: it runs on its own timer (see funnelSweep below), so the request that
-         happens to cross the hour never pays for it. */
     },
+    /* #1424h the fact the greeting stands on, read back for the session this request is in. previous_session_exists is
+       computed at the insert from rows that existed before it, so this answers "had this account been here before this page
+       load". null means there is no row for the session, which the client treats as unanswered rather than as false. */
+    async sessionReturned(playerId, sid) {
+      const r = await pool.query('SELECT previous_session_exists FROM funnel_sessions WHERE session_id=$1', [playerId + ':' + String(sid || '').slice(0, 24)]);
+      return r.rows.length ? r.rows[0].previous_session_exists === true : null;
+    },
+    /* #310 the retention sweep is not a login's job: it runs on its own timer (see funnelSweep below), so the request that
+       happens to cross the hour never pays for it. */
     /* #371 one row per page load, first city only: the sample the client measured for the load it started in. The source
        is part of the row so the funnel can read tap_source = 'input' and drop rigs, synthetic clicks and boot replays by
        construction, on top of the test_marker exclusion that already keeps machines out. */
@@ -855,7 +862,7 @@ function initJson(file) {
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async funnelMark() {}, async recordPosition() {}, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1714,6 +1721,10 @@ async function handleApi(req, res, url, parts) {
       /* #310 a returning player's login is a page load too, and this is the only place that writes it: behind the token
          check, so nobody can mint funnel rows against someone else's id. arrivals is untouched. */
       if (authed) { try { await store.funnelInsert(player.id, SID_OF(req), player.city || null); } catch { /* measurement must never fail a login */ } }
+      /* #1424h the greeting's trigger, taken from the row this request just opened: the client no longer decides whether it is a
+         return, and an unanswered read (null) is not a false one. */
+      let returnedBefore = null;
+      if (authed) { try { returnedBefore = await store.sessionReturned(player.id, SID_OF(req)); } catch { /* a greeting trigger is never worth a failed load */ } }
       /* #304 the lifetime stamp count at login: the client cannot tell a first-ever stamp from a first-of-the-day one, and
          both the gem nudge and the return line need the lifetime answer. One read, once per session. */
       let stampsEver = 0; try { stampsEver = await store.stampsCount(player.id); } catch { /* a count never blocks a login */ }
@@ -1723,7 +1734,7 @@ async function handleApi(req, res, url, parts) {
          response carries wallet and walletVerified; the client already sends its bearer token on this call. */
       const pub = Object.assign(publicPlayer(player), { stampsEver, stamped });
       if (!authed) { delete pub.wallet; delete pub.walletVerified; delete pub.stamped; } /* #350 the stamped cities are game data, not personal, but the leaderboard publishes player ids: an anonymous caller could read which cities any player has stamped. Same shape as the wallet leak above, smaller. */
-      return send(res, 200, { player: pub, visit: { streak: v.streak, returned: v.returned }, welcome });
+      return send(res, 200, { player: pub, visit: { streak: v.streak, returned: v.returned }, welcome, returnedBefore });
     }
     const authRes = checkToken(player.token, req.headers.authorization);
     if (!authRes) return send(res, 401, { error: 'missing or invalid bearer token' });

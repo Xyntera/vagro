@@ -24,8 +24,10 @@ import { fileURLToPath } from 'node:url';
 const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.url)), 'utf8');
 
 test('both paths that open the world set the returning marker', () => {
-  const reads = [...app.matchAll(/state\._returning = prefGet\('seenplay', ''\) === '1'/g)];
-  assert.equal(reads.length, 2, 'one read on the first-join path, one on the resume path');
+  /* #1424h the marker is no longer read from this device's pref, but both paths still have to set it before the world opens:
+     the first-join path to false (a join is a new account), the resume path to null so it waits for the server's answer. */
+  assert.equal([...app.matchAll(/state\._returning = false; prefSet\('seenplay', '1'\)/g)].length, 1, 'the join path sets it false');
+  assert.equal([...app.matchAll(/state\._returning = null; prefSet\('seenplay', '1'\)/g)].length, 1, 'the resume path leaves it unanswered');
 });
 
 test('the resume path sets it before it enters the world', () => {
@@ -35,7 +37,7 @@ test('the resume path sets it before it enters the world', () => {
   const end = app.indexOf('enterWorld();', at);
   assert.ok(end > at, 'and it calls enterWorld');
   const branch = app.slice(at, end);
-  assert.match(branch, /state\._returning = prefGet\('seenplay', ''\) === '1'/, 'the marker is read in the branch');
+  assert.match(branch, /state\._returning = null;/, 'the marker is cleared in the branch, so nothing stale greets them');
   assert.ok(branch.indexOf('state._returning') < end, 'and before enterWorld, so the goal slot sees it on its first render');
   assert.match(branch, /prefSet\('seenplay', '1'\)/, 'and the pref is written again, so the next visit is also a return');
 });
