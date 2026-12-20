@@ -2200,6 +2200,14 @@ html body #ludo-board:focus-visible .ludo-disc {
   stroke: rgba(255, 138, 42, .85) !important;
   stroke-width: 2.5 !important;
 }
+/* #1424j a movable piece is circle[role="button"][tabindex="0"], so the same #90 catch-all drew its 3px rectangle and 5px halo
+   around a 23px disc - the artifact rejected on the board, on the smaller element, and on the one a keyboard player reaches next,
+   because Tab from the board goes straight to the first movable piece. It is redundant as well: while a piece can move it already
+   carries a 5px #ffd23f stroke and a drop-shadow glow, so the piece is the brightest thing on the board without a box round it. */
+html body #ludo-board circle[tabindex]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
 
 /* #93 reduced motion: panels, toasts, chips and cards get no transition or keyframe animation at all (the older catch-all above only shortened them to 0.01ms) */
 @media (prefers-reduced-motion: reduce) {
