@@ -827,9 +827,19 @@ function idleNudgeOn() {
        "Stamp - Elysium Spire - 9 m", card "Drag the pad - Elysium Spire - 9 m". One line carries the destination, the other
        carries the action. The card still names the destination whenever the chip is not up, which is the state that matters:
        a player who has wandered out of the chip's range is exactly the one who needs to be told where to go. */
-    const chip = document.getElementById('landmark-hint');
-    const chipNames = !!(chip && !chip.hidden);
-    const line = chipNames ? walkTip() : moveHintEscalation(state._lmName, state._lmDist);
+    /* #1411 ask the screen, not the attribute. The chip's hidden flag is a property of the element; whether the player can
+       read it is a property of the screen, and the two disagreed: at wide widths the goal pill stands the chip's TEXT down
+       from CSS (style.css:1575) without touching the attribute, so a guard reading hidden would have called the chip up while
+       nothing named the destination on screen. Both surfaces are asked here, and the card escalates only when neither is on
+       screen - the wide-width case is exactly where escalating would repeat the pill a hundred pixels lower, which is the
+       duplication #1402 removed. The pill is asked as a surface, not by its words: #1322's refusal list already treats "the
+       goal pill is up" as the pill naming the spire, and its stamp states are all about the landmark. */
+    const onScreen = (e) => !!(e && !e.hidden && e.getBoundingClientRect().width > 0);
+    const chip = document.getElementById('landmark-hint'), chipText = document.getElementById('landmark-hint-text');
+    const pill = document.getElementById('first-goal');
+    const chipNames = onScreen(chip) && onScreen(chipText);
+    const pillNames = onScreen(pill);
+    const line = (chipNames || pillNames) ? walkTip() : moveHintEscalation(state._lmName, state._lmDist);
     if (line && b.textContent !== line) b.textContent = line;
   } catch (e) { /* a hint never fails a frame */ }
 }
