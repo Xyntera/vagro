@@ -834,11 +834,15 @@ function idleNudgeOn() {
        screen - the wide-width case is exactly where escalating would repeat the pill a hundred pixels lower, which is the
        duplication #1402 removed. The pill is asked as a surface, not by its words: #1322's refusal list already treats "the
        goal pill is up" as the pill naming the spire, and its stamp states are all about the landmark. */
-    const onScreen = (e) => !!(e && !e.hidden && e.getBoundingClientRect().width > 0);
+    /* #1415 named for what it measures, not what it hopes: this is "has layout and is not [hidden]". An element hidden with
+       visibility:hidden keeps a non-zero width, so a surface hidden that way would still read as up here - six rules in
+       style.css hide these surfaces with visibility, and none of them is a state the card runs in today. If one ever is, this
+       is the line to revisit. */
+    const hasLayout = (e) => !!(e && !e.hidden && e.getBoundingClientRect().width > 0);
     const chip = document.getElementById('landmark-hint'), chipText = document.getElementById('landmark-hint-text');
     const pill = document.getElementById('first-goal');
-    const chipNames = onScreen(chip) && onScreen(chipText);
-    const pillNames = onScreen(pill);
+    const chipNames = hasLayout(chip) && hasLayout(chipText);
+    const pillNames = hasLayout(pill);
     const line = (chipNames || pillNames) ? walkTip() : moveHintEscalation(state._lmName, state._lmDist);
     if (line && b.textContent !== line) b.textContent = line;
   } catch (e) { /* a hint never fails a frame */ }

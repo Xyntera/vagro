@@ -27,9 +27,11 @@ const nudge = bodyOf(code, 'function idleNudgeOn()');
 /* #1411 the guard asks the screen, not the attribute: the chip's hidden flag can be false while its text is display:none (the
    goal pill stands it down at wide widths, style.css:1575), so a guard reading hidden would call the chip up with nothing on
    screen naming the destination. Both surfaces are asked, and the card escalates only when neither is up. */
-assert.match(nudge, /const onScreen = \(e\) => !!\(e && !e\.hidden && e\.getBoundingClientRect\(\)\.width > 0\)/, 'the guard does not ask the screen');
-assert.match(nudge, /const chipNames = onScreen\(chip\) && onScreen\(chipText\)/, 'the chip counts only when its text is on screen');
-assert.match(nudge, /const pillNames = onScreen\(pill\)/, 'the goal pill is not one of the surfaces');
+/* #1415 the helper is named for what it measures - has layout and is not [hidden]. visibility:hidden keeps a non-zero width, so
+   a surface hidden that way would still read as up; none of the states the card runs in hides these surfaces that way. */
+assert.match(nudge, /const hasLayout = \(e\) => !!\(e && !e\.hidden && e\.getBoundingClientRect\(\)\.width > 0\)/, 'the guard does not ask the screen');
+assert.match(nudge, /const chipNames = hasLayout\(chip\) && hasLayout\(chipText\)/, 'the chip counts only when its text is on screen');
+assert.match(nudge, /const pillNames = hasLayout\(pill\)/, 'the goal pill is not one of the surfaces');
 assert.match(nudge, /\(chipNames \|\| pillNames\) \? walkTip\(\) : moveHintEscalation/, 'either surface means the action alone; only neither means the destination');
 assert.ok(nudge.indexOf('chipNames') < nudge.indexOf('moveHintEscalation'), 'the surfaces are read before the line is chosen');
 
