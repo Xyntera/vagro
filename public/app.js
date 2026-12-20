@@ -8227,7 +8227,9 @@ function ludoRender() {
      destroyed, focus drops to the body, and the next Tab starts again from the top of the panel. Remember which piece had
      focus before the wipe, by its own label - the label names the piece, not its position - and put focus back on the piece
      that replaced it once the board is drawn. */
-  const focusLabel = (() => { const a = document.activeElement; return a && a.getAttribute && svg.contains(a) ? a.getAttribute('aria-label') : null; })();
+  /* the label names the piece AND its progress ("on the board", "at base"), so the stable part is everything before the first
+     comma: a piece that has just moved carries the same "Your red piece 3" and a different tail. */
+  const focusLabel = (() => { const a = document.activeElement; if (!(a && a.getAttribute && svg.contains(a))) return null; const l = a.getAttribute('aria-label'); return l ? l.replace(/,.*$/, '') : null; })();
   svg.innerHTML = ''; ludoHitPoints = [];
   const el = (t, a, parent) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (parent || svg).appendChild(e); return e; };
   el('circle', { cx: 150, cy: 150, r: 128, fill: '#0f3a32', stroke: 'rgba(255,255,255,.2)' });
@@ -8254,7 +8256,7 @@ function ludoRender() {
   }));
   /* #1424j the piece that had focus gets it back, matched on the label the old node carried. If that piece is gone from the
      board entirely (home, or the game ended), the panel takes focus rather than the body, so Tab continues inside it. */
-  if (focusLabel) { const again = [...svg.querySelectorAll('circle[aria-label]')].find(c => c.getAttribute('aria-label') === focusLabel); try { (again || $('panel-ludo')).focus({ preventScroll: true }); } catch (e) {} }
+  if (focusLabel) { const again = [...svg.querySelectorAll('circle[aria-label]')].find(c => String(c.getAttribute('aria-label')).replace(/,.*$/, '') === focusLabel); try { (again || $('panel-ludo')).focus({ preventScroll: true }); } catch (e) {} }
   const T = (x, y, t, fill) => { const e = el('text', { x, y, 'text-anchor': 'middle', fill, 'font-size': 11, 'font-weight': 700 }); e.textContent = t; };
   T(60, 100, names[0].slice(0, 14), '#ffb3ab'); T(240, 200, names[1].slice(0, 14), '#a9cdf5');
   const done = pl => g.pieces[pl].filter(p => p === 56).length;
