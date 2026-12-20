@@ -591,6 +591,13 @@ async function initPostgres(databaseUrl) {
        ping, accurate to one ping interval, with no new client call and no new door. */
     async touchSession(playerId, sid) { await pool.query('UPDATE funnel_sessions SET last_ping_at=now() WHERE session_id=$1', [playerId + ':' + String(sid || '').slice(0, 24)]); },
     /* the only write path for an arrival's actions: four booleans, a high-water mark, and the last screen seen */
+    /* #1413 the server's own record of where a player has been: the arrivals row the ping writes when the city changes. Read
+       only as a second request the client has to have made - it is still the client's word, because the city in that row came
+       from a ping body. */
+    async citySeenSince(playerId, city, sinceMs) {
+      const r = await pool.query('SELECT 1 FROM arrivals WHERE session_id=$1 AND city=$2 AND updated_at > to_timestamp($3/1000.0) LIMIT 1', [playerId, city, Math.floor(Number(sinceMs) || 0)]);
+      return r.rowCount > 0;
+    },
     async markArrival(playerId, key, val) {
       const col = { moved: 'moved', stamped: 'stamped', chat: 'chat', travelled: 'travelled', goal_done: 'goal_done' }[key];
       if (col) return pool.query(`UPDATE arrivals SET ${col}=true, updated_at=now() WHERE session_id=$1`, [playerId]);
@@ -848,7 +855,7 @@ function initJson(file) {
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async funnelMark() {}, async recordPosition() {}, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async funnelMark() {}, async recordPosition() {}, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1780,6 +1787,15 @@ async function handleApi(req, res, url, parts) {
       const body = await readBody(req);
       const city = String(body.city || '');
       if (!CITIES.some(c => c[0] === city)) return send(res, 400, { error: 'unknown city' });
+      /* #1413 a stamp cost one request and paid 120 points, so 41 requests filled the whole passport from one spot. The server
+         now requires its own arrival record to name that city inside the window - which is still the client's word, because the
+         row is written from a ping body, but it makes a stamp cost a ping in that city first: a second request, on a second
+         rate-limited route, and the passport then reflects cities the session was actually in. Fails open on a store error: a
+         stamp must never be lost to a measurement. Window is generous on purpose - a backgrounded tab throttles its pings, and
+         an honest player coming back to a tab must still be able to stamp the spire in front of them. */
+      const STAMP_CITY_WINDOW_MS = 30 * 60 * 1000;
+      const here = await store.citySeenSince(player.id, city, Date.now() - STAMP_CITY_WINDOW_MS).catch(() => true);
+      if (!here) return send(res, 409, { error: 'Walk up to the landmark in ' + ((CITIES.find(c => c[0] === city) || [])[1] || city) + ' to stamp it.' });
       /* #241 one call: the row and the payout are the same transaction, so a failed payout can never leave a stamped city
          that paid nothing. A retry after a real failure now pays, because the row was rolled back with it. */
       const claim = await store.claimStampPaid(player.id, city, STAMP_POINTS);
