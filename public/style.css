@@ -302,6 +302,10 @@ body { overflow: hidden; background: #04181c; --lk-rail: 77px; /* #604 the right
 
 .lk-ludo-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
 #ludo-board { width: 100%; max-width: 340px; display: block; margin: 8px auto; touch-action: manipulation; }
+/* #1424 the board's labels are labels, not controls: an SVG <text> is painted and therefore receives pointer events by
+   default, and the names, "Home" and the score are drawn after the pieces, so any piece under one of them had its tap
+   swallowed by the word on top of it. A player tapping the middle of a glowing piece got nothing. */
+#ludo-board text { pointer-events: none; }
 .ludo-movable { filter: drop-shadow(0 0 4px #6fcde8); animation: ludopulse 1s infinite alternate; }
 @keyframes ludopulse { to { stroke-width: 5; } }
 .lk-ludo-log { list-style: none; padding: 0; margin: 6px 0 0; font-size: 12px; opacity: .85; display: grid; gap: 2px; }
