@@ -8260,7 +8260,12 @@ function ludoRender() {
       ludoHitPoints.push({ idx, x, y }); }
   }));
   /* #1424j the piece that had focus gets it back, matched on the label the old node carried. If that piece is gone from the
-     board entirely (home, or the game ended), the panel takes focus rather than the body, so Tab continues inside it. */
+     board entirely (home, or the game ended), the board takes focus rather than the body, so Tab continues inside it and the
+     trap still wraps from a node that is inside the dialog.
+     #1424j why the board also holds focus on the NEXT render, which is the render after the move: the board carries
+     aria-label="Ludo board", so focusLabel above reads "Ludo board" out of it, no circle on the board matches that label, and
+     this block puts focus back on the board. That is the whole mechanism - there is no separate persistence and nothing
+     subtler to look for. It is the outcome we want (a keyboard player keeps their place) and it arrives by this route. */
   if (focusLabel) {
     const again = [...svg.querySelectorAll('circle[aria-label]')].find(c => String(c.getAttribute('aria-label')).replace(/,.*$/, '') === focusLabel);
     /* the property is "focus lands", not "a tabindex attribute exists": call focus and see. The piece you just moved is usually
