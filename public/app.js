@@ -2182,7 +2182,7 @@ function updateDustPuffs(dt) {
     p.m.material.opacity = .5 * (1 - k);
   }
 }
-function spawnPickup(spot, forcedType, slot) {
+function spawnPickup(spot, forcedType, slot, nonce) {
   /* #291 an item the server does not own is free points: it pays on collect and comes back on a timer. Only a slot from
      /players/<id>/pickups may become an item, so anything without one is refused here rather than drawn and forgotten. */
   if (slot === undefined || slot === null) { try { window.__pickupNoSlot = (window.__pickupNoSlot || 0) + 1; } catch (_) {} return null; }
@@ -2194,7 +2194,7 @@ function spawnPickup(spot, forcedType, slot) {
   model.position.set(spot.x, worldData.groundY() + 1.25, spot.z);
   scene.add(model);
   const label = makeLabel('lk-item-tag', itemLabel(type) + ' · <b>' + type.points + '</b>');
-  const p = { model, label, type, x: spot.x, z: spot.z, t: rand(0, 9), alive: true, slot: slot === undefined ? null : slot };
+  const p = { model, label, type, x: spot.x, z: spot.z, t: rand(0, 9), alive: true, slot: slot === undefined ? null : slot, nonce: nonce || null }; /* #1412 the server's token for this slot, echoed on collect */
   pickups.push(p);
   return p;
 }
@@ -2248,7 +2248,7 @@ async function syncPickups() {
     pickupSetId = mine;
     for (const p of [...pickups]) removePickup(p);
     for (const sl of r.slots) { const t = ITEM_TYPES.find(x => x.name === sl.item); if (!t) continue;
-      const spawn = () => { if (account===state.account && mine === pickupSetId && city === state.city && gen === state._cityGen) spawnPickup(slotSpot(sl), t, sl.id); };
+      const spawn = () => { if (account===state.account && mine === pickupSetId && city === state.city && gen === state._cityGen) spawnPickup(slotSpot(sl), t, sl.id, sl.nonce); };
       if (Number.isFinite(sl.readyIn) && sl.readyIn > 0) setTimeout(spawn, sl.readyIn); else spawn(); //295 refresh must respect the server's remaining cooldown, not respawn an unavailable slot
     }
     state._pickupsReady = true;
@@ -3564,14 +3564,14 @@ async function onCollect(p) {
   }
   if (!state.account) return;
   try {
-    const r = await api('/players/' + account.playerId + '/collect', { method: 'POST', body: JSON.stringify(p.slot === null ? { item: p.type.name, city: cty } : { slot: p.slot, city: cty, x: +player.x.toFixed(2), z: +player.z.toFixed(2) }) });
+    const r = await api('/players/' + account.playerId + '/collect', { method: 'POST', body: JSON.stringify(p.slot === null ? { item: p.type.name, city: cty } : { slot: p.slot, city: cty, x: +player.x.toFixed(2), z: +player.z.toFixed(2), nonce: p.nonce }) });
     if(account!==state.account)return;
     if (gen !== state._cityGen) { await resyncPoints(); return; } // resolved after travel: never apply the old city's response to the new city
     state._ptsSeq = (state._ptsSeq || 0) + 1; // this success is newer than any in-flight resync: a late resync must not apply over it
     if(collectSeq<(state._collectApplied||0)){resyncPoints();}
     else{state._collectApplied=collectSeq;setPoints(r.player.points);}
     if (pending) { const d = r.gained; if (d > 0) { popup('+' + d, p.x, p.z); pushToast('+' + d + ' points · ' + itemLabel(p.type), 'collect', true); } } // show the value the server actually awarded
-    if (p.slot !== null && r.next) { const nx = r.next, city = cty; setTimeout(() => { if (account!==state.account || city !== state.city || gen !== state._cityGen || sync !== pickupSetId) return; removePickup(p); const t = ITEM_TYPES.find(x => x.name === nx.item); if (t) spawnPickup(slotSpot(nx), t, nx.id); }, r.readyIn); }
+    if (p.slot !== null && r.next) { const nx = r.next, city = cty; setTimeout(() => { if (account!==state.account || city !== state.city || gen !== state._cityGen || sync !== pickupSetId) return; removePickup(p); const t = ITEM_TYPES.find(x => x.name === nx.item); if (t) spawnPickup(slotSpot(nx), t, nx.id, nx.nonce); }, r.readyIn); }
   } catch (e) {
     if(account!==state.account)return;
     const st = e && e.status;
