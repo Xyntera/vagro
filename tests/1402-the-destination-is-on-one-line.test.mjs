@@ -24,11 +24,14 @@ const nudge = bodyOf(code, 'function idleNudgeOn()');
    pins the decision and the two sentences, not the screen: "the chip's text is on screen" is the durable question and this
    source test cannot answer it. Written down rather than asserted, so the gap is a decision and not an oversight.
    The element check for that question already exists in the codebase (#1322, getBoundingClientRect().width > 0). */
-assert.match(nudge, /getElementById\('landmark-hint'\)/, 'the nudge looks at the landmark chip');
-assert.match(nudge, /const chipNames = !!\(chip && !chip\.hidden\)/, 'and asks whether the chip is showing');
-assert.match(nudge, /chipNames \? walkTip\(\) : moveHintEscalation/, 'the chip up means the action alone, the chip down means the destination');
-assert.ok(nudge.indexOf("getElementById('landmark-hint')") < nudge.indexOf('moveHintEscalation'),
-  'the chip is read before the line is chosen');
+/* #1411 the guard asks the screen, not the attribute: the chip's hidden flag can be false while its text is display:none (the
+   goal pill stands it down at wide widths, style.css:1575), so a guard reading hidden would call the chip up with nothing on
+   screen naming the destination. Both surfaces are asked, and the card escalates only when neither is up. */
+assert.match(nudge, /const onScreen = \(e\) => !!\(e && !e\.hidden && e\.getBoundingClientRect\(\)\.width > 0\)/, 'the guard does not ask the screen');
+assert.match(nudge, /const chipNames = onScreen\(chip\) && onScreen\(chipText\)/, 'the chip counts only when its text is on screen');
+assert.match(nudge, /const pillNames = onScreen\(pill\)/, 'the goal pill is not one of the surfaces');
+assert.match(nudge, /\(chipNames \|\| pillNames\) \? walkTip\(\) : moveHintEscalation/, 'either surface means the action alone; only neither means the destination');
+assert.ok(nudge.indexOf('chipNames') < nudge.indexOf('moveHintEscalation'), 'the surfaces are read before the line is chosen');
 
 /* the two sentences really are different, so "action alone" means something */
 const hints = readFileSync(new URL('../public/lefty-hints.js', import.meta.url), 'utf8');
