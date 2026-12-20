@@ -5304,7 +5304,13 @@ function showArrival(nm) {
    and was gone again in 110 ms in one run and 242 ms in another, so the one moment the loop tells a player they did something
    - the landmark name and fact, the points line and the passport line - was never read. The
    pickup rule was standing in for "the player has moved on", and the walk-away rule says that itself. */
-function hideArrival() { const el = $('landmark-arrival'); if (el) { el.hidden = true; el.classList.remove('is-cards'); } state._cardReturn = false; clearTimeout(arrivalTimer); state._cardAt = null;
+function hideArrival() { const el = $('landmark-arrival'); if (el) { el.hidden = true; el.classList.remove('is-cards'); } state._cardReturn = false;
+  /* #1424i and the next-step line leaves with the card. Clearing it only on the reopen path (the previous commit) is correct today
+     only because both openers rewrite the line before it is read; that made the blank load-bearing, so it moves here, where the
+     card stops existing. Two openers is still what holds the kind of a card together - showArrival sets it false, reopenStampCard
+     sets it true - and this clear is what stops the text outliving either of them. */
+  { const nx = $('la-next'); if (nx) { nx.textContent = ''; nx.hidden = true; } }
+  clearTimeout(arrivalTimer); state._cardAt = null;
 }
 /* #423 the stamp card used to be a one-shot: it hid itself after eight seconds and nothing in that city brought it back.
    The landmark line and the passport row now re-open the same card. Re-opening stamps nothing, awards nothing and records
