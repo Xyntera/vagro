@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { bodyOf } from './support/read-source.mjs';
 
 const src = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 
@@ -24,9 +25,9 @@ test('the stamp row and the payout are one transaction', () => {
 });
 
 test('the stamp handler asks for the transaction, not a claim followed by a payout', () => {
-  const at = src.indexOf("if (action === 'stamp')");
-  assert.ok(at > -1, 'the stamp action is gone - update this test');
-  const block = src.slice(at, at + 1400);
+  /* #1413 this read the block by a guessed 1400 characters and broke when an honest guard was added above the payout - the
+     third time a fixed window has done that. The function is read now. */
+  const block = bodyOf(src, "if (action === 'stamp')");
   assert.match(block, /store\.claimStampPaid\(player\.id, city, STAMP_POINTS\)/, 'one call does both writes');
   assert.doesNotMatch(block, /store\.claimStamp\(/, 'the old claim must not be called on its own any more');
   assert.doesNotMatch(block, /store\.addPoints\(/, 'the payout must not be a second, separate write');
