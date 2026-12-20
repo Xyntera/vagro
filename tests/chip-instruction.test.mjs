@@ -11,7 +11,8 @@ const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8'
 /* the decision is made where the text is chosen, and covers every case that carries words */
 assert.ok(app.includes("const isInstr = !!discovery.hudHint || phoneInstr || hintsOn;"), 'the instruction flag covers hints, a discovery hint and the stamp line');
 assert.ok(app.includes("const phoneInstr = phoneHud && !state._remember;"), 'on a phone the chip is the instruction, Hints or not');
-assert.ok(app.includes("const t = discovery.hudHint || (phoneInstr ? 'Stamp · ' + nmPlace + ' · ' + metres(dist) : (hintsOn ? hintsLine : plainLine));"), 'and on a phone the instruction wins over the verbose Hints line');
+/* #1424k the phone line lost the place name: "Stamp - 9 m" is the action and the distance, and the card names the goal. */
+assert.ok(app.includes("const t = discovery.hudHint || (phoneInstr ? 'Stamp · ' + metres(dist) : (hintsOn ? hintsLine : plainLine));"), 'and on a phone the instruction wins over the verbose Hints line');
 assert.ok(app.includes("const setChip = (t, instr) => { if (!lht) return; if (lht.textContent !== t) lht.textContent = t; const f = instr ? '1' : ''; if (lht.dataset.instr !== f) lht.dataset.instr = f; };"), 'one writer sets the text and the flag together, so no branch can leave a stale flag');
 for (const call of ["setChip('Prague (proto)", "' · schematic crossing, just you out here'; setChip(t, true);", "setChip(d == null ? (STEP_FULL[stepNow] || 'Next')", "+ ' ★ · Share this card', true); }"]) {
   assert.ok(app.includes(call), 'every branch goes through it: ' + call.slice(0, 30));
