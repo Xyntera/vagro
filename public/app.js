@@ -1421,6 +1421,20 @@ function syncFirstGoal(dist) {
     } }
   if (el.dataset.stamp === '1') el.dataset.stamp = ''; /* #359 the chevron rule is per state, so clear it on every pass */
   if (el.dataset.trail === '1') el.dataset.trail = ''; /* #441 the trail pill may use the wider line; every other state goes back to the normal width */
+  /* #1421 the greeting comes before the stand-down rules, not after them. It sat below the collect and transit returns, so
+     on a returning session - whose mission step is usually collect - the function returned before reaching it and the one
+     line written for a second session could not appear. The fact decides, not the surface: a returning player is owed the
+     greeting whether or not the pill would otherwise stand down. It is an acknowledgement, not an instruction, so it does
+     not compete with the daily line's collect step; it says its sentence once and retires (#217, #1361). */
+  { const wb = fgWelcome(); if (wb) {
+      const wl = $('first-goal-label'), wn = $('first-goal-count');
+      if (wl && wl.textContent !== wb.label) wl.textContent = wb.label;
+      if (wn && wn.textContent !== wb.count) wn.textContent = wb.count;
+      if (el.dataset.welcome !== '1') { el.dataset.welcome = '1'; el.dataset.next = ''; el.setAttribute('aria-label', wb.label + ' ' + wb.count + '. Opens daily goals.'); }
+      el.classList.remove('is-done'); el.classList.add('is-live');
+      if (el.hidden) el.hidden = false;
+      return;
+  } }
   /* #337 while the mission is on its collect step the daily line carries it, count and all, so the pill stands down:
      two instructions were back on screen the moment the traveler was found, the pill saying "visit another city"
      while the line said "collect 5 items". One at a time, as queued. */
@@ -1472,16 +1486,6 @@ function syncFirstGoal(dist) {
     if (el.hidden) el.hidden = false;
     return;
   }
-  /* #217 welcome back takes the slot on a returning visit while today's goals are unfinished */
-  { const wb = fgWelcome(); if (wb) {
-      const wl = $('first-goal-label'), wn = $('first-goal-count');
-      if (wl && wl.textContent !== wb.label) wl.textContent = wb.label;
-      if (wn && wn.textContent !== wb.count) wn.textContent = wb.count;
-      if (el.dataset.welcome !== '1') { el.dataset.welcome = '1'; el.dataset.next = ''; el.setAttribute('aria-label', wb.label + ' ' + wb.count + '. Opens daily goals.'); }
-      el.classList.remove('is-done'); el.classList.add('is-live');
-      if (el.hidden) el.hidden = false;
-      return;
-  } }
   if (el.dataset.welcome === '1') { el.dataset.welcome = ''; if (!el.hidden) el.hidden = true; return; } /* #217 all five done: the line retires */ /* #1362 the session mark is written where the day closes, not here */
   /* #214 after the first stamp the same pill points at the next real step, and retires when the player actually arrives somewhere new */
   if (state._fgNext == null) state._fgNext = prefGet('fgoal', '0') === '1';
