@@ -8178,7 +8178,14 @@ function ludoRender() {
     const movable = !ludoStale && pl === g.you && g.legal.includes(idx);
     const c = el('circle', { cx: x, cy: y, r: movable ? 10 : 8, fill: LUDO_COL[pl], stroke: movable ? '#ffd23f' : '#fff', 'stroke-width': movable ? 3 : 1.5 });
     c.setAttribute('aria-label', (pl === g.you ? 'Your' : 'Their') + ' ' + g.players[pl].color + ' piece ' + (idx + 1) + (prog === -1 ? ', at base' : prog === 56 ? ', home' : ', on the board') + (movable ? ', can move' : ''));
-    if (movable) { c.setAttribute('role', 'button'); c.setAttribute('tabindex', '0'); c.style.cursor = 'pointer'; c.setAttribute('class', 'ludo-movable'); const go = () => ludoCall('/move', { piece: idx }); c.addEventListener('click', go); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); }
+    if (movable) { c.setAttribute('role', 'button'); c.setAttribute('tabindex', '0'); c.style.cursor = 'pointer'; c.setAttribute('class', 'ludo-movable'); const go = () => ludoCall('/move', { piece: idx }); c.addEventListener('click', go); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      /* #1424 the visible piece is a 10-unit circle on a 300-unit board - about 22 px on a phone, half the 44 px target this
+         UI holds itself to - so the natural tap on the most important control in the game was a near miss. This transparent
+         circle is the tap target: 40 units across, drawn on top of the piece and of any label, and carrying the same handler.
+         It is aria-hidden because the visible circle already is the button for a screen reader. */
+      const hit = el('circle', { cx: x, cy: y, r: 20, fill: 'transparent', 'aria-hidden': 'true' });
+      hit.style.pointerEvents = 'all'; hit.style.cursor = 'pointer'; hit.setAttribute('class', 'ludo-hit');
+      hit.addEventListener('click', go); }
   }));
   const T = (x, y, t, fill) => { const e = el('text', { x, y, 'text-anchor': 'middle', fill, 'font-size': 11, 'font-weight': 700 }); e.textContent = t; };
   T(60, 100, names[0].slice(0, 14), '#ffb3ab'); T(240, 200, names[1].slice(0, 14), '#a9cdf5');
