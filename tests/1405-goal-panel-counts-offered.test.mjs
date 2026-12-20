@@ -22,10 +22,16 @@ test('a goal that cannot be done here is not drawn, and a done one still is', ()
   assert.match(panel, /if \(!on && !done\) continue;/, 'the row is no longer skipped, so an unoffered goal is back on the list');
 });
 
-test('the header counts the offered set, from the same set the rows come from', () => {
+/* #1408 the header counts the rows, not the offered set. A done goal keeps its row after company leaves (#1366), so the two
+   numbers differed by one in exactly that state - four offered over five rows. The count and the list are one variable now,
+   and the test asserts the link rather than either number, which is why the first version passed with the bug in it. */
+test('the header counts the rows the panel draws', () => {
   assert.match(panel, /const offered = goalsOffered\(\)/, 'the panel no longer reads the offered set');
   assert.match(panel, /\$\('goals-sub'\)/, 'nothing writes the header line');
-  assert.match(panel, /offered\.length/, 'the header number is not the offered count');
+  assert.match(panel, /let drawn = 0/, 'nothing counts the rows that are drawn');
+  assert.match(panel, /ul\.append\(li\); drawn\+\+;/, 'the row counter is not on the line that appends the row');
+  assert.match(panel, /GOAL_COUNT_WORDS\[drawn\]/, 'the header number is not the drawn count');
+  assert.ok(!/offered\.length/.test(panel), 'the header is back on the offered count');
   assert.ok(!/Five small things/.test(html), 'index.html still carries a fixed five in the header');
 });
 

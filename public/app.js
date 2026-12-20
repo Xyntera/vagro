@@ -1760,6 +1760,9 @@ function renderGoals() {
      to the rotation, so recomputing here disagreed in the two cases that matter: a held goal with progress when company
      arrives, and a tab left open past midnight. Two surfaces describing the same day must not be able to disagree. */
   const feat = (state._dailyKey && offeredKeys.has(state._dailyKey)) ? state._dailyKey : (pick ? pick[0] : null);
+  let drawn = 0; /* #1408 the header counts the rows this panel draws, not the offered set: a goal that is done keeps its row
+     after company leaves (#1366), so the offered count and the list disagreed by one in exactly the state that rule exists for -
+     four offered, five rows, "Four small things to do today" over a list of five. One number, written where the rows are. */
   for (const [k, label, need] of GOALS) {
     const on = offeredKeys.has(k), n = Math.min(s.n[k] || 0, need), done = n >= need;
     /* #1405 the row goes entirely when the goal cannot be done here, instead of staying at 0/1 under "Needs company": a
@@ -1778,14 +1781,16 @@ function renderGoals() {
        left the bar taking its width from the offer alone, so the same row said Done above an empty bar - the split #1366 set
        out to remove, moved from the text to the fill. Done fills it. */
     const bar = document.createElement('i'); bar.style.setProperty('--p', Math.round((done ? need : n) / need * 100) + '%');
-    li.append(t, c, bar); ul.append(li);
+    li.append(t, c, bar); ul.append(li); drawn++;
   }
   /* #1405 the panel's own total is the offered set, not a fixed five. The header said "Five small things to do today" over a
      list of four for every solo player - the same disagreement #1338 closed between the slot, the count and the all-done
      check, on the one surface that still carried a number of its own. One writer: this line is drawn here, from the same
      offered set the rows come from. */
-  { const sub = $('goals-sub'); if (sub) { const n = offered.length;
-      sub.textContent = (n === 1 ? 'One small thing to do today' : (GOAL_COUNT_WORDS[n] || String(n)) + ' small things to do today')
+  { const sub = $('goals-sub'); if (sub) {
+      /* #1408 "to do" is dropped with the count fixed: the rows include ones already done, so the number is the list, not the
+         work left. The count and the list are now the same variable. */
+      sub.textContent = (drawn === 1 ? 'One goal today' : (GOAL_COUNT_WORDS[drawn] || String(drawn)) + ' goals today')
         + '. Progress is kept on this device and resets at midnight. No points are paid for these, they are for fun.'; } }
 }
 /* Jason J-4: the Menu is taller than a phone screen, so a real fade marks the cut row and disappears at the end of the sheet. */
