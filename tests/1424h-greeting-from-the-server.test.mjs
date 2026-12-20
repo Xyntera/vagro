@@ -31,7 +31,8 @@ test('both files were read', () => {
 
 test('the server reads the fact back and sends it', () => {
   assert.match(route, /await store\.funnelInsert\(player\.id, SID_OF\(req\)/, 'the row is opened first');
-  assert.match(route, /returnedBefore = await store\.sessionReturned\(player\.id, SID_OF\(req\)\)/, 'then the fact is read for this session');
+  assert.match(route, /const prev = await store\.sessionReturned\(player\.id, SID_OF\(req\)\)/, 'then the fact is read for this session');
+  assert.match(route, /returnedBefore = prev === true && \(Date\.now\(\) - Date\.parse\(player\.joinedAt\)\) > 30 \* 60 \* 1000/, 'and a return means joined more than half an hour ago, so a reload inside the same visit is not one');
   assert.match(route, /welcome, returnedBefore \}/, 'and it travels with the response');
 });
 
@@ -39,6 +40,14 @@ test('the fact is computed before the row exists, not from it', () => {
   const store = server.slice(server.indexOf('async funnelInsert(playerId, sid, city)'), server.indexOf('async sessionReturned(playerId, sid)'));
   assert.match(store, /EXISTS\(SELECT 1 FROM funnel_sessions WHERE player_id=\$2\)/, 'previous_session_exists still answers "before this load"');
   assert.match(server, /async sessionReturned\(playerId, sid\) \{\n\s+const r = await pool\.query\('SELECT previous_session_exists/, 'and is read back by session, not recomputed after the insert');
+});
+
+test('a greeting that arrives late retires instead of appearing', () => {
+  /* the answer can land minutes in - a board open, a collect, the online event all resync - and a greeting then is the same
+     lie in the other direction. After the first minute it is marked done for the session. */
+  const fg = app.slice(app.indexOf('function fgWelcome()'), app.indexOf('function fgNextActive()'));
+  assert.match(fg, /if \(state\._fgBootAt == null\) state\._fgBootAt = Date\.now\(\);/, 'the session clock starts on the first pass');
+  assert.match(fg, /if \(Date\.now\(\) - state\._fgBootAt > 60000\) \{ state\._fgWelcomeDone = 1; return null; \}/, 'and the greeting has a one-minute window');
 });
 
 test('the client takes its marker from that answer', () => {
