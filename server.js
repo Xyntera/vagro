@@ -2738,7 +2738,12 @@ async function handleApi(req, res, url, parts) {
     const dry = body.dry === true;
     if (!dry && (pl.testMarker || pl.test_marker)) return send(res, 403, { error: 'test accounts do not publish cards' });
     const city = String(body.city || '').slice(0, 40);
-    if (!CITY_LATLON[city]) return send(res, 400, { error: 'unknown city' });
+    /* #1406 the guard asked CITY_LATLON, which is the lat/lon table used for distances and weather, not the list of cities the
+       game has. The X Layer Hub is a city with no lat/lon - it is a plaza - so the one place every player starts could not
+       share a card: the first stamp's "Share this" answered 400 unknown city, measured on the live build with a first-timer
+       at the spire. CITIES is the list that defines a city, and /s/<id> already resolves the hub from it, so the guard asks
+       the same list the page does. */
+    if (!CITIES.some(c => c[0] === city)) return send(res, 400, { error: 'unknown city' });
     const atSlug = String(body.at || '').replace(/[^a-z0-9-]/g, '').slice(0, 32);
     const raw = String(body.jpeg || '');
     const b64 = raw.startsWith('data:image/jpeg;base64,') ? raw.slice(23) : raw;
