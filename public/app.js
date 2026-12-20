@@ -765,6 +765,7 @@ function syncSideHints() { /* #238 the movement hint and the canvas label both s
 function maybeShowMoveHint() {
   const el = moveHintEl();
   if (!el || state.stage !== 'play' || !player || state._cityBusy) return false;
+  if (state.panel && state.panel !== 'none') return false; /* #1419 not while a panel owns the screen: returning false leaves the try armed for when the world is back */
   moveHintTried = true;
   if (prefGet('seenmove', '') === '1') return true;
   if (!helpUsesTouch(window.matchMedia.bind(window), navigator.maxTouchPoints)) return true;
@@ -928,6 +929,10 @@ function setPanel(p, quiet) {
   if (!quiet) { try { sfxPanel(state.panel !== 'none'); } catch (e) {} } /* #198 batch 9: the panel itself, not only its buttons. #548 quiet is for a programmatic reset: a caller that is already making its own sound must not stack a second tone on the same gesture */
   if(state.panel!=='none'){closeRideSheets();state._resetInput?.();}
   if (state.panel !== 'none' && typeof hideArrival === 'function') hideArrival(); // a side panel owns the screen; don't float the arrival banner over it
+  /* #1419 the walk card is a world hint, so no panel is where it belongs. CSS already hides it while a panel is open; this
+     line stops it coming back when the panel closes if the player has since moved, and re-arms the one try so a player who
+     opened a panel before ever seeing the card still gets it once the world is back. */
+  if (state.panel !== 'none') { try { hideMoveHint(false); moveHintTried = false; } catch (e) {} }
   (state.panel==='voice'?$('voice-feedback'):state.panel==='echo'?$('echo-feedback'):toastHome).appendChild($('toasts'));
   $('toasts').classList.toggle('is-panel', state.panel !== 'none'); // panels own the screen: decorative toasts hide behind them, must-see feedback (errors, refusals, confirmations) still shows
   $('panel-explore').hidden = state.panel !== 'explore';
