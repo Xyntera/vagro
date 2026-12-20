@@ -34,7 +34,10 @@ test('the query returns the fields the code reads off its result', () => {
     const v = m[1];
     const from = m.index;
     const to = src.indexOf('\n  if (req.method', from) === -1 ? from + 2500 : Math.min(src.indexOf('\n  if (req.method', from), from + 4000);
-    const block = src.slice(from, to);
+    /* #1394 the cap is a fixed window, so it can land inside a token: a block cut after "player.i" of "player.id" invents a
+       read called `player.i` and the test then reports a field the query never had. End the block at the last line break
+       before the cap, so a match is always a whole word the source actually contains. */
+    const block = src.slice(from, Math.max(from, src.lastIndexOf('\n', to)));
     for (const r of block.matchAll(new RegExp('\\b' + v + '\\.(\\w+)', 'g'))) {
       const prop = r[1];
       if (NOT_A_COLUMN.has(prop) || allowed.has(prop)) continue;
