@@ -2216,7 +2216,17 @@ html body #ludo-board circle[tabindex]:focus-visible {
      against the movable 3, a 2x step, while solid white against the inert dim white is 3.77:1 and needs no width to carry it.
      Why the inert ring is .4 and not .3 or .5: at .3 it is 2.50:1 against the disc and drops below the 3:1 threshold; at .5 it is
      4.35:1 against the disc but only 2.89:1 against this focused ring. .4 is the one place where both pairs clear 3:1. A quieter
-     board is not worth an invisible focus state, so the next person to reach for .3 should read this first. */
+     board is not worth an invisible focus state, so the next person to reach for .3 should read this first.
+
+     AND WHY THE INERT RING IS ALLOWED TO MISS 3:1 ON THE PLAYER FILLS, which it does: 1.75:1 on the red fill, 2.82:1 for the
+     movable yellow on the same fill, 3.34:1 for the inert ring on the disc. The 1.75 is not a failure, because the inert ring is
+     not carrying information a player needs. An inert piece is found by its DISC BODY - 3.09:1 against the board on red, 2.96:1
+     on blue - and the ring on an inert piece is decoration that says "here is a piece", not "this one does something". The
+     contrast requirement that matters applies to the indicators that carry meaning: the movable ring (yellow, the thing that
+     says "you can move this") and the focused ring (white, the thing that says "this is the one"). Both clear 3:1 against the
+     disc, and the focused-vs-movable pair is carried by the 2x weight step, which is the part that survives colour blindness.
+     Raising the inert alpha to reach 3:1 on the fills would cost the focused-vs-inert separation the whole colour scheme now
+     rests on, which is why it stays. The three numbers are above so a future reader can see the trade without recomputing it. */
   stroke: #ffffff !important;
   stroke-width: 6 !important;
 }
