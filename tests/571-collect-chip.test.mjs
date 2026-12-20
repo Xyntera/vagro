@@ -6,8 +6,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
-test('the collect chip names the nearest item rather than only counting', () => {
-  assert.match(app, /const collectLabel = near && near\.type \? 'Collect ' \+ itemLabel\(near\.type\)/, 'the label names a type');
+/* #1407 the noun is named at zero only: the fraction counts every pickup, so a named type beside a number that counts other
+   types is false from the first item on. The property #571 set - say what to look for - holds where it matters, at zero. */
+test('the collect chip names the nearest item while the count is zero, and counts generically after', () => {
+  assert.match(app, /const collectLabel = \(have === 0 && near && near\.type\) \? 'Collect ' \+ itemLabel\(near\.type\) : 'Collect items'/, 'the label names a type at zero and a generic noun after');
   assert.match(app, /if \(dl && dl\.textContent !== collectLabel\) dl\.textContent = collectLabel;/, 'and it is what the line shows');
 });
 

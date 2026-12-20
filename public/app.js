@@ -1683,11 +1683,15 @@ function syncDailyLine() {
       if (ms !== 'collect') { if (!renderLastArrival()) el.hidden = true; return; } /* #325 the pill already carries the stamp or the traveler: a second line here is a second instruction */
       const cg = GOALS.find(g => g[0] === 'collect'), have = Math.min(goalState().n.collect || 0, cg ? cg[2] : 5);
       const dl = $('daily-label'), dc = $('daily-count');
-      /* #571 say WHAT to collect, not only how many. The goal counts items of any type, so naming one type would be a lie if
-         it named a different one - it names the nearest one instead, which is the thing the player can walk to right now and
-         the only honest noun available. Falls back to the count-only line when nothing is near. */
+      /* #571 say WHAT to collect, not only how many: a first-timer with nothing collected did not know what to look for.
+         #1407 that noun is only true at zero. The fraction counts every pickup whatever its type, so "Collect Elysium shard
+         2/5" told a player they had two shards when the two could be a shard and a flower - a true-looking number beside a
+         noun that does not own it. The type is named while the count is 0, where the number cannot disagree with it and
+         knowing what to look for is the whole problem; from the first item on the noun is what the fraction actually counts.
+         Not fixed by counting only the named type: that would change what the goal is and tie it to how many of one type the
+         world happens to spawn. */
       const near = (() => { const t = missionTarget(); if (!t || t.kind !== 'collect') return null; return pickups.find(q => q.alive && q.x === t.x && q.z === t.z) || null; })();
-      const collectLabel = near && near.type ? 'Collect ' + itemLabel(near.type) : (cg ? cg[1] : 'Collect 5 items');
+      const collectLabel = (have === 0 && near && near.type) ? 'Collect ' + itemLabel(near.type) : 'Collect items';
       if (dl && dl.textContent !== collectLabel) dl.textContent = collectLabel;
       const cntTxt = collectCountText(have, cg ? cg[2] : 5);
       if (dc && dc.textContent !== cntTxt) dc.textContent = cntTxt;
