@@ -5473,7 +5473,11 @@ setInterval(() => { try { const el = $('landmark-arrival'); document.body.classL
         /* #427 the card said "the first line here will be yours" to the person who has just written one. Once the line is
            in, the passport line says what is true. */
         { const sub = $('la-sub'); if (sub) { sub.dataset.base = 'In your passport \u00b7 your line is here'; sub.textContent = sub.dataset.base; } }
-        postcardsShow(state.city); clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000); }
+        postcardsShow(state.city); clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000);
+        /* #1424i the chip's fact is cached once per city, so the player who has just left a line is the one case it cannot wait
+           to learn from a later read: they are standing on the landmark and the card they wrote in is the thing the chip should
+           open. Set here, where the write is known to have succeeded. */
+        state._lineHere = true; state._lineCity = state.city; }
 
     } catch (e) {
       /* #1383 api() throws on any non-2xx, so the branch above never sees a refusal: the 429 ("a few postcards an hour is
