@@ -23,13 +23,19 @@ const at = app.indexOf('function moveHintEscalation(');
 assert.ok(at > 0, 'the escalation exists');
 const body = app.slice(at, app.indexOf('\n}', at) + 2);
 const moveHintEscalation = new Function(body + '\nreturn moveHintEscalation;')();
-assert.equal(moveHintEscalation('X Layer Spire'), 'Drag the pad to walk to X Layer Spire', 'it names the place to walk to');
-assert.equal(moveHintEscalation('Big Ben'), 'Drag the pad to walk to Big Ben', 'a short name is used as it comes');
-assert.equal(moveHintEscalation(''), null, 'no name, no claim');
+/* #1424m the sentence changed from "Drag the pad to walk to <name>" to "Walk to the spire.", so this asserts the properties
+   the escalation has to keep rather than the literal: it names a destination, it carries no distance, and it does not repeat
+   the pad instruction the base sentence already taught. The height property cannot be seen here - a Node test cannot lay out a
+   card - and it was measured on the deployed build at 320 and 390: 2 lines / 36 px of text / 56 px card at 320, identical to
+   the base sentence, and 1 line / 18 px / 38 px at 390, shorter than the base. Frames /downloads/padcand-N1-320.png and
+   /downloads/padcand-N1-390.png. */
+const esc = moveHintEscalation('X Layer Spire');
+assert.match(esc, /spire/i, 'it names a destination: ' + esc);
+assert.ok(!/\d/.test(esc), 'and carries no distance of its own, because the chip prints one: ' + esc);
+assert.ok(!/drag/i.test(esc), 'and does not repeat the pad instruction the base sentence teaches: ' + esc);
+assert.equal(moveHintEscalation('Big Ben'), esc, 'the sentence does not change with the landmark name, because it prints the noun the goal pill prints in every city');
+assert.equal(moveHintEscalation(''), null, 'no landmark known, no claim');
 assert.equal(moveHintEscalation(null), null, 'and a null name does not throw');
-/* the distance is not in this sentence: the chip prints one, and two measurements of the same walk is the duplication #1402
-   was about. Pinned as a property of the output, not of the source. */
-for (const n of ['X Layer Spire', 'Big Ben']) assert.ok(!/\d/.test(moveHintEscalation(n)), 'the card prints no second distance: ' + moveHintEscalation(n));
 assert.equal(moveHintEscalation.length, 1, 'and takes nothing but the name');
 
 /* the name comes from where the chip computes it, so the card and the chip cannot name different places */
