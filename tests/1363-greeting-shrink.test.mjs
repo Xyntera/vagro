@@ -25,5 +25,7 @@ assert.equal(st2._fgWelcomeDone, undefined, 'a first-timer is never marked');
 
 /* both write sites exist and say why they are both needed */
 const writes = [...app.matchAll(/_fgWelcomeDone = 1/g)].length;
-assert.equal(writes, 2, 'two write sites: the day closing on a completion, and the day closing on a shrink');
+/* three now: the completion, the shrink, and #1424h's minute window, which retires a greeting whose server answer landed too
+   late to be true. The two this test exists for are still both there, and the comment still says neither alone is enough. */
+assert.equal(writes, 3, 'a completion, a shrink, and a greeting that arrived after its first minute');
 assert.ok(/BOTH are needed/.test(app), 'and the comment says neither alone is the property');

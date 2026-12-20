@@ -1166,6 +1166,12 @@ function goalsLeft() {
 }
 function fgWelcome() {
   if (!state._returning) return null;
+  /* #1424h the answer can land late - opening the board resyncs, a collect success resyncs, the online event resyncs - and a
+     "Welcome back" minutes into a session is the same small lie in the other direction as greeting a first-timer. After the
+     first minute the greeting retires for the session, which keeps the rule the whole change is built on: missing is better
+     than wrong. */
+  if (state._fgBootAt == null) state._fgBootAt = Date.now();
+  if (Date.now() - state._fgBootAt > 60000) { state._fgWelcomeDone = 1; return null; }
   /* #1361 a greeting retires for the session once the goals it counts are done. #1338 made the offered set grow when company
      arrives, so a player who finished their four goals alone could finish the day, read "All of today's goals done", and then
      see "Welcome back. 1 daily goal left" reappear the moment someone joined the city - the greeting for an arrival that had
