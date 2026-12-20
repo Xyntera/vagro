@@ -1,6 +1,7 @@
 /* #304 visit streak: how many days in a row a player has opened the game.
    Pure and dependency free so the rules are testable without a server or a database.
-   Days are UTC calendar days: one definition everywhere, and the client never decides. */
+   Days are UTC calendar days, and this file only does the arithmetic. Which day a caller means is the caller's decision, and
+   there are two, on purpose: the streak uses the player's day, the traveller payout uses the server's (server.js, #1394). */
 'use strict';
 function dayOf(ts) { return new Date(ts).toISOString().slice(0, 10); }
 function dayBefore(day) { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
