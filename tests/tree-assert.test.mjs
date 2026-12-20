@@ -20,7 +20,12 @@ const script = new URL('../ops/deploy/tree-assert.sh', import.meta.url).pathname
 const helper = readFileSync(script, 'utf8');
 /* #1424r the merge commit is created on GitHub and does not exist locally until it is fetched. The first version resolved it
    before the fetch and read the unresolvable sha as a different tree, refusing a correct release for the wrong reason. */
-assert.match(helper, /git cat-file -e "\$\{BSHA\}\^\{commit\}" 2>\/dev\/null \|\| git fetch -q origin "\$BSHA"/, 'the built sha is fetched when it is not local, before it is resolved');
+assert.match(helper, /git cat-file -e "\$\{x\}\^\{commit\}" 2>\/dev\/null \|\| git fetch -q origin "\$x"/, 'each argument is fetched when it is not local, before it is resolved');
+/* #1424w ORDER: shape, then fetch, then commit. The first version did the commit test inside the shape loop, before the
+   fetch, so a merge commit that is on GitHub and not yet here was rejected at the commit test and the fetch never ran - it
+   failed closed with the wrong reason, which is what #1424r exists to stop. Proven by position, not by the presence of lines. */
+assert.ok(helper.indexOf('is not a full commit id') < helper.indexOf('git fetch -q origin "$x"'), 'the shape check runs before any fetch');
+assert.ok(helper.indexOf('git fetch -q origin "$x"') < helper.indexOf('is not a commit in this repository after a fetch'), 'and the commit test runs after it, so an unfetched object reaches it as unfetched');
 assert.match(helper, /git rev-parse --verify --quiet "\$BSHA\^\{tree\}"/, 'and resolved with --verify, so an absent object reads as unreadable rather than echoing the argument');
 /* #1424v a full commit id, not something that resolves to one: a branch name would compare the built tree with itself */
 assert.match(helper, /\[ "\$\{#x\}" -eq 40 \]/, 'both arguments must be a 40-character commit id');
@@ -41,6 +46,11 @@ try {
   assert.equal(run(a, b), 1, 'a different change to the same path is refused');
   assert.equal(run(a, ''), 1, 'a missing sha is refused, not waved through');
   assert.equal(run(a, 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef'), 1, 'an unreadable tree is refused');
+  /* #1424w and it says which failure it is: an object that is not here after a fetch attempt, not one that was never looked for */
+  let msg = '';
+  try { execFileSync('bash', [script, a, 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef'], { cwd: dir, encoding: 'utf8' }); }
+  catch (e) { msg = String(e.stdout || ''); }
+  assert.match(msg, /after a fetch/, 'an absent object is reported as absent after the fetch, not as a bad argument');
 } finally { rmSync(dir, { recursive: true, force: true }); }
 
 /* #1424p the running script must be the committed script, and the log must say which one ran */
@@ -74,5 +84,10 @@ assert.ok(!/rm -f "\$S"; exit 1/.test(repo), 'no exit bypasses fail() and leaves
 assert.equal((repo.match(/no Heroku token/g) || []).length, 2, 'both token refusals exist');
 assert.ok(!/no Heroku token in HEROKU_API_TOKEN \(or HEROKU_TOKEN_FILE\)"; exit 1/.test(repo), 'and both go through fail(), so the manifest dies with the run');
 assert.match(repo, /\[ "\$MSTATUS" = "true" \] \|\| fail "PR #\$PR is not mergeable/, 'the tail refuses a PR that cannot merge before it polls for a check that cannot exist');
+/* #1424w one sha can have several suite runs, so the check must not read whichever GitHub lists first */
+assert.ok(!/select\(\.name=="suite"\)[^\n]*\| head -1/.test(repo), 'the suite check reads every run for the sha, not head -1');
+assert.ok(repo.includes('any(.[]; .status == "completed" and .conclusion == "success")'), 'any completed success among the runs is accepted');
+assert.ok(repo.includes('elif any(.[]; .status != "completed") then "pending"'), 'and while any run is still going the gate waits rather than reporting a failure');
+assert.match(repo, /sort_by\(\.started_at \/\/ \.completed_at \/\/ ""\)/, 'when nothing passed, the failure reported is the latest by start time');
 
 console.log('tree assert: the deployed tree is the tested tree');
