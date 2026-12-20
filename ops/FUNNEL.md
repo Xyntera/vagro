@@ -365,3 +365,40 @@ code on the server that lives ten minutes in memory for live co-presence: it sto
 recorded as `none`. The **invite link** is `?ref=<code>` on `/play`, captured when the page loads and kept in
 `sessionStorage` until the join, and it is the one that ends up in `players.referrer`. If a report says an invite brought
 someone, it is talking about the link, never the ten-minute code.
+
+## Which column a first-move number came from (#1424j, 20 Dec)
+
+**Read this before quoting any first-move figure, because for the ten sessions on record the answer depends on the column.**
+
+The timing columns (`first_move_ms`, `first_collect_ms`, `first_stamp_ms`, `first_play_ms`) and the boolean columns
+(`moved`, `stamped`, `collected`, `travelled`) were written by different client paths at different times:
+
+| window | what is written | what is empty |
+| --- | --- | --- |
+| to 2026-12-15 | the timing columns | the booleans (the columns did not exist on this table yet) |
+| four rows on 2026-12-16 | the booleans | the timing columns |
+| from 2026-12-20 | both, in the same ping | nothing |
+
+- The timing columns were introduced on 2026-12-13 (#298, #303). The boolean set was added to `funnel_sessions` on 2026-12-16
+  10:37 IST (#598).
+- The four Dec-16 rows with booleans and no timing are **automation**, not players: `arrivals.ua` is `node` for all four. They are
+  the rows the Human filter section already says to strip.
+- No build id was recorded for those sessions, so why their client sent no timing is a hypothesis (a cached pre-#598 bundle) and
+  not a finding. Do not promote it.
+- On 2026-12-20 the write path was verified working end to end on a fresh session: `first_move_ms` 4809 and `first_play_ms` 971
+  written in the same ping as `moved = true`, with `players.progress` carrying `firstMoveMs` 4809 and `firstCollectMs` 5919.
+
+So: a number built on `first_move_ms` is honest for sessions up to Dec 15 and for sessions from Dec 20, and empty for anything in
+between. **Every report names its column and the window it covers**, and nobody derives a "players stopped moving" conclusion from
+a column that was simply not being written.
+
+## The cold-load figure, and how to repeat it (#1424j, 20 Dec)
+
+Warm headless numbers are not the number a player meets. Measured with `rig/coldload.js`: a fresh Chrome profile (no cache, no
+service worker), `Network.setCacheDisabled`, `Emulation.setCPUThrottlingRate 4`, one navigation to `/play`:
+
+- DOMContentLoaded **539 ms**, `window.__lk` **3784 ms**, first frame after it **5286 ms**, join to playable **5991 ms**
+- **460 KB** over **16 requests**; largest a 126 KB chunk, then `app.js` at 155 KB
+
+**5991 ms is the number to beat.** Anything about chunking, code splitting or bundle size is judged against it, and any new figure
+is only comparable if it is taken the same way - empty profile, 4x throttle, same navigation.
