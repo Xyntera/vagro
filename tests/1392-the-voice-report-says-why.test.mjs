@@ -47,14 +47,11 @@ assert.match(listener, /catch \(e\) \{/, 'the report catches the error it was gi
 assert.match(listener, /refuse\(refusalText\(e, 'Could not send report'\), 'voice', true\)/, 'a 4xx says the server words, and it is a refusal so the note follows');
 assert.ok(!/catch \{ refuse\('Could not send report'\); \}/.test(code), 'the bare catch is gone');
 
-/* and the sweep, by wrapper rather than by name. One site is knowingly flat and named here rather than skipped quietly: the
-   driver's Accept (#1390), which is written and tested but not shipped yet. When it lands, delete this exclusion - the sweep
-   must not go on tolerating a flat refusal once the reason for it is gone. */
-const PARKED = /op: 'accept', rider: o\.rider/;
+/* and the sweep, by wrapper rather than by name. Every wrapper call site now speaks the route's words: the driver's Accept
+   (#1390) was the last exclusion and it has shipped, so the exclusion is gone with it. */
 for (const wrapper of ['stApi(', 'vApi(', 'dmApi(']) {
   const lines = code.split('\n').filter(l => l.includes(wrapper) && /catch \{ (refuse|pushToast)\('/.test(l));
   for (const l of lines) {
-    if (PARKED.test(l)) continue;
     assert.ok(/refusalText/.test(l), wrapper + ' site still refuses flat: ' + l.trim().slice(0, 160));
   }
 }
