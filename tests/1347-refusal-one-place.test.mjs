@@ -27,14 +27,25 @@ assert.ok(uses >= 20, 'refusals go through the helper: ' + uses);
    tell an empty state from a refusal: "Nobody has walked in here yet" was swept in here by its words in #1347 and had to be
    taken back out in #1350 because the player was being told a true fact, not refused. Treat a pass here as "the failures that
    are worded this way are cued", never as "the class is closed". #1351 replaces the vocabulary with a kind on the toast. */
+/* #1398 the scan stays, and the reason is one line: since #1352 the cue follows the kind, and a refusal written as a bare
+   pushToast with no kind is still silent - that is exactly what the taxi Accept was until #1390. The kind covers refusals
+   that go through refuse(); this covers the ones that do not. */
 const failureWords = /Could not |Climb out of|Land first|expired|too low|dry ground|is not in a car|Walk closer|Park your own|unavailable/;
 const offenders = [];
+let examined = 0, toasts = 0;
 for (const m of app.matchAll(/pushToast\(/g)) {
-  const line = app.slice(m.index, app.indexOf('\n', m.index));
+  toasts++;
+  const nl = app.indexOf('\n', m.index);
+  const line = app.slice(m.index, nl === -1 ? app.length : nl);
   if (!failureWords.test(line)) continue;
+  examined++;
   if (/refuse\(/.test(line)) continue;
   /* a line that describes a success or a neutral state is not a refusal */
   if (/You joined |Look saved|Badge earned|met every little traveler/.test(line)) continue;
   offenders.push(line.trim().slice(0, 90));
 }
 assert.deepEqual(offenders, [], 'no failure line is left silent: ' + JSON.stringify(offenders, null, 1));
+/* #1398 the canary #1395 taught: a scan that finds nothing passes on emptiness, and an empty scan is the one result that
+   cannot be trusted. If pushToast is renamed or the wording changes, this goes red instead of quietly guaranteeing nothing. */
+assert.ok(toasts >= 10, 'the scan saw the pushToast call sites, found ' + toasts);
+assert.ok(examined >= 1, 'and at least one line still reads as a failure, found ' + examined);
