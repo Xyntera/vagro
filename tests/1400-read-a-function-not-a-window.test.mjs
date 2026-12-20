@@ -33,8 +33,12 @@ assert.throws(() => canary(0, 3, 'sweep'), /sweep: expected at least 3, found 0/
 const files = readdirSync(new URL('.', import.meta.url)).filter(f => f.endsWith('.mjs'));
 const SELF = '1400-read-a-function-not-a-window.test.mjs'; /* not this file: its own scan text would match */
 /* #1409 the detector was the literal string "let depth = 0", so the same loop with the counter called d was invisible - a
-   list of names one level down, inside the thing built to stop the list of names. The shape is what matters: index into the
-   source, compare the character to an opening brace, compare it to a closing one. That holds whatever the counter is called. */
+   list of names one level down, inside the thing built to stop the list of names.
+   What this covers, exactly: the literal, and the shape `x[i] === '{'` together with `x[i] === '}'`. What it does NOT cover:
+   `==` instead of `===`, charAt/charCodeAt comparisons, or includes('{'). A copy written any of those ways is invisible to the
+   sweep - which is why the floor below matters more than the pattern: an empty or shrunken result goes red instead of passing.
+   The ceiling moved 28 to 29 in this commit, and that is not a regression: the same 29 files are counted, and the old literal
+   could not see one of them. "Only goes down" is true from here. */
 const braceWalk = (t) => /let depth = 0/.test(t)
   || (/===\s*'\{'/.test(t) && /===\s*'\}'/.test(t) && /\[\w+\]\s*===/.test(t));
 /* and the other half of the same debt: a function read by a guessed length. The helper exists so this number only goes down. */
