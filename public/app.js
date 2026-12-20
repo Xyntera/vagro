@@ -813,15 +813,18 @@ function landmarkPlaceName(name) {
    is what 390 and 391 px do to the longest names. A non-breaking space makes the number and its unit one token, so a wrap
    can only ever fall before the whole measurement. One helper, so every line that prints a distance prints it the same way. */
 function metres(n) { return Math.round(n) + '\u00a0m'; }
-/* #1424k the pad line: the card names the goal, the chip carries only the distance. A player nine metres from a landmark
-   is looking at the thing - "Stamp · 9 m" says what to do and how far, and naming the place is the card's job because the
-   card is what explains it. Before this the chip named the place and this line named it again a hundred pixels below, which
-   is the duplication #1402 removed by putting the name in the chip and the action here; the split has simply moved.
-   The escalation always names the goal now, because with the name gone from the chip nothing else on screen does before the
-   first move: the goal pill is gated on the first collect, and the first collect is a move, which retires this card. */
+/* #1424m the escalation has one job: name the destination. #1424k moved the name out of the chip and into the card, and the
+   card's sentence had grown to "Drag the pad to walk to Elysium Spire" - 34 characters carrying the pad instruction the base
+   sentence already taught, plus a qualifier for a landmark the player is standing nine metres from. Main's correction, measured
+   on the deployed card at 320 and 390: the base sentence teaches the pad ("Drag the pad to walk."), this one says where to go
+   ("Walk to the spire."), one job each. At 320 the card is 2 lines / 36 px of text / 56 px tall, identical to the base
+   sentence; at 390 it is 1 line / 18 px / 38 px, shorter than the base. Frames /downloads/padcand-N1-320.png and the 390 pair.
+   "the spire" is the noun the goal pill already prints in every city (STEP_FULL), so the two lines cannot name the place
+   differently; the name parameter stays because it is the guard - no landmark known, no claim - not because the sentence
+   prints it. */
 function moveHintEscalation(name) {
   if (!name) return null;
-  return 'Drag the pad to walk to ' + name;
+  return 'Walk to the spire.';
 }
 function idleNudgeOn() {
   try {
