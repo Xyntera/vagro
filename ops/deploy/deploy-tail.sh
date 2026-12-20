@@ -17,6 +17,27 @@ AH="authorization: Bearer $GT"; API=https://api.github.com/repos/Xyntera/vagro
 cd ${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh} || exit 1
 AUTH_GIT=(-c http.extraHeader="Authorization: Basic $(printf 'x-access-token:%s' "$GT" | base64 -w0)")
 fail() { echo "DEPLOY FAILED: $1"; exit 1; }
+# #1424j the manifest is measured at gate time and the tree is staged at deploy time, so it is measured again here, on the sha
+# that is about to be built, and the deploy refuses if it moved. That turns the manifest from a statement about a moment into a
+# statement about the release: a base that moved, a path that appeared, or a gate-time manifest that is missing at all is a stop
+# rather than a paragraph in a log nobody compares.
+manifest_check() { # $1 = the sha about to be built
+  local sha=$1 mf=/tmp/deploy-manifest rel relc hash gbase gsha gcount ghash nowbase
+  git cat-file -e "${sha}^{commit}" 2>/dev/null || fail "the manifest cannot resolve $sha at deploy time, so this deploy cannot say what it contains"
+  [ -s "$mf" ] || fail "there is no gate-time manifest at $mf, so this deploy cannot prove the release did not move between the gate and the build"
+  { read -r gbase; read -r gsha; read -r gcount; read -r ghash; } < "$mf"
+  git cat-file -e "${gbase}^{commit}" 2>/dev/null || fail "the manifest cannot resolve its own gate-time base $gbase, so this deploy cannot say what the release contains"
+  # measured from the GATE-TIME base, not from origin/main as it stands now: after the merge origin/main IS the merge, so a diff
+  # from it would be empty for every release - which would either refuse every deploy or be read as "nothing changed".
+  rel=$(git diff --name-only "$gbase" "$sha" | sed '/^[[:space:]]*$/d' | sort | tr '\n' ' ')
+  relc=$(printf '%s' "$rel" | wc -w)
+  hash=$(printf '%s' "$rel" | sha256sum | cut -c1-12)
+  nowbase=$(git rev-parse --verify --quiet --short origin/main 2>/dev/null || echo unknown)
+  echo "release at deploy time: $sha touches $relc path(s) since $gbase (the gate-time base): $rel"
+  echo "release at gate time:   $gsha touched $gcount path(s) since $gbase; origin/main is now $nowbase"
+  [ "$hash" = "$ghash" ] || fail "the release moved between the gate and the deploy: gated $gcount path(s) since $gbase, deploying $relc path(s) from the same base. Nothing was built."
+  [ "$relc" -eq "$gcount" ] || fail "the release changed size between the gate and the deploy: gated $gcount path(s), deploying $relc. Nothing was built."
+}
 echo "finishing $SHA (PR #$PR, branch $BR)"
 # A tail that was cut off (the shell window is 120 s) can be re-run: if the PR is already merged, go straight to the
 # build instead of trying to merge it twice. This happened once - the build succeeded but the window closed before the
@@ -42,6 +63,7 @@ if [ "$ALREADY" = "true" ] && [ -n "$ASHA" ]; then
   fi
   echo "PR #$PR was merged as $ASHA by this gate (recorded) - skipping the check and the merge, going to the build"
   SHA=$ASHA
+  manifest_check "$SHA"
   H="${HEROKU_API_TOKEN:-$(cat "${HEROKU_TOKEN_FILE:-$HOME/.vault/heroku-api-token-little-kerala-glaqz-a00d76/password}" 2>/dev/null)}"
 [ -n "$H" ] || { echo "BLOCKED: no Heroku token in HEROKU_API_TOKEN (or HEROKU_TOKEN_FILE)"; exit 1; }; A=c52e760e-4426-42a2-9efb-780f670dafe5
   BG=/tmp/bid-$$; rm -rf "$BG"; mkdir -p "$BG"; git archive "$SHA" | tar -x -C "$BG" 2>/dev/null; echo "${SHA:0:7}" > "$BG/build-id.txt"; tar -czf /tmp/src.tgz -C "$BG" .; rm -rf "$BG"
@@ -71,6 +93,7 @@ echo "PR #$PR merged as $MSHA"
 printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$SHA" "$BR" "$PR" "$RID" "$CREATED" "$MSHA" > "$S"  # this gate created this merge; a resume may build it
 git "${AUTH_GIT[@]}" fetch -q origin || fail "fetch after merge failed"
 git checkout -q "$MSHA" 2>/dev/null || { git "${AUTH_GIT[@]}" fetch -q origin && git checkout -q "$MSHA"; }
+manifest_check "$MSHA"
 curl -s -X DELETE -H "$AH" "$API/git/refs/heads/$BR" >/dev/null 2>&1
 SHA=$MSHA
 H="${HEROKU_API_TOKEN:-$(cat "${HEROKU_TOKEN_FILE:-$HOME/.vault/heroku-api-token-little-kerala-glaqz-a00d76/password}" 2>/dev/null)}"
