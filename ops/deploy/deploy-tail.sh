@@ -16,7 +16,7 @@ GT="${GH_TOKEN:-$(cat "${GH_TOKEN_FILE:-$HOME/.vault/github-little-world-sui-pus
 AH="authorization: Bearer $GT"; API=https://api.github.com/repos/Xyntera/vagro
 cd ${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh} || exit 1
 AUTH_GIT=(-c http.extraHeader="Authorization: Basic $(printf 'x-access-token:%s' "$GT" | base64 -w0)")
-fail() { echo "DEPLOY FAILED: $1"; exit 1; }
+fail() { echo "DEPLOY FAILED: $1"; rm -f /tmp/deploy-manifest; exit 1; }  # #1424q the manifest belongs to this run and dies with it, on failure as well as success
 # #1424p the running script is the committed script. A guard written tonight went into deploy/deploy-tail.sh while the gate ran
 # ops/deploy/deploy-tail.sh: three paths reached one script, two of them could diverge, and the forwarding layer made "which
 # copy runs" a question a human had to answer from memory. This refuses a script that is not the blob at HEAD - a locally edited
@@ -37,10 +37,14 @@ echo "script identity: matches HEAD:$SELFREL (${SELFHEAD:0:12})"
 # statement about the release: a base that moved, a path that appeared, or a gate-time manifest that is missing at all is a stop
 # rather than a paragraph in a log nobody compares.
 manifest_check() { # $1 = the sha about to be built
-  local sha=$1 mf=/tmp/deploy-manifest rel relc hash gbase gsha gcount ghash nowbase
+  local sha=$1 mf=/tmp/deploy-manifest rel relc hash gbase gsha gcount ghash nowbase grid
   git cat-file -e "${sha}^{commit}" 2>/dev/null || fail "the manifest cannot resolve $sha at deploy time, so this deploy cannot say what it contains"
   [ -s "$mf" ] || fail "there is no gate-time manifest at $mf, so this deploy cannot prove the release did not move between the gate and the build"
-  { read -r gbase; read -r gsha; read -r gcount; read -r ghash; } < "$mf"
+  { read -r gbase; read -r gsha; read -r gcount; read -r ghash; read -r grid; } < "$mf"
+  # #1424q the manifest must belong to THIS run. A file left behind by the previous release carries its id, so a run that never
+  # wrote one is refused here instead of passing on a path set that happens to match.
+  echo "manifest run id: ${grid:-none} (this run: ${RID:-none}); manifest base: ${gbase:-none}"
+  [ -n "$grid" ] && [ "$grid" = "$RID" ] || fail "the gate-time manifest at $mf belongs to run '${grid:-none}', not to this run '${RID:-none}'. It is evidence from another release. Nothing was built."
   git cat-file -e "${gbase}^{commit}" 2>/dev/null || fail "the manifest cannot resolve its own gate-time base $gbase, so this deploy cannot say what the release contains"
   # measured from the GATE-TIME base, not from origin/main as it stands now: after the merge origin/main IS the merge, so a diff
   # from it would be empty for every release - which would either refuse every deploy or be read as "nothing changed".
@@ -65,7 +69,7 @@ echo "about to finish PR #$PR [$PRSTATE] $PRTITLE (branch $BR, sha ${SHA:0:7})"
 if [ "$PRSTATE" != "open" ]; then
   case "$(echo "$PJ" | awk '{print $1}')" in
     true) echo "note: PR #$PR is $PRSTATE and already merged; going to the build of its merge commit, nothing is merged again";;
-    *) echo "REFUSING: PR #$PR is $PRSTATE, not open. Nothing merged, nothing deployed."; rm -f /tmp/deploy-state; exit 1;;
+    *) echo "REFUSING: PR #$PR is $PRSTATE, not open. Nothing merged, nothing deployed."; rm -f /tmp/deploy-state /tmp/deploy-manifest; exit 1;;
   esac
 fi
 ALREADY=$(echo "$PJ" | awk '{print $1}'); ASHA=$(echo "$PJ" | awk '{print $2}')
@@ -77,6 +81,9 @@ if [ "$ALREADY" = "true" ] && [ -n "$ASHA" ]; then
     rm -f "$S"; exit 1
   fi
   echo "PR #$PR was merged as $ASHA by this gate (recorded) - skipping the check and the merge, going to the build"
+  # #1424o the guard is the tree, not the path list: a squash merge is a different commit by design, so the only honest tie
+  # between what the suite ran on and what is about to be built is the tree.
+  bash "$DEPLOY_DIR/tree-assert.sh" "$SHA" "$ASHA" || fail "the tree about to be built is not the tree the suite ran on. Nothing built, nothing deployed."
   SHA=$ASHA
   manifest_check "$SHA"
   H="${HEROKU_API_TOKEN:-$(cat "${HEROKU_TOKEN_FILE:-$HOME/.vault/heroku-api-token-little-kerala-glaqz-a00d76/password}" 2>/dev/null)}"
@@ -88,7 +95,7 @@ if [ "$ALREADY" = "true" ] && [ -n "$ASHA" ]; then
   BID=$(curl -s -X POST https://api.heroku.com/apps/$A/builds -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3" -H "Content-Type: application/json" -d "{\"source_blob\":{\"url\":\"$GET\"}}" | jq -r .id)
   for i in $(seq 1 24); do S3=$(curl -s https://api.heroku.com/apps/$A/builds/$BID -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3"|jq -r .status); [ "$S3" != pending ] && break; sleep 5; done; echo "heroku build: $S3"
   [ "$S3" = "succeeded" ] || fail "Heroku build $BID ended $S3 for $SHA (main already has the merge)"
-  rm -f "$S"; echo "DEPLOYED $SHA via PR #$PR"; exit 0
+  rm -f "$S" /tmp/deploy-manifest; echo "DEPLOYED $SHA via PR #$PR"; exit 0
 fi
 CS=""; for i in $(seq 1 30); do
   CS=$(curl -s -H "$AH" "$API/commits/$SHA/check-runs" | jq -r '.check_runs[]? | select(.name=="suite") | "\(.status) \(.conclusion)"' | head -1)
@@ -101,10 +108,12 @@ case "$CS" in
   "") fail "no suite check reported for $SHA (workflow missing or disabled)";;
   *) fail "the GitHub suite did not pass: $CS";;
 esac
+TSHA=$SHA  # #1424o the sha the suite ran on, kept before $SHA is reassigned to the merge
 MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" -d '{"merge_method":"squash"}' | jq -r '.merged, .sha' | tr '\n' ' ')
 MERGED=$(echo "$MG" | awk '{print $1}'); MSHA=$(echo "$MG" | awk '{print $2}')
 [ "$MERGED" = "true" ] && [ -n "$MSHA" ] || fail "merging PR #$PR failed, so nothing was deployed"
 echo "PR #$PR merged as $MSHA"
+bash "$DEPLOY_DIR/tree-assert.sh" "$TSHA" "$MSHA" || fail "the tree about to be built is not the tree the suite ran on. Nothing built, nothing deployed."
 printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$SHA" "$BR" "$PR" "$RID" "$CREATED" "$MSHA" > "$S"  # this gate created this merge; a resume may build it
 git "${AUTH_GIT[@]}" fetch -q origin || fail "fetch after merge failed"
 git checkout -q "$MSHA" 2>/dev/null || { git "${AUTH_GIT[@]}" fetch -q origin && git checkout -q "$MSHA"; }
@@ -123,5 +132,5 @@ echo "build $BID"
 for i in $(seq 1 24); do S2=$(curl -s https://api.heroku.com/apps/$A/builds/$BID -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3"|jq -r .status); [ "$S2" != pending ] && break; sleep 5; done; echo "heroku build: $S2"
 [ "$S2" = "succeeded" ] || fail "Heroku build $BID ended $S2 for $SHA (main already has the merge)"
 echo "$SHA" > /tmp/last-green-sha
-rm -f "$S"
+rm -f "$S" /tmp/deploy-manifest
 echo "DEPLOYED $SHA via PR #$PR"

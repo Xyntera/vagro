@@ -237,8 +237,13 @@ if [ "${VAGRO_GATE_STRICT:-1}" = "1" ]; then
   [ "$SHALLOW" = "true" ] && block "this is a shallow clone, so the commits-ahead count is not a count and the release cannot be described"
   [ "$ONBRANCH" = "no" ] && [ "$ANCESTOR" = "no" ] && block "HEAD is detached and $BASE is not an ancestor of $RELSHA, so this tree is not a release of main"
 fi
-# recorded for the deploy to re-check at build time: base, sha, count, and a hash of the sorted path list
-printf '%s\n%s\n%s\n%s\n' "$BASE" "$RELSHA" "$RELC" "$(printf '%s' "$REL" | sha256sum | cut -c1-12)" > /tmp/deploy-manifest
+# recorded for the deploy to re-check at build time: base, sha, count, a hash of the sorted path list, and the RUN ID.
+# #1424q the run id is the fifth line because /tmp/deploy-manifest outlived every run: nothing deleted it, so a run that did not
+# write one arrived at the tail carrying the PREVIOUS release's manifest and passed whenever the path set happened to match -
+# which, since every release touches public/app.js, is the common case rather than an edge. The id is what makes the manifest a
+# statement about THIS run; the tail refuses a manifest whose id is not the state file's.
+RID="run-$(date +%s)-$$"
+printf '%s\n%s\n%s\n%s\n%s\n' "$BASE" "$RELSHA" "$RELC" "$(printf '%s' "$REL" | sha256sum | cut -c1-12)" "$RID" > /tmp/deploy-manifest
 echo "GATE GREEN for $SHA"; cd "$REPO"
 if [ -n "$GATE_ONLY" ]; then echo "GATE_ONLY: push and deploy skipped"; rm -rf "$G"; exit 0; fi
 # #416 the token comes from the environment first, so nothing secret lives in the repo; the vault path is only the
@@ -260,6 +265,6 @@ SUBJ=$(git log -1 --format=%s "$SHA")
 PR=$(curl -s -X POST -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls" -d "$(jq -nc --arg t "$SUBJ" --arg h "$BR" '{title:$t,head:$h,base:"main",body:"Opened by the deploy gate after the local suite went green. The GitHub check suite must pass before this merges."}')" | jq -r '.number // empty')
 if [ -z "$PR" ]; then git "${AUTH_GIT[@]}" push -q --delete origin "$BR" 2>/dev/null; block "opening the pull request failed, so nothing was deployed"; fi
 echo "PR #$PR opened for $SHA"
-printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$SHA" "$BR" "$PR" "run-$(date +%s)-$$" "$(date +%s)" "" > /tmp/deploy-state  # line 6 is the merge sha this gate creates, written after the merge
+printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$SHA" "$BR" "$PR" "$RID" "$(date +%s)" "" > /tmp/deploy-state  # the same run id the manifest carries (#1424q)  # line 6 is the merge sha this gate creates, written after the merge
 if [ "${STOP_AFTER_PR:-0}" = "1" ]; then echo "STOPPED after opening PR #$PR on $SHA - run deploy-all.sh again to finish"; exit 0; fi
 . "$DEPLOY_DIR/deploy-tail.sh"
