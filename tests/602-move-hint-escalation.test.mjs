@@ -29,11 +29,12 @@ const moveHintEscalation = new Function(body + '\nreturn moveHintEscalation;')()
    card - and it was measured on the deployed build at 320 and 390: 2 lines / 36 px of text / 56 px card at 320, identical to
    the base sentence, and 1 line / 18 px / 38 px at 390, shorter than the base. Frames /downloads/padcand-N1-320.png and
    /downloads/padcand-N1-390.png. */
+/* #1424u the sentence prints the landmark's own name, so the property is containment plus invariance and it lives in
+   tests/escalation-names-the-landmark.test.mjs, per city. What this file keeps is the shape of the sentence itself. */
 const esc = moveHintEscalation('X Layer Spire');
-assert.match(esc, /spire/i, 'it names a destination: ' + esc);
-assert.ok(!/\d/.test(esc), 'and carries no distance of its own, because the chip prints one: ' + esc);
+assert.ok(!/\d/.test(esc), 'it carries no distance of its own, because the chip prints one: ' + esc);
 assert.ok(!/drag/i.test(esc), 'and does not repeat the pad instruction the base sentence teaches: ' + esc);
-assert.equal(moveHintEscalation('Big Ben'), esc, 'the sentence does not change with the landmark name, because it prints the noun the goal pill prints in every city');
+assert.equal(moveHintEscalation('Big Ben'), 'Walk to Big Ben.', 'the name is used as it comes');
 assert.equal(moveHintEscalation(''), null, 'no landmark known, no claim');
 assert.equal(moveHintEscalation(null), null, 'and a null name does not throw');
 assert.equal(moveHintEscalation.length, 1, 'and takes nothing but the name');
