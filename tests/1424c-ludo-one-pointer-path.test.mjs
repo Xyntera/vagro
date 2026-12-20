@@ -23,6 +23,9 @@ import { fileURLToPath } from 'node:url';
 
 const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.url)), 'utf8');
 
+/* The branch is a fixed window: from the movable guard to the next drawing step, the const T = (x, y, t, fill) needle. If that
+   line ever moves above the pieces loop the slice comes back empty and the first test goes red - it fails loudly, in the safe
+   direction, which is why a fixed window can stay here. */
 const branch = app.slice(app.indexOf("if (movable) { c.setAttribute('role', 'button')"), app.indexOf("const T = (x, y, t, fill)"));
 
 test('the piece render branch is bounded and still exists', () => {
@@ -30,9 +33,13 @@ test('the piece render branch is bounded and still exists', () => {
   assert.match(branch, /ludoHitPoints\.push\(\{ idx, x, y \}\)/, 'and still records the centre the board resolves against');
 });
 
-test('a movable piece attaches no pointer handler of its own', () => {
-  assert.ok(!/addEventListener\('(click|pointerdown|pointerup|touchstart)'/.test(branch),
-    'the board handler is the only pointer path: a per-piece one fires first and drops the board call at ludoBusy');
+test('the only listener a movable piece carries is the keyboard one', () => {
+  /* the property is "no pointer path on the piece", so the test names the class rather than a list of event names: a future
+     c.onclick = go, pointerenter or touchend would pass a four-name list and still shadow the board. Every addEventListener in
+     the branch is collected and the set must be exactly ['keydown']. */
+  const kinds = [...branch.matchAll(/addEventListener\(\s*'([a-z]+)'/g)].map(m => m[1]);
+  assert.deepEqual([...new Set(kinds)], ['keydown'], 'a pointer listener on the piece fires first and drops the board call at ludoBusy');
+  assert.ok(!/\bc\.on[a-z]+\s*=/.test(branch), 'and the on<event> property form is not a way round it either');
 });
 
 test('the board keeps its single tap handler and the keyboard path stays on the piece', () => {
