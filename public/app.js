@@ -108,7 +108,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const state = {
   account: null, points: 0, stage: 'intro', panel: 'none',
-  monsoon: false, muted: false, apiDown: false, districtIdx: -1, city: 'kerala',
+  monsoon: false, muted: false, apiDown: false, _collectPaused: false, districtIdx: -1, city: 'kerala',
 };
 
 /* ---------- API ---------- */
@@ -134,6 +134,9 @@ async function api(path, opts) {
     }
     const e = new Error(m); e.status = res.status; e.data = body; throw e;
   }
+  /* #1391 a request that came back is the proof the network is back, so it is also where the collect pause ends. This is the
+     second release, beside the online event, and both are facts the app already has: no clock, nothing to expire. */
+  if (state._collectPaused) state._collectPaused = false;
   return res.json();
 }
 let sessionRecovery = null;
@@ -3460,10 +3463,16 @@ async function onCollect(p) {
      is why the failure branch still exists - this only catches the case the player can see for themselves. */
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     /* #1384 the hold has to come first. Without it the pickup stays alive, the render loop's only skip list is
-       _collectRecovery / _pickupsReady / _pingAckGen / _collectHoldUntil, and nothing there knows about apiDown - so an
-       offline player standing on a gem called this sixty times a second, and each call rebuilt the toast and rang the refusal
-       note: a toast that never expired, a continuous buzz, and sixty timers a second. One refusal, then the loop skips. */
-    state._collectHoldUntil = Date.now() + 3000;
+       _collectRecovery / _pickupsReady / _pingAckGen / the holds, and nothing there knows about apiDown - so an offline player
+       standing on a gem called this sixty times a second, and each call rebuilt the toast and rang the refusal note: a toast
+       that never expired, a continuous buzz, and sixty timers a second.
+       #1391 the hold is a pause, not a timer. A timer expires on its own, and this guard only covers onLine false: with the
+       host asleep and the browser still reporting onLine true, the failure branch below restores the gem and a timed hold
+       expires three seconds later into another collect - +15 on the counter, praise, chime, the goal advanced, then restored
+       and resynced against a server that is still not answering, so the optimistic points never drop. At 30 s that was one
+       every half minute; at 3 s it was 300 a minute and the goal could finish inside one offline spell. A pause released by
+       an event (the online event, or any successful request) is one refusal per spell and cannot expire into a loop. */
+    state._collectPaused = true;
     refuse('Not saved - you are offline. Try again when you are back.', 'collect', true);
     return;
   }
@@ -3545,7 +3554,7 @@ async function onCollect(p) {
          on the next frame - the rig measured that as a 15 to 440 point run in under three seconds. Three seconds, not thirty:
          the hold is one number for the whole city, so a long one stops the player collecting any gem anywhere for its
          duration, and the guard above already handles the standing-on-it case. #1384 */
-      state._collectHoldUntil = Date.now() + 3000;
+      state._collectPaused = true; /* #1391 released by the online event or any successful request, never by a clock */
       state.apiDown = true;
       refuse('Not saved - you are offline. Try again when you are back.', 'collect', true);
     }
@@ -4886,7 +4895,7 @@ function loop(t) {
       if (k >= 1) { p.model.scale.set(1, 1, 1); p.growT = undefined; } else p.model.scale.set(u, u, u); }
     p.model.rotation.y += dt * 1.4;
     p.model.position.y = worldData.groundY() + 1.25 + (p.guided ? .6 : 0) + Math.sin(time * 2 + p.t) * (p.guided ? .32 : .22); /* #331 the guided item floats higher and bobs more */
-    if (state._collectRecovery || !state._pickupsReady || state._pingAckGen !== state._cityGen || Date.now() < (state._collectHoldUntil || 0)) continue;
+    if (state._collectRecovery || state._collectPaused || !state._pickupsReady || state._pingAckGen !== state._cityGen || Date.now() < (state._collectHoldUntil || 0)) continue;
     const dx = p.x - (player ? player.x : 1e9), dz = p.z - (player ? player.z : 1e9);
     if (dx * dx + dz * dz < 4.6) onCollect(p);
   }
@@ -6866,7 +6875,7 @@ function startPresence() {
     const bar = document.createElement('div'); bar.id = 'net-banner'; bar.setAttribute('role', 'status'); bar.hidden = true; bar.textContent = 'You are offline. Reconnecting...'; document.body.appendChild(bar);
     const set = off => { bar.hidden = !off; };
     window.addEventListener('offline', () => set(true));
-    window.addEventListener('online', () => { set(false); state.apiDown = false; state._collectHoldUntil = 0; /* #1384 a reconnect ends the pause: the hold is only there to stop a retry loop while there is no network */ pollWorld(); ping(); /* #350 a returning player who opens the game offline, or whose five resync attempts all miss on a bad connection, kept an empty passport - and so was told to stamp a spire they had already stamped - until they opened the board or collected. The player read is what seeds the passport (#349), and nothing re-ran it on reconnect: ping carries drop and position flags, not the player record. */ try { resyncPointsRetry(); } catch (e) { /* the next online event or the board will retry */ } pushToast('Back online', 'net'); });
+    window.addEventListener('online', () => { set(false); state.apiDown = false; state._collectHoldUntil = 0; state._collectPaused = false; /* #1384 a reconnect ends the pause: the hold is only there to stop a retry loop while there is no network */ pollWorld(); ping(); /* #350 a returning player who opens the game offline, or whose five resync attempts all miss on a bad connection, kept an empty passport - and so was told to stamp a spire they had already stamped - until they opened the board or collected. The player read is what seeds the passport (#349), and nothing re-ran it on reconnect: ping carries drop and position flags, not the player record. */ try { resyncPointsRetry(); } catch (e) { /* the next online event or the board will retry */ } pushToast('Back online', 'net'); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { set(navigator.onLine === false); pollWorld(); } });
     set(navigator.onLine === false);
   }
