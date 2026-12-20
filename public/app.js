@@ -821,7 +821,15 @@ function idleNudgeOn() {
     const b = moveHintEl() && moveHintEl().querySelector('b');
     if (!b || state._mvSeen) return;
     if (missionStep() !== 'stamp') return;
-    const line = moveHintEscalation(state._lmName, state._lmDist);
+    /* #1402 the card escalates to the destination only when nothing else on screen is naming it. The landmark chip
+       (#landmark-hint) already reads "Stamp - <name> - <dist>" whenever the spire is near, and the escalated card read the
+       same name and the same distance verbatim a hundred pixels below it - measured on the live build at 390 px: chip
+       "Stamp - Elysium Spire - 9 m", card "Drag the pad - Elysium Spire - 9 m". One line carries the destination, the other
+       carries the action. The card still names the destination whenever the chip is not up, which is the state that matters:
+       a player who has wandered out of the chip's range is exactly the one who needs to be told where to go. */
+    const chip = document.getElementById('landmark-hint');
+    const chipNames = !!(chip && !chip.hidden);
+    const line = chipNames ? walkTip() : moveHintEscalation(state._lmName, state._lmDist);
     if (line && b.textContent !== line) b.textContent = line;
   } catch (e) { /* a hint never fails a frame */ }
 }
