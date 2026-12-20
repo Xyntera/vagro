@@ -1856,6 +1856,16 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
    phone names a key the player does not have, in a list that is the first thing they open when they want to move. The hint
    stays for a fine pointer, where it is the whole point, and drops where there is no keyboard to press. */
 @media (pointer: coarse) { .lk-key { display: none; } }
+/* #1424l the second beat, at 20 s from the pad appearing - which is 22 s after the join tap, because the pad appears 2.3 s
+   after it (measured, rig padline.js, 390 px). The 8 s glow and this one share that origin and nothing else: the glow is a
+   static halo that brightens in place, and a repeat of it would read as the same pulse arriving again. This one leaves the pad -
+   a ring that expands outward once and fades - so the player who has read the sentence but not moved is shown the direction
+   the sentence means, without a second sentence (#1424k owns the words). 20 s delay, 20 s period, so the beats are 20 and 40,
+   well clear of the 8 s glow's own 10 s rhythm. */
+#thumb-cue.is-idle .lk-tc-ring::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid rgba(255, 138, 42, .8); opacity: 0; animation: lk-tc-echo 20s ease-out 20s infinite; }
+@keyframes lk-tc-echo { 0% { opacity: .85; transform: scale(1); } 6% { opacity: 0; transform: scale(2.2); } 100% { opacity: 0; transform: scale(2.2); } }
+@media (prefers-reduced-motion: reduce) { #thumb-cue .lk-tc-ring::after { animation: none; opacity: 0; } } /* the cue is decoration; a player who has asked for no motion gets the sentence and the chip, which carry the same instruction */
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
