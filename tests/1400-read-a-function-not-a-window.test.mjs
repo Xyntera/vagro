@@ -31,8 +31,21 @@ assert.throws(() => canary(0, 3, 'sweep'), /sweep: expected at least 3, found 0/
 /* the ratchet: hand-rolled brace-match loops in the suite may only go down. #1400 converted four; the rest are a batch at a
    time, and a new test should call the helper instead of copying the loop. */
 const files = readdirSync(new URL('.', import.meta.url)).filter(f => f.endsWith('.mjs'));
-const handRolled = files.filter(f => f !== '1400-read-a-function-not-a-window.test.mjs' && /let depth = 0/.test(readFileSync(new URL(f, import.meta.url), 'utf8'))); /* not this file: its own scan text would match */
+const SELF = '1400-read-a-function-not-a-window.test.mjs'; /* not this file: its own scan text would match */
+/* #1409 the detector was the literal string "let depth = 0", so the same loop with the counter called d was invisible - a
+   list of names one level down, inside the thing built to stop the list of names. The shape is what matters: index into the
+   source, compare the character to an opening brace, compare it to a closing one. That holds whatever the counter is called. */
+const braceWalk = (t) => /let depth = 0/.test(t)
+  || (/===\s*'\{'/.test(t) && /===\s*'\}'/.test(t) && /\[\w+\]\s*===/.test(t));
+/* and the other half of the same debt: a function read by a guessed length. The helper exists so this number only goes down. */
+const numericWindow = (t) => /\.slice\([A-Za-z_$][\w$]*,\s*[A-Za-z_$][\w$]*\s*\+\s*\d{2,}/.test(t);
+const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+const handRolled = files.filter(f => f !== SELF && braceWalk(read(f)));
+const windows = files.filter(f => f !== SELF && numericWindow(read(f)));
 canary(files.length, 100, 'the suite was read');
-assert.ok(handRolled.length <= 28, 'no new hand-rolled brace match: found ' + handRolled.length + ' - ' + handRolled.join(', '));
+canary(handRolled.length, 1, 'hand-rolled brace matches found'); /* a detector that finds nothing passes for the wrong reason */
+canary(windows.length, 1, 'numeric windows found');
+assert.ok(handRolled.length <= 29, 'no new hand-rolled brace match: found ' + handRolled.length + ' - ' + handRolled.join(', '));
+assert.ok(windows.length <= 39, 'no new guessed-length read: found ' + windows.length + ' - ' + windows.join(', '));
 
 console.log('1400 read a function: one reader, a missing needle throws, an empty sweep is red, no new hand-rolled copies');
