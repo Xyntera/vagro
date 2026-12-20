@@ -1861,9 +1861,15 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
    static halo that brightens in place, and a repeat of it would read as the same pulse arriving again. This one leaves the pad -
    a ring that expands outward once and fades - so the player who has read the sentence but not moved is shown the direction
    the sentence means, without a second sentence (#1424k owns the words). 20 s delay, 20 s period, so the beats are 20 and 40,
-   well clear of the 8 s glow's own 10 s rhythm. */
+   well clear of the 8 s glow's own 10 s rhythm.
+   #1424n main judged the first version too quiet, and the fix was travel rather than brightness: at 2.2x and a 6% window the
+   ring read as a soft halo that was there at 22 s and gone at 23 s, and the player this cue exists for is by definition not
+   looking at the pad. A brighter ring is noticed by contrast; a ring that travels is noticed by motion, and motion catches an
+   eye that is somewhere else. So the expansion goes to 3.4x - about three pad-ring widths out, which crosses the empty ground
+   the player is staring past - and the window from 6% to 9% of the 20 s period, 1.8 s, so the travel is visible rather than
+   instantaneous. The alpha is unchanged on purpose: a loud ring on a quiet screen at 22 s reads as nagging. */
 #thumb-cue.is-idle .lk-tc-ring::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid rgba(255, 138, 42, .8); opacity: 0; animation: lk-tc-echo 20s ease-out 20s infinite; }
-@keyframes lk-tc-echo { 0% { opacity: .85; transform: scale(1); } 6% { opacity: 0; transform: scale(2.2); } 100% { opacity: 0; transform: scale(2.2); } }
+@keyframes lk-tc-echo { 0% { opacity: .85; transform: scale(1); } 9% { opacity: 0; transform: scale(3.4); } 100% { opacity: 0; transform: scale(3.4); } }
 @media (prefers-reduced-motion: reduce) { #thumb-cue .lk-tc-ring::after { animation: none; opacity: 0; } } /* the cue is decoration; a player who has asked for no motion gets the sentence and the chip, which carry the same instruction */
 
 /* #41 passport progress ring */
