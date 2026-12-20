@@ -2207,8 +2207,9 @@ html body #ludo-board:focus-visible .ludo-disc {
 html body #ludo-board circle[tabindex]:focus-visible {
   outline: none !important;
   box-shadow: none !important;
-  /* the glow marks every piece that can move, so it cannot say which one has focus. The focused piece gets its own ring instead:
-     white and thicker than the 3-unit #ffd23f a movable piece carries, drawn on the circle itself so it follows the disc. */
+  /* the glow marks every piece that can move, so it cannot say which one has focus. The focused piece gets its own ring instead,
+     drawn on the circle itself so it follows the disc: solid white and thicker than the 3-unit (about 3.4px on a 340px board)
+     #ffd23f a movable piece carries, and a different colour from the dim rgba(255,255,255,.4) an inert piece wears. */
   stroke: #ffffff !important;
   stroke-width: 4.5 !important;
 }

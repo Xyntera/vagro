@@ -8259,7 +8259,11 @@ function ludoRender() {
   g.pieces.forEach((arr, pl) => arr.forEach((prog, idx) => {
     const [x, y] = ludoXY(g, pl, prog, idx);
     const movable = !ludoStale && pl === g.you && g.legal.includes(idx);
-    const c = el('circle', { cx: x, cy: y, r: movable ? 10 : 8, fill: LUDO_COL[pl], stroke: movable ? '#ffd23f' : '#fff', 'stroke-width': movable ? 3 : 1.5 });
+    /* #1424j three ring states, three meanings: dim white for a piece that cannot move, yellow for one that can, and solid white
+       for the one holding keyboard focus (style.css). The inert ring is dim rather than solid white because eight pieces wearing
+       bright white rings was the noisiest thing on the board, and because focus can only land on a movable piece - so if inert and
+       focused were both white, focusing would swap "you can move this" for the colour of the pieces you cannot. */
+    const c = el('circle', { cx: x, cy: y, r: movable ? 10 : 8, fill: LUDO_COL[pl], stroke: movable ? '#ffd23f' : 'rgba(255,255,255,.4)', 'stroke-width': movable ? 3 : 1.5 });
     c.setAttribute('aria-label', (pl === g.you ? 'Your' : 'Their') + ' ' + g.players[pl].color + ' piece ' + (idx + 1) + (prog === -1 ? ', at base' : prog === 56 ? ', home' : ', on the board') + (movable ? ', can move' : ''));
     if (movable) { c.setAttribute('role', 'button'); c.setAttribute('tabindex', '0'); c.style.cursor = 'pointer'; c.setAttribute('class', 'ludo-movable'); const go = () => ludoCall('/move', { piece: idx }); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
       /* #1424 the visible piece is a 10-unit circle on a 300-unit board - about 22 px on a phone, half the 44 px target this
