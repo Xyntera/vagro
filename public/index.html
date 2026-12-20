@@ -624,6 +624,10 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
   function revealCard(){
     if (earlyCard || savedAccount || !rootEl || !playEl || !obEl || !joinBtn || !nameBox || !adultBox) return;
     earlyCard=true;
+    /* #1424j the pre-Play event: this function is the one place that knows the join card reached a screen, so the drop between
+       "saw the card" and "pressed Play" is measured here and nowhere else. One row per page load, no identifier, fire and
+       forget - keepalive so a player who bounces immediately still sends it, and a failure here must never delay the card. */
+    try { fetch('/api/join-view', { method: 'POST', keepalive: true }).catch(function(){}); } catch (e) {}
     playEl.hidden=false; obEl.hidden=false;
     rootEl.classList.add('boot-early'); /* the dark loading backdrop stays behind the card: this only raises the card over it */
     var sync=function(){ if (!pendingJoin) joinBtn.disabled = !(adultBox.checked && nameBox.value.trim()); };
