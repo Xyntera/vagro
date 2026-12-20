@@ -215,14 +215,30 @@ BASE=$(git -C "$REPO" rev-parse --verify --quiet --short origin/main 2>/dev/null
 if git -C "$REPO" cat-file -e "${SHA}^{commit}" 2>/dev/null; then RELSHA=$(git -C "$REPO" rev-parse --short "$SHA"); else RELSHA=""; fi
 if [ -z "$RELSHA" ]; then block "the manifest cannot resolve $SHA in the repo, so this gate cannot say what the release contains"; fi
 if [ -z "$BASE" ]; then block "the manifest cannot resolve origin/main, so this gate cannot say what the release contains"; fi
-REL=$(git -C "$REPO" diff --name-only "$BASE" "$RELSHA" | sed '/^[[:space:]]*$/d' | tr '\n' ' ')
+REL=$(git -C "$REPO" diff --name-only "$BASE" "$RELSHA" | sed '/^[[:space:]]*$/d' | sort | tr '\n' ' ')
 RELC=$(printf '%s' "$REL" | wc -w)
 echo "release: $RELSHA touches $RELC path(s) since $BASE: $REL"
 if [ "$RELC" -eq 0 ]; then block "the manifest is empty: $RELSHA differs from $BASE in 0 paths, so this gate cannot say what the release contains"; fi
 DIRTYNOW=$(git -C "$REPO" status --porcelain | sed '/^[[:space:]]*$/d' | wc -l)
-AHEAD=$(git -C "$REPO" rev-list --count "$BASE".."$RELSHA" 2>/dev/null || echo '?')
-echo "tree: $DIRTYNOW uncommitted path(s), $AHEAD commit(s) ahead of $BASE at $RELSHA"
-if [ "${VAGRO_GATE_STRICT:-1}" = "1" ] && [ "$DIRTYNOW" -gt 0 ]; then block "the tree has $DIRTYNOW uncommitted path(s) at gate time, so the release contains more than $SHA"; fi
+# three ways the ref can make the count lie, each said out loud rather than trusted:
+SHALLOW=$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null || echo unknown)
+BASEDATE=$(git -C "$REPO" log -1 --format=%cI origin/main 2>/dev/null || echo unknown)
+ONBRANCH=$(git -C "$REPO" symbolic-ref -q HEAD >/dev/null 2>&1 && echo yes || echo no)
+# the base must be an ancestor of the release commit: this gate commits onto a detached HEAD and pushes that sha, so the release
+# is main plus that commit. Asking it the other way round (is the release an ancestor of main) is false for every release this
+# gate makes and blocked a deploy on the first run of this check.
+ANCESTOR=no; git -C "$REPO" merge-base --is-ancestor "$BASE" "$RELSHA" 2>/dev/null && ANCESTOR=yes
+if [ "$SHALLOW" = "true" ]; then AHEAD="unknown (shallow clone)"; else AHEAD=$(git -C "$REPO" rev-list --count "$BASE".."$RELSHA" 2>/dev/null || echo '?'); fi
+echo "tree: $DIRTYNOW uncommitted path(s), $AHEAD commit(s) ahead of $BASE (last moved $BASEDATE) at $RELSHA (branch: $ONBRANCH, ancestor of base: $ANCESTOR)"
+# status --porcelain respects .gitignore, so an ignored file the deploy copies changes the release without appearing in this
+# line. That is the limit of this manifest, and the deploy re-prints the same values at build time and refuses if they moved.
+if [ "${VAGRO_GATE_STRICT:-1}" = "1" ]; then
+  [ "$DIRTYNOW" -gt 0 ] && block "the tree has $DIRTYNOW uncommitted path(s) at gate time, so the release contains more than $SHA"
+  [ "$SHALLOW" = "true" ] && block "this is a shallow clone, so the commits-ahead count is not a count and the release cannot be described"
+  [ "$ONBRANCH" = "no" ] && [ "$ANCESTOR" = "no" ] && block "HEAD is detached and $BASE is not an ancestor of $RELSHA, so this tree is not a release of main"
+fi
+# recorded for the deploy to re-check at build time: base, sha, count, and a hash of the sorted path list
+printf '%s\n%s\n%s\n%s\n' "$BASE" "$RELSHA" "$RELC" "$(printf '%s' "$REL" | sha256sum | cut -c1-12)" > /tmp/deploy-manifest
 echo "GATE GREEN for $SHA"; cd "$REPO"
 if [ -n "$GATE_ONLY" ]; then echo "GATE_ONLY: push and deploy skipped"; rm -rf "$G"; exit 0; fi
 # #416 the token comes from the environment first, so nothing secret lives in the repo; the vault path is only the
