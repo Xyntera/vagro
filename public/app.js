@@ -8200,11 +8200,13 @@ function ludoRender() {
     const movable = !ludoStale && pl === g.you && g.legal.includes(idx);
     const c = el('circle', { cx: x, cy: y, r: movable ? 10 : 8, fill: LUDO_COL[pl], stroke: movable ? '#ffd23f' : '#fff', 'stroke-width': movable ? 3 : 1.5 });
     c.setAttribute('aria-label', (pl === g.you ? 'Your' : 'Their') + ' ' + g.players[pl].color + ' piece ' + (idx + 1) + (prog === -1 ? ', at base' : prog === 56 ? ', home' : ', on the board') + (movable ? ', can move' : ''));
-    if (movable) { c.setAttribute('role', 'button'); c.setAttribute('tabindex', '0'); c.style.cursor = 'pointer'; c.setAttribute('class', 'ludo-movable'); const go = () => ludoCall('/move', { piece: idx }); c.addEventListener('click', go); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    if (movable) { c.setAttribute('role', 'button'); c.setAttribute('tabindex', '0'); c.style.cursor = 'pointer'; c.setAttribute('class', 'ludo-movable'); const go = () => ludoCall('/move', { piece: idx }); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
       /* #1424 the visible piece is a 10-unit circle on a 300-unit board - about 22 px on a phone, half the 44 px target this
          UI holds itself to - so the natural tap was a near miss. The tap area is resolved on the board instead of drawn here:
          a circle big enough to help would overlap the next piece (ring centres are 14.3 units apart) and paint order would
-         then decide which piece moves. Its centre is recorded for that resolution. */
+         then decide which piece moves. Its centre is recorded for that resolution. #1424c: this circle carries NO click listener -
+         a per-piece handler fires on the target before the board's, sets ludoBusy, and the board's own call is then dropped, so
+         nearest-centre never ran for a tap that landed inside a disc. The board is the only pointer path; keyboard stays here. */
       ludoHitPoints.push({ idx, x, y }); }
   }));
   const T = (x, y, t, fill) => { const e = el('text', { x, y, 'text-anchor': 'middle', fill, 'font-size': 11, 'font-weight': 700 }); e.textContent = t; };
