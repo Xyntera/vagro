@@ -2266,7 +2266,7 @@ async function stTick() {
       else if (d.mine.driver) { ST.drvId = d.mine.driver; ST.drvName = d.mine.driverName || 'Driver'; stChip(ST.drvName + ' is coming', [['Get in', () => { stChip(null); rideStart(ST.drvId, ST.drvName); }], ['Cancel', stDone]]); }
       else stChip('Waiting for a driver', [['Cancel', stDone]]);
     } else if (drv && d.assigned) { ST.last = d.assigned.rider; stChip('Pick up ' + d.assigned.name, [['Done', async () => { ST.last = null; stChip(null); try { await stApi({ op: 'done' }); } catch {} }]]); }
-    else if (drv && d.open && d.open.length) { const o = d.open[0]; stChip(o.name + ' wants a ride · ' + o.m + ' m', [['Accept', async () => { try { await stApi({ op: 'accept', rider: o.rider }); ST.last = o.rider; } catch { pushToast('That ride is gone.', 'taxi', true); } stTick(); }]]); }
+    else if (drv && d.open && d.open.length) { const o = d.open[0]; stChip(o.name + ' wants a ride · ' + o.m + ' m', [['Accept', async () => { try { await stApi({ op: 'accept', rider: o.rider }); ST.last = o.rider; } catch (e) { /* #1390 the route has three different answers here - the request is gone, you are not driving a taxi in this city, finish your current pickup first - and all three arrived as "That ride is gone". It was also a bare pushToast, so no refusal note: a driver whose accept was refused heard nothing at all. */ refuse(refusalText(e, 'That ride is gone.'), 'taxi', true); } stTick(); }]]); }
     else { if (!d.assigned) ST.last = null; stChip(null); }
   } catch {} finally { ST.busy = false; }
 }
