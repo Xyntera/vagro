@@ -1024,7 +1024,9 @@ async function ludoReward(g, player) {
 }
 
 
-/* ---- Voice rooms (signalling only; audio is peer-to-peer WebRTC, nothing recorded) ---- */
+/* ---- Voice rooms (LiveKit Cloud carries the audio: it relays rather than connecting players directly, so a player never
+   learns another player's address, and nothing is recorded or stored by this site. The header said peer-to-peer until
+   #1426b; the client has been LiveKit-only since #1378 and the Help panel has said so since #1416. ---- */
 const VOICE_ENABLED = process.env.VOICE_ENABLED === '1';
 const TURN_STATIC_SECRET = process.env.TURN_STATIC_SECRET || 'openrelayprojectsecret'; // Open Relay public static-auth secret (published at metered.ca/tools/openrelay); override when a dedicated TURN exists
 // Mesh cost grows per member: every client connects to every other client, so each extra member
@@ -2543,8 +2545,9 @@ async function handleApi(req, res, url, parts) {
     /* #1414 WHAT THIS SIGNATURE IS, said where the signing happens so anyone reading the on-chain side knows it. The number in
        this checkpoint is the player's points, and the server cannot prove the player earned them: every spatial fact it acts on
        is the client's word (see the client-asserted-state inventory), and the two payouts that matter are only cost-raised, not
-       verified - a collect spends the slot the server issued (#1412), so it is bounded by the world's 16-35 s slot timer rather
-       than the route's 90 a minute; a stamp needs the server's own arrival row to name the city within 30 minutes (#1413), which
+       verified - a collect spends the slot the server issued (#1412), so a script fetching the view once per cycle collects at
+       the route's 90 a minute, not the world's 16-35 s slot timer (#1412 corrected this number: a city holds SLOT_COUNT 40
+       slots each with its own cooldown, about 96 a minute against the cap); a stamp needs the server's own arrival row to name the city within 30 minutes (#1413), which
        is a ping in that city first. A script that pays those costs still farms points, and this signature would then attest to
        them. Points are a scoreboard, not a currency. If a future season pays anything of real value on these numbers, the thing
        that has to be built first is a server-side movement record that the payouts read - not a stricter check on the same
