@@ -5,17 +5,19 @@
    list telling the player to walk. The landmark chip was visible at the sheet's left edge too, clipped by it.
 
    The cause is the rule that hides world hints while something owns the screen (style.css 536): it listed the panel and the
-   gate, and it did not list the ride sheet (lk-ride-open), and it never listed #move-hint at all. So the card was drawn over
-   every sheet, and the chip stayed visible beside it.
+   gate, and it did not list the ride sheet (lk-ride-open), and it never listed #move-hint at all.
 
    The rule written here is not "hide the card when the ride sheet is open": it is that the world hints belong to the world,
-   and a panel, a gate or a sheet that owns the screen hides all of them together, so the next sheet someone adds inherits it.
-   The client side does the same for the card's one try: opening a panel hides the card and re-arms it, so a player who opened
-   a panel before ever seeing the card still gets it once the world is back.
+   and whatever owns the screen hides all of them together, so the next sheet someone adds inherits it.
 
-   WHAT THIS TEST CANNOT SEE: it reads the selector and the two client functions. It cannot prove what a player sees - that is
-   the frame at 390 with the sheet open, attached to the PR - and it cannot prove no other element draws over a sheet: it knows
-   only about the ids named in the selector, so a new hint added later is invisible to it until someone adds it there. */
+   Two rules, and the split is load-bearing: the ride sheet lives INSIDE #ride-bar. The first attempt at this fix put
+   lk-ride-open in the same list as #ride-bar, so opening the sheet hid the bar and with it the sheet - the HUD vanished for
+   four minutes on the live build until the next frame showed it. The second rule therefore names only the hints, and this
+   test asserts that #ride-bar is NOT in it, which is the line that would have caught it.
+
+   WHAT THIS TEST CANNOT SEE: it reads the two selectors and two client functions. It cannot prove what a player sees - that
+   is the frame at 390 with the sheet open - and it knows only the ids named in the selectors, so a hint added later is
+   invisible to it until someone adds it there. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -24,24 +26,29 @@ import { fileURLToPath } from 'node:url';
 const css = readFileSync(fileURLToPath(new URL('../public/style.css', import.meta.url)), 'utf8');
 const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.url)), 'utf8');
 
-const rule = (() => {
-  const i = css.indexOf('body:is(.lk-panel-open,.lk-gate-open,.lk-ride-open)');
-  assert.ok(i > 0, 'the world-hint rule exists and names all three owners of the screen');
+const ruleFor = (selector) => {
+  const i = css.indexOf(selector);
+  assert.ok(i > 0, 'the rule for ' + selector + ' exists');
   return css.slice(i, css.indexOf('}', i) + 1);
-})();
+};
+const panels = ruleFor('body:is(.lk-panel-open,.lk-gate-open) :is(');
+const sheet = ruleFor('body.lk-ride-open :is(');
 
-test('the ride sheet counts as an owner of the screen', () => {
-  assert.match(rule, /\.lk-ride-open/, 'a sheet hides the world hints, not only a panel and a gate');
-  assert.match(rule, /\.lk-panel-open/, 'and the panels still do');
-  assert.match(rule, /\.lk-gate-open/, 'and the gate still does');
+test('a panel and the gate hide the whole HUD, the ride bar included', () => {
+  assert.match(panels, /#ride-bar/, 'a panel closes the ride bar');
+  assert.match(panels, /\.lk-hud/, 'and the rest of the HUD');
+  assert.match(panels, /#move-hint/, 'and the walk card, which was the finding');
+  assert.match(panels, /visibility:hidden/, 'hidden rather than covered');
+  assert.match(panels, /pointer-events:none/, 'and not tappable through the panel');
 });
 
-test('every world hint is in the list, the walk card included', () => {
-  for (const id of ['#move-hint', '#landmark-hint', '.lk-goal', '.lk-hud', '#ride-bar']) {
-    assert.ok(rule.includes(id), id + ' is hidden while something owns the screen');
+test('a ride sheet hides the world hints and never itself', () => {
+  for (const id of ['#move-hint', '#landmark-hint', '.lk-goal', '#labels']) {
+    assert.ok(sheet.includes(id), id + ' is hidden while the sheet is open');
   }
-  assert.match(rule, /visibility:hidden/, 'and it is hidden rather than covered');
-  assert.match(rule, /pointer-events:none/, 'and cannot be tapped through the sheet');
+  /* the sheet lives inside #ride-bar: hiding the bar hides the sheet, which is the regression this line exists for */
+  assert.ok(!sheet.includes('#ride-bar'), 'the ride bar is NOT hidden by the sheet, because the sheet is inside it');
+  assert.ok(!sheet.includes('.lk-hud'), 'and neither is the top bar the player uses to close things');
 });
 
 test('the card cannot be shown while a panel owns the screen, and its one try is re-armed after', () => {
@@ -53,7 +60,6 @@ test('the card cannot be shown while a panel owns the screen, and its one try is
     'and it refuses before it spends its one try, so the try survives the panel');
 
   const panel = app.indexOf('function setPanel(p, quiet)');
-  /* the function's own closing brace: setPanel's body ends at the first line that is a single } at column 0 */
   const panelEnd = app.indexOf('\n}', panel);
   assert.ok(panel > 0 && panelEnd > panel, 'setPanel and its closing brace are both there');
   const panelBody = app.slice(panel, panelEnd);
