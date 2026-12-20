@@ -18,7 +18,12 @@ const code = app.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const nudge = bodyOf(code, 'function idleNudgeOn()');
 
-/* it reads the chip before deciding */
+/* #1410 what this test can and cannot prove, said plainly. The nudge decides from the chip's hidden attribute, and at wide
+   widths that attribute is unset while the chip's text is display:none (style.css, the goal pill stands the chip's text down) -
+   the destination is carried by the goal pill in that state, which is why the sentence is true there. So the assertion below
+   pins the decision and the two sentences, not the screen: "the chip's text is on screen" is the durable question and this
+   source test cannot answer it. Written down rather than asserted, so the gap is a decision and not an oversight.
+   The element check for that question already exists in the codebase (#1322, getBoundingClientRect().width > 0). */
 assert.match(nudge, /getElementById\('landmark-hint'\)/, 'the nudge looks at the landmark chip');
 assert.match(nudge, /const chipNames = !!\(chip && !chip\.hidden\)/, 'and asks whether the chip is showing');
 assert.match(nudge, /chipNames \? walkTip\(\) : moveHintEscalation/, 'the chip up means the action alone, the chip down means the destination');
