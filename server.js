@@ -1727,7 +1727,7 @@ async function handleApi(req, res, url, parts) {
       /* #1424h a return is someone who joined more than half an hour ago. A row on its own cannot tell a reload ten seconds
          later from a return tomorrow - both leave one behind - but the join time on this same row can, and the old pref had
          exactly the same edge. */
-      if (authed) { try { const prev = await store.sessionReturned(player.id, SID_OF(req)); returnedBefore = prev === true && (Date.now() - Date.parse(player.joinedAt)) > 30 * 60 * 1000; } catch { /* a greeting trigger is never worth a failed load */ } }
+      if (authed) { try { const prev = await store.sessionReturned(player.id, SID_OF(req)); returnedBefore = prev === true && (Date.now() - new Date(player.joinedAt).getTime()) > 30 * 60 * 1000; } catch { /* a greeting trigger is never worth a failed load */ } }
       /* #304 the lifetime stamp count at login: the client cannot tell a first-ever stamp from a first-of-the-day one, and
          both the gem nudge and the return line need the lifetime answer. One read, once per session. */
       let stampsEver = 0; try { stampsEver = await store.stampsCount(player.id); } catch { /* a count never blocks a login */ }
