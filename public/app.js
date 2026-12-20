@@ -5222,16 +5222,23 @@ let arrivalTimer = 0;
 function syncCardNext() {
   const nx = $('la-next'); if (!nx) return;
   let line = '';
-  if (!(state._trailLine && state._trailCity === state.city)) {
-    const step = missionStep();
-    if (step === 'collect') line = 'Next: collect the glowing items here';
-    else if (step === 'traveler') line = 'Next: find the little traveler hiding nearby';
+  /* #1424i a card opened by someone walking back to a place they have already been is not an arrival, and it must not talk to
+     them as if it were. "Next: collect the glowing items here" is the first-visit instruction; on a walk-back the card has already
+     said the thing they came for, in the passport line above, and repeating the arrival's next step tells a returning player to
+     do what they did last time. The flag is set where the card is reopened and cleared where it is closed. */
+  if (!state._cardReturn) {
+    if (!(state._trailLine && state._trailCity === state.city)) {
+      const step = missionStep();
+      if (step === 'collect') line = 'Next: collect the glowing items here';
+      else if (step === 'traveler') line = 'Next: find the little traveler hiding nearby';
+    }
   }
   if (nx.textContent !== line) nx.textContent = line;
   nx.hidden = !line;
 }
 function showArrival(nm) {
   const el = $('landmark-arrival'); if (!el) return;
+  state._cardReturn = false; /* an arrival is an arrival: the next-step line belongs on it */
   prefSet('fgstampcity', state.city); /* #214 the next-step pill retires once the player reaches a different city */
   if (prefGet('starkey', '') !== '1') { prefSet('starkey', '1'); state._starLegend = true; } /* #215 the star says what it means, in place, for the first stamp only */
   bumpGoal('stamp', null, 1, { quiet: true }); sfxStamp(); markStep('stamp'); try { touch('_firstStampMs'); } catch (e) {} /* #593 the answer was only ever used for the card's Goal done line, which is gone: the points line under it already confirms the stamp, and it was the one sentence on the card telling the player something they had just done themselves */
@@ -5297,7 +5304,7 @@ function showArrival(nm) {
    and was gone again in 110 ms in one run and 242 ms in another, so the one moment the loop tells a player they did something
    - the landmark name and fact, the points line and the passport line - was never read. The
    pickup rule was standing in for "the player has moved on", and the walk-away rule says that itself. */
-function hideArrival() { const el = $('landmark-arrival'); if (el) { el.hidden = true; el.classList.remove('is-cards'); } clearTimeout(arrivalTimer); state._cardAt = null;
+function hideArrival() { const el = $('landmark-arrival'); if (el) { el.hidden = true; el.classList.remove('is-cards'); } state._cardReturn = false; clearTimeout(arrivalTimer); state._cardAt = null;
 }
 /* #423 the stamp card used to be a one-shot: it hid itself after eight seconds and nothing in that city brought it back.
    The landmark line and the passport row now re-open the same card. Re-opening stamps nothing, awards nothing and records
@@ -5323,6 +5330,7 @@ function reopenStampCard() {
   { const gl = $('la-goal'); if (gl) { gl.textContent = ''; gl.hidden = true; } }
   { const aw = $('la-award'); if (aw) aw.hidden = true; }
   el.hidden = false;
+  state._cardReturn = true; /* this card was reopened by the player, not opened by an arrival: syncCardNext reads it */
   try { postcardsShow(state.city); } catch { /* a postcard never blocks the card */ }
   clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000);
   state._cardAt = player ? { x: player.x, z: player.z, t: Date.now() } : null;
