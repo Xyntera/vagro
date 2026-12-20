@@ -2965,7 +2965,11 @@ function finishTaxiRide(msg,arrival=false,kind){
  if(!exit){t.finish={msg,arrival};t.phase='stopped';state._resetInput?.();taxiControl();taxiStatus();refuse('Taxi stopped. No clear place to get out here.','taxi',true);return false;}
  cancelTaxi(msg, kind || (arrival ? 'info' : 'refusal'));player.x=exit.x;player.z=exit.z;state._resetInput?.(); sfxTaxi('end'); /* #198 batch 5 */ /* #1354 an arrival is not a refusal */
  if(arrival&&t.drop?.walk>6)localMap.chooseTaxiArrival(state.city,t.target);
- if(arrival&&state._taxiFrom){const fare=Math.max(1,Math.round(Math.hypot(player.x-state._taxiFrom.x,player.z-state._taxiFrom.z)/40));let tot=0;try{tot=(+localStorage.getItem('lk.ride.credits')||0)+fare;localStorage.setItem('lk.ride.credits',String(tot));}catch{}pushToast('Fare: '+fare+' ride credit'+(fare===1?'':'s')+' (free, separate from season points). Ride credits so far: '+tot,'taxi') /* #1371 the number after "Rides so far" was the sum of every fare, not a count of rides: a player with three rides read "Rides so far: 37" and had no way to tell that was a balance rather than a tally. The line says what the number is. */;}
+ if(arrival&&state._taxiFrom){/* #1399 the toast is a fare receipt, not a ledger. Decision (main, 7:55am): the balance keeps
+   accumulating in lk.ride.credits and is NOT shown, because there is nowhere to read it and a number on screen with no
+   home is decoration; a menu row for credits that buy nothing was the alternative and it was refused. What the player
+   reads is what the ride cost, which is true and useful. Reopen this only if the economy proposal is answered: at that
+   point the balance gets a home, and the receipt becomes a receipt plus a balance. */ const fare=Math.max(1,Math.round(Math.hypot(player.x-state._taxiFrom.x,player.z-state._taxiFrom.z)/40));let tot=0;try{tot=(+localStorage.getItem('lk.ride.credits')||0)+fare;localStorage.setItem('lk.ride.credits',String(tot));}catch{}pushToast('Ride cost '+fare+' ride credit'+(fare===1?'':'s')+' \u00b7 free, separate from season points','taxi') /* #1371 the number after "Rides so far" was the sum of every fare, not a count of rides: a player with three rides read "Rides so far: 37" and had no way to tell that was a balance rather than a tally. The line says what the number is. */;}
  return true;
 }
 function endTaxiRide(){const f=state.taxi?.finish;const m=f?.msg||'Taxi ride ended here.';return finishTaxiRide(m,!!f?.arrival,'info');} /* #1354 the player ending a ride is not a refusal */
