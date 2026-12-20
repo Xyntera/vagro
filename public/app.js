@@ -8786,7 +8786,7 @@ async function openFriends() {
   let box = document.getElementById('friends-sheet');
   if (box) box.remove();
   box = document.createElement('div'); box.id = 'friends-sheet'; box.className = 'fr-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Friends');
-  box.innerHTML = '<header><h2>Friends</h2><button type="button" class="fr-x" aria-label="Close friends">Close</button></header><form class="fr-add"><input name="n" maxlength="24" placeholder="Username" autocomplete="off" aria-label="Friend username"><button type="submit">Add</button></form><p class="fr-msg" role="status"></p><div class="fr-list"></div>';
+  box.innerHTML = '<header><h2>Friends</h2><button type="button" class="fr-x" aria-label="Close friends">Close</button></header><form class="fr-add"><input name="n" maxlength="24" placeholder="Username or @handle" autocomplete="off" aria-label="Friend username or handle"><button type="submit">Add</button></form><p class="fr-msg" role="status"></p><div class="fr-list"></div>';
   document.body.append(box);
   const msg = box.querySelector('.fr-msg'), list = box.querySelector('.fr-list');
   const id = state.account && state.account.playerId; if (!id) { msg.textContent = 'Join first'; return; }
@@ -8798,7 +8798,7 @@ async function openFriends() {
       for (const p of d.incoming) list.append(row(p, [['Accept', () => post('friend-accept', { target: p.id })], ['No', () => post('friend-decline', { target: p.id })]]));
       for (const p of d.friends) list.append(row(p, [['Remove', () => post('friend-remove', { target: p.id })]]));
       for (const p of d.outgoing) { const r = row(p, []); r.append(Object.assign(document.createElement('em'), { textContent: 'sent' })); list.append(r); }
-      if (!list.children.length) { const p = document.createElement('p'); p.className = 'lk-sub fr-empty'; p.textContent = 'No friends yet. Type a username above to add someone.'; const ib = document.createElement('button'); ib.type = 'button'; ib.className = 'lk-chip fr-empty'; ib.textContent = 'Invite a friend'; ib.setAttribute('aria-label', 'Open the invite panel and bring a friend to this city'); ib.onclick = () => { box.remove(); inviteOpen(); }; list.append(p, ib); }
+      if (!list.children.length) { const p = document.createElement('p'); p.className = 'lk-sub fr-empty'; p.textContent = 'No friends yet. Type a username or @handle above to add someone.'; const ib = document.createElement('button'); ib.type = 'button'; ib.className = 'lk-chip fr-empty'; ib.textContent = 'Invite a friend'; ib.setAttribute('aria-label', 'Open the invite panel and bring a friend to this city'); ib.onclick = () => { box.remove(); inviteOpen(); }; list.append(p, ib); }
     } catch (e) { msg.textContent = e.message; }
   }
   box.querySelector('.fr-x').onclick = () => box.remove();
