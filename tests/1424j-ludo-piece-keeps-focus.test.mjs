@@ -30,6 +30,6 @@ test('the same piece gets focus back once the board is drawn', () => {
   assert.ok(restore > render.indexOf('svg.innerHTML = \'\''), 'the restore happens after the rebuild');
   const block = render.slice(restore, render.indexOf('const T = (x, y, t, fill)'));
   assert.match(block, /querySelectorAll\('circle\[aria-label\]'\)/, 'it finds the node that replaced the old one');
-  assert.match(block, /c\.getAttribute\('aria-label'\) === focusLabel/, 'by the label the old node carried');
+  assert.ok(block.includes(".replace(/,.*$/, '') === focusLabel"), 'by the stable part of the label: the piece, not its progress, because a piece that moved carries the same "Your red piece 3" and a different tail');
   assert.match(block, /\(again \|\| \$\('panel-ludo'\)\)\.focus/, 'and the panel is the fallback when the piece is gone, never the body');
 });
