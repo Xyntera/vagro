@@ -36,7 +36,8 @@ test('the only additions to a client total are the two known ones, each with its
   /* the property is "no reward-shaped add anywhere", so count every addition to state.points in the file rather than
      matching one written form: a renamed variable, reversed operands or a reward off another response all show up here. */
   const adds = [...app.matchAll(/state\.points\s*\+/g)];
-  assert.equal(adds.length, 2, 'exactly two client-side additions to the total exist');
+  /* the message carries the evidence, so a red result shows what was added instead of inviting someone to change the 2 to a 3 */
+  assert.equal(adds.length, 2, 'exactly two client-side additions to the total exist; found: ' + JSON.stringify(adds.map(m => app.slice(Math.max(0, m.index - 60), m.index + 80))));
   const at = adds.map(m => m.index);
   /* 1. the optimistic collect, corrected in the same function by the server's own number */
   const collect = app.slice(at[0] - 400, at[0] + 2400);
