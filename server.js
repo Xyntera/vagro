@@ -2534,6 +2534,15 @@ async function handleApi(req, res, url, parts) {
       const deadline = Math.floor(Date.now() / 1000) + 600;
       return send(res, 200, { badgeId: def.id, name: def.name, wallet: player.wallet, deadline, signature: badgeAttestor.signClaim(player.wallet, def.id, deadline), contract: BADGES_ADDRESS, chainId: 99901 });
     }
+    /* #1414 WHAT THIS SIGNATURE IS, said where the signing happens so anyone reading the on-chain side knows it. The number in
+       this checkpoint is the player's points, and the server cannot prove the player earned them: every spatial fact it acts on
+       is the client's word (see the client-asserted-state inventory), and the two payouts that matter are only cost-raised, not
+       verified - a collect spends the slot the server issued (#1412), so it is bounded by the world's 16-35 s slot timer rather
+       than the route's 90 a minute; a stamp needs the server's own arrival row to name the city within 30 minutes (#1413), which
+       is a ping in that city first. A script that pays those costs still farms points, and this signature would then attest to
+       them. Points are a scoreboard, not a currency. If a future season pays anything of real value on these numbers, the thing
+       that has to be built first is a server-side movement record that the payouts read - not a stricter check on the same
+       client-asserted values. Until then this line is the record of what the number is and is not. */
     if (req.method === 'POST' && action === 'season' && parts[4] === 'checkpoint') { /* signed permission to publish this player's season points and achievement bits on X Layer; stats only, no value */
       if (!seasonSigner) return send(res, 503, { error: 'season record is not configured' });
       if (!hit(attestHits, 's' + player.id, Date.now(), 60000, 6)) return send(res, 429, { error: 'too many requests' });
