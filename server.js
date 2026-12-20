@@ -1156,10 +1156,13 @@ function citySpots(city) { const l = spotsOf(city); return (l && l.length) ? l :
 /* #244 slot construction lives in pickup-slots.js so its invariants (id is the index, spots are unique, a collected slot
    is replaced with a future ready time) can be tested without a server. */
 function newSlot(id, now, delayMs, city, taken) { return slotNewSlot(id, now, delayMs, citySpots(city).length, taken); }
-/* #1412 the slot's coordinates are in this view, so a script could send them from anywhere and collect at 90 a minute. The
-   nonce is issued here, once per slot instance, and the collect route will not pay without it. It does NOT prove the player
-   was there - it makes the client spend the slot the server actually issued, so the rate a script can collect at is the rate
-   the world hands slots out (16-35 s apart), not the rate the collect route allows. A floor under the cost, not a fix. */
+/* #1412 the slot's coordinates are in this view, so a script could send them from anywhere and collect at the route's cap.
+   The nonce is issued here, once per slot instance, and the collect route will not pay without it. What that buys, exactly:
+   a cached view cannot be replayed, and every collect costs one GET of this view. What it does NOT buy is a slower rate - a
+   city holds SLOT_COUNT (40) slots and each carries its own cooldown, so a script that fetches the view once per cycle can
+   collect up to 40 times a window, which is about 96 a minute against the route's own cap of 90. So the honest number is
+   slots per city divided by the cooldown, and it lands at the route cap, not at one collect per 25 s. It does not prove the
+   player was there; nothing on this server can. A floor under the cost, not a fix. */
 function slotView(sl, city) { const p = citySpots(city)[sl.spot] || [0, 0]; if (!sl.nonce) sl.nonce = crypto.randomBytes(8).toString('hex'); return { id: sl.id, item: sl.item, points: ITEMS[sl.item], spot: sl.spot, x: p[0], z: p[1], nonce: sl.nonce }; }
 function slotsFor(pid, city, now) {
   let e = pickupSlots.get(pid);
@@ -1788,13 +1791,16 @@ async function handleApi(req, res, url, parts) {
       const city = String(body.city || '');
       if (!CITIES.some(c => c[0] === city)) return send(res, 400, { error: 'unknown city' });
       /* #1413 a stamp cost one request and paid 120 points, so 41 requests filled the whole passport from one spot. The server
-         now requires its own arrival record to name that city inside the window - which is still the client's word, because the
-         row is written from a ping body, but it makes a stamp cost a ping in that city first: a second request, on a second
-         rate-limited route, and the passport then reflects cities the session was actually in. Fails open on a store error: a
-         stamp must never be lost to a measurement. Window is generous on purpose - a backgrounded tab throttles its pings, and
-         an honest player coming back to a tab must still be able to stamp the spire in front of them. */
+         now requires its own arrival record to name that city inside the window. That row is written from a ping body, so it is
+         still the client's word: a script pings the city and stamps it, and the passport fills at two requests per city instead
+         of one. What the check buys is that second request, on a second rate-limited route - not a passport of cities the
+         session was really in, and not a proof of anything.
+         Fails open on a store error: a stamp must never be lost to a measurement.
+         The window is refreshed by every ping, so an active player never ages out; the one edge is a sleeping laptop that wakes
+         and taps Stamp before its first ping lands, which is why player.city is accepted as the same evidence - it is written by
+         the same ping, so it is neither fresher nor staler than the row. */
       const STAMP_CITY_WINDOW_MS = 30 * 60 * 1000;
-      const here = await store.citySeenSince(player.id, city, Date.now() - STAMP_CITY_WINDOW_MS).catch(() => true);
+      const here = player.city === city || await store.citySeenSince(player.id, city, Date.now() - STAMP_CITY_WINDOW_MS).catch(() => true);
       if (!here) return send(res, 409, { error: 'Walk up to the landmark in ' + ((CITIES.find(c => c[0] === city) || [])[1] || city) + ' to stamp it.' });
       /* #241 one call: the row and the payout are the same transaction, so a failed payout can never leave a stamped city
          that paid nothing. A retry after a real failure now pays, because the row was rolled back with it. */

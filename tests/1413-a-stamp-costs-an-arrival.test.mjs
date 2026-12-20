@@ -17,13 +17,13 @@ test('the stamp route was actually read', () => {
 });
 
 test('the payout waits for the arrival record', () => {
-  assert.match(stamp, /const here = await store\.citySeenSince\(player\.id, city, Date\.now\(\) - STAMP_CITY_WINDOW_MS\)/, 'the stamp no longer asks the arrival record');
+  assert.match(stamp, /const here = player\.city === city \|\| await store\.citySeenSince\(player\.id, city, Date\.now\(\) - STAMP_CITY_WINDOW_MS\)/, 'the stamp no longer asks the arrival record, or no longer accepts the city the last ping recorded');
   assert.ok(stamp.indexOf('citySeenSince') < stamp.indexOf('claimStampPaid'), 'the check runs before the payout, not after it');
   assert.match(stamp, /if \(!here\) return send\(res, 409/, 'a stamp without an arrival is no longer refused');
 });
 
 test('the check fails open, so a store error never costs a stamp', () => {
-  assert.match(stamp, /\.citySeenSince\(player\.id, city, Date\.now\(\) - STAMP_CITY_WINDOW_MS\)\.catch\(\(\) => true\)/, 'a store error would refuse an honest stamp');
+  assert.match(stamp, /citySeenSince\(player\.id, city, Date\.now\(\) - STAMP_CITY_WINDOW_MS\)\.catch\(\(\) => true\)/, 'a store error would refuse an honest stamp');
 });
 
 test('the store answers it from the arrivals row the ping writes', () => {
