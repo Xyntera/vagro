@@ -40,6 +40,7 @@ if [ "$ALREADY" = "true" ] && [ -n "$ASHA" ]; then
     rm -f "$S"; exit 1
   fi
   echo "PR #$PR was merged as $ASHA by this gate (recorded) - skipping the check and the merge, going to the build"
+  bash deploy/tree-assert.sh "$SHA" "$ASHA" || fail "the tree about to be built is not the tree the suite ran on. Nothing built, nothing deployed."
   SHA=$ASHA
   H="${HEROKU_API_TOKEN:-$(cat "${HEROKU_TOKEN_FILE:-$HOME/.vault/heroku-api-token-little-kerala-glaqz-a00d76/password}" 2>/dev/null)}"
 [ -n "$H" ] || { echo "BLOCKED: no Heroku token in HEROKU_API_TOKEN (or HEROKU_TOKEN_FILE)"; exit 1; }; A=c52e760e-4426-42a2-9efb-780f670dafe5
@@ -63,10 +64,14 @@ case "$CS" in
   "") fail "no suite check reported for $SHA (workflow missing or disabled)";;
   *) fail "the GitHub suite did not pass: $CS";;
 esac
+TSHA=$SHA  # #1424o the sha the suite ran on, kept before $SHA is reassigned to the merge
 MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" -d '{"merge_method":"squash"}' | jq -r '.merged, .sha' | tr '\n' ' ')
 MERGED=$(echo "$MG" | awk '{print $1}'); MSHA=$(echo "$MG" | awk '{print $2}')
 [ "$MERGED" = "true" ] && [ -n "$MSHA" ] || fail "merging PR #$PR failed, so nothing was deployed"
 echo "PR #$PR merged as $MSHA"
+# #1424o the path manifest above is the human receipt; this is the guard. A squash merge is a different commit by
+# design, so the only honest tie between what the suite ran on and what is about to be built is the tree.
+bash deploy/tree-assert.sh "$TSHA" "$MSHA" || fail "the tree about to be built is not the tree the suite ran on. Nothing built, nothing deployed."
 printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$SHA" "$BR" "$PR" "$RID" "$CREATED" "$MSHA" > "$S"  # this gate created this merge; a resume may build it
 git "${AUTH_GIT[@]}" fetch -q origin || fail "fetch after merge failed"
 git checkout -q "$MSHA" 2>/dev/null || { git "${AUTH_GIT[@]}" fetch -q origin && git checkout -q "$MSHA"; }
