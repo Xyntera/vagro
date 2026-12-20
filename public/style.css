@@ -2207,6 +2207,10 @@ html body #ludo-board:focus-visible .ludo-disc {
 html body #ludo-board circle[tabindex]:focus-visible {
   outline: none !important;
   box-shadow: none !important;
+  /* the glow marks every piece that can move, so it cannot say which one has focus. The focused piece gets its own ring instead:
+     white and thicker than the 3-unit #ffd23f a movable piece carries, drawn on the circle itself so it follows the disc. */
+  stroke: #ffffff !important;
+  stroke-width: 4.5 !important;
 }
 
 /* #93 reduced motion: panels, toasts, chips and cards get no transition or keyframe animation at all (the older catch-all above only shortened them to 0.01ms) */

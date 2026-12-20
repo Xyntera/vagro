@@ -46,6 +46,8 @@ test('a movable piece stands the global rectangle down too, keeping the glow it 
   const block = css.slice(at, css.indexOf('}', at));
   assert.match(block, /outline: none !important;/, 'no box around a 23px disc');
   assert.match(block, /box-shadow: none !important;/, 'and no halo');
+  assert.match(block, /stroke: #ffffff !important;/, 'the focused piece gets its own ring, because the glow marks every movable piece');
+  assert.match(block, /stroke-width: 4\.5 !important;/, 'and thicker than the 3-unit one a movable piece carries');
   assert.match(app, /stroke: movable \? '#ffd23f' : '#fff'/, 'the piece still carries its own stroke while it can move');
   assert.match(css, /\.ludo-movable[^{]*\{[^}]*filter: ?drop-shadow/, 'and the glow that marks it is in the stylesheet');
 });
