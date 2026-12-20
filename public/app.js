@@ -8016,7 +8016,19 @@ function ludoWire() {
   /* #1424b one tap handler for the whole board: convert the tap to viewBox units and take the NEAREST movable centre within
      22 units (the 44 px radius at the widest the board gets). Two pieces on one square have identical centres, so the tie
      breaks on index - which is the piece the player meant, because they tapped the stack they can see. A tap that is not
-     within 22 units of any movable piece does nothing, rather than moving whichever piece happened to be painted last. */
+     within 22 units of any movable piece does nothing, rather than moving whichever piece happened to be painted last.
+
+     #1424c WHY NEAREST-CENTRE AND NOT TOPMOST-DISC, recorded because the two rules disagree and someone will want to change this
+     back. Two of a player's pieces can be one ring square apart - 14.26 units, 16.1 px on a 340 px board - so their 10-unit
+     discs overlap. In the overlap the visible disc belongs to the FAR piece, and the two rules disagree across a band about
+     2.9 units wide, roughly 3.3 px: nearest-centre moves the piece the finger is closest to, topmost-disc moves the piece the
+     eye is on. Nearest-centre wins because topmost-disc reintroduces the bug this resolver was written to fix in the case that
+     matters more - when an OPPONENT's disc is drawn over yours, topmost hands the tap to a piece that cannot move and the
+     resolver has to fall back anyway - and because the band is 3.3 px: a finger within 3 px of a boundary is genuinely
+     ambiguous rather than misread. Measured on the deployed build at 10:44pm: two pieces 14.25 units apart, tapped 6 px from
+     A toward B with B's disc owning the point, and A moved - the nearer piece, as this rule says. The complement tap (nearer
+     B) was not taken because the pair separated; if it is taken later it should move B, and that is the reading that would
+     show the rule failing rather than working. */
   { const svg = $('ludo-board');
     if (svg && !svg._tapBound) { svg._tapBound = true; svg.addEventListener('click', ev => {
       if (!ludoHitPoints.length) return;
