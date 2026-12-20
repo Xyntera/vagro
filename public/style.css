@@ -2203,15 +2203,22 @@ html body #ludo-board:focus-visible .ludo-disc {
 /* #1424j a movable piece is circle[role="button"][tabindex="0"], so the same #90 catch-all drew its 3px rectangle and 5px halo
    around a 23px disc - the artifact rejected on the board, on the smaller element, and on the one a keyboard player reaches next,
    because Tab from the board goes straight to the first movable piece. It is redundant as well: while a piece can move it already
-   carries a 5px #ffd23f stroke and a drop-shadow glow, so the piece is the brightest thing on the board without a box round it. */
+   carries a 3-unit (about 3.4px on a 340px board) #ffd23f stroke and a drop-shadow glow, so the piece is the brightest thing on the
+   board without a box round it. */
 html body #ludo-board circle[tabindex]:focus-visible {
   outline: none !important;
   box-shadow: none !important;
   /* the glow marks every piece that can move, so it cannot say which one has focus. The focused piece gets its own ring instead,
-     drawn on the circle itself so it follows the disc: solid white and thicker than the 3-unit (about 3.4px on a 340px board)
-     #ffd23f a movable piece carries, and a different colour from the dim rgba(255,255,255,.4) an inert piece wears. */
+     drawn on the circle itself so it follows the disc.
+     THE COLOUR IS THE HUE CUE; THE WEIGHT IS THE ACCESSIBLE ONE. Solid white against the movable yellow is 1.44:1 - the lowest
+     contrast pair on the board, and no colour fixes it: orange against yellow is 1.63:1, white is 1.44:1, and anything dark enough
+     to separate from yellow disappears against the disc. So the step that survives colour blindness and sunlight is weight: 6 units
+     against the movable 3, a 2x step, while solid white against the inert dim white is 3.77:1 and needs no width to carry it.
+     Why the inert ring is .4 and not .3 or .5: at .3 it is 2.50:1 against the disc and drops below the 3:1 threshold; at .5 it is
+     4.35:1 against the disc but only 2.89:1 against this focused ring. .4 is the one place where both pairs clear 3:1. A quieter
+     board is not worth an invisible focus state, so the next person to reach for .3 should read this first. */
   stroke: #ffffff !important;
-  stroke-width: 4.5 !important;
+  stroke-width: 6 !important;
 }
 
 /* #93 reduced motion: panels, toasts, chips and cards get no transition or keyframe animation at all (the older catch-all above only shortened them to 0.01ms) */
