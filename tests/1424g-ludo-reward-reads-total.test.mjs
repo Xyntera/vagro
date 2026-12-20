@@ -29,7 +29,21 @@ const block = app.slice(start, app.indexOf('/* #256 the bundle', start));
 test('the finished-game reward reads the server total instead of adding to the client one', () => {
   assert.ok(block.length > 0 && block.includes('ludoRewarded = g.id'), 'the reward block is found');
   assert.ok(!/state\.points\s*\+\s*g\.reward\.points/.test(app), 'no client-side addition of a reward survives anywhere');
-  assert.match(block, /resyncPoints\(\)/, 'the render asks the server for the total it paid');
+  assert.match(block, /resyncPointsRetry\(\)/, 'the render asks the server for the total it paid, with the retry: one boundedRead is a coin toss on a cold host, and a player who wins and then does nothing would sit on the old number while the sentence says they were paid');
+});
+
+test('the only additions to a client total are the two known ones, each with its reason', () => {
+  /* the property is "no reward-shaped add anywhere", so count every addition to state.points in the file rather than
+     matching one written form: a renamed variable, reversed operands or a reward off another response all show up here. */
+  const adds = [...app.matchAll(/state\.points\s*\+/g)];
+  assert.equal(adds.length, 2, 'exactly two client-side additions to the total exist');
+  const at = adds.map(m => m.index);
+  /* 1. the optimistic collect, corrected in the same function by the server's own number */
+  const collect = app.slice(at[0] - 400, at[0] + 2400);
+  assert.match(collect, /setPoints\(r\.player\.points\)/, 'the collect add is corrected by the collect response');
+  /* 2. the offline join fallback, which has no server to ask */
+  const join = app.slice(at[1] - 400, at[1] + 200);
+  assert.match(join, /state\.apiDown\s*=\s*true/, 'the join add is the local-only path where the api is down');
 });
 
 test('the moment still sounds', () => {
