@@ -32,6 +32,14 @@ test('the chip opens the card in that state as well as in share mode', () => {
   assert.match(app, /lh\.dataset\.reopen = reopen \? '1' : ''/, 'and the flag is cleared the moment the player steps off');
 });
 
+test('posting a line teaches the chip at once, without waiting for a later read', () => {
+  /* the fact is cached per city, and a player who comes near the landmark before they have written anything caches a no.
+     The send handler is the one place that knows the write succeeded, so it sets the fact there. */
+  const at = app.indexOf("pushToast('Postcard left here')");
+  const block = app.slice(at, app.indexOf('} catch (e)', at));
+  assert.match(block, /state\._lineHere = true; state\._lineCity = state\.city;/, 'the send handler records the line it just left');
+});
+
 test('a failed read is a no, not a retry', () => {
   const fn = app.slice(app.indexOf('async function myLineHere(city)'), app.indexOf('function reopenStampCard()'));
   assert.match(fn, /catch \{ state\._lineHere = false; \}/, 'a dead request records no line');
