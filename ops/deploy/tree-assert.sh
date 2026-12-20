@@ -15,6 +15,17 @@ if [ -z "$TSHA" ] || [ -z "$BSHA" ]; then
   echo "TREE MISMATCH: missing sha (tested '${TSHA:-}', built '${BSHA:-}')"
   exit 1
 fi
+# #1424v both arguments must BE a full commit id, not something that resolves to one. `git rev-parse --verify main^{tree}`
+# happily peels a branch, a tag or a reflog entry - and the worst case is the one that matters: if the tested argument were
+# "main", then after the merge main IS the merge commit, the assertion would compare the built tree with itself and print green.
+# The resume path reads the tested sha from line 1 of a state file, with no shape check of its own, so the shape is checked here.
+for x in "$TSHA" "$BSHA"; do
+  case "$x" in
+    *[!0-9a-f]*) echo "TREE MISMATCH: '$x' is not a full commit id"; exit 1;;
+  esac
+  [ "${#x}" -eq 40 ] || { echo "TREE MISMATCH: '$x' is ${#x} characters, not a 40-character commit id"; exit 1; }
+  git cat-file -e "${x}^{commit}" 2>/dev/null || { echo "TREE MISMATCH: '$x' is not a commit in this repository"; exit 1; }
+done
 # #1424r the merge commit is created on GitHub, so it does not exist locally until it is fetched. The first version of this
 # check ran before the fetch and read an unresolvable sha as a different tree: it refused a correct release for the wrong
 # reason, which is the failure this whole file exists to prevent, in the other direction. Fetch the built sha when it is
