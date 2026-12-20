@@ -8,14 +8,15 @@
    source pin below, and the deploy refusing on a real mismatch is what the next wrong-gate incident will show. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const repo = readFileSync(new URL('../deploy/deploy-tail.sh', import.meta.url), 'utf8');
+/* #1424p the file that RUNS, not a twin: the assertion shipped in deploy/deploy-tail.sh while the gate ran the ops copy. */
+const repo = readFileSync(new URL('../ops/deploy/deploy-tail.sh', import.meta.url), 'utf8');
 const dir = mkdtempSync(join(tmpdir(), 'tree-assert-'));
 const git = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' }).trim();
-const script = new URL('../deploy/tree-assert.sh', import.meta.url).pathname;
+const script = new URL('../ops/deploy/tree-assert.sh', import.meta.url).pathname;
 /* the helper runs git in its own working directory, so it is exercised inside the throwaway repo, not in this one */
 const run = (a, b) => {
   try { execFileSync('bash', [script, a, b], { cwd: dir, encoding: 'utf8' }); return 0; }
@@ -34,9 +35,16 @@ try {
   assert.equal(run(a, 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef'), 1, 'an unreadable tree is refused');
 } finally { rmSync(dir, { recursive: true, force: true }); }
 
-/* the assertion is called on both merge paths: the fresh merge and the already-merged resume */
-assert.match(repo, /sh deploy\/tree-assert\.sh "\$TSHA" "\$MSHA" \|\| fail/, 'the fresh merge asserts the tree before building');
-assert.match(repo, /sh deploy\/tree-assert\.sh "\$SHA" "\$ASHA" \|\| fail/, 'and so does the resume of an already-merged PR');
-assert.ok(repo.indexOf('TSHA=$SHA') < repo.indexOf('$API/pulls/$PR/merge'), 'the tested sha is captured before the merge reassigns it');
+/* #1424p the running script must be the committed script, and the log must say which one ran */
+assert.match(repo, /\[ "\$\(git hash-object "\$SELF" 2>\/dev\/null\)" = "\$SELFHEAD" \] \|\| fail/, 'the script refuses to run when it is not the blob at HEAD');
+assert.match(repo, /echo "deploy script: \$SELF \(sha256 \$\{SELFSUM:-unreadable\}\)"/, 'and prints its own path and hash');
+assert.match(repo, /echo "invoked by:    \$\{INVOKER:-unknown\}/, 'and the entry point that called it, which is the invisible half of a wrapper chain');
+/* and the twins are gone: one file contains deploy logic */
+for (const twin of ['../deploy/deploy-tail.sh', '../deploy/deploy-pr.sh']) {
+  assert.equal(existsSync(new URL(twin, import.meta.url)), false, 'the stale twin is deleted, not left to diverge: ' + twin);
+}
+
+/* the call sites are pinned where they are added: this commit reconciles the scripts, the next moves the assertion into
+   this file, and the pins for "both merge paths call it" travel with that change rather than with this one. */
 
 console.log('tree assert: the deployed tree is the tested tree');

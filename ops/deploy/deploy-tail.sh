@@ -17,6 +17,21 @@ AH="authorization: Bearer $GT"; API=https://api.github.com/repos/Xyntera/vagro
 cd ${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh} || exit 1
 AUTH_GIT=(-c http.extraHeader="Authorization: Basic $(printf 'x-access-token:%s' "$GT" | base64 -w0)")
 fail() { echo "DEPLOY FAILED: $1"; exit 1; }
+# #1424p the running script is the committed script. A guard written tonight went into deploy/deploy-tail.sh while the gate ran
+# ops/deploy/deploy-tail.sh: three paths reached one script, two of them could diverge, and the forwarding layer made "which
+# copy runs" a question a human had to answer from memory. This refuses a script that is not the blob at HEAD - a locally edited
+# copy, a stale twin, a version from another checkout - and prints the identity it checked, so the log answers the question
+# instead of the directory layout. The print alone would be the "0 paths" line again: complete and unread, with nothing saying
+# which hash was expected. The check is what makes it a receipt.
+SELF=$(readlink -f "$0")
+SELFREL=${SELF#"$(git rev-parse --show-toplevel 2>/dev/null)/"}
+SELFSUM=$(sha256sum "$SELF" 2>/dev/null | cut -d' ' -f1)
+SELFHEAD=$(git rev-parse "HEAD:$SELFREL" 2>/dev/null)
+INVOKER=$(tr '\0' ' ' < "/proc/$PPID/cmdline" 2>/dev/null)
+echo "deploy script: $SELF (sha256 ${SELFSUM:-unreadable})"
+echo "invoked by:    ${INVOKER:-unknown} (pid $PPID)"
+[ "$(git hash-object "$SELF" 2>/dev/null)" = "$SELFHEAD" ] || fail "the script that is running is not the script at HEAD (HEAD:$SELFREL is ${SELFHEAD:-absent}). Nothing merged, nothing built."
+echo "script identity: matches HEAD:$SELFREL (${SELFHEAD:0:12})"
 # #1424j the manifest is measured at gate time and the tree is staged at deploy time, so it is measured again here, on the sha
 # that is about to be built, and the deploy refuses if it moved. That turns the manifest from a statement about a moment into a
 # statement about the release: a base that moved, a path that appeared, or a gate-time manifest that is missing at all is a stop
