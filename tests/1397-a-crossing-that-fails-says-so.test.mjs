@@ -12,21 +12,13 @@
    Fails on 124d939, where both return before saying anything. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { bodyOf } from './support/read-source.mjs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const code = app.replace(/\/\*[\s\S]*?\*\//g, '');
 
-const body = (needle) => {
-  const at = code.indexOf(needle);
-  assert.ok(at > 0, 'found: ' + needle);
-  const open = code.indexOf('{', at);
-  let depth = 0, i = open;
-  for (; i < code.length; i++) {
-    if (code[i] === '{') depth++;
-    else if (code[i] === '}') { depth--; if (!depth) break; }
-  }
-  return code.slice(open, i + 1);
-};
+/* #1400 the shared reader, so a function that grows does not fall out of a window */
+const body = (needle) => bodyOf(code, needle);
 
 /* the turn-back */
 const abort = body('async function abortTransit()');

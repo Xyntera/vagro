@@ -11,21 +11,12 @@
    Fails on 4935406, where the catch is bare. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { bodyAt } from './support/read-source.mjs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const code = app.replace(/\/\*[\s\S]*?\*\//g, '');
 
-const body = (src, needle) => {
-  const at = src.indexOf(needle);
-  assert.ok(at > 0, 'found: ' + needle);
-  const open = src.indexOf('{', at);
-  let depth = 0, i = open;
-  for (; i < src.length; i++) {
-    if (src[i] === '{') depth++;
-    else if (src[i] === '}') { depth--; if (!depth) break; }
-  }
-  return src.slice(open, i + 1);
-};
+/* #1400 the body reader comes from the shared helper; this file had its own copy. */
 
 /* vApi is api() with a prefix: that is why its errors carry a status at all */
 assert.match(code, /const vApi = \(p, body\) => api\(/, 'vApi is a thin wrapper over api()');
@@ -33,16 +24,7 @@ assert.match(code, /const vApi = \(p, body\) => api\(/, 'vApi is a thin wrapper 
 /* the voice report speaks what the wrapper threw */
 const at = code.indexOf("vApi('/report'");
 assert.ok(at > 0, 'the voice report calls the wrapper');
-const listener = (() => {
-  const start = code.lastIndexOf('onclick', at);
-  const open = code.indexOf('{', code.indexOf('async', start));
-  let depth = 0, i = open;
-  for (; i < code.length; i++) {
-    if (code[i] === '{') depth++;
-    else if (code[i] === '}') { depth--; if (!depth) break; }
-  }
-  return code.slice(open, i + 1);
-})();
+const listener = bodyAt(code, code.indexOf('{', code.indexOf('async', code.lastIndexOf('onclick', at))), 'the report listener');
 assert.match(listener, /catch \(e\) \{/, 'the report catches the error it was given');
 assert.match(listener, /refuse\(refusalText\(e, 'Could not send report'\), 'voice', true\)/, 'a 4xx says the server words, and it is a refusal so the note follows');
 assert.ok(!/catch \{ refuse\('Could not send report'\); \}/.test(code), 'the bare catch is gone');
@@ -54,15 +36,7 @@ assert.ok(!/catch \{ refuse\('Could not send report'\); \}/.test(code), 'the bar
    on emptiness - a guarantee nobody should trust, and the failure this file exists to stop, one level up. It now brace-matches
    each wrapper call's enclosing catch, reads whatever form the catch takes, and asserts a floor on how many sites it found, so
    an empty sweep is red rather than green. */
-const bodyAt = (src, at) => {
-  const open = src.indexOf('{', at);
-  let depth = 0, i = open;
-  for (; i < src.length; i++) {
-    if (src[i] === '{') depth++;
-    else if (src[i] === '}') { depth--; if (!depth) break; }
-  }
-  return src.slice(open, i + 1);
-};
+/* #1400 bodyAt comes from the shared helper now, so this file and the rest read a function the same way. */
 
 const sites = [];
 for (const w of ['stApi(', 'vApi(', 'dmApi(']) {
