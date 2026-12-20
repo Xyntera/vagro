@@ -6996,6 +6996,10 @@ function boot() {
         syncPickups();
         setStage('play');
         startPresence();
+        /* #1421 the returning marker was written only on the first-join path, so the one line built for a returning player
+           never fired on the path a returning player actually takes. Read here, from the same pref and by the same rule,
+           before enterWorld so the goal slot picks it up on its first render. */
+        state._returning = prefGet('seenplay', '') === '1'; prefSet('seenplay', '1');
         enterWorld();
         meetJoin();
         return;
