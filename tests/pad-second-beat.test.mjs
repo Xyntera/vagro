@@ -33,6 +33,11 @@ assert.ok(scale.some(x => Number(x.match(/[\d.]+/)[0]) > 1.5), 'the ring expands
    player is looking past, so at least three ring-widths (the ring is 50 px, so 3x is 150 px), and the window has to be long
    enough for the travel to be seen rather than flashed - 8% of the 20 s period is the floor. */
 assert.ok(scale.some(x => Number(x.match(/[\d.]+/)[0]) >= 3), 'the ring travels at least three ring-widths out: ' + scale.join(' '));
+/* #1424t the fade belongs at the END of the travel, not spread across it: a linear fade made the ring faintest at the moment
+   it was furthest out. The property: the alpha is still at least .75 while the ring is at least 2.5 ring-widths out, and the
+   fade is spent in the last part of the window. */
+const held = kf[1].match(/(\d+(?:\.\d+)?)% \{ opacity: \.(\d+); transform: scale\((\d+(?:\.\d+)?)\)/g) || [];
+assert.ok(held.some(h => { const m = h.match(/opacity: \.(\d+); transform: scale\((\d+(?:\.\d+)?)\)/); return m && Number('.' + m[1]) >= 0.75 && Number(m[2]) >= 2.5; }), 'the ring is still legible while it is well out from the pad: ' + held.join(' | '));
 const pct = kf[1].match(/\b(\d+(?:\.\d+)?)% \{ opacity: 0;/);
 assert.ok(pct && Number(pct[1]) >= 8, 'and the travel is visible rather than instantaneous: ' + (pct ? pct[1] : '?') + '% of the period');
 assert.ok(/100% \{ opacity: 0;/.test(kf[1]), 'and ends invisible, so it is one beat and not a loop of noise');

@@ -1867,9 +1867,13 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
    looking at the pad. A brighter ring is noticed by contrast; a ring that travels is noticed by motion, and motion catches an
    eye that is somewhere else. So the expansion goes to 3.4x - about three pad-ring widths out, which crosses the empty ground
    the player is staring past - and the window from 6% to 9% of the 20 s period, 1.8 s, so the travel is visible rather than
-   instantaneous. The alpha is unchanged on purpose: a loud ring on a quiet screen at 22 s reads as nagging. */
+   instantaneous. The alpha is unchanged on purpose: a loud ring on a quiet screen at 22 s reads as nagging.
+   #1424t main read the two frames and found the curve backwards: a linear fade across the whole travel made the ring faintest
+   at exactly the moment it was furthest out, so the legible moment was the one where it had barely moved. The curve now holds
+   the alpha at .8 out to 7% - the ring is at full strength while it travels, reaching 2.9x - and spends the fade in the last
+   0.4 s as the release. Same maximum, same border colour, nothing brighter than before: only the position of the fade moved. */
 #thumb-cue.is-idle .lk-tc-ring::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid rgba(255, 138, 42, .8); opacity: 0; animation: lk-tc-echo 20s ease-out 20s infinite; }
-@keyframes lk-tc-echo { 0% { opacity: .85; transform: scale(1); } 9% { opacity: 0; transform: scale(3.4); } 100% { opacity: 0; transform: scale(3.4); } }
+@keyframes lk-tc-echo { 0% { opacity: .85; transform: scale(1); } 7% { opacity: .8; transform: scale(2.9); } 9% { opacity: 0; transform: scale(3.4); } 100% { opacity: 0; transform: scale(3.4); } }
 @media (prefers-reduced-motion: reduce) { #thumb-cue .lk-tc-ring::after { animation: none; opacity: 0; } } /* the cue is decoration; a player who has asked for no motion gets the sentence and the chip, which carry the same instruction */
 
 /* #41 passport progress ring */
