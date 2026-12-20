@@ -32,7 +32,7 @@ assert.ok(!/walkTip\(\)/.test(nudge), 'so it does not fall back to the action-on
 assert.ok(!code.includes("'Stamp \u00b7 ' + nmPlace"), 'the chip no longer names the place');
 assert.ok(code.includes("'Stamp \u00b7 ' + metres(dist)"), 'the chip prints what to do and how far');
 const esc = bodyOf(code, 'function moveHintEscalation(');
-assert.match(esc, /'Walk to the spire\.'/, 'the card names the goal it sends the player to');
+assert.match(esc, /'Walk to ' \+ name \+ '\.'/, 'the card names the goal it sends the player to, by its own name (#1424u)');
 assert.ok(!/drag/i.test(esc), 'and does not repeat the pad instruction, which is the base sentence\'s job (#1424m)');
 assert.ok(!/metres\(/.test(esc), 'and prints no distance of its own, because the chip has one');
 
