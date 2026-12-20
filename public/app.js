@@ -7061,6 +7061,12 @@ function boot() {
         if (sub) sub.hidden = true;
         const form = $('ob-form'); if (form) form.hidden = true;
         const auth = $('ob-auth'); if (auth) auth.hidden = true;
+        /* #1417 the gem promise under the button is a first-session instruction ("Your first gem is close by"), and it sits
+           outside the form, so hiding the form left it standing on the returning card - a claim about a gem this player
+           collected yesterday, in the one line under the only button. The card keeps the one line it earns (#587's rule:
+           a claim about this player's own world), and the hint is not lost: the goal slot carries the collect step for
+           whoever has not done it today, which is the surface that knows what this player has already done (#217, #1405). */
+        const promise = $('ob-promise'); if (promise) promise.hidden = true;
         $('ob-join').textContent = 'Continue adventure';
         $('ob-join').disabled = false;
       } catch (e) { /* the card is cosmetic: the load never depends on this */ }
