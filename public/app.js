@@ -813,38 +813,28 @@ function landmarkPlaceName(name) {
    is what 390 and 391 px do to the longest names. A non-breaking space makes the number and its unit one token, so a wrap
    can only ever fall before the whole measurement. One helper, so every line that prints a distance prints it the same way. */
 function metres(n) { return Math.round(n) + '\u00a0m'; }
-function moveHintEscalation(name, dist) {
-  if (!name || !Number.isFinite(dist)) return null;
-  return 'Drag the pad · ' + name + ' · ' + metres(dist);
+/* #1424k the pad line: the card names the goal, the chip carries only the distance. A player nine metres from a landmark
+   is looking at the thing - "Stamp · 9 m" says what to do and how far, and naming the place is the card's job because the
+   card is what explains it. Before this the chip named the place and this line named it again a hundred pixels below, which
+   is the duplication #1402 removed by putting the name in the chip and the action here; the split has simply moved.
+   The escalation always names the goal now, because with the name gone from the chip nothing else on screen does before the
+   first move: the goal pill is gated on the first collect, and the first collect is a move, which retires this card. */
+function moveHintEscalation(name) {
+  if (!name) return null;
+  return 'Drag the pad to walk to ' + name;
 }
 function idleNudgeOn() {
   try {
     const b = moveHintEl() && moveHintEl().querySelector('b');
     if (!b || state._mvSeen) return;
     if (missionStep() !== 'stamp') return;
-    /* #1402 the card escalates to the destination only when nothing else on screen is naming it. The landmark chip
-       (#landmark-hint) already reads "Stamp - <name> - <dist>" whenever the spire is near, and the escalated card read the
-       same name and the same distance verbatim a hundred pixels below it - measured on the live build at 390 px: chip
-       "Stamp - Elysium Spire - 9 m", card "Drag the pad - Elysium Spire - 9 m". One line carries the destination, the other
-       carries the action. The card still names the destination whenever the chip is not up, which is the state that matters:
-       a player who has wandered out of the chip's range is exactly the one who needs to be told where to go. */
-    /* #1411 ask the screen, not the attribute. The chip's hidden flag is a property of the element; whether the player can
-       read it is a property of the screen, and the two disagreed: at wide widths the goal pill stands the chip's TEXT down
-       from CSS (style.css:1575) without touching the attribute, so a guard reading hidden would have called the chip up while
-       nothing named the destination on screen. Both surfaces are asked here, and the card escalates only when neither is on
-       screen - the wide-width case is exactly where escalating would repeat the pill a hundred pixels lower, which is the
-       duplication #1402 removed. The pill is asked as a surface, not by its words: #1322's refusal list already treats "the
-       goal pill is up" as the pill naming the spire, and its stamp states are all about the landmark. */
-    /* #1415 named for what it measures, not what it hopes: this is "has layout and is not [hidden]". An element hidden with
-       visibility:hidden keeps a non-zero width, so a surface hidden that way would still read as up here - six rules in
-       style.css hide these surfaces with visibility, and none of them is a state the card runs in today. If one ever is, this
-       is the line to revisit. */
-    const hasLayout = (e) => !!(e && !e.hidden && e.getBoundingClientRect().width > 0);
-    const chip = document.getElementById('landmark-hint'), chipText = document.getElementById('landmark-hint-text');
-    const pill = document.getElementById('first-goal');
-    const chipNames = hasLayout(chip) && hasLayout(chipText);
-    const pillNames = hasLayout(pill);
-    const line = (chipNames || pillNames) ? walkTip() : moveHintEscalation(state._lmName, state._lmDist);
+    /* #1424k the surface guard is gone, and so is the reason for it. #1402/#1411/#1415 asked whether the chip or the
+       goal pill already named the destination and stood this line down when one did, because the chip was naming the same
+       place and the same distance verbatim. The chip carries the distance alone now, and the pill cannot be up while this
+       card is (it is gated on the first collect, and a collect is a move, which retires the card), so for a player standing
+       still this line is the only thing that names the goal. What must not come back is a second sentence: this replaces
+       the card's line rather than joining it. */
+    const line = moveHintEscalation(state._lmName);
     if (line && b.textContent !== line) b.textContent = line;
   } catch (e) { /* a hint never fails a frame */ }
 }
@@ -4916,14 +4906,16 @@ function loop(t) {
           lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;
         }
         else { lh.hidden = true; lh.classList.remove('is-share'); if (mb) mb.hidden = true; }
-      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const nmPlace = landmarkPlaceName(nmShort); state._lmName = nmPlace; state._lmDist = dist; /* #599 the walk card's escalation reads these two numbers where they are computed, so the card and the chip cannot name different places or different distances */ /* #320 on a phone the chip is the instruction, so Hints on does not put the hundred-character legend in it: that player
+      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const nmPlace = landmarkPlaceName(nmShort); state._lmName = nmPlace; /* #1424k the walk card's escalation reads the name from where the chip computes it, so the two cannot
+         name different places. The distance stops here: the chip is the only line that prints one now, and #476 is the
+         precedent for deleting a number that is written and read nowhere. */ /* #320 on a phone the chip is the instruction, so Hints on does not put the hundred-character legend in it: that player
          gets the short stamp line like everyone else. The legend keeps its desktop rendering. */
       const phoneInstr = phoneHud && !state._remember;
       const hintsLine = 'Landmark (low-poly): ' + nm + ' · ' + dist + ' m' + ((state._passport && state._passport[state.city]) ? ' · ★ stamped in your passport' : ' · ☆ walk up to stamp it') + ((state._travFound && state._travFound[state.city]) ? ' · little traveler met' : ' · find the little traveler');
       const plainLine = nmPlace + ' · ' + metres(dist) + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '');
       /* #318 on a phone the chip IS the instruction, so it wins over the verbose Hints line: that line is a legend, and a
          legend rendered in a 306px chip is a wall of text that runs into the icon rail. */
-      const t = discovery.hudHint || (phoneInstr ? 'Stamp · ' + nmPlace + ' · ' + metres(dist) : (hintsOn ? hintsLine : plainLine));
+      const t = discovery.hudHint || (phoneInstr ? 'Stamp · ' + metres(dist) : (hintsOn ? hintsLine : plainLine));
       /* #318 whether the chip is carrying an INSTRUCTION is decided here, where the text is chosen, and recorded on the element:
        the phone rule used to test for a "Stamp · " prefix, so with Hints on - where the text is the long hints line - it read
        the chip as a bare distance and showed a player "17 m" with no words at all. */

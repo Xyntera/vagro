@@ -1,8 +1,10 @@
 /* #601 the line that names the destination was unreadable at the narrowest widths: at 320 the chip read
    "Stamp · Big Ben, Elizabeth Towe", clipped mid-word and running under the icon rail, measured on the live build at 320,
    360 and 393 (chip right edge 274/314/334 against a rail at 243/283/316 - it overlapped at all three).
-   The property: the chip names the landmark by its own name rather than its description, and its text is capped so it
-   cannot reach the rail. This test fails on 1315: there is no placeName and no cap. */
+   The property: any line that names the landmark names it by its own name rather than its description, and the chip's text
+   is capped so it cannot reach the rail. #1424k left the name to the card and the distance to the chip; both halves of that
+   property still hold, and the cap now binds on the discovery and share lines, which still print words.
+   This test fails on 1315: there is no placeName and no cap. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
@@ -39,11 +41,13 @@ for (const n of landmarks) {
   assert.ok(s.length > 0 && s.length <= n.length, 'short form is a non-empty prefix of ' + n);
 }
 
-/* the chip and the card both use it, so neither can name the place differently */
-assert.ok(app.includes('const nmPlace = landmarkPlaceName(nmShort);'), 'the phone line derives the short name once');
-assert.ok(app.includes("'Stamp · ' + nmPlace + ' · ' + metres(dist)"), 'the chip names the place, with the unit glued to the number (#604)');
-assert.ok(app.includes('state._lmName = nmPlace;'), 'and the walk card gets the same name');
-assert.ok(!app.includes("'Stamp · ' + nmShort + ' · '"), 'the long name is no longer what the chip says');
+/* the short name is derived once, and it is the card's line that prints it now: #1424k gave the chip the distance and the
+   card the goal, so a long name can only ever reach the card, which wraps */
+assert.ok(app.includes('const nmPlace = landmarkPlaceName(nmShort);'), 'the short name is derived once');
+assert.ok(app.includes("'Stamp · ' + metres(dist)"), 'the chip prints what to do and how far, with the unit glued to the number (#604)');
+assert.ok(!app.includes("'Stamp · ' + nmPlace"), 'and no longer prints the place name, which the card owns');
+assert.ok(app.includes('state._lmName = nmPlace;'), 'and the walk card gets that same short name');
+assert.ok(!app.includes("'Stamp · ' + nmShort + ' · '"), 'the long name is never what a chip line says');
 
 /* and the text is capped short of the icon rail at every phone width */
 /* #603 the cap that actually binds is the compact chip's own rule, and the box it sits in is 26 px wider than the text

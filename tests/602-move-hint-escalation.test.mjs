@@ -1,8 +1,12 @@
 /* #599 the walk card's escalation. #366 shipped an eight-second nudge meant to swap the card's second line, and it queried
    a <span> the card has never had, so the one thing a stuck player is ever told never changed: measured live, a marked
    account at phone size that touched nothing read "Drag the pad to walk." at 2, 8, 14, 20, 26, 32, 40, 50, 60 and 70
-   seconds. The nudge now names what to walk to, from the same two numbers the chip uses.
-   This test fails on the shipped build: there is no moveHintEscalation, and idleNudgeOn still writes to a span. */
+   seconds. The nudge now names what to walk to, from the same name the chip computes.
+   This test fails on the shipped build: there is no moveHintEscalation, and idleNudgeOn still writes to a span.
+
+   #1424k moved the distance out of this line. The chip prints "Stamp - 9 m" and this line prints "Drag the pad to walk to
+   <place>", so the two never print the same measurement twice; the signature lost dist with it, and the property this file
+   guards is unchanged - the escalation names the goal, in one sentence, on the card's own <b>. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
@@ -15,25 +19,21 @@ assert.ok(card.includes('<b>'), 'the card has its one line in a <b>');
 assert.ok(!card.includes('<span'), 'and no span for a second line, which is what the old nudge wrote to');
 
 /* the escalation, evaluated as the function it is rather than matched as text */
-/* #604 the line prints its distance through metres(), so the helper comes with it: the unit is glued to the number and the
-   expected strings below carry a non-breaking space. */
-const mAt = app.indexOf('function metres(');
-assert.ok(mAt > 0, 'the distance helper exists');
-const metres = new Function(app.slice(mAt, app.indexOf('\n}', mAt) + 2) + '\nreturn metres;')();
 const at = app.indexOf('function moveHintEscalation(');
 assert.ok(at > 0, 'the escalation exists');
 const body = app.slice(at, app.indexOf('\n}', at) + 2);
-const moveHintEscalation = new Function('metres', body + '\nreturn moveHintEscalation;')(metres);
-assert.equal(moveHintEscalation('Elysium Spire', 9), 'Drag the pad · Elysium Spire · 9\u00a0m', 'it names the place and the distance');
-assert.equal(moveHintEscalation('Eiffel Tower', 36.9), 'Drag the pad · Eiffel Tower · 37\u00a0m', 'and rounds the distance the way the chip does');
-assert.equal(moveHintEscalation('Big Ben, Elizabeth Tower', 12), 'Drag the pad · Big Ben, Elizabeth Tower · 12\u00a0m', 'a name with a comma needs no article');
-assert.equal(moveHintEscalation('', 9), null, 'no name, no claim');
-assert.equal(moveHintEscalation('Elysium Spire', NaN), null, 'no distance, no claim');
+const moveHintEscalation = new Function(body + '\nreturn moveHintEscalation;')();
+assert.equal(moveHintEscalation('Elysium Spire'), 'Drag the pad to walk to Elysium Spire', 'it names the place to walk to');
+assert.equal(moveHintEscalation('Big Ben'), 'Drag the pad to walk to Big Ben', 'a short name is used as it comes');
+assert.equal(moveHintEscalation(''), null, 'no name, no claim');
+assert.equal(moveHintEscalation(null), null, 'and a null name does not throw');
+/* the distance is not in this sentence: the chip prints one, and two measurements of the same walk is the duplication #1402
+   was about. Pinned as a property of the output, not of the source. */
+for (const n of ['Elysium Spire', 'Big Ben']) assert.ok(!/\d/.test(moveHintEscalation(n)), 'the card prints no second distance: ' + moveHintEscalation(n));
+assert.equal(moveHintEscalation.length, 1, 'and takes nothing but the name');
 
-/* the two numbers come from where the chip computes them, so the card and the chip cannot disagree */
-/* #601 the card now takes the chip's short place name rather than its full landmark name, which is the same number from the
-   same statement, so the intent of this pin is unchanged. */
-assert.ok(app.includes('const nmPlace = landmarkPlaceName(nmShort); state._lmName = nmPlace; state._lmDist = dist;'), 'the card reads the chip\'s own numbers');
+/* the name comes from where the chip computes it, so the card and the chip cannot name different places */
+assert.ok(app.includes('const nmPlace = landmarkPlaceName(nmShort); state._lmName = nmPlace;'), 'the card reads the chip\'s own name');
 
 /* and it only speaks to a player who has not walked and still has the stamp to do */
 const nudge = app.slice(app.indexOf('function idleNudgeOn('), app.indexOf('function idleNudgeOff('));
