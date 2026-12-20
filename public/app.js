@@ -8065,7 +8065,10 @@ function echoRender() {
   if (g.status === 'waiting') st = 'Waiting for another dancer to join… (the computer is available if nobody comes)';
   else if (g.status === 'finished') st = g.forfeit ? (g.winner === g.you ? 'They left - you win!' : 'Game over.') : g.draw ? "A draw - nobody's memory gave in!" : (g.winner === g.you ? 'You remembered best - you win!' : names[g.winner] + ' remembered best.');
   else if (g.phase === 'watch') st = 'Round ' + g.round + ' - watch the ' + g.seqLen + ' moves…';
-  else st = 'Round ' + g.round + ' - tap the ' + g.seqLen + ' moves in order' + (g.submitted[g.you] ? ' (submitted - waiting for ' + (names[1 - g.you] || 'the other dancer') + ')' : '') + ' · ' + Math.ceil(g.inputMs / 1000) + 's';
+  /* #1427 the seconds are the time left to tap, so they belong to a player who can still tap. Once this player has submitted
+     they are waiting on the other dancer - the computer answers in about four seconds - and a countdown ticking through that
+     gap tells them to hurry while nothing they can do matters. The clock stays in the line only where the player still has it. */
+  else st = 'Round ' + g.round + ' - tap the ' + g.seqLen + ' moves in order' + (g.submitted[g.you] ? ' (submitted - waiting for ' + (names[1 - g.you] || 'the other dancer') + ')' : ' · ' + Math.ceil(g.inputMs / 1000) + 's');
   $('echo-status').textContent = st;
   $('echo-leave').textContent = g.status === 'finished' ? 'Back to menu' : 'Leave game';
   // watch animation: play the served sequence once per round, big in the middle
@@ -8241,7 +8244,11 @@ function ludoRender() {
   const focusLabel = (() => { const a = document.activeElement; if (!(a && a.getAttribute && svg.contains(a))) return null; const l = a.getAttribute('aria-label'); return l ? l.replace(/,.*$/, '') : null; })();
   svg.innerHTML = ''; ludoHitPoints = [];
   const el = (t, a, parent) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (parent || svg).appendChild(e); return e; };
-  el('circle', { cx: 150, cy: 150, r: 128, fill: '#0f3a32', stroke: 'rgba(255,255,255,.2)' });
+  /* #1424j the play disc, and the thing the keyboard focus ring lights up. The disc's edge already sits at the play area's own
+     radius, so brightening that edge is the whole indication: no second circle to size, nothing to cross, and it cannot clip the
+     base quadrants because the edge is inside them by construction. CSS strokes it on #ludo-board:focus-visible; the rectangle
+     the global [tabindex] ring drew around the square box (#90, style.css:2181) is stood down for the board. */
+  el('circle', { cx: 150, cy: 150, r: 128, fill: '#0f3a32', stroke: 'rgba(255,255,255,.2)', class: 'ludo-disc' });
   for (let i = 0; i < 52; i++) {
     const a = (i / 52) * Math.PI * 2 - Math.PI / 2, safe = LUDO_SAFE.includes(i);
     el('circle', { cx: 150 + 118 * Math.cos(a), cy: 150 + 118 * Math.sin(a), r: safe ? 6 : 4.5, fill: i === 0 ? LUDO_COL[0] : i === 26 ? LUDO_COL[1] : safe ? '#ffd23f' : 'rgba(255,255,255,.25)' });

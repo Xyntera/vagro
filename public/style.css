@@ -2185,6 +2185,22 @@ html body button:focus-visible, html body [role="button"]:focus-visible, html bo
   box-shadow: 0 0 0 5px rgba(10, 14, 18, .85) !important;
 }
 
+/* #1424j the board's focus ring, shaped to what the board is. #90's catch-all just above paints every [tabindex] focus ring 3px
+   solid #ff8a2a with a 5px dark halo, and the board's box is a square larger than the playable circle, so that ring drew a frame
+   around the whole play area with four empty corners and crowded the turn line above it. The board keeps a visible indicator -
+   a focused element with no visible focus is worse than an ugly one - but circular and softer, and without the halo. Both
+   declarations carry !important because #90's do; this is that rule replaced for one element, not worked around. */
+html body #ludo-board:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+/* and the board's own disc lights up instead: its edge is already at the play area's radius, so the rim brightening is the
+   indication. No new geometry, nothing to size, and it cannot clip the base quadrants the way a ring drawn outside the disc did. */
+html body #ludo-board:focus-visible .ludo-disc {
+  stroke: rgba(255, 138, 42, .85) !important;
+  stroke-width: 2.5 !important;
+}
+
 /* #93 reduced motion: panels, toasts, chips and cards get no transition or keyframe animation at all (the older catch-all above only shortened them to 0.01ms) */
 @media (prefers-reduced-motion: reduce) {
   .lk-panel, .lk-side, .lk-toast, .lk-chip, .lk-gamecard, .lk-panel .lk-close, .lk-panel .lk-city-list > *, #stage-chip, #stage-chip *, #outing-handoff, #outing-handoff *, #discovery-hud, #discovery-hud *, #goal-bar, .lk-arrival, .lk-popup {
