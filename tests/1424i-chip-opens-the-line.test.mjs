@@ -1,16 +1,19 @@
-/* #1424i A player who reloads and walks back to the spire gets nothing from the chip.
+/* #1424i The card comes back when a player walks back to a landmark they left a line at.
 
-   The card shows the line correctly on a real arrival - the stamp card calls postcardsShow as it opens - and after a reload it
-   is reachable through Passport, current city, "Share this card". But "the line I left here" is exactly the thing someone
-   would expect to find by going back to where they left it, and the chip is the player asking.
+   The first version of this gave the landmark chip a data-reopen state so a tap on it reopened the card. Main's read found it
+   dead by construction: when the player is stamped the chip's writer hides the meet-link button, and #landmark-hint-text is
+   display:none whenever the goal surfaces are up (style.css:1586 keys on #first-goal:not([hidden]), 1587 on
+   #daily-line:not([hidden]), #327). The chip's border box is 0 wide by 44 tall, so it contains no point, elementFromPoint at
+   its centre returns the canvas, and hidden:false with pointer-events:auto proved nothing at all.
 
-   THE CHANGE: when the player is standing on a landmark they have already stamped AND has a line of their own there, the chip
-   opens the card. The fact is asked for once per city, the first time they are close enough - not every frame, and not on
-   every arrival, because a card in the face every time they walk past is the opposite of what the chip is for. A failed read
-   records the city with no line rather than retrying, so a dead request cannot become a request per frame.
+   THE CHANGE: the state is deleted rather than repaired - no data-reopen, no CSS rule, no extra clause in the click handler.
+   The door already exists; what stopped it firing on a walk-back is that _lmArrived is set on entry and never cleared. So a
+   re-entry to a landmark the player has stamped, where they have a line of their own, reopens the stamp card - the card, not
+   the whole arrival - once per crossing, and only when no other panel is up.
 
-   WHAT THIS TEST CANNOT SEE: it reads the source. It cannot prove the card opens on a tap - that is a rig walk back to the
-   spire with a line already left - and it cannot see whether the chip is styled as tappable, which is CSS and a frame. */
+   WHAT THIS TEST CANNOT SEE: it reads the source. That the card appears on a real walk back is a rig that stamps, writes a
+   line, steps off and walks in again, and the probe that settles whether something can be tapped at all is
+   getBoundingClientRect().width > 0 plus elementFromPoint at its centre returning the element meant - not an attribute read. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,34 +21,34 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
 
-test('the fact is asked for once per city, and only while standing on the landmark', () => {
-  /* bounded by the next anchor in the frame loop, not by a guessed length */
+const blockOf = () => { const at = app.indexOf('const lmGap = gapToBase('); return app.slice(at, app.indexOf('if (state._fgDist !== dist', at)); };
+
+test('the dead chip state is gone, not repaired', () => {
+  assert.ok(!app.includes('data-reopen'), 'no attribute write survives in the client');
+  assert.ok(!css.includes('data-reopen'), 'and no rule styles it');
+  assert.ok(!/dataset\.reopen/.test(app), 'and nothing reads it');
+});
+
+test('a re-entry with a line of their own opens the card, once per crossing', () => {
   const at = app.indexOf('const lmGap = gapToBase(');
-  const block = app.slice(at, app.indexOf('if (state._fgDist !== dist', at));
-  assert.ok(at > 0 && block.includes('myLineHere(state.city)'), 'the read happens where the landmark gap is known');
-  assert.match(block, /lmGap <= 1\.5 && stampedHere && state\.account && state\._lineCity !== state\.city/, 'only on the footprint, only when stamped, and only once per city');
-  assert.match(block, /state\._lineCity = state\.city; myLineHere\(state\.city\);/, 'the city is marked before the read, so a failure cannot retry every frame');
+  const block = blockOf();
+  assert.ok(at > 0 && block.length > 0, 'the re-entry check sits where the landmark gap is known');
+  assert.match(block, /if \(lmGap > 2\.5\) state\._lmBack = false;/, 'stepping well off the footprint arms it again');
+  assert.match(block, /lmGap <= 1\.5 && stampedHere && !state\._lmBack && state\._lineHere === true && state\._lineCity === state\.city/, 'only on the footprint, only stamped, only with a line known for this city, only once');
+  assert.match(block, /reopenStampCard\(\)/, 'and it opens the card, not the whole arrival');
+  assert.ok(!/showArrival\(/.test(block), 'the arrival - which stamps, awards and announces - is not re-run');
 });
 
-test('the chip opens the card in that state as well as in share mode', () => {
-  assert.match(app, /if \(lh\.classList\.contains\('is-share'\) \|\| lh\.dataset\.reopen === '1'\) reopenStampCard\(\)/, 'both ways in reach the same card');
-  assert.match(app, /lh\.dataset\.reopen = reopen \? '1' : ''/, 'and the flag is cleared the moment the player steps off');
+test('the arrival itself counts as a crossing, so one walk in cannot open the card twice', () => {
+  assert.match(app, /state\._lmArrived = true; state\._lmBack = true; showArrival\(nm\)/, 'the arrival frame marks the crossing');
 });
 
-test('posting a line teaches the chip at once, without waiting for a later read', () => {
-  /* the fact is cached per city, and a player who comes near the landmark before they have written anything caches a no.
-     The send handler is the one place that knows the write succeeded, so it sets the fact there. */
-  const at = app.indexOf("pushToast('Postcard left here')");
-  const block = app.slice(at, app.indexOf('} catch (e)', at));
-  assert.match(block, /state\._lineHere = true; state\._lineCity = state\.city;/, 'the send handler records the line it just left');
+test('the line fact is asked once per city and recorded on send', () => {
+  const block = blockOf();
+  assert.match(block, /state\._lineCity !== state\.city\) \{ state\._lineCity = state\.city; state\._lineHere = null; myLineHere\(state\.city\);/, 'asked once per city, the old city\'s answer cleared before the read');
+  assert.match(app, /state\._lineHere = true; state\._lineCity = state\.city;/, 'and set the moment a line is written');
 });
 
-test('a failed read is a no, not a retry', () => {
-  const fn = app.slice(app.indexOf('async function myLineHere(city)'), app.indexOf('function reopenStampCard()'));
-  assert.match(fn, /catch \{ state\._lineHere = false; \}/, 'a dead request records no line');
-  assert.ok(!/setTimeout|setInterval/.test(fn), 'and does not schedule itself again');
-});
-
-test('the chip is tappable in that state', () => {
-  assert.match(css, /\.lk-landmark\[data-reopen="1"\] \{ pointer-events: auto; cursor: pointer;/, 'it has to receive the tap');
+test('the chip keeps its one way in', () => {
+  assert.match(app, /lh\.addEventListener\('click', \(\) => \{ if \(lh\.classList\.contains\('is-share'\)\) reopenStampCard\(\); \}\)/, 'share mode is the only chip click path again');
 });
