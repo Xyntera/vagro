@@ -35,11 +35,14 @@ done
 # argument back as if it were a hash.
 # #1424w whichever argument is not here yet gets one fetch attempt, then both are required to be commits. A sha that is on
 # GitHub and not local must reach the commit test as "not fetched", not as "not a commit".
+# #1424x this backstop fetch is unauthenticated, so on a private repo it cannot succeed on its own: the tail's authenticated
+# fetch runs first on both paths. It is here so a local sha that is merely absent gets one more attempt, and the message below
+# says which attempt failed rather than letting a reader assume the fetch was authenticated.
 for x in "$TSHA" "$BSHA"; do
   git cat-file -e "${x}^{commit}" 2>/dev/null || git fetch -q origin "$x" 2>/dev/null || true
 done
 for x in "$TSHA" "$BSHA"; do
-  git cat-file -e "${x}^{commit}" 2>/dev/null || { echo "TREE MISMATCH: '$x' is not a commit in this repository after a fetch"; exit 1; }
+  git cat-file -e "${x}^{commit}" 2>/dev/null || { echo "TREE MISMATCH: '$x' is not a commit in this repository after one unauthenticated fetch attempt (the caller fetches with credentials first)"; exit 1; }
 done
 TT=$(git rev-parse --verify --quiet "$TSHA^{tree}" 2>/dev/null)
 BT=$(git rev-parse --verify --quiet "$BSHA^{tree}" 2>/dev/null)

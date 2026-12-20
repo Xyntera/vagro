@@ -120,13 +120,17 @@ echo "mergeable: ${MSTATUS:-null}"
 # and the operator's next move is to re-run the check, which is the habit that ends in a bypass. Read all the runs for this
 # sha: any completed success is the evidence the suite passed on this tree; otherwise wait while any run is still going;
 # otherwise report the latest by start time.
-CS=""; for i in $(seq 1 30); do
-  CS=$(curl -s -H "$AH" "$API/commits/$SHA/check-runs" | jq -r '[.check_runs[]? | select(.name=="suite")]
+# #1424x the selection lives in one variable so a recorded payload can exercise it (tests/suite-selection.test.mjs).
+# The app filter matters because any app with write access can post a check named "suite"; this gate wants the workflow's.
+SUITE_FILTER='.name=="suite" and (.app.slug // "") == "github-actions"'
+SUITE_JQ='[.check_runs[]? | select('"$SUITE_FILTER"')]
     | if length == 0 then ""
       elif any(.[]; .status == "completed" and .conclusion == "success") then "completed success"
       elif any(.[]; .status != "completed") then "pending"
       else (sort_by(.started_at // .completed_at // "") | reverse | .[0] | "\(.status) \(.conclusion)")
-      end')
+      end'
+CS=""; for i in $(seq 1 30); do
+  CS=$(curl -s -H "$AH" "$API/commits/$SHA/check-runs" | jq -r "$SUITE_JQ")
   case "$CS" in completed*) break;; esac
   sleep 8
 done
@@ -134,6 +138,12 @@ echo "github check: ${CS:-none}"
 case "$CS" in
   "completed success") ;;
   "") fail "no suite check reported for $SHA (workflow missing or disabled)";;
+  # #1424x a bounded wait that expired is a timeout, not a verdict. Saying "did not pass: pending" asserts something about a run
+  # that never finished, and sends the reader to the release instead of the runner. Name the run that was still going.
+  pending) PEND=$(curl -s -H "$AH" "$API/commits/$SHA/check-runs" | jq -r '[.check_runs[]? | select('"$SUITE_FILTER"')]
+      | sort_by(.started_at // .completed_at // "") | reverse | .[0]
+      | "\(.status) since \(.started_at // "never started")"')
+    fail "the suite check for $SHA was still pending after 240 seconds of waiting (newest run: ${PEND:-none}). Nothing merged, nothing built. This is a timeout, not a verdict - look at the runner and at GitHub, not at the release.";;
   *) fail "the GitHub suite did not pass: $CS";;
 esac
 TSHA=$SHA  # #1424o the sha the suite ran on, kept before $SHA is reassigned to the merge
