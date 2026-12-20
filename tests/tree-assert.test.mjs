@@ -22,6 +22,9 @@ const helper = readFileSync(script, 'utf8');
    before the fetch and read the unresolvable sha as a different tree, refusing a correct release for the wrong reason. */
 assert.match(helper, /git cat-file -e "\$\{BSHA\}\^\{commit\}" 2>\/dev\/null \|\| git fetch -q origin "\$BSHA"/, 'the built sha is fetched when it is not local, before it is resolved');
 assert.match(helper, /git rev-parse --verify --quiet "\$BSHA\^\{tree\}"/, 'and resolved with --verify, so an absent object reads as unreadable rather than echoing the argument');
+/* #1424v a full commit id, not something that resolves to one: a branch name would compare the built tree with itself */
+assert.match(helper, /\[ "\$\{#x\}" -eq 40 \]/, 'both arguments must be a 40-character commit id');
+assert.match(helper, /git cat-file -e "\$\{x\}\^\{commit\}"/, 'and must be a commit in this repository, not a tree or a missing object');
 /* the helper runs git in its own working directory, so it is exercised inside the throwaway repo, not in this one */
 const run = (a, b) => {
   try { execFileSync('bash', [script, a, b], { cwd: dir, encoding: 'utf8' }); return 0; }
@@ -64,5 +67,12 @@ const pr = readFileSync(new URL('../ops/deploy/deploy-pr.sh', import.meta.url), 
 assert.match(pr, /RID="run-\$\(date \+%s\)-\$\$"/, 'the gate makes one run id');
 assert.match(pr, /"\$RID" > \/tmp\/deploy-manifest/, 'and writes it into the manifest');
 assert.match(pr, /"\$RID" "\$\(date \+%s\)" "" > \/tmp\/deploy-state/, 'and into the state file, so the two cannot disagree');
+
+/* #1424v every printed claim requires non-empty, and shaped like the thing it claims */
+assert.match(repo, /\[ -n "\$SELFHEAD" \] \|\| fail/, 'the identity check refuses when HEAD:$SELFREL cannot be resolved, rather than passing on two empty strings');
+assert.ok(!/rm -f "\$S"; exit 1/.test(repo), 'no exit bypasses fail() and leaves the manifest behind');
+assert.equal((repo.match(/no Heroku token/g) || []).length, 2, 'both token refusals exist');
+assert.ok(!/no Heroku token in HEROKU_API_TOKEN \(or HEROKU_TOKEN_FILE\)"; exit 1/.test(repo), 'and both go through fail(), so the manifest dies with the run');
+assert.match(repo, /\[ "\$MSTATUS" = "true" \] \|\| fail "PR #\$PR is not mergeable/, 'the tail refuses a PR that cannot merge before it polls for a check that cannot exist');
 
 console.log('tree assert: the deployed tree is the tested tree');

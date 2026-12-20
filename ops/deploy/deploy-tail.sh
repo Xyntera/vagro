@@ -1,5 +1,8 @@
 #!/bin/bash
 DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)  # #416 the gate calls its own copies, not whatever sits in the home directory
+# RULE, and every clause below is an instance of it: EVERY PRINTED CLAIM REQUIRES NON-EMPTY, AND SHAPED LIKE THE THING IT CLAIMS.
+# A hash check passes on two empty strings; a sha argument that resolves accepts a branch name; a manifest with no run id is
+# another release's evidence. The print is what a human reads, so the print is what has to be impossible to satisfy falsely.
 # Second half of the deploy gate: poll the GitHub "suite" check for the sha the gate pushed, merge the PR,
 # deploy the MERGED sha to Heroku, delete the branch, print DEPLOYED. Split out because a bash window here is
 # 120 s and the whole loop takes about three minutes; /tmp/deploy-state carries sha, branch and PR so nothing
@@ -30,6 +33,10 @@ SELFHEAD=$(git rev-parse "HEAD:$SELFREL" 2>/dev/null)
 INVOKER=$(tr '\0' ' ' < "/proc/$PPID/cmdline" 2>/dev/null)
 echo "deploy script: $SELF (sha256 ${SELFSUM:-unreadable})"
 echo "invoked by:    ${INVOKER:-unknown} (pid $PPID)"
+# #1424v two empty strings are equal: without the -n the check passes whenever HEAD:$SELFREL cannot be resolved, and the line
+# prints "matches HEAD:ops/... ()" with nothing behind it. Every printed claim requires non-empty, and shaped like the thing it
+# claims - the same clause manifest_check already had.
+[ -n "$SELFHEAD" ] || fail "cannot resolve HEAD:$SELFREL, so the script that is running cannot be shown to be the committed one. Nothing merged, nothing built."
 [ "$(git hash-object "$SELF" 2>/dev/null)" = "$SELFHEAD" ] || fail "the script that is running is not the script at HEAD (HEAD:$SELFREL is ${SELFHEAD:-absent}). Nothing merged, nothing built."
 echo "script identity: matches HEAD:$SELFREL (${SELFHEAD:0:12})"
 # #1424j the manifest is measured at gate time and the tree is staged at deploy time, so it is measured again here, on the sha
@@ -77,8 +84,7 @@ if [ "$ALREADY" = "true" ] && [ -n "$ASHA" ]; then
   # A closed-and-merged PR may only be resumed when the commit about to be built is the merge THIS gate recorded. Anything
   # else - merged by another actor, merged at a different sha, no sha recorded - is the hole that shipped a superseded PR.
   if [ -z "$MGATE" ] || [ "$MGATE" != "$ASHA" ]; then
-    echo "REFUSING: PR #$PR is merged as $ASHA but this gate recorded no merge of its own (recorded: ${MGATE:-none}). Nothing merged, nothing deployed."
-    rm -f "$S"; exit 1
+    fail "PR #$PR is merged as $ASHA but this gate recorded no merge of its own (recorded: ${MGATE:-none}). Nothing merged, nothing deployed."
   fi
   echo "PR #$PR was merged as $ASHA by this gate (recorded) - skipping the check and the merge, going to the build"
   # #1424o the guard is the tree, not the path list: a squash merge is a different commit by design, so the only honest tie
@@ -88,7 +94,7 @@ if [ "$ALREADY" = "true" ] && [ -n "$ASHA" ]; then
   SHA=$ASHA
   manifest_check "$SHA"
   H="${HEROKU_API_TOKEN:-$(cat "${HEROKU_TOKEN_FILE:-$HOME/.vault/heroku-api-token-little-kerala-glaqz-a00d76/password}" 2>/dev/null)}"
-[ -n "$H" ] || { echo "BLOCKED: no Heroku token in HEROKU_API_TOKEN (or HEROKU_TOKEN_FILE)"; exit 1; }; A=c52e760e-4426-42a2-9efb-780f670dafe5
+[ -n "$H" ] || fail "no Heroku token in HEROKU_API_TOKEN (or HEROKU_TOKEN_FILE)"; A=c52e760e-4426-42a2-9efb-780f670dafe5
   BG=/tmp/bid-$$; rm -rf "$BG"; mkdir -p "$BG"; git archive "$SHA" | tar -x -C "$BG" 2>/dev/null; echo "${SHA:0:7}" > "$BG/build-id.txt"; tar -czf /tmp/src.tgz -C "$BG" .; rm -rf "$BG"
   R=$(curl -s -X POST https://api.heroku.com/apps/$A/sources -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3")
   PUT=$(echo "$R"|jq -r .source_blob.put_url); GET=$(echo "$R"|jq -r .source_blob.get_url)
@@ -98,6 +104,17 @@ if [ "$ALREADY" = "true" ] && [ -n "$ASHA" ]; then
   [ "$S3" = "succeeded" ] || fail "Heroku build $BID ended $S3 for $SHA (main already has the merge)"
   rm -f "$S" /tmp/deploy-manifest; echo "DEPLOYED $SHA via PR #$PR"; exit 0
 fi
+# #1424v a conflicting PR has no merge ref, so GitHub never creates a pull_request workflow for it and no suite check can ever
+# exist: the poll below would wait four minutes to report a missing check when the real answer is that the PR cannot merge. On
+# 21 Dec that cost an hour and two pointless reopens. GitHub returns mergeable null while it computes, so that gets a short retry
+# rather than an instant refusal.
+for i in $(seq 1 6); do
+  MSTATUS=$(curl -s -H "$AH" "$API/pulls/$PR" | jq -r '.mergeable // "null"')
+  [ "$MSTATUS" != "null" ] && break
+  sleep 5
+done
+echo "mergeable: ${MSTATUS:-null}"
+[ "$MSTATUS" = "true" ] || fail "PR #$PR is not mergeable (mergeable=$MSTATUS, state=$(curl -s -H "$AH" "$API/pulls/$PR" | jq -r '.merge_state_status // "?"')). A conflicting PR gets no workflow run, so no suite check can exist and nothing can be merged here. Rebuild the release commit on current main and re-gate."
 CS=""; for i in $(seq 1 30); do
   CS=$(curl -s -H "$AH" "$API/commits/$SHA/check-runs" | jq -r '.check_runs[]? | select(.name=="suite") | "\(.status) \(.conclusion)"' | head -1)
   case "$CS" in completed*) break;; esac
@@ -125,7 +142,7 @@ manifest_check "$MSHA"
 curl -s -X DELETE -H "$AH" "$API/git/refs/heads/$BR" >/dev/null 2>&1
 SHA=$MSHA
 H="${HEROKU_API_TOKEN:-$(cat "${HEROKU_TOKEN_FILE:-$HOME/.vault/heroku-api-token-little-kerala-glaqz-a00d76/password}" 2>/dev/null)}"
-[ -n "$H" ] || { echo "BLOCKED: no Heroku token in HEROKU_API_TOKEN (or HEROKU_TOKEN_FILE)"; exit 1; }; A=c52e760e-4426-42a2-9efb-780f670dafe5
+[ -n "$H" ] || fail "no Heroku token in HEROKU_API_TOKEN (or HEROKU_TOKEN_FILE)"; A=c52e760e-4426-42a2-9efb-780f670dafe5
 BG=/tmp/bid-$$; rm -rf "$BG"; mkdir -p "$BG"; git archive "$SHA" | tar -x -C "$BG"; echo "${SHA:0:7}" > "$BG/build-id.txt"; tar -czf /tmp/src.tgz -C "$BG" .; rm -rf "$BG"
 R=$(curl -s -X POST https://api.heroku.com/apps/$A/sources -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3")
 PUT=$(echo "$R"|jq -r .source_blob.put_url); GET=$(echo "$R"|jq -r .source_blob.get_url)
