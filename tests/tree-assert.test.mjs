@@ -25,7 +25,7 @@ assert.match(helper, /git cat-file -e "\$\{x\}\^\{commit\}" 2>\/dev\/null \|\| g
    fetch, so a merge commit that is on GitHub and not yet here was rejected at the commit test and the fetch never ran - it
    failed closed with the wrong reason, which is what #1424r exists to stop. Proven by position, not by the presence of lines. */
 assert.ok(helper.indexOf('is not a full commit id') < helper.indexOf('git fetch -q origin "$x"'), 'the shape check runs before any fetch');
-assert.ok(helper.indexOf('git fetch -q origin "$x"') < helper.indexOf('is not a commit in this repository after a fetch'), 'and the commit test runs after it, so an unfetched object reaches it as unfetched');
+assert.ok(helper.indexOf('git fetch -q origin "$x"') < helper.indexOf('is not a commit in this repository after one unauthenticated fetch attempt'), 'and the commit test runs after it, so an unfetched object reaches it as unfetched');
 assert.match(helper, /git rev-parse --verify --quiet "\$BSHA\^\{tree\}"/, 'and resolved with --verify, so an absent object reads as unreadable rather than echoing the argument');
 /* #1424v a full commit id, not something that resolves to one: a branch name would compare the built tree with itself */
 assert.match(helper, /\[ "\$\{#x\}" -eq 40 \]/, 'both arguments must be a 40-character commit id');
@@ -50,7 +50,7 @@ try {
   let msg = '';
   try { execFileSync('bash', [script, a, 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef'], { cwd: dir, encoding: 'utf8' }); }
   catch (e) { msg = String(e.stdout || ''); }
-  assert.match(msg, /after a fetch/, 'an absent object is reported as absent after the fetch, not as a bad argument');
+  assert.match(msg, /after one unauthenticated fetch attempt/, 'an absent object is reported as absent after the fetch attempt, not as a bad argument, and the message says the attempt was unauthenticated because on a private repo it cannot succeed on its own');
 } finally { rmSync(dir, { recursive: true, force: true }); }
 
 /* #1424p the running script must be the committed script, and the log must say which one ran */
