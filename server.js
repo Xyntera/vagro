@@ -1933,7 +1933,12 @@ async function handleApi(req, res, url, parts) {
         const text = String(body.body || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, CHAT_MAX_LEN);
         if (!text) return send(res, 400, { error: 'message is empty' });
         if (Safety.badWords(text) || Safety.contactInfo(text)) return send(res, 422, { error: 'keep it friendly: no bad words, links or phone numbers' });
-        const m = { id: ++chatSeq, at: new Date(now).toISOString(), sender: player.id, name: player.name, body: text };
+        /* #1404 a marked account is not a person in the room. #428 hides marked accounts from the world - the city count
+           and activePlayersInCity both filter them - but the room kept every sender, so one message from a rig was readable
+           by every real player in it, on the one surface whose whole premise is that other people are here. The message
+           carries its sender's marker and the reader drops it, the same shape as #428: a marked viewer still sees marked
+           senders, so two rigs can test a conversation with each other and nobody else ever reads one. */
+        const m = { id: ++chatSeq, at: new Date(now).toISOString(), sender: player.id, name: player.name, body: text, marked: !!player.testMarker };
         const r = chatRoom(room); r.msgs.push(m); if (r.msgs.length > CHAT_KEEP) r.msgs.splice(0, r.msgs.length - CHAT_KEEP);
         /* #1375 the arrival mark is written where the fact is known - the message was accepted - not at the top of the
            route. It used to run before the rate-limit check and before any validation, so a 429, an empty body, an unknown
@@ -1951,7 +1956,9 @@ async function handleApi(req, res, url, parts) {
         const room = String(url.searchParams.get('room') || '');
         if (!CHAT_ROOM_RE.test(room)) return send(res, 400, { error: 'unknown chat room' });
         const aq = url.searchParams.get('after'); const after = aq && /^\d+$/.test(aq) ? Number(aq) : 0;
-        const msgs = chatRoom(room).msgs.filter(m => m.id > after);
+        const viewerMarked = !!player.testMarker; /* #1404 see the writer: a marked sender is only
+           visible to a marked reader */
+        const msgs = chatRoom(room).msgs.filter(m => m.id > after && (!m.marked || viewerMarked));
         const hide = SOCIAL ? await blockedSet(player.id, msgs.map(m => m.sender)) : new Set(); /* blocked people stay hidden, same rule as DMs */
         return send(res, 200, { messages: msgs.filter(m => !hide.has(m.sender)) });
       }
