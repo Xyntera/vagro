@@ -3656,8 +3656,13 @@ function bindInput() {
         const items=focusableIn(dialog);
         if(!items.length){e.preventDefault();dialog.focus({preventScroll:true});return;}
         const first=items[0],last=items[items.length-1],active=document.activeElement;
-        if(e.shiftKey&&(active===first||!dialog.contains(active))){e.preventDefault();last.focus({preventScroll:true});}
-        else if(!e.shiftKey&&(active===last||!dialog.contains(active))){e.preventDefault();first.focus({preventScroll:true});}
+        /* #1424j `contains` is true when the active element IS the dialog, so focus resting on the panel container fired
+           neither branch and the browser's native Shift+Tab ran from the container - which, with every other surface hidden
+           under .lk-panel-open, walked focus out of the document instead of wrapping. The container is not "inside" for
+           wrapping: treat it as outside so both branches wrap. */
+        const inside=active&&active!==dialog&&dialog.contains(active);
+        if(e.shiftKey&&(active===first||!inside)){e.preventDefault();last.focus({preventScroll:true});}
+        else if(!e.shiftKey&&(active===last||!inside)){e.preventDefault();first.focus({preventScroll:true});}
       }
     }
     if(worldInputOwned())return;
@@ -8258,12 +8263,12 @@ function ludoRender() {
      board entirely (home, or the game ended), the panel takes focus rather than the body, so Tab continues inside it. */
   if (focusLabel) {
     const again = [...svg.querySelectorAll('circle[aria-label]')].find(c => String(c.getAttribute('aria-label')).replace(/,.*$/, '') === focusLabel);
-    /* only a MOVABLE piece can take focus - the movable branch is what gives it a tabindex - and the piece you just moved is
-       usually not movable any more because the turn has passed. Calling focus() on a node without a tabindex does nothing at
-       all, which is how the first version of this left the player on the body. So: the piece if it can take focus, the panel
-       otherwise. */
-    const target = (again && again.getAttribute('tabindex') !== null) ? again : $('panel-ludo');
-    try { target.focus({ preventScroll: true }); } catch (e) {}
+    /* the property is "focus lands", not "a tabindex attribute exists": call focus and see. The piece you just moved is usually
+       not movable any more - the turn has passed - so it cannot take focus, and the board takes it instead of the panel. The
+       board is inside the dialog, so the Tab trap still wraps from it, the next Tab reaches the first movable piece rather
+       than the Close button, and nothing shifts under a screen reader that is reading the log. */
+    if (again) { try { again.focus({ preventScroll: true }); } catch (e) {} }
+    if (!again || document.activeElement !== again) { try { $('ludo-board').focus({ preventScroll: true }); } catch (e) {} }
   }
   const T = (x, y, t, fill) => { const e = el('text', { x, y, 'text-anchor': 'middle', fill, 'font-size': 11, 'font-weight': 700 }); e.textContent = t; };
   T(60, 100, names[0].slice(0, 14), '#ffb3ab'); T(240, 200, names[1].slice(0, 14), '#a9cdf5');
