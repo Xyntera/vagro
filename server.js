@@ -1860,7 +1860,7 @@ async function handleApi(req, res, url, parts) {
       const makeFriends = async (a, b) => { await setF(a, 'friends', [...new Set([...arr(a, 'friends'), b.id])].slice(-FCAP)); await setF(b, 'friends', [...new Set([...arr(b, 'friends'), a.id])].slice(-FCAP)); await setF(a, 'friendIn', pullOne(arr(a, 'friendIn'), b.id)); await setF(a, 'friendOut', pullOne(arr(a, 'friendOut'), b.id)); await setF(b, 'friendIn', pullOne(arr(b, 'friendIn'), a.id)); await setF(b, 'friendOut', pullOne(arr(b, 'friendOut'), a.id)); };
       if (action === 'friend-request') {
         const nm = String(body.handle || body.name || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().replace(/^@/, '').slice(0, 24);
-        if (!nm) return send(res, 400, { error: 'type a username' });
+        if (!nm) return send(res, 400, { error: 'Type a username or @handle first.' }); /* #1420 it accepts a handle too, and this is the line a player sees if they tap Add on an empty box */
         /* #242 a handle is unique, so it is tried first; a name still works while a player has not claimed one */
         const byHandle = (await store.findByHandle(nm, !!player.testMarker)).filter(x => x.id !== player.id);
         let found = byHandle;
@@ -1869,8 +1869,8 @@ async function handleApi(req, res, url, parts) {
           if (byName.length > 1) return send(res, 409, { error: 'More than one player has that name', matches: byName.map(x => ({ id: x.id, name: x.name, handle: x.handle || null })) });
           found = byName;
         }
-        if (!found.length) return send(res, 404, { error: 'no player has that name or handle' });
-        const t = await store.getPlayer(found[0].id); if (!t) return send(res, 404, { error: 'no player has that username' });
+        if (!found.length) return send(res, 404, { error: 'No player has that name or handle. Check the spelling.' });
+        const t = await store.getPlayer(found[0].id); if (!t) return send(res, 404, { error: 'That player could not be loaded. Try again.' }); /* #1420 the old line said no player had that username; this branch is the case where one does and the record will not load */
         if (arr(player, 'friends').includes(t.id)) return send(res, 200, { ok: true, status: 'already friends', name: t.name, handle: t.handle || null });
         if (arr(player, 'friendIn').includes(t.id)) { await makeFriends(player, t); return send(res, 200, { ok: true, status: 'friends', name: t.name, handle: t.handle || null }); }
         if (arr(t, 'friendIn').length >= FCAP || arr(player, 'friendOut').length >= FCAP) return send(res, 429, { error: 'too many pending requests' });
