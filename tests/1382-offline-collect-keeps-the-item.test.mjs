@@ -47,20 +47,24 @@ assert.ok(guard > 0, 'the offline guard exists');
 assert.ok(guard < body.indexOf('p.alive = false'), 'and comes before the pickup is consumed');
 assert.ok(guard < body.indexOf("markStep('pickup')"), 'and before the funnel mark');
 assert.ok(guard < body.indexOf('bumpGoal('), 'and before the goal is bumped');
-assert.match(body.slice(guard, guard + 700), /refuse\('Not saved - you are offline\./, 'it refuses with the same words');
+assert.match(body.slice(guard, body.indexOf('return;', guard)), /refuse\('Not saved - you are offline\./, 'it refuses with the same words'); /* to the return, not a fixed window: the comment above the refusal grows */
 
-/* #1384 the guard must set the hold BEFORE it refuses, or the render loop calls it sixty times a second: the pickup is still
-   alive, and the loop's skip list knows nothing about apiDown. Both the guard and the restore branch use the same hold, and it
-   is short enough not to lock every gem in the city. */
+/* #1384 the guard must hold the next attempt BEFORE it refuses, or the render loop calls it sixty times a second: the pickup
+   is still alive, and the loop's skip list knows nothing about apiDown. Both the guard and the restore branch hold it.
+
+   #1391 moved the property and this moved with it. The hold is no longer a three-second timestamp: a timer expires on its own,
+   and with the host asleep and onLine still true that expiry was another collect every three seconds - +15 on the counter each
+   time, against a server that never took it. It is now a pause released by an event, and tests/1391 pins both releases. What
+   this file still owns is the thing #1382b found: the guard holds the loop itself, and the restore branch holds it too. */
 const guardBlock = body.slice(guard, body.indexOf('return;', guard));
-assert.match(guardBlock, /state\._collectHoldUntil = Date\.now\(\) \+ 3000/, 'the guard holds the next attempt itself');
-assert.ok(guardBlock.indexOf('_collectHoldUntil') < guardBlock.indexOf('refuse('), 'and sets it before the refusal');
-assert.match(net, /state\._collectHoldUntil = Date\.now\(\) \+ 3000/, 'the restore branch holds it too, and for seconds not half a minute');
-assert.ok(!/_collectHoldUntil = Date\.now\(\) \+ 30000/.test(body), 'no half-minute hold is left anywhere in onCollect');
+assert.match(guardBlock, /state\._collectPaused = true/, 'the guard holds the next attempt itself');
+assert.ok(guardBlock.indexOf('_collectPaused') < guardBlock.indexOf('refuse('), 'and sets it before the refusal');
+assert.match(net, /state\._collectPaused = true/, 'the restore branch holds it too');
+assert.ok(!/_collectHoldUntil = Date\.now\(\) \+ 3000/.test(body), 'no three-second hold is left anywhere in onCollect');
 
-/* a reconnect ends the pause, or a player back online stands on a gem for the rest of the hold with nothing on screen */
+/* a reconnect ends the pause, or a player back online stands on a gem with nothing on screen */
 const online = app.slice(app.indexOf("window.addEventListener('online'"), app.indexOf("window.addEventListener('online'") + 400);
-assert.match(online, /state\._collectHoldUntil = 0/, 'the online handler clears the hold');
+assert.match(online, /state\._collectPaused = false/, 'the online handler releases the pause');
 
 /* the branch is a branch: the refusals the server really gave are not swept into it */
 assert.match(body, /if \(st === 410\)/, '410 still runs recovery');
