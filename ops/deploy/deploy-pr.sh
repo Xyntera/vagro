@@ -199,6 +199,30 @@ if [ "$RC" != 0 ] || [ "${FAIL:-x}" != 0 ] || [ "${PASS:-0}" -lt 1 ]; then
   # person re-runs it; that is the honest failure mode.
   block "suite not green (fail=$FAIL exit=$RC); failing files: $(echo $FILES | tr '\n' ' ')"
 fi
+# #1424j the gate's output is the release manifest: the pass count is the number in every report, so what the release actually
+# contains belongs in the same block. On 20 Dec a tree holding two unrelated changes was committed and deployed as one, and nothing
+# in the gate's output said so - the tree is clean by the time the gate runs, because this script commits everything first, so the
+# paths in the commit are what says it. The first version of this line read the commit from the build directory and printed
+# "touches 0 paths", which is the failure it exists to prevent: a line that looks like a manifest and says nothing. It reads from
+# the repo, which always has the commit.
+# The manifest carries its own inputs: the base it is measured from, the commit it is measured at, and the count. "0 paths" is
+# then a statement about a named pair of shas rather than an empty line, and a sha that cannot be resolved is a hard failure
+# instead of a list that is empty for the wrong reason - which is exactly how the first version printed "touches 0 paths".
+# Existence is asked with cat-file, not rev-parse: rev-parse --verify answers 0 for any well-formed 40-hex string, whether or not
+# the object exists, so an unknown sha came back looking resolved and the diff below was empty for the wrong reason - the same
+# failure as the first version's "0 paths". A ref is verified as a ref; a sha is proved to be an object before it is displayed.
+BASE=$(git -C "$REPO" rev-parse --verify --quiet --short origin/main 2>/dev/null || true)
+if git -C "$REPO" cat-file -e "${SHA}^{commit}" 2>/dev/null; then RELSHA=$(git -C "$REPO" rev-parse --short "$SHA"); else RELSHA=""; fi
+if [ -z "$RELSHA" ]; then block "the manifest cannot resolve $SHA in the repo, so this gate cannot say what the release contains"; fi
+if [ -z "$BASE" ]; then block "the manifest cannot resolve origin/main, so this gate cannot say what the release contains"; fi
+REL=$(git -C "$REPO" diff --name-only "$BASE" "$RELSHA" | sed '/^[[:space:]]*$/d' | tr '\n' ' ')
+RELC=$(printf '%s' "$REL" | wc -w)
+echo "release: $RELSHA touches $RELC path(s) since $BASE: $REL"
+if [ "$RELC" -eq 0 ]; then block "the manifest is empty: $RELSHA differs from $BASE in 0 paths, so this gate cannot say what the release contains"; fi
+DIRTYNOW=$(git -C "$REPO" status --porcelain | sed '/^[[:space:]]*$/d' | wc -l)
+AHEAD=$(git -C "$REPO" rev-list --count "$BASE".."$RELSHA" 2>/dev/null || echo '?')
+echo "tree: $DIRTYNOW uncommitted path(s), $AHEAD commit(s) ahead of $BASE at $RELSHA"
+if [ "${VAGRO_GATE_STRICT:-1}" = "1" ] && [ "$DIRTYNOW" -gt 0 ]; then block "the tree has $DIRTYNOW uncommitted path(s) at gate time, so the release contains more than $SHA"; fi
 echo "GATE GREEN for $SHA"; cd "$REPO"
 if [ -n "$GATE_ONLY" ]; then echo "GATE_ONLY: push and deploy skipped"; rm -rf "$G"; exit 0; fi
 # #416 the token comes from the environment first, so nothing secret lives in the repo; the vault path is only the
