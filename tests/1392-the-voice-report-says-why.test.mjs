@@ -47,13 +47,44 @@ assert.match(listener, /catch \(e\) \{/, 'the report catches the error it was gi
 assert.match(listener, /refuse\(refusalText\(e, 'Could not send report'\), 'voice', true\)/, 'a 4xx says the server words, and it is a refusal so the note follows');
 assert.ok(!/catch \{ refuse\('Could not send report'\); \}/.test(code), 'the bare catch is gone');
 
-/* and the sweep, by wrapper rather than by name. Every wrapper call site now speaks the route's words: the driver's Accept
-   (#1390) was the last exclusion and it has shipped, so the exclusion is gone with it. */
-for (const wrapper of ['stApi(', 'vApi(', 'dmApi(']) {
-  const lines = code.split('\n').filter(l => l.includes(wrapper) && /catch \{ (refuse|pushToast)\('/.test(l));
-  for (const l of lines) {
-    assert.ok(/refusalText/.test(l), wrapper + ' site still refuses flat: ' + l.trim().slice(0, 160));
+/* and the sweep, by wrapper rather than by name - and it fails when it finds nothing.
+
+   The first version of this sweep filtered lines for `catch { (refuse|pushToast)(`, which is a bare catch with no parameter.
+   No wrapper site has that shape any more: every one is `catch (e) { ... }`. Run against main it matched zero lines and passed
+   on emptiness - a guarantee nobody should trust, and the failure this file exists to stop, one level up. It now brace-matches
+   each wrapper call's enclosing catch, reads whatever form the catch takes, and asserts a floor on how many sites it found, so
+   an empty sweep is red rather than green. */
+const bodyAt = (src, at) => {
+  const open = src.indexOf('{', at);
+  let depth = 0, i = open;
+  for (; i < src.length; i++) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}') { depth--; if (!depth) break; }
   }
+  return src.slice(open, i + 1);
+};
+
+const sites = [];
+for (const w of ['stApi(', 'vApi(', 'dmApi(']) {
+  let i = code.indexOf(w);
+  while (i !== -1) {
+    if (!/function\s*$/.test(code.slice(Math.max(0, i - 24), i))) sites.push({ w, i }); /* the definition is not a call site */
+    i = code.indexOf(w, i + 1);
+  }
+}
+assert.ok(sites.length >= 3, 'the sweep sees the wrapper call sites, found ' + sites.length);
+
+const refusing = [];
+for (const s of sites) {
+  const c = code.indexOf('catch', s.i);
+  if (c === -1) continue;
+  const cb = bodyAt(code, c);
+  if (!/\b(refuse|pushToast)\s*\(/.test(cb)) continue; /* a probe or a cleanup: nothing is said to the player */
+  refusing.push({ w: s.w, cb });
+}
+assert.ok(refusing.length >= 3, 'the sweep found the refusing wrapper sites, found ' + refusing.length);
+for (const r of refusing) {
+  assert.match(r.cb, /refusalText\(/, r.w + ' site refuses without the server words: ' + r.cb.slice(0, 140));
 }
 
 console.log('1392 the voice report: a 4xx says why, and the sweep is by wrapper rather than by name');
