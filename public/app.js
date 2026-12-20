@@ -4933,6 +4933,17 @@ function loop(t) {
          fired at spawn in any city because the spawn is 4 m outside the ring. A gap of 1.5 m to the collider is reachable
          everywhere, because the collider itself stops the player at the boundary plus .55. */
       if (!state._lmArrived && gapToBase(player.x, player.z, worldData && worldData.landmarkBase) <= 1.5) { state._lmArrived = true; showArrival(nm); fireSparkles(player.x, 1.1, player.z); }
+      /* #1424i the chip's own read of the same gap, kept separate from the arrival line above so that line still says exactly
+         what it said: this one only decides whether the chip can open the card. */
+      const lmGap = gapToBase(player.x, player.z, worldData && worldData.landmarkBase);
+      /* #1424i the chip is the player asking: standing on a landmark they have already stamped, with a line of their own
+         there, it reopens the card instead of doing nothing. The line is asked for once per city, the first time they are
+         close enough to mean it - not every frame, and not on every arrival, because a card in the face every time they walk
+         past is the opposite of what the chip is for. A failed read records the city with no line, so a dead request cannot
+         turn into a request per frame. */
+      if (lmGap <= 1.5 && stampedHere && state.account && state._lineCity !== state.city) { state._lineCity = state.city; myLineHere(state.city); }
+      { const reopen = lmGap <= 1.5 && stampedHere && state._lineCity === state.city && !!state._lineHere;
+        if (lh.dataset.reopen !== (reopen ? '1' : '')) lh.dataset.reopen = reopen ? '1' : ''; }
       if (state._fgDist !== dist || state._fgCity !== state.city) { state._fgDist = dist; state._fgCity = state.city; syncFirstGoal(dist); } /* #163 */
     } else { lh.hidden = true; if (mb) mb.hidden = true; } } }
   const time = t / 1000;
@@ -5282,6 +5293,14 @@ function hideArrival() { const el = $('landmark-arrival'); if (el) { el.hidden =
 /* #423 the stamp card used to be a one-shot: it hid itself after eight seconds and nothing in that city brought it back.
    The landmark line and the passport row now re-open the same card. Re-opening stamps nothing, awards nothing and records
    nothing - it only redraws what the stamp already earned. */
+/* #1424i whether this player has left a line at this city, asked once per city when they are standing on the landmark. The
+   answer only makes the chip open the card, so a failure is recorded as no line rather than retried. */
+async function myLineHere(city) {
+  try {
+    const r = await api('/players/' + state.account.playerId + '/postcards?city=' + encodeURIComponent(city));
+    state._lineHere = !!((r && r.cards) || []).some(c => c.mine);
+  } catch { state._lineHere = false; }
+}
 function reopenStampCard() {
   const el = $('landmark-arrival');
   if (state.transit || state._protoPrague) return; /* a crossing is not a city: no stamp card belongs over it */
@@ -5439,7 +5458,7 @@ setInterval(() => { try { if (_pcCity === state.city) return; _pcCity = state.ci
 setInterval(() => { try { const el = $('landmark-arrival'); document.body.classList.toggle('lk-card-up', !!(el && !el.hidden)); } catch { /* cosmetic */ } }, 400);
 { const cb = $('la-close'); if (cb && !cb.dataset.on) { cb.dataset.on = '1'; cb.addEventListener('click', () => { hideArrival(); }); } } /* #550 the card's own way out */
 { const sb = $('la-share-btn'); if (sb && !sb.dataset.on) { sb.dataset.on = '1'; sb.addEventListener('click', () => { shareCard(); }); } }
-{ const lh = $('landmark-hint'); if (lh && !lh.dataset.shareon) { lh.dataset.shareon = '1'; lh.addEventListener('click', () => { if (lh.classList.contains('is-share')) reopenStampCard(); }); } }
+{ const lh = $('landmark-hint'); if (lh && !lh.dataset.shareon) { lh.dataset.shareon = '1'; lh.addEventListener('click', () => { if (lh.classList.contains('is-share') || lh.dataset.reopen === '1') reopenStampCard(); }); } }
 { const lb = $('la-leave-btn'); if (lb && !lb.dataset.on) { lb.dataset.on = '1';
   lb.addEventListener('click', () => { clearTimeout(arrivalTimer); const c = $('la-compose'); if (c) { c.hidden = false; lb.hidden = true; const i = $('la-text'); if (i) { i.focus(); if (!i.dataset.keep) { i.dataset.keep = '1'; i.addEventListener('input', () => { clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 20000); }); } } } arrivalTimer = setTimeout(hideArrival, 20000); }); /* #372 one instruction at a time: the button that opened the box stands down while the box is open. #379 and the card still leaves: opening the composer used to cancel the only timer and nothing restarted it, so a player who opened the box and walked away kept a full-screen card over the world for good. */
 } }

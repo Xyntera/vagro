@@ -1748,6 +1748,10 @@ body.lk-card-up #daily-line { display: none !important; } /* #389 while someone 
    stamped, and the passport row for the city you are standing in gets a Share button. Both re-open the same card. The line
    is 44px tall and the card's own Share button is raised to 44px: both are thumb targets on a phone. */
 .lk-landmark.is-share { pointer-events: auto; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; background: rgba(255,138,42,.16); border: 1px solid rgba(255,138,42,.55); color: #ffd98a; }
+/* #1424i the same affordance when the chip is standing on a landmark the player stamped and has left a line at: it opens
+   that card, so it has to be tappable and look like something that opens. The colours are the chip's own, not the share
+   highlight - this is not an invitation to share, it is the way back to a line already left. */
+.lk-landmark[data-reopen="1"] { pointer-events: auto; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; }
 .lk-landmark.is-share #landmark-hint-text { color: #ffd98a; font-weight: 600; }
 .lk-arrival #la-share-btn, .lk-arrival #la-leave-btn { min-height: 44px; }
 .lk-stamp .lk-share-row { margin-top: 8px; }
