@@ -7361,7 +7361,7 @@ gamesWire();
   $('btn-monsoon').onclick = () => setMonsoon(!state.monsoon);
   $('btn-ride').onclick = () => {if(document.body.classList.contains('lk-ride-open'))closeRideSheets();else openRideSheet('ride-menu');}; $('btn-calltaxi').onclick = openTaxiPanel; document.querySelectorAll('#ride-menu [data-veh]').forEach(b => { b.onclick = () => toggleRide(b.dataset.veh); });
   $('ride-menu').addEventListener('keydown', ev => { const items = [...$('ride-menu').querySelectorAll('[role="menuitem"]')]; const i = items.indexOf(document.activeElement); if (!items.length) return; if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); const n = i < 0 ? 0 : (i + (ev.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; items[n].focus(); } else if (ev.key === 'Home') { ev.preventDefault(); items[0].focus(); } else if (ev.key === 'End') { ev.preventDefault(); items[items.length - 1].focus(); } }); /* #200 the list is role=menu, so Up/Down/Home/End move between its items; Tab keeps working */
-  $('btn-mute').onclick = () => { state.muted = !state.muted; $('btn-mute').textContent = state.muted ? 'Muted' : 'Sound'; if (rainNode) rainNode.g.gain.value = state.muted ? 0 : .12; if (transitNode) transitNode.g.gain.value = state.muted ? 0 : .03; try { sfxMute(state.muted); } catch (e) {} /* #547 the toggle confirms itself in both directions, after the flip so the falling note is the state it just entered */ };
+  $('btn-mute').onclick = () => { state.muted = !state.muted; $('btn-mute').textContent = state.muted ? 'Muted' : 'Sound'; if (rainNode) rainNode.g.gain.value = state.muted ? 0 : .12; if (transitNode) transitNode.g.gain.value = state.muted ? 0 : .03; if (state.muted) { try { freezeBeatStop(); } catch (e) {} } /* #1426 a muted site stops the game's beat too */ try { sfxMute(state.muted); } catch (e) {} /* #547 the toggle confirms itself in both directions, after the flip so the falling note is the state it just entered */ };
 
   { /* list item 34: photo mode */
     const bar = document.createElement('div'); bar.id = 'photo-bar';
@@ -8051,11 +8051,16 @@ let freezeApplied = 0, freezeBarrier = 0;
 let freezeSeq = 0;
 let freezePollPending=false,freezeStale=false;
 let freezeTimer = null, freezeG = null, freezeBusy = false, freezeSeenRound = 0, freezeSeenAt = 0;
-let freezeActx = null, freezeBeatIt = null, freezeSound = false;
-try { freezeSound = localStorage.getItem('lk_freeze_sound') === '1'; } catch (e) {}
+/* #1426 a rhythm game that starts muted. Freeze Beat is described on the games card as "musical statues: dance, then freeze
+   the instant the beat stops", and the beat was off unless the player had once turned it on - so a first-timer was told to
+   listen for a stop that never sounded. It now defaults on, keeps a player's explicit off, and respects the site's own Sound
+   toggle: the beat is generated straight into its own AudioContext, so it used to play even for someone who had muted the
+   site. Muting stops it. */
+let freezeActx = null, freezeBeatIt = null, freezeSound = true;
+try { const s = localStorage.getItem('lk_freeze_sound'); freezeSound = s == null ? true : s === '1'; } catch (e) { freezeSound = true; }
 function freezeBeatStop() { clearInterval(freezeBeatIt); freezeBeatIt = null; }
 function freezeBeatStart() {
-  if (!freezeSound || freezeBeatIt) return;
+  if (!freezeSound || state.muted || freezeBeatIt) return; /* #1426 the site's Sound toggle wins over the game's own */
   try {
     freezeActx = freezeActx || new (window.AudioContext || window.webkitAudioContext)();
     if (freezeActx.state === 'suspended') freezeActx.resume();
