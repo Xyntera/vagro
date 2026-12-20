@@ -7914,6 +7914,10 @@ window.__voice = V;
 let ludoApplied = 0, ludoBarrier = 0;
 let ludoSeq = 0;
 let ludoPollPending=false,ludoStale=false;
+/* #1424b the movable piece centres for this render, in viewBox units: the tap is resolved against these rather than against
+   per-piece hit circles, because a circle large enough to be a 44 px target overlaps its neighbour (adjacent centres on the
+   board's ring are 14.3 units apart) and paint order then decides which piece moves. */
+let ludoHitPoints=[];
 let ludoTimer = null, ludoG = null, ludoBusy = false, ludoRewarded = null;
 const LUDO_COL = ['#e0483b', '#2f7bd9'];
 const LUDO_START = [0, 26], LUDO_SAFE = [0, 8, 13, 21, 26, 34, 39, 47];
@@ -7945,6 +7949,19 @@ async function ludoPoll(force) {
   try { const r = await boundedRead('/players/' + state.account.playerId + '/ludo'); if(seq<ludoBarrier||seq<ludoApplied||me!==state.account?.playerId)return;ludoApplied=seq;ludoStale=false;ludoG=r.game;ludoRender(); }catch{if(seq>=ludoBarrier&&seq>=ludoApplied&&me===state.account?.playerId){ludoStale=true;ludoRender();}}finally{ludoPollPending=false;}
 }
 function ludoWire() {
+  /* #1424b one tap handler for the whole board: convert the tap to viewBox units and take the NEAREST movable centre within
+     22 units (the 44 px radius at the widest the board gets). Two pieces on one square have identical centres, so the tie
+     breaks on index - which is the piece the player meant, because they tapped the stack they can see. A tap that is not
+     within 22 units of any movable piece does nothing, rather than moving whichever piece happened to be painted last. */
+  { const svg = $('ludo-board');
+    if (svg && !svg._tapBound) { svg._tapBound = true; svg.addEventListener('click', ev => {
+      if (!ludoHitPoints.length) return;
+      const r = svg.getBoundingClientRect(); if (!r.width) return;
+      const vx = (ev.clientX - r.left) / r.width * 300, vy = (ev.clientY - r.top) / r.height * 300;
+      let best = null, bestD = 22;
+      for (const p of ludoHitPoints) { const d = Math.hypot(p.x - vx, p.y - vy); if (d <= bestD) { best = p; bestD = d; } }
+      if (best) ludoCall('/move', { piece: best.idx });
+    }); } }
   $('ludo-find').onclick = () => ludoCall('/new', { mode: 'human' });
   $('ludo-bot').onclick = () => ludoCall('/new', { mode: 'computer' });
   $('ludo-roll').onclick = () => ludoCall('/roll', {});
@@ -8168,7 +8185,7 @@ function ludoRender() {
   $('ludo-menu').hidden = !!g; $('ludo-game').hidden = !g;
   if (g) gameFocusSwap('panel-ludo', $('ludo-menu')); else gameFocusSwap('panel-ludo');
   if (!g) return;
-  const NS = 'http://www.w3.org/2000/svg', svg = $('ludo-board'); svg.innerHTML = '';
+  const NS = 'http://www.w3.org/2000/svg', svg = $('ludo-board'); svg.innerHTML = ''; ludoHitPoints = [];
   const el = (t, a, parent) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (parent || svg).appendChild(e); return e; };
   el('circle', { cx: 150, cy: 150, r: 128, fill: '#0f3a32', stroke: 'rgba(255,255,255,.2)' });
   for (let i = 0; i < 52; i++) {
@@ -8185,12 +8202,10 @@ function ludoRender() {
     c.setAttribute('aria-label', (pl === g.you ? 'Your' : 'Their') + ' ' + g.players[pl].color + ' piece ' + (idx + 1) + (prog === -1 ? ', at base' : prog === 56 ? ', home' : ', on the board') + (movable ? ', can move' : ''));
     if (movable) { c.setAttribute('role', 'button'); c.setAttribute('tabindex', '0'); c.style.cursor = 'pointer'; c.setAttribute('class', 'ludo-movable'); const go = () => ludoCall('/move', { piece: idx }); c.addEventListener('click', go); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
       /* #1424 the visible piece is a 10-unit circle on a 300-unit board - about 22 px on a phone, half the 44 px target this
-         UI holds itself to - so the natural tap on the most important control in the game was a near miss. This transparent
-         circle is the tap target: 40 units across, drawn on top of the piece and of any label, and carrying the same handler.
-         It is aria-hidden because the visible circle already is the button for a screen reader. */
-      const hit = el('circle', { cx: x, cy: y, r: 20, fill: 'transparent', 'aria-hidden': 'true' });
-      hit.style.pointerEvents = 'all'; hit.style.cursor = 'pointer'; hit.setAttribute('class', 'ludo-hit');
-      hit.addEventListener('click', go); }
+         UI holds itself to - so the natural tap was a near miss. The tap area is resolved on the board instead of drawn here:
+         a circle big enough to help would overlap the next piece (ring centres are 14.3 units apart) and paint order would
+         then decide which piece moves. Its centre is recorded for that resolution. */
+      ludoHitPoints.push({ idx, x, y }); }
   }));
   const T = (x, y, t, fill) => { const e = el('text', { x, y, 'text-anchor': 'middle', fill, 'font-size': 11, 'font-weight': 700 }); e.textContent = t; };
   T(60, 100, names[0].slice(0, 14), '#ffb3ab'); T(240, 200, names[1].slice(0, 14), '#a9cdf5');

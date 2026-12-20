@@ -9,9 +9,9 @@
       a phone it is about 22 px across - half the 44 px target this UI holds itself to everywhere else. Even with nothing on
       top, the natural tap on a glowing piece is a near miss.
 
-   The fix: the board's text is pointer-events: none, and each movable piece gets a transparent 40-unit hit circle drawn on
-   top, carrying the same handler. The visible circle keeps its role, tabindex and aria-label, so the keyboard path and the
-   screen reader are unchanged; the hit circle is aria-hidden because the visible one is already the button.
+   The fix for the labels is pointer-events: none on the board's text, which is this file's property and stays. The size half
+   was a transparent per-piece hit circle, and #1424b replaced it: those circles overlapped their neighbours and paint order
+   decided which piece moved, so the tap area is now resolved on the board to the nearest movable centre instead.
 
    WHAT THIS TEST CANNOT SEE: it reads the source. It cannot prove a tap lands - that is a real pointer click in the rig - and
    it cannot measure the rendered size of the hit area on a given phone, which depends on the board's width. It also cannot
@@ -29,21 +29,8 @@ test('the board labels cannot swallow a tap', () => {
   assert.match(css, /#ludo-board text \{ pointer-events: none; \}/, 'the labels are not controls');
 });
 
-test('a movable piece carries a hit area bigger than the piece', () => {
-  const at = app.indexOf("const hit = el('circle'");
-  assert.ok(at > 0, 'the hit circle is drawn');
-  const line = app.slice(at, app.indexOf('\n', at));
-  const r = Number((line.match(/r: (\d+)/) || [])[1]);
-  assert.ok(r >= 19, 'the hit radius is at least 19 viewBox units, about 44 px at the widest the board gets (was ' + r + ')');
-  assert.match(line, /fill: 'transparent'/, 'and it is invisible');
-  const MARK = "hit.addEventListener('click', go); }";
-  const block = app.slice(at, app.indexOf(MARK, at) + MARK.length);
-  assert.match(block, /hit\.style\.pointerEvents = 'all'/, 'and it takes the pointer even where it is transparent');
-  assert.match(block, /hit\.addEventListener\('click', go\)/, 'and it runs the same move');
-});
-
 test('the visible piece is still the button for a screen reader and a keyboard', () => {
-  /* the label line, the movable branch and the hit circle, each read from its own marker */
+  /* the label line, the movable branch and the keyboard path, each read from its own marker */
   const label = app.slice(app.indexOf("c.setAttribute('aria-label', (pl === g.you"), app.indexOf("if (movable) { c.setAttribute('role', 'button')"));
   assert.ok(label.length > 0, 'the piece label is written before the movable branch');
   assert.match(label, /can move/, 'and says whether the piece can move');
@@ -51,5 +38,5 @@ test('the visible piece is still the button for a screen reader and a keyboard',
   assert.ok(branch.length > 0, 'the movable branch is bounded by the next drawing step');
   assert.match(branch, /setAttribute\('role', 'button'\)/, 'the visible circle is the button');
   assert.match(branch, /setAttribute\('tabindex', '0'\)/, 'and is focusable');
-  assert.match(branch, /'aria-hidden': 'true'/, 'while the hit circle is hidden from a screen reader');
+  assert.match(branch, /c\.addEventListener\('keydown', e => \{ if \(e\.key === 'Enter'/, 'and keeps its keyboard path');
 });
