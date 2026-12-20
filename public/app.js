@@ -8223,7 +8223,11 @@ function ludoRender() {
      #1424f a finished game is not a turn: the button stays wired to /roll and the server answers a tap on it with "game not in
      progress", which the client shows as a toast on the win screen. It goes away when the game is over, and "Back to menu" is the
      only action left, which is what the panel already says. */
+  const rollHadFocus = document.activeElement === $('ludo-roll');
   $('ludo-roll').hidden = g.status === 'finished';
+  /* #1424f a keyboard player can finish the game with Enter on Roll, and hiding the button they are standing on drops focus to the
+     body until the next render puts it on the panel. Hand it straight to the one action the finished panel still offers. */
+  if (rollHadFocus && $('ludo-roll').hidden) { try { $('ludo-leave').focus({ preventScroll: true }); } catch (e) {} }
   { const canRoll = !ludoStale && g.status === 'playing' && mine && g.phase === 'roll'; $('ludo-roll').setAttribute('aria-disabled', canRoll ? 'false' : 'true'); }
   $('ludo-leave').textContent = g.status === 'finished' ? 'Back to menu' : 'Leave game';
   $('ludo-dice').textContent = g.dice ? (mine ? 'You' : g.players[g.turn].name) + ' rolled ' + g.dice : '';
