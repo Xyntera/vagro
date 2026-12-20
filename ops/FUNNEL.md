@@ -402,3 +402,16 @@ service worker), `Network.setCacheDisabled`, `Emulation.setCPUThrottlingRate 4`,
 
 **5991 ms is the number to beat.** Anything about chunking, code splitting or bundle size is judged against it, and any new figure
 is only comparable if it is taken the same way - empty profile, 4x throttle, same navigation.
+
+## Two counts, never one claim (main, 21 Dec 12:10am)
+
+`join_views` proves a pre-Play view can be counted. It does not prove that views minus joins in `players` equals pre-Play
+abandonment, and those are different claims. The two sides are different units: one person who loads the card three times and
+joins once is three views and one join, and someone who joined yesterday and reloads today is a view and no join.
+
+So report **views** and **joins** beside each other, each with its own window and its filter named, and do not print a ratio or
+call the difference a drop until a view can be matched to its own Play or continue result inside the same visit. When that
+matching is built, keep it minimal and aggregate: one visit id on the view row and the same id on the join, no per-person
+history, nothing that turns a funnel into a trail.
+
+This rides with #1424l rather than standing alone, on main's instruction, so the release manifest says why the doc moved.
