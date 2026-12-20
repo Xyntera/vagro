@@ -8256,7 +8256,15 @@ function ludoRender() {
   }));
   /* #1424j the piece that had focus gets it back, matched on the label the old node carried. If that piece is gone from the
      board entirely (home, or the game ended), the panel takes focus rather than the body, so Tab continues inside it. */
-  if (focusLabel) { const again = [...svg.querySelectorAll('circle[aria-label]')].find(c => String(c.getAttribute('aria-label')).replace(/,.*$/, '') === focusLabel); try { (again || $('panel-ludo')).focus({ preventScroll: true }); } catch (e) {} }
+  if (focusLabel) {
+    const again = [...svg.querySelectorAll('circle[aria-label]')].find(c => String(c.getAttribute('aria-label')).replace(/,.*$/, '') === focusLabel);
+    /* only a MOVABLE piece can take focus - the movable branch is what gives it a tabindex - and the piece you just moved is
+       usually not movable any more because the turn has passed. Calling focus() on a node without a tabindex does nothing at
+       all, which is how the first version of this left the player on the body. So: the piece if it can take focus, the panel
+       otherwise. */
+    const target = (again && again.getAttribute('tabindex') !== null) ? again : $('panel-ludo');
+    try { target.focus({ preventScroll: true }); } catch (e) {}
+  }
   const T = (x, y, t, fill) => { const e = el('text', { x, y, 'text-anchor': 'middle', fill, 'font-size': 11, 'font-weight': 700 }); e.textContent = t; };
   T(60, 100, names[0].slice(0, 14), '#ffb3ab'); T(240, 200, names[1].slice(0, 14), '#a9cdf5');
   const done = pl => g.pieces[pl].filter(p => p === 56).length;
