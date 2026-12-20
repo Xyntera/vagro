@@ -31,5 +31,6 @@ test('the same piece gets focus back once the board is drawn', () => {
   const block = render.slice(restore, render.indexOf('const T = (x, y, t, fill)'));
   assert.match(block, /querySelectorAll\('circle\[aria-label\]'\)/, 'it finds the node that replaced the old one');
   assert.ok(block.includes(".replace(/,.*$/, '') === focusLabel"), 'by the stable part of the label: the piece, not its progress, because a piece that moved carries the same "Your red piece 3" and a different tail');
-  assert.match(block, /\(again \|\| \$\('panel-ludo'\)\)\.focus/, 'and the panel is the fallback when the piece is gone, never the body');
+  assert.ok(block.includes("again && again.getAttribute('tabindex') !== null"), 'only a movable piece can take focus: the piece you just moved usually cannot, and focus() on a node without a tabindex does nothing at all');
+  assert.match(block, /const target = .*: \$\('panel-ludo'\);/, 'so the panel is the fallback, never the body');
 });
