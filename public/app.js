@@ -819,12 +819,16 @@ function metres(n) { return Math.round(n) + '\u00a0m'; }
    on the deployed card at 320 and 390: the base sentence teaches the pad ("Drag the pad to walk."), this one says where to go
    ("Walk to the spire."), one job each. At 320 the card is 2 lines / 36 px of text / 56 px tall, identical to the base
    sentence; at 390 it is 1 line / 18 px / 38 px, shorter than the base. Frames /downloads/padcand-N1-320.png and the 390 pair.
-   "the spire" is the noun the goal pill already prints in every city (STEP_FULL), so the two lines cannot name the place
-   differently; the name parameter stays because it is the guard - no landmark known, no claim - not because the sentence
-   prints it. */
+   #1424u the sentence prints the landmark's own name again, and the guard becomes real: "Walk to the spire." was true in the hub
+   and a lie in the other thirty-six cities, where the landmark is a gate, a tower or an opera house. The card names the place
+   the player is looking at, in full - no truncation, no ellipsis, no head-noun substitution - because the one moment this line
+   matters is the moment the player cannot name the landmark themselves. Bounds measured on the shipped card: at 320 every name
+   is 2 lines / 56 px except mumbai "Gateway of India" and sydney "Sydney Opera House" at 3 lines / 74 px, and at 390 every name
+   is 2 lines / 56 px; at 320 the tallest card clears Run by 8 px and the pad by 38 px (rig tallname320.js, frame
+   /downloads/tallname-mumbai-320.png). */
 function moveHintEscalation(name) {
   if (!name) return null;
-  return 'Walk to the spire.';
+  return 'Walk to ' + name + '.';
 }
 function idleNudgeOn() {
   try {

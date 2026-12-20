@@ -16,7 +16,7 @@ assert.ok(!html.includes('Drag to walk to the gem.'), 'and the old sentence is g
 assert.ok(app.includes("moveHintEscalation(state._lmName)"), "the nudge line is built from the live goal, which is its guard");
 /* #1424m the escalation stopped naming the pad: one job each. The static sentence teaches the pad, the escalation names the
    destination, so what this file pins now is that the two are different sentences and that the pad is named exactly once. */
-assert.ok(app.includes("'Walk to the spire.'"), 'the escalation names the destination');
+assert.ok(app.includes("'Walk to ' + name + '.'"), 'the escalation names the destination by its own name (#1424u)');
 assert.ok(!/'Walk to the spire\.[^']*pad/.test(app), 'and does not name the pad again');
 assert.ok(!/drag anywhere to walk/.test(app.replace(/\/\*[\s\S]*?\*\//g, '')), 'no live string still claims dragging anywhere walks');
 /* one sentence, no second line, no arrow: the ring highlights the pad and the sentence says what it is */
