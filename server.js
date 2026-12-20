@@ -1686,7 +1686,14 @@ async function handleApi(req, res, url, parts) {
         }
       } catch { /* a welcome line is never worth a failed load */ }
       if (authed) { try { await store.markOpened(player.id); } catch { /* cosmetic */ } }
-      const today = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), v = visitStreak(player.streak, player.lastDay, today); /* #375 the streak counts the player's own days */
+      /* #375 the streak counts the player's own days. #1394 records why that is deliberately NOT the rule the traveller
+         payout uses, three hundred lines down: a streak is a player-facing daily thing, so "day" has to be the player's day -
+         resetting at 05:30 in the morning for someone in IST would be worse for them than a midnight reset, and they would be
+         right to complain. The traveller payout is a reward a client must not be able to move, so it uses the server's day.
+         Two rules answering two different questions, not two versions of one. The accepted edge, stated here and there: in IST
+         a traveller can be met once before 05:30 UTC and again after it, so the same traveller can pay twice inside one local
+         day. Known, bounded to one extra payout per traveller per local day, and accepted rather than fixed. */
+      const today = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), v = visitStreak(player.streak, player.lastDay, today);
       if (v.changed && authed) { player.streak = v.streak; player.lastDay = today; try { await store.setStreak(player.id, v.streak, today); } catch { /* a streak write must never fail a session */ } }
       /* #310 a returning player's login is a page load too, and this is the only place that writes it: behind the token
          check, so nobody can mint funnel rows against someone else's id. arrivals is untouched. */
@@ -1752,8 +1759,11 @@ async function handleApi(req, res, url, parts) {
       const km = last.from_city ? kmBetween(last.from_city, city) : null;
       const pts = km == null ? 20 : travelerReward(km);
       /* #1385 the day is the server's, not the client's. player.tzOffset comes from the join and ping bodies, so flipping it
-         moved the day boundary and the same traveller paid twice on the same real day. streak.js already says days are UTC
-         calendar days and the client never decides; this key now follows the same rule. */
+         moved the day boundary and the same traveller paid twice on the same real day. #1394 the old sentence here claimed
+         streak.js said the client never decides, which was not true of the code - the streak uses the player's day on purpose.
+         This is not the same rule as the streak, it is the other one: the streak is player-facing, this is a payout, and a
+         payout must not be movable by a client. The accepted edge is the one written at the streak: in IST the same traveller
+         can pay once before 05:30 UTC and once after, inside one local day. */
       const day = dayOf(Date.now());
       /* #241b one call, one transaction: the meet row and its payout cannot come apart, so a met traveler is never
          recorded with no points. Same fix as the stamp, one surface over. */
