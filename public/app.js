@@ -3475,7 +3475,11 @@ function pauseCollectingRate(){
 async function resyncPoints() { // applies only if it is still the latest resync requested, so an older response can never clobber a newer score
   const sq = (state._ptsSeq = (state._ptsSeq || 0) + 1);
   const account=state.account;
-  try { const me = await boundedRead('/players/' + account.playerId); if(account!==state.account||sq!==state._ptsSeq)return false;setPoints(me.player.points);if(Number.isFinite(Number(me.player.stampsEver))){state._stampsEver=Number(me.player.stampsEver);if(state._fgStamp===false&&state._stampsEver>=1)state._fgStamp=true;} seedPassport(me.player); /* #349 the resumed session never calls /join - measured on the live domain, a returning profile made no join request at all - so the passport has to be seeded from the read it does make */ /* #307 a returning player's flag arrives after the first pill sync, so it is corrected here rather than left false */ /* #307 a returning player restores from localStorage and never sees the join payload, so the lifetime count has to arrive here too */ if(me.visit)showVisit(me.visit);if(me.welcome&&me.welcome.line&&!state._welcomed){state._welcomed=1;pushToast(me.welcome.line,'welcome-back',true);try{sfxReturn();}catch(e){}}return true; } catch {return false;} /* #385 what happened while they were away, one line, only when something real did */
+  try { const me = await boundedRead('/players/' + account.playerId); if(account!==state.account||sq!==state._ptsSeq)return false;setPoints(me.player.points);
+    /* #1424h the one fact the greeting stands on: had this account been here before this session. It is computed server-side at
+       the funnel insert and sent with this read; a server that does not send it leaves the marker unanswered rather than
+       guessing, so a first visit can never be greeted as a return. */
+    if (typeof me.returnedBefore === 'boolean') state._returning = me.returnedBefore;if(Number.isFinite(Number(me.player.stampsEver))){state._stampsEver=Number(me.player.stampsEver);if(state._fgStamp===false&&state._stampsEver>=1)state._fgStamp=true;} seedPassport(me.player); /* #349 the resumed session never calls /join - measured on the live domain, a returning profile made no join request at all - so the passport has to be seeded from the read it does make */ /* #307 a returning player's flag arrives after the first pill sync, so it is corrected here rather than left false */ /* #307 a returning player restores from localStorage and never sees the join payload, so the lifetime count has to arrive here too */ if(me.visit)showVisit(me.visit);if(me.welcome&&me.welcome.line&&!state._welcomed){state._welcomed=1;pushToast(me.welcome.line,'welcome-back',true);try{sfxReturn();}catch(e){}}return true; } catch {return false;} /* #385 what happened while they were away, one line, only when something real did */
 }
 // #134: the boot resync is the only thing that lifts the pill off its hardcoded
 // 15-point default, and it used to run exactly once — a cold free host (10s abort)
@@ -5799,8 +5803,10 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   setStage('play');
   startPresence();
   pushToast('Welcome! +15 points', null, true);
-  /* #217 the returning marker is read before the first play, so a first visit never looks like a return */
-  state._returning = prefGet('seenplay', '') === '1'; prefSet('seenplay', '1');
+  /* #217 then #1424h the returning marker is decided by the server, not by this device: a join creates a new account, so it is
+     never a return, and the pref is only kept so an older server that never sends the fact still leaves a first visit looking
+     like one. */
+  state._returning = false; prefSet('seenplay', '1');
   /* #218 a returning player resumes the last city they were in; a first visit, or a city that no longer exists, starts at the hub */
   let startCity = 'elysiumhub';
   try { const rc = JSON.parse(localStorage.getItem('vagro.pref.recent') || '[]'); const cand = rc.find(x => x && x !== 'elysiumhub' && CITY_DEFS[x]); if (cand) startCity = cand; } catch { /* no recent list: hub */ }
@@ -7001,9 +7007,11 @@ function boot() {
         setStage('play');
         startPresence();
         /* #1421 the returning marker was written only on the first-join path, so the one line built for a returning player
-           never fired on the path a returning player actually takes. Read here, from the same pref and by the same rule,
-           before enterWorld so the goal slot picks it up on its first render. */
-        state._returning = prefGet('seenplay', '') === '1'; prefSet('seenplay', '1');
+           never fired on the path a returning player actually takes. #1424h it is now the server's answer rather than this
+           device's: the resume path leaves it unanswered and resyncPoints fills it from funnel_sessions.previous_session_exists,
+           so clearing storage or opening a second device no longer loses the greeting while the streak pill still says they
+           were here. Until the answer lands the greeting simply waits - a missing greeting is better than a wrong one. */
+        state._returning = null; prefSet('seenplay', '1');
         enterWorld();
         meetJoin();
         return;
