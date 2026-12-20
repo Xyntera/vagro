@@ -29,6 +29,12 @@ const kf = css.match(new RegExp('@keyframes ' + echoName[0] + ' \\{([^\\n]*)\\}'
 assert.ok(kf, 'the keyframes exist');
 const scale = kf[1].match(/scale\(([\d.]+)\)/g) || [];
 assert.ok(scale.some(x => Number(x.match(/[\d.]+/)[0]) > 1.5), 'the ring expands outward: ' + scale.join(' '));
+/* #1424n the property is travel, not size for its own sake: the ring has to leave the pad far enough to cross ground the
+   player is looking past, so at least three ring-widths (the ring is 50 px, so 3x is 150 px), and the window has to be long
+   enough for the travel to be seen rather than flashed - 8% of the 20 s period is the floor. */
+assert.ok(scale.some(x => Number(x.match(/[\d.]+/)[0]) >= 3), 'the ring travels at least three ring-widths out: ' + scale.join(' '));
+const pct = kf[1].match(/\b(\d+(?:\.\d+)?)% \{ opacity: 0;/);
+assert.ok(pct && Number(pct[1]) >= 8, 'and the travel is visible rather than instantaneous: ' + (pct ? pct[1] : '?') + '% of the period');
 assert.ok(/100% \{ opacity: 0;/.test(kf[1]), 'and ends invisible, so it is one beat and not a loop of noise');
 
 /* decoration only: reduced motion takes it away and leaves the instruction intact */
