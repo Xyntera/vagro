@@ -16,7 +16,13 @@ const body = app.slice(at, app.indexOf('\n}', at) + 2);
 
 assert.ok(/goalsOffered\(\)/.test(body), 'the panel reads the offered set');
 assert.ok(/offeredKeys\.has\(k\)/.test(body), 'per row');
-assert.ok(/Needs company/.test(body), 'an unoffered goal says why instead of showing a count');
+/* #1405 the label is gone with the row: a goal that cannot be done here is not drawn at all, so there is nothing to explain.
+   What must stay is that the row goes for the right reason - not offered AND not already done - and that the panel still
+   reads the offered set rather than GOALS. */
+assert.ok(/if \(!on && !done\) continue;/.test(body), 'an unoffered goal is skipped, and a done one is not');
+/* read the code, not the prose: the comment above the skip still names the old label on purpose */
+const code = body.replace(/\/\*[\s\S]*?\*\//g, '');
+assert.ok(!/Needs company/.test(code), 'the company label is gone with the row it explained');
 assert.ok(/offeredKeys\.has\(g\[0\]\)/.test(body), 'and the day marker comes from the offered set');
 
 /* the marker is chosen the same way the slot chooses: the rotation over GOALS, filtered to what is offered */
