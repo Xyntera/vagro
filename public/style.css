@@ -533,7 +533,11 @@ body:has(#discovery-question:not([hidden])) #btn-ride {visibility:hidden;}
 /*334 Side panels and phone Menu own controls, not floating world actions. */
 body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#stage-chip,#football-practice,#drive-practice){visibility:hidden;pointer-events:none}
 
-body:is(.lk-panel-open,.lk-gate-open) :is(#ride-bar,#labels,.lk-hud,.lk-goal,#landmark-hint,#district-tag,#footnote,.lk-emotes){visibility:hidden;pointer-events:none}
+/* #1419 the world hints belong to the world: a panel, a gate or a ride sheet owns the screen, and a hint that points at the
+   world behind it points at something the player cannot see. #move-hint was missing from this list, so the walk card drew on
+   top of the ride sheet - the last row of a vehicle list told the player to walk. lk-ride-open was missing too, so the
+   landmark chip stayed visible at the sheet's edge. */
+body:is(.lk-panel-open,.lk-gate-open,.lk-ride-open) :is(#ride-bar,#labels,.lk-hud,.lk-goal,#landmark-hint,#district-tag,#footnote,.lk-emotes,#move-hint){visibility:hidden;pointer-events:none}
 body.lk-menu-open :is(#ride-bar,#discovery-hud,.lk-emotes){visibility:hidden;pointer-events:none}
 
 #taxi-status{position:fixed;bottom:172px;left:12px;right:124px;max-width:390px;z-index:15;box-sizing:border-box;padding:10px 12px;border-radius:14px;background:#07272ef2;color:#c9ecf8;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:600 13px/1.4 system-ui}#taxi-status[hidden]{display:none}#taxi-status span,#taxi-status small{flex-basis:100%;overflow-wrap:anywhere}#taxi-status small{font-size:11px;font-weight:400}#taxi-status button{min-height:44px;padding:8px 12px;border:0;border-radius:12px;background:#6fcde8;color:#0b323b;font-weight:700}#taxi-status button[hidden]{display:none}body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) #taxi-status{visibility:hidden;pointer-events:none}
