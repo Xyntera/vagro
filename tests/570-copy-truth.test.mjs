@@ -27,10 +27,14 @@ const claims = [
         && /function stamp\(uint8 cityId\)/.test(elysium) && /c\.stamp\(cityId\)/.test(elysium)
   },
   {
-    sentence: 'Sign in with the same email you used here to get the explorer itself back on another phone.',
-    fact: 'the email is LINKED to a player id and looked up on the way back - a route existing is not the same fact',
+    /* #1403 the sentence now names where the email is added, so the fact has two halves: the email is linked to a player id and
+       looked up on the way back, and the menu is where a player without one adds it. Either half going away makes it false. */
+    sentence: 'Add your email in the menu to get the explorer itself back on another phone.',
+    fact: 'the email is LINKED to a player id and looked up on the way back, and the menu panel is where an explorer without one adds it',
     holds: /async privyLinkOfPlayer\(playerId\)/.test(server) && /async getPrivyLink\(privyId\)/.test(server)
         && /privy\/verify/.test(server)
+        && /id="acct-sub">Add your email so you can get this explorer back on any phone/.test(html)
+        && /id="acct-tab-link"/.test(html)
   },
   {
     sentence: 'Travelers met reset when you refresh.',

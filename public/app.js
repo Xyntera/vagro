@@ -6809,7 +6809,13 @@ function renderPassport() {
     }).catch(() => { if (state.account === account) state._founderFor = null; });
   }
   const tn = Object.keys(state._travFound || {}).length;
-  $('passport-count').textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. Stamps are kept with this explorer. Mint one on X Layer to keep them across devices. Sign in with the same email you used here to get the explorer itself back on another phone.'
+  /* #1403 the sentence told a name-only explorer to sign in with the email they used here, and they never used one: the
+     join card takes a name, and an email is optional. Measured on the live build with a first-timer who typed a name and
+     pressed Play: the passport pointed at "the email you used here" while the explorer was a guest with no
+     email, and the only place an email can be added is Menu > Email ("Add your email so you can get this explorer back on
+     any phone"). The fact the line rests on has not changed - the email is linked to a player id and looked up on the way
+     back - so the line keeps it and now names the route to it. */
+  $('passport-count').textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. Stamps are kept with this explorer. Mint one on X Layer to keep them across devices. Add your email in the menu to get the explorer itself back on another phone.'
     /* #564 the traveler count sits on the same line, and travelers are the one thing here that does reset: _travFound is
        client-only and never seeded from the server. Saying it is the difference between a panel that is quiet and one that
        is read as covering both counts. */
