@@ -30,8 +30,10 @@ assert.ok(app.includes("$('ob-join').disabled = false;"), 'the button is live wi
 assert.ok(html.includes('<h1 class="lk-h1">Walk into the world.</h1>'), 'the words a new player reads are unchanged in the markup');
 assert.ok(html.includes('<p class="lk-sub">Thirty-seven cities. No account. This browser remembers you.</p>'),
   'including the line under the head');
-assert.ok(html.includes('<p class="lk-note" id="ob-promise">Your first gem is about twenty steps ahead.</p>'),
-  'and the gem promise line stays');
+/* #1401 the words changed because the old ones were not true - the first gem is behind the spawn in two of three measured
+   cities. What this line owns is that a new player still gets a promise line under the button. */
+assert.ok(html.includes('<p class="lk-note" id="ob-promise">Your first gem is close by - turn around if you cannot see it.</p>'),
+  'and the gem promise line stays, with copy the world can keep');
 /* the card is cosmetic: a failure in the copy cannot touch the load */
 assert.ok(app.includes('/* the card is cosmetic: the load never depends on this */'), 'and a failure in the copy cannot touch the load');
 /* the break is after "you", not after "left": a phone at 390px wraps the line, and "it." alone on the second line reads as a widow */
