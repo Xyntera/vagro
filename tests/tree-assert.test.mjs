@@ -44,7 +44,20 @@ for (const twin of ['../deploy/deploy-tail.sh', '../deploy/deploy-pr.sh']) {
   assert.equal(existsSync(new URL(twin, import.meta.url)), false, 'the stale twin is deleted, not left to diverge: ' + twin);
 }
 
-/* the call sites are pinned where they are added: this commit reconciles the scripts, the next moves the assertion into
-   this file, and the pins for "both merge paths call it" travel with that change rather than with this one. */
+/* #1424o both merge paths assert the tree before anything is built, and the tested sha is captured before the merge */
+assert.match(repo, /bash "\$DEPLOY_DIR\/tree-assert\.sh" "\$TSHA" "\$MSHA" \|\| fail/, 'the fresh merge asserts the tree before building');
+assert.match(repo, /bash "\$DEPLOY_DIR\/tree-assert\.sh" "\$SHA" "\$ASHA" \|\| fail/, 'and so does the resume of an already-merged PR');
+assert.ok(repo.indexOf('TSHA=$SHA') < repo.indexOf('$API/pulls/$PR/merge'), 'the tested sha is captured before the merge reassigns it');
+
+/* #1424q the manifest is this run's, or it is not evidence: the id it carries must be the state file's, and it dies with the run */
+assert.match(repo, /read -r grid; \} < "\$mf"/, 'the manifest carries a run id');
+assert.match(repo, /\[ "\$grid" = "\$RID" \] \|\| fail/, 'and a manifest from another run is refused, not read');
+assert.match(repo, /echo "manifest run id: \$\{grid:-none\} \(this run: \$\{RID:-none\}\)/, 'both ids are printed, so a mixed path is a line in the log');
+assert.match(repo, /fail\(\) \{ echo "DEPLOY FAILED: \$1"; rm -f \/tmp\/deploy-manifest;/, 'the manifest is deleted on the failure path');
+assert.match(repo, /rm -f "\$S" \/tmp\/deploy-manifest/, 'and on the success path');
+const pr = readFileSync(new URL('../ops/deploy/deploy-pr.sh', import.meta.url), 'utf8');
+assert.match(pr, /RID="run-\$\(date \+%s\)-\$\$"/, 'the gate makes one run id');
+assert.match(pr, /"\$RID" > \/tmp\/deploy-manifest/, 'and writes it into the manifest');
+assert.match(pr, /"\$RID" "\$\(date \+%s\)" "" > \/tmp\/deploy-state/, 'and into the state file, so the two cannot disagree');
 
 console.log('tree assert: the deployed tree is the tested tree');
