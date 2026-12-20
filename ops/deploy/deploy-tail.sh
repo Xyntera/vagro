@@ -83,6 +83,7 @@ if [ "$ALREADY" = "true" ] && [ -n "$ASHA" ]; then
   echo "PR #$PR was merged as $ASHA by this gate (recorded) - skipping the check and the merge, going to the build"
   # #1424o the guard is the tree, not the path list: a squash merge is a different commit by design, so the only honest tie
   # between what the suite ran on and what is about to be built is the tree.
+  git cat-file -e "${ASHA}^{commit}" 2>/dev/null || git "${AUTH_GIT[@]}" fetch -q origin "$ASHA" 2>/dev/null || true
   bash "$DEPLOY_DIR/tree-assert.sh" "$SHA" "$ASHA" || fail "the tree about to be built is not the tree the suite ran on. Nothing built, nothing deployed."
   SHA=$ASHA
   manifest_check "$SHA"
@@ -113,9 +114,12 @@ MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pull
 MERGED=$(echo "$MG" | awk '{print $1}'); MSHA=$(echo "$MG" | awk '{print $2}')
 [ "$MERGED" = "true" ] && [ -n "$MSHA" ] || fail "merging PR #$PR failed, so nothing was deployed"
 echo "PR #$PR merged as $MSHA"
+# #1424s the merge commit is created on GitHub, so it is not in this repository until it is fetched, and a private repo needs the
+# same auth header the rest of this script uses. Fetching here - before the assertion, with AUTH_GIT - is what lets the assertion
+# tell "a different tree" from "an object we have not got yet". Fetching without the header is what made it print unreadable.
+git "${AUTH_GIT[@]}" fetch -q origin || fail "fetch after merge failed"
 bash "$DEPLOY_DIR/tree-assert.sh" "$TSHA" "$MSHA" || fail "the tree about to be built is not the tree the suite ran on. Nothing built, nothing deployed."
 printf '%s\n%s\n%s\n%s\n%s\n%s\n' "$SHA" "$BR" "$PR" "$RID" "$CREATED" "$MSHA" > "$S"  # this gate created this merge; a resume may build it
-git "${AUTH_GIT[@]}" fetch -q origin || fail "fetch after merge failed"
 git checkout -q "$MSHA" 2>/dev/null || { git "${AUTH_GIT[@]}" fetch -q origin && git checkout -q "$MSHA"; }
 manifest_check "$MSHA"
 curl -s -X DELETE -H "$AH" "$API/git/refs/heads/$BR" >/dev/null 2>&1
