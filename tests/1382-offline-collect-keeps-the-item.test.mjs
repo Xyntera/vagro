@@ -12,18 +12,11 @@
    its failure branches, brace-matched rather than sliced. It fails on 07c9605, where the network branch does not exist. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { bodyOf } from './support/read-source.mjs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
-const at = app.indexOf('async function onCollect(');
-assert.ok(at > 0, 'onCollect exists');
-const open = app.indexOf('{', at);
-let depth = 0, i = open;
-for (; i < app.length; i++) {
-  if (app[i] === '{') depth++;
-  else if (app[i] === '}') { depth--; if (!depth) break; }
-}
-const body = app.slice(open, i + 1);
+const body = bodyOf(app, 'async function onCollect('); /* #1400 one implementation, not a copy per test */
 
 const netAt = body.indexOf('else if (!st) {');
 assert.ok(netAt > 0, 'the no-answer branch exists');
