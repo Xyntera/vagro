@@ -37,7 +37,9 @@ test('the only listener a movable piece carries is the keyboard one', () => {
   /* the property is "no pointer path on the piece", so the test names the class rather than a list of event names: a future
      c.onclick = go, pointerenter or touchend would pass a four-name list and still shadow the board. Every addEventListener in
      the branch is collected and the set must be exactly ['keydown']. */
-  const kinds = [...branch.matchAll(/addEventListener\(\s*'([a-z]+)'/g)].map(m => m[1]);
+  /* the quote is a member too: a double-quoted or template-literal listener beside the single-quoted keydown used to give
+     ['keydown'] and pass. Any quote character now counts. */
+  const kinds = [...branch.matchAll(/addEventListener\(\s*['"`]([a-z]+)['"`]/g)].map(m => m[1]);
   assert.deepEqual([...new Set(kinds)], ['keydown'], 'a pointer listener on the piece fires first and drops the board call at ludoBusy');
   assert.ok(!/\bc\.on[a-z]+\s*=/.test(branch), 'and the on<event> property form is not a way round it either');
 });
