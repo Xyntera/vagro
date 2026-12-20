@@ -7505,7 +7505,7 @@ async function voiceJoin(listenOnly) {
   if(state._positionSuppressed){voiceCleanup();pushToast('Another tab is driving this account. Microphone stopped here.');return;}
   V.joining='room';voiceJoinUi();
   let jr;
-  try { const pending=vApi('/join', { listenOnly, tab: TAB_ID, scope: V.scope, city: state.city });voicePendingJoin=pending;try{jr=await pending;}finally{if(voicePendingJoin===pending)voicePendingJoin=null;} } catch (e) { if(session===voiceSession){pushToast(e.message);voiceCleanup();}return; }
+  try { const pending=vApi('/join', { listenOnly, tab: TAB_ID, scope: V.scope, city: state.city });voicePendingJoin=pending;try{jr=await pending;}finally{if(voicePendingJoin===pending)voicePendingJoin=null;} } catch (e) { if(session===voiceSession){ /* #1395 the join's refusal is a sentence, and it is heard: e.message on its own is the server's words on a 4xx and "api 502" or "Failed to fetch" otherwise */ refuse(refusalText(e, 'Could not join the voice room. Try again.'), 'voice', true);voiceCleanup();}return; }
   if(session!==voiceSession)return;
   if (jr && jr.hear) { V.hearSet = new Set(jr.hear); V.inSet = new Set(jr.inbound || []); } if (jr && jr.room) V.room = jr.room;
   try { if (!V.ac && (window.AudioContext || window.webkitAudioContext)) { V.ac = new (window.AudioContext || window.webkitAudioContext)(); const ac=V.ac;ac.onstatechange=()=>{if(V.ac===ac&&V.on)voiceRender();};if (V.ac.state === 'suspended') V.ac.resume().catch(() => {}); } } catch {}
