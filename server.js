@@ -1149,7 +1149,11 @@ function citySpots(city) { const l = spotsOf(city); return (l && l.length) ? l :
 /* #244 slot construction lives in pickup-slots.js so its invariants (id is the index, spots are unique, a collected slot
    is replaced with a future ready time) can be tested without a server. */
 function newSlot(id, now, delayMs, city, taken) { return slotNewSlot(id, now, delayMs, citySpots(city).length, taken); }
-function slotView(sl, city) { const p = citySpots(city)[sl.spot] || [0, 0]; return { id: sl.id, item: sl.item, points: ITEMS[sl.item], spot: sl.spot, x: p[0], z: p[1] }; }
+/* #1412 the slot's coordinates are in this view, so a script could send them from anywhere and collect at 90 a minute. The
+   nonce is issued here, once per slot instance, and the collect route will not pay without it. It does NOT prove the player
+   was there - it makes the client spend the slot the server actually issued, so the rate a script can collect at is the rate
+   the world hands slots out (16-35 s apart), not the rate the collect route allows. A floor under the cost, not a fix. */
+function slotView(sl, city) { const p = citySpots(city)[sl.spot] || [0, 0]; if (!sl.nonce) sl.nonce = crypto.randomBytes(8).toString('hex'); return { id: sl.id, item: sl.item, points: ITEMS[sl.item], spot: sl.spot, x: p[0], z: p[1], nonce: sl.nonce }; }
 function slotsFor(pid, city, now) {
   let e = pickupSlots.get(pid);
   if (!e) { e = { byCity: {}, touched: now }; pickupSlots.set(pid, e); }
@@ -2465,6 +2469,9 @@ async function handleApi(req, res, url, parts) {
         if (!citySpots(cityId0).length) return send(res, 409, { error: 'pickups out of date' });
         const sl = slotsFor(player.id, cityId0, now)[+body.slot];
         if (!sl) return send(res, 409, { error: 'pickups out of date' });
+        /* #1412 the slot's own token, issued by /pickups for this slot instance. Without it the coordinates in the view were all a
+           script needed. It does not prove presence; it makes a collect cost the world's own cooldown. */
+        if (!sl.nonce || String(body.nonce || '') !== sl.nonce) return send(res, 409, { error: 'pickups out of date' });
         if (now < sl.ready) return send(res, 409, { error: 'not available yet' });
         const cx = +body.x, cz = +body.z;
         if (!isFinite(cx) || !isFinite(cz)) return send(res, 400, { error: 'position required' });

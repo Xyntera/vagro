@@ -53,9 +53,9 @@ test('Season 1 ranks persist across cutoff, later awards and restarts', async t 
   const season = () => fetch(base + '/api/season').then(r => r.json());
   async function award() {
     const { slots } = await fetch(base + '/api/players/p_11/pickups?city=kerala', { headers }).then(r => r.json());
-    const { id, x, z } = slots[0];
+    const { id, x, z, nonce } = slots[0]; /* #1412 a collect spends the slot the server issued, so the caller carries its token */
     const res = await fetch(base + '/api/players/p_11/collect', { method: 'POST', headers,
-      body: JSON.stringify({ slot: id, x, z, city: 'kerala' }) });
+      body: JSON.stringify({ slot: id, x, z, city: 'kerala', nonce }) });
     assert.equal(res.status, 200);
     return (await res.json()).player.points;
   }
