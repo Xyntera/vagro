@@ -1841,6 +1841,10 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
 #panel-passport .lk-goal { position: static; display: flex; align-items: center; gap: 10px; width: 100%; margin: 10px 0 14px; padding: 10px 12px; box-sizing: border-box; }
 #panel-passport .lk-goal .lk-goal-track { flex: 1; }
 #streak-pill.lk-pill { background: none; border: 0; padding: 0 0 0 8px; font-size: 10.5px; letter-spacing: .2px; opacity: .78; }
+/* #1418 keyboard hints belong to keyboards. The ride list names the key after the vehicle - Car (C), Boat (B) - which on a
+   phone names a key the player does not have, in a list that is the first thing they open when they want to move. The hint
+   stays for a fine pointer, where it is the whole point, and drops where there is no keyboard to press. */
+@media (pointer: coarse) { .lk-key { display: none; } }
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
