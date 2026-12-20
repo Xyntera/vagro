@@ -5331,6 +5331,10 @@ function reopenStampCard() {
   { const aw = $('la-award'); if (aw) aw.hidden = true; }
   el.hidden = false;
   state._cardReturn = true; /* this card was reopened by the player, not opened by an arrival: syncCardNext reads it */
+  /* and the line an earlier arrival wrote is cleared here, because the flag stops new writes and does not erase an old one:
+     measured on the walk-back after the flag landed, the card still carried "Next: collect the glowing items here" from the
+     arrival that stamped this city. */
+  { const nx = $('la-next'); if (nx) { nx.textContent = ''; nx.hidden = true; } }
   try { postcardsShow(state.city); } catch { /* a postcard never blocks the card */ }
   clearTimeout(arrivalTimer); arrivalTimer = setTimeout(hideArrival, 8000);
   state._cardAt = player ? { x: player.x, z: player.z, t: Date.now() } : null;

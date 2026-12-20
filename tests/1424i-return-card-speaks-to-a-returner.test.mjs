@@ -29,6 +29,7 @@ test('the arrival next-step line is gated on the card not being a return', () =>
 test('the flag is set where the card is reopened and cleared where it is opened by an arrival or closed', () => {
   const reopen = app.slice(app.indexOf('function reopenStampCard()'), app.indexOf('function reopenStampCard()') + 1400);
   assert.match(reopen, /state\._cardReturn = true;/, 'reopening marks the card as a return');
+  assert.match(reopen, /const nx = \$\('la-next'\); if \(nx\) \{ nx\.textContent = ''; nx\.hidden = true; \}/, 'and clears the line an earlier arrival wrote - the flag stops new writes, it does not erase an old one');
   const arrival = app.slice(app.indexOf('function showArrival(nm)'), app.indexOf('function showArrival(nm)') + 200);
   assert.match(arrival, /state\._cardReturn = false;/, 'an arrival clears the mark');
   const hide = app.slice(app.indexOf('function hideArrival()'), app.indexOf('function hideArrival()') + 400);
