@@ -17,6 +17,11 @@ const repo = readFileSync(new URL('../ops/deploy/deploy-tail.sh', import.meta.ur
 const dir = mkdtempSync(join(tmpdir(), 'tree-assert-'));
 const git = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' }).trim();
 const script = new URL('../ops/deploy/tree-assert.sh', import.meta.url).pathname;
+const helper = readFileSync(script, 'utf8');
+/* #1424r the merge commit is created on GitHub and does not exist locally until it is fetched. The first version resolved it
+   before the fetch and read the unresolvable sha as a different tree, refusing a correct release for the wrong reason. */
+assert.match(helper, /git cat-file -e "\$\{BSHA\}\^\{commit\}" 2>\/dev\/null \|\| git fetch -q origin "\$BSHA"/, 'the built sha is fetched when it is not local, before it is resolved');
+assert.match(helper, /git rev-parse --verify --quiet "\$BSHA\^\{tree\}"/, 'and resolved with --verify, so an absent object reads as unreadable rather than echoing the argument');
 /* the helper runs git in its own working directory, so it is exercised inside the throwaway repo, not in this one */
 const run = (a, b) => {
   try { execFileSync('bash', [script, a, b], { cwd: dir, encoding: 'utf8' }); return 0; }

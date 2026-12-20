@@ -15,8 +15,14 @@ if [ -z "$TSHA" ] || [ -z "$BSHA" ]; then
   echo "TREE MISMATCH: missing sha (tested '${TSHA:-}', built '${BSHA:-}')"
   exit 1
 fi
-TT=$(git rev-parse "$TSHA^{tree}" 2>/dev/null)
-BT=$(git rev-parse "$BSHA^{tree}" 2>/dev/null)
+# #1424r the merge commit is created on GitHub, so it does not exist locally until it is fetched. The first version of this
+# check ran before the fetch and read an unresolvable sha as a different tree: it refused a correct release for the wrong
+# reason, which is the failure this whole file exists to prevent, in the other direction. Fetch the built sha when it is
+# missing, and resolve with --verify so an object that is genuinely absent reports "unreadable" rather than echoing the
+# argument back as if it were a hash.
+git cat-file -e "${BSHA}^{commit}" 2>/dev/null || git fetch -q origin "$BSHA" 2>/dev/null || true
+TT=$(git rev-parse --verify --quiet "$TSHA^{tree}" 2>/dev/null)
+BT=$(git rev-parse --verify --quiet "$BSHA^{tree}" 2>/dev/null)
 if [ -z "$TT" ] || [ -z "$BT" ]; then
   echo "TREE MISMATCH: cannot read a tree (tested '${TSHA:0:7}' -> '${TT:-unreadable}', built '${BSHA:0:7}' -> '${BT:-unreadable}')"
   exit 1
