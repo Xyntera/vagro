@@ -190,6 +190,13 @@ async function initPostgres(databaseUrl) {
      launch was blocked by the guard rather than by capacity. */
   await pool.query(`CREATE TABLE IF NOT EXISTS join_refusals (id bigserial primary key, at timestamptz not null default now(), reason text not null, ip_hash text)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS join_refusals_at ON join_refusals (at)`);
+  /* #1424j the pre-Play event. funnel_sessions cannot hold this: player_id is NOT NULL there and a player who never pressed
+     Play has no player row. So the one number that describes the largest drop in the funnel - how many people reached the join
+     card and left without pressing Play - gets its own small table, the same shape and the same reason as join_refusals above.
+     One row per page load that displayed the card. rig marks a row that came from a rig or QA client, so the filter is in the
+     data rather than in a query someone has to remember. */
+  await pool.query(`CREATE TABLE IF NOT EXISTS join_views (id bigserial primary key, at timestamptz not null default now(), ua text, referrer text, rig boolean not null default false, ip_hash text)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS join_views_at ON join_views (at)`);
   /* #1377 arrivals.chat and funnel_sessions.chat are not comparable across 3cee3bd (PR #658). Until that commit the chat
      route marked the arrival as its first statement, before the rate limit and before any validation, so a 429, an empty
      body, an unknown room or a safety rejection all set chat = true. From 3cee3bd the mark is written only when the message
@@ -351,6 +358,10 @@ async function initPostgres(databaseUrl) {
     async recordJoinRefusal(reason, ip) {
       const h = require('node:crypto').createHash('sha256').update(String(ip || '')).digest('hex').slice(0, 16);
       await pool.query('INSERT INTO join_refusals (reason, ip_hash) VALUES ($1, $2)', [String(reason).slice(0, 24), h]);
+    },
+    async recordJoinView(ua, referrer, rig, ip) {
+      const h = require('node:crypto').createHash('sha256').update(String(ip || '')).digest('hex').slice(0, 16);
+      await pool.query('INSERT INTO join_views (ua, referrer, rig, ip_hash) VALUES ($1,$2,$3,$4)', [String(ua || '').slice(0, 200), String(referrer || '').slice(0, 200), !!rig, h]);
     },
     async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2, founder_no = CASE WHEN $2::text IS NULL THEN founder_no ELSE NULL END WHERE id=$1', [id, marker || null]); },
     async setStreak(id, streak, day) { await pool.query('UPDATE players SET streak=$2, last_day=$3 WHERE id=$1', [id, streak, day]); },
@@ -857,6 +868,7 @@ function initJson(file) {
     kind: 'json-file (development only - not durable on Heroku)',
     async getPlayer(id) { return data.players[id] || null; },
     async recordJoinRefusal(reason, ip) { (data.joinRefusals = data.joinRefusals || []).push({ at: Date.now(), reason, ip: String(ip || '').slice(0, 40) }); if (data.joinRefusals.length > 5000) data.joinRefusals.shift(); },
+    async recordJoinView() {}, /* #1424j the pre-Play event is a Postgres-only record; the json-file store is development only */
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
@@ -1070,6 +1082,7 @@ const JOIN_BURST = Number(process.env.JOIN_BURST) || 20, JOIN_PER_HOUR = Number(
    client is still a player, which is why the UA is logged here and the decision is made on rate. */
 const JOIN_SHADOW_PER_MIN = Number(process.env.JOIN_SHADOW_PER_MIN) || 10;
 const joinShadowMap = new Map();
+const joinViewMap = new Map(); /* #1424j per-address bucket for the pre-Play event: 20 in a burst, 120 an hour */
 const JOIN_GLOBAL_MAX = Number(process.env.JOIN_GLOBAL_MAX) || 3000;
 const joinGlobalRate = new Map();
 const joinRefused = { bucket: 0, global: 0 };
@@ -1532,6 +1545,19 @@ async function handleApi(req, res, url, parts) {
     if (!row.msg) return send(res, 400, { error: 'msg required' });
     clientErrors.push(row); if (clientErrors.length > 100) clientErrors.shift();
     console.log('[client-error] ' + JSON.stringify(row));
+    return send(res, 200, { ok: true });
+  }
+
+  /* #1424j the pre-Play event: one row per page load that displayed the join card, so the drop between "saw the card" and
+     "pressed Play" is a number rather than an assumption. No player exists yet at this point, so it is unauthenticated by
+     necessity: it carries no identifier, only a hashed address for de-duplication, and it is rate-limited per address so it
+     cannot be used to write rows in bulk. A rig or QA client is recorded with rig = true rather than refused, because the
+     filter belongs in the data - the same rule the baseline uses for ua node. */
+  if (req.method === 'POST' && url.pathname === '/api/join-view') {
+    if (!bucket(joinViewMap, clientIp(req), Date.now(), 20, 120)) return send(res, 429, { error: 'too many' });
+    const vUa = String(req.headers['user-agent'] || '');
+    const vMarked = markerFor(req.headers['x-vagro-test'], vUa, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest;
+    store.recordJoinView(vUa, req.headers.referer || '', vMarked, clientIp(req)).catch(() => {});
     return send(res, 200, { ok: true });
   }
 
