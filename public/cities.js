@@ -22,8 +22,13 @@ export { CITY_MONUMENTS } from '/city-monuments.js';
 export let CITY_SIZE = 110; // half-width of the playable square
 /* #357 the city generator can be asked for a larger square, so a bigger map can be measured by BUILDING one rather than by
    scaling a built one. Nothing in play calls this: buildCity reads CITY_SIZE once at the top, so a call before a load sets
-   that load's size. The player clamp, the taxi grid and the pickup bounds still assume 110, so a larger city is a measurement
-   of build cost, not a playable map. */
+   that load's size.
+
+   #1424zd THIS NOTE USED TO SAY THE PLAYER CLAMP AND THE TAXI GRID ASSUME 110, AND THEY DO NOT. Both read the size: the clamp is
+   lim = S - 5 (below, declared before the core descriptor), and taxiGrid takes its bounds from worldData.clamp(+-1e9), so a
+   larger city is walkable and drivable to its own edge. Only the PICKUP BOUNDS are fixed: public/spots.json holds static slots
+   generated at 110, so a bigger square is walkable but has no pickups outside the old one. What a larger size therefore measures
+   is build cost plus a walkable map with the shipped pickup layout - not build cost alone, which is what this note claimed. */
 export function setCitySize(n) { if (Number.isFinite(n) && n >= 40 && n <= 400) CITY_SIZE = n; }
 
 export const CITY_DEFS = {
