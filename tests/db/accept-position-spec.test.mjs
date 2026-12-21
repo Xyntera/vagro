@@ -111,7 +111,13 @@ test('acceptPosition: the specification', { skip, timeout: 300000 }, async () =>
          and thirty seconds of allowance is 24*30+12 = 732 units, so the server was right to accept it and the assertion was wrong.
          The step is now the allowance plus the slack plus a margin, from the point the last accepted ping stored: 792 against 732. */
       const b = await p.ping({ x: 500 + 24 * 30 + 12 + 60, z: 0 });
-      assert.equal(b.body.positionAccepted, false, '5. after thirty seconds a step past the allowance is refused - the cap is a cap, not a bypass'); }
+      assert.equal(b.body.positionAccepted, false, '5. after thirty seconds a step past the allowance is refused - the cap is a cap, not a bypass');
+      /* #1424zf THE CAP, WITH NO WAITING. Two minutes of silence buys 24*60+12 = 1452 units, not 24*120+12 = 2892: a 2000-unit step
+         is refused while the cap holds and accepted the moment LEAST is dropped from the statement. The clock is set in the row, so
+         this is deterministic and cannot flake. */
+      await sql("UPDATE players SET last_x = 0, last_z = 0, last_ts = now() - interval '120 seconds' WHERE id=$1", [p.id]);
+      const c = await p.ping({ x: 2000, z: 0 });
+      assert.equal(c.body.positionAccepted, false, '5. two minutes of silence does not buy 2000 units: the allowance stops growing at sixty seconds'); }
 
     /* 6. THE ARRIVAL CASE: a different city two seconds after the last accepted point is ACCEPTED */
     { const p = await fresh(); await p.ping({ x: 0, z: 0 }); await sleep(2000);
@@ -142,7 +148,16 @@ test('acceptPosition: the specification', { skip, timeout: 300000 }, async () =>
       assert.notEqual(a.body.positionAccepted, false, '9. five units is inside the slack even with no time passed');
       await sql("UPDATE players SET last_ts = now() + interval '30 seconds' WHERE id=$1", [p.id]);
       const b = await p.ping({ x: 50, z: 0 });
-      assert.equal(b.body.positionAccepted, false, '9. fifty is not'); }
+      assert.equal(b.body.positionAccepted, false, '9. fifty is not');
+      /* #1424zf THE BOUNDARY, WITH NO WAITING. A last_ts in the future clamps the elapsed time to zero, so the allowance is exactly
+         the slack - 12 units, whatever the wall clock does between the UPDATE and the request. Exactly 12 is accepted (that is the
+         `<=` in the statement: 12 <= 12) and 12.5 is not. Waiting for a boundary can only ever approach it; this one lands on it. */
+      await sql("UPDATE players SET last_x = 0, last_z = 0, last_ts = now() + interval '30 seconds' WHERE id=$1", [p.id]);
+      const c = await p.ping({ x: 12, z: 0 });
+      assert.notEqual(c.body.positionAccepted, false, '9. exactly the slack is inside the bound: distance 12, allowance 12, so 12 <= 12');
+      await sql("UPDATE players SET last_x = 0, last_z = 0, last_ts = now() + interval '30 seconds' WHERE id=$1", [p.id]);
+      const d = await p.ping({ x: 12.5, z: 0 });
+      assert.equal(d.body.positionAccepted, false, '9. half a unit past the slack is not'); }
 
     /* 10 and 11. two connections: the same point twice, then a legal step against a teleport */
     { const p = await fresh(); await p.ping({ x: 0, z: 0 }); await sleep(2000);
