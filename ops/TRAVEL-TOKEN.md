@@ -14,16 +14,27 @@ journey. `ops/MOVEMENT-MODEL.md` says this in its own words under "Two holes thi
 
 **`D` has a definition a person can check: it is the distance between the two cities - which the server already holds in
 `CITY_LATLON` and already prices a journey from, through `kmBetween()` and `travelerReward(km)` - divided by a stated speed; and
-it is not a number the client chooses, because the client sends no duration at all.** The crossing a player watches is a walk to a
-beacon in a schematic world that only the client draws, and the server learns of the arrival from the next ping's `city` field
-with no time attached to it.
+it is not a number the client chooses, because the client sends no duration at all.**
 
-Two consequences follow, and both are in the slice below:
+### Who owns `D`, where it lives, and how the server reads it
 
-- **There is no travel action to hang a token on.** This plan was first written as if one existed. It does not: `server.js` has no
-  travel route, the city changes on the client, and the ping reports it afterwards. The issue site is new work.
-- **`D` must be the server's number, told to the client, not read from the client.** The client paces the crossing to `D` it is
-  given. A client that can send its own `D` has not been given a deadline, it has been asked for one.
+- **Owner: the server.** One constant in `server.js`, next to `kmBetween()`, named for what it is (`CROSSING_UNITS_PER_SECOND`).
+- **Lives: nowhere today, and this is the part the first draft got wrong.** There is no shared table and there never was. The client
+  paces a crossing from a constant inside its animation loop (`public/app.js:3899`: air at 20 units/s, about 39 s; sea multiplied
+  by 1.5 to 13.5 units/s, about 58 s). The server has no crossing concept at all: the city flip is instant server-side, and the
+  server only ever sees the ping that follows it. A plan that says the two "cannot disagree" because they read one table is
+  describing a table nobody has built.
+- **Read: at issue time.** `D = kmBetween(from, to) / speed`, stored on the token row as `arrives_at`. The client does not compute
+  it, does not send it, and cannot shorten it. It is returned with the journey, and the animation loop paces to the returned number
+  instead of its own constant.
+- **The speed is chosen to land where the client already is**, so the crossing a player watches does not change length on the day
+  this ships. That is the one number anyone can argue with, and it is one line.
+
+The only thing the server takes from the client is a destination. That is the whole input.
+
+**And there is no travel action to hang the token on.** This plan was first written as if one existed. It does not: `server.js` has
+no travel route, the city changes on the client, and the ping reports it afterwards. The issue site is new work, and it is in the
+slice.
 
 ## What a token would be
 
@@ -94,6 +105,18 @@ Nothing new, if the token is issued by the action they already take:
 **The failure that must not happen:** a player who genuinely travelled is refused because the token expired while the tab was
 asleep, or because the token was consumed by a retry. Both are recoverable by declaring the journey again, and both must say so.
 
+## What would have to be true before anyone builds it
+
+Short, and all three are open:
+
+1. **`D` has an owner and a server-readable source.** One constant in `server.js`, one function call, one column. Written above.
+2. **The invite teleport is decided.** `inviteTeleport` (`public/app.js:2424`) and its expired-invite fallback move a player across
+   a city boundary with no journey, and end in a ping in the new city. So a tokenless arrival is not evidence of anything until the
+   invite is either excluded from the count or given a token of its own. Until that is decided, the measure below condemns the
+   design on a legitimate path.
+3. **The tokenless count separates the invite from the exploit.** Two counters, not one: `tokenless_invite` and `tokenless_other`.
+   Only the second one is the number the rule is about.
+
 ## The cheapest first slice that would catch a forged journey
 
 Not the whole table. The first slice is:
@@ -112,12 +135,15 @@ current traffic would be refused by the rule. If that number is not near zero, t
 **This count reads nothing until people arrive; its first job is to be in place before they do, not to tell us anything today.**
 The game has no players, so the number it prints this week is zero for a reason that has nothing to do with journeys. It is an
 instrument waiting for traffic, and it must be labelled that way wherever it is reported - a zero from an empty room is not
-evidence that the room is clean.
+evidence that the room is clean. And it is the `tokenless_other` counter that gets read, because the invite counter is non-zero by
+construction the first day an invite is accepted.
 
 ## What this plan explicitly does not decide
 
-- **The taxi.** A taxi is a legitimate discontinuity with its own timing. Either it issues a token with `D` = the ride, or it is
-  exempt and the exemption is written down. Not decided here.
+- **The taxi, which cannot cross a city today.** `state.city` is assigned in exactly one place - `public/app.js:6519`, inside
+  `loadCity` - and `startTaxi` (`public/app.js:2983`) never calls it. None of the `loadCity` call sites is a taxi: the invite
+  (2425, 2443), the transit-abort return, the two prebuilds and `enterPlace`. So a taxi is a legitimate discontinuity *inside* a
+  city and cannot produce a tokenless city change. It comes back as a question only if a taxi ever gains an inter-city drop.
 - **The second dyno.** A token in Postgres is shared between processes, which is one small argument for it over an in-memory
   map - but the per-tab position item and the second-dyno work are their own items and this does not close them.
 - **The speed in `D`.** `D` is not the animation's length: it is the distance over a speed, both server-side. What a token proves
