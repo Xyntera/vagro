@@ -1,10 +1,10 @@
 'use strict';
-/* #1424ze the movement model's arithmetic, in one place and without a database.
+/* #1424ze the movement model's speed table, and nothing else.
 
-   The server does not simulate motion. It compares one claim with the last point it accepted, using its own receipt clock: a step is
-   allowed when the distance is inside what the fastest legal thing could cover in the time that actually elapsed, plus a slack for
-   clock and network jitter. Everything the model can get wrong is in this function, so it is testable without Postgres and without a
-   client. */
+   This file is a table: a vehicle name in, units per second out, with the most permissive class as the default so an unknown vehicle
+   is never a rejection nobody can explain. THAT IS ALL IT IS. The rule that decides whether a step is allowed lives in SQL, inside
+   store.acceptPosition, and is executed against a real database by tests/db/accept-position-spec.test.mjs - see the paragraph below
+   this table for why, and for what it costs to keep it there. */
 const DEFAULT_MAX_SPEED = 24;   /* units per second, the supercar class - unchanged from MAX_SPEED in server.js */
 const SPEEDS = { walk: 5, bicycle: 9, scooter: 12, bike: 18, taxi: 15, car: 15, suv: 14, pickup: 13, van: 12, roadster: 20, supercar: 24, boat: 16 };
 

@@ -424,13 +424,15 @@ async function initPostgres(databaseUrl) {
       if (!Number.isFinite(nx) || !Number.isFinite(nz)) return { ok: false, reason: 'no-position', at: null };
       const dtCap = 60;
       /* #1424zf THE PING RECORDS, THE PAYOUT CHECKS. A city change is accepted here at any distance, because the ping's job is to
-         record where the player says they are: it is the request that carries every arrival, and a gate here refused exactly that one
-         (the arrival ping is sent after state.city moves, app.js loadCity then ping, so a gate on the city saw a change and refused a
-         step the player had genuinely made). The city bound lives on the paying paths instead - the collect requires the last accepted
-         point to be in the city being paid in - and a server-issued travel token is the item that turns that match into a journey.
-         See ops/MOVEMENT-MODEL.md. */
+         record where the player says they are. A gate here refused exactly the request that carries every arrival, and a player who
+         had genuinely travelled was snapped back to the city they left.
+         THE ORDER IS THE OTHER WAY ROUND FROM WHAT AN EARLIER VERSION OF THIS COMMENT SAID: the client sets state.city FIRST and
+         pings AFTER (app.js loadCity, then the ping). That is why a gate on the city here sees a change on the arrival ping - the
+         change is real and already happened. The city bound lives on the paying paths instead: the collect requires the last
+         accepted point to be in the city being paid in, and a server-issued travel token is the item that turns that match into a
+         journey. See ops/MOVEMENT-MODEL.md. */
       /* $8 is "a payout is asking": the last accepted point has to be in the city being paid in. A ping passes false and records
-         whatever city it is told, because the arrival ping lands before the client's city has moved. */
+         whatever city it is told. */
       const sameCity = !!(opts && opts.sameCityOnly);
       const r = await pool.query(`UPDATE players SET last_x=$2, last_z=$3, last_ts=now(), last_city=$4
         WHERE id=$1 AND (last_ts IS NULL OR last_x IS NULL
