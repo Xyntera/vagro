@@ -1,41 +1,56 @@
-/* #1424y the page announces its module graph instead of letting the browser discover it.
+/* #1424y the page announces the module graph the build produced, and it announces exactly it.
 
    Measured on the live build at 4x CPU and 1.6 Mbps: /dist/app.js starts at 465 ms and the four world chunks all start at ~2,753 ms -
-   the moment app.js has parsed enough to discover its imports. That gap is about 2.3 seconds of the first load. With the chunks
-   announced up front, in the same browser under the same throttling: ready 5,361 -> 4,065 ms, first frame 5,479 -> 4,123 ms.
+   the moment app.js has parsed enough to discover its imports. Announcing them up front, in the same browser under the same
+   throttling: ready 5,361 -> 4,065 ms, first frame 5,479 -> 4,123 ms.
 
-   The chunk names are content-hashed per build, so the server reads them from the dist directory rather than the HTML carrying them.
-   This pins the reader: every chunk file, sorted, nothing else, and a cache keyed on the directory's mtime so it is not a readdir per
-   request. Fails on 387a7a8b, where the function does not exist and only the entry was preloaded. */
+   The first two versions of this were wrong in opposite directions, and both are pinned here:
+     - preloading every chunk-*.js in dist pulled eight chunks the entry never imports (6 scripts -> 14, parse 3,323 -> 7,370 ms);
+     - walking app.js's import lines at request time was a parse of a build artifact, and a guess that goes wrong silently when the
+       bundler changes how it emits imports.
+   So the list is a BUILD ARTIFACT: esbuild's metafile produces dist/preload.json in the same step that produces the bundle, and the
+   server only reads it. No manifest, no announcement - the page works, just slower, and the measurement says so.
+
+   Fails on 6552e06e, where the server read the directory and preloaded everything. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bodyAt } from './support/read-source.mjs';
 
-const app = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-const at = app.indexOf('function distPreloadLinks(');
+const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+const build = readFileSync(new URL('../ops/deploy/deploy-pr.sh', import.meta.url), 'utf8');
+
+const at = server.indexOf('function distPreloadLinks(');
 assert.ok(at > 0, 'distPreloadLinks is in the server');
-const src = 'let PRELOAD_CACHE = { at: 0, links: "" };\n' + app.slice(at, app.indexOf('{', at)) + bodyAt(app, at, 'distPreloadLinks') + '\nreturn distPreloadLinks;';
+const src = 'let PRELOAD_CACHE = { at: 0, links: "" };\n' + server.slice(at, server.indexOf('{', at)) + bodyAt(server, at, 'distPreloadLinks') + '\nreturn distPreloadLinks;';
 
+/* the reader takes the manifest, filters it, and caches on the file's mtime */
 let reads = 0;
-const make = (mtime) => new Function('path', 'fs', 'PUBLIC_DIR', src)(
-  { join: (a, b) => a + '/' + b },
-  { statSync: () => ({ mtimeMs: mtime }), readdirSync: () => { reads++; return ['chunk-B2.js', 'app.js', 'chunk-A1.js', 'chunk-x.css', 'chunk-A1.js.map']; } },
+const make = (list, mtime) => new Function('path', 'fs', 'PUBLIC_DIR', src)(
+  { join: (...p) => p.join('/') },
+  { statSync: () => ({ mtimeMs: mtime }), readFileSync: () => { reads++; return JSON.stringify(list); } },
   '/public');
-
-const fn = make(1000);
+const fn = make(['chunk-B2.js', 'chunk-A1.js', 'app.js', '../evil.js'], 1000);
 const links = fn();
-assert.match(links, /<link rel="modulepreload" href="\/dist\/chunk-A1\.js">/, 'a chunk is announced');
-assert.match(links, /<link rel="modulepreload" href="\/dist\/chunk-B2\.js">/, 'and so is the other one');
+assert.match(links, /modulepreload" href="\/dist\/chunk-A1\.js"/, 'a chunk from the manifest is announced');
+assert.match(links, /modulepreload" href="\/dist\/chunk-B2\.js"/, 'and the other one');
 assert.ok(!/app\.js/.test(links), 'the entry is not announced again - the page already preloads it');
-assert.ok(!/\.css/.test(links) && !/\.map/.test(links), 'and nothing that is not a chunk');
+assert.ok(!/evil/.test(links), 'and anything that is not a chunk name is refused, whatever the manifest says');
 assert.ok(links.indexOf('chunk-A1') < links.indexOf('chunk-B2'), 'sorted, so the output is stable between builds');
 const before = reads; fn();
-assert.equal(reads, before, 'the directory is read once per build, not once per request');
+assert.equal(reads, before, 'the manifest is read once per build, not once per request');
 
-/* and the page only gets them when it is the game page: the injection keys on the entry preload the HTML already carries */
-const svc = app.slice(app.indexOf('function serveStatic('), app.indexOf('function serveStatic(') + 3000);
+/* no manifest: no announcement, and no throw - the page must still load */
+assert.equal(make(null, 1)(), '', 'a missing manifest announces nothing rather than failing the page');
+
+/* the build writes the manifest from the bundler's own graph, in the step that writes the bundle */
+assert.match(build, /--metafile=\/tmp\/esbuild-meta\.json/, 'esbuild writes its metafile');
+assert.match(build, /preload\.json/, 'and the same step writes dist/preload.json');
+assert.match(build, /kind'?\)\s*!=\s*'import-statement'|kind'\] != 'import-statement'/, 'only static imports are followed - a dynamic import is not a chunk that will be fetched');
+
+/* and the page only gets them when it is the game page */
+const svc = server.slice(server.indexOf('function serveStatic('), server.indexOf('function serveStatic(') + 3000);
 assert.match(svc, /ext === '\.html' && distPreloadLinks\(\)/, 'the injection is for html only');
-assert.ok(svc.includes("html.includes('<link rel=\"modulepreload\" href=\"/dist/app.js\"')"), 'and only for a page that loads the game bundle');
+assert.ok(svc.includes('html.includes(' + String.fromCharCode(39) + '<link rel="modulepreload" href="/dist/app.js"' + String.fromCharCode(39) + ')'), 'and only for a page that loads the game bundle');
 assert.match(svc, /replace\('<\/head>', distPreloadLinks\(\) \+ '<\/head>'\)/, 'inserted into the head, before any module runs');
 
-console.log('page announces its chunks: every chunk, sorted, once per build, on the game page only');
+console.log('page announces its chunks: from the build manifest, chunks only, once per build, on the game page only');
