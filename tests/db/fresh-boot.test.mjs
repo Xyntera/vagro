@@ -51,6 +51,19 @@ test('a fresh database boots: the schema is created from empty and the server co
     const t = await check.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name IN ('players','funnel_sessions','join_views','positions','arrivals') ORDER BY 1");
     await check.end();
     assert.deepEqual(t.rows.map(r => r.table_name), ['arrivals', 'funnel_sessions', 'join_views', 'players', 'positions'], 'the schema was created from empty');
+    /* #1424zf THE TEST THAT FOUND THE COLUMN MUST COVER THE COLUMN. This file was written because a fresh database could not start;
+       it then found a second, worse bug - `players.handle` was selected on every request and never created, so on a fresh database
+       the server came up and every ping answered 400 - and it still did not cover that, because it stopped at the health check and
+       the table list. A join and a ping are three lines and they are the two requests a player actually makes first. */
+    const h = { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (Macintosh) Chrome/120', 'x-vagro-test': 'qa-freshboot', 'x-vagro-rig-key': 'fresh-' + port };
+    const jr = await fetch('http://127.0.0.1:' + port + '/api/join', { method: 'POST', headers: h, body: JSON.stringify({ name: 'FreshBoot' + port, district: 'none', adult: true, look: {}, tz: 330 }), signal: AbortSignal.timeout(15000) });
+    const jt = await jr.text();
+    assert.ok(jr.status === 200 || jr.status === 201, 'a join on a fresh database answers ' + jr.status + ': ' + jt.slice(0, 300));
+    const jd = JSON.parse(jt);
+    const pr = await fetch('http://127.0.0.1:' + port + '/api/players/' + jd.player.id + '/ping', { method: 'POST', headers: { ...h, authorization: 'Bearer ' + jd.token }, body: JSON.stringify({ x: 1, z: 1, city: 'elysiumhub', tz: 330 }), signal: AbortSignal.timeout(15000) });
+    const pt = await pr.text();
+    assert.equal(pr.status, 200, 'a ping on a fresh database answers 200, not 400: ' + pt.slice(0, 300));
+    assert.notEqual(JSON.parse(pt).positionAccepted, false, 'and the first step is accepted');
   } finally {
     srv.kill('SIGKILL');
     await sleep(500);
