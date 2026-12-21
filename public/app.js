@@ -4404,8 +4404,10 @@ function placeNameTag(tag,x,y,z,occupied,baseY){
     Two rules this value obeys: the plate and the hit target SHARE it, so the name you can see and the target you can tap are the
     same player when two of them overlap; and it is floored at zero, because a negative z-index puts an element behind the page
     background rather than at the back of the stack. The floor does not lean on the far plane staying at 900. */
- const _hitAt=new Vector3();
- const stackAt=(wx,wy,wz)=>String(Math.max(0,2000-Math.round(_hitAt.set(wx,wy,wz).distanceTo(camera.position))));
+ /* #1424y the stacking value is plain arithmetic, not a Vector3: this function is read out of the bundle by tests that run it
+    with the handful of globals it needs, and a scratch vector is one more thing a reader has to fake. Same number: distanceTo is
+    Euclidean. */
+ const stackAt=(wx,wy,wz)=>String(Math.max(0,2000-Math.round(Math.hypot(wx-camera.position.x,wy-camera.position.y,wz-camera.position.z))));
  const stack=stackAt(x,y,z);
  tag.el.style.zIndex=stack;
  const showHit=(ax,ay)=>{ const h=tag.hit; if(!h) return; const w=44;

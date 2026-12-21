@@ -15,6 +15,7 @@
    suppressed by the HUD band and the card still opens on tap, which is a rig, not a test. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { bodyOf } from './support/read-source.mjs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
@@ -28,14 +29,22 @@ assert.match(app, /hit\.addEventListener\('keydown', ev => \{ if \(ev\.key === '
 assert.match(app, /R\.hit = hit;/, 'and the remote keeps a reference so placement can move it');
 
 /* placement: hidden by default, shown only once the body is known to be on screen */
-const place = app.slice(app.indexOf('function placeNameTag('), app.indexOf('// Shared layout cache for control lanes.'));
+/* #1424y READ THE FUNCTION, NOT A WINDOW. The first version of this test bounded placeNameTag by the next comment it could see
+   and then read the block by guessed lengths; the gate's own ratchet (tests/1400) caught it, which is what the ratchet is for.
+   bodyOf brace-matches, so the body is the body however long it grows. */
+const place = bodyOf(app, 'function placeNameTag(');
 assert.ok(place.length > 500, 'the placement function was found');
 const entry = place.slice(0, place.indexOf('_v.set(x,y,z).project(camera)'));
 assert.ok(entry.includes("tag.hit.style.display='none'"), 'every frame starts with the hit hidden, so a stale hit cannot outlive the body');
-const headReturn = place.slice(place.indexOf('if(_v.z>1||_v.z< -1'), place.indexOf('if(_v.z>1||_v.z< -1') + 200);
-assert.ok(headReturn.includes("tag.el.style.display='none';return;") && !headReturn.includes('showHit'), 'a head off screen hides both the plate and the door');
+const headAt = place.indexOf('if(_v.z>1||_v.z< -1');
 const feetAt = place.indexOf('_v2.set(x, baseY, z).project(camera)');
-assert.ok(feetAt > 0 && place.slice(feetAt, feetAt + 200).includes("tag.el.style.display='none';return;"), 'and so do feet off screen');
+const showHitAt = place.indexOf('const showHit=');
+assert.ok(headAt > 0 && feetAt > headAt && showHitAt > feetAt, 'the two body checks come before the door, in order');
+/* bounded by the NEXT check, not by a guessed length: the head check runs until the feet check, the feet check until the door */
+const headReturn = place.slice(headAt, feetAt);
+assert.ok(headReturn.includes("tag.el.style.display='none';return;") && !headReturn.includes('showHit'), 'a head off screen hides both the plate and the door');
+const feetReturn = place.slice(feetAt, showHitAt);
+assert.ok(feetReturn.includes("tag.el.style.display='none';return;"), 'and so do feet off screen');
 assert.ok(place.indexOf('const showHit=') > feetAt, 'the hit is only ever shown past the body-on-screen checks');
 /* #1424y the door is not a function of layout: three predicates, deliberately different.
    bodyVisible = on screen (the two returns) and, once the occlusion sweep lands, not occluded;
@@ -51,7 +60,7 @@ assert.ok(!/no free lane for the plate: the body is still there/.test(place), 'a
 
 /* two bodies close together give two targets that can overlap, and the nearer one must win: DOM order would open whichever
    remote was created last, which is a wrong-person defect in a social feature */
-assert.match(place, /const stackAt=\(wx,wy,wz\)=>String\(Math\.max\(0,2000-Math\.round\(_hitAt\.set\(wx,wy,wz\)\.distanceTo\(camera\.position\)\)\)\)/, 'the stacking value is ordered by distance from the camera, floored at zero so it can never fall behind the page background');
+assert.match(place, /const stackAt=\(wx,wy,wz\)=>String\(Math\.max\(0,2000-Math\.round\(Math\.hypot\(wx-camera\.position\.x,wy-camera\.position\.y,wz-camera\.position\.z\)\)\)\)/, 'the stacking value is ordered by distance from the camera, floored at zero so it can never fall behind the page background');
 assert.match(place, /tag\.el\.style\.zIndex=stack;/, 'the plate and the hit target share one stacking value, so the name you see and the target you tap are the same player when two overlap');
 assert.match(place, /h\.style\.zIndex=stack;/, 'and the hit target takes it rather than computing its own');
 assert.ok(!/appendChild\(hit\)[\s\S]{0,200}zIndex/.test(app.slice(0, app.indexOf('function placeNameTag('))), 'the order is set at placement time, not once at creation, because the bodies move');
@@ -74,8 +83,10 @@ const controlsAt = app.indexOf("for(const id of ['world-connection'");
 const boundsAt = app.indexOf('occupied.push(...labelControlBounds())');
 const orderedAt = app.indexOf('const ordered=[...remotes.entries()]');
 assert.ok(controlsAt > 0 && boundsAt > controlsAt && orderedAt > boundsAt, 'controls claim their lanes before any remote is placed');
-assert.ok(app.slice(orderedAt, orderedAt + 220).includes('distanceToSquared(camera.position)'), 'and remotes are walked nearest-first, so lane exhaustion never drops a near name for a far one');
-assert.ok(app.slice(orderedAt, orderedAt + 260).includes('localeCompare'), 'with the id as the tie-break, so the order is stable between frames');
+/* the sort is one statement, so its end is the end of its line - not a guessed length */
+const orderedLine = app.slice(orderedAt, app.indexOf('\n', orderedAt));
+assert.ok(orderedLine.includes('distanceToSquared(camera.position)'), 'and remotes are walked nearest-first, so lane exhaustion never drops a near name for a far one');
+assert.ok(orderedLine.includes('localeCompare'), 'with the id as the tie-break, so the order is stable between frames');
 
 /* the target is big enough to hit and cannot be mistaken for a second chip */
 assert.match(css, /\.lk-tag-hit \{[^}]*width: 44px; height: 44px;[^}]*display: none;/, 'the hit is a 44px target that is invisible until placed');
