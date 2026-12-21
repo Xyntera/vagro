@@ -627,7 +627,13 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     /* #1424j the pre-Play event: this function is the one place that knows the join card reached a screen, so the drop between
        "saw the card" and "pressed Play" is measured here and nowhere else. One row per page load, no identifier, fire and
        forget - keepalive so a player who bounces immediately still sends it, and a failure here must never delay the card. */
-    try { fetch('/api/join-view', { method: 'POST', keepalive: true }).catch(function(){}); } catch (e) {}
+    /* #1424y ONE ID PER PAGE LOAD, carried to the join. A card view and the join it produces were counted in different tables with
+       nothing between them, so the largest drop in the funnel - how many people reach the card and leave without pressing Play - could
+       not be computed at all. The id lives in sessionStorage so a reload is a new visit, and it rides the card view in the query
+       string and the join in its body. */
+    var visit = '';
+    try { visit = sessionStorage.getItem('lk.visit') || ''; if (!visit) { visit = (self.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)).replace(/-/g, '').slice(0, 24); sessionStorage.setItem('lk.visit', visit); } } catch (e) {}
+    try { fetch('/api/join-view' + (visit ? '?v=' + encodeURIComponent(visit) : ''), { method: 'POST', keepalive: true }).catch(function(){}); } catch (e) {}
     playEl.hidden=false; obEl.hidden=false;
     rootEl.classList.add('boot-early'); /* the dark loading backdrop stays behind the card: this only raises the card over it */
     var sync=function(){ if (!pendingJoin) joinBtn.disabled = !(adultBox.checked && nameBox.value.trim()); };

@@ -61,7 +61,7 @@ test('4. a session has an end and a last screen', () => {
 });
 
 test('5. previous_session_exists is answered before the row is written', () => {
-  const i = code.indexOf('async funnelInsert(playerId, sid, city) {');
+  const i = code.indexOf('async funnelInsert(playerId, sid, city');
   assert.ok(i > 0);
   const block = code.slice(i, code.indexOf('},', i));
   const exists = block.indexOf('EXISTS(SELECT 1 FROM funnel_sessions WHERE player_id=$2)');

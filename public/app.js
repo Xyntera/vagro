@@ -146,7 +146,7 @@ async function recoverStaleSession() {
   sessionRecovery = (async () => {
     try {
       const district = COUNTRIES.some(c => c.id === acc.district) ? acc.district : 'none';
-      const r = await api('/join', { method: 'POST', body: JSON.stringify({ name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset(), ref: ((typeof document !== 'undefined' ? document.referrer : '') || _inviteRef || ''), invite: _inviteLinkCode || '', card: _cardRef || '' }) }); /* #516 the recovery join carries the code too, so an invite is not lost to a host that forgot the account */ /* #375 the player's own clock */ /* #446 where they came from, when the header did not carry it */
+      const r = await api('/join', { method: 'POST', body: JSON.stringify({ visit: (() => { try { return sessionStorage.getItem('lk.visit') || ''; } catch (e) { return ''; } })(), name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset(), ref: ((typeof document !== 'undefined' ? document.referrer : '') || _inviteRef || ''), invite: _inviteLinkCode || '', card: _cardRef || '' }) }); /* #516 the recovery join carries the code too, so an invite is not lost to a host that forgot the account */ /* #375 the player's own clock */ /* #446 where they came from, when the header did not carry it */
       if (acc !== state.account) return false; // account changed while rejoining; leave the newer one alone
       state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
       state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */ /* #304 lifetime stamps, from the login payload */
