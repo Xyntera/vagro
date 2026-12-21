@@ -57,7 +57,10 @@ test('acceptPosition: the specification', { skip, timeout: 300000 }, async () =>
       const id = d.player.id;
       return {
         id,
-        ping: async (body) => { const rr = await fetch(base + '/api/players/' + id + '/ping', { method: 'POST', headers: auth, body: JSON.stringify({ tz: 330, city: 'elysiumhub', ...body }) }); return { status: rr.status, body: await rr.json().catch(() => null) }; },
+        /* #1424zf THE HELPER READS THE STATUS, because a ping that answers 404 or 429 carries no positionAccepted at all, and
+           `notEqual(undefined, false)` passes. That is how this file was wrong in fact while reading as right: every assertion after
+           it was about a row the request had never touched. */
+        ping: async (b) => { const rr = await fetch(base + '/api/players/' + id + '/ping', { method: 'POST', headers: auth, body: JSON.stringify({ tz: 330, city: 'elysiumhub', ...b }) }); const txt = await rr.text(); assert.equal(rr.status, 200, 'the ping answered ' + rr.status + ': ' + txt.slice(0, 300)); let j = null; try { j = JSON.parse(txt); } catch { /* a body that is not json is not a ping ack */ } return { status: rr.status, body: j }; },
         row: async () => (await sql('SELECT last_x, last_z, last_city, last_ts FROM players WHERE id=$1', [id])).rows[0],
       };
     };
@@ -67,7 +70,7 @@ test('acceptPosition: the specification', { skip, timeout: 300000 }, async () =>
     { const p = await fresh(); const r = await p.ping({ x: 1, z: -16 });
       assert.notEqual(r.body.positionAccepted, false, '1. the first step is accepted');
       const row = await p.row();
-      assert.equal(Number(row.last_x), 1); assert.equal(Number(row.last_z), -16); assert.equal(row.last_city, 'elysiumhub'); assert.ok(row.last_ts, '1. and last_ts is stored'); }
+      assert.equal(Number(row.last_x), 1, '1. the stored point is the one that was accepted; the ping answered ' + JSON.stringify(r.body)); assert.equal(Number(row.last_z), -16); assert.equal(row.last_city, 'elysiumhub'); assert.ok(row.last_ts, '1. and last_ts is stored'); }
 
     /* 2. a legal walk: 20 units in 4 s */
     { const p = await fresh(); await p.ping({ x: 0, z: 0 }); await sleep(4000);
