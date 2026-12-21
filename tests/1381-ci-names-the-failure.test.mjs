@@ -75,8 +75,16 @@ const sh = readFileSync(new URL('../ops/deploy/suite.sh', import.meta.url), 'utf
 /* the SUITE step's RUN LINES specifically - not the whole file, because the database step legitimately runs `node --test` per file,
    and not the step's comments either, because the comment explaining this change says the words "node --test" out loud. A check that
    trips over its own documentation is the same defect in a smaller place. */
-const suiteStep = wf.slice(wf.indexOf('- name: suite'));
-assert.ok(suiteStep.length > 0, 'there is a suite step');
+/* THE SLICE ENDS AT THE STEP, NOT AT THE FILE. `wf.slice(wf.indexOf('- name: suite'))` runs to the end of the workflow, so any step
+   added after this one is inside the slice - and a future smoke step that legitimately runs `node --test` would turn this red with
+   the wiring intact. The step ends at the next `      - ` at the same indent (a new step or a new `uses:`). If the marker cannot be
+   found the slice is the whole file and the assertion fails closed, which is the direction it should fail. */
+const suiteAt = wf.indexOf('- name: suite');
+assert.ok(suiteAt > -1, 'there is a suite step');
+const afterSuite = wf.slice(suiteAt + 1);
+const nextStep = afterSuite.search(/\n\s{6}- /);
+const suiteStep = nextStep > -1 ? afterSuite.slice(0, nextStep) : afterSuite;
+assert.ok(suiteStep.length > 0, 'the suite step has a body');
 const suiteRun = suiteStep.split('\n').filter(l => !l.trim().startsWith('#')).join('\n');
 assert.match(suiteRun, /bash ops\/deploy\/suite\.sh/, 'the suite step runs the one script that owns the verdict');
 assert.ok(!/node --test/.test(suiteRun), 'and does not run the tests itself, which is how a count without a verdict got printed before');
