@@ -1173,15 +1173,17 @@ const HUB_SPOTS = (() => {
 /* #291 where a player starts in each city: the hub puts them on the ring edge south of the spire, every other city
    spawns at the descriptor spawn (0, 10). Used only to order the slots, never to place anything. */
 const SPAWN_AT = { elysiumhub: [0, -16.6], kerala: [-20, -216], default: [0, 10] }; /* kerala spawns at (-20, districtZone(3).zc + 8) = (-20, -216), not at the descriptor spawn */
+const { inFirstFrame: firstFrameIn } = require('./pickup-cone.js'); /* #301 */
 const NEAR_SPAWN = 4;
 const nearCache = new Map();
 /* #294 an item behind the player's shoulder is not "near the spawn" in the way that matters: the spawn camera looks
    from behind the player toward the city, so a new player needs something AHEAD to walk toward. Spots inside a forward
    cone from the spawn are preferred; distance only decides inside that preference. */
 function inForwardCone(sx, sz, sp) {
-  const dz = sz - sp[1], dx = sx - sp[0];
-  if (dz > -2) return false;                 /* must be in front of the player, not beside or behind */
-  return Math.abs(dx) <= Math.abs(dz) * 0.6; /* about a 31 degree half-cone, the width of the phone view ahead */
+  /* #301 the world-space cone was a guess at the view. It let a spot 19 m ahead and 9.6 m to the side through, and that
+     spot landed at 462 px on a 390 px screen, so the first frame still had nothing to walk to. pickup-cone.js projects the
+     real first frame instead, and its test pins the four hub spots and their measured screen positions. */
+  return firstFrameIn(sx, sz, sp);
 }
 function nearestSpots(city, k) {
   const key = city + ':' + k;
