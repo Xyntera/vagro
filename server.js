@@ -191,6 +191,12 @@ async function initPostgres(databaseUrl) {
      Found by the fresh-database boot test the same morning it was written. The column only; the unique index #242 describes is not
      created here, because a duplicate handle in the live table would fail the boot and that is a decision for its own change. */
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS handle text`);
+  /* #242 THE INDEX THE COMMENT ALREADY PROMISED. `findByHandle` and the claim path were written as if handles were unique "by index"
+     and no index was ever created, so two players could hold one handle and the claim path could return either of them. Checked
+     before adding it on 21 Dec: 0 duplicate handles in production, so this cannot fail the boot - which is the only reason it is safe
+     to run here, since a failed statement in this block stops the server. Partial, because a player without a handle is not a
+     duplicate of another player without one. */
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS players_handle_unique ON players (handle) WHERE handle IS NOT NULL`);
   /* Dec 14: a refused join has no player, so it cannot live in funnel_sessions (player_id is NOT NULL there). It gets its
      own small table, because the number of people our own guard turned away is the one number that would tell us whether a
      launch was blocked by the guard rather than by capacity. */
@@ -1991,7 +1997,14 @@ async function handleApi(req, res, url, parts) {
         if (why) return send(res, 400, { error: why });
         const taken = (await store.findByHandle(h, true)).filter(x => x.id !== player.id);
         if (taken.length) return send(res, 409, { error: 'That handle is taken' });
-        await store.setHandle(player.id, h);
+        /* #1424zf THE PRE-CHECK IS NOT THE CONSTRAINT. Two players claiming one handle in the same window both pass the check above,
+           and the loser used to write the row anyway; with the unique index the loser's UPDATE now throws 23505 straight into the
+           request wrapper, which answers 400 with the raw Postgres text - a player reading `duplicate key value violates unique
+           constraint "players_handle_unique"`. The index is right and the sentence is wrong, so the violation is caught here and
+           answered with the same 409 the pre-check gives. Same class as the "Someone got there first" fix: a player never reads a
+           diagnostic. */
+        try { await store.setHandle(player.id, h); }
+        catch (e) { if (e && e.code === '23505') return send(res, 409, { error: 'That handle is taken' }); throw e; }
         return send(res, 200, { ok: true, handle: h });
       }
       if (action === 'friends') {
