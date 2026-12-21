@@ -33,8 +33,11 @@ const { standingPoint, gapToBase } = await import('/spawn-ring.js');
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
 /* 1. the trigger reads the footprint gap, not the plaza centre */
-assert.match(app, /gapToBase\(player\.x, player\.z, worldData && worldData\.landmarkBase\) <= 1\.5/,
-  'the welcome fires on the landmark footprint, 1.5 m of clearance from the collider');
+/* #1424y the clearance is a named constant now, because the chip subtracts the same one so its number reaches 0 at the arrival.
+   The property is unchanged and still pinned: 1.5 m of clearance from the collider. */
+assert.match(app, /const STAMP_RING = 1\.5;/, 'the clearance is 1.5 m, and it has a name');
+assert.match(app, /gapToBase\(player\.x, player\.z, worldData && worldData\.landmarkBase\) <= STAMP_RING/,
+  'the welcome fires on the landmark footprint, STAMP_RING of clearance from the collider');
 assert.ok(!/dist <= state\._lmR \+ 1\.5/.test(app), 'and the plaza-centre test is gone');
 
 /* 2. the base is exposed beside the ring, so the trigger and any test can read it */
