@@ -3373,6 +3373,13 @@ async function pollWorld() {
           hit.className = 'lk-tag-hit'; hit.setAttribute('role', 'button'); hit.tabIndex = 0; hit.dataset.pid = rp.id;
           hit.setAttribute('aria-label', 'Open ' + nm + "'s card");
           $('labels').appendChild(hit);
+          /* #1424y A CLICK NEVER ARRIVES. The game's own pointer handling on the canvas suppresses the compatibility click, so a real
+             tap on this element fires nothing even though elementFromPoint returns it - measured: a synthetic .click() opens the card,
+             a real pointer tap at the same point does not. So the door listens to the pointer itself, stops the game from also treating
+             the touch as a look-drag, and opens on pointerup inside the target. */
+          hit.addEventListener('pointerdown', ev => { ev.stopPropagation(); ev.preventDefault(); hit._down = { x: ev.clientX, y: ev.clientY }; });
+          hit.addEventListener('pointerup', ev => { ev.stopPropagation(); ev.preventDefault(); const d = hit._down; hit._down = null;
+            if (!d || Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 12) op(); });
           hit.addEventListener('click', op); hit.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); op(); } });
           R.hit = hit; R.tag.hit = hit; /* placeNameTag holds the tag, not the remote: the hit must be reachable from the tag it belongs to */ } }
       } else {
