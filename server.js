@@ -191,6 +191,12 @@ async function initPostgres(databaseUrl) {
      Found by the fresh-database boot test the same morning it was written. The column only; the unique index #242 describes is not
      created here, because a duplicate handle in the live table would fail the boot and that is a decision for its own change. */
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS handle text`);
+  /* #242 THE INDEX THE COMMENT ALREADY PROMISED. `findByHandle` and the claim path were written as if handles were unique "by index"
+     and no index was ever created, so two players could hold one handle and the claim path could return either of them. Checked
+     before adding it on 21 Dec: 0 duplicate handles in production, so this cannot fail the boot - which is the only reason it is safe
+     to run here, since a failed statement in this block stops the server. Partial, because a player without a handle is not a
+     duplicate of another player without one. */
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS players_handle_unique ON players (handle) WHERE handle IS NOT NULL`);
   /* Dec 14: a refused join has no player, so it cannot live in funnel_sessions (player_id is NOT NULL there). It gets its
      own small table, because the number of people our own guard turned away is the one number that would tell us whether a
      launch was blocked by the guard rather than by capacity. */
