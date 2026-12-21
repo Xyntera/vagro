@@ -1997,7 +1997,14 @@ async function handleApi(req, res, url, parts) {
         if (why) return send(res, 400, { error: why });
         const taken = (await store.findByHandle(h, true)).filter(x => x.id !== player.id);
         if (taken.length) return send(res, 409, { error: 'That handle is taken' });
-        await store.setHandle(player.id, h);
+        /* #1424zf THE PRE-CHECK IS NOT THE CONSTRAINT. Two players claiming one handle in the same window both pass the check above,
+           and the loser used to write the row anyway; with the unique index the loser's UPDATE now throws 23505 straight into the
+           request wrapper, which answers 400 with the raw Postgres text - a player reading `duplicate key value violates unique
+           constraint "players_handle_unique"`. The index is right and the sentence is wrong, so the violation is caught here and
+           answered with the same 409 the pre-check gives. Same class as the "Someone got there first" fix: a player never reads a
+           diagnostic. */
+        try { await store.setHandle(player.id, h); }
+        catch (e) { if (e && e.code === '23505') return send(res, 409, { error: 'That handle is taken' }); throw e; }
         return send(res, 200, { ok: true, handle: h });
       }
       if (action === 'friends') {
