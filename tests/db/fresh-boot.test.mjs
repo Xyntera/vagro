@@ -68,8 +68,10 @@ test('a fresh database boots: the schema is created from empty and the server co
        an insert that must fail can. Two players with the same handle is the case the claim path was written to assume away. */
     const ins = async (h) => { const c = new Client({ connectionString: fresh }); await c.connect(); try { return await c.query("INSERT INTO players (id, token, name, district, handle) VALUES ($1, 'tok', $2, 'none', $3)", ['p_' + Math.random().toString(36).slice(2), 'H' + Math.random().toString(36).slice(2), h]); } finally { await c.end(); } };
     await ins('same_handle');
-    let dup = null; try { await ins('same_handle'); } catch (e) { dup = e.code; }
-    assert.equal(dup, '23505', 'a second player with the same handle is refused by the index, not accepted beside the first');
+    let dup = null; try { await ins('same_handle'); } catch (e) { dup = { code: e.code, constraint: e.constraint }; }
+    /* #1424zf NAME THE CONSTRAINT. `23505` alone could be satisfied by any future unique index on players and the assertion would
+       still pass while the one this change adds was gone - the same distinction the whole afternoon is about, applied to the test. */
+    assert.deepEqual(dup, { code: '23505', constraint: 'players_handle_unique' }, 'a second player with the same handle is refused by the index, not accepted beside the first');
   } finally {
     srv.kill('SIGKILL');
     await sleep(500);
