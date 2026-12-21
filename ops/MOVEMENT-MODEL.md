@@ -91,8 +91,11 @@ not a teleport.**
 **A city change is a cost, not a journey.** It used to be free at any distance, which made `ping {city: A}` then
 `collect {city: B, x: spot}` accepted instantly: the city is a field the client chooses. It now has to be at least
 `CITY_FLIP_S` (8 seconds) since the last accepted point, so a flip costs time and a script cannot flip per request. **That bounds
-the rate of flipping, not the flip.** The server has no travel route to record a journey from - the city arrives on the ping and
-nowhere else - so tying a city change to a recorded arrival needs a server-issued travel token, which is its own item and the one
+the rate of flipping, not the flip.** What the bound buys, exactly: a script can still cross the map, it just cannot do it at
+speed, so the only thing that changes is how many hops a farming script makes per hour. The server has no travel route to record a journey from - the city arrives on the ping and
+nowhere else - so tying a city change to a recorded arrival needs a server-issued travel token. That token is **the top of the economy backlog rather than a footnote**: it is the only thing
+that turns "the server can attest where a player is" from a claim into a fact, and season points are signed to a chain on that
+claim. It is also the one
 that matters economically: until it exists, the movement gate adds nothing to what a script can already do against `PICK_RADIUS`,
 the nonce and the cooldown.
 
@@ -140,3 +143,20 @@ The second slice - the walkable surface and per-vehicle speeds - is only worth b
 data: rejected steps, `too-fast` counts, or a payout whose stored point disagrees with the claim. Those counters already
 exist (`rejects.fast`, `rejects.near`, `rejects.ping`). Read them for a week before designing the surface test. If they are
 zero, the model's first slice is enough for this traffic and the rest is speculation.
+
+## Not designed here: the second dyno
+
+Written down rather than built, because it becomes urgent the day traffic arrives and a speculative build now would be the wrong
+shape. `pickupSlots`, `tracks`, `pvClaims`, `cityBalls`, `arrivalCity`, `lmInside` and the `rejects` counters are all per-process
+Maps. On one dyno that is fine. On two:
+
+- each dyno issues its own set of pickup slots, so a player's slot 7 is a different item on each - the nonce, the cooldown and the
+  payout would disagree with themselves between requests;
+- `arrivalCity` would be empty on the dyno that did not see the ping, so the traveller and the stamp would refuse a player who is
+  standing where they say;
+- `tracks` would be two views of the same player, so the presence cache and the speed gate would each see half the truth.
+
+Three options, none of them chosen: **sticky sessions** (cheapest, breaks on a dyno restart), **a shared store** (Redis or a table;
+correct, and it puts a network round trip inside paths that are currently in-memory), or **a deliberate single-dyno constraint**
+(honest, and it caps the game at whatever one process can serve). The choice belongs with whoever first needs two dynos, and it
+should be made with traffic in hand rather than guessed at now.
