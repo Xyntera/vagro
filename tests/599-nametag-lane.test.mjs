@@ -35,8 +35,10 @@ function harness() {
     /* the harness camera: the world y handed in is the screen lane the tag is aimed at, so a case can name its own py */
     project() { this.x = 0; this.z = 0.5; return this; },
   });
-  const fn = new Function('_v', '_v2', 'camera', 'innerWidth', 'innerHeight', 'hudColumnRects', 'getComputedStyle', src);
-  return (hidden) => fn(vec(), vec(), { position: { x: 0, y: 0, z: 0 } }, W, H, () => [], (el) => ({ display: el.__cssHidden ? 'none' : (el.style.display || 'block') }));
+  /* stackValue is a module-level function placeNameTag now calls, the same kind of dependency as `camera`: this test is about lanes,
+   so it gets a stub that returns a constant - the stacking order has its own test (1424y-door-stacking). */
+const fn = new Function('_v', '_v2', 'camera', 'stackValue', 'innerWidth', 'innerHeight', 'hudColumnRects', 'getComputedStyle', src);
+  return (hidden) => fn(vec(), vec(), { position: { x: 0, y: 0, z: 0 } }, () => '1999000', W, H, () => [], (el) => ({ display: el.__cssHidden ? 'none' : (el.style.display || 'block') }));
 }
 
 /* a tag element as placeNameTag sees it: measured once, so the measure branch is skipped and the lane maths is the only

@@ -60,7 +60,7 @@ assert.ok(!/no free lane for the plate: the body is still there/.test(place), 'a
 
 /* two bodies close together give two targets that can overlap, and the nearer one must win: DOM order would open whichever
    remote was created last, which is a wrong-person defect in a social feature */
-assert.match(place, /const stackAt=\(wx,wy,wz\)=>String\(Math\.max\(0,2000-Math\.round\(Math\.hypot\(wx-camera\.position\.x,wy-camera\.position\.y,wz-camera\.position\.z\)\)\)\)/, 'the stacking value is ordered by distance from the camera, floored at zero so it can never fall behind the page background');
+assert.match(place, /const stack=stackValue\(x,y,z,camera,/, 'the stacking value comes from stackValue, which orders by depth at sub-unit resolution and breaks an exact tie by id');
 assert.match(place, /tag\.el\.style\.zIndex=stack;/, 'the plate and the hit target share one stacking value, so the name you see and the target you tap are the same player when two overlap');
 assert.match(place, /h\.style\.zIndex=stack;/, 'and the hit target takes it rather than computing its own');
 assert.ok(!/appendChild\(hit\)[\s\S]{0,200}zIndex/.test(app.slice(0, app.indexOf('function placeNameTag('))), 'the order is set at placement time, not once at creation, because the bodies move');
