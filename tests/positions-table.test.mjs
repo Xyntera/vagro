@@ -16,8 +16,12 @@ assert.ok(server.includes('async recordPosition(id, city, x, z) {'), 'there is o
 assert.ok(server.includes("WHERE NOT EXISTS (SELECT 1 FROM positions WHERE player_id=$1 AND ts > now() - interval '5 seconds')"),
   'at most one row per player per five seconds, enforced in SQL');
 /* it rides the ping that already carries the coordinates */
-assert.ok(server.includes("if (body && Number.isFinite(Number(body.x)) && Number.isFinite(Number(body.z))) { try { await store.recordPosition("),
-  'the ping writes it, and a failure there never fails the ping');
+/* #1424ze the row is written after the step is accepted and from the accepted point, so it can no longer disagree with
+   players.last_x on a refused step. The ping still writes it, and a failure there still never fails the ping. */
+assert.ok(/try \{ await store\.recordPosition\(player\.id, pcity, \+body\.x, \+body\.z\); \} catch \{/.test(server),
+  'the ping writes it beside the accept, and a failure there never fails the ping');
+assert.ok(server.indexOf('await store.recordPosition(player.id, pcity') > server.indexOf('await store.acceptPosition(player.id, pcity'),
+  'and only after the accept, never before it');
 /* retention is the funnel's, in the same sweep and under the same lock */
 assert.ok(server.includes("DELETE FROM positions WHERE ts < now() - interval '${FUNNEL_RETENTION_DAYS} days'"),
   'pruned to the funnel retention in the same sweep');
