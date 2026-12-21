@@ -67,8 +67,20 @@ assert.equal(rc, 0, 'the reporter always exits 0: the caller owns the verdict');
    from the same file it read the verdict from, on both the red branch and the no-summary branch. */
 const wf = readFileSync(new URL('../.github/workflows/suite.yml', import.meta.url), 'utf8');
 const sh = readFileSync(new URL('../ops/deploy/suite.sh', import.meta.url), 'utf8');
-assert.ok(wf.includes('bash ops/deploy/suite.sh --out /tmp/suite.txt'), 'the workflow runs the one script that owns the verdict');
-assert.ok(sh.includes('print-failures.sh'), 'and the script prints the failures');
+/* #1424zf BY SHAPE, NOT BY SPELLING, AND THIS ONE WAS THE SAME TRAP TWICE. The first version of these pins matched the workflow's
+   own inline call down to the output path. Matching the exact command line is barely better: an added flag, a quoted path, a `run: |`
+   wrapper or a moved output file all break it while the wiring is intact. What matters is (a) the workflow runs ops/deploy/suite.sh,
+   and (b) it does not run the tests itself any more - because a step that runs `node --test` and prints its own count is the hole this
+   whole change was about. The script's own branches are pinned by the verdicts it can print, which are its contract. */
+/* the SUITE step's RUN LINES specifically - not the whole file, because the database step legitimately runs `node --test` per file,
+   and not the step's comments either, because the comment explaining this change says the words "node --test" out loud. A check that
+   trips over its own documentation is the same defect in a smaller place. */
+const suiteStep = wf.slice(wf.indexOf('- name: suite'));
+assert.ok(suiteStep.length > 0, 'there is a suite step');
+const suiteRun = suiteStep.split('\n').filter(l => !l.trim().startsWith('#')).join('\n');
+assert.match(suiteRun, /bash ops\/deploy\/suite\.sh/, 'the suite step runs the one script that owns the verdict');
+assert.ok(!/node --test/.test(suiteRun), 'and does not run the tests itself, which is how a count without a verdict got printed before');
+assert.ok(sh.includes('print-failures.sh'), 'the script prints the failures');
 assert.ok(sh.includes('VERDICT=red'), 'and fails the caller on a red run');
 
 /* #1387 the reason can sit above the first `not ok`. A test file that throws while it loads prints its AssertionError
@@ -103,6 +115,6 @@ assert.ok(!/no failing tests/.test(diedOut), 'and does not call an unfinished ru
 
 /* and the script reports from that branch, which used to exit before the reporter */
 assert.ok(sh.includes('VERDICT=NO-SUMMARY'), 'the no-summary branch reports too');
-assert.ok(sh.includes('bash "$(dirname "$0")/print-failures.sh" "$out"'), 'from the same file it read the verdict from');
+assert.match(sh, /print-failures\.sh"? "\$out"/, 'from the same file it read the verdict from');
 
 console.log('1381 CI: failing runs name their tests, green runs stay quiet, the verdict is unchanged');
