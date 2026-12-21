@@ -206,11 +206,20 @@ test('acceptPosition: the specification', { skip, timeout: 300000 }, async () =>
       if (r.body.at) assert.equal(Number(r.body.at.x), Number(row.last_x), '15. when a reply carries at, it is the stored point'); }
 
     /* 16. the migration is idempotent: a second boot against the same database does not throw */
+    /* #1424zf TWO DEFECTS IN THIS BLOCK, BOTH FOUND BY THE STREAMED STEP. (a) The column count asked for `last\_%`, which is every
+       column starting with `last_`: last_seen, last_day and last_open as well as the four movement columns, so the answer was 7 and
+       the assertion was wrong about what it was counting. (b) The second server was killed after the assertions, so the moment one
+       of them threw, a live child process kept the event loop open and node never exited - the step then sat there until the
+       per-file clock killed it at four minutes and the whole job looked hung. A failing test that cannot exit is a check that
+       reports silence, which is the same shape as every other finding today. The kill is in a finally now. */
     { const second = await boot(port + 1, rigKey);
-      const r = await fetch(second.base + '/api/health'); assert.ok(r.ok, '16. a second boot against the same database is healthy');
-      const cols = await sql("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name='players' AND column_name LIKE 'last\\_%'");
-      assert.equal(cols.rows[0].n, 4, '16. and the four columns exist once');
-      second.srv.kill('SIGKILL'); }
+      try {
+        const r = await fetch(second.base + '/api/health'); assert.ok(r.ok, '16. a second boot against the same database is healthy');
+        const cols = await sql("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name='players' AND column_name IN ('last_x','last_z','last_ts','last_city')");
+        assert.equal(cols.rows[0].n, 4, '16. and the four movement columns exist');
+        const dup = await sql("SELECT count(*)::int AS n FROM (SELECT column_name FROM information_schema.columns WHERE table_name='players' GROUP BY 1 HAVING count(*) > 1) d");
+        assert.equal(dup.rows[0].n, 0, '16. and a second boot did not add a column twice');
+      } finally { second.srv.kill('SIGKILL'); } }
   } finally {
     await db.end().catch(() => {});
     srv.kill('SIGKILL');
