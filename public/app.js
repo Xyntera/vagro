@@ -3506,6 +3506,11 @@ async function ping() {
        is, so the client moves there and carries on: one correction, no accusation, and the next ping agrees. */
     if (pr && pr.positionAccepted === false) {
       const at = pr.at;
+      /* #1424zf NOT WHEN THE SERVER IS TALKING ABOUT ANOTHER CITY. The arrival ping lands before state.city has moved, so the server
+         answers with the point it still believes - which belongs to the city the player just left. Snapping to it put a player who
+         arrived in Tokyo at their last accepted spot in Kerala, up to 220 units away, sometimes in water, and the next ping then
+         accepted that wrong place as the stored one. Skipping this one snapshot is the old behaviour and it is the harmless one. */
+      if (at && at.city && state.city && at.city !== state.city) return;
       if (at && Number.isFinite(at.x) && Number.isFinite(at.z) && player && g === state._cityGen) { player.x = at.x; player.z = at.z; try { state._positionSnaps = (state._positionSnaps || 0) + 1; } catch (e) {} }
       else return;
     }

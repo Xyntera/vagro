@@ -9,7 +9,28 @@ on:
 jobs:
   suite:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    # #1424zf THE DATABASE THE SUITE NEVER HAD. Every economy-adjacent decision in this repo is one SQL statement that decides and
+    # writes, and until this job had a database, a typo in one of them passed the whole suite. tests/db/*.test.mjs boot the real
+    # server against this service and assert on what the database says afterwards. They skip when TEST_DATABASE_URL is unset, so the
+    # deploy gate (no database) still runs them as skips rather than failures.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: suite
+          POSTGRES_DB: suite
+        ports: [ '5432:5432' ]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:suite@localhost:5432/suite
+      # #1424zg the server asks for SSL because Heroku does; a service container does not offer it, and the first CI run died on
+      # "The server does not support SSL connections". PGSSL=false is the switch the server already reads for exactly this.
+      PGSSL: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,24 +38,42 @@ jobs:
           node-version: '22'
       - name: install
         run: npm install --omit=dev --no-audit --no-fund
-      - name: suite
-        # #411 the verdict comes from the suite's own summary, not from node's exit code alone: a lingering child can make
-        # node --test exit non-zero after every test has passed, and a check that cries wolf teaches people to re-run
-        # instead of read. A real failure still shows up as fail != 0 or as a missing summary.
+      - name: database tests
+        # printed separately so a skip is visible: a run where the database tests skipped is not a run that proved the SQL.
+        # The glob matters: `node --test tests/db` runs the DIRECTORY as a single "test" that fails in 30ms with nothing in it,
+        # which is how the first version of this step was red for the wrong reason.
         run: |
           set +e
-          node --test > /tmp/suite.txt 2>&1
-          rc=$?
-          tail -25 /tmp/suite.txt
-          pass=$(grep -E "^# pass [0-9]+" /tmp/suite.txt | tail -1 | awk '{print $3}')
-          fail=$(grep -E "^# fail [0-9]+" /tmp/suite.txt | tail -1 | awk '{print $3}')
-          echo "node --test exit=$rc pass=${pass:-none} fail=${fail:-none}"
-          # #1387 a run that dies before its summary prints no `not ok`, so the failing branch below never fires and the
-          # one red case with no TAP at all stays unnamed. Report from the same file here too.
-          if [ -z "$fail" ] || [ -z "$pass" ]; then bash ops/deploy/print-failures.sh /tmp/suite.txt; echo "no suite summary: the run did not complete"; exit 1; fi
-          # #1381 a red check has to name itself: the failing test list and its assertion block, printed from the same file the
-          # verdict was read from. Without this a run gives a count and no name, and the full output only ever existed on the
-          # runner - on 20 Dec that cost an hour and left one failure unexplained.
-          if [ "$fail" != "0" ] || [ "$pass" -lt 1 ]; then bash ops/deploy/print-failures.sh /tmp/suite.txt; echo "suite reported failures"; exit 1; fi
-          if [ "$rc" != "0" ]; then echo "note: node --test exited $rc with a green summary (a lingering child); the summary is the verdict"; fi
-          exit 0
+          # the files are named explicitly AND the count is asserted: a step that fails because it ran nothing is one `|| true`
+          # away from passing because it ran nothing.
+          files=$(ls tests/db/*.test.mjs 2>/dev/null)
+          want=$(echo "$files" | wc -l)
+          # #1424zf ONE FILE AT A TIME, STREAMED, WITH A CLOCK ON EACH, AND THE COUNT FROM THE FILES RATHER THAN FROM THE LAST LINE.
+          # Running them together into one file was wrong twice: three servers booting against one database at once each run thirty
+          # ALTER TABLE statements, so they contend for the same locks at the same moment; and nothing printed until node exited, so
+          # a hung run was killed at fifteen minutes with an empty step and no way to tell which file hung. The count was wrong a
+          # third way: `tail -1` read the last file's `# pass 1` and called it the total, so three green files printed ran=1 of 3.
+          # The count is now the number of files that exited zero with at least one passing test in them.
+          : > /tmp/db.txt
+          rc=0; ran=0; skipped=0
+          for f in $files; do
+            echo "== $f"
+            TEST_DATABASE_URL="$TEST_DATABASE_URL" timeout 240 node --test "$f" 2>&1 | tee /tmp/one.txt
+            frc=${PIPESTATUS[0]}
+            cat /tmp/one.txt >> /tmp/db.txt
+            fp=$(grep -E "^# pass [0-9]+" /tmp/one.txt | tail -1 | awk '{print $3}'); fp=${fp:-0}
+            fs=$(grep -E "^# skipped [0-9]+" /tmp/one.txt | tail -1 | awk '{print $3}'); fs=${fs:-0}
+            skipped=$((skipped + fs))
+            if [ "$frc" = "0" ] && [ "$fp" -ge 1 ]; then ran=$((ran + 1)); else rc=1; echo "FAILED, TIMED OUT OR RAN NOTHING: $f (exit $frc, pass $fp)"; fi
+          done
+          echo "database tests: ran=$ran of $want file(s) skipped=$skipped exit=$rc"
+          if [ "$skipped" != "0" ]; then echo "REFUSING: the database tests skipped - TEST_DATABASE_URL is not reaching them"; exit 1; fi
+          if [ "$ran" != "$want" ]; then echo "REFUSING: $want database test file(s) exist and $ran ran - a step that ran nothing must not look like a step that passed"; bash ops/deploy/print-failures.sh /tmp/db.txt; exit 1; fi
+          if [ "$rc" != "0" ]; then bash ops/deploy/print-failures.sh /tmp/db.txt; exit 1; fi
+      - name: suite
+        # #1424zf ONE COMMAND OWNS THE VERDICT, AND THE WORKFLOW CALLS IT WITH NO FLAG. This step used to run `node --test` inline
+        # and print pass/fail without the skip count, so the line CI reported could not show a skip at all - instance 1 and instance 2
+        # with the fix's own name on them. ops/deploy/suite.sh prints `suite pass=N fail=N skipped=N VERDICT=...`, exits non-zero on
+        # a failure, and exits non-zero on a skip unless the caller passes --allow-skips. The gate passes it; this does not, so a
+        # skipped test fails this job.
+        run: bash ops/deploy/suite.sh --out /tmp/suite.txt

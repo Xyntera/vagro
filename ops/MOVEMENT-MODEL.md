@@ -88,31 +88,31 @@ it on purpose** - a phone that slept, a tab that was backgrounded and a network 
 them would break real players to inconvenience a script that can wait. So the honest sentence is: **this stops a fast teleport,
 not a teleport.**
 
-**A city change is a cost, not a journey.** It used to be free at any distance, which made `ping {city: A}` then
-`collect {city: B, x: spot}` accepted instantly: the city is a field the client chooses. It now has to be at least
-`CITY_FLIP_S` (8 seconds) since the last accepted point, so a flip costs time and a script cannot flip per request. **That bounds
-the rate of flipping, not the flip.** The server has no travel route to record a journey from - the city arrives on the ping and
-nowhere else - so tying a city change to a recorded arrival needs a server-issued travel token, which is its own item and the one
-that matters economically: until it exists, the movement gate adds nothing to what a script can already do against `PICK_RADIUS`,
-the nonce and the cooldown.
+**A city change is a match, not a journey.** The ping records whatever city it is told - it is the request that carries every
+arrival, and a gate on it refused exactly that one. The bound lives on the paying paths: **the collect requires that the last
+accepted point is in the city being paid in**, and refuses with `reason: 'wrong-city'`. That sentence is the one to keep:
+**not a journey check, a match check.** What it buys, exactly:
 
-## What it cannot cover, stated plainly
+- it stops a player collecting in a city the server has never recorded them in;
+- it does not bound a flipper who pings: `ping {city: B, x: spotX, z: spotZ}` is accepted (the ping ignores distance on a city
+  change), which stores the spot, and then `collect {city: B, x: spotX, z: spotZ}` is a distance of zero and pays. **It converts a
+  one-request exploit into a two-request one, which is the price of the nonce it already pays.** A server-issued travel token is the
+  item that would make it a journey; it is the top of the economy backlog and it is not built.
 
-- **A bot that walks at a legal speed to the real coordinates and taps collect.** Indistinguishable from a player, by
-  construction: it is doing exactly what a player does. No server-side model can tell them apart without a proof of human
-  input, and this game is not going to require one.
-- **Multiple accounts.** Each one moves legally.
-- **A client that lies about its city.** The model can bound the distance inside a city; it cannot know which city the
-  player is physically near. The city is a menu, not a place.
-- **Anything about intent.** The model bounds what a claim can be, never why it was made.
+**The lost-arrival-ping case, written down rather than discovered.** If the arrival ping is lost or slower than about 1.5 s on a bad
+connection, `last_city` is still the old city when the first collect arrives, the collect is refused, and the player reads "You have
+to be in Tokyo to pick that up" **while standing in Tokyo**. Nothing is consumed - slot, nonce and cooldown all survive - so the retry
+four seconds later works, and the sentence is the only cost. It is narrow and it is honest, and it is better written here than found.
 
 **This is a forgery defence, not a cheat defence, and the difference is worth keeping in the file.** A cheat defence would stop
 someone playing well or playing a lot; this stops a claim the server can show to be impossible. Do not soften the sentence above
 when someone later reads this plan and expects it to make play unfakeable.
 
-So the model's honest promise is narrow and worth stating in exactly these words: **it removes the free teleport, and it
-makes every payout depend on a point the server kept rather than one the request carried.** It does not make play
-unfakeable and it should never be described as if it did.
+So the model's honest promise is narrow and worth stating in exactly these words: **it makes every payout depend on a point the
+server kept rather than one the request carried, and it stops a fast teleport - not a teleport.** It does not make play
+unfakeable and it should never be described as if it did. (This paragraph said "removes the free teleport" until 2026-12-21,
+twenty-five lines below the section that says the opposite; the second reader caught the contradiction, which is why both now say
+the same thing.)
 
 ## The first slice, named
 
@@ -140,3 +140,20 @@ The second slice - the walkable surface and per-vehicle speeds - is only worth b
 data: rejected steps, `too-fast` counts, or a payout whose stored point disagrees with the claim. Those counters already
 exist (`rejects.fast`, `rejects.near`, `rejects.ping`). Read them for a week before designing the surface test. If they are
 zero, the model's first slice is enough for this traffic and the rest is speculation.
+
+## Not designed here: the second dyno
+
+Written down rather than built, because it becomes urgent the day traffic arrives and a speculative build now would be the wrong
+shape. `pickupSlots`, `tracks`, `pvClaims`, `cityBalls`, `arrivalCity`, `lmInside` and the `rejects` counters are all per-process
+Maps. On one dyno that is fine. On two:
+
+- each dyno issues its own set of pickup slots, so a player's slot 7 is a different item on each - the nonce, the cooldown and the
+  payout would disagree with themselves between requests;
+- `arrivalCity` would be empty on the dyno that did not see the ping, so the traveller and the stamp would refuse a player who is
+  standing where they say;
+- `tracks` would be two views of the same player, so the presence cache and the speed gate would each see half the truth.
+
+Three options, none of them chosen: **sticky sessions** (cheapest, breaks on a dyno restart), **a shared store** (Redis or a table;
+correct, and it puts a network round trip inside paths that are currently in-memory), or **a deliberate single-dyno constraint**
+(honest, and it caps the game at whatever one process can serve). The choice belongs with whoever first needs two dynos, and it
+should be made with traffic in hand rather than guessed at now.
