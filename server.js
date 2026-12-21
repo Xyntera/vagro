@@ -3199,7 +3199,7 @@ async function main() {
   /* #1424zf the dev store accepts every position claim, because there is no SQL to run. Saying so at boot is the difference between
      an honest limitation and a footgun: a person who reads this line knows the movement gate is not in force here, and nobody can
      mistake a green dev run for evidence about the rule. */
-  if (!process.env.DATABASE_URL) console.log('movement gate: NOT ENFORCED - the JSON dev store accepts every position claim (no database, no acceptPosition SQL)');
+  if (!process.env.DATABASE_URL) console.log('\n' + '!'.repeat(78) + '\nmovement gate: NOT ENFORCED on this server.\nThe JSON dev store accepts every position claim: there is no database, so acceptPosition never runs.\nNothing this server does is evidence about the rule. Use a local Postgres (TEST_DATABASE_URL) to test it.\n' + '!'.repeat(78));
   });
 }
 

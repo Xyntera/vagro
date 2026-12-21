@@ -18,6 +18,8 @@ assert.match(wf, /timeout-minutes: 15/, 'with room to boot a server, not the ten
 
 /* the dev store still accepts (development has to work) but says so at boot */
 assert.match(server, /reason: 'no-database'/, 'the stub names why it accepts everything');
-assert.match(server, /movement gate: NOT ENFORCED/, 'and the server says it out loud at boot when there is no database');
+assert.match(server, /movement gate: NOT ENFORCED on this server/, 'and the server says it out loud at boot when there is no database');
+assert.match(server, /'!'\.repeat\(78\)/, 'loudly enough that it is not a log line nobody reads');
+assert.match(wf, /if \[ "\$rc" != "0" \] \|\| \[ "\$\{pass:-0\}" = "0" \]/, 'and a database step that ran zero tests fails the job rather than passing');
 
 console.log('database test path: a service, an env, a refusal on skip, and a dev store that admits it');
