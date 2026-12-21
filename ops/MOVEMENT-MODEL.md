@@ -1,0 +1,89 @@
+# A server-side movement model: the design, and the first slice
+
+Written 2026-12-21. This is a design, not a sprint, and it is written before any code because the thing it replaces is a
+sentence that has been true since the game shipped: **the server has no independent knowledge of where a player is.** Every
+spatial fact it acts on is a value the client sent. A collect, a stamp, a traveler meet and a drop all compare one
+client-asserted number with another client-asserted number, and agree.
+
+## What the server knows today
+
+Read from `server.js`, not from memory of it:
+
+- **`positions`** - one row per player per 5 seconds (`recordPosition`, gated by `NOT EXISTS ... ts > now() - 5 seconds`),
+  holding `player_id, ts, city, x, z`. Written from the ping body. Retention 30 days (`FUNNEL_RETENTION_DAYS`).
+- **`trackPos`** - an in-memory gate: rejects a step faster than `MAX_SPEED * dt + SPEED_SLACK` (24 units/s plus 12), with
+  `dt` capped at 60 s, and resets on a city change. It is called by the ping and by the collect route.
+- **Collect** - a per-slot nonce issued by the pickups view, `PICK_RADIUS` 4.5 units from the spot, the speed gate, and rate
+  limits (6 a second, 90 a minute). 40 slots a city, each with its own 16-35 s cooldown.
+- **The client pings about every 4 seconds** and sends `x`, `z`, `city`, `veh`, `y`.
+
+So the honest summary: there is a speed gate, but it is **per dyno, in memory, and resets on deploy or restart**; and the
+position a payout is checked against is the one in that request's body, not one the server kept.
+
+## What a movement model would have to know
+
+1. **A receipt clock.** Already there: the server's own `now()` at the moment the request lands. Not the client's timestamp,
+   ever. Everything below is measured against it.
+2. **A last accepted point, persisted.** Today it lives in a Map. One restart and every player's history is gone, so a
+   restart is the cheapest moment to teleport. The model needs one row per player - `last_x, last_z, last_ts` on `players` -
+   updated by the same write that accepts the step.
+3. **The surface.** Which points a player could legally be at, per city: the clamp (`S - 5`), the water edges, and
+   `roadAsphalt` for vehicles. `cities.js` already computes all three; the model does not need new geometry, it needs to ask
+   the existing functions rather than trusting the claim.
+4. **The vehicle's speed class.** The ping already sends `veh`. A car at 15 units/s and a supercar are not the same claim,
+   and the current single `MAX_SPEED` 24 treats every claim as a supercar.
+5. **The edges of the world.** Travel between cities and the taxi are legitimate discontinuities. A model that does not name
+   them will flag every real journey as a teleport. They are already recorded as arrivals and sessions, so the edge is
+   "a position that follows an accepted travel, within that travel's window".
+
+## What it costs per tick
+
+Measured on production, 2026-12-21:
+
+| what | number |
+|---|---|
+| `positions` rows, all time (since Dec 13) | 8,252 |
+| rows in the last 24 hours | 561, across 140 players |
+| table size, with indexes | 1.4 MB |
+| pings per player per minute | about 15 (one per 4 s) |
+
+At this traffic the whole table is smaller than one image asset, and the per-ping cost of a movement model is one comparison
+against the previous accepted point plus, when it changes, one `UPDATE` on the player row. That is the same order as the
+writes the ping already does. **The cost is not the reason to hesitate; the reason to hesitate is that it buys cost, not
+proof.** The number to watch is not bytes, it is writes per second on `players`: at 140 concurrent players the model is
+about 35 updates a second, which is fine; at 10,000 it is 2,500 a second, which is a different design (batched, per-shard).
+
+## What it cannot cover, stated plainly
+
+- **A bot that walks at a legal speed to the real coordinates and taps collect.** Indistinguishable from a player, by
+  construction: it is doing exactly what a player does. No server-side model can tell them apart without a proof of human
+  input, and this game is not going to require one.
+- **Multiple accounts.** Each one moves legally.
+- **A client that lies about its city.** The model can bound the distance inside a city; it cannot know which city the
+  player is physically near. The city is a menu, not a place.
+- **Anything about intent.** The model bounds what a claim can be, never why it was made.
+
+So the model's honest promise is narrow and worth stating in exactly these words: **it removes the free teleport, and it
+makes every payout depend on a point the server kept rather than one the request carried.** It does not make play
+unfakeable and it should never be described as if it did.
+
+## The first slice, named
+
+**One position authority, for paying paths only.** Concretely:
+
+1. Add `last_x`, `last_z`, `last_ts`, `last_city` to `players`, written by the ping when a step is accepted.
+2. Make `trackPos` read and write those columns instead of the in-memory Map, so a restart is no longer a reset.
+3. Make the four paying paths - collect, stamp, traveler, drop - check the distance from **the stored point**, not from
+   `body.x/body.z`. A request that carries coordinates still sends them; they are compared, not trusted.
+4. Name the travel edges so a legitimate city change is not a rejection.
+
+That is one migration, one function rewritten, four call sites and a test per path. It touches no reward value, no price and
+no on-chain anything, and it reverts in one commit. It is the smallest thing that makes "where the player was" a server fact
+rather than a client claim.
+
+## What would make the rest worth building
+
+The second slice - the walkable surface and per-vehicle speeds - is only worth building if the first one shows a gap in the
+data: rejected steps, `too-fast` counts, or a payout whose stored point disagrees with the claim. Those counters already
+exist (`rejects.fast`, `rejects.near`, `rejects.ping`). Read them for a week before designing the surface test. If they are
+zero, the model's first slice is enough for this traffic and the rest is speculation.
