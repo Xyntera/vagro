@@ -4339,6 +4339,15 @@ function hudColumnRects() {
 }
 const _v2=new Vector3();
 function placeNameTag(tag,x,y,z,occupied,baseY){
+ /* #1424z HOLD THE LANE DECISION. This function re-decides every frame whether the plate has a lane, so a lane that fills and frees
+    for a single frame makes the name blink - measured on 21 Dec: display none and about a second later display block, same
+    configuration. A name that flickers reads as a rendering fault where a missing one reads as nothing. Once placed, a plate stays
+    placed for HOLD_MS even if a lane fills; once dropped for layout, it stays dropped for the same. The body predicates below are NOT
+    held - a body that is off screen or behind the camera loses its name at once. */
+ const HOLD_MS=300, _nowMs=(typeof performance!=='undefined'?performance.now():Date.now());
+ const held=()=>{ if(!tag._lane||_nowMs-tag._lane.at>=HOLD_MS) return false;
+   if(tag._lane.shown&&tag._last){ tag.screen=tag._last.screen; tag.el.style.display='block'; tag.el.style.opacity=tag._last.op; tag.el.style.left=tag._last.left+'px'; tag.el.style.top=tag._last.top+'px'; return true; }
+   return !tag._lane.shown; };
  tag.screen=null;_v.set(x,y,z).project(camera);
  if(_v.z>1||_v.z< -1||Math.abs(_v.x)>1.1||Math.abs(_v.y)>1.1){tag.el.style.display='none';return;}
  /* #297 a chip over nothing looks broken: the head anchor can sit inside the frame while the body under it is below the
@@ -4356,13 +4365,13 @@ function placeNameTag(tag,x,y,z,occupied,baseY){
  }
  const anchorX=(_v.x*.5+.5)*innerWidth,anchorY=(-_v.y*.5+.5)*innerHeight;
  const px=Math.max(8+tag.width/2,Math.min(innerWidth-8-tag.width/2,anchorX));
- if(Math.abs(px-anchorX)>48){tag.el.style.display='none';return;}
+ if(Math.abs(px-anchorX)>48){if(held())return;tag._lane={shown:false,at:_nowMs};tag.el.style.display='none';return;}
  const fadeTop=118,fadeEnd=78; const hudRects=hudColumnRects(); /* #236 a name tag fades out as it rises into the mission pill's band instead of being sliced by it */
  for(const rise of[0,tag.height+6,(tag.height+6)*2]){
   const py=anchorY-rise,r={left:px-tag.width/2,right:px+tag.width/2,top:py-tag.height,bottom:py};
   if(r.bottom>innerHeight-8||occupied.some(q=>r.left<q.right+6&&r.right>q.left-6&&r.top<q.bottom+6&&r.bottom>q.top-6))continue;
   let op=r.top>=fadeTop?1:(r.top-fadeEnd)/(fadeTop-fadeEnd); const hudNear=hudRects.some(q=>r.left<q.right+6&&r.right>q.left-6&&r.top<q.bottom+24&&r.bottom>q.top-24); if(hudRects.some(q=>r.left<q.right+6&&r.right>q.left-6&&r.top<q.bottom+6&&r.bottom>q.top-6))op=0; else if(hudNear)op=Math.min(op,.34); /* #276 two tiers: near the HUD column dims to a third so you keep track of who is in front of you, crossing the pill or the goal line hides */ if(op<=0)continue;
-  tag.screen=r;tag.el.style.display='block';/* #599 a tag the stylesheet keeps hidden must not reserve a screen lane: your own name tag is hidden on every device (#235), and its invisible lane was exactly the one a player standing next to you needed, so the name of the person in front of you was dropped instead of moved up */if(getComputedStyle(tag.el).display!=='none')occupied.push(r);tag.el.style.opacity=op>=1?'':op.toFixed(2);tag.el.style.left=px+'px';tag.el.style.top=py+'px';return;
+  tag.screen=r;tag.el.style.display='block';/* #599 a tag the stylesheet keeps hidden must not reserve a screen lane: your own name tag is hidden on every device (#235), and its invisible lane was exactly the one a player standing next to you needed, so the name of the person in front of you was dropped instead of moved up */if(getComputedStyle(tag.el).display!=='none')occupied.push(r);tag.el.style.opacity=op>=1?'':op.toFixed(2);tag.el.style.left=px+'px';tag.el.style.top=py+'px';tag._lane={shown:true,at:_nowMs};tag._last={screen:r,op:tag.el.style.opacity,left:px,top:py};return;
  }
  tag.el.style.display='none';
 }
