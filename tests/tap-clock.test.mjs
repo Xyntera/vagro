@@ -13,7 +13,10 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 assert.ok(app.includes('function loadCity(id, opts)'), 'the load entry point keeps the options argument');
 const helper = app.slice(app.indexOf('function noteTap(ev)'), app.indexOf('function loadCity(id, opts)'));
 assert.ok(helper.includes('ev.timeStamp'), 'the tap time comes from the event');
-assert.ok(!/performance\.now\(\)/.test(helper), 'the handler clock is never substituted for the tap');
+/* #1424zb performance.now is allowed inside the frame measure that follows the tap (it times the wait after the event, from the
+   event's own clock); what must never happen is the TAP TIME itself coming from the handler. Pin that property rather than the
+   absence of the call, which was only ever a proxy for it. */
+assert.ok(!/state\._tapT\s*=[^;]*performance\.now/.test(helper), 'the handler clock is never substituted for the tap');
 assert.ok(/state\._tapT = synthetic && boot \? boot : own/.test(helper), 'a replayed tap keeps the real tap time');
 assert.ok(helper.includes('boot-replay'), 'a replayed tap is labelled rather than passed off as an input');
 

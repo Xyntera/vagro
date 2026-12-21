@@ -224,6 +224,10 @@ async function initPostgres(databaseUrl) {
   /* #371 the city-load sample the client measures: the build and the player's own tap-to-playable wait, plus the source
      of the tap so a machine's row can be excluded by construction rather than by guessing from its name. */
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int`);
+  /* #1424zb the card's own cost, measured in the browser: from the tap on the join card to the first frame drawn after it. Not the
+     load (that is load_ms) and not tap-to-playable (that is load_tap_ms) - this is the wait the player feels between their finger
+     and any response at all, which is the number that decides whether the card needs a still behind it. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS card_tap_ms int`);
   /* #598 the session row becomes the record of a session, not just a load sample: what the player did in it, when it ended,
      and whether they had been here before. Until now "what was the last thing before it ended" lived only on arrivals, which
      holds one row per PLAYER (first insert wins), so a second session recorded nothing - and the read of 2026-12-16 could not
@@ -560,7 +564,7 @@ async function initPostgres(databaseUrl) {
     /* #371 one row per page load, first city only: the sample the client measured for the load it started in. The source
        is part of the row so the funnel can read tap_source = 'input' and drop rigs, synthetic clicks and boot replays by
        construction, on top of the test_marker exclusion that already keeps machines out. */
-    async loadMark(playerId, sid, city, ms, tapMs, src) {
+    async loadMark(playerId, sid, city, ms, tapMs, src, cardMs) {
       const clamp = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Math.max(0, Math.min(600000, Math.round(Number(v))));
       const a = clamp(ms);
       /* #373 an outcome, not a boolean. 'stored' and 'already' both mean the session has its sample and the client must stop
@@ -570,12 +574,13 @@ async function initPostgres(databaseUrl) {
       if (a === null) return 'rejected';
       if (!['input', 'input-late', 'synthetic', 'boot-replay'].includes(src)) return 'rejected'; /* #474 input-late: the tap landed after the card had already revealed, so tap-to-playable is the player's pause, not the load */
       const sk = playerId + ':' + String(sid || '').slice(0, 24);
-      const r = await pool.query(`INSERT INTO funnel_sessions (session_id, player_id, city, load_ms, load_tap_ms, load_tap_source) VALUES ($1,$2,$3,$4,$5,$6)
+      const r = await pool.query(`INSERT INTO funnel_sessions (session_id, player_id, city, load_ms, load_tap_ms, load_tap_source, card_tap_ms) VALUES ($1,$2,$3,$4,$5,$6,$7)
         ON CONFLICT (session_id) DO UPDATE SET city = COALESCE(funnel_sessions.city, EXCLUDED.city),
           load_ms = COALESCE(funnel_sessions.load_ms, EXCLUDED.load_ms),
           load_tap_ms = COALESCE(funnel_sessions.load_tap_ms, EXCLUDED.load_tap_ms),
-          load_tap_source = COALESCE(funnel_sessions.load_tap_source, EXCLUDED.load_tap_source)
-        WHERE funnel_sessions.load_ms IS NULL`, [sk, playerId, city || null, a, clamp(tapMs), src]);
+          load_tap_source = COALESCE(funnel_sessions.load_tap_source, EXCLUDED.load_tap_source),
+          card_tap_ms = COALESCE(funnel_sessions.card_tap_ms, EXCLUDED.card_tap_ms)
+        WHERE funnel_sessions.load_ms IS NULL`, [sk, playerId, city || null, a, clamp(tapMs), src, clamp(cardMs)]);
       /* rowCount 0 here means the row already holds a load_ms: the first sample won and there is nothing left to do */
       return r.rowCount > 0 ? 'stored' : 'already';
     },
@@ -2400,7 +2405,7 @@ async function handleApi(req, res, url, parts) {
           const L = body.first.load;
           /* #373 ack stored, already and rejected alike: all three mean there is nothing left for the client to send. Only a
              thrown write stays unacked, because only that is worth retrying. */
-          try { const st = await store.loadMark(player.id, sid, L.city, Number(L.ms), L.tapMs === null || L.tapMs === undefined ? null : Number(L.tapMs), String(L.tapSource || '')); if (st) firstGot.push('load'); } catch { /* the client keeps sending it */ }
+          try { const st = await store.loadMark(player.id, sid, L.city, Number(L.ms), L.tapMs === null || L.tapMs === undefined ? null : Number(L.tapMs), String(L.tapSource || ''), L.cardTapMs === null || L.cardTapMs === undefined ? null : Number(L.cardTapMs)); if (st) firstGot.push('load'); } catch { /* the client keeps sending it */ }
         }
         if (body && Number.isFinite(Number(body.x)) && Number.isFinite(Number(body.z))) { try { await store.recordPosition(player.id, body.city || player.city, body.x, body.z); } catch { /* a position is never worth failing a ping */ } } /* #344 */
         if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); mark('moved'); } /* #368 same signal, second record: the per-arrival row */
