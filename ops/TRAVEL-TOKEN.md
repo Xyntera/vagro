@@ -19,24 +19,42 @@ and it is not a number the client chooses, because the client sends no duration 
 
 The first version said `D` was the distance between the two cities divided by a stated speed. The arithmetic does not survive the
 game's own map. Distances across `CITY_LATLON` run from 1,080 km (Kerala to Mumbai) to 16,994 km (Sydney to London), a 15.7x
-range, while the crossing a player watches is a fixed corridor at a fixed pace: air at 20 units/s, about 39 s; sea at 13.5 units/s,
-about 58 s. One constant speed cannot land both ends on 39 s. The speed that makes the shortest hop 39 s makes Sydney to London
-614 s, ten minutes; the speed that makes the longest hop 39 s makes Kerala to Mumbai 2.5 s.
+range, while the crossing a player watches is a fixed corridor at a fixed pace: air at 20 units/s, about 38 s; sea at 13.5 units/s,
+about 57 s. One constant speed cannot land both ends on 38 s. The speed that makes the shortest hop 38 s makes Sydney to London
+604 s, ten minutes; the speed that makes the longest hop 38 s makes Kerala to Mumbai 2.4 s.
 
-**So `D` is not distance over speed. It is the crossing's own length, and a crossing here is a ritual rather than a simulation:
-every crossing of the same mode takes the same time, which is exactly what the game does today.** Real distance is not what a token
+**So `D` is not distance over speed. It is the crossing's own length, and a crossing here is a ritual rather than a simulation.
+Every air crossing and every sea crossing covers the same distance at the same pace, so each takes the same time: about 38 s by air,
+about 57 s by sea. A road crossing takes the road's own length, which varies by route.** Real distance is not what a token
 measures. It is what `travelerReward(km)` already prices, on a different question.
+
+The three modes, from the geometry and the vehicle each one assigns:
+
+- **air** - the corridor is fixed (`TRANSIT_LIM = 400`, beacon at `z = -400`, spawn at `z = 380`), the vehicle is `flyster` at 20
+  units/s: `(380 + 400 - 12) / 20 = 38.4 s`.
+- **sea** - the same corridor, `boat` at 9 units/s with the sea pace `run *= 1.5` at `public/app.js:3899`, so 13.5 units/s:
+  `768 / 13.5 = 56.9 s`.
+- **road** - the beacon is built per destination (`bz = -ROAD_LIM + 10`, `bx = roadX(bz, ph)` with `ph = roadPhase(dest)`,
+  `public/transit.js:170-188`, `ROAD_LIM = 420`) and the road curves by that phase, so the distance driven depends on the route; the
+  vehicle is `car` at 15 units/s and the straight-line case is already 54.7 s before the curve. **A mode-keyed table cannot cover
+  road. `(from_city, to_city, seconds)` can.**
 
 ### Who owns `D`, where it lives, and how the server reads it
 
-- **Owner: the server.** A route table in `server.js` - `from_city, to_city, seconds` - seeded once from the client's transit table
-  so the two agree at the moment of seeding. The server's copy is the owner from then on.
+- **Owner: the server.** A route table in `server.js` - `from_city, to_city, seconds` - seeded once from the client's own geometry:
+  the corridor length in `public/transit.js` over the speed of the vehicle that mode assigns in `public/app.js`, so the two agree at
+  the moment of seeding. The server's copy is the owner from then on. **There is no transit table in the client to read** -
+  `public/transit.js` holds the limits and builds the corridor, the paces are picked in `public/app.js`, and nothing anywhere holds a
+  duration per pair. The seed is the formula, not a table lookup.
 - **Read: at issue time.** `D` is looked up for the pair and stored on the token row as `arrives_at`. The client does not compute
   it, does not send it, and cannot shorten it. It is returned with the journey, and the animation loop paces to the returned number
   instead of to its own constant.
-- **The player-visible change is zero**, because the seeded seconds are the ones the client animates today (about 39 s air, about
-  58 s sea). No crossing gets longer on the day this ships. What the token proves is correspondingly modest: that the player waited
-  the crossing, not that they crossed anything.
+- **The player-visible change is zero**, because the seeded seconds are the ones the client animates today (38.4 s air, 56.9 s
+  sea). No crossing gets longer on the day this ships. What the token proves is correspondingly modest: that the player waited the
+  crossing, not that they crossed anything.
+- **Seed 38.4, not 39, and round down rather than up.** A seed rounded up refuses every honest straight-line arrival for the
+  fraction it is over. That is the whole failure mode of a token in one decimal place: a number 0.6 s too generous rejects every
+  player who did the right thing and looks like a bug in the movement rule.
 
 ### The Hub
 
@@ -138,6 +156,14 @@ Short, and all three are open:
    budgeted - a placement write at the accept - plus a decision for the fallback: make it a request that places and records, or
    stop it moving the player at all.
 
+4. **The seed is pinned to the geometry, because the drift is asymmetric.** Seeding once and owning it on the server works until the
+   client gets faster or the corridor gets shorter: then every arrival is refused for the difference, on the refusal path, silently
+   until players complain. So a test imports `TRANSIT_LIM` from `public/transit.js` and asserts the table's air and sea rows equal
+   `(380 + TRANSIT_LIM - 12) / speed`, with the road rows asserted against `ROAD_LIM`. **This is the one place where a pin on a
+   number is right rather than wrong, because the number is a fact about the geometry and not a name.**
+
+Until all four are answered, the slice below is a set of preconditions rather than a build order.
+
 ## The cheapest first slice that would catch a forged journey
 
 Not the whole table. The first slice is:
@@ -168,6 +194,6 @@ construction the first day an invite is accepted.
   cannot produce a tokenless city change; it comes back only if a taxi ever gains an inter-city drop.
 - **The second dyno.** A token in Postgres is shared between processes, which is one small argument for it over an in-memory
   map - but the per-tab position item and the second-dyno work are their own items and this does not close them.
-- **What the wait is worth.** `D` is the crossing's length, so a token proves a player waited about 39 s or about 58 s, not that
+- **What the wait is worth.** `D` is the crossing's length, so a token proves a player waited about 38 s or about 57 s, not that
   they covered 17,000 km. That is the same limit the game already has: a crossing is a ritual, and the reward is what prices the
   distance. **A token proves a wait, and a wait is only as meaningful as the number it is measured against.**
