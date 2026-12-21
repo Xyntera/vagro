@@ -85,15 +85,19 @@ test('acceptPosition: the specification', { skip, timeout: 300000 }, async () =>
       assert.equal(moved(before, await p.row()), false, '3. a refusal writes nothing - the row is unchanged'); }
 
     /* 4. the boundary: just inside the allowance accepted, just outside refused (dt is read, not assumed) */
+    /* #1424zf THE ELAPSED TIME IS READ FROM THE CLOCK THAT JUDGES IT. This block used to compute dt as Date.now() minus the row's
+       last_ts, which mixes the runner's clock with the database's: a runner 0.25 s ahead of the Postgres container ate the 5-unit
+       margin and the "inside" step was refused. On the first real run this was the failure. now() - last_ts is the same quantity the
+       statement will use, so there is no second clock in the arithmetic at all. */
     { const p = await fresh(); await p.ping({ x: 0, z: 0 }); await sleep(2000);
-      const t0 = await p.row();
-      const dt = (Date.now() - Date.parse(t0.last_ts)) / 1000;
+      const elapsed = async () => Number((await sql('SELECT EXTRACT(EPOCH FROM (now() - last_ts))::float8 AS dt FROM players WHERE id=$1', [p.id])).rows[0].dt);
+      const dt = await elapsed();
       const inside = Math.max(1, 24 * dt + 12 - 5), outside = 24 * dt + 12 + 60;
       const a = await p.ping({ x: inside, z: 0 });
-      assert.notEqual(a.body.positionAccepted, false, '4. a step inside speed*dt+slack is accepted');
+      assert.notEqual(a.body.positionAccepted, false, '4. a step inside speed*dt+slack is accepted (dt=' + dt.toFixed(3) + ', step=' + inside.toFixed(1) + ')');
       await sleep(2000);
       const t1 = await p.row();
-      const dt2 = (Date.now() - Date.parse(t1.last_ts)) / 1000;
+      const dt2 = await elapsed();
       const b = await p.ping({ x: Number(t1.last_x) + 24 * dt2 + 12 + 60, z: 0 });
       assert.equal(b.body.positionAccepted, false, '4. a step outside it is refused'); }
 

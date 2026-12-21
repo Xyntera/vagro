@@ -66,7 +66,7 @@ mutate M2 'the bound turns strict: <= becomes <' RED \
 
 mutate M3 'the 60 second cap is dropped: elapsed time is unbounded' RED \
   "$SLACK" \
-  'GREATEST(0, EXTRACT(EPOCH FROM (now()-last_ts)))'
+  '(GREATEST(0, EXTRACT(EPOCH FROM (now()-last_ts))) + 0 * \$6)'
 
 mutate M4 'the two bounds are swapped: LEAST/GREATEST in the wrong order' RED \
   "$SLACK" \
