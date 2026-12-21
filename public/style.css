@@ -167,9 +167,12 @@
    looked ticked, and the message was right while its subject was unreadable. The box now draws its own two states: hollow with a
    visible border when unchecked, orange with a dark tick when checked. accent-color alone could not do this, because it only paints
    the checked state and leaves the unchecked one to the platform. */
-.lk-check input { appearance: none; -webkit-appearance: none; margin-top: 2px; width: 20px; height: 20px; min-width: 20px; border: 2px solid #8a8f98; border-radius: 4px; background: transparent; display: inline-grid; place-content: center; cursor: pointer; }
-.lk-check input:checked { border-color: #ff7a1f; background: #ff7a1f; }
-.lk-check input:checked::after { content: '\2713'; color: #141414; font-size: 14px; line-height: 1; font-weight: 700; }
+/* the panel's own field rule is .lk-panel input with !important, and the join card is a panel - so these two declarations need the
+   same weight or the box silently goes back to looking like a filled square. Measured: without them the computed border was
+   1px rgba(255,255,255,.14) and the background rgba(255,255,255,.06) even though this rule was present and matching. */
+.lk-check input[type="checkbox"] { appearance: none; -webkit-appearance: none; margin-top: 2px; width: 20px; height: 20px; min-width: 20px; border: 2px solid #8a8f98 !important; border-radius: 4px; background: transparent !important; display: inline-grid; place-content: center; cursor: pointer; }
+.lk-check input[type="checkbox"]:checked { border-color: #ff7a1f !important; background: #ff7a1f !important; }
+.lk-check input[type="checkbox"]:checked::after { content: '\2713'; color: #141414; font-size: 14px; line-height: 1; font-weight: 700; }
 .lk-check input:focus-visible { outline: 2px solid #ff7a1f; outline-offset: 2px; }
 .lk-or { text-align: center; font-size: 11px; letter-spacing: 0.2em; color: rgba(240,232,207,0.45); margin: 14px 0 8px; }
 .lk-note { font-size: 11.5px; color: rgba(240,232,207,0.55); line-height: 1.5; margin: 10px 0 0; }
