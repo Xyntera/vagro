@@ -564,7 +564,7 @@ async function initPostgres(databaseUrl) {
     /* #371 one row per page load, first city only: the sample the client measured for the load it started in. The source
        is part of the row so the funnel can read tap_source = 'input' and drop rigs, synthetic clicks and boot replays by
        construction, on top of the test_marker exclusion that already keeps machines out. */
-    async loadMark(playerId, sid, city, ms, tapMs, src, cardMs) {
+    async loadMark(playerId, sid, city, ms, tapMs, src) {
       const clamp = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Math.max(0, Math.min(600000, Math.round(Number(v))));
       const a = clamp(ms);
       /* #373 an outcome, not a boolean. 'stored' and 'already' both mean the session has its sample and the client must stop
@@ -574,14 +574,23 @@ async function initPostgres(databaseUrl) {
       if (a === null) return 'rejected';
       if (!['input', 'input-late', 'synthetic', 'boot-replay'].includes(src)) return 'rejected'; /* #474 input-late: the tap landed after the card had already revealed, so tap-to-playable is the player's pause, not the load */
       const sk = playerId + ':' + String(sid || '').slice(0, 24);
-      const r = await pool.query(`INSERT INTO funnel_sessions (session_id, player_id, city, load_ms, load_tap_ms, load_tap_source, card_tap_ms) VALUES ($1,$2,$3,$4,$5,$6,$7)
+      const r = await pool.query(`INSERT INTO funnel_sessions (session_id, player_id, city, load_ms, load_tap_ms, load_tap_source) VALUES ($1,$2,$3,$4,$5,$6)
         ON CONFLICT (session_id) DO UPDATE SET city = COALESCE(funnel_sessions.city, EXCLUDED.city),
           load_ms = COALESCE(funnel_sessions.load_ms, EXCLUDED.load_ms),
           load_tap_ms = COALESCE(funnel_sessions.load_tap_ms, EXCLUDED.load_tap_ms),
-          load_tap_source = COALESCE(funnel_sessions.load_tap_source, EXCLUDED.load_tap_source),
-          card_tap_ms = COALESCE(funnel_sessions.card_tap_ms, EXCLUDED.card_tap_ms)
-        WHERE funnel_sessions.load_ms IS NULL`, [sk, playerId, city || null, a, clamp(tapMs), src, clamp(cardMs)]);
+          load_tap_source = COALESCE(funnel_sessions.load_tap_source, EXCLUDED.load_tap_source)
+        WHERE funnel_sessions.load_ms IS NULL`, [sk, playerId, city || null, a, clamp(tapMs), src]);
       /* rowCount 0 here means the row already holds a load_ms: the first sample won and there is nothing left to do */
+      return r.rowCount > 0 ? 'stored' : 'already';
+    },
+    /* #1424zb THE CARD'S TAP DOES NOT FIT IN THE LOAD SAMPLE. On a cold arrival the city is already loaded behind the card, so the
+       load sample is built at that first reveal - before the player taps Play. Rides it and the value is null for exactly the session
+       the measurement exists for. So it gets its own one-value write, first value wins, and the client stops sending once it is acked. */
+    async cardTapMark(playerId, sid, ms) {
+      const n = Math.round(Number(ms));
+      if (!Number.isFinite(n) || n < 0 || n > 600000) return 'rejected';
+      const sk = playerId + ':' + String(sid || '').slice(0, 24);
+      const r = await pool.query('UPDATE funnel_sessions SET card_tap_ms = $2 WHERE session_id = $1 AND card_tap_ms IS NULL', [sk, n]);
       return r.rowCount > 0 ? 'stored' : 'already';
     },
     async funnelMark(playerId, sid, key, val, city) {
@@ -886,7 +895,7 @@ function initJson(file) {
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -2398,6 +2407,8 @@ async function handleApi(req, res, url, parts) {
           if (Number.isFinite(body.first.firstStampMs) && body.first.firstStampMs >= 0) { try { await store.funnelMark(player.id, sid, 'first_stamp_ms', body.first.firstStampMs, body.city); await store.markProgressClock(player.id, 'firstStampMs', body.first.firstStampMs); firstGot.push('firstStampMs'); } catch { /* retried next ping */ } }
           /* #385 tap -> first playable frame. No progress clock: this one is a funnel column, not a profile field. */
           if (Number.isFinite(body.first.firstPlayMs)) { try { await store.funnelMark(player.id, sid, 'first_play_ms', body.first.firstPlayMs, body.city); firstGot.push('firstPlayMs'); } catch { /* retried next ping */ } }
+        /* #1424zb the card's tap arrives on its own, after the sample, because the sample was built before the tap happened */
+        if (Number.isFinite(Number(body.first.cardTapMs))) { try { const st = await store.cardTapMark(player.id, sid, body.first.cardTapMs); if (st) firstGot.push('cardTap'); } catch { /* retried next ping */ } }
         }
         /* #371 the load sample rides the authenticated ping, so a measurement never gets its own unauthenticated door and
            never sits in front of anything the player can feel. Echoed only when the write resolved, like the three above. */
@@ -2405,7 +2416,7 @@ async function handleApi(req, res, url, parts) {
           const L = body.first.load;
           /* #373 ack stored, already and rejected alike: all three mean there is nothing left for the client to send. Only a
              thrown write stays unacked, because only that is worth retrying. */
-          try { const st = await store.loadMark(player.id, sid, L.city, Number(L.ms), L.tapMs === null || L.tapMs === undefined ? null : Number(L.tapMs), String(L.tapSource || ''), L.cardTapMs === null || L.cardTapMs === undefined ? null : Number(L.cardTapMs)); if (st) firstGot.push('load'); } catch { /* the client keeps sending it */ }
+          try { const st = await store.loadMark(player.id, sid, L.city, Number(L.ms), L.tapMs === null || L.tapMs === undefined ? null : Number(L.tapMs), String(L.tapSource || '')); if (st) firstGot.push('load'); } catch { /* the client keeps sending it */ }
         }
         if (body && Number.isFinite(Number(body.x)) && Number.isFinite(Number(body.z))) { try { await store.recordPosition(player.id, body.city || player.city, body.x, body.z); } catch { /* a position is never worth failing a ping */ } } /* #344 */
         if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); mark('moved'); } /* #368 same signal, second record: the per-arrival row */
