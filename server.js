@@ -185,6 +185,12 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS ua text`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS referrer text`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS join_suspect text`); /* #461 why a join looked automated, stored rather than acted on */
+  /* #1424zf THE COLUMN A FRESH DATABASE DID NOT HAVE. getPlayer selects players.handle on every request that loads a player, and the
+     join path writes one (#242), but nothing here ever created the column: production's table has it from a one-off, so the omission
+     was invisible there and fatal on a database built from empty - every ping answered 400 with "column \"handle\" does not exist".
+     Found by the fresh-database boot test the same morning it was written. The column only; the unique index #242 describes is not
+     created here, because a duplicate handle in the live table would fail the boot and that is a decision for its own change. */
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS handle text`);
   /* Dec 14: a refused join has no player, so it cannot live in funnel_sessions (player_id is NOT NULL there). It gets its
      own small table, because the number of people our own guard turned away is the one number that would tell us whether a
      launch was blocked by the guard rather than by capacity. */

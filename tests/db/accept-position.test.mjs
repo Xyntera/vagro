@@ -49,9 +49,12 @@ test('acceptPosition: a walk is accepted, a teleport refused, and the point the 
 
     const jr = await fetch(base + '/api/join', { method: 'POST', headers, body: JSON.stringify({ name: 'DbAccept' + port, district: 'none', adult: true, look: {}, tz: 330 }) });
     /* #1424zf THE ROUTE ANSWERS 201. This file asserted 200 and had never run against a database, so the first time it did run it
-       was red on its own mistake rather than on the rule. The status is read, not assumed, and both are named when it is neither. */
-    assert.ok(jr.status === 200 || jr.status === 201, 'join answered ' + jr.status + ': ' + (await jr.text()).slice(0, 300));
-    const jd = await jr.json();
+       was red on its own mistake rather than on the rule. The status is read, not assumed, and both are named when it is neither.
+       The body is read ONCE into a string: reading it in the message and then again with .json() throws "Body has already been read",
+       which is how the first fix for this was red for a third reason. */
+    const joinText = await jr.text();
+    assert.ok(jr.status === 200 || jr.status === 201, 'join answered ' + jr.status + ': ' + joinText.slice(0, 300));
+    const jd = JSON.parse(joinText);
     const id = jd.player.id, auth = { ...headers, authorization: 'Bearer ' + jd.token };
     const ping = async (x, z, city) => (await fetch(base + '/api/players/' + id + '/ping', { method: 'POST', headers: auth, body: JSON.stringify({ x, z, city: city || 'elysiumhub', tz: 330 }) })).json();
     const { Client } = require('pg');
