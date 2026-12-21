@@ -243,6 +243,10 @@ async function initPostgres(databaseUrl) {
      the first stamp that no row could fill, because players.pos keeps one coordinate and pings were never stored. This is the
      cheapest evidence the game can keep: one row per player per five seconds while they are online, pruned with the funnel. */
   await pool.query(`CREATE TABLE IF NOT EXISTS positions (player_id text not null, ts timestamptz not null default now(), city text, x real, z real)`);
+  /* #1424ze THE POINT THE SERVER KEPT. The speed gate lived in a Map, so a deploy or a restart reset every player's history and a
+     restart was the cheapest moment to teleport. One row per player, written by the same statement that accepts a step, so the
+     model survives the process that runs it. */
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS last_x real, ADD COLUMN IF NOT EXISTS last_z real, ADD COLUMN IF NOT EXISTS last_ts timestamptz, ADD COLUMN IF NOT EXISTS last_city text`);
   await pool.query(`CREATE INDEX IF NOT EXISTS positions_player_ts ON positions (player_id, ts)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS positions_ts ON positions (ts)`); /* #310 the retention sweep and the window filter both need this */ /* #382 the city the player was in before this one: the only honest source for how far a traveler actually came */
   await pool.query(`CREATE TABLE IF NOT EXISTS postcard_reads (postcard_id bigint not null, player_id text not null, at timestamptz not null default now(), primary key (postcard_id, player_id))`); /* #386 who has seen which postcard: the only way to say "your line was read" truthfully */
@@ -401,6 +405,23 @@ async function initPostgres(databaseUrl) {
     },
     /* #344 one position row per player per five seconds, and the guard is in the statement rather than in memory: a restart or a
        second dyno cannot double-write, and the (player_id, ts) index makes the check a single index probe. */
+    /* #1424ze accept a claimed step against the point this player last left with the server, and keep the new point. The clock is
+       the database's own now(), never the client's. Returns the accepted point, or the point the server still believes when the step
+       is refused - a refusal that does not say where the server thinks the player is leaves the client out of step forever. */
+    async acceptPosition(id, city, x, z, maxSpeed) {
+      const nx = Number(x), nz = Number(z);
+      if (!Number.isFinite(nx) || !Number.isFinite(nz)) return { ok: false, reason: 'no-position', at: null };
+      const dtCap = 60;
+      const r = await pool.query(`UPDATE players SET last_x=$2, last_z=$3, last_ts=now(), last_city=$4
+        WHERE id=$1 AND (last_ts IS NULL OR last_x IS NULL OR last_city IS DISTINCT FROM $4
+          OR sqrt((last_x-$2::real)^2 + (last_z-$3::real)^2) <= $5 * LEAST($6, GREATEST(0, EXTRACT(EPOCH FROM (now()-last_ts)))) + $7)
+        RETURNING last_x, last_z, last_city, last_ts`,
+        [id, nx, nz, city || null, Number.isFinite(maxSpeed) ? maxSpeed : 24, dtCap, 12]);
+      if (r.rowCount > 0) return { ok: true, reason: 'ok', at: { x: nx, z: nz, city: city || null, ts: r.rows[0].last_ts } };
+      const p = await pool.query('SELECT last_x, last_z, last_city, last_ts FROM players WHERE id=$1', [id]);
+      const row = p.rows[0] || {};
+      return { ok: false, reason: 'too-fast', at: { x: row.last_x, z: row.last_z, city: row.last_city, ts: row.last_ts } };
+    },
     async recordPosition(id, city, x, z) {
       await pool.query(`INSERT INTO positions (player_id, city, x, z) SELECT $1,$2,$3,$4 WHERE NOT EXISTS (SELECT 1 FROM positions WHERE player_id=$1 AND ts > now() - interval '5 seconds')`,
         [id, city || null, Number(x) || 0, Number(z) || 0]);
@@ -895,7 +916,7 @@ function initJson(file) {
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'dev' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1224,14 +1245,10 @@ function slotsFor(pid, city, now) {
   if (pickupSlots.size > 5000) for (const [k, v] of pickupSlots) if (v.touched < now - 3600000) { pickupSlots.delete(k); tracks.delete(k); }
   return e.byCity[city];
 }
-// position claims come from the client. Reject jumps faster than anyone can move; keep the last accepted point.
-function trackPos(pid, city, x, z, now) {
-  const t = tracks.get(pid);
-  if (!t || t.city !== city) { tracks.set(pid, { x, z, t: now, city }); return t ? 'moved-city' : 'first'; }
-  const dt = Math.min(60, Math.max(0, (now - t.t) / 1000));
-  if (Math.hypot(x - t.x, z - t.z) > MAX_SPEED * dt + SPEED_SLACK) return 'too-fast';
-  t.x = x; t.z = z; t.t = now; return 'ok';
-}
+/* #1424ze THE GATE MOVED OUT OF MEMORY. This function used to hold the last accepted point and the speed rule in a Map, so a deploy
+   reset every player's history and a restart was the cheapest moment to teleport. The rule now lives in movement.js and the point in
+   players.last_x/last_z/last_ts, written by store.acceptPosition; the Map below is only the live presence cache that other players'
+   views read, and it is filled from the point the database accepted. */
 let legacyCollects = 0; const rejects = { near: 0, fast: 0, ping: 0, city: 0 }; /* #242 city: a collect whose posted city is not the player's - measured, never rejected */
 let voiceDiagN = 0;
 const dmHits = new Map(), reportHits = new Map(), blockHits = new Map(), friendHits = new Map(), handleHits = new Map();
@@ -1442,6 +1459,7 @@ function send(res, status, body, headers) {
 
 const { readBody } = require('./read-body');
 const { markerFor } = require('./test-marker');
+const { speedFor } = require('./movement'); /* #1424ze the vehicle's speed class, so a walk and a supercar are not the same claim */
 
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
@@ -2429,7 +2447,11 @@ async function handleApi(req, res, url, parts) {
       let dropGot = 0;
       if (body && typeof body === 'object' && isFinite(+body.x) && isFinite(+body.z)) {
         const pcity = CITIES.some(c => c[0] === body.city) ? body.city : (player.city || 'kerala');
-        if (trackPos(player.id, pcity, +body.x, +body.z, Date.now()) === 'too-fast') { rejects.ping++; return send(res, 200, { exploringTogether: await presenceCount(), positionAccepted: false }); }
+        /* #1424ze the gate now reads and writes a point the database keeps, so a restart is not a reset, and a refusal says where
+           the server believes the player is - otherwise the client keeps sending the same rejected point forever. */
+        const step = await store.acceptPosition(player.id, pcity, +body.x, +body.z, speedFor(body.veh));
+        if (!step.ok) { rejects.ping++; return send(res, 200, { exploringTogether: await presenceCount(), positionAccepted: false, at: step.at || null }); }
+        tracks.set(player.id, { x: +body.x, z: +body.z, t: Date.now(), city: pcity }); /* the presence cache follows the point the database accepted */
         { const d = dropOfDay(); if (pcity === d.city && Math.hypot(+body.x - d.x, +body.z - d.z) <= d.radius && body.moving !== undefined && !state_transit_guard(body)) {
             if (await store.awardDrop(d.day, player.id, d.reward)) dropGot = d.reward;
         } }
@@ -2597,7 +2619,8 @@ async function handleApi(req, res, url, parts) {
         if (!isFinite(cx) || !isFinite(cz)) return send(res, 400, { error: 'position required' });
         const sp = citySpots(cityId0)[sl.spot];
         if (Math.hypot(cx - sp[0], cz - sp[1]) > PICK_RADIUS) { rejects.near++; return send(res, 409, { error: 'too far from that pickup' }); }
-        if (trackPos(player.id, cityId0, cx, cz, now) === 'too-fast') { rejects.fast++; return send(res, 409, { error: 'moving too fast' }); }
+        if (!(await store.acceptPosition(player.id, cityId0, cx, cz, speedFor(body.veh))).ok) { rejects.fast++; return send(res, 409, { error: 'moving too fast' }); } /* #1424ze the collect checks the point the server kept, not the one the request carried */
+        tracks.set(player.id, { x: cx, z: cz, t: now, city: cityId0 });
         value = ITEMS[sl.item];
         const delay = 16000 + Math.floor(Math.random() * 19000);
         const arr = slotsFor(player.id, cityId0, now), taken = new Set(arr.map(q => q.spot));
