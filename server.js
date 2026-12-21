@@ -412,11 +412,17 @@ async function initPostgres(databaseUrl) {
       const nx = Number(x), nz = Number(z);
       if (!Number.isFinite(nx) || !Number.isFinite(nz)) return { ok: false, reason: 'no-position', at: null };
       const dtCap = 60;
+      /* #1424ze THE CITY FLIP COSTS TIME. A change of city used to be accepted at any distance, which made `ping {city:A}` then
+         `collect {city:B}` free: the city is a field the client chooses. It now has to be at least CITY_FLIP_S seconds since the
+         last accepted point, so a flip is a cost rather than a free pass. It is still not tied to a recorded journey - the server
+         has no travel route to record one from - so this bounds the rate of flipping, not the flip itself; a server-issued travel
+         token is its own item and the plan says so. */
       const r = await pool.query(`UPDATE players SET last_x=$2, last_z=$3, last_ts=now(), last_city=$4
-        WHERE id=$1 AND (last_ts IS NULL OR last_x IS NULL OR last_city IS DISTINCT FROM $4
-          OR sqrt((last_x-$2::real)^2 + (last_z-$3::real)^2) <= $5 * LEAST($6, GREATEST(0, EXTRACT(EPOCH FROM (now()-last_ts)))) + $7)
+        WHERE id=$1 AND (last_ts IS NULL OR last_x IS NULL
+          OR (last_city IS NOT DISTINCT FROM $4 AND sqrt((last_x-$2::real)^2 + (last_z-$3::real)^2) <= $5 * LEAST($6, GREATEST(0, EXTRACT(EPOCH FROM (now()-last_ts)))) + $7)
+          OR (last_city IS DISTINCT FROM $4 AND EXTRACT(EPOCH FROM (now()-last_ts)) >= $8))
         RETURNING last_x, last_z, last_city, last_ts`,
-        [id, nx, nz, city || null, Number.isFinite(maxSpeed) ? maxSpeed : 24, dtCap, 12]);
+        [id, nx, nz, city || null, Number.isFinite(maxSpeed) ? maxSpeed : 24, dtCap, 12, CITY_FLIP_S]);
       if (r.rowCount > 0) return { ok: true, reason: 'ok', at: { x: nx, z: nz, city: city || null, ts: r.rows[0].last_ts } };
       const p = await pool.query('SELECT last_x, last_z, last_city, last_ts FROM players WHERE id=$1', [id]);
       const row = p.rows[0] || {};
@@ -1166,7 +1172,7 @@ function checkToken(stored, header) {
   return safeEq(given, stored) ? 'legacy' : null;
 }
 const SPOTS = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'spots.json'), 'utf8')); } catch { return {}; } })();
-const PICK_RADIUS = 4.5, MAX_SPEED = 24, SPEED_SLACK = 12; // world units, units/second (car = 15)
+const PICK_RADIUS = 4.5, MAX_SPEED = 24, SPEED_SLACK = 12, CITY_FLIP_S = 8; /* #1424ze seconds a change of city costs since the last accepted point */ // world units, units/second (car = 15)
 const tracks = new Map(); // playerId -> { x, z, t, city } last accepted position
 // Pickup spots never land on a stage platform or its ramp: collecting there collides with shows
 // (vehicles already refuse the stage). Audience court and open ground stay collectible. Slots are
@@ -2396,11 +2402,10 @@ async function handleApi(req, res, url, parts) {
       /* #369 the arrival row learns the city from the first ping and again only when it changes; the players column
          defaults to 'kerala', so "player.city is empty" is never true and cannot be the first-visit test. */
       if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840 && Math.round(+body.tz) !== (Number(player.tzOffset) || 0)) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* a clock is never worth a failed ping */ } } /* #375 */
-      if (body && CITIES.some(c => c[0] === body.city)) {
-        const known = arrivalCity.get(player.id);
-        if (!known || known !== body.city) { arrivalCity.set(player.id, body.city); mark('city', body.city); if (known) { mark('travelled'); mark('from_city', known); } } /* #382 remember where they came from */
-        player.city = body.city;
-      }
+      /* #1424ze THE CITY IS WRITTEN AFTER THE STEP IS ACCEPTED, not here. It used to be set from body.city about forty lines before
+         the position gate, and a refused ping returned without undoing it - so a refused request still moved the player's city, and
+         the city-level payouts (the stamp, the traveller) could not be gated by the movement model at all. The write now sits beside
+         the accept, below, and only runs when the step was accepted. */
       /* #312 funnel: first touch only, at most five writes per player for life, nothing sent to the client.
          city2 is not derived here: the first ping reports the city the player spawned in, so a server-side diff
          marked every join as a city change. The client reports it when it actually arrives somewhere else. */
@@ -2438,7 +2443,7 @@ async function handleApi(req, res, url, parts) {
              thrown write stays unacked, because only that is worth retrying. */
           try { const st = await store.loadMark(player.id, sid, L.city, Number(L.ms), L.tapMs === null || L.tapMs === undefined ? null : Number(L.tapMs), String(L.tapSource || '')); if (st) firstGot.push('load'); } catch { /* the client keeps sending it */ }
         }
-        if (body && Number.isFinite(Number(body.x)) && Number.isFinite(Number(body.z))) { try { await store.recordPosition(player.id, body.city || player.city, body.x, body.z); } catch { /* a position is never worth failing a ping */ } } /* #344 */
+        /* #1424ze the positions row is written beside the accept, from the accepted point, not here from the request. */
         if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); mark('moved'); } /* #368 same signal, second record: the per-arrival row */
         if (body && body.collected !== undefined) mark('collected', Number(body.collected) || 0); /* #369 the client counts its own pickups; the points column is not that count */
         if (body && Number(body.goalDone) === 1) mark('goal_done'); /* #371 */
@@ -2452,6 +2457,14 @@ async function handleApi(req, res, url, parts) {
         const step = await store.acceptPosition(player.id, pcity, +body.x, +body.z, speedFor(body.veh));
         if (!step.ok) { rejects.ping++; return send(res, 200, { exploringTogether: await presenceCount(), positionAccepted: false, at: step.at || null }); }
         tracks.set(player.id, { x: +body.x, z: +body.z, t: Date.now(), city: pcity }); /* the presence cache follows the point the database accepted */
+        /* #1424ze the two records of one fact are written here, after the accept, from the point that was accepted: the positions
+           row the traveller distance is read from, and the city the stamp and the traveller check. A refused step writes neither. */
+        try { await store.recordPosition(player.id, pcity, +body.x, +body.z); } catch { /* a position is never worth failing a ping */ }
+        if (CITIES.some(c => c[0] === body.city)) {
+          const known = arrivalCity.get(player.id);
+          if (!known || known !== body.city) { arrivalCity.set(player.id, body.city); mark('city', body.city); if (known) { mark('travelled'); mark('from_city', known); } } /* #382 remember where they came from */
+          player.city = body.city;
+        }
         { const d = dropOfDay(); if (pcity === d.city && Math.hypot(+body.x - d.x, +body.z - d.z) <= d.radius && body.moving !== undefined && !state_transit_guard(body)) {
             if (await store.awardDrop(d.day, player.id, d.reward)) dropGot = d.reward;
         } }

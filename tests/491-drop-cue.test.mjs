@@ -63,7 +63,9 @@ assert.ok(!/\[392, 587\]/.test(fn), 'not the hop blip');
 assert.ok(!/a fifth/.test(fn), 'and the interval is not described as a fifth: 784 to 1047 is a fourth, which is why the notes changed');
 /* #492 and it fires even when the ping's position was rejected: the award already happened server-side in that same request,
    so returning first meant the points arrived on the next resync with nothing announcing them */
-const earlyReturn = app.indexOf("if (state.account !== account || pr?.positionAccepted === false) return;");
-assert.ok(earlyReturn > 0, 'the early return exists');
+/* #1424ze the refusal no longer returns outright: it snaps the player to the server's point and carries on. The property this test
+   protects is unchanged - the drop is handled before the refusal can end the tick - so it anchors on the refusal check itself. */
+const earlyReturn = app.indexOf("if (pr && pr.positionAccepted === false) {");
+assert.ok(earlyReturn > 0, 'the refusal branch exists');
 assert.ok(claim < earlyReturn, 'the drop is handled above it, got ' + claim + ' and ' + earlyReturn);
 console.log('drop cue: ok');

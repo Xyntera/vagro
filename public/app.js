@@ -3500,7 +3500,15 @@ async function ping() {
        on truth alone meant a dropped response retried a question that can never succeed again, for the life of the page. */
     if (state.account === account && pr && 'founderCueFirst' in pr) { state._founderCuePending = false; if (pr.founderCueFirst) sfxFounder(); }
     if (state.account === account && pr && pr.dropClaimed) { pushToast('Daily drop found! +' + pr.dropClaimed + ' points', 'drop', true); sfxDrop(); resyncPoints(); dropRefresh(); }
-    if (state.account !== account || pr?.positionAccepted === false) return;
+    if (state.account !== account) return;
+    /* #1424ze THE SNAP. A refused step used to return here, which left the client resending the same point forever, skipping the
+       snapshot and the recovery below, and showing a frozen world with no words. The server now says where it believes the player
+       is, so the client moves there and carries on: one correction, no accusation, and the next ping agrees. */
+    if (pr && pr.positionAccepted === false) {
+      const at = pr.at;
+      if (at && Number.isFinite(at.x) && Number.isFinite(at.z) && player && g === state._cityGen) { player.x = at.x; player.z = at.z; try { state._positionSnaps = (state._positionSnaps || 0) + 1; } catch (e) {} }
+      else return;
+    }
     if (g === state._cityGen && c === state.city) state._positionSuppressed = !!pr?.positionSuppressed;
     if (pr?.positionSuppressed && g === state._cityGen && c === state.city && V.on) {
       // Only silence this tab. A server leave would also eject the active driver tab.
@@ -3665,7 +3673,11 @@ async function onCollect(p) {
          player reads why, once; if anything else has taken the slot - a later pickup, a goal, a hint - the sentence is dropped and
          the score does the talking, because interrupting a player who has moved on is worse than silence. */
       const tslot = p.slot == null ? null : document.querySelector('#toasts .lk-toast[data-key="collect"]');
-      if (tslot && tslot.dataset.slot === String(p.slot)) refuse('Someone got there first', 'collect', true); } /* the resync below still drops the points the server did not award */
+      /* #1424ze a 409 is not always a lost race any more: the collect's position gate answers 409 too, and telling a player
+         "Someone got there first" when the server actually refused their step names a person who does not exist and hides the
+         real reason. The server's own sentence wins; the race sentence is only the fallback for a 409 that carries none. */
+      const words = (e && e.data && typeof e.data.error === 'string' && e.data.error.trim()) ? e.data.error : 'Someone got there first';
+      if (tslot && tslot.dataset.slot === String(p.slot)) refuse(words, 'collect', true); } /* the resync below still drops the points the server did not award */
     else if (!st) {
       /* #1382 no answer is not a refusal and it is not an award. Offline, the POST rejects with no status, and the old code fell
          straight to apiDown + resyncPoints: the pickup stayed consumed, the praise and the points stayed on screen, and the
