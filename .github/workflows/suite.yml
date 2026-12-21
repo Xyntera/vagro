@@ -28,6 +28,9 @@ jobs:
           --health-retries 10
     env:
       TEST_DATABASE_URL: postgres://postgres:suite@localhost:5432/suite
+      # #1424zg the server asks for SSL because Heroku does; a service container does not offer it, and the first CI run died on
+      # "The server does not support SSL connections". PGSSL=false is the switch the server already reads for exactly this.
+      PGSSL: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
