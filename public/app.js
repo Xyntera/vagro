@@ -3377,9 +3377,19 @@ async function pollWorld() {
              tap on this element fires nothing even though elementFromPoint returns it - measured: a synthetic .click() opens the card,
              a real pointer tap at the same point does not. So the door listens to the pointer itself, stops the game from also treating
              the touch as a look-drag, and opens on pointerup inside the target. */
-          hit.addEventListener('pointerdown', ev => { ev.stopPropagation(); ev.preventDefault(); hit._down = { x: ev.clientX, y: ev.clientY }; });
-          hit.addEventListener('pointerup', ev => { ev.stopPropagation(); ev.preventDefault(); const d = hit._down; hit._down = null;
-            if (!d || Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 12) op(); });
+          /* #1424y THE PRESS IS CAPTURED, THE RELEASE IS TAKEN FROM THE WINDOW. A click needs the same element under the pointer at
+             press and release, and this element is re-placed every frame and hidden whenever the lane flips - so the click lands on
+             the common ancestor (#labels) and the door never hears it. Measured: elementFromPoint at the point returns the element,
+             pointer-events compute to auto, and a synthetic .click() opens the card, so the handler is fine and the DELIVERY is not.
+             Catching pointerdown here and listening for the release on the window means the door works even if the element vanishes
+             between the two - which is exactly the state it exists for. */
+          hit.addEventListener('pointerdown', ev => {
+            ev.stopPropagation(); ev.preventDefault();
+            const sx = ev.clientX, sy = ev.clientY, pid = ev.pointerId;
+            const up = u => { if (u.pointerId !== pid) return; window.removeEventListener('pointerup', up, true);
+              if (Math.hypot(u.clientX - sx, u.clientY - sy) < 12) op(); };
+            window.addEventListener('pointerup', up, true);
+          });
           hit.addEventListener('click', op); hit.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); op(); } });
           R.hit = hit; R.tag.hit = hit; /* placeNameTag holds the tag, not the remote: the hit must be reachable from the tag it belongs to */ } }
       } else {
