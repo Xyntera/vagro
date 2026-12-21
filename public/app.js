@@ -1042,6 +1042,12 @@ function placeLabel(l, x, y, z, inset, occupied) {
 function initThree() {
   const canvas = $('canvas');
   renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: new URLSearchParams(location.search).has('capture') }); // capture param: local capture builds only, lets tooling read canvas pixels
+  /* #1424y THE SHADER CHECK IS A DEBUG FEATURE AND IT COSTS SECONDS ON A PHONE. three's WebGLProgram calls getProgramInfoLog on EVERY
+     program when debug.checkShaderErrors is true, which is the default, and that call forces the link to complete synchronously on the
+     main thread. Measured on the live build at 4x CPU: 2,992 ms and 2,157 ms of self time in getProgramInfoLog, blocks of up to
+     2,985 ms after the join card had painted, and a tap on the card that waited 3,014 ms for its next frame. The log is only useful
+     when a link has failed, so it is off by default and one query parameter brings it back for the day a shader actually breaks. */
+  renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has('shadercheck');
   if (new URLSearchParams(location.search).has('capture')) window.__game = { get state() { return state; }, get renderer() { return renderer; }, get scene() { return typeof scene !== 'undefined' ? scene : null; } }; // capture-only debug hook
   // Pause local simulation while the renderer has no usable graphics context.
   const recovery=document.createElement('section');recovery.id='graphics-recovery';recovery.hidden=true;recovery.setAttribute('role','status');recovery.setAttribute('aria-live','polite');
