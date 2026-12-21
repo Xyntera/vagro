@@ -76,11 +76,28 @@ test('acceptPosition: a walk is accepted, a teleport refused, and the point the 
     row = await stored();
     assert.equal(Number(row.last_x), 3, 'a refused step writes nothing: the stored point is still the last accepted one');
 
-    /* a city flip costs time: immediately after an accepted step it is refused */
+    /* THE ARRIVAL CASE. This file used to assert that a city change was refused, which was the gate this change deleted: the ping
+       that carries every arrival is the one a gate here refuses, and a player arriving in Tokyo was snapped back to the city they
+       left. A ping into a new city is ACCEPTED and stores it. This is the assertion that would have caught that. */
     const p4 = await ping(3, -18, 'mumbai');
-    assert.equal(p4.positionAccepted, false, 'a city flip inside CITY_FLIP_S is refused');
+    assert.notEqual(p4.positionAccepted, false, 'an arrival ping is accepted');
     row = await stored();
-    assert.equal(row.last_city, 'elysiumhub', 'and it does not move the stored city');
+    assert.equal(row.last_city, 'mumbai', 'and the new city is stored');
+
+    /* the city bound lives on the paying path: a collect in a city this player has not been recorded in is refused, and the row
+       does not move. The slot is real - it is issued by the pickups view for that city - so the refusal is the city check and not a
+       missing nonce. */
+    { const q = await fetch(base + '/api/players/' + id + '/pickups?city=delhi', { headers: auth });
+      const view = await q.json();
+      const slot = (view.slots || [])[0];
+      assert.ok(slot && slot.nonce, 'the pickups view issued a slot to collect against');
+      const cr = await fetch(base + '/api/players/' + id + '/collect', { method: 'POST', headers: auth, body: JSON.stringify({ city: 'delhi', slot: 0, x: slot.x, z: slot.z, nonce: slot.nonce, moving: true }) });
+      assert.equal(cr.status, 409, 'a collect in a city the player was not recorded in is refused');
+      const cb = await cr.json();
+      assert.match(String(cb.error || ''), /delhi/i, 'and the sentence names the city, got ' + JSON.stringify(cb.error));
+      const after = await stored();
+      assert.equal(after.last_city, 'mumbai', 'and the refusal does not move the stored city');
+      assert.equal(Number(after.last_x), 3, 'nor the stored point'); }
 
     /* two pings at once: the statement decides on the locked row, so one of a walk and a teleport must lose */
     const [a, b] = await Promise.all([ping(5, -20), ping(900, -20)]);
