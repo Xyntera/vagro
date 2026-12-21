@@ -412,11 +412,12 @@ async function initPostgres(databaseUrl) {
       const nx = Number(x), nz = Number(z);
       if (!Number.isFinite(nx) || !Number.isFinite(nz)) return { ok: false, reason: 'no-position', at: null };
       const dtCap = 60;
-      /* #1424zf THE PING RECORDS, THE PAYOUT CHECKS. A city change is accepted here at any distance: the ping's job is to record
-         where the player says they are, and the arrival ping lands before the client's city has moved, so a gate here refused the one
-         ping that carries every arrival. The city bound lives on the paying paths instead - the collect requires the last accepted
-         point to be in the city being paid in - and a server-issued travel token is the item that turns that from a match into a
-         journey. See ops/MOVEMENT-MODEL.md. */
+      /* #1424zf THE PING RECORDS, THE PAYOUT CHECKS. A city change is accepted here at any distance, because the ping's job is to
+         record where the player says they are: it is the request that carries every arrival, and a gate here refused exactly that one
+         (the arrival ping is sent after state.city moves, app.js loadCity then ping, so a gate on the city saw a change and refused a
+         step the player had genuinely made). The city bound lives on the paying paths instead - the collect requires the last accepted
+         point to be in the city being paid in - and a server-issued travel token is the item that turns that match into a journey.
+         See ops/MOVEMENT-MODEL.md. */
       /* $8 is "a payout is asking": the last accepted point has to be in the city being paid in. A ping passes false and records
          whatever city it is told, because the arrival ping lands before the client's city has moved. */
       const sameCity = !!(opts && opts.sameCityOnly);
@@ -1261,7 +1262,7 @@ function slotsFor(pid, city, now) {
    reset every player's history and a restart was the cheapest moment to teleport. The rule now lives in movement.js and the point in
    players.last_x/last_z/last_ts, written by store.acceptPosition; the Map below is only the live presence cache that other players'
    views read, and it is filled from the point the database accepted. */
-let legacyCollects = 0; const rejects = { near: 0, fast: 0, ping: 0, city: 0 }; /* #242 city: a collect whose posted city is not the player's - measured, never rejected */
+let legacyCollects = 0; const rejects = { near: 0, fast: 0, ping: 0, city: 0, wrongCity: 0 }; /* #1424zf wrongCity is the payout refusing a city the player was not recorded in; city is #242's 'posted city is not the player's', which is measurement only */ /* #242 city: a collect whose posted city is not the player's - measured, never rejected */
 let voiceDiagN = 0;
 const dmHits = new Map(), reportHits = new Map(), blockHits = new Map(), friendHits = new Map(), handleHits = new Map();
 const postcardHits = new Map(); /* #372 five postcards an hour per player */
@@ -2643,7 +2644,7 @@ async function handleApi(req, res, url, parts) {
            travel token is what would make it a journey. */
         const step = await store.acceptPosition(player.id, cityId0, cx, cz, speedFor(body.veh), { sameCityOnly: true });
         if (!step.ok) {
-          if (step.reason === 'wrong-city') { rejects.city++; return send(res, 409, { error: 'You have to be in ' + ((CITIES.find(c => c[0] === cityId0) || [])[1] || cityId0) + ' to pick that up.' }); }
+          if (step.reason === 'wrong-city') { rejects.wrongCity++; return send(res, 409, { error: 'You have to be in ' + ((CITIES.find(c => c[0] === cityId0) || [])[1] || cityId0) + ' to pick that up.' }); }
           rejects.fast++; return send(res, 409, { error: 'moving too fast' });
         }
         tracks.set(player.id, { x: cx, z: cz, t: now, city: cityId0 });

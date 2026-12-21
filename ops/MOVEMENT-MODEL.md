@@ -88,26 +88,21 @@ it on purpose** - a phone that slept, a tab that was backgrounded and a network 
 them would break real players to inconvenience a script that can wait. So the honest sentence is: **this stops a fast teleport,
 not a teleport.**
 
-**A city change is a cost, not a journey.** It used to be free at any distance, which made `ping {city: A}` then
-`collect {city: B, x: spot}` accepted instantly: the city is a field the client chooses. It now has to be at least
-`CITY_FLIP_S` (8 seconds) since the last accepted point, so a flip costs time and a script cannot flip per request. **That bounds
-the rate of flipping, not the flip.** What the bound buys, exactly: a script can still cross the map, it just cannot do it at
-speed, so the only thing that changes is how many hops a farming script makes per hour. The server has no travel route to record a journey from - the city arrives on the ping and
-nowhere else - so tying a city change to a recorded arrival needs a server-issued travel token. That token is **the top of the economy backlog rather than a footnote**: it is the only thing
-that turns "the server can attest where a player is" from a claim into a fact, and season points are signed to a chain on that
-claim. It is also the one
-that matters economically: until it exists, the movement gate adds nothing to what a script can already do against `PICK_RADIUS`,
-the nonce and the cooldown.
+**A city change is a match, not a journey.** The ping records whatever city it is told - it is the request that carries every
+arrival, and a gate on it refused exactly that one. The bound lives on the paying paths: **the collect requires that the last
+accepted point is in the city being paid in**, and refuses with `reason: 'wrong-city'`. That sentence is the one to keep:
+**not a journey check, a match check.** What it buys, exactly:
 
-## What it cannot cover, stated plainly
+- it stops a player collecting in a city the server has never recorded them in;
+- it does not bound a flipper who pings: `ping {city: B, x: spotX, z: spotZ}` is accepted (the ping ignores distance on a city
+  change), which stores the spot, and then `collect {city: B, x: spotX, z: spotZ}` is a distance of zero and pays. **It converts a
+  one-request exploit into a two-request one, which is the price of the nonce it already pays.** A server-issued travel token is the
+  item that would make it a journey; it is the top of the economy backlog and it is not built.
 
-- **A bot that walks at a legal speed to the real coordinates and taps collect.** Indistinguishable from a player, by
-  construction: it is doing exactly what a player does. No server-side model can tell them apart without a proof of human
-  input, and this game is not going to require one.
-- **Multiple accounts.** Each one moves legally.
-- **A client that lies about its city.** The model can bound the distance inside a city; it cannot know which city the
-  player is physically near. The city is a menu, not a place.
-- **Anything about intent.** The model bounds what a claim can be, never why it was made.
+**The lost-arrival-ping case, written down rather than discovered.** If the arrival ping is lost or slower than about 1.5 s on a bad
+connection, `last_city` is still the old city when the first collect arrives, the collect is refused, and the player reads "You have
+to be in Tokyo to pick that up" **while standing in Tokyo**. Nothing is consumed - slot, nonce and cooldown all survive - so the retry
+four seconds later works, and the sentence is the only cost. It is narrow and it is honest, and it is better written here than found.
 
 **This is a forgery defence, not a cheat defence, and the difference is worth keeping in the file.** A cheat defence would stop
 someone playing well or playing a lot; this stops a claim the server can show to be impossible. Do not soften the sentence above

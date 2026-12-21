@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
+delete process.env.DATABASE_URL; /* #601: the child must not be able to reach the live database - stripped at module load, before any spawn */
 const URL_ = process.env.TEST_DATABASE_URL;
 const skip = URL_ ? false : 'TEST_DATABASE_URL is not set: no database in this environment';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -34,7 +35,6 @@ async function boot(port, rigKey) {
 test('acceptPosition: the specification', { skip, timeout: 300000 }, async () => {
   const port = 9300 + Math.floor(Math.random() * 400);
   const rigKey = 'spec-key-' + port;
-  delete process.env.DATABASE_URL; /* #601: the child must not be able to reach the live database */
   const { srv, base } = await boot(port, rigKey);
   const headers = { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (Macintosh) Chrome/120', 'x-vagro-test': 'qa-dbspec', 'x-vagro-rig-key': rigKey };
   const { Client } = require('pg');
