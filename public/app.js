@@ -4883,7 +4883,7 @@ function loop(t) {
       /* #373 keep the first USABLE sample, never replace it: a travel-triggered city load has no tap, so its sample has no
          source and the server can never store it - letting that one overwrite a good sample would lose the session's number. */
       try {
-        const next = { city: mark.id, ms: Math.round(mark.tPlay - mark.t0), tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null };
+        const next = { city: mark.id, ms: Math.round(mark.tPlay - mark.t0), tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null, cardTapMs: typeof state._cardTapMs === 'number' ? state._cardTapMs : null };
         const usable = next.tapSource === 'input' || next.tapSource === 'input-late' || next.tapSource === 'synthetic' || next.tapSource === 'boot-replay';
         if (!state._loadSample || (usable && !state._loadSampleUsable)) { state._loadSample = next; state._loadSampleUsable = usable; }
       } catch (e) { /* measurement only */ }
@@ -6415,6 +6415,22 @@ function noteTap(ev) {
   const revealed = typeof window.__revealAt === 'number' && window.__revealAt > 0;
   const late = !synthetic && own !== null && revealed && own > window.__revealAt;
   state._tapSource = state._tapT === null ? null : (synthetic ? (boot ? 'boot-replay' : 'synthetic') : (late ? 'input-late' : 'input'));
+  /* #1424zb THE CARD'S OWN COST: how long from this tap until the browser could draw anything at all. A frame requested now runs
+     after whatever the handler started has finished, so the wait it measures is the one the player feels - the card's shader work
+     behind the join screen, not the city load that follows. Measured from the event's own timestamp, the same clock as
+     performance.now, so a tap queued behind a busy thread is not recorded as a fast one. Kept per page load and sent with the
+     load sample, because it is a property of the same moment. */
+  const tapClock = state._tapT;
+  if (tapClock !== null && typeof requestAnimationFrame === 'function') {
+    try {
+      requestAnimationFrame(function () {
+        try {
+          const d = Math.round(performance.now() - tapClock);
+          if (Number.isFinite(d) && d >= 0 && d < 600000) state._cardTapMs = d;
+        } catch (e) { /* measurement only */ }
+      });
+    } catch (e) { /* measurement only */ }
+  }
   try { window.__bootTapAt = null; } catch (e) { /* a page without the boot script still records the tap */ }
   return state._tapT;
 }
