@@ -3358,7 +3358,23 @@ async function pollWorld() {
         remotes.set(rp.id, R);
         /* #237 the name tag is the door: tap someone you meet to open their card and add them */
         { const t = R.tag && R.tag.el; if (t) { const nm = String(rp.name || 'Player'); t.dataset.pid = rp.id; t.classList.add('lk-tag-tap'); t.setAttribute('role', 'button'); t.tabIndex = 0; t.setAttribute('aria-label', 'Open ' + nm + "'s card");
-          const op = () => openPlayerCard(rp.id, nm); t.addEventListener('click', op); t.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); op(); } }); } }
+          const op = () => openPlayerCard(rp.id, nm); t.addEventListener('click', op); t.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); op(); } });
+          /* #1424y THE REASON THIS BUG EXISTED AT ALL: two of the five returns in placeNameTag are about the body (off screen, feet off
+             screen) and three are about the plate (the 48px edge clamp, the HUD band's full hide, lane exhaustion). One function
+             answering both questions is what let the door be deleted along with the plate - a name that vanished took the only way
+             to open that player's card with it, and nothing in a frame could show it. Do not merge them back together.
+             The door must not be the plate. placeNameTag hides the plate for layout reasons - the clamp, a lane already
+             taken, the HUD band - while the body under it is plainly on screen, and while it is hidden the only way to open this
+             player's card is gone for that frame. This element carries the same handler and is placed at the body's projected
+             head only when the plate is suppressed for a LAYOUT reason; when the body itself is off screen placeNameTag hides
+             it too, because then there is nothing to tap. Two properties, deliberately not one rule: the name is visible exactly
+             when the thing it names is visible, and the body is tappable exactly when it is visible. */
+          const hit = document.createElement('div');
+          hit.className = 'lk-tag-hit'; hit.setAttribute('role', 'button'); hit.tabIndex = 0; hit.dataset.pid = rp.id;
+          hit.setAttribute('aria-label', 'Open ' + nm + "'s card");
+          $('labels').appendChild(hit);
+          hit.addEventListener('click', op); hit.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); op(); } });
+          R.hit = hit; R.tag.hit = hit; /* placeNameTag holds the tag, not the remote: the hit must be reachable from the tag it belongs to */ } }
       } else {
         const nx = rp.pos.x || 0, nz = rp.pos.z || 0, nowT = Date.now();
         { // remote run derivation: the protocol carries no run flag, so measure target displacement
@@ -3385,7 +3401,7 @@ async function pollWorld() {
       if ((rp.emote || null) !== R.emote) { R.emote = rp.emote || null; R.tag.el.innerHTML = R.base + (R.emote ? ' <span class="lk-emote">· ' + EMO[R.emote] + '</span>' : ''); }
     }
     for (const [id, R] of remotes) {
-      if (!seen.has(id)) { if (R.veh) { scene.remove(R.veh); disposeVehicleModel(R.veh); } scene.remove(R.group); disposeModel(R.group); R.tag.el.remove(); remotes.delete(id); }
+      if (!seen.has(id)) { if (R.veh) { scene.remove(R.veh); disposeVehicleModel(R.veh); } scene.remove(R.group); disposeModel(R.group); R.tag.el.remove(); if (R.hit) R.hit.remove(); /* #1424y the door goes with the player: a hit element outliving its remote is an invisible target that opens a card for someone who is not there */ remotes.delete(id); }
     }
     /* #600 two players arriving in the same city used to stand on the identical spawn point: the first second of a meeting was
        one body with a stranger's name on it. A player who has not moved yet steps aside once, and only the larger id steps, so one
@@ -4352,7 +4368,8 @@ function placeNameTag(tag,x,y,z,occupied,baseY){
    if(tag._lane.shown){ const hpx=Math.max(8+tag.width/2,Math.min(innerWidth-8-tag.width/2,ax)); tag.screen={left:hpx-tag.width/2,right:hpx+tag.width/2,top:ay-tag.height,bottom:ay};
      tag.el.style.display='block'; tag.el.style.opacity=tag._lane.op; tag.el.style.left=hpx+'px'; tag.el.style.top=ay+'px'; return true; }
    return true; };
- tag.screen=null;_v.set(x,y,z).project(camera);
+ tag.screen=null; if(tag.hit) tag.hit.style.display='none'; /* #1424y the hit is shown only by the layout paths below */
+ _v.set(x,y,z).project(camera);
  if(_v.z>1||_v.z< -1||Math.abs(_v.x)>1.1||Math.abs(_v.y)>1.1){tag.el.style.display='none';return;}
  /* #297 a chip over nothing looks broken: the head anchor can sit inside the frame while the body under it is below the
     edge or behind the camera, so the feet have to project into the frame as well before the chip draws.
@@ -4362,12 +4379,34 @@ function placeNameTag(tag,x,y,z,occupied,baseY){
    _v2.set(x, baseY, z).project(camera);
    if(_v2.z>1||Math.abs(_v2.y)>1.05){tag.el.style.display='none';return;}
  }
+ /* #1424y the body is on screen past this point, so a plate hidden from here on must leave the door open */
+ /* #1424y two bodies close together give two targets that can overlap on screen, and the one that wins must be the one the
+    player meant: the nearer body. DOM order would open whichever remote was created last, which is a wrong-person defect in a
+    social feature - the person tapping believes they are looking at someone else. The stacking value comes from the distance to
+    the camera, so the nearest is on top and the tie is broken by geometry rather than by insertion order.
+    Two rules this value obeys: the plate and the hit target SHARE it, so the name you can see and the target you can tap are the
+    same player when two of them overlap; and it is floored at zero, because a negative z-index puts an element behind the page
+    background rather than at the back of the stack. The floor does not lean on the far plane staying at 900. */
+ const _hitAt=new Vector3();
+ const stackAt=(wx,wy,wz)=>String(Math.max(0,2000-Math.round(_hitAt.set(wx,wy,wz).distanceTo(camera.position))));
+ const stack=stackAt(x,y,z);
+ tag.el.style.zIndex=stack;
+ const showHit=(ax,ay)=>{ const h=tag.hit; if(!h) return; const w=44;
+   h.style.zIndex=stack;
+   h.style.display='block'; h.style.left=Math.max(0,Math.min(innerWidth-w,ax-w/2))+'px'; h.style.top=Math.max(0,Math.min(innerHeight-w,ay-w/2))+'px'; };
  const text=tag.el.textContent,measureKey=text+'|'+innerWidth;
  if(tag._nameMeasure!==measureKey){
   tag.el.style.display='block';tag.el.style.visibility='hidden';tag.el.style.maxWidth=Math.min(240,innerWidth-16)+'px';
   tag.width=tag.el.offsetWidth;tag.height=tag.el.offsetHeight;tag._nameMeasure=measureKey;tag.el.style.visibility='';
  }
  const anchorX=(_v.x*.5+.5)*innerWidth,anchorY=(-_v.y*.5+.5)*innerHeight;
+ /* #1424y THE DOOR IS NOT A FUNCTION OF LAYOUT. Three predicates, deliberately different: bodyVisible = on screen (the two returns
+    above) and, once the sweep lands, not occluded; plateVisible = bodyVisible and the layout fits; doorLive = bodyVisible alone.
+    So the door is placed here, the moment the body is known to be on screen, and nothing below this line can take it away - not the
+    48px edge clamp, not the HUD band, not lane exhaustion. Those three are deliberate divergences where the name hides and the body
+    does not, and with the door as its own element that is now correct. The hit is never pushed into `occupied`: an invisible tag
+    reserving a lane would trade one defect for another (#599). */
+ showHit(anchorX,anchorY);
  const px=Math.max(8+tag.width/2,Math.min(innerWidth-8-tag.width/2,anchorX));
  if(Math.abs(px-anchorX)>48){if(held(anchorX,anchorY))return;tag._lane={shown:false,at:_nowMs};tag.el.style.display='none';return;}
  const fadeTop=118,fadeEnd=78; const hudRects=hudColumnRects(); /* #236 a name tag fades out as it rises into the mission pill's band instead of being sliced by it */
@@ -4379,7 +4418,7 @@ function placeNameTag(tag,x,y,z,occupied,baseY){
  }
  /* #1424za the lane-exhaustion path is the crowd case and the one that actually flickers: a control rect or another plate owning every
     candidate lane for a frame. It holds like the clamp path does, and it is the reason the hold exists. */
- if(held(anchorX,anchorY))return; tag._lane={shown:false,at:_nowMs}; tag.el.style.display='none';
+ if(held(anchorX,anchorY))return; tag._lane={shown:false,at:_nowMs}; tag.el.style.display='none'; /* #1424y no free lane for the plate; the door was placed above and stays */
 }
 // Shared layout cache for control lanes. Label DOM writes do not invalidate it.
 let labelBoundsCache=null,labelBoundsObserver=null,labelBoundsResize=null,labelBoundsNodes=[];
