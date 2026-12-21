@@ -4371,6 +4371,22 @@ function hudColumnRects() {
   return _hudRects;
 }
 const _v2=new Vector3();
+/* #1424y THE STACKING VALUE IS A TOTAL ORDER, because two players standing together give two tap targets that overlap and the one
+   on top decides whose card opens. Three properties, and the third is the one that was missing:
+   (1) nearer is higher, at 0.01 units of depth rather than whole units - two players half a unit apart used to tie;
+   (2) two players at exactly the same distance still order, by a hash of the player id, so the answer is the same every frame and
+       every run;
+   (3) never by creation order. DOM order was what put the farther player on top in the overlap run: with equal z-index the last
+       element appended wins, which is an accident of who joined first.
+   The value stays a positive integer well inside the z-index range: 200000*1000 + 996. */
+function stackValue(wx, wy, wz, camera, id) {
+  const d = Math.hypot(wx - camera.position.x, wy - camera.position.y, wz - camera.position.z);
+  const depth = Math.max(0, 200000 - Math.round(d * 100));
+  let h = 0; const s = String(id == null ? '' : id);
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 997;
+  return String(depth * 1000 + h);
+}
+
 function placeNameTag(tag,x,y,z,occupied,baseY){
  /* #1424z HOLD THE LANE DECISION. This function re-decides every frame whether the plate has a lane, so a lane that fills and frees
     for a single frame makes the name blink - measured on 21 Dec: display none and about a second later display block, same
@@ -4407,8 +4423,7 @@ function placeNameTag(tag,x,y,z,occupied,baseY){
  /* #1424y the stacking value is plain arithmetic, not a Vector3: this function is read out of the bundle by tests that run it
     with the handful of globals it needs, and a scratch vector is one more thing a reader has to fake. Same number: distanceTo is
     Euclidean. */
- const stackAt=(wx,wy,wz)=>String(Math.max(0,2000-Math.round(Math.hypot(wx-camera.position.x,wy-camera.position.y,wz-camera.position.z))));
- const stack=stackAt(x,y,z);
+ const stack=stackValue(x,y,z,camera,tag&&tag.el&&tag.el.dataset?tag.el.dataset.pid:'');
  tag.el.style.zIndex=stack;
  const showHit=(ax,ay)=>{ const h=tag.hit; if(!h) return; const w=44;
    h.style.zIndex=stack;
