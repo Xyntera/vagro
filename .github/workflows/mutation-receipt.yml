@@ -1,11 +1,9 @@
 # #1424zf THE MUTATION RECEIPT, RUN WHERE THERE IS A DATABASE.
 #
-# This workflow is evidence, not a gate: it is dispatched by hand on a scratch branch, it always exits 0, and its output is pasted
-# into the PR body. It exists because the receipt cannot be produced on a machine with no Postgres server - the deploy gate's
-# environment has no database, so every tests/db file skips there, and a receipt produced from skips would be the same mistake the
-# whole change is about.
-#
-# It breaks the rule on purpose, one mutation at a time, and prints whether the test that is supposed to catch it went red.
+# Evidence, not a gate: dispatched by hand on a scratch branch, always exits 0, and its output goes into the PR body. It exists
+# because the receipt cannot be produced on a machine with no Postgres server, and a receipt produced from skips would be the same
+# mistake the whole change is about. It runs the SPECIFICATION file, which is the one with fourteen blocks: the first version of
+# this ran the smaller file and reported three survivors that the specification kills.
 name: mutation-receipt
 on:
   push:
@@ -14,7 +12,7 @@ on:
 jobs:
   receipt:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
@@ -39,7 +37,7 @@ jobs:
         run: npm install --omit=dev --no-audit --no-fund
       - name: mutation receipt
         run: |
-          bash ops/deploy/mutation-receipt.sh tests/db/accept-position.test.mjs | tee /tmp/receipt.txt
+          bash ops/deploy/mutation-receipt.sh tests/db/accept-position-spec.test.mjs | tee /tmp/receipt.txt
           echo "---- summary ----"
           grep -c KILLED /tmp/receipt.txt | sed 's/^/killed: /'
           grep -c SURVIVED /tmp/receipt.txt | sed 's/^/survived: /'
