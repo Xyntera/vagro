@@ -1880,6 +1880,12 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
 @keyframes lk-tc-echo { 0% { opacity: .85; transform: scale(1); } 7% { opacity: .8; transform: scale(2.9); } 9% { opacity: 0; transform: scale(3.4); } 100% { opacity: 0; transform: scale(3.4); } }
 @media (prefers-reduced-motion: reduce) { #thumb-cue .lk-tc-ring::after { animation: none; opacity: 0; } } /* the cue is decoration; a player who has asked for no motion gets the sentence and the chip, which carry the same instruction */
 
+/* #1424y a control that refused a tap says which one it is: the pulse is the visible half of pointAtBlocker, so a player who tapped
+   Play without the 18+ box sees where to look rather than a control that did nothing. */
+@keyframes lk-need-pulse { 0%, 100% { outline: 0 solid rgba(255,138,42,0); } 30% { outline: 3px solid rgba(255,138,42,.95); } }
+.lk-need { animation: lk-need-pulse .9s ease-in-out 2; outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { .lk-need { animation: none; outline: 3px solid rgba(255,138,42,.95); outline-offset: 2px; } }
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }

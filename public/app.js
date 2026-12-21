@@ -2234,6 +2234,13 @@ function landmarkMetres(x, z) {
 }
 
 /* #258 a brand new player can pick something up without leaving the spot they started on: a few items on the plaza edge and along the walk in */
+/* #1424y what stops a tap on Play from joining: the consent box first, then the name. Returns null when the card is complete, so the
+   caller has one thing to check and the toast has one thing to name. */
+function joinBlocker(adult, name) {
+  if (!adult) return 'adult';
+  return String(name == null ? '' : name).trim() ? null : 'name';
+}
+
 function seedNearSpawn(x, z) {
   /* outward from the plaza centre, so the items sit where the player is standing rather than inside the spire ring */
   let ux = x, uz = z + 26; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
@@ -7139,7 +7146,17 @@ function boot() {
   boundedRead('/districts').then(r => fillCountries(r && r.districts && r.districts.length ? r.districts : COUNTRIES_FALLBACK)).catch(() => fillCountries(COUNTRIES_FALLBACK));
 
   let joining = false;
-  const refreshJoinBtn = () => { $('ob-join').disabled = joining || !($('ob-adult').checked && $('ob-name').value.trim()); };
+  /* #1424y A REFUSED TAP MUST SAY WHY. The Play button used to be disabled until the 18+ box was ticked and the name was filled, so a
+     player who did not notice the box tapped a dead control and got nothing at all - no shake, no message, no focus change. That is the
+     same shape as every other first-session fault this week: the player is told nothing and concludes the game is broken. The button is
+     now disabled only while a join is in flight, and a tap with something missing points at the thing that is missing. The consent box
+     is never pre-ticked: consent has to be explicit, so the answer is feedback, not a default. */
+  const refreshJoinBtn = () => { $('ob-join').disabled = joining; };
+  const pointAtBlocker = (what) => {
+    const el = what === 'adult' ? $('ob-adult') : $('ob-name');
+    try { pushToast(what === 'adult' ? 'Tick the box to play' : 'Give your explorer a name', 'join', true); } catch (e) { /* the toast must never block the join */ }
+    try { if (el) { el.focus({ preventScroll: false }); el.classList.remove('lk-need'); void el.offsetWidth; el.classList.add('lk-need'); } } catch (e) {}
+  };
   sel.onchange = refreshJoinBtn; $('ob-adult').onchange = refreshJoinBtn;
   $('ob-name').oninput = refreshJoinBtn;
   /* #45 three taps: skip intro, tick 18+, tap Play. The name box starts with a friendly default the player can overwrite. */
@@ -7171,7 +7188,8 @@ function boot() {
         meetJoin();
         return;
       } }
-    if (joining || !$('ob-adult').checked || !$('ob-name').value.trim()) return;
+    if (joining) return;
+    { const blocker = joinBlocker($('ob-adult').checked, $('ob-name').value); if (blocker) { pointAtBlocker(blocker); return; } }
     joining = true;
     refreshJoinBtn();
     try { await join($('ob-name').value.trim().slice(0, 24), sel.value); }
