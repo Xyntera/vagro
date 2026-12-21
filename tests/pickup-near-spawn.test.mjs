@@ -49,8 +49,13 @@ test('the server has a spawn point for the hub and a default for every other cit
 test('the near slots are ahead of the spawn, inside the forward cone, not beside it', () => {
   const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
   assert.match(src, /function inForwardCone/, 'the forward cone exists');
-  assert.match(src, /dz > -2\) return false/, 'a spot at or behind the player is not preferred');
-  assert.match(src, /Math\.abs\(dx\) <= Math\.abs\(dz\) \* 0\.6/, 'the cone is about 31 degrees either side');
+  /* #301 the cone is no longer a world-space guess at the view: it projects the real first frame, so the two properties this test
+     was protecting moved with it - a spot behind the player is still refused, and a visible spot still wins before distance. Pin
+     those where they now live rather than the literals that used to encode them. */
+  assert.match(src, /return firstFrameIn\(sx, sz, sp\);/, 'the cone is the real first-frame projection');
+  const cone = readFileSync(new URL('../pickup-cone.js', import.meta.url), 'utf8');
+  assert.match(cone, /if \(!\(z <= spawn\[1\] - 1\)\) return false;/, 'a spot at or behind the player is not preferred');
+  assert.match(cone, /Math\.abs\(frameNdc\(x, z, spawn\)\) <= MARGIN/, 'and the width of the frame decides the rest');
   assert.match(src, /inForwardCone\(p\[0\], p\[1\], sp\) \? d : d \+ 1e4/, 'cone spots win before distance decides');
 });
 
