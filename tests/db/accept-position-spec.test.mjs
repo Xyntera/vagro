@@ -23,13 +23,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function boot(port, rigKey) {
   const env = { ...process.env, DATABASE_URL: URL_, PORT: String(port), VAGRO_RIG_KEY: rigKey, NODE_ENV: 'test' };
   const srv = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  srv.stdout.on('data', d => { out += d; });
+  srv.stderr.on('data', d => { out += d; });
   const base = 'http://127.0.0.1:' + port;
-  for (let i = 0; i < 450; i++) {
+  for (let i = 0; i < 750; i++) {
     try { const r = await fetch(base + '/api/health'); if (r.ok) return { srv, base }; } catch (e) { /* not up yet */ }
     await sleep(200);
   }
   srv.kill('SIGKILL');
-  throw new Error('the server did not boot');
+  /* the child's own words, because "it did not boot" is not a finding: a migration error, a missing module and a port clash all
+     look the same from here and only the child knows which one it is. */
+  throw new Error('the server did not boot. Its output was:\n' + out.slice(-4000));
 }
 
 test('acceptPosition: the specification', { skip, timeout: 300000 }, async () => {
