@@ -20,6 +20,10 @@ assert.match(wf, /timeout-minutes: 15/, 'with room to boot a server, not the ten
 assert.match(server, /reason: 'no-database'/, 'the stub names why it accepts everything');
 assert.match(server, /movement gate: NOT ENFORCED on this server/, 'and the server says it out loud at boot when there is no database');
 assert.match(server, /'!'\.repeat\(78\)/, 'loudly enough that it is not a log line nobody reads');
-assert.match(wf, /if \[ "\$rc" != "0" \] \|\| \[ "\$\{pass:-0\}" = "0" \]/, 'and a database step that ran zero tests fails the job rather than passing');
+/* #1424zg the step now counts the files it is about to run and refuses when fewer ran: a step that ran nothing must not look like
+   a step that passed, which is how the first version of it was red for the wrong reason. */
+assert.match(wf, /want=\$\(echo "\$files" \| wc -l\)/, 'the step counts the files it will run');
+assert.match(wf, /if \[ "\$\{pass:-0\}" != "\$want" \]/, 'and refuses when fewer tests ran than files exist');
+assert.match(wf, /ran=\$\{pass:-0\} of \$want file\(s\)/, 'and says how many it ran on the way out');
 
 console.log('database test path: a service, an env, a refusal on skip, and a dev store that admits it');
