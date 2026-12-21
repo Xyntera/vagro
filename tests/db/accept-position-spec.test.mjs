@@ -60,7 +60,17 @@ test('acceptPosition: the specification', { skip, timeout: 300000 }, async () =>
         /* #1424zf THE HELPER READS THE STATUS, because a ping that answers 404 or 429 carries no positionAccepted at all, and
            `notEqual(undefined, false)` passes. That is how this file was wrong in fact while reading as right: every assertion after
            it was about a row the request had never touched. */
-        ping: async (b) => { const rr = await fetch(base + '/api/players/' + id + '/ping', { method: 'POST', headers: auth, body: JSON.stringify({ tz: 330, city: 'elysiumhub', ...b }) }); const txt = await rr.text(); assert.equal(rr.status, 200, 'the ping answered ' + rr.status + ': ' + txt.slice(0, 300)); let j = null; try { j = JSON.parse(txt); } catch { /* a body that is not json is not a ping ack */ } return { status: rr.status, body: j }; },
+        /* #1424zf THE PING HAS ITS OWN CLOCK. A route that does not answer used to show up as the JOB dying at fifteen minutes with
+           an empty step, which is a slow alarm rather than a test. Ten seconds is this test's number, not the runner's: a ping that
+           has not answered by then has not answered, and the failure names the body that was sent. */
+        ping: async (b) => {
+          const sent = { tz: 330, city: 'elysiumhub', ...b };
+          let rr;
+          try { rr = await fetch(base + '/api/players/' + id + '/ping', { method: 'POST', headers: auth, body: JSON.stringify(sent), signal: AbortSignal.timeout(10000) }); }
+          catch (e) { assert.fail('the ping did not answer within 10 s: ' + JSON.stringify(sent) + ' - ' + (e && e.message)); }
+          const txt = await rr.text(); assert.equal(rr.status, 200, 'the ping answered ' + rr.status + ' to ' + JSON.stringify(sent) + ': ' + txt.slice(0, 300));
+          let j = null; try { j = JSON.parse(txt); } catch { /* a body that is not json is not a ping ack */ } return { status: rr.status, body: j };
+        },
         row: async () => (await sql('SELECT last_x, last_z, last_city, last_ts FROM players WHERE id=$1', [id])).rows[0],
       };
     };
