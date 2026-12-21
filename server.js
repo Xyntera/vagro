@@ -185,6 +185,12 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS ua text`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS referrer text`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS join_suspect text`); /* #461 why a join looked automated, stored rather than acted on */
+  /* #1424zf THE COLUMN A FRESH DATABASE DID NOT HAVE. getPlayer selects players.handle on every request that loads a player, and the
+     join path writes one (#242), but nothing here ever created the column: production's table has it from a one-off, so the omission
+     was invisible there and fatal on a database built from empty - every ping answered 400 with "column \"handle\" does not exist".
+     Found by the fresh-database boot test the same morning it was written. The column only; the unique index #242 describes is not
+     created here, because a duplicate handle in the live table would fail the boot and that is a decision for its own change. */
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS handle text`);
   /* Dec 14: a refused join has no player, so it cannot live in funnel_sessions (player_id is NOT NULL there). It gets its
      own small table, because the number of people our own guard turned away is the one number that would tell us whether a
      launch was blocked by the guard rather than by capacity. */
@@ -200,10 +206,6 @@ async function initPostgres(databaseUrl) {
   /* #1424y THE VISIT ID: one id per page load, written on the card view and on the join it produces, so the fraction of arrivals
      who press Play can be counted at all. Until now a card view was a row in join_views and a join was a row in funnel_sessions,
      in different units with nothing between them - the largest drop in the funnel was the one number nobody could compute. */
-  await pool.query(`ALTER TABLE join_views ADD COLUMN IF NOT EXISTS visit_id text`);
-  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS visit_id text`);
-  await pool.query(`CREATE INDEX IF NOT EXISTS join_views_visit ON join_views (visit_id)`);
-  await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_visit ON funnel_sessions (visit_id)`);
   /* #1377 arrivals.chat and funnel_sessions.chat are not comparable across 3cee3bd (PR #658). Until that commit the chat
      route marked the arrival as its first statement, before the rate limit and before any validation, so a 429, an empty
      body, an unknown room or a safety rejection all set chat = true. From 3cee3bd the mark is written only when the message
@@ -224,6 +226,15 @@ async function initPostgres(databaseUrl) {
   /* #371 the city-load sample the client measures: the build and the player's own tap-to-playable wait, plus the source
      of the tap so a machine's row can be excluded by construction rather than by guessing from its name. */
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int`);
+  /* #1424zg THE VISIT ID'S MIGRATION RAN BEFORE ITS TABLE EXISTED. #773 added these four statements beside the join_views create,
+     which is before funnel_sessions is created further down. Production already had the table, so nothing failed there; a fresh
+     database failed at boot with 'relation "funnel_sessions" does not exist', which the database test path found on its first real
+     run. They belong after the table they alter. */
+  await pool.query(`ALTER TABLE join_views ADD COLUMN IF NOT EXISTS visit_id text`);
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS visit_id text`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS join_views_visit ON join_views (visit_id)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_visit ON funnel_sessions (visit_id)`);
+
   /* #1424zb the card's own cost, measured in the browser: from the tap on the join card to the first frame drawn after it. Not the
      load (that is load_ms) and not tap-to-playable (that is load_tap_ms) - this is the wait the player feels between their finger
      and any response at all, which is the number that decides whether the card needs a still behind it. */
@@ -408,25 +419,32 @@ async function initPostgres(databaseUrl) {
     /* #1424ze accept a claimed step against the point this player last left with the server, and keep the new point. The clock is
        the database's own now(), never the client's. Returns the accepted point, or the point the server still believes when the step
        is refused - a refusal that does not say where the server thinks the player is leaves the client out of step forever. */
-    async acceptPosition(id, city, x, z, maxSpeed) {
+    async acceptPosition(id, city, x, z, maxSpeed, opts) {
       const nx = Number(x), nz = Number(z);
       if (!Number.isFinite(nx) || !Number.isFinite(nz)) return { ok: false, reason: 'no-position', at: null };
       const dtCap = 60;
-      /* #1424ze THE CITY FLIP COSTS TIME. A change of city used to be accepted at any distance, which made `ping {city:A}` then
-         `collect {city:B}` free: the city is a field the client chooses. It now has to be at least CITY_FLIP_S seconds since the
-         last accepted point, so a flip is a cost rather than a free pass. It is still not tied to a recorded journey - the server
-         has no travel route to record one from - so this bounds the rate of flipping, not the flip itself; a server-issued travel
-         token is its own item and the plan says so. */
+      /* #1424zf THE PING RECORDS, THE PAYOUT CHECKS. A city change is accepted here at any distance, because the ping's job is to
+         record where the player says they are: it is the request that carries every arrival, and a gate here refused exactly that one
+         (the arrival ping is sent after state.city moves, app.js loadCity then ping, so a gate on the city saw a change and refused a
+         step the player had genuinely made). The city bound lives on the paying paths instead - the collect requires the last accepted
+         point to be in the city being paid in - and a server-issued travel token is the item that turns that match into a journey.
+         See ops/MOVEMENT-MODEL.md. */
+      /* $8 is "a payout is asking": the last accepted point has to be in the city being paid in. A ping passes false and records
+         whatever city it is told, because the arrival ping lands before the client's city has moved. */
+      const sameCity = !!(opts && opts.sameCityOnly);
       const r = await pool.query(`UPDATE players SET last_x=$2, last_z=$3, last_ts=now(), last_city=$4
         WHERE id=$1 AND (last_ts IS NULL OR last_x IS NULL
-          OR (last_city IS NOT DISTINCT FROM $4 AND sqrt((last_x-$2::real)^2 + (last_z-$3::real)^2) <= $5 * LEAST($6, GREATEST(0, EXTRACT(EPOCH FROM (now()-last_ts)))) + $7)
-          OR (last_city IS DISTINCT FROM $4 AND EXTRACT(EPOCH FROM (now()-last_ts)) >= $8))
+          OR (NOT $8::boolean AND last_city IS DISTINCT FROM $4)
+          OR (last_city IS NOT DISTINCT FROM $4 AND sqrt((last_x-$2::real)^2 + (last_z-$3::real)^2) <= $5 * LEAST($6, GREATEST(0, EXTRACT(EPOCH FROM (now()-last_ts)))) + $7))
         RETURNING last_x, last_z, last_city, last_ts`,
-        [id, nx, nz, city || null, Number.isFinite(maxSpeed) ? maxSpeed : 24, dtCap, 12, CITY_FLIP_S]);
+        [id, nx, nz, city || null, Number.isFinite(maxSpeed) ? maxSpeed : 24, dtCap, 12, sameCity]);
       if (r.rowCount > 0) return { ok: true, reason: 'ok', at: { x: nx, z: nz, city: city || null, ts: r.rows[0].last_ts } };
       const p = await pool.query('SELECT last_x, last_z, last_city, last_ts FROM players WHERE id=$1', [id]);
       const row = p.rows[0] || {};
-      return { ok: false, reason: 'too-fast', at: { x: row.last_x, z: row.last_z, city: row.last_city, ts: row.last_ts } };
+      /* the reason is read from what the row actually holds, not assumed: a payout refused for the wrong city is a different fact
+         from a step that was too fast, and reporting one as the other is how a wrong sentence reaches a player. */
+      const reason = (sameCity && row.last_city && row.last_city !== (city || null)) ? 'wrong-city' : 'too-fast';
+      return { ok: false, reason, at: { x: row.last_x, z: row.last_z, city: row.last_city, ts: row.last_ts } };
     },
     async recordPosition(id, city, x, z) {
       await pool.query(`INSERT INTO positions (player_id, city, x, z) SELECT $1,$2,$3,$4 WHERE NOT EXISTS (SELECT 1 FROM positions WHERE player_id=$1 AND ts > now() - interval '5 seconds')`,
@@ -734,7 +752,12 @@ async function initPostgres(databaseUrl) {
         /* #448 a QA row that was never marked counts as a person everywhere test_marker is filtered. The name is the only
            signal left after the fact, so it is surfaced as a count, never used as a filter: nothing here changes what a
            player sees, it makes the gap visible the day it happens instead of at the next audit. */
-        count(*) FILTER (WHERE test_marker IS NULL AND name ILIKE '%qa%')::int AS unmarked_qa_named FROM players`);
+        count(*) FILTER (WHERE test_marker IS NULL AND name ILIKE '%qa%')::int AS unmarked_qa_named,
+        /* #1424zf #242 says handles are unique by index and no such index exists in this repo. The count is here rather than in a
+           one-off query because a one-off query is a number nobody sees twice: this line already runs sixty seconds after every boot
+           and then daily, so the answer arrives on its own and the index decision waits for it instead of on somebody's memory. */
+        (SELECT count(*)::int FROM (SELECT handle FROM players WHERE handle IS NOT NULL GROUP BY handle HAVING count(*) > 1) d) AS duplicate_handles
+        FROM players`);
       const d = await pool.query('SELECT coalesce(sum(players),0)::int AS dp FROM districts');
       return { ...r.rows[0], district_player_sum: d.rows[0].dp };
     },
@@ -922,7 +945,7 @@ function initJson(file) {
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'dev' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1172,7 +1195,7 @@ function checkToken(stored, header) {
   return safeEq(given, stored) ? 'legacy' : null;
 }
 const SPOTS = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'spots.json'), 'utf8')); } catch { return {}; } })();
-const PICK_RADIUS = 4.5, MAX_SPEED = 24, SPEED_SLACK = 12, CITY_FLIP_S = 8; /* #1424ze seconds a change of city costs since the last accepted point */ // world units, units/second (car = 15)
+const PICK_RADIUS = 4.5, MAX_SPEED = 24, SPEED_SLACK = 12; // world units, units/second (car = 15)
 const tracks = new Map(); // playerId -> { x, z, t, city } last accepted position
 // Pickup spots never land on a stage platform or its ramp: collecting there collides with shows
 // (vehicles already refuse the stage). Audience court and open ground stay collectible. Slots are
@@ -1255,7 +1278,7 @@ function slotsFor(pid, city, now) {
    reset every player's history and a restart was the cheapest moment to teleport. The rule now lives in movement.js and the point in
    players.last_x/last_z/last_ts, written by store.acceptPosition; the Map below is only the live presence cache that other players'
    views read, and it is filled from the point the database accepted. */
-let legacyCollects = 0; const rejects = { near: 0, fast: 0, ping: 0, city: 0 }; /* #242 city: a collect whose posted city is not the player's - measured, never rejected */
+let legacyCollects = 0; const rejects = { near: 0, fast: 0, ping: 0, city: 0, wrongCity: 0 }; /* #1424zf wrongCity is the payout refusing a city the player was not recorded in; city is #242's 'posted city is not the player's', which is measurement only */ /* #242 city: a collect whose posted city is not the player's - measured, never rejected */
 let voiceDiagN = 0;
 const dmHits = new Map(), reportHits = new Map(), blockHits = new Map(), friendHits = new Map(), handleHits = new Map();
 const postcardHits = new Map(); /* #372 five postcards an hour per player */
@@ -2623,16 +2646,23 @@ async function handleApi(req, res, url, parts) {
            "pickups out of date". citySpots is the list the slots were actually built from (hub plaza fallback included). */
         if (!citySpots(cityId0).length) return send(res, 409, { error: 'pickups out of date' });
         const sl = slotsFor(player.id, cityId0, now)[+body.slot];
-        if (!sl) return send(res, 409, { error: 'pickups out of date' });
+        if (!sl) return send(res, 409, { error: 'Someone got there first - that one is gone.' }); /* #1424zf player words, not operator words */
         /* #1412 the slot's own token, issued by /pickups for this slot instance. Without it the coordinates in the view were all a
            script needed. It does not prove presence; it makes a collect cost the world's own cooldown. */
-        if (!sl.nonce || String(body.nonce || '') !== sl.nonce) return send(res, 409, { error: 'pickups out of date' });
-        if (now < sl.ready) return send(res, 409, { error: 'not available yet' });
+        if (!sl.nonce || String(body.nonce || '') !== sl.nonce) return send(res, 409, { error: 'Someone got there first - that one is gone.' }); /* #1424zf a lost race is a human event, not a diagnostic */
+        if (now < sl.ready) return send(res, 409, { error: 'That one is not ready yet.' });
         const cx = +body.x, cz = +body.z;
         if (!isFinite(cx) || !isFinite(cz)) return send(res, 400, { error: 'position required' });
         const sp = citySpots(cityId0)[sl.spot];
         if (Math.hypot(cx - sp[0], cz - sp[1]) > PICK_RADIUS) { rejects.near++; return send(res, 409, { error: 'too far from that pickup' }); }
-        if (!(await store.acceptPosition(player.id, cityId0, cx, cz, speedFor(body.veh))).ok) { rejects.fast++; return send(res, 409, { error: 'moving too fast' }); } /* #1424ze the collect checks the point the server kept, not the one the request carried */
+        /* #1424zf a payout checks the journey: the last accepted point has to be in the city being paid in, so `ping {city:A}` then
+           `collect {city:B}` cannot be paid in B without having been recorded there. Not a journey check - a match check, and the
+           travel token is what would make it a journey. */
+        const step = await store.acceptPosition(player.id, cityId0, cx, cz, speedFor(body.veh), { sameCityOnly: true });
+        if (!step.ok) {
+          if (step.reason === 'wrong-city') { rejects.wrongCity++; return send(res, 409, { error: 'You have to be in ' + ((CITIES.find(c => c[0] === cityId0) || [])[1] || cityId0) + ' to pick that up.' }); }
+          rejects.fast++; return send(res, 409, { error: 'moving too fast' });
+        }
         tracks.set(player.id, { x: cx, z: cz, t: now, city: cityId0 });
         value = ITEMS[sl.item];
         const delay = 16000 + Math.floor(Math.random() * 19000);
@@ -3053,7 +3083,7 @@ async function main() {
   { const refusal = suiteDbRefusal(process.env.DATABASE_URL); if (refusal) { console.error('REFUSING: ' + refusal); process.exit(2); } }
   store = process.env.DATABASE_URL ? await initPostgres(process.env.DATABASE_URL) : initJson(DATA_FILE);
   if (store.integrityReport) { /* #20 nightly integrity log: one line, counts only (no names, ids or tokens) */
-    const runIntegrity = async () => { try { const r = await store.integrityReport(); const bad = r.negative_points + r.missing_token + r.missing_name + r.verified_without_wallet + (r.unmarked_qa_named || 0); /* #448 an unmarked QA row is a person to every count, so the line says ATTENTION */ console.log('[integrity] ' + (bad ? 'ATTENTION ' : 'ok ') + JSON.stringify(r)); } catch (e) { console.log('[integrity] check failed: ' + String(e && e.message || e).slice(0, 120)); } };
+    const runIntegrity = async () => { try { const r = await store.integrityReport(); const bad = r.negative_points + r.missing_token + r.missing_name + r.verified_without_wallet + (r.unmarked_qa_named || 0) + (r.duplicate_handles || 0); /* #448 an unmarked QA row is a person to every count, so the line says ATTENTION */ console.log('[integrity] ' + (bad ? 'ATTENTION ' : 'ok ') + JSON.stringify(r)); } catch (e) { console.log('[integrity] check failed: ' + String(e && e.message || e).slice(0, 120)); } };
     setTimeout(runIntegrity, 60 * 1000).unref(); setInterval(runIntegrity, 24 * 60 * 60 * 1000).unref();
   }
   Events.setChangeSink(ch => {
@@ -3183,6 +3213,10 @@ async function main() {
   });
   server.listen(PORT, () => {
     console.log(`Vagro (independent recreation) on http://localhost:${server.address().port} - storage: ${store.kind}`);
+  /* #1424zf the dev store accepts every position claim, because there is no SQL to run. Saying so at boot is the difference between
+     an honest limitation and a footgun: a person who reads this line knows the movement gate is not in force here, and nobody can
+     mistake a green dev run for evidence about the rule. */
+  if (!process.env.DATABASE_URL) console.log('\n' + '!'.repeat(78) + '\nmovement gate: NOT ENFORCED on this server.\nThe JSON dev store accepts every position claim: there is no database, so acceptPosition never runs.\nNothing this server does is evidence about the rule. Use a local Postgres (TEST_DATABASE_URL) to test it.\n' + '!'.repeat(78));
   });
 }
 

@@ -186,12 +186,21 @@ setTimeout(res2, 500);`);
 /* 5. the gate stops passing the variable down in both passes */
 {
   const gate = readFileSync(path.join(ROOT, 'ops/deploy/deploy-pr.sh'), 'utf8');
+  /* #1424zg the main pass now goes through ops/deploy/suite.sh, so the gate has one direct `node --test` (the slow pass) and one
+     call to the script. What this test protects is unchanged: both passes must run with the variable unset, the socket guard in
+     NODE_OPTIONS, and no double --import. */
   const runs = gate.split('\n').filter(l => !l.trim().startsWith('#') && /node\s+(?:[^\s|]+\s+)*--test/.test(l));
-  assert.equal(runs.length, 2, 'the gate still runs two passes: ' + runs.length);
-  assert.deepEqual(runs.filter(l => !l.includes('env -u DATABASE_URL')), [], 'both passes run with the variable unset');
-  assert.deepEqual(runs.filter(l => l.includes('node --import')), [], 'and neither loads it twice on the command line');
-  assert.deepEqual(runs.filter(l => !l.includes("NODE_OPTIONS='--import ./tests/support/no-remote-db.mjs'")), [], 'and hand it to their children too');
-  assert.deepEqual(runs.filter(l => l.includes('VAGRO_SUITE')), [], 'no pass sets a flag that does nothing');
+  const viaScript = gate.split('\n').filter(l => !l.trim().startsWith('#') && /ops\/deploy\/suite\.sh/.test(l));
+  assert.equal(runs.length, 1, 'the gate has one direct node --test left, the slow pass: ' + runs.length);
+  assert.equal(viaScript.length, 1, 'and one call to the one script that runs the suite: ' + viaScript.length);
+  const passes = runs.concat(viaScript);
+  assert.deepEqual(passes.filter(l => !l.includes('env -u DATABASE_URL')), [], 'both passes run with the variable unset');
+  assert.deepEqual(passes.filter(l => l.includes('node --import')), [], 'and neither loads the guard twice on the command line');
+  assert.deepEqual(passes.filter(l => !l.includes("NODE_OPTIONS='--import ./tests/support/no-remote-db.mjs'")), [], 'and hand it to their children too');
+  assert.ok(viaScript[0].includes('--allow-skips'), 'the gate is the caller allowed to have skips, and it says so explicitly');
+  const suite = readFileSync(path.join(ROOT, 'ops/deploy/suite.sh'), 'utf8');
+  assert.ok(suite.includes('skipped='), 'the one verdict line carries the skip count');
+  assert.ok(/VERDICT=INCOMPLETE/.test(suite), 'and a run with skips is never called green');
 }
 
 /* 6. no test file may spawn a server before it strips the variable - the ordering hole the second read found in ping-rate,

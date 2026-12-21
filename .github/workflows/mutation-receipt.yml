@@ -1,0 +1,50 @@
+# #1424zf THE MUTATION RECEIPT, RUN WHERE THERE IS A DATABASE.
+#
+# Evidence, not a gate: dispatched by hand on a scratch branch, always exits 0, and its output goes into the PR body. It exists
+# because the receipt cannot be produced on a machine with no Postgres server, and a receipt produced from skips would be the same
+# mistake the whole change is about. It runs the SPECIFICATION file, which is the one with fourteen blocks: the first version of
+# this ran the smaller file and reported three survivors that the specification kills.
+name: mutation-receipt
+on:
+  push:
+    branches: [ mutation-receipt ]
+  workflow_dispatch:
+jobs:
+  receipt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: suite
+          POSTGRES_DB: suite
+        ports: [ '5432:5432' ]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:suite@localhost:5432/suite
+      PGSSL: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: install
+        run: npm install --omit=dev --no-audit --no-fund
+      - name: mutation receipt
+        run: |
+          bash ops/deploy/mutation-receipt.sh tests/db/accept-position-spec.test.mjs | tee /tmp/receipt.txt
+          echo "---- summary ----"
+          grep -c KILLED /tmp/receipt.txt | sed 's/^/killed: /'
+          grep -c SURVIVED /tmp/receipt.txt | sed 's/^/survived: /'
+          git diff --stat
+      - name: upload the receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-receipt
+          path: /tmp/receipt.txt

@@ -36,3 +36,12 @@ test('the count is cached: /api/health is fetched by every browser on startup', 
   assert.match(src, /let qaNamedCache = \{ at: 0, n: null \}/, 'the cache declaration is missing');
   assert.match(src, /qaNamedCache\.n !== null && now - qaNamedCache\.at < 10 \* 60 \* 1000/, 'the cached value must be reused inside its window');
 });
+
+test('#1424zf the integrity report counts duplicate handles, because #242 assumes an index this repo does not create', () => {
+  const at = src.indexOf('async integrityReport');
+  assert.ok(at > -1, 'integrityReport is gone - update this test');
+  const body = src.slice(at, at + 2400);
+  assert.match(body, /duplicate_handles/, 'the report must carry the count');
+  assert.match(body, /GROUP BY handle HAVING count\(\*\) > 1/, 'and it must be a group-by count of handles that repeat');
+  assert.match(src, /const bad = [^;]*duplicate_handles/, 'a duplicate handle is something to look at, not a number to bury in an ok line');
+});

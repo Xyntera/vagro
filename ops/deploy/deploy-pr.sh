@@ -210,9 +210,15 @@ if [ "$SLOWRC" != 0 ] || [ "${SLOWFAIL:-x}" != 0 ]; then
   tail -20 /tmp/slowsuite.txt
   block "the all-cities pass is not green (fail=${SLOWFAIL:-?} exit=$SLOWRC)"
 fi
-cd "$G"; timeout "$SUITE_TIMEOUT" env -u DATABASE_URL NODE_OPTIONS='--import ./tests/support/no-remote-db.mjs' node --test > /tmp/lastsuite.txt 2>&1; RC=$?
-PASS=$(grep -E "^# pass " /tmp/lastsuite.txt | tail -1 | awk '{print $3}'); FAIL=$(grep -E "^# fail " /tmp/lastsuite.txt | tail -1 | awk '{print $3}')
-echo "gate run on $SHA: pass=$PASS fail=$FAIL exit=$RC"
+# #1424zg ONE COMMAND, ONE VERDICT, AND THE VERDICT CARRIES THE SKIPS. The gate printed "726 pass 0 fail" on a tree where the only
+# database test was skipping, and the number was read as covering it. The suite now runs through ops/deploy/suite.sh, which prints a
+# single line carrying pass, fail AND skipped, and marks itself INCOMPLETE when anything skipped - which the gate allows (there is no
+# database here) but the line says so, so a report that quotes it cannot leave the skips out.
+cd "$G"; timeout "$SUITE_TIMEOUT" env -u DATABASE_URL NODE_OPTIONS='--import ./tests/support/no-remote-db.mjs' bash ops/deploy/suite.sh --allow-skips --out /tmp/lastsuite.txt > /tmp/suiteline.txt 2>&1; RC=$?
+SUITELINE=$(grep -E "^suite pass=" /tmp/suiteline.txt | tail -1)
+PASS=$(echo "$SUITELINE" | sed -E 's/.*pass=([0-9]+).*/\1/'); FAIL=$(echo "$SUITELINE" | sed -E 's/.*fail=([a-z0-9]+).*/\1/')
+echo "gate run on $SHA: ${SUITELINE:-suite pass=? fail=? skipped=? VERDICT=NO-LINE} exit=$RC"
+tail -20 /tmp/suiteline.txt | grep -v '^suite pass=' || true
 if [ "$RC" != 0 ] || [ "${FAIL:-x}" != 0 ] || [ "${PASS:-0}" -lt 1 ]; then
   FILES=$(grep -E "^not ok [0-9]+ - tests/" /tmp/lastsuite.txt | sed -E 's/^not ok [0-9]+ - //' | sort -u)
   # No retry-until-pass. Main, 12:45: a gate that re-runs a failing file and calls it green is a required check that
