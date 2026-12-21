@@ -16,7 +16,7 @@ assert.ok(app.indexOf('const next = { city') > app.indexOf('(window.__cityLoadSa
 
 /* server: one row per session, first sample only, and only for a known tap source */
 assert.ok(/ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text/.test(server), 'the columns exist');
-assert.ok(/async loadMark\(playerId, sid, city, ms, tapMs, src\)/.test(server), 'the store has one write path for it');
+assert.ok(/async loadMark\(playerId, sid, city, ms, tapMs, src(, \w+)?\)/.test(server), 'the store has one write path for it, and every measurement rides it rather than opening a second');
 assert.ok(/\['input', 'input-late', 'synthetic', 'boot-replay'\]\.includes\(src\)/.test(server), 'only a known source is stored, and #474 added input-late to that set');
 assert.ok(/WHERE funnel_sessions\.load_ms IS NULL/.test(server), 'the first sample of the session wins');
 assert.ok(/firstGot\.push\('load'\)/.test(server), 'the client is told when the write resolved');
