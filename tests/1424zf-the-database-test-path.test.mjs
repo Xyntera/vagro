@@ -13,7 +13,7 @@ assert.ok(existsSync(new URL('./db/accept-position.test.mjs', import.meta.url)),
 assert.match(wf, /services:\s*\n\s+postgres:/, 'the workflow starts a Postgres service');
 assert.match(wf, /TEST_DATABASE_URL: postgres:\/\/postgres:suite@localhost:5432\/suite/, 'and points the tests at it');
 assert.match(wf, /node --test tests\/db/, 'the workflow runs the database tests as their own step');
-assert.match(wf, /if \[ "\$\{skip:-0\}" != "0" \]; then echo "REFUSING/, 'and fails the job when they skip instead of passing quietly');
+assert.match(wf, /if \[ "\$skipped" != "0" \]; then echo "REFUSING/, 'and fails the job when they skip instead of passing quietly');
 assert.match(wf, /timeout-minutes: 15/, 'with room to boot a server, not the ten minutes that were sized for file reads');
 
 /* the dev store still accepts (development has to work) but says so at boot */
@@ -23,7 +23,12 @@ assert.match(server, /'!'\.repeat\(78\)/, 'loudly enough that it is not a log li
 /* #1424zg the step now counts the files it is about to run and refuses when fewer ran: a step that ran nothing must not look like
    a step that passed, which is how the first version of it was red for the wrong reason. */
 assert.match(wf, /want=\$\(echo "\$files" \| wc -l\)/, 'the step counts the files it will run');
-assert.match(wf, /if \[ "\$\{pass:-0\}" != "\$want" \]/, 'and refuses when fewer tests ran than files exist');
-assert.match(wf, /ran=\$\{pass:-0\} of \$want file\(s\)/, 'and says how many it ran on the way out');
+assert.match(wf, /if \[ "\$ran" != "\$want" \]/, 'and refuses when fewer files ran than exist');
+assert.match(wf, /ran=\$ran of \$want file\(s\)/, 'and says how many it ran on the way out');
+/* #1424zf one file at a time, streamed, with a clock on each: three servers booting against one database at once contend for the
+   same table locks, and a step that prints nothing until node exits cannot be diagnosed after it is killed. */
+assert.match(wf, /for f in \$files; do/, 'the step runs the files one at a time');
+assert.match(wf, /timeout 240 node --test "\$f" 2>&1 \| tee/, 'each file has its own clock and its output is streamed');
+assert.match(wf, /ran=\$ran of \$want/, 'and the count is the files that ran, not the last summary line printed');
 
 console.log('database test path: a service, an env, a refusal on skip, and a dev store that admits it');
