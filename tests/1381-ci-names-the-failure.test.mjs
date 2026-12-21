@@ -61,11 +61,15 @@ assert.equal(execFileSync('bash', ['-c', 'true']).length, 0);
 const rc = (() => { try { execFileSync('bash', [script, join(dir, 'nope.txt')]); return 0; } catch (e) { return e.status; } })();
 assert.equal(rc, 0, 'the reporter always exits 0: the caller owns the verdict');
 
-/* and the workflow calls it where the verdict is decided */
+/* #1424zf THE WORKFLOW NO LONGER DECIDES THE VERDICT, ops/deploy/suite.sh DOES. The workflow used to run `node --test` inline and
+   call the reporter from its own failing branch, and this test pinned that text. Moving the verdict into one script meant the pins
+   had to move with it - and the thing worth pinning is now stronger: the workflow runs the script, and the SCRIPT calls the reporter
+   from the same file it read the verdict from, on both the red branch and the no-summary branch. */
 const wf = readFileSync(new URL('../.github/workflows/suite.yml', import.meta.url), 'utf8');
-assert.match(wf, /bash ops\/deploy\/print-failures\.sh \/tmp\/suite\.txt/, 'the workflow prints the failures');
-assert.match(wf, /if \[ "\$fail" != "0" \] \|\| \[ "\$pass" -lt 1 \]; then bash ops\/deploy\/print-failures\.sh/, 'on the failing branch only');
-assert.match(wf, /echo "suite reported failures"; exit 1; fi/, 'and still fails the check');
+const sh = readFileSync(new URL('../ops/deploy/suite.sh', import.meta.url), 'utf8');
+assert.ok(wf.includes('bash ops/deploy/suite.sh --out /tmp/suite.txt'), 'the workflow runs the one script that owns the verdict');
+assert.ok(sh.includes('print-failures.sh'), 'and the script prints the failures');
+assert.ok(sh.includes('VERDICT=red'), 'and fails the caller on a red run');
 
 /* #1387 the reason can sit above the first `not ok`. A test file that throws while it loads prints its AssertionError
    before TAP names the file, so a report that starts at the first `not ok` shows the file and not why it failed. */
@@ -97,7 +101,8 @@ const diedOut = run(died);
 assert.match(diedOut, /Cannot find module/, 'a run with no summary prints its reason');
 assert.ok(!/no failing tests/.test(diedOut), 'and does not call an unfinished run green');
 
-/* and the workflow reports from that branch, which used to exit before the reporter */
-assert.match(wf, /if \[ -z "\$fail" \] \|\| \[ -z "\$pass" \]; then bash ops\/deploy\/print-failures\.sh \/tmp\/suite\.txt/, 'the no-summary branch reports too');
+/* and the script reports from that branch, which used to exit before the reporter */
+assert.ok(sh.includes('VERDICT=NO-SUMMARY'), 'the no-summary branch reports too');
+assert.ok(sh.includes('bash "$(dirname "$0")/print-failures.sh" "$out"'), 'from the same file it read the verdict from');
 
 console.log('1381 CI: failing runs name their tests, green runs stay quiet, the verdict is unchanged');
