@@ -39,4 +39,11 @@ assert.ok(!/disabled = joining \|\| !\(\$\('ob-adult'\)/.test(app), 'and the old
 assert.match(app, /pushToast\(what === 'adult' \? 'Tick the box to play' : 'Give your explorer a name'/, 'the refusal names the thing in the game\'s own toast');
 assert.match(css, /\.lk-need \{/, 'and the control it names pulses, so the eye can find it');
 
+/* #1424y and the box it names must not already look ticked: measured on the live card, the platform's unchecked box renders as a solid
+   pale square, so the toast said "tick the box" while the box looked ticked. Both states are drawn by the stylesheet now. */
+assert.match(css, /\.lk-check input \{[^}]*appearance: none/, 'the box draws its own unchecked state instead of the platform default');
+assert.match(css, /\.lk-check input \{[^}]*border: 2px solid #8a8f98/, 'which is a hollow box with a visible border');
+assert.match(css, /\.lk-check input:checked \{[^}]*background: #ff7a1f/, 'and the checked state is filled');
+assert.match(css, /\.lk-check input:checked::after \{[^}]*content: '\\2713'/, 'with a tick glyph, so the two states cannot be confused at 390px');
+
 console.log('play says what is missing: the box first, then the name, and the tap points at it');
