@@ -107,8 +107,11 @@ test('acceptPosition: the specification', { skip, timeout: 300000 }, async () =>
       const a = await p.ping({ x: 500, z: 0 });
       assert.notEqual(a.body.positionAccepted, false, '5. after two minutes of silence a 500-unit step is accepted');
       await sql("UPDATE players SET last_ts = now() - interval '30 seconds' WHERE id=$1", [p.id]);
-      const b = await p.ping({ x: 1000, z: 0 });
-      assert.equal(b.body.positionAccepted, false, '5. after thirty seconds it is refused - the cap is a cap, not a bypass'); }
+      /* #1424zf THE STEP HAS TO BE BIGGER THAN THE ALLOWANCE IT IS MEANT TO EXCEED. This ping was 500 units after thirty seconds,
+         and thirty seconds of allowance is 24*30+12 = 732 units, so the server was right to accept it and the assertion was wrong.
+         The step is now the allowance plus the slack plus a margin, from the point the last accepted ping stored: 792 against 732. */
+      const b = await p.ping({ x: 500 + 24 * 30 + 12 + 60, z: 0 });
+      assert.equal(b.body.positionAccepted, false, '5. after thirty seconds a step past the allowance is refused - the cap is a cap, not a bypass'); }
 
     /* 6. THE ARRIVAL CASE: a different city two seconds after the last accepted point is ACCEPTED */
     { const p = await fresh(); await p.ping({ x: 0, z: 0 }); await sleep(2000);
