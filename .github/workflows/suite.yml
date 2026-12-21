@@ -49,8 +49,19 @@ jobs:
           # fails because it ran nothing is one `|| true` away from passing because it ran nothing.
           files=$(ls tests/db/*.test.mjs 2>/dev/null)
           want=$(echo "$files" | wc -l)
-          TEST_DATABASE_URL="$TEST_DATABASE_URL" node --test $files > /tmp/db.txt 2>&1
-          rc=$?
+          # #1424zf ONE FILE AT A TIME, STREAMED, WITH A CLOCK ON EACH. Two things were wrong with running them together into a file:
+          # (1) three servers booting against the same database at once each run thirty ALTER TABLE statements, so they contend for
+          #     the same table locks at the same moment - a deadlock waiting for a slow runner to happen; and
+          # (2) nothing was printed until node exited, so when a run hung the job was killed at fifteen minutes with an empty step and
+          #     no way to tell which file hung. A check that is silent while it runs cannot be diagnosed after it is killed.
+          : > /tmp/db.txt
+          rc=0
+          for f in $files; do
+            echo "== $f"
+            TEST_DATABASE_URL="$TEST_DATABASE_URL" timeout 240 node --test "$f" 2>&1 | tee -a /tmp/db.txt
+            frc=${PIPESTATUS[0]}
+            if [ "$frc" != "0" ]; then rc=$frc; echo "FAILED or TIMED OUT: $f (exit $frc)"; fi
+          done
           tail -20 /tmp/db.txt
           pass=$(grep -E "^# pass [0-9]+" /tmp/db.txt | tail -1 | awk '{print $3}')
           skip=$(grep -E "^# skipped [0-9]+" /tmp/db.txt | tail -1 | awk '{print $3}')
