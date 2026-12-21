@@ -752,7 +752,12 @@ async function initPostgres(databaseUrl) {
         /* #448 a QA row that was never marked counts as a person everywhere test_marker is filtered. The name is the only
            signal left after the fact, so it is surfaced as a count, never used as a filter: nothing here changes what a
            player sees, it makes the gap visible the day it happens instead of at the next audit. */
-        count(*) FILTER (WHERE test_marker IS NULL AND name ILIKE '%qa%')::int AS unmarked_qa_named FROM players`);
+        count(*) FILTER (WHERE test_marker IS NULL AND name ILIKE '%qa%')::int AS unmarked_qa_named,
+        /* #1424zf #242 says handles are unique by index and no such index exists in this repo. The count is here rather than in a
+           one-off query because a one-off query is a number nobody sees twice: this line already runs sixty seconds after every boot
+           and then daily, so the answer arrives on its own and the index decision waits for it instead of on somebody's memory. */
+        (SELECT count(*)::int FROM (SELECT handle FROM players WHERE handle IS NOT NULL GROUP BY handle HAVING count(*) > 1) d) AS duplicate_handles
+        FROM players`);
       const d = await pool.query('SELECT coalesce(sum(players),0)::int AS dp FROM districts');
       return { ...r.rows[0], district_player_sum: d.rows[0].dp };
     },
@@ -3078,7 +3083,7 @@ async function main() {
   { const refusal = suiteDbRefusal(process.env.DATABASE_URL); if (refusal) { console.error('REFUSING: ' + refusal); process.exit(2); } }
   store = process.env.DATABASE_URL ? await initPostgres(process.env.DATABASE_URL) : initJson(DATA_FILE);
   if (store.integrityReport) { /* #20 nightly integrity log: one line, counts only (no names, ids or tokens) */
-    const runIntegrity = async () => { try { const r = await store.integrityReport(); const bad = r.negative_points + r.missing_token + r.missing_name + r.verified_without_wallet + (r.unmarked_qa_named || 0); /* #448 an unmarked QA row is a person to every count, so the line says ATTENTION */ console.log('[integrity] ' + (bad ? 'ATTENTION ' : 'ok ') + JSON.stringify(r)); } catch (e) { console.log('[integrity] check failed: ' + String(e && e.message || e).slice(0, 120)); } };
+    const runIntegrity = async () => { try { const r = await store.integrityReport(); const bad = r.negative_points + r.missing_token + r.missing_name + r.verified_without_wallet + (r.unmarked_qa_named || 0) + (r.duplicate_handles || 0); /* #448 an unmarked QA row is a person to every count, so the line says ATTENTION */ console.log('[integrity] ' + (bad ? 'ATTENTION ' : 'ok ') + JSON.stringify(r)); } catch (e) { console.log('[integrity] check failed: ' + String(e && e.message || e).slice(0, 120)); } };
     setTimeout(runIntegrity, 60 * 1000).unref(); setInterval(runIntegrity, 24 * 60 * 60 * 1000).unref();
   }
   Events.setChangeSink(ch => {
