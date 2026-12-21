@@ -48,9 +48,12 @@ assert.match(server, /async acceptPosition\(id, city, x, z, maxSpeed, opts\)/, '
 
 /* exactly two callers, and one of them is a payout: counted rather than spelled, so a reformat or a renamed variable cannot break it */
 const acceptCalls = server.match(/store\.acceptPosition\(/g) || [];
+/* #1424zf IF THIS COUNT BREAKS, BUMP IT - DO NOT DELETE IT. Slice 1b adds the travel token and will legitimately add a third caller;
+   the instinct when a count like this goes red is to remove the check, and the check is the only thing that notices a caller nobody
+   meant to add. Two is the number today: the ping and the collect. */
 assert.equal(acceptCalls.length, 2, 'exactly two routes ask the statement - the ping and the collect - and no third one can appear quietly');
 const payoutCalls = server.match(/sameCityOnly: true/g) || [];
-assert.equal(payoutCalls.length, 1, 'exactly one caller is a payout, so the city bound is on one path and not on the other');
+assert.equal(payoutCalls.length, 1, 'exactly one caller is a payout, so one path asks for it');
 assert.match(server, /store\.acceptPosition\(player\.id, [^)]*\)/, 'the call is on the player\'s own row');
 
 /* a refusal says where the server believes the player is, so the client can correct rather than resend the same point forever */
