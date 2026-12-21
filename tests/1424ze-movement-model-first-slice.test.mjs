@@ -22,17 +22,20 @@ assert.equal(speedFor(null), 24, 'and so does a ping with no vehicle at all');
 
 /* --- the wiring: the routes ask the database, not the request --- */
 assert.match(server, /ALTER TABLE players ADD COLUMN IF NOT EXISTS last_x real/, 'the point has a home in the database');
-assert.match(server, /async acceptPosition\(id, city, x, z, maxSpeed\)/, 'one method accepts a step');
+assert.match(server, /async acceptPosition\(id, city, x, z, maxSpeed, opts\)/, 'one method accepts a step, and it knows whether a payout is asking');
 assert.match(server, /EXTRACT\(EPOCH FROM \(now\(\)-last_ts\)\)/, 'and the elapsed time is the database clock, never the client\'s');
 /* the one statement that decides, pinned as text: distance against speed times elapsed, capped at a minute, plus the slack */
 assert.match(server, /sqrt\(\(last_x-\$2::real\)\^2 \+ \(last_z-\$3::real\)\^2\) <= \$5 \* LEAST\(\$6, GREATEST\(0, EXTRACT\(EPOCH FROM \(now\(\)-last_ts\)\)\)\) \+ \$7/, 'the rule is distance against speed times elapsed plus slack');
-/* #1424ze the city flip: it used to be accepted at any distance, which made ping {city:A} then collect {city:B} free */
-assert.match(server, /last_city IS DISTINCT FROM \$4 AND EXTRACT\(EPOCH FROM \(now\(\)-last_ts\)\) >= \$8/, 'a change of city costs elapsed time rather than nothing');
-assert.match(server, /CITY_FLIP_S = 8/, 'and the cost is a named number, not a magic one in the query');
+/* #1424zf THE CITY BOUND IS ON THE PAYING PATH, NOT THE PING. A gate on the ping refused the arrival ping - the one that carries
+   every travel - because the client's city has not moved yet when it lands. The ping now records any city; the collect requires the
+   last accepted point to be in the paying city. */
+assert.ok(!/CITY_FLIP_S/.test(server), 'no flip gate is left on the ping - the name is gone with the gate, so it cannot come back by accident');
+assert.match(server, /\(NOT \$8::boolean AND last_city IS DISTINCT FROM \$4\)/, 'a change of city is recorded on a ping and refused only when a payout is asking');
+assert.match(server, /\{ sameCityOnly: true \}/, 'and the collect is where the city has to match, decided by the same statement');
 assert.ok(!/function stepAllowed/.test(require('node:fs').readFileSync(new URL('../movement.js', import.meta.url), 'utf8')), 'and no second implementation of it exists in JS to be tested by mistake');
 assert.match(server, /const step = await store\.acceptPosition\(player\.id, pcity, \+body\.x, \+body\.z, speedFor\(body\.veh\)\)/, 'the ping asks it');
 assert.match(server, /at: step\.at \|\| null/, 'and a refusal says where the server believes the player is, so the client can correct');
-assert.match(server, /await store\.acceptPosition\(player\.id, cityId0, cx, cz, speedFor\(body\.veh\)\)/, 'the collect asks it too');
+assert.match(server, /const step = await store\.acceptPosition\(player\.id, cityId0, cx, cz, speedFor\(body\.veh\), \{ sameCityOnly: true \}\)/, 'the collect asks it too, as a payout');
 assert.ok(!/function trackPos\(/.test(server), 'the in-memory gate is gone rather than left beside the new one');
 assert.match(server, /tracks\.set\(player\.id, \{ x: \+body\.x/, 'the presence cache follows the accepted point');
 

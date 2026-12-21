@@ -408,25 +408,31 @@ async function initPostgres(databaseUrl) {
     /* #1424ze accept a claimed step against the point this player last left with the server, and keep the new point. The clock is
        the database's own now(), never the client's. Returns the accepted point, or the point the server still believes when the step
        is refused - a refusal that does not say where the server thinks the player is leaves the client out of step forever. */
-    async acceptPosition(id, city, x, z, maxSpeed) {
+    async acceptPosition(id, city, x, z, maxSpeed, opts) {
       const nx = Number(x), nz = Number(z);
       if (!Number.isFinite(nx) || !Number.isFinite(nz)) return { ok: false, reason: 'no-position', at: null };
       const dtCap = 60;
-      /* #1424ze THE CITY FLIP COSTS TIME. A change of city used to be accepted at any distance, which made `ping {city:A}` then
-         `collect {city:B}` free: the city is a field the client chooses. It now has to be at least CITY_FLIP_S seconds since the
-         last accepted point, so a flip is a cost rather than a free pass. It is still not tied to a recorded journey - the server
-         has no travel route to record one from - so this bounds the rate of flipping, not the flip itself; a server-issued travel
-         token is its own item and the plan says so. */
+      /* #1424zf THE PING RECORDS, THE PAYOUT CHECKS. A city change is accepted here at any distance: the ping's job is to record
+         where the player says they are, and the arrival ping lands before the client's city has moved, so a gate here refused the one
+         ping that carries every arrival. The city bound lives on the paying paths instead - the collect requires the last accepted
+         point to be in the city being paid in - and a server-issued travel token is the item that turns that from a match into a
+         journey. See ops/MOVEMENT-MODEL.md. */
+      /* $8 is "a payout is asking": the last accepted point has to be in the city being paid in. A ping passes false and records
+         whatever city it is told, because the arrival ping lands before the client's city has moved. */
+      const sameCity = !!(opts && opts.sameCityOnly);
       const r = await pool.query(`UPDATE players SET last_x=$2, last_z=$3, last_ts=now(), last_city=$4
         WHERE id=$1 AND (last_ts IS NULL OR last_x IS NULL
-          OR (last_city IS NOT DISTINCT FROM $4 AND sqrt((last_x-$2::real)^2 + (last_z-$3::real)^2) <= $5 * LEAST($6, GREATEST(0, EXTRACT(EPOCH FROM (now()-last_ts)))) + $7)
-          OR (last_city IS DISTINCT FROM $4 AND EXTRACT(EPOCH FROM (now()-last_ts)) >= $8))
+          OR (NOT $8::boolean AND last_city IS DISTINCT FROM $4)
+          OR (last_city IS NOT DISTINCT FROM $4 AND sqrt((last_x-$2::real)^2 + (last_z-$3::real)^2) <= $5 * LEAST($6, GREATEST(0, EXTRACT(EPOCH FROM (now()-last_ts)))) + $7))
         RETURNING last_x, last_z, last_city, last_ts`,
-        [id, nx, nz, city || null, Number.isFinite(maxSpeed) ? maxSpeed : 24, dtCap, 12, CITY_FLIP_S]);
+        [id, nx, nz, city || null, Number.isFinite(maxSpeed) ? maxSpeed : 24, dtCap, 12, sameCity]);
       if (r.rowCount > 0) return { ok: true, reason: 'ok', at: { x: nx, z: nz, city: city || null, ts: r.rows[0].last_ts } };
       const p = await pool.query('SELECT last_x, last_z, last_city, last_ts FROM players WHERE id=$1', [id]);
       const row = p.rows[0] || {};
-      return { ok: false, reason: 'too-fast', at: { x: row.last_x, z: row.last_z, city: row.last_city, ts: row.last_ts } };
+      /* the reason is read from what the row actually holds, not assumed: a payout refused for the wrong city is a different fact
+         from a step that was too fast, and reporting one as the other is how a wrong sentence reaches a player. */
+      const reason = (sameCity && row.last_city && row.last_city !== (city || null)) ? 'wrong-city' : 'too-fast';
+      return { ok: false, reason, at: { x: row.last_x, z: row.last_z, city: row.last_city, ts: row.last_ts } };
     },
     async recordPosition(id, city, x, z) {
       await pool.query(`INSERT INTO positions (player_id, city, x, z) SELECT $1,$2,$3,$4 WHERE NOT EXISTS (SELECT 1 FROM positions WHERE player_id=$1 AND ts > now() - interval '5 seconds')`,
@@ -922,7 +928,7 @@ function initJson(file) {
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'dev' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1172,7 +1178,7 @@ function checkToken(stored, header) {
   return safeEq(given, stored) ? 'legacy' : null;
 }
 const SPOTS = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'spots.json'), 'utf8')); } catch { return {}; } })();
-const PICK_RADIUS = 4.5, MAX_SPEED = 24, SPEED_SLACK = 12, CITY_FLIP_S = 8; /* #1424ze seconds a change of city costs since the last accepted point */ // world units, units/second (car = 15)
+const PICK_RADIUS = 4.5, MAX_SPEED = 24, SPEED_SLACK = 12; // world units, units/second (car = 15)
 const tracks = new Map(); // playerId -> { x, z, t, city } last accepted position
 // Pickup spots never land on a stage platform or its ramp: collecting there collides with shows
 // (vehicles already refuse the stage). Audience court and open ground stay collectible. Slots are
@@ -2623,16 +2629,23 @@ async function handleApi(req, res, url, parts) {
            "pickups out of date". citySpots is the list the slots were actually built from (hub plaza fallback included). */
         if (!citySpots(cityId0).length) return send(res, 409, { error: 'pickups out of date' });
         const sl = slotsFor(player.id, cityId0, now)[+body.slot];
-        if (!sl) return send(res, 409, { error: 'pickups out of date' });
+        if (!sl) return send(res, 409, { error: 'Someone got there first - that one is gone.' }); /* #1424zf player words, not operator words */
         /* #1412 the slot's own token, issued by /pickups for this slot instance. Without it the coordinates in the view were all a
            script needed. It does not prove presence; it makes a collect cost the world's own cooldown. */
-        if (!sl.nonce || String(body.nonce || '') !== sl.nonce) return send(res, 409, { error: 'pickups out of date' });
-        if (now < sl.ready) return send(res, 409, { error: 'not available yet' });
+        if (!sl.nonce || String(body.nonce || '') !== sl.nonce) return send(res, 409, { error: 'Someone got there first - that one is gone.' }); /* #1424zf a lost race is a human event, not a diagnostic */
+        if (now < sl.ready) return send(res, 409, { error: 'That one is not ready yet.' });
         const cx = +body.x, cz = +body.z;
         if (!isFinite(cx) || !isFinite(cz)) return send(res, 400, { error: 'position required' });
         const sp = citySpots(cityId0)[sl.spot];
         if (Math.hypot(cx - sp[0], cz - sp[1]) > PICK_RADIUS) { rejects.near++; return send(res, 409, { error: 'too far from that pickup' }); }
-        if (!(await store.acceptPosition(player.id, cityId0, cx, cz, speedFor(body.veh))).ok) { rejects.fast++; return send(res, 409, { error: 'moving too fast' }); } /* #1424ze the collect checks the point the server kept, not the one the request carried */
+        /* #1424zf a payout checks the journey: the last accepted point has to be in the city being paid in, so `ping {city:A}` then
+           `collect {city:B}` cannot be paid in B without having been recorded there. Not a journey check - a match check, and the
+           travel token is what would make it a journey. */
+        const step = await store.acceptPosition(player.id, cityId0, cx, cz, speedFor(body.veh), { sameCityOnly: true });
+        if (!step.ok) {
+          if (step.reason === 'wrong-city') { rejects.city++; return send(res, 409, { error: 'You have to be in ' + ((CITIES.find(c => c[0] === cityId0) || [])[1] || cityId0) + ' to pick that up.' }); }
+          rejects.fast++; return send(res, 409, { error: 'moving too fast' });
+        }
         tracks.set(player.id, { x: cx, z: cz, t: now, city: cityId0 });
         value = ITEMS[sl.item];
         const delay = 16000 + Math.floor(Math.random() * 19000);
@@ -3183,6 +3196,10 @@ async function main() {
   });
   server.listen(PORT, () => {
     console.log(`Vagro (independent recreation) on http://localhost:${server.address().port} - storage: ${store.kind}`);
+  /* #1424zf the dev store accepts every position claim, because there is no SQL to run. Saying so at boot is the difference between
+     an honest limitation and a footgun: a person who reads this line knows the movement gate is not in force here, and nobody can
+     mistake a green dev run for evidence about the rule. */
+  if (!process.env.DATABASE_URL) console.log('movement gate: NOT ENFORCED - the JSON dev store accepts every position claim (no database, no acceptPosition SQL)');
   });
 }
 

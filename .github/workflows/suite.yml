@@ -9,7 +9,25 @@ on:
 jobs:
   suite:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    # #1424zf THE DATABASE THE SUITE NEVER HAD. Every economy-adjacent decision in this repo is one SQL statement that decides and
+    # writes, and until this job had a database, a typo in one of them passed the whole suite. tests/db/*.test.mjs boot the real
+    # server against this service and assert on what the database says afterwards. They skip when TEST_DATABASE_URL is unset, so the
+    # deploy gate (no database) still runs them as skips rather than failures.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: suite
+          POSTGRES_DB: suite
+        ports: [ '5432:5432' ]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:suite@localhost:5432/suite
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,6 +35,18 @@ jobs:
           node-version: '22'
       - name: install
         run: npm install --omit=dev --no-audit --no-fund
+      - name: database tests
+        # printed separately so a skip is visible: a run where the database tests skipped is not a run that proved the SQL
+        run: |
+          set +e
+          TEST_DATABASE_URL="$TEST_DATABASE_URL" node --test tests/db > /tmp/db.txt 2>&1
+          rc=$?
+          tail -20 /tmp/db.txt
+          pass=$(grep -E "^# pass [0-9]+" /tmp/db.txt | tail -1 | awk '{print $3}')
+          skip=$(grep -E "^# skipped [0-9]+" /tmp/db.txt | tail -1 | awk '{print $3}')
+          echo "database tests: exit=$rc pass=${pass:-none} skipped=${skip:-none}"
+          if [ "${skip:-0}" != "0" ]; then echo "REFUSING: the database tests skipped - TEST_DATABASE_URL is not reaching them"; exit 1; fi
+          if [ "$rc" != "0" ] || [ "${pass:-0}" = "0" ]; then bash ops/deploy/print-failures.sh /tmp/db.txt; exit 1; fi
       - name: suite
         # #411 the verdict comes from the suite's own summary, not from node's exit code alone: a lingering child can make
         # node --test exit non-zero after every test has passed, and a check that cries wolf teaches people to re-run

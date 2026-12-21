@@ -113,9 +113,11 @@ the nonce and the cooldown.
 someone playing well or playing a lot; this stops a claim the server can show to be impossible. Do not soften the sentence above
 when someone later reads this plan and expects it to make play unfakeable.
 
-So the model's honest promise is narrow and worth stating in exactly these words: **it removes the free teleport, and it
-makes every payout depend on a point the server kept rather than one the request carried.** It does not make play
-unfakeable and it should never be described as if it did.
+So the model's honest promise is narrow and worth stating in exactly these words: **it makes every payout depend on a point the
+server kept rather than one the request carried, and it stops a fast teleport - not a teleport.** It does not make play
+unfakeable and it should never be described as if it did. (This paragraph said "removes the free teleport" until 2026-12-21,
+twenty-five lines below the section that says the opposite; the second reader caught the contradiction, which is why both now say
+the same thing.)
 
 ## The first slice, named
 
