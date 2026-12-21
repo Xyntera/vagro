@@ -13,13 +13,16 @@
    tag came out display:none. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { bodyAt } from './support/read-source.mjs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
 const from = app.indexOf('function placeNameTag(');
 assert.ok(from > 0, 'placeNameTag is in the bundle');
-const to = app.indexOf('\nfunction ', from + 10);
-const src = app.slice(from, to) + '\nreturn placeNameTag;';
+/* #1424y READ THE FUNCTION, NOT A WINDOW. This used to end at the next "\nfunction ", which is a guess about where the function
+   ends - and the door commit added lines inside it, so the block came out ending early and the test failed with "Vector3 is not
+   defined" while the function itself was fine. bodyAt brace-matches, so the body is the body however long it grows. */
+const src = app.slice(from, app.indexOf('{', from)) + bodyAt(app, from, 'placeNameTag') + '\nreturn placeNameTag;';
 
 const W = 360, H = 640;
 const py = (ndcY) => (-ndcY * .5 + .5) * H;
@@ -33,7 +36,7 @@ function harness() {
     project() { this.x = 0; this.z = 0.5; return this; },
   });
   const fn = new Function('_v', '_v2', 'camera', 'innerWidth', 'innerHeight', 'hudColumnRects', 'getComputedStyle', src);
-  return (hidden) => fn(vec(), vec(), {}, W, H, () => [], (el) => ({ display: el.__cssHidden ? 'none' : (el.style.display || 'block') }));
+  return (hidden) => fn(vec(), vec(), { position: { x: 0, y: 0, z: 0 } }, W, H, () => [], (el) => ({ display: el.__cssHidden ? 'none' : (el.style.display || 'block') }));
 }
 
 /* a tag element as placeNameTag sees it: measured once, so the measure branch is skipped and the lane maths is the only
