@@ -36,6 +36,33 @@ position a payout is checked against is the one in that request's body, not one 
    them will flag every real journey as a teleport. They are already recorded as arrivals and sessions, so the edge is
    "a position that follows an accepted travel, within that travel's window".
 
+## What the server owns, and what the client keeps
+
+- **The server owns** the accepted point, its timestamp, the city it was accepted in, and every payout decision. Those are
+  facts it writes.
+- **The client keeps** the frame-by-frame motion: where the player is between pings, what the camera does, what a vehicle
+  does on a slope. That is presentation, and the server must never need it to decide anything. A model that required the
+  server to simulate every frame would be a second game, and it would disagree with the first one.
+- **Validation without simulating.** The server does not integrate motion; it checks one claim against the last accepted
+  point with the elapsed receipt time: `distance <= speed(vehicle) * dt + slack`, plus "is this point on a surface a player
+  could stand on". Two comparisons per ping, no physics.
+
+## What happens when the client disagrees with the server
+
+Today: the ping answers `positionAccepted: false` and the game carries on, so a client that is out of step keeps sending
+the same rejected point forever and never learns where the server thinks it is. That is the one behaviour a movement model
+must not keep, because it turns a disagreement into a silent stalemate.
+
+What it should do instead, in order of cost:
+
+1. **Answer with the accepted point** on a rejection - `{ positionAccepted: false, at: { x, z, city } }` - and let the
+   client correct itself. One field on a reply that already exists.
+2. **Count it.** `rejects.fast` exists but is in memory and dies with the dyno; a rejection that is not persisted cannot be
+   read a week later, which is exactly when the question "is anyone forging position" gets asked.
+3. **Do not punish a first offence.** A phone that slept, a tab that was backgrounded, a network that stalled: all produce
+   one implausible step and then agreement. The model should snap to the server's point and say nothing to the player. A
+   second implausible step inside the same minute is a different fact, and that one is worth a counter, not a ban.
+
 ## What it costs per tick
 
 Measured on production, 2026-12-21:
