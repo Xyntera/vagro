@@ -21,7 +21,7 @@ test('the client fires the event from the one place that knows the card is on sc
   const at = html.indexOf('function revealCard(');
   assert.ok(at > 0, 'revealCard is where this test reads it');
   const block = html.slice(at, html.indexOf('obEl.hidden=false', at) + 20); /* bounded by the next anchor, never a guessed length */
-  assert.match(block, /fetch\('\/api\/join-view', \{ method: 'POST', keepalive: true \}\)/, 'one fire-and-forget post, keepalive so a bounce still sends it');
+  assert.match(block, /fetch\('\/api\/join-view'[^,]*,\s*\{ method: 'POST', keepalive: true \}\)/, 'one fire-and-forget post, keepalive so a bounce still sends it');
   assert.ok(block.indexOf('/api/join-view') < block.indexOf('obEl.hidden=false'), 'and it fires as the card is revealed, not before');
 });
 
@@ -33,6 +33,6 @@ test('the server has a door for it, and a table that can hold a player with no p
 
 test('a rig is recorded, not refused, and the write is rate limited', () => {
   assert.match(server, /markerFor\(req\.headers\['x-vagro-test'\], vUa, req\.headers\['x-vagro-rig-key'\], process\.env\.VAGRO_RIG_KEY\)\.isTest/, 'the same rig proof the join uses');
-  assert.match(server, /recordJoinView\(vUa, req\.headers\.referer \|\| '', vMarked, clientIp\(req\)\)/, 'recorded with the flag rather than dropped');
+  assert.match(server, /recordJoinView\(vUa, req\.headers\.referer \|\| '', vMarked, clientIp\(req\), /, 'recorded with the flag rather than dropped');
   assert.match(server, /bucket\(joinViewMap, clientIp\(req\), Date\.now\(\), 20, 120\)/, 'and per-address limited, so it cannot be used to write rows in bulk');
 });

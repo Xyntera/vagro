@@ -38,7 +38,7 @@ test('the server reads the fact back and sends it', () => {
 });
 
 test('the fact is computed before the row exists, not from it', () => {
-  const store = server.slice(server.indexOf('async funnelInsert(playerId, sid, city)'), server.indexOf('async sessionReturned(playerId, sid)'));
+  const store = server.slice(server.indexOf('async funnelInsert(playerId, sid, city'), server.indexOf('async sessionReturned(playerId, sid)'));
   assert.match(store, /EXISTS\(SELECT 1 FROM funnel_sessions WHERE player_id=\$2\)/, 'previous_session_exists still answers "before this load"');
   assert.match(server, /async sessionReturned\(playerId, sid\) \{\n\s+const r = await pool\.query\('SELECT previous_session_exists/, 'and is read back by session, not recomputed after the insert');
 });

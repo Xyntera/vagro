@@ -197,6 +197,13 @@ async function initPostgres(databaseUrl) {
      data rather than in a query someone has to remember. */
   await pool.query(`CREATE TABLE IF NOT EXISTS join_views (id bigserial primary key, at timestamptz not null default now(), ua text, referrer text, rig boolean not null default false, ip_hash text)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS join_views_at ON join_views (at)`);
+  /* #1424y THE VISIT ID: one id per page load, written on the card view and on the join it produces, so the fraction of arrivals
+     who press Play can be counted at all. Until now a card view was a row in join_views and a join was a row in funnel_sessions,
+     in different units with nothing between them - the largest drop in the funnel was the one number nobody could compute. */
+  await pool.query(`ALTER TABLE join_views ADD COLUMN IF NOT EXISTS visit_id text`);
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS visit_id text`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS join_views_visit ON join_views (visit_id)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_visit ON funnel_sessions (visit_id)`);
   /* #1377 arrivals.chat and funnel_sessions.chat are not comparable across 3cee3bd (PR #658). Until that commit the chat
      route marked the arrival as its first statement, before the rate limit and before any validation, so a 429, an empty
      body, an unknown room or a safety rejection all set chat = true. From 3cee3bd the mark is written only when the message
@@ -359,9 +366,9 @@ async function initPostgres(databaseUrl) {
       const h = require('node:crypto').createHash('sha256').update(String(ip || '')).digest('hex').slice(0, 16);
       await pool.query('INSERT INTO join_refusals (reason, ip_hash) VALUES ($1, $2)', [String(reason).slice(0, 24), h]);
     },
-    async recordJoinView(ua, referrer, rig, ip) {
+    async recordJoinView(ua, referrer, rig, ip, visit) {
       const h = require('node:crypto').createHash('sha256').update(String(ip || '')).digest('hex').slice(0, 16);
-      await pool.query('INSERT INTO join_views (ua, referrer, rig, ip_hash) VALUES ($1,$2,$3,$4)', [String(ua || '').slice(0, 200), String(referrer || '').slice(0, 200), !!rig, h]);
+      await pool.query('INSERT INTO join_views (ua, referrer, rig, ip_hash, visit_id) VALUES ($1,$2,$3,$4,$5)', [String(ua || '').slice(0, 200), String(referrer || '').slice(0, 200), !!rig, h, visit ? String(visit).slice(0, 40) : null]);
     },
     async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2, founder_no = CASE WHEN $2::text IS NULL THEN founder_no ELSE NULL END WHERE id=$1', [id, marker || null]); },
     async setStreak(id, streak, day) { await pool.query('UPDATE players SET streak=$2, last_day=$3 WHERE id=$1', [id, streak, day]); },
@@ -531,15 +538,15 @@ async function initPostgres(databaseUrl) {
     async recordArrival(playerId, ua, referrer, city) { await pool.query('INSERT INTO arrivals (session_id, player_id, city, ua, referrer) VALUES ($1,$1,$2,$3,$4) ON CONFLICT (session_id) DO NOTHING', [playerId, city||null, (ua||'').slice(0,300), (referrer||'').slice(0,300)]); },
     /* #310 the funnel is its own table. arrivals feeds the welcome line and the traveler card, both of which read one row
        per player; asking it to hold one row per page load broke those two. This table means one thing: a page load. */
-    async funnelInsert(playerId, sid, city) {
+    async funnelInsert(playerId, sid, city, visit) {
       const sk = playerId + ':' + String(sid || '').slice(0, 24);
       /* #598 two writes, both about the row being opened. First: the previous session, if it never got an end, ends at its own
          last ping - a session that stopped by closing the tab and one that stopped by travelling were the same row before this.
          Second: previous_session_exists is computed BEFORE the insert, so it answers "had this account been here before", which
          is the property the return question needs and which a date comparison against joined_at could not give. */
       await pool.query('UPDATE funnel_sessions SET ended_at = COALESCE(last_ping_at, started_at) WHERE player_id=$1 AND session_id<>$2 AND ended_at IS NULL', [playerId, sk]);
-      await pool.query('INSERT INTO funnel_sessions (session_id, player_id, city, previous_session_exists) VALUES ($1,$2,$3,EXISTS(SELECT 1 FROM funnel_sessions WHERE player_id=$2)) ON CONFLICT (session_id) DO NOTHING',
-        [sk, playerId, city || null]);
+      await pool.query('INSERT INTO funnel_sessions (session_id, player_id, city, previous_session_exists, visit_id) VALUES ($1,$2,$3,EXISTS(SELECT 1 FROM funnel_sessions WHERE player_id=$2),$4) ON CONFLICT (session_id) DO NOTHING',
+        [sk, playerId, city || null, visit ? String(visit).slice(0, 40) : null]);
     },
     /* #1424h the fact the greeting stands on, read back for the session this request is in. previous_session_exists is
        computed at the insert from rows that existed before it, so this answers "had this account been here before this page
@@ -1588,7 +1595,7 @@ async function handleApi(req, res, url, parts) {
     if (!bucket(joinViewMap, clientIp(req), Date.now(), 20, 120)) return send(res, 429, { error: 'too many' });
     const vUa = String(req.headers['user-agent'] || '');
     const vMarked = markerFor(req.headers['x-vagro-test'], vUa, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest;
-    store.recordJoinView(vUa, req.headers.referer || '', vMarked, clientIp(req)).catch(() => {});
+    store.recordJoinView(vUa, req.headers.referer || '', vMarked, clientIp(req), url.searchParams.get('v')).catch(() => {});
     return send(res, 200, { ok: true });
   }
 
@@ -1655,7 +1662,7 @@ async function handleApi(req, res, url, parts) {
     const referrer = referrerOf(req.headers, body, req.url); /* #446 'none' when nothing said where they came from, so absence is a fact and not a blank */
     if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } } /* #375 */
     try { await store.setJoinSuspect(player.id, joinIsMarked ? null : automationReason(req.headers, { ua, tz: player.tzOffset, name: player.name })); } catch { /* a label must never fail a join */ } /* #461 #598 */
-    try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); await store.funnelInsert(player.id, SID_OF(req), player.city || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
+    try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); await store.funnelInsert(player.id, SID_OF(req), player.city || null, (req.body && req.body.visit) || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
     /* #449 the header carries a name, not just a yes: x-vagro-test: qa-vesper marks the row qa-vesper at creation, so a
        collaborator's QA account is labelled without a later UPDATE. The bare 1 still means rig, and anything that does not
        match the pattern is stored as rig rather than echoed into the column. markerFor holds that rule and is tested. */
