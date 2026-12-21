@@ -200,10 +200,6 @@ async function initPostgres(databaseUrl) {
   /* #1424y THE VISIT ID: one id per page load, written on the card view and on the join it produces, so the fraction of arrivals
      who press Play can be counted at all. Until now a card view was a row in join_views and a join was a row in funnel_sessions,
      in different units with nothing between them - the largest drop in the funnel was the one number nobody could compute. */
-  await pool.query(`ALTER TABLE join_views ADD COLUMN IF NOT EXISTS visit_id text`);
-  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS visit_id text`);
-  await pool.query(`CREATE INDEX IF NOT EXISTS join_views_visit ON join_views (visit_id)`);
-  await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_visit ON funnel_sessions (visit_id)`);
   /* #1377 arrivals.chat and funnel_sessions.chat are not comparable across 3cee3bd (PR #658). Until that commit the chat
      route marked the arrival as its first statement, before the rate limit and before any validation, so a 429, an empty
      body, an unknown room or a safety rejection all set chat = true. From 3cee3bd the mark is written only when the message
@@ -224,6 +220,15 @@ async function initPostgres(databaseUrl) {
   /* #371 the city-load sample the client measures: the build and the player's own tap-to-playable wait, plus the source
      of the tap so a machine's row can be excluded by construction rather than by guessing from its name. */
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int`);
+  /* #1424zg THE VISIT ID'S MIGRATION RAN BEFORE ITS TABLE EXISTED. #773 added these four statements beside the join_views create,
+     which is before funnel_sessions is created further down. Production already had the table, so nothing failed there; a fresh
+     database failed at boot with 'relation "funnel_sessions" does not exist', which the database test path found on its first real
+     run. They belong after the table they alter. */
+  await pool.query(`ALTER TABLE join_views ADD COLUMN IF NOT EXISTS visit_id text`);
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS visit_id text`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS join_views_visit ON join_views (visit_id)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS funnel_sessions_visit ON funnel_sessions (visit_id)`);
+
   /* #1424zb the card's own cost, measured in the browser: from the tap on the join card to the first frame drawn after it. Not the
      load (that is load_ms) and not tap-to-playable (that is load_tap_ms) - this is the wait the player feels between their finger
      and any response at all, which is the number that decides whether the card needs a still behind it. */
