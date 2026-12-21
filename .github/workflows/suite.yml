@@ -44,14 +44,20 @@ jobs:
         # which is how the first version of this step was red for the wrong reason.
         run: |
           set +e
-          TEST_DATABASE_URL="$TEST_DATABASE_URL" node --test tests/db/*.test.mjs > /tmp/db.txt 2>&1
+          # the files are named explicitly AND the count is asserted: `node --test tests/db` runs the DIRECTORY as one failing
+          # test with nothing inside it, which is how the first version of this step was red for the wrong reason - and a step that
+          # fails because it ran nothing is one `|| true` away from passing because it ran nothing.
+          files=$(ls tests/db/*.test.mjs 2>/dev/null)
+          want=$(echo "$files" | wc -l)
+          TEST_DATABASE_URL="$TEST_DATABASE_URL" node --test $files > /tmp/db.txt 2>&1
           rc=$?
           tail -20 /tmp/db.txt
           pass=$(grep -E "^# pass [0-9]+" /tmp/db.txt | tail -1 | awk '{print $3}')
           skip=$(grep -E "^# skipped [0-9]+" /tmp/db.txt | tail -1 | awk '{print $3}')
-          echo "database tests: exit=$rc pass=${pass:-none} skipped=${skip:-none}"
+          echo "database tests: ran=${pass:-0} of $want file(s) skipped=${skip:-none} exit=$rc"
           if [ "${skip:-0}" != "0" ]; then echo "REFUSING: the database tests skipped - TEST_DATABASE_URL is not reaching them"; exit 1; fi
-          if [ "$rc" != "0" ] || [ "${pass:-0}" = "0" ]; then bash ops/deploy/print-failures.sh /tmp/db.txt; exit 1; fi
+          if [ "${pass:-0}" != "$want" ]; then echo "REFUSING: $want database test file(s) exist and ${pass:-0} ran - a step that ran nothing must not look like a step that passed"; bash ops/deploy/print-failures.sh /tmp/db.txt; exit 1; fi
+          if [ "$rc" != "0" ]; then bash ops/deploy/print-failures.sh /tmp/db.txt; exit 1; fi
       - name: suite
         # #411 the verdict comes from the suite's own summary, not from node's exit code alone: a lingering child can make
         # node --test exit non-zero after every test has passed, and a check that cries wolf teaches people to re-run
