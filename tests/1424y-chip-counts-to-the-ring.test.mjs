@@ -35,8 +35,11 @@ assert.ok(landmarkMetres(0, -10) > landmarkMetres(0, -16), 'and it falls as the 
 assert.ok(Number.isFinite(build({}, () => 0).landmarkMetres(3, -20)), 'a world with no landmark base still yields a finite number');
 
 /* and the two callers agree by construction: the arrival compares against the same constant the chip subtracts */
+/* bounded by the next statement, not by a guessed length - the suite's own ratchet (tests/1400) caught the first version of this
+   line doing exactly what it forbids */
 const arrivalAt = app.indexOf('if (!state._lmArrived');
-assert.match(app.slice(arrivalAt, arrivalAt + 400), /gapToBase\(player\.x, player\.z, worldData && worldData\.landmarkBase\) <= STAMP_RING/, 'the arrival tests the ring constant, not a literal');
+const arrivalEnd = app.indexOf('\n', arrivalAt);
+assert.match(app.slice(arrivalAt, arrivalEnd), /gapToBase\(player\.x, player\.z, worldData && worldData\.landmarkBase\) <= STAMP_RING/, 'the arrival tests the ring constant, not a literal');
 assert.match(app, /const dist = landmarkMetres\(player\.x, player\.z\);/, 'and the chip reads through the same function');
 
 console.log('chip counts to the ring: 0 inside the arrival ring, the gap left to it outside');
