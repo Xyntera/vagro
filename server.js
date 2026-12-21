@@ -1479,6 +1479,25 @@ function verifyPersonalSign(message, signature, address) { /* EIP-191 personal_s
 const zlib = require('zlib');
 const STATIC_CACHE = new Map(); /* file -> { mtimeMs, buf, gz, etag } */
 const GZIP_EXTS = new Set(['.html', '.js', '.css', '.json', '.svg', '.txt', '.xml', '.map', '.webmanifest']);
+/* #1424y ANNOUNCE THE MODULE GRAPH, DON'T LET IT BE DISCOVERED. Measured on the live build at 4x CPU and 1.6 Mbps: /dist/app.js
+   starts at 465 ms and the four world chunks all start at ~2,753 ms - the moment app.js has parsed enough to discover its imports.
+   That discovery gap is about 2.3 seconds of the first load, and the page's existing modulepreload points at the entry only, so it
+   covers none of it. Measured with the chunks announced up front, in the same browser under the same throttling: ready 5,361 -> 4,065 ms
+   and first frame 5,479 -> 4,123 ms. The chunk names are content-hashed per build, so they are read from the dist directory rather than
+   written into the HTML, and cached against the directory's mtime. */
+let PRELOAD_CACHE = { at: 0, links: '' };
+function distPreloadLinks() {
+  try {
+    const dir = path.join(PUBLIC_DIR, 'dist');
+    const st = fs.statSync(dir);
+    if (PRELOAD_CACHE.at === st.mtimeMs) return PRELOAD_CACHE.links;
+    const files = fs.readdirSync(dir).filter(f => /^chunk-[A-Za-z0-9_-]+\.js$/.test(f)).sort();
+    const links = files.map(f => '<link rel="modulepreload" href="/dist/' + f + '">').join('');
+    PRELOAD_CACHE = { at: st.mtimeMs, links };
+    return links;
+  } catch { return ''; }
+}
+
 function serveStatic(req, res, pathname) {
   const host = String((req.headers && req.headers.host) || '').toLowerCase();
   const docsHost = host.startsWith('docs.'); /* docs.vagro.xyz serves the docs site */
@@ -1499,7 +1518,11 @@ function serveStatic(req, res, pathname) {
     let entry = STATIC_CACHE.get(file);
     if (!entry || entry.mtimeMs !== st.mtimeMs) {
       try {
-        const buf = fs.readFileSync(file);
+        let buf = fs.readFileSync(file);
+        if (ext === '.html' && distPreloadLinks()) {
+          const html = buf.toString();
+          if (html.includes('<link rel="modulepreload" href="/dist/app.js"')) buf = Buffer.from(html.replace('</head>', distPreloadLinks() + '</head>'));
+        }
         entry = { mtimeMs: st.mtimeMs, buf, gz: GZIP_EXTS.has(ext) && buf.length > 1024 ? zlib.gzipSync(buf, { level: 6 }) : null, etag: '"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"' };
         STATIC_CACHE.set(file, entry);
       } catch { send(res, 404, { error: 'not found' }); return; }
