@@ -24,7 +24,10 @@ assert.match(cities, /landmarkArrivalR: typeof landmarkArrivalR === 'number' \? 
 /* 3. and nothing reads the trigger off the collider list any more - the coupling is what let a collider change move a ring */
 /* #476 state._lmR was dead after #475 moved the trigger onto the landmark's footprint, so it is deleted; the arrival check now
    reads the base through gapToBase, and the ring stays a placement rule for the first-run spawn */
-assert.match(app, /gapToBase\(player\.x, player\.z, worldData && worldData\.landmarkBase\) <= 1\.5/, 'the arrival check reads the landmark footprint');
+/* #1424y the clearance is the named constant the chip subtracts as well, so the number a player reads reaches 0 at the arrival.
+   The property is unchanged: 1.5 m of clearance from the collider. */
+assert.match(app, /const STAMP_RING = 1\.5;/, 'the clearance is 1.5 m and it has a name');
+assert.match(app, /gapToBase\(player\.x, player\.z, worldData && worldData\.landmarkBase\) <= STAMP_RING/, 'the arrival check reads the landmark footprint');
 assert.ok(!/state\._lmR/.test(app.replace(/\/\*[\s\S]*?\*\//g, '')), 'and the dead radius is gone from the code, comments aside');
 assert.match(app, /const r = \(worldData && worldData\.landmarkArrivalR\) \|\| 0;/, 'so does the first-run spawn');
 assert.ok(!/for \(const c of \(worldData\.colliders \|\| \[\]\)\) if \(c\.x === 0 && c\.z === -26/.test(app), 'no collider scan decides a ring');

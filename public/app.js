@@ -1477,7 +1477,7 @@ function syncFirstGoal(dist) {
     if (!state._fgStamp && (state._collected || 0) < 1) { if (!el.hidden) el.hidden = true; return; } /* #302 incident 1: the gate hid the whole instruction, so a player who collected a gem away from the spire was left with an empty screen. The instruction stands from the first collect; only its distance waits for the spire to be in view. */
     const lab = $('first-goal-label'), num = $('first-goal-count');
     const label = state.city === 'elysiumhub' ? 'Stamp the spire' : 'Stamp the landmark';
-    const d = player ? Math.round(Math.hypot(player.x, player.z + 26)) : null;
+    const d = player ? landmarkMetres(player.x, player.z) : null;
     const ds = (d == null || !landmarkOnScreen()) ? '' : (state._stuck ? d + ' m that way' : d + ' m'); /* #378, #302 the number only when the spire is in frame */
     if (lab && lab.textContent !== label) lab.textContent = label;
     if (num && num.textContent !== ds) num.textContent = ds;
@@ -1543,7 +1543,7 @@ function syncFirstGoal(dist) {
   /* #296 two states, not three: this is the branch a brand-new player sees, so it waits for the first collect and for
      the spire to be in frame. Nothing collected and nothing stamped means the walk hint has the screen to itself. */
   if (!state._fgStamp && (state._collected || 0) < 1) { if (!el.hidden) el.hidden = true; return; } /* #302 incident 1 */
-  if (dist == null && player) dist = Math.round(Math.hypot(player.x, player.z + 26));
+  if (dist == null && player) dist = landmarkMetres(player.x, player.z);
   const label = state.city === 'elysiumhub' ? 'Stamp the spire' : 'Stamp the landmark';
   /* #378 the first-session pill carries the same nudge: this is the branch a brand-new player actually sees, because the
      stamp branch above only runs once the first mission is done. */
@@ -2221,6 +2221,18 @@ function seedPickups(cx, cz, n, radius) {
     else { const zz = clamp(cz + rand(-radius, radius), WORLD.north + 5, WORLD.south - 5); spawnPickup({ x: clamp(cx + rand(-radius, radius), shoreXAt(zz) + 8, 60), z: zz }); }
   }
 }
+/* #1424y THE CHIP COUNTS TO THE RING, NOT TO THE CENTRE. The arrival that pays a stamp fires within 1.5 m of the landmark's base
+   (gapToBase <= STAMP_RING), while the chip measured the distance to a point at the plaza centre - about six metres from that base
+   in X Layer Hub. Measured with the stamp rig on a cold load: the card opened and paid 10 points while the chip still read 6 m, so
+   the one number a new player is given never reached zero and the reward arrived with no visible cause. The chip now measures what
+   the arrival tests, minus the ring, so it reads 0 exactly when the player can act. */
+const STAMP_RING = 1.5;
+function landmarkMetres(x, z) {
+  const base = worldData && worldData.landmarkBase;
+  if (!base) return Math.round(Math.hypot(x, z + 26)); /* no base in this world (transit, preview): the old centre estimate */
+  return Math.max(0, Math.round(gapToBase(x, z, base) - STAMP_RING));
+}
+
 /* #258 a brand new player can pick something up without leaving the spot they started on: a few items on the plaza edge and along the walk in */
 function seedNearSpawn(x, z) {
   /* outward from the plaza centre, so the items sit where the player is standing rather than inside the spire ring */
@@ -5001,7 +5013,7 @@ function loop(t) {
           lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;
         }
         else { lh.hidden = true; lh.classList.remove('is-share'); if (mb) mb.hidden = true; }
-      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = Math.round(Math.hypot(player.x, player.z + 26)); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const nmPlace = landmarkPlaceName(nmShort); state._lmName = nmPlace; /* #1424k the walk card's escalation reads the name from where the chip computes it, so the two cannot
+      } /* #212 alone in the city: the Invite entry in the menu still covers sharing */ const dist = landmarkMetres(player.x, player.z); const hintsOn = prefGet('hints', 'off') === 'on', nmShort = nm.replace(/ \([^)]*\)\s*$/, ''); const nmPlace = landmarkPlaceName(nmShort); state._lmName = nmPlace; /* #1424k the walk card's escalation reads the name from where the chip computes it, so the two cannot
          name different places. The distance stops here: the chip is the only line that prints one now, and #476 is the
          precedent for deleting a number that is written and read nowhere. */ /* #320 on a phone the chip is the instruction, so Hints on does not put the hundred-character legend in it: that player
          gets the short stamp line like everyone else. The legend keeps its desktop rendering. */
@@ -5024,7 +5036,7 @@ function loop(t) {
          left 21 cities with a ring inside their own wall (the numbers are in tests/475-welcome-trigger.test.mjs), and it never
          fired at spawn in any city because the spawn is 4 m outside the ring. A gap of 1.5 m to the collider is reachable
          everywhere, because the collider itself stops the player at the boundary plus .55. */
-      if (!state._lmArrived && gapToBase(player.x, player.z, worldData && worldData.landmarkBase) <= 1.5) { state._lmArrived = true; state._lmBack = true; showArrival(nm); fireSparkles(player.x, 1.1, player.z); }
+      if (!state._lmArrived && gapToBase(player.x, player.z, worldData && worldData.landmarkBase) <= STAMP_RING) { state._lmArrived = true; state._lmBack = true; showArrival(nm); fireSparkles(player.x, 1.1, player.z); }
       /* #1424i re-entry to a landmark the player has stamped, where they have left a line of their own: the card comes back,
          because "the line I left here" is the thing someone walks back to find. Not the whole arrival - that does other work
          and would repeat it - and not on every pass, only on the pass that crosses the footprint again, which is what
