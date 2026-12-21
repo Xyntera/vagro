@@ -43,9 +43,30 @@ for dirpath,dirs,files in os.walk(root):
 print('bundle rewrite: %d files' % n)
 PYX
   /tmp/bt/node_modules/.bin/esbuild "$T/app.js" --bundle --minify --format=esm --splitting --target=es2020 \
-    --outdir="$T/dist" --entry-names='[name]' --chunk-names='chunk-[hash]' --log-limit=4 >/tmp/build.log 2>&1 \
+    --outdir="$T/dist" --entry-names='[name]' --chunk-names='chunk-[hash]' --metafile=/tmp/esbuild-meta.json --log-limit=4 >/tmp/build.log 2>&1 \
     || { tail -8 /tmp/build.log; return 1; }
   [ -s "$T/dist/app.js" ] || return 1
+  # #1424y THE ANNOUNCEMENT IS A BUILD ARTIFACT, NOT A RUNTIME GUESS. The server used to walk dist/app.js's import lines on every
+  # boot to decide which chunks to modulepreload - a parse of a build artifact, and a guess that would quietly go wrong the day the
+  # bundler changed how it emits imports. esbuild already knows the static import graph, so it writes it here and the server reads it:
+  # one step produces both the bundle and the list of what the bundle will fetch, so they cannot disagree.
+  python3 - "$T" /tmp/esbuild-meta.json <<'PYM' || return 1
+import json, os, sys
+root, metap = sys.argv[1], sys.argv[2]
+outs = json.load(open(metap))['outputs']
+entry = next((v for k, v in outs.items() if os.path.basename(k) == 'app.js'), None)
+seen, order = set(), []
+def walk(node):
+    for imp in node.get('imports', []):
+        if imp.get('kind') != 'import-statement': continue
+        base = os.path.basename(imp.get('path', ''))
+        if not base.startswith('chunk-') or base in seen: continue
+        seen.add(base); order.append(base)
+        if imp.get('path') in outs: walk(outs[imp['path']])
+if entry: walk(entry)
+json.dump(sorted(order), open(os.path.join(root, 'dist', 'preload.json'), 'w'))
+print('preload manifest: %d chunk(s)' % len(order))
+PYM
 }
 
 build_dist() {
