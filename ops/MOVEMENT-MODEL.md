@@ -80,6 +80,22 @@ writes the ping already does. **The cost is not the reason to hesitate; the reas
 proof.** The number to watch is not bytes, it is writes per second on `players`: at 140 concurrent players the model is
 about 35 updates a second, which is fine; at 10,000 it is 2,500 a second, which is a different design (batched, per-shard).
 
+## Two holes this slice does not close, stated rather than implied
+
+**The sixty-second cap is a free teleport.** `dt` is capped at 60 s, so after a minute of silence the allowance is 1,452 units
+against a maximum separation of about 314 in any city. **Not pinging for a minute is therefore a teleport, and this model allows
+it on purpose** - a phone that slept, a tab that was backgrounded and a network that stalled all look like that, and refusing
+them would break real players to inconvenience a script that can wait. So the honest sentence is: **this stops a fast teleport,
+not a teleport.**
+
+**A city change is a cost, not a journey.** It used to be free at any distance, which made `ping {city: A}` then
+`collect {city: B, x: spot}` accepted instantly: the city is a field the client chooses. It now has to be at least
+`CITY_FLIP_S` (8 seconds) since the last accepted point, so a flip costs time and a script cannot flip per request. **That bounds
+the rate of flipping, not the flip.** The server has no travel route to record a journey from - the city arrives on the ping and
+nowhere else - so tying a city change to a recorded arrival needs a server-issued travel token, which is its own item and the one
+that matters economically: until it exists, the movement gate adds nothing to what a script can already do against `PICK_RADIUS`,
+the nonce and the cooldown.
+
 ## What it cannot cover, stated plainly
 
 - **A bot that walks at a legal speed to the real coordinates and taps collect.** Indistinguishable from a player, by
@@ -89,6 +105,10 @@ about 35 updates a second, which is fine; at 10,000 it is 2,500 a second, which 
 - **A client that lies about its city.** The model can bound the distance inside a city; it cannot know which city the
   player is physically near. The city is a menu, not a place.
 - **Anything about intent.** The model bounds what a claim can be, never why it was made.
+
+**This is a forgery defence, not a cheat defence, and the difference is worth keeping in the file.** A cheat defence would stop
+someone playing well or playing a lot; this stops a claim the server can show to be impossible. Do not soften the sentence above
+when someone later reads this plan and expects it to make play unfakeable.
 
 So the model's honest promise is narrow and worth stating in exactly these words: **it removes the free teleport, and it
 makes every payout depend on a point the server kept rather than one the request carried.** It does not make play
@@ -104,9 +124,15 @@ unfakeable and it should never be described as if it did.
    `body.x/body.z`. A request that carries coordinates still sends them; they are compared, not trusted.
 4. Name the travel edges so a legitimate city change is not a rejection.
 
-That is one migration, one function rewritten, four call sites and a test per path. It touches no reward value, no price and
-no on-chain anything, and it reverts in one commit. It is the smallest thing that makes "where the player was" a server fact
-rather than a client claim.
+That is one migration, one statement, the ping and the collect, and the client's snap. It touches no reward value, no price and
+no on-chain anything, and it reverts in one commit.
+
+**As built (#780):** `players.last_x/last_z/last_ts/last_city`, `store.acceptPosition` (one statement, the database's own clock),
+the ping and the collect asking it, the refusal carrying the server's point and the client snapping to it, the city and the
+`positions` row written only after the accept, and the JS arithmetic deleted so the rule exists once. **The stamp, the traveller
+and the drop are not covered** - the drop already sits behind the accept, and the stamp and the traveller send no coordinates at
+all, so pointing them at the stored point is a client change plus a route change, twice. That is 1b, and it is re-planned after
+the city ordering above rather than before it.
 
 ## What would make the rest worth building
 

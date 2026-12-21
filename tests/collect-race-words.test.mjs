@@ -18,8 +18,10 @@ assert.ok(app.includes("const tel = p.slot == null ? null : document.querySelect
 assert.ok(app.includes("if (tel) tel.dataset.slot = String(p.slot); }"), 'the stamp is the slot id, not the words');
 assert.ok(app.includes("const tslot = p.slot == null ? null : document.querySelector('#toasts .lk-toast[data-key=\"collect\"]');"),
   'the 409 looks at what is actually in the slot');
-assert.ok(app.includes("if (tslot && tslot.dataset.slot === String(p.slot)) refuse('Someone got there first', 'collect', true); }"),
-  'and replaces only a toast carrying its own stamp, dropping the sentence when the player has moved on');
+/* #1424ze the collect's 409 is no longer only a lost race: the position gate answers 409 too, so the sentence must be the server's
+   when it carries one and the race sentence only as the fallback. Pin that, not the literal. */
+assert.ok(/const words = \(e && e\.data && typeof e\.data\.error === 'string' && e\.data\.error\.trim\(\)\) \? e\.data\.error : 'Someone got there first';/.test(app), 'the server speaks first and the race sentence is the fallback');
+assert.ok(app.includes("if (tslot && tslot.dataset.slot === String(p.slot)) refuse(words, 'collect', true); }"), 'and the toast carries it, and replaces only a toast carrying its own stamp, dropping the sentence when the player has moved on');
 assert.ok(!/tslot\.textContent === praiseText/.test(app), 'the word comparison is gone: two identical pickups push identical words');
 assert.ok(!/if \(p\.slot !== null && st === 409\) \{ removePickup\(p\); syncPickups\(\); refuse\('Someone got there first'/.test(app),
   'the unconditional replace from #331 is gone');

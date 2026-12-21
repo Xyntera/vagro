@@ -49,7 +49,7 @@ assert.ok(/function refuse\(text, key, deco\) \{ pushToast\(text, key, deco, 're
 const lines = [
   'Join first to call a driver', 'No driver came. Try again', 'Come ashore first, taxis do not sail',
   'No clear roadside pickup here', 'No clear road for a taxi to ', 'No vehicle within reach',
-  'No clear way to this vehicle', 'No clear place to get out here', 'Someone got there first',
+  'No clear way to this vehicle', 'No clear place to get out here',
   'Join first to host a show', 'Join the game first', 'Microphone is not available here',
   'Finishing voice exit. Try again in a moment', 'Join first to play',
   /* 'Copy failed' appears twice: an inline button label at 6877 that is not a toast at all, and the menu copy button, which
@@ -69,6 +69,10 @@ for (const text of lines) {
     assert.ok(/refuse\(|, 'refusal'\)/.test(before), 'and every copy carries the refusal kind: ' + text);
   }
 }
+
+/* #1424ze 'Someone got there first' is no longer a literal at the refuse call: the collect's 409 speaks the server's sentence when
+   it carries one, and this is the fallback. It is still only ever a toast - asserted where the ternary is, in collect-race-words. */
+assert.ok(/\? e\.data\.error : 'Someone got there first';/.test(app), 'the race sentence survives as the fallback only');
 
 /* the empty state did not get swept back in */
 const nobody = app.slice(app.indexOf('Nobody has walked in here yet') - 30, app.indexOf('Nobody has walked in here yet'));
