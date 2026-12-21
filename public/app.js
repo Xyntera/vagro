@@ -1355,6 +1355,9 @@ function firstTouches() {
      load time - on a cold arrival the world was already loading behind the card - so it is named for what it times. */
   if (state._firstPlayMs != null && !got.firstPlayMs) out.firstPlayMs = state._firstPlayMs;
   /* #371 the city-load sample goes once, on the next ping, and never in front of anything the player can feel */
+  /* #1424zb the card's own cost goes on its own, not inside the load sample: on a cold arrival that sample is built at the first
+     reveal, which happens before Play is tapped, so a value riding it would be null for the very session it is meant to describe. */
+  if (typeof state._cardTapMs === 'number' && !got.cardTap) out.cardTapMs = state._cardTapMs;
   if (state._loadSample && !got.load) out.load = state._loadSample;
   return Object.keys(out).length ? out : null;
 }
@@ -4883,7 +4886,7 @@ function loop(t) {
       /* #373 keep the first USABLE sample, never replace it: a travel-triggered city load has no tap, so its sample has no
          source and the server can never store it - letting that one overwrite a good sample would lose the session's number. */
       try {
-        const next = { city: mark.id, ms: Math.round(mark.tPlay - mark.t0), tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null, cardTapMs: typeof state._cardTapMs === 'number' ? state._cardTapMs : null };
+        const next = { city: mark.id, ms: Math.round(mark.tPlay - mark.t0), tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null };
         const usable = next.tapSource === 'input' || next.tapSource === 'input-late' || next.tapSource === 'synthetic' || next.tapSource === 'boot-replay';
         if (!state._loadSample || (usable && !state._loadSampleUsable)) { state._loadSample = next; state._loadSampleUsable = usable; }
       } catch (e) { /* measurement only */ }

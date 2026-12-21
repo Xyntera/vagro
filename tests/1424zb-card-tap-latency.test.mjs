@@ -23,13 +23,14 @@ assert.match(tap, /state\._cardTapMs = d/, 'kept for the session');
 assert.match(tap, /Number\.isFinite\(d\) && d >= 0 && d < 600000/, 'a negative or absurd wait is dropped rather than stored');
 
 /* and it rides the same sample the load does, because it is the same moment */
-assert.match(app, /cardTapMs: typeof state\._cardTapMs === 'number' \? state\._cardTapMs : null/, 'the load sample carries it');
+assert.match(app, /if \(typeof state\._cardTapMs === 'number' && !got\.cardTap\) out\.cardTapMs = state\._cardTapMs;/, 'it rides the ping on its own field');
+assert.ok(!/cardTapMs: typeof state\._cardTapMs/.test(app), 'and NOT the load sample, which is built at the first reveal - before Play is tapped on a cold arrival, so a value riding it would be null for the very session it describes');
 
 /* the server stores it on the session row, in the one write path that already holds the load */
 assert.match(server, /ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS card_tap_ms int/, 'the column exists');
-assert.match(server, /async loadMark\(playerId, sid, city, ms, tapMs, src, cardMs\)/, 'loadMark takes it');
-assert.match(server, /INSERT INTO funnel_sessions \(session_id, player_id, city, load_ms, load_tap_ms, load_tap_source, card_tap_ms\)/, 'and writes it with the sample');
-assert.match(server, /clamp\(cardMs\)/, 'through the same clamp as every other duration, so a bad value cannot enter the table');
-assert.match(server, /card_tap_ms = COALESCE\(funnel_sessions\.card_tap_ms, EXCLUDED\.card_tap_ms\)/, 'first sample wins, like the rest of the row');
+assert.match(server, /async cardTapMark\(playerId, sid, ms\)/, 'one write path of its own, because the sample arrives before the tap');
+assert.match(server, /UPDATE funnel_sessions SET card_tap_ms = \$2 WHERE session_id = \$1 AND card_tap_ms IS NULL/, 'first value wins and a second tap cannot overwrite it');
+assert.match(server, /if \(!Number\.isFinite\(n\) \|\| n < 0 \|\| n > 600000\) return 'rejected';/, 'a bad value is rejected rather than stored');
+assert.match(server, /firstGot\.push\('cardTap'\)/, 'and the client is told when it landed, so it stops sending');
 
 console.log('card tap latency: measured from the tap, stored once, per session');
