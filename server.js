@@ -1486,13 +1486,21 @@ const GZIP_EXTS = new Set(['.html', '.js', '.css', '.json', '.svg', '.txt', '.xm
    and first frame 5,479 -> 4,123 ms. The chunk names are content-hashed per build, so they are read from the dist directory rather than
    written into the HTML, and cached against the directory's mtime. */
 let PRELOAD_CACHE = { at: 0, links: '' };
+/* #1424y THE ANNOUNCEMENT COMES FROM THE BUILD, not from a walk of the bundle at boot. The first version preloaded every chunk in dist
+   (the page went 6 scripts -> 14, parse 3,323 ms -> 7,370 ms: eight chunks the entry never imports); the second walked app.js's import
+   lines at request time, which is a parse of a build artifact and a guess that goes quietly wrong the day the bundler changes how it
+   emits imports. The build now writes dist/preload.json from esbuild's own metafile - the same step that produces the bundle produces
+   the list of what the bundle will fetch - and this reads it. No manifest, no announcement: the page still works, just slower, and the
+   measurement says so. */
 function distPreloadLinks() {
   try {
-    const dir = path.join(PUBLIC_DIR, 'dist');
-    const st = fs.statSync(dir);
+    const file = path.join(PUBLIC_DIR, 'dist', 'preload.json');
+    const st = fs.statSync(file);
     if (PRELOAD_CACHE.at === st.mtimeMs) return PRELOAD_CACHE.links;
-    const files = fs.readdirSync(dir).filter(f => /^chunk-[A-Za-z0-9_-]+\.js$/.test(f)).sort();
-    const links = files.map(f => '<link rel="modulepreload" href="/dist/' + f + '">').join('');
+    const chunks = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const links = (Array.isArray(chunks) ? chunks : []).filter(f => /^chunk-[A-Za-z0-9_-]+\.js$/.test(f))
+      .sort() /* the build writes it sorted; sorting again keeps the served order stable even if a manifest is hand-edited */
+      .map(f => '<link rel="modulepreload" href="/dist/' + f + '">').join('');
     PRELOAD_CACHE = { at: st.mtimeMs, links };
     return links;
   } catch { return ''; }
