@@ -3042,14 +3042,14 @@ async function handleApi(req, res, url, parts) {
    record has to be kept. It is counted and logged now. And when headers were NOT sent, a send() that itself threw was swallowed by a
    bare catch, so the request ended with no response and no line saying why. Both halves are named. */
 let RES_AFTER_SENT = 0;
-function reportRequestError(req, res, url, err) {
+function reportRequestError(req, res, path, err) {
   const tooBig = err && err.message === 'body too large';
   if (res.headersSent) {
     RES_AFTER_SENT++;
-    console.error(`request error after the response was sent: ${(err && err.message) || err} (${req.method} ${url && url.pathname})`);
+    console.error(`request error after the response was sent: ${(err && err.message) || err} (${req.method} ${path})`);
   } else {
     try { send(res, tooBig ? 413 : 400, { error: (err && err.message) || 'bad request' }); }
-    catch (e2) { console.error(`could not send the error response: ${(e2 && e2.message) || e2} (${req.method} ${url && url.pathname})`); }
+    catch (e2) { console.error(`could not send the error response: ${(e2 && e2.message) || e2} (${req.method} ${path})`); }
   }
   return tooBig;
 }
@@ -3292,7 +3292,7 @@ async function main() {
       if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res, url.pathname);
       return send(res, 405, { error: 'method not allowed' });
     } catch (err) {
-      const tooBig = reportRequestError(req, res, url, err);
+      const tooBig = reportRequestError(req, res, req.url, err);
       if (tooBig || (err && err.message === 'request timeout')) res.on('finish', () => req.destroy());
     }
   });
