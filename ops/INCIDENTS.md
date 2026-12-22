@@ -19,8 +19,9 @@ an inference as fact is the same defect as a handover claiming a property the co
 | of the 14 Dec rows, rows belonging to an unmarked player who still exists | 64 |
 | span of all orphaned rows | 13 Dec 05:36Z to 18 Dec 09:04Z |
 
-**The queries behind those numbers**, so the record can be re-checked by anyone, including after the rows are gone (in which
-case they return zeros, which is itself the check):
+**The queries behind those numbers**, so the record can be re-checked by anyone. After the sweep runs they return zeros for
+this block, and the `total_rows` guard in the fourth one is what tells a reader that a zero means clean rather than that the
+query returned nothing:
 
 ```sql
 -- rows written on 14 Dec (UTC)
@@ -34,8 +35,11 @@ SELECT count(*) FROM positions pos LEFT JOIN players p ON p.id = pos.player_id
 SELECT count(DISTINCT pos.player_id) FROM positions pos LEFT JOIN players p ON p.id = pos.player_id
  WHERE pos.ts >= '2026-12-14' AND pos.ts < '2026-12-15' AND p.id IS NULL;
 
--- orphaned rows, distinct ids and the span, across every day
-SELECT count(*), count(DISTINCT pos.player_id), min(pos.ts), max(pos.ts)
+-- orphaned rows, distinct ids and the span, across every day. `total_rows` is the guard: without it an empty result reads the
+-- same as a clean one, because min() and max() of nothing are NULL. A zero here with total_rows above zero means the table is
+-- clean; a zero with total_rows zero means the table is empty and this query has told you nothing.
+SELECT count(*) AS orphan_rows, count(DISTINCT pos.player_id) AS orphan_ids, min(pos.ts) AS oldest, max(pos.ts) AS newest,
+       (SELECT count(*) FROM positions) AS total_rows
   FROM positions pos LEFT JOIN players p ON p.id = pos.player_id WHERE p.id IS NULL;
 
 -- the 14 Dec rows that belong to an unmarked player who still exists
@@ -65,10 +69,23 @@ not exist, and 91% of that belonged to this one day.
 release and the dyno that was serving. A rollback on that day would show as two releases a few minutes apart. That is worth
 an hour if the question ever matters again; it does not change the retention decision, which is why it is not done here.
 
+**What the sweep takes from this block, exactly.** Two of the three rules touch `positions`; only one of them applies here.
+
+- `positions:orphan` takes rows whose `player_id` has no `players` row and which are older than 24 hours. **That is the 6,794
+  rows.** The sweep's predicate is `NOT EXISTS (SELECT 1 FROM players p WHERE p.id = positions.player_id)`, which is the same
+  test as the `LEFT JOIN ... IS NULL` above, written the way the delete needs it.
+- `positions:player` takes rows for unmarked players older than **14 days**. **It takes none of this block.** Checked against
+  the data on 22 December: the cutoff is 2026-12-08 18:39Z, the 64 rows in question were written on 14 December, so they are
+  six days inside the window and survive. In fact no row anywhere in `positions` was older than 14 days on that date, so that
+  rule took nothing at all.
+- `positions:rig` does not apply: none of these ids has a `players` row, marked or otherwise.
+
 **Why the rows are being deleted anyway.** They are 6,794 rows that no route reads, for accounts that cannot come back.
-Keeping them forever is not the way to remember the incident; this file is. The retention rule (`prune.js`) takes
-`positions` rows older than 24 hours for rig-marked or orphaned ids, and older than 14 days for unmarked players. This block
-qualifies under the orphan rule.
+Keeping them forever is not the way to remember the incident; this file is.
+
+**The measurement queries above are not the sweep's predicates.** They reproduce the numbers a reader can check; the sweep
+uses the same conditions in the form a `DELETE` needs (`NOT EXISTS` rather than a join, and with its own 24-hour window). Where
+the two disagree the code is right and this file is wrong, and the disagreement is a bug in one of them.
 
 **What stops a repeat.** `suiteDbRefusal` refuses to boot against a database that is not on the local machine unless the
 process is on Heroku (`DYNO` is set), so a test or a local run cannot reach production by inheriting an environment
