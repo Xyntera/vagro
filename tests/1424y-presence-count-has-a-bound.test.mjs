@@ -100,6 +100,27 @@ test('consecutive stalls still age the number to 0, and a success brings it back
   assert.equal(p.health().consecutive, 0, 'which resets the run');
 });
 
+test('a dead scan does not pin the count forever', async () => {
+  let dead = true, calls = 0;
+  const p = createPresence({ scan: () => { calls++; return dead ? new Promise(() => {}) : Promise.resolve(11); }, budgetMs: 30, log: quiet });
+  assert.equal(await p.count(), 0, 'nothing known yet');
+  assert.equal(p.health().consecutive, 1, 'one stall, one episode');
+  dead = false;
+  assert.equal(await p.count(), 11, 'the next caller gets a real scan, not the dead promise');
+  assert.equal(calls, 2, 'and it really ran a second scan');
+  assert.equal(p.health().consecutive, 0, 'which clears the run');
+});
+
+test('three dead scans age the number to 0 instead of freezing at one blip', async () => {
+  let mode = 'ok';
+  const p = createPresence({ scan: () => mode === 'ok' ? Promise.resolve(42) : new Promise(() => {}), budgetMs: 25, log: quiet });
+  assert.equal(await p.count(), 42, 'a good read first');
+  mode = 'dead';
+  const served = [await p.count(), await p.count(), await p.count()];
+  assert.deepEqual(served, [42, 42, 0], 'each budget expiry is its own episode, so it reaches stale instead of freezing at 42');
+  assert.equal(p.health().consecutive, 3, 'and health says three, not one');
+});
+
 /* THE CALL SITE. Everything above would still pass if server.js stopped using the module, or used it wrongly - which is the
    failure this whole file exists for. So: a real server, the route a player hits, and the health payload an operator reads. */
 test('the route a player hits reaches the counter, and health carries its state', async (t) => {
