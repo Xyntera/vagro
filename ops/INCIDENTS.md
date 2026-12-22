@@ -19,6 +19,30 @@ an inference as fact is the same defect as a handover claiming a property the co
 | of the 14 Dec rows, rows belonging to an unmarked player who still exists | 64 |
 | span of all orphaned rows | 13 Dec 05:36Z to 18 Dec 09:04Z |
 
+**The queries behind those numbers**, so the record can be re-checked by anyone, including after the rows are gone (in which
+case they return zeros, which is itself the check):
+
+```sql
+-- rows written on 14 Dec (UTC)
+SELECT count(*) FROM positions WHERE ts >= '2026-12-14' AND ts < '2026-12-15';
+
+-- of those, the rows whose player_id has no row in players
+SELECT count(*) FROM positions pos LEFT JOIN players p ON p.id = pos.player_id
+ WHERE pos.ts >= '2026-12-14' AND pos.ts < '2026-12-15' AND p.id IS NULL;
+
+-- the distinct orphaned player ids on that day
+SELECT count(DISTINCT pos.player_id) FROM positions pos LEFT JOIN players p ON p.id = pos.player_id
+ WHERE pos.ts >= '2026-12-14' AND pos.ts < '2026-12-15' AND p.id IS NULL;
+
+-- orphaned rows, distinct ids and the span, across every day
+SELECT count(*), count(DISTINCT pos.player_id), min(pos.ts), max(pos.ts)
+  FROM positions pos LEFT JOIN players p ON p.id = pos.player_id WHERE p.id IS NULL;
+
+-- the 14 Dec rows that belong to an unmarked player who still exists
+SELECT count(*) FROM positions pos JOIN players p ON p.id = pos.player_id
+ WHERE pos.ts >= '2026-12-14' AND pos.ts < '2026-12-15' AND p.test_marker IS NULL;
+```
+
 For scale: the table held 8,337 rows on 22 Dec and the world held 333 players. So 90% of the table belonged to ids that do
 not exist, and 91% of that belonged to this one day.
 
