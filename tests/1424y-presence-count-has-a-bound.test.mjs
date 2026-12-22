@@ -37,7 +37,7 @@ test('the shipped budget is well under a request, and the run is short', () => {
 test('a store that answers is served fresh, and nothing is counted', async () => {
   const p = createPresence({ scan: async () => 7, budgetMs: 50, log: quiet }); /* the server's scan already sums the city counts; this module bounds it */
   assert.equal(await p.count(), 7);
-  assert.deepEqual(p.health(), { last: 7, timeouts: 0, errors: 0, consecutive: 0 });
+  assert.deepEqual(p.health(), { last: 7, timeouts: 0, errors: 0, consecutive: 0, capped: 0 });
 });
 
 test('a store that never answers returns at its budget instead of hanging', async () => {
@@ -156,6 +156,36 @@ test('a scan judged dead does not reset the run when it finally answers', async 
   assert.equal(p.health().consecutive, 1, 'and does not restart the staleness clock');
 });
 
+test('three capped windows serve 0 rather than the last number forever', async () => {
+  let mode = 'ok';
+  const p = createPresence({ scan: () => mode === 'ok' ? Promise.resolve(42) : new Promise(() => {}), budgetMs: 20, log: quiet });
+  assert.equal(await p.count(), 42, 'a good read first, so there is a number to be pinned at');
+  mode = 'hang';
+  await p.count(); await p.count(); /* fill both slots; each is one timeout episode */
+  assert.equal(p.health().consecutive, 2, 'two scans are in flight and neither has answered');
+  const served = [await p.count(), await p.count(), await p.count()];
+  assert.deepEqual(served, [42, 42, 0], 'the capped windows still age the number, so it cannot freeze at 42');
+  assert.equal(p.health().capped, 3, 'and the capped windows are visible on health');
+});
+
+test('a real answer clears the capped run', async () => {
+  let mode = 'slow';
+  const p = createPresence({
+    /* slow and then failing, so the slots come back the way a bounded connection does - a scan that never settles would hold them
+       forever and that is the case the capped counter exists for, not this one */
+    scan: () => mode === 'ok' ? Promise.resolve(9) : new Promise((_, reject) => setTimeout(() => reject(new Error('connection terminated')), 120)),
+    budgetMs: 20, log: quiet,
+  });
+  await p.count(); await p.count(); /* both slots taken */
+  await p.count();                   /* and this one is served from what we know */
+  assert.equal(p.health().capped, 1, 'one capped window so far');
+  await sleep(160);                  /* both slow scans settle, the slots come back */
+  assert.equal(p.pending, 0, 'and the slots really came back');
+  mode = 'ok';
+  assert.equal(await p.count(), 9, 'the store answers');
+  assert.equal(p.health().capped, 0, 'and the capped run is cleared');
+});
+
 /* THE CALL SITE. Everything above would still pass if server.js stopped using the module, or used it wrongly - which is the
    failure this whole file exists for. So: a real server, the route a player hits, and the health payload an operator reads. */
 test('the route a player hits reaches the counter, and health carries its state', async (t) => {
@@ -166,7 +196,7 @@ test('the route a player hits reaches the counter, and health carries its state'
   const body = await r.json();
   assert.ok(Number.isFinite(body.exploringTogether), 'and carries a number: ' + JSON.stringify(body));
   const h = await (await fetch(base + '/api/health', { signal: AbortSignal.timeout(5000) })).json();
-  assert.deepEqual(Object.keys(h.presence).sort(), ['consecutive', 'errors', 'last', 'timeouts'], 'the counters are on /api/health: ' + JSON.stringify(h.presence));
+  assert.deepEqual(Object.keys(h.presence).sort(), ['capped', 'consecutive', 'errors', 'last', 'timeouts'], 'the counters are on /api/health: ' + JSON.stringify(h.presence));
   assert.equal(h.presence.consecutive, 0, 'and a healthy server has served fresh numbers');
 });
 
