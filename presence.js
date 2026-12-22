@@ -51,7 +51,16 @@ function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAU
     if (inflight) return inflight;
     let counted = false;
     const p = Promise.resolve().then(scan);
-    const timer = setTimeout(() => { if (!counted) { counted = true; episode('timeout', null); } }, budgetMs);
+    const timer = setTimeout(() => {
+      if (counted) return;
+      counted = true;
+      episode('timeout', null);
+      /* AND THE DEAD SCAN LETS GO. Without this, a promise that never settles keeps `inflight` set, every later caller is handed
+         the same dead promise, the episode fired once and can never fire again, and the count is pinned at its last value with
+         /api/health reporting a single blip. Clearing it costs a second query during a stall, which the pool's connect and query
+         bounds already cap; keeping it costs the number, silently, forever. */
+      if (inflight === p) inflight = null;
+    }, budgetMs);
     if (timer.unref) timer.unref();
     const done = () => { clearTimeout(timer); if (inflight === p) inflight = null; };
     p.then(n => { last = n; episodes = 0; done(); },

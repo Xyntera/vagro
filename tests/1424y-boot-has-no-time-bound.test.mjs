@@ -38,5 +38,8 @@ assert.equal(boot.connectionTimeoutMillis, 5000, 'the boot client DOES bound the
 assert.equal(pool.statement_timeout, 5000, 'the request pool has the server-side bound');
 assert.equal(pool.query_timeout, 5000, 'and the client-side one, for a connection that never answers');
 assert.equal(pool.max, 5, 'and the pool size is unchanged');
+/* the pool carries the connect bound too: the boot client is not the only place a connection is opened, and the hot path is where
+   an unbounded connect turns into a request that never answers - and into a presence scan that never settles */
+assert.equal(pool.connectionTimeoutMillis, 5000, 'the request pool bounds the connect as well');
 
 console.log(`boot: client without a statement bound but with a ${boot.connectionTimeoutMillis} ms connect bound, pool with ${pool.statement_timeout}/${pool.query_timeout} ms`);

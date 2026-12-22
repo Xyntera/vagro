@@ -1,6 +1,12 @@
 const { suspectReason, automationReason } = require('./join-suspect.js');
 const { referrerOf } = require('./join-referrer.js');
 const { isLocalHost, dbHostsOf } = require('./db-host.js'); /* #601 one definition of this machine, shared with the suite's socket guard */
+/* #1424zh THESE TWO LOAD BEFORE THE PROCESS HANDLERS BELOW, and that is the point of their position: with the handlers installed
+   first, a missing file or a syntax error in either one is caught by uncaughtException, logged, and then the event loop empties -
+   the process exits 0, Heroku reads a clean exit as a normal stop, and the dyno cycles quietly instead of failing a release. A
+   module that cannot load must look like a failed deploy, so it loads before anything can catch it. */
+const { createPresence } = require('./presence'); /* #1424y the count's bound, its floor and its age, in one place a test can drive */
+const { dbErrorCode } = require('./db-error-code'); /* #1424zg a failure on /api/health is a code, never the driver's message */
 /**
  * Little Kerala - independent full-stack recreation (UI + API in one app).
  * Serves the game from ./public and the JSON API under /api.
@@ -30,8 +36,6 @@ const { visitStreak, dayOf } = require('./streak');
 const Freeze = require('./freeze');
 const Events = require('./events');
 const Safety = require('./safety');
-const { createPresence } = require('./presence'); /* #1424y the count's bound, its floor and its age, in one place a test can drive */
-const { dbErrorCode } = require('./db-error-code'); /* #1424zg a failure on /api/health is a code, never the driver's message */
 
 const SOCIAL = process.env.SOCIAL === '1';
 const PAIR_VOICE = SOCIAL && process.env.SOCIAL_PAIR_VOICE === '1'; // 1:1 voice rooms are a separate switch: text DMs/blocks/reports (SOCIAL=1) never open them // blocks/reports/DMs: default OFF, endpoints 404 and no DDL when off
@@ -354,7 +358,7 @@ async function initPostgres(databaseUrl) {
       primary key (show_id, player_id))`);
   /* the schema is done: the boot client goes, and the pool the requests will use takes over */
   await boot.end();
-  pool = new Pool({ connectionString: databaseUrl, ssl, max: 5, statement_timeout: 5000, query_timeout: 5000 });
+  pool = new Pool({ connectionString: databaseUrl, ssl, max: 5, statement_timeout: 5000, query_timeout: 5000, connectionTimeoutMillis: 5000 });
   // an error on an idle pool client (dropped connection, database restart) must not crash the server
   pool.on('error', err => console.error('postgres idle client error:', err.message));
   return {
