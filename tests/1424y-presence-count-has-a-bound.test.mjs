@@ -1,71 +1,117 @@
-/* presenceCount must answer within its budget, must not throw at the request that decorates, and must stop claiming to know after a
-   run of failures.
+/* presenceCount must answer within its budget, must not throw at the request that decorates, must stop claiming to know after a
+   run of failures, and must count EPISODES rather than answers.
 
-   WHY, in order of how each one was found:
+   WHY, in the order each one was found:
      - no bound: the count is awaited by the ping, the join and the explore route, so a store that stopped answering took the
        player's request with it.
      - no floor: it threw on a store error, every caller awaits it inside the response object, and the request wrapper answered 400
        with Postgres's own message - the player got a database error instead of a ping. A decoration must never fail the thing it
-       decorates; eventPresence, one function above, already caught and carried on.
+       decorates.
      - no age: a count that never ages showed the last number it read for the length of an outage. After a few consecutive bad
-       answers it serves 0, because a zero says "we do not know" and a stale number says something false.
+       episodes it serves 0, because a zero says "we do not know" and a stale number says something false.
+     - and the age counted answers, not episodes: three pings arriving during one stall each ran their own query and each
+       incremented the run, so the third caller served 0 and the next success served the real number again - 42, 0, 42 inside a
+       second, and three queries at a store that was already struggling.
 
-   WHAT THIS PINS: fresh when healthy; the last known count on a timeout; the same on an error, counted separately; 0 after
-   PRESENCE_STALE_AFTER consecutive failures; and every counter readable from presenceHealth() so /api/health can carry them. */
+   HOW THIS READS IT: the module the server requires, driven through the same export the server uses. The first version of this
+   file sliced the function out of server.js by string index and ran it through new Function, and that copy passed while the real
+   call site was broken - it took a `store` the call site could not supply, so the shipped handler threw a ReferenceError on every
+   request that reached it. A copy can never see its call site, so the last test here boots a real server and asks the route a
+   player actually hits. */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import test from 'node:test';
 
-const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+const require = createRequire(import.meta.url);
+const { createPresence, DEFAULT_BUDGET_MS, DEFAULT_STALE_AFTER } = require('../presence.js');
 
-const start = server.indexOf('const PRESENCE_COUNT_MS = 1500;');
-assert.ok(start > 0, 'the bound exists in the server');
-const end = server.indexOf('\n}', server.indexOf('async function presenceCount(', start)) + 2;
-const src = server.slice(start, end);
-assert.match(src, /Promise\.race/, 'the count races its own budget');
-assert.match(src, /const PRESENCE_COUNT_MS = 1500;/, 'and the shipped budget is under two seconds, because it rides a ping');
-assert.match(src, /catch \(err\)/, 'a store error is caught rather than thrown at the caller');
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const quiet = () => {};
 
-const make = (store) => new Function('store', 'PRESENCE_TTL_MS', src +
-  '\nreturn { presenceCount, presenceHealth };')(store, 300000);
+test('the shipped budget is well under a request, and the run is short', () => {
+  assert.ok(DEFAULT_BUDGET_MS <= 2000, 'the budget rides a ping: ' + DEFAULT_BUDGET_MS + ' ms');
+  assert.equal(DEFAULT_STALE_AFTER, 3, 'three unanswered scans before it stops claiming to know');
+  assert.throws(() => createPresence({}), /scan/, 'the module needs something to scan');
+});
 
-/* a healthy store: the fresh number, remembered, no failures counted */
-{
-  const p = make({ activeCityCounts: async () => ({ a: 3, b: 4 }) }, 50);
-  assert.equal(await p.presenceCount(50), 7, 'a store that answers is served fresh');
-  assert.deepEqual(p.presenceHealth(), { last: 7, timeouts: 0, errors: 0, consecutive: 0 }, 'and nothing is counted as a failure');
-}
+test('a store that answers is served fresh, and nothing is counted', async () => {
+  const p = createPresence({ scan: async () => 7, budgetMs: 50, log: quiet }); /* the server's scan already sums the city counts; this module bounds it */
+  assert.equal(await p.count(), 7);
+  assert.deepEqual(p.health(), { last: 7, timeouts: 0, errors: 0, consecutive: 0 });
+});
 
-/* a store that never answers: the budget wins, the last known count is served, the call returns rather than hanging */
-{
-  const p = make({ activeCityCounts: () => new Promise(() => {}) });
+test('a store that never answers returns at its budget instead of hanging', async () => {
+  const p = createPresence({ scan: () => new Promise(() => {}), budgetMs: 40, log: quiet });
   const t0 = Date.now();
-  const n = await p.presenceCount(40);
+  const n = await p.count();
   const took = Date.now() - t0;
-  assert.equal(n, 0, 'the first timeout serves 0, not undefined');
-  assert.ok(took < 1000, 'and it returns at its budget rather than hanging: ' + took + ' ms');
-  assert.equal(p.presenceHealth().timeouts, 1, 'the timeout is counted');
-}
+  assert.equal(n, 0, 'nothing known yet, so 0 rather than undefined');
+  assert.ok(took < 1000, 'it returns at its budget rather than hanging: ' + took + ' ms');
+  assert.equal(p.health().timeouts, 1, 'the stall is counted as a timeout');
+});
 
-/* a store that throws: the request keeps its answer, the error is counted separately from a timeout */
-{
-  const p = make({ activeCityCounts: async () => { throw new Error('boom'); } });
-  const n = await p.presenceCount(50);
-  assert.equal(n, 0, 'a store error does not throw at the caller - it degrades');
-  assert.equal(p.presenceHealth().errors, 1, 'and it is counted as an error, not a timeout');
-  assert.equal(p.presenceHealth().timeouts, 0, 'the two are not conflated');
-}
+test('a store that throws degrades instead of throwing at the caller', async () => {
+  const p = createPresence({ scan: async () => { throw new Error('boom'); }, budgetMs: 50, log: quiet });
+  assert.equal(await p.count(), 0, 'the request keeps its answer');
+  assert.equal(p.health().errors, 1, 'counted as an error');
+  assert.equal(p.health().timeouts, 0, 'and not conflated with a timeout');
+});
 
-/* a run of failures stops the count claiming to know: after PRESENCE_STALE_AFTER, it serves 0 even though it has a last value */
-{
-  let fail = false;
-  const p = make({ activeCityCounts: async () => { if (fail) throw new Error('down'); return { a: 9 }; } });
-  assert.equal(await p.presenceCount(50), 9, 'a good read first, so there is a stale value to be tempted by');
-  fail = true;
-  assert.equal(await p.presenceCount(50), 9, 'the first failure serves the last known count');
-  assert.equal(await p.presenceCount(50), 9, 'the second too');
-  assert.equal(await p.presenceCount(50), 0, 'and the third serves 0: we do not know, which is honest');
-  assert.equal(p.presenceHealth().last, 9, 'while the last good value is still recorded for the health payload');
-  assert.equal(p.presenceHealth().consecutive, 3, 'with the run of failures visible');
-}
+test('a scan that throws before it returns a promise still degrades', async () => {
+  const p = createPresence({ scan: () => { throw new Error('sync boom'); }, budgetMs: 50, log: quiet });
+  assert.equal(await p.count(), 0, 'the ping keeps its answer');
+  assert.equal(p.health().errors, 1, 'and the throw is one error episode');
+});
 
-console.log('presenceCount: bounded, never throws at the ping, and goes to 0 rather than sticking');
+test('three callers during one stall are one episode and one query, and the number does not flap', async () => {
+  let mode = 'ok', calls = 0;
+  const p = createPresence({
+    scan: () => { calls++; return mode === 'ok' ? Promise.resolve(42) : new Promise(() => {}); },
+    budgetMs: 40, log: quiet,
+  });
+  assert.equal(await p.count(), 42, 'a good read first');
+  calls = 0; mode = 'stall';
+  const together = await Promise.all([p.count(), p.count(), p.count()]);
+  assert.deepEqual(together, [42, 42, 42], 'all three serve the same number: no 42, 0, 42 inside a second');
+  assert.equal(calls, 1, 'three callers, one query at the store');
+  assert.equal(p.health().consecutive, 1, 'one stall is one episode, not three');
+  assert.equal(p.health().timeouts, 1, 'and one timeout');
+});
+
+test('consecutive stalls still age the number to 0, and a success brings it back', async () => {
+  let slow = false;
+  const p = createPresence({
+    /* a scan that outlives its budget and then fails, which is what a stalled connection does: the stall is counted when the
+       budget runs out, the failure when the socket finally gives up, and never both for the same scan */
+    scan: () => slow ? new Promise((_, reject) => setTimeout(() => reject(new Error('connection terminated')), 80)) : Promise.resolve(9),
+    budgetMs: 20, log: quiet,
+  });
+  assert.equal(await p.count(), 9, 'a good read, so there is a stale value to be tempted by');
+  slow = true;
+  const served = [];
+  for (let i = 0; i < 3; i++) { served.push(await p.count()); await sleep(120); } /* each scan settles before the next starts */
+  assert.deepEqual(served, [9, 9, 0], 'the last known number twice, then 0: we do not know');
+  assert.equal(p.health().consecutive, 3, 'three episodes');
+  assert.equal(p.health().timeouts, 3, 'each counted once as a timeout, not again when the socket failed');
+  assert.equal(p.health().errors, 0, 'the late failure is the same episode, not a second one');
+  assert.equal(p.health().last, 9, 'the last good value is still recorded for the health payload');
+  slow = false;
+  assert.equal(await p.count(), 9, 'and a success serves the real number again');
+  assert.equal(p.health().consecutive, 0, 'which resets the run');
+});
+
+/* THE CALL SITE. Everything above would still pass if server.js stopped using the module, or used it wrongly - which is the
+   failure this whole file exists for. So: a real server, the route a player hits, and the health payload an operator reads. */
+test('the route a player hits reaches the counter, and health carries its state', async (t) => {
+  const { localServer } = await import('./support/local-server.mjs');
+  const base = await localServer(t);
+  const r = await fetch(base + '/api/presence', { signal: AbortSignal.timeout(5000) });
+  assert.equal(r.status, 200, 'the presence route answers');
+  const body = await r.json();
+  assert.ok(Number.isFinite(body.exploringTogether), 'and carries a number: ' + JSON.stringify(body));
+  const h = await (await fetch(base + '/api/health', { signal: AbortSignal.timeout(5000) })).json();
+  assert.deepEqual(Object.keys(h.presence).sort(), ['consecutive', 'errors', 'last', 'timeouts'], 'the counters are on /api/health: ' + JSON.stringify(h.presence));
+  assert.equal(h.presence.consecutive, 0, 'and a healthy server has served fresh numbers');
+});
+
+console.log('presenceCount: bounded, never throws at the ping, one query per stall, and goes to 0 rather than sticking');
