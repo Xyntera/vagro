@@ -111,14 +111,49 @@ test('a dead scan does not pin the count forever', async () => {
   assert.equal(p.health().consecutive, 0, 'which clears the run');
 });
 
-test('three dead scans age the number to 0 instead of freezing at one blip', async () => {
-  let mode = 'ok';
-  const p = createPresence({ scan: () => mode === 'ok' ? Promise.resolve(42) : new Promise(() => {}), budgetMs: 25, log: quiet });
+test('three stalled scans age the number to 0 instead of freezing at one blip', async () => {
+  let slow = false;
+  const p = createPresence({
+    /* a store that answers after its budget and then fails: what a stalled connection does, and what the pool's bounds guarantee
+       a scan eventually does. A store that NEVER settles is the documented residual below, not this test. */
+    scan: () => slow ? new Promise((_, reject) => setTimeout(() => reject(new Error('connection terminated')), 120)) : Promise.resolve(42),
+    budgetMs: 20, log: quiet,
+  });
   assert.equal(await p.count(), 42, 'a good read first');
-  mode = 'dead';
-  const served = [await p.count(), await p.count(), await p.count()];
+  slow = true;
+  const served = [];
+  for (let i = 0; i < 3; i++) { served.push(await p.count()); await sleep(160); } /* each scan settles before the next starts */
   assert.deepEqual(served, [42, 42, 0], 'each budget expiry is its own episode, so it reaches stale instead of freezing at 42');
   assert.equal(p.health().consecutive, 3, 'and health says three, not one');
+  assert.equal(p.health().timeouts, 3, 'each counted once, not again when the socket failed');
+});
+
+test('a slow store never has more than two scans in flight', async () => {
+  let live = 0, peak = 0, calls = 0;
+  const p = createPresence({
+    /* four seconds of latency against a 20 ms budget: the case where clearing the pointer alone would start a scan per caller */
+    scan: () => { calls++; live++; peak = Math.max(peak, live); return new Promise(r => setTimeout(() => { live--; r(5); }, 200)); },
+    budgetMs: 20, log: quiet,
+  });
+  const served = [];
+  for (let i = 0; i < 6; i++) { served.push(await p.count()); await sleep(30); }
+  assert.ok(peak <= 2, 'no more than two queries were ever in flight: peak ' + peak);
+  assert.ok(calls <= 2, 'so later callers were served from what the counter knows rather than queuing another query: calls ' + calls);
+  assert.ok(p.pending <= 2, 'and the pending count agrees: ' + p.pending);
+  assert.ok(served.every(n => Number.isFinite(n)), 'every caller still got a number: ' + JSON.stringify(served));
+  await sleep(220); /* the store answers, and the slot comes back */
+  assert.equal(p.pending, 0, 'a settled scan releases its slot');
+  const before = calls;
+  assert.equal(await p.count(), 0, 'still slower than its budget, so it serves what it knows rather than a number it does not have');
+  assert.ok(calls > before, 'but the next caller really started a new scan instead of being handed a dead promise: ' + calls);
+});
+
+test('a scan judged dead does not reset the run when it finally answers', async () => {
+  const p = createPresence({ scan: () => new Promise(r => setTimeout(() => r(7), 60)), budgetMs: 20, log: quiet });
+  assert.equal(await p.count(), 0, 'the first caller waits out its budget');
+  await sleep(90); /* the scan answers late */
+  assert.equal(p.health().last, 0, 'a late answer from a scan counted as a stall does not become the number');
+  assert.equal(p.health().consecutive, 1, 'and does not restart the staleness clock');
 });
 
 /* THE CALL SITE. Everything above would still pass if server.js stopped using the module, or used it wrongly - which is the

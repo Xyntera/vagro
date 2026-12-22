@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 
 const require = createRequire(import.meta.url);
-const { dbErrorCode } = require('../db-error-code.js');
+const { dbErrorCode, isStorageDown, STORAGE_DOWN_MESSAGE } = require('../db-error-code.js');
 
 const VOCABULARY = new Set(['timeout', 'no-table', 'permission', 'unavailable', 'conflict', 'unreachable', 'other']);
 const pgError = (code, message) => Object.assign(new Error(message || 'driver said something'), { code });
@@ -50,6 +50,19 @@ test('nothing at all still answers from the vocabulary', () => {
 
 test('a timeout object with no SQLSTATE is still a timeout', () => {
   assert.equal(dbErrorCode(Object.assign(new Error('took too long'), { name: 'TimeoutError' })), 'timeout');
+});
+
+test('a connect failure answers a fixed sentence, never the driver string', () => {
+  const refused = Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' });
+  const unreachable = Object.assign(new Error('connection to server at "db.internal" port 5432 failed'), { code: '08006' });
+  const cannotConnect = Object.assign(new Error('sorry, too many clients already'), { code: '53300' });
+  const timedOut = Object.assign(new Error('timeout exceeded when trying to connect'), { name: 'TimeoutError' });
+  for (const e of [refused, unreachable, cannotConnect, timedOut]) assert.ok(isStorageDown(e), 'a connect failure is recognised: ' + (e.code || e.name));
+  assert.ok(!isStorageDown(Object.assign(new Error('relation "x" does not exist'), { code: '42P01' })), 'an ordinary query error is not a connect failure');
+  assert.ok(!isStorageDown(new Error('bad request')), 'nor is anything with no code at all');
+  assert.ok(!isStorageDown(null), 'nor is nothing');
+  assert.equal(STORAGE_DOWN_MESSAGE, 'storage is unavailable, try again shortly', 'the sentence is fixed');
+  assert.ok(!/10\.0\.0\.7|ECONNREFUSED|5432|pg_|relation/.test(STORAGE_DOWN_MESSAGE), 'and carries no address, code or driver text');
 });
 
 console.log('dm purge failures: a code from a fixed vocabulary on the wire, the message only in the log');
