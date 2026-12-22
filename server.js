@@ -163,6 +163,14 @@ async function initPostgres(databaseUrl) {
     connectionString: databaseUrl,
     ssl: process.env.PGSSL === 'false' ? false : { rejectUnauthorized: false },
     max: 5,
+    /* #1424y NO QUERY MAY HOLD A REQUEST OPEN FOREVER. Every route that touches the store answers a player's ping, and a query on a
+       dead or stalled connection used to sit there until the socket gave up - so a bad minute in Postgres became a minute of
+       unanswered pings on every route, not just the one that failed. statement_timeout is the server-side bound (Postgres cancels
+       and the client sees an error it can handle); query_timeout is the client-side bound for a connection that is gone and never
+       answers at all. The two catch different failures and both are cheap. 5 s is far longer than any query in this file and far
+       shorter than a player's patience. */
+    statement_timeout: 5000,
+    query_timeout: 5000,
   });
   // an error on an idle pool client (dropped connection, database restart) must not crash the server
   pool.on('error', err => console.error('postgres idle client error:', err.message));
@@ -3073,9 +3081,29 @@ async function eventPresence(now) {
   for (const [id, s] of citySeenAt) if (s.t < now - Events.HOST_GRACE_MS * 2) citySeenAt.delete(id);
   return Events.buildPresence(rows, citySeenAt, now, PRESENCE_TTL_MS);
 }
-async function presenceCount() {
-  const counts = await store.activeCityCounts(Date.now() - PRESENCE_TTL_MS);
-  return Object.values(counts).reduce((a, b) => a + b, 0);
+/* #1424y presenceCount had no bound of its own. It is awaited by the ping, the join and the explore route, so a store that stopped
+   answering took the player's request with it - the count is a decoration on the ping, and a decoration must never be able to hold
+   the answer. It now races its own budget and, on timeout, serves the last count it successfully read (0 before the first one),
+   which is what a presence number should degrade to: slightly stale, never absent. The timeout is counted and logged on the first
+   occurrence and then every hundredth, because one line per request is its own outage. */
+const PRESENCE_COUNT_MS = 1500;
+let PRESENCE_LAST = 0, PRESENCE_TIMEOUTS = 0;
+async function presenceCount(budgetMs = PRESENCE_COUNT_MS) {
+  let timer = null;
+  const budget = new Promise(resolve => { timer = setTimeout(() => resolve(null), budgetMs); });
+  try {
+    const n = await Promise.race([
+      store.activeCityCounts(Date.now() - PRESENCE_TTL_MS).then(c => Object.values(c).reduce((a, b) => a + b, 0)),
+      budget,
+    ]);
+    if (n === null) {
+      PRESENCE_TIMEOUTS++;
+      if (PRESENCE_TIMEOUTS === 1 || PRESENCE_TIMEOUTS % 100 === 0) console.error(`presenceCount: no answer in ${budgetMs} ms; serving ${PRESENCE_LAST} (${PRESENCE_TIMEOUTS} timeout(s) so far)`);
+      return PRESENCE_LAST;
+    }
+    PRESENCE_LAST = n;
+    return n;
+  } finally { if (timer) clearTimeout(timer); }
 }
 
 /* #601 the suite must never touch the live database. On 16 Dec a test that inherited DATABASE_URL from the shell booted this
