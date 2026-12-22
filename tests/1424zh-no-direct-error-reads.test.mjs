@@ -246,7 +246,7 @@ const walkTree = () => {
       const p = join(dir, name);
       const st = statSync(p);
       if (st.isDirectory()) walk(p);
-      else if (name.endsWith('.js') || name.endsWith('.mjs')) files.push(p.slice(ROOT.length));
+      else if (/\.(?:js|mjs|cjs)$/.test(name)) files.push(p.slice(ROOT.length));
     }
   };
   walk(ROOT);
@@ -259,10 +259,15 @@ const exclusionFor = (f) => {
   return hit ? hit[1] : null;
 };
 
+/* The files that carry the server's error handling. A walk that silently lost one of them would pass every other assertion here,
+   which is the partial-walk hole: the census is pinned, and so is the fact that each of these actually calls the reader. */
+const PINNED = ['server.js', 'presence.js', 'request-error.js', 'db-error-code.js', 'safe-read.js', 'read-body.js', 'ops/deploy/preload-manifest.mjs'];
+
 test('no direct read of an error property, anywhere the server runs from', () => {
   const files = walkTree();
   const hits = [];
   const excludedHits = [];
+  const guardedByFile = {};
   let inScope = 0;
   for (const f of files) {
     const src = readFileSync(join(ROOT, f), 'utf8');
@@ -272,13 +277,22 @@ test('no direct read of an error property, anywhere the server runs from', () =>
     if (why) { for (const h of found) excludedHits.push(`${f}:${h.line} [${why}] ${h.code}`); continue; }
     inScope++;
     for (const h of found) hits.push(`${f}:${h.line}: ${h.why} on ${h.name} - ${h.code}`);
+    const guarded = (src.match(/\b(?:str|describe|describeEarly)\(/g) || []).length;
+    if (guarded) guardedByFile[f] = guarded;
   }
   console.log(`walked ${files.length} files, ${inScope} in scope`);
   if (excludedHits.length) {
     const shown = excludedHits.slice(0, 12);
     console.log(`excluded hits, with the reason (${excludedHits.length} in total, first ${shown.length}):\n  ` + shown.join('\n  '));
   }
+  console.log('guarded reads: ' + JSON.stringify(guardedByFile));
   assert.ok(inScope > 20, 'the walk reached the server-side files: ' + inScope);
+  const missing = PINNED.filter(p => !files.includes(p));
+  assert.deepEqual(missing, [], 'every pinned file is present in the walk: missing ' + JSON.stringify(missing));
+  for (const p of PINNED) {
+    if (p === 'safe-read.js' || p === 'ops/deploy/preload-manifest.mjs') continue;
+    assert.ok(guardedByFile[p] > 0, 'a file that handles errors uses the guarded reader, and that is asserted not just printed: ' + p);
+  }
   assert.deepEqual(hits, [], 'every read of an error property goes through the guarded reader:\n' + hits.join('\n'));
 });
 
