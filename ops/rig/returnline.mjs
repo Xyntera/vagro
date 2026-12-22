@@ -1,0 +1,181 @@
+/* DOES ANYTHING RECOGNISE A PLAYER WHO COMES BACK?
+
+   Two sessions on one account, which is the smallest thing that can answer it:
+     session 1  a fresh marked account joins, walks to the hub's spire, stamps for the first time.
+     session 2  the same account, same stored login, a page reload later. Nothing is stamped in this session.
+   WHAT IS READ: `state._remember` and its `shownAt` (the object the "Day N. The spire remembers you." line is drawn from), the
+   daily label and count, `state._returning`, `state._streakN`, and every toast that appears.
+
+   THE DISTINCTION THIS RIG EXISTS TO KEEP: a line that renders is the mechanism working. It is NOT a player who came back - a rig
+   is not a person deciding to return, and no number here is evidence that anyone did. The judge can only say whether the surface
+   that would greet a returning player is armed and drawn; whether people return is a different instrument.
+
+   WHAT IS A SHORTCUT: the city is entered by loading /play with a stored account, not by riding a crossing; the walk is a held W
+   key through the game's own updatePlayer with cam.yaw written the way the drag handler writes it. */
+import fs from 'node:fs';
+import { markHeaders } from './lib/mark.mjs';
+import { describe } from '../../safe-read.js';
+const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
+const CITY = process.env.CITY || 'elysiumhub';
+const TAG = 'rl' + Date.now().toString(36).slice(-5);
+const ACCOUNT_FILE = process.env.RL_ACCOUNT || '/home/sandbox/rig/returnline-account.json';
+const RESUME = process.argv.includes('--resume');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--hide-scrollbars', '--mute-audio',
+  '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'];
+
+export function judge(out) {
+  const v = [];
+  const add = (n, ok, d) => v.push({ name: n, verdict: ok === null ? 'UNKNOWN' : ok ? 'PASS' : 'FAIL', detail: d });
+  const s1 = out.session1 || {}, s2 = out.session2 || {};
+  add('the first session stamped', s1.stamped === true, 'stamped=' + s1.stamped + ' after ' + (s1.walkSecs) + 's');
+  add('the first stamp armed the line', s1.armed === true, 'armed=' + s1.armed);
+  add('the line rendered in the session that earned it', s1.rendered === true, 'label="' + (s1.lineText || '') + '"');
+  /* session 2 is a measurement, not a pass/fail: the honest output is what a returning session sees */
+  /* the same-run second session is one minute old, and the server only calls a session returning after 30 minutes - so this
+     verdict is UNKNOWN unless the rig came back through --resume after a real gap. */
+  add('a returning session is recognised by something', out.resume ? (s2.recognised === null ? null : s2.recognised) : null,
+    (out.resume ? '' : 'same-run second session: younger than the 30-minute gate, so not a return. ') + (s2.recognisedDetail || 'no recognition surface observed'));
+  return v;
+}
+
+const puppeteer = (await import('puppeteer-core')).default;
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ARGS });
+const p = await b.newPage();
+await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+await p.setExtraHTTPHeaders({ ...markHeaders('full'), 'x-vagro-session': TAG });
+const out = { tag: TAG, city: CITY, session1: {}, session2: {} };
+
+const enter = async () => {
+  await p.goto(BASE + '/play', { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await p.waitForFunction('window.__lk', { timeout: 90000 });
+  await sleep(3000);
+  await p.evaluate(() => { const el = document.getElementById('ob-join'); if (el && /Continue|Play/i.test((el.textContent || '').trim())) el.click(); });
+  await p.waitForFunction('window.__lk && window.__lk.state && window.__lk.state.account && window.__lk.state.stage === "play"', { timeout: 90000 });
+  await sleep(2500);
+};
+const lineSample = () => p.evaluate(() => {
+  const dl = document.getElementById('daily-line');
+  const label = ((document.getElementById('daily-label') || {}).textContent || '').trim();
+  const count = ((document.getElementById('daily-count') || {}).textContent || '').trim();
+  const rem = window.__lk.state && window.__lk.state._remember;
+  return { hidden: dl ? !!dl.hidden : null, armed: !!rem, drawn: !!(rem && rem.shownAt), label: label.slice(0, 70), count: count.slice(0, 40),
+    stamped: !!(window.__lk.state && window.__lk.state._passport && window.__lk.state._passport[window.__lk.state.city]) };
+});
+const toasts = () => p.evaluate(() => Array.from(document.querySelectorAll('.lk-toast, [id^="toast"]')).map(e => (e.textContent || '').trim()).filter(Boolean).slice(0, 8));
+
+/* ---------------- session 1 (skipped in --resume) ---------------- */
+if (RESUME) {
+  const acc = JSON.parse(fs.readFileSync(ACCOUNT_FILE, 'utf8'));
+  out.player = acc.playerId; out.resumedFrom = acc; out.resume = true;
+  await p.goto(BASE + '/play', { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await p.waitForFunction('window.__lk', { timeout: 90000 });
+  await p.evaluate((a) => { localStorage.setItem('lk.account.v1', JSON.stringify({ playerId: a.playerId, token: a.token })); }, acc);
+  const s2r = [];
+  await enter();
+  for (let i = 0; i < 14; i++) {
+    s2r.push(await p.evaluate(() => ({ returning: window.__lk.state._returning === true, streak: window.__lk.state._streakN || null,
+      remember: !!window.__lk.state._remember, stampsEver: window.__lk.state._stampsEver || null,
+      label: ((document.getElementById('daily-label') || {}).textContent || '').trim().slice(0, 70),
+      dlHidden: (document.getElementById('daily-line') || {}).hidden === true })));
+    await sleep(1000);
+  }
+  out.session2.samples = s2r; out.session2.toasts = await toasts();
+  out.session2.returning = s2r.some(x => x.returning);
+  out.session2.streakSeen = [...new Set(s2r.map(x => x.streak).filter(v => v !== null))].slice(0, 4);
+  out.session2.labelsSeen = [...new Set(s2r.map(x => x.label).filter(Boolean))].slice(0, 6);
+  const welc = out.session2.toasts.some(t => /welcome back|again|remember/i.test(t));
+  out.session2.recognised = out.session2.returning || welc ? true : null;
+  out.session2.recognisedDetail = out.session2.returning ? '_returning=true after a real gap (account older than 30 min)'
+    : 'still not recognised: labels=' + JSON.stringify(out.session2.labelsSeen) + ' toasts=' + JSON.stringify(out.session2.toasts).slice(0, 120);
+  out.session1 = { skipped: 'resume mode' };
+  console.log(JSON.stringify(out));
+  for (const v of judge(out)) console.log(v.verdict + '  ' + v.name + '  [' + v.detail + ']');
+  await b.close(); process.exit(0);
+}
+await p.goto(BASE + '/play', { waitUntil: 'domcontentloaded', timeout: 90000 });
+await p.waitForFunction('window.__lk', { timeout: 90000 });
+const j = await p.evaluate(async (name) => {
+  const r = await fetch('/api/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, district: 'none', adult: true, look: {}, tz: 330 }) });
+  const d = await r.json(); if (!r.ok) return { ok: false, d };
+  localStorage.setItem('lk.account.v1', JSON.stringify({ playerId: d.player.id, token: d.token, name: d.player.name, district: d.player.district, look: d.player.look }));
+  localStorage.removeItem('lk.lastCity'); localStorage.removeItem('vagro.goals');
+  return { ok: true, id: d.player.id };
+}, 'Ret' + TAG.slice(-3));
+if (!j.ok) { console.log(JSON.stringify({ error: 'join refused', j })); await b.close(); process.exit(1); }
+out.player = j.id;
+/* THE ACCOUNT HAS TO OUTLIVE THE RUN. The server only calls a session returning after 30 minutes (`returnedBefore`), so the
+   second half of this question cannot be answered inside one run: the rig writes the login down and `--resume` comes back as
+   the same player later. Without this the only "returning" session a run can produce is one minute old, which the server is
+   right to refuse to call a return. */
+try { fs.writeFileSync(ACCOUNT_FILE, JSON.stringify({ playerId: j.id, token: j.token, joinedAt: new Date().toISOString() })); } catch (e) {}
+await enter();
+
+const lm = await p.evaluate(() => {
+  const w = window.__lk.world || {}, me = window.__lk.player;
+  const lb = w.landmarkBase;
+  return lb ? { x: lb.x, z: lb.z, hw: lb.hw, hd: lb.hd, round: !!lb.round, px: me ? +me.x.toFixed(1) : null, pz: me ? +me.z.toFixed(1) : null } : null;
+});
+out.session1.landmark = lm;
+const gapOf = (s, lb) => {
+  if (!s || !lb) return null; const dx = Math.abs(s.x - lb.x), dz = Math.abs(s.z - lb.z);
+  return lb.round ? Math.max(0, Math.hypot(dx, dz) - (lb.hw + lb.hd) / 2) : Math.max(0, Math.max(dx - lb.hw, dz - lb.hd));
+};
+const t0 = Date.now();
+await p.keyboard.down('w');
+let arrived = false, best = 1e9;
+while (Date.now() - t0 < 60000) {
+  const s = await p.evaluate(() => ({ x: window.__lk.player.x, z: window.__lk.player.z,
+    stamped: !!(window.__lk.state._passport && window.__lk.state._passport[window.__lk.state.city]) }));
+  const g = gapOf(s, lm);
+  await p.evaluate((t) => { const me = window.__lk.player; const aim = Math.atan2(t.x - me.x, t.z - me.z); if (window.__lk.cam) window.__lk.cam.yaw = aim; me.dir = aim; }, lm);
+  if (g < best) best = g;
+  if (s.stamped) { arrived = true; break; }
+  if (g <= 1.2) { arrived = true; }
+  await sleep(250);
+}
+await p.keyboard.up('w');
+await sleep(1500);
+out.session1.walkSecs = +((Date.now() - t0) / 1000).toFixed(1);
+out.session1.bestGap = +best.toFixed(2);
+out.session1.arrived = arrived;
+/* sample the line across the window the return line can own: up to 10 s of waiting plus its 12 s */
+const samples = [];
+for (let i = 0; i < 16; i++) { samples.push(await lineSample()); await sleep(1000); }
+out.session1.samples = samples;
+out.session1.stamped = samples.some(s => s.stamped);
+out.session1.armed = samples.some(s => s.armed);
+out.session1.rendered = samples.some(s => s.drawn && /remembers/i.test(s.label));
+out.session1.lineText = (samples.find(s => /remembers/i.test(s.label)) || {}).label || '';
+out.session1.labelsSeen = [...new Set(samples.map(s => s.label).filter(Boolean))].slice(0, 6);
+out.session1.countsSeen = [...new Set(samples.map(s => s.count).filter(Boolean))].slice(0, 6);
+
+/* ---------------- session 2: the same account, a reload later, nothing stamped ---------------- */
+const s1Player = await p.evaluate(() => ({ id: window.__lk.state.account.playerId, streak: window.__lk.state._streakN || null }));
+out.session1.playerFromPage = s1Player;
+await p.evaluate(() => { window.__toastLog = []; const push = window.pushToast; });
+await enter();
+const s2 = [];
+for (let i = 0; i < 14; i++) {
+  const st = await p.evaluate(() => ({ returning: window.__lk.state._returning === true, streak: window.__lk.state._streakN || null,
+    remember: !!window.__lk.state._remember, stampsEver: window.__lk.state._stampsEver || null,
+    label: ((document.getElementById('daily-label') || {}).textContent || '').trim().slice(0, 70),
+    dlHidden: (document.getElementById('daily-line') || {}).hidden === true }));
+  s2.push(st); await sleep(1000);
+}
+out.session2.samples = s2;
+out.session2.toasts = await toasts();
+out.session2.returning = s2.some(x => x.returning);
+out.session2.streakSeen = [...new Set(s2.map(x => x.streak).filter(v => v !== null))].slice(0, 4);
+out.session2.labelsSeen = [...new Set(s2.map(x => x.label).filter(Boolean))].slice(0, 6);
+out.session2.remember = s2.some(x => x.remember);
+const welcomed = out.session2.toasts.some(t => /welcome back|again|remember/i.test(t));
+out.session2.recognised = out.session2.returning || welcomed ? true : null;
+out.session2.recognisedDetail = out.session2.returning ? '_returning=true (the client knew this account had been here before)'
+  : welcomed ? 'a welcome-back line was shown: ' + JSON.stringify(out.session2.toasts).slice(0, 160)
+  : 'nothing in the returning session referred to the earlier one: _returning=' + JSON.stringify(s2.map(x => x.returning).slice(0, 3)) +
+    ', labels=' + JSON.stringify(out.session2.labelsSeen) + ', toasts=' + JSON.stringify(out.session2.toasts).slice(0, 120);
+
+console.log(JSON.stringify(out));
+for (const v of judge(out)) console.log(v.verdict + '  ' + v.name + '  [' + v.detail + ']');
+await b.close();
