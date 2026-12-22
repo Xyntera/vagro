@@ -52,6 +52,20 @@ try {
   builtFrom = String(process.env.GIT_COMMIT || 'unknown');
 }
 
+/* A bundle built from a tree that is not a commit names a commit that does not contain it. That is not a hypothetical: the live
+   manifest said c4d70944 while the served bundle was built from a later tree, because the gate built before it committed. The
+   gate now commits the source first, and this refuses to write a manifest for anything else - a recorded provenance that is
+   wrong is worse than none, because liveness.sh would pass on it. */
+let dirty = '';
+try {
+  const st = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8', cwd: process.cwd(), stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  dirty = st.split('\n').filter(Boolean).map(l => l.slice(3).trim()).filter(p => !p.startsWith('public/dist/')).slice(0, 5).join(', ');
+} catch { /* not a repo: built_from is already "unknown" and liveness treats that as a FAIL */ }
+if (dirty) {
+  console.error(`BLOCKED: the bundle would be built from a tree that is not a commit (${dirty}). Commit the source first.`);
+  process.exit(1);
+}
+
 const manifest = { chunks: order.sort(), built_from: builtFrom, built_at: new Date().toISOString() };
 writeFileSync(join(root, 'dist', 'preload.json'), JSON.stringify(manifest));
 console.log(`preload manifest: ${manifest.chunks.length} chunk(s) from ${builtFrom.slice(0, 8)} at ${manifest.built_at}`);
