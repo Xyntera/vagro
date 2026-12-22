@@ -1,4 +1,5 @@
 'use strict';
+const { str } = require('./safe-read'); /* the socket error is an unknown object: its message is read through the guarded reader */
 // Bound retained request data even when an oversized sender keeps streaming.
 const MAX_BODY_BYTES = 65536;
 function readBody(req, maxBytes) {
@@ -30,7 +31,7 @@ function readBody(req, maxBytes) {
       try { const v = JSON.parse(body); resolve(v && typeof v === 'object' ? v : {}); } catch { reject(new Error('invalid JSON')); }
     });
     req.on('aborted', () => fail('request aborted'));
-    req.on('error', err => fail(err.message || 'request error'));
+    req.on('error', err => fail(str(err, 'message') || 'request error'));
   });
 }
 module.exports = { readBody, MAX_BODY_BYTES };
