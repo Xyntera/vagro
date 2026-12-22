@@ -5,8 +5,13 @@
    operator actually needs (permission? timeout? no table?) and tells an anonymous reader nothing about the schema. The message
    itself stays in the log line, where only the operator reads it. */
 function dbErrorCode(e) {
-  const raw = e && e.code;
-  const code = typeof raw === 'string' ? raw : ''; /* a non-string code is not a SQLSTATE, and String() on an object whose toString throws would throw inside an error path */
+  /* READING THE ERROR MUST NOT THROW. A code or a message that is not a string is not a code or a message, and a property that
+     throws on access (a proxy, a getter, an object whose toString blows up) would throw inside an error path - which on the
+     presence path sets `counted` and then never releases, the exact permanent pin this module has already had twice. */
+  let raw = '', rawMsg = '';
+  try { raw = e && e.code; } catch { raw = ''; }          /* separately, so a hostile message cannot discard a good code */
+  try { rawMsg = e && e.message; } catch { rawMsg = ''; }
+  const code = typeof raw === 'string' ? raw : '';
   if (code === '57014') return 'timeout';                       /* query_canceled: statement_timeout, or a cancelled query */
   if (code === '42P01') return 'no-table';                      /* undefined_table */
   if (code === '42501' || code === '28000' || code === '28P01') return 'permission';
@@ -24,7 +29,10 @@ function dbErrorCode(e) {
 const STORAGE_DOWN_MESSAGE = 'storage is unavailable, try again shortly';
 
 function isStorageDown(e) {
-  const code = typeof (e && e.code) === 'string' ? e.code : '';
+  /* the same guard as dbErrorCode: reading an error must not throw, because a throw here lands inside a request's error path */
+  let code = '', msg = '';
+  try { const c = e && e.code; code = typeof c === 'string' ? c : ''; } catch { code = ''; }
+  try { const m = e && e.message; msg = typeof m === 'string' ? m : ''; } catch { msg = ''; }
   if (/^08/.test(code)) return true;                                            /* connection exception class */
   if (code === '53300' || code === '57P01' || code === '57P03') return true;    /* too many clients, admin shutdown, cannot connect now */
   if (['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EHOSTUNREACH', 'ENETUNREACH'].includes(code)) return true;
@@ -33,7 +41,6 @@ function isStorageDown(e) {
      'Connection terminated due to connection timeout'. Classifying on e.name === 'TimeoutError' missed both, which is how the
      player got 400 {"error":"timeout exceeded when trying to connect"} - the disclosure this whole file exists to prevent, from the
      bound that was added to prevent a hang. A message test catches both and needs no code. */
-  const msg = String((e && e.message) || '');
   if (/timeout/i.test(msg) && /connect/i.test(msg)) return true;
   return false;
 }

@@ -9,6 +9,7 @@
    carried, and no input's message text survives into the answer. The classification lives in its own module so this is the code
    the server runs, not a copy of it. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 
@@ -69,6 +70,23 @@ test('a connect failure answers a fixed sentence, never the driver string', () =
   assert.ok(!isStorageDown(null), 'nor is nothing');
   assert.equal(STORAGE_DOWN_MESSAGE, 'storage is unavailable, try again shortly', 'the sentence is fixed');
   assert.ok(!/10\.0\.0\.7|ECONNREFUSED|5432|pg_|relation/.test(STORAGE_DOWN_MESSAGE), 'and carries no address, code or driver text');
+});
+
+test('the pg-pool strings the classifier depends on are still in the driver', () => {
+  /* THE CLASSIFIER MATCHES ON WORDS A DRIVER OWNS. If pg-pool rewords either of them, production falls back to the 400 path with
+     the driver's sentence in a player's response, and every test above stays green because the strings are ours. So: read the
+     installed driver and assert the two literals are still there. A dependency upgrade then fails the suite instead of the player.
+     If this test fails, the fix is to update the classifier's match, not to delete this test. */
+  const src = readFileSync(new URL('../node_modules/pg-pool/index.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('timeout exceeded when trying to connect'), 'pg-pool still throws this for a queue wait');
+  assert.ok(src.includes('Connection terminated due to connection timeout'), 'and this for a connect timeout');
+});
+
+test('a message that is not a string is not read as one', () => {
+  const hostile = { code: '42P01', get message() { throw new Error('toString blew up'); } };
+  assert.equal(dbErrorCode(hostile), 'no-table', 'the code path still works');
+  assert.equal(isStorageDown(hostile), false, 'and a throwing message is not a connect failure');
+  assert.equal(isStorageDown({ message: { toString() { throw new Error('nope'); } } }), false, 'nor is an object pretending to be one');
 });
 
 console.log('dm purge failures: a code from a fixed vocabulary on the wire, the message only in the log');
