@@ -156,6 +156,13 @@ lockfile_guard() {
     echo "$out" | tail -12
     return 1
   fi
+  # The other direction: a lock entry for a package package.json no longer lists. This is caught for the accuracy of the message
+  # above, not because it is known to break a build - a local, offline test of that tree exited 0, so the honest state is unproven.
+  if echo "$out" | grep -q extraneous; then
+    echo "BLOCKED by lockfile_guard: package-lock.json lists a package package.json does not."
+    echo "$out" | grep extraneous | head -5
+    return 1
+  fi
   echo "lockfile ok: package.json and package-lock.json agree"
 }
 lockfile_guard || exit 1
