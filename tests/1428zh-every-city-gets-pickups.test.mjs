@@ -25,6 +25,12 @@ const cityItems = new Set();
   if (!n || typeof n !== 'object') return;
   if (n.type === 'VariableDeclarator' && n.id && n.id.name === 'CITY_ITEMS' && n.init && n.init.type === 'ObjectExpression')
     for (const p of n.init.properties) if (p.key) cityItems.add(p.key.name ?? p.key.value);
+  /* A MEMBER ASSIGNMENT DEFINES A CITY TOO. `CITY_ITEMS.zeta = {...}` adds a city the walker above would never see, and the
+     guard's own case - a city the client offers items in that the server never serves - is exactly that shape, one entry
+     smaller. Collected here so the count cannot quietly under-report. */
+  if (n.type === 'AssignmentExpression' && n.left && n.left.type === 'MemberExpression'
+      && n.left.object && n.left.object.name === 'CITY_ITEMS' && n.left.computed === false && n.left.property)
+    cityItems.add(n.left.property.name);
   if (n.type === 'CallExpression' && n.callee && n.callee.object && n.callee.object.name === 'Object'
       && n.callee.property && n.callee.property.name === 'assign') {
     const [tgt, obj] = n.arguments;
@@ -34,7 +40,8 @@ const cityItems = new Set();
   for (const k in n) { const v = n[k]; if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') walk(v); }
 })(acorn.parse(citiesSrc, { ecmaVersion: 'latest', sourceType: 'module' }));
 
-assert.ok(cityItems.size >= 39, 'the city list parsed: ' + cityItems.size + ' cities with items');
+/* the full list, not a floor that absorbs a miss: a city the walker cannot see must fail the parse, not shrink the sample */
+assert.ok(cityItems.size >= 40, 'the city list parsed in full: ' + cityItems.size + ' cities with items');
 
 const hasSpots = (id) => Array.isArray(spots[id]) && spots[id].length > 0;
 /* the predicate has to be able to say no, or the loop below proves nothing */

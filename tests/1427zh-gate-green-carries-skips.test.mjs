@@ -19,7 +19,11 @@ assert.ok(green, 'the gate still prints a green line');
 assert.match(green, /skipped\)/, 'the green line names the skip count: ' + green.trim());
 assert.match(green, /\$SKIPS/, 'and it is a value, not a word: ' + green.trim());
 
-const extract = gate.split('\n').find(l => /^\s*SKIPS=/.test(l));
+/* THE LAST ASSIGNMENT IS THE ONE THAT RUNS. A second `SKIPS=${SKIPS:-0}` appended below the first keeps the suite green and the
+   gate prints 0 anyway, so the test has to read what the shell would: the final assignment, not the first one it finds. */
+const skipsLines = gate.split('\n').filter(l => /^\s*SKIPS=/.test(l));
+assert.ok(skipsLines.length >= 1, 'the gate assigns SKIPS');
+const extract = skipsLines[skipsLines.length - 1];
 assert.ok(extract, 'the count is taken from the suite line the gate just printed');
 assert.match(extract, /SUITELINE/, 'from the suite line, not from a constant: ' + extract.trim());
 assert.match(extract, /skipped=/, 'and it reads the skipped= field: ' + extract.trim());
