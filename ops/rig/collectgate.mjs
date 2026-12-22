@@ -79,7 +79,7 @@ add('the run reached the traveler step', out.queue && out.queue.travFound ? true
     const collectSamples = w ? (w.collectSamples || 0) : 0;
     add('the return line never leaves the count slot blank while the queue is on collect',
       !w || collectSamples < 3 ? null : w.collectLongestBlankSecs <= 1,
-      w ? `return-line samples=${w.returnLineSamples} collect=${collectSamples} blank=${w.collectBlankSamples} longest blank=${w.collectLongestBlankSecs}s` : 'no window measured');
+      w ? `return-line samples=${w.returnLineSamples} by step=${JSON.stringify(w.byStep)} collect=${collectSamples} blank=${w.collectBlankSamples} longest blank=${w.collectLongestBlankSecs}s` : 'no window measured');
   }
   add('after the fifth item the pill shows what the queue says',
     p2.step === 'unexposed' ? null : p2.step === null ? (p2.hidden === true || !!p2.label) : p2.step === 'collect' ? p2.hidden === true : names(p2.step, p2),
@@ -241,14 +241,18 @@ out.returnLineWindow = {
   /* the same numbers restricted to the samples where the queue was on collect, which is the only step the count slot is filled on */
   collectSamples: returnLine.filter(x => x.step === 'collect').length,
   collectBlankSamples: returnLine.filter(x => x.step === 'collect' && !x.count).length,
+  /* a non-collect sample ENDS a blank run rather than being skipped: skipping it would join two collect stretches across a traveler
+     interval and over-count a blank that never happened continuously */
   collectLongestBlankSecs: (() => {
     let worst = 0, acc = 0;
     for (const x of returnLine) {
-      if (x.step !== 'collect') continue;
+      if (x.step !== 'collect') { acc = 0; continue; }
       if (!x.count) { acc += x.dtMs || 0; if (acc > worst) worst = acc; } else acc = 0;
     }
     return +(worst / 1000).toFixed(1);
   })(),
+  /* which steps the excluded samples were on, so "and on what step" has an answer rather than only "how many" */
+  byStep: returnLine.reduce((a, x) => { const k = x.step || 'none'; a[k] = (a[k] || 0) + 1; return a; }, {}),
   medianPeriodMs: samples.length ? samples.map(x => x.dtMs).sort((a, b) => a - b)[Math.floor(samples.length / 2)] : null,
   sample: returnLine.slice(0, 3),
 };
