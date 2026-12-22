@@ -6,7 +6,8 @@ const { isLocalHost, dbHostsOf } = require('./db-host.js'); /* #601 one definiti
    the process exits 0, Heroku reads a clean exit as a normal stop, and the dyno cycles quietly instead of failing a release. A
    module that cannot load must look like a failed deploy, so it loads before anything can catch it. */
 const { createPresence } = require('./presence'); /* #1424y the count's bound, its floor and its age, in one place a test can drive */
-const { dbErrorCode, isStorageDown, STORAGE_DOWN_MESSAGE } = require('./db-error-code'); /* #1424zg a failure on /api/health is a code, never the driver's message */
+const { dbErrorCode, isStorageDown, STORAGE_DOWN_MESSAGE } = require('./db-error-code');
+const { createRequestErrorReporter } = require('./request-error'); /* #1424zg a failure on /api/health is a code, never the driver's message */
 /**
  * Little Kerala - independent full-stack recreation (UI + API in one app).
  * Serves the game from ./public and the JSON API under /api.
@@ -3056,21 +3057,14 @@ async function handleApi(req, res, url, parts) {
    record has to be kept. It is counted and logged now. And when headers were NOT sent, a send() that itself threw was swallowed by a
    bare catch, so the request ended with no response and no line saying why. Both halves are named. */
 let RES_AFTER_SENT = 0;
-function reportRequestError(req, res, path, err) {
-  const tooBig = err && err.message === 'body too large';
-  if (res.headersSent) {
-    RES_AFTER_SENT++;
-    console.error(`request error after the response was sent: ${(err && err.message) || err} (${req.method} ${path})`);
-  } else if (isStorageDown(err)) {
-    /* the bound turns a hang into a rejection, and a rejection must not become a Postgres string in a player's response */
-    try { send(res, 503, { error: STORAGE_DOWN_MESSAGE }); }
-    catch (e3) { console.error(`could not send the error response: ${(e3 && e3.message) || e3} (${req.method} ${path})`); }
-  } else {
-    try { send(res, tooBig ? 413 : 400, { error: (err && err.message) || 'bad request' }); }
-    catch (e2) { console.error(`could not send the error response: ${(e2 && e2.message) || e2} (${req.method} ${path})`); }
-  }
-  return tooBig;
-}
+/* #1424zh the handler lives in ./request-error.js now, built with the real dependencies, so its test drives the same construction
+   the server uses instead of a copy with injected free variables. The counter stays here because /api/health carries it. */
+const reportRequestError = createRequestErrorReporter({
+  send,
+  isStorageDown,
+  storageMessage: STORAGE_DOWN_MESSAGE,
+  onAfterSent: () => { RES_AFTER_SENT++; },
+});
 
 function sweepFreezeGames(now) {
   for (const [id, g] of freezeGames) {
