@@ -68,6 +68,12 @@ add('the run reached the traveler step', out.queue && out.queue.travFound ? true
   'travelerStepNext=' + out.travelerStepNext + ' travFound=' + (out.queue && out.queue.travFound) + ' queue=' + JSON.stringify(out.queue));
 {
   const p2 = out.pillAfterCollect || {};
+  /* the return-line window: if the line took the slot, the count slot must be carrying the mission, not blank */
+  {
+    const w = out.returnLineWindow;
+    add('the return line never leaves the count slot blank', !w ? null : w.returnLineSamples === 0 ? null : w.longestBlankSecs <= 1,
+      w ? `return-line samples=${w.returnLineSamples} blank=${w.blankSamples} longest blank=${w.longestBlankSecs}s` : 'no window measured');
+  }
   add('after the fifth item the pill shows what the queue says',
     p2.step === 'unexposed' ? null : p2.step === null ? (p2.hidden === true || !!p2.label) : p2.step === 'collect' ? p2.hidden === true : names(p2.step, p2),
     'step=' + p2.step + ' pill=' + JSON.stringify(p2));
@@ -179,6 +185,33 @@ out.afterStamp = await snap();
    the frame before the repaint and reports a lag that is the rig's, not the game's */
 await sleep(1200);
 out.pillAfterStamp = await pillText();
+
+/* THE RETURN-LINE WINDOW. After the stamp the daily line can hand its label to the "X was here" sentence and keep it for up to ten
+   seconds of waiting plus its twelve, and before the fix the count slot beside it was blank for that whole stretch - the one part
+   of a first session with no instruction on screen. Sample the line across that window and record how long it is blank. */
+const lineSample = () => p.evaluate(() => {
+  const dl = document.getElementById('daily-line');
+  const label = (document.getElementById('daily-label') || {}).textContent || '';
+  const count = (document.getElementById('daily-count') || {}).textContent || '';
+  return { hidden: dl ? !!dl.hidden : null, label: label.trim().slice(0, 60), count: count.trim().slice(0, 30) };
+});
+const window0 = Date.now();
+const samples = [];
+while (Date.now() - window0 < 22000) {
+  const s1 = await lineSample();
+  samples.push({ t: +((Date.now() - window0) / 1000).toFixed(1), ...s1 });
+  await sleep(500);
+}
+const returnLine = samples.filter(x => / was here /.test(x.label));
+let blank = 0, run = 0, worst = 0;
+for (const x of returnLine) { if (!x.count) { run++; if (run > worst) worst = run; } else run = 0; }
+out.returnLineWindow = {
+  samples: samples.length, returnLineSamples: returnLine.length,
+  firstAt: returnLine.length ? returnLine[0].t : null, lastAt: returnLine.length ? returnLine[returnLine.length - 1].t : null,
+  blankSamples: returnLine.filter(x => !x.count).length,
+  longestBlankSecs: +(worst * 0.5).toFixed(1),
+  sample: returnLine.slice(0, 3),
+};
 
 /* now the five items, nearest first, re-read after each pickup */
 const marks = [];
