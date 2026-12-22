@@ -99,7 +99,9 @@ assert.match(damaged.out, /reason=diff-failed/, 'and it says the diff failed rat
 const tail = readFileSync(new URL('../ops/deploy/deploy-tail.sh', import.meta.url), 'utf8');
 assert.match(tail, /liveness\.sh" "\$SHA"/, 'the tail runs the liveness check on the sha it deployed');
 assert.match(tail, /verdict=PASS/, 'and reads the verdict rather than assuming success');
-assert.match(tail, /ROLLBACK:-0/, 'with a declared rollback as the one accepted FAIL');
+assert.match(tail, /ROLLBACK:-\}\" = \"\$SHA\"/, 'with a declared rollback as the one accepted FAIL - and it must name THIS sha, so a stale exported ROLLBACK cannot accept the next real FAIL');
+assert.match(tail, /rm -f \/tmp\/last-green-sha/, 'an accepted rollback FAIL does not leave a file named green behind');
+assert.match(tail, /last-liveness-fail/, 'it records the verdict it accepted instead');
 assert.match(tail, /fail "liveness says the site is not serving/, 'and a FAIL without that declaration fails the tail');
 
 server.close();

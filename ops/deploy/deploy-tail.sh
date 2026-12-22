@@ -176,9 +176,17 @@ for i in $(seq 1 24); do S2=$(curl -s https://api.heroku.com/apps/$A/builds/$BID
 # it does not say what the site serves. liveness.sh asks the live site five questions about this sha, and a FAIL fails the tail -
 # because "DEPLOYED" is a claim about what is on the wire, and until this ran, it was a claim about what was uploaded.
 #
+# WHY THE RETRY CANNOT LIE, and this is structural rather than careful: build_dist runs unconditionally at a per-run staging path,
+# so every deploy carries chunk names that exist in no other deploy. Before the dyno swap the site is serving the PREVIOUS build's
+# chunks, and check 4 looks for this build's chunk names at this sha - which exist in the repo but are not on the wire. So the check
+# fails until the swap and passes after it. It cannot pass early, because passing requires the site to be serving exactly these
+# chunk names. A retry loop that could pass on the old build would be a loop that hides the failure it exists to catch.
+#
 # A ROLLBACK IS RED BY DESIGN, and that is the one legitimate FAIL: after a rollback the site serves an older commit, so the served
-# manifest names a commit that is not an ancestor of the sha being deployed. Declaring ROLLBACK=1 says so out loud and lets the tail
-# finish with the verdict printed. It does not silence the check - the line still prints, and it still says FAIL.
+# manifest names a commit that is not an ancestor of the sha being deployed.
+# ROLLBACK must name THIS sha, not "1". An exported ROLLBACK=1 left in a shell from an earlier rollback would silently accept the
+# next real deploy's FAIL, which is the same defect as a ref that resolves: the value has to be about this run. Matching the sha
+# makes a stale export harmless, because the next deploy's sha is different.
 # Heroku takes a few seconds to swap the dyno after the build reports succeeded, so the check is retried before it is believed.
 LV=''
 for i in 1 2 3 4 5 6; do
@@ -187,10 +195,22 @@ for i in 1 2 3 4 5 6; do
   sleep 5
 done
 echo "liveness: $LV"
+# THE SENTINEL ON DISK HAS TO AGREE WITH THE VERDICT. /tmp/last-green-sha is named green, and until now every path wrote it - so an
+# accepted rollback FAIL left a file claiming green behind, plus a DEPLOYED line. Nothing reads it today; that is exactly why it
+# matters, because the day something does it will be reading a lie written by a path that already knew better.
 case "$LV" in
-  *verdict=PASS*) ;;
-  *) if [ "${ROLLBACK:-0}" = "1" ]; then echo "liveness: FAIL accepted because ROLLBACK=1 - the site is serving an older commit by intent"; else fail "liveness says the site is not serving $SHA: $LV"; fi ;;
+  *verdict=PASS*)
+    echo "$SHA" > /tmp/last-green-sha; rm -f /tmp/last-liveness-fail
+    ;;
+  *)
+    if [ "${ROLLBACK:-}" = "$SHA" ]; then
+      echo "liveness: FAIL accepted because ROLLBACK=$SHA names this deploy as a declared rollback - the site is serving an older commit by intent"
+      rm -f /tmp/last-green-sha
+      printf '%s\n%s\n' "$SHA" "$LV" > /tmp/last-liveness-fail
+    else
+      fail "liveness says the site is not serving $SHA: $LV (a declared rollback would be ROLLBACK=$SHA)"
+    fi
+    ;;
 esac
-echo "$SHA" > /tmp/last-green-sha
 rm -f "$S" /tmp/deploy-manifest
 echo "DEPLOYED $SHA via PR #$PR"
