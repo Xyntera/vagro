@@ -172,6 +172,25 @@ BID=$(curl -s -X POST https://api.heroku.com/apps/$A/builds -H "Authorization: B
 echo "build $BID"
 for i in $(seq 1 24); do S2=$(curl -s https://api.heroku.com/apps/$A/builds/$BID -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3"|jq -r .status); [ "$S2" != pending ] && break; sleep 5; done; echo "heroku build: $S2"
 [ "$S2" = "succeeded" ] || fail "Heroku build $BID ended $S2 for $SHA (main already has the merge)"
+# #1424y LIVENESS IS PART OF THE TAIL, not a thing a human remembers to run. The build succeeding says Heroku accepted an archive;
+# it does not say what the site serves. liveness.sh asks the live site five questions about this sha, and a FAIL fails the tail -
+# because "DEPLOYED" is a claim about what is on the wire, and until this ran, it was a claim about what was uploaded.
+#
+# A ROLLBACK IS RED BY DESIGN, and that is the one legitimate FAIL: after a rollback the site serves an older commit, so the served
+# manifest names a commit that is not an ancestor of the sha being deployed. Declaring ROLLBACK=1 says so out loud and lets the tail
+# finish with the verdict printed. It does not silence the check - the line still prints, and it still says FAIL.
+# Heroku takes a few seconds to swap the dyno after the build reports succeeded, so the check is retried before it is believed.
+LV=''
+for i in 1 2 3 4 5 6; do
+  LV=$(bash "$DEPLOY_DIR/liveness.sh" "$SHA" 2>&1 | tail -1)
+  case "$LV" in *verdict=PASS*) break;; esac
+  sleep 5
+done
+echo "liveness: $LV"
+case "$LV" in
+  *verdict=PASS*) ;;
+  *) if [ "${ROLLBACK:-0}" = "1" ]; then echo "liveness: FAIL accepted because ROLLBACK=1 - the site is serving an older commit by intent"; else fail "liveness says the site is not serving $SHA: $LV"; fi ;;
+esac
 echo "$SHA" > /tmp/last-green-sha
 rm -f "$S" /tmp/deploy-manifest
 echo "DEPLOYED $SHA via PR #$PR"

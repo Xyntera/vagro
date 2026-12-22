@@ -9,9 +9,15 @@
 # stop matching at the next rebuild. A proof that goes quietly false is worse than none.
 #
 # So the bundle now records where it came from (ops/deploy/preload-manifest.mjs writes built_from and built_at into
-# dist/preload.json), and this script asks two questions instead of one:
-#   1. did the code that produced the served bundle come from this history?  built_from must be the sha itself or an ancestor of it
-#   2. is the served bundle the same bytes as that sha's?                   dist/app.js compared with chunk names normalised
+# dist/preload.json), and this script asks FIVE questions, each with its own failure reason:
+#   1. does the manifest name a commit by sha?          forty hex; a ref like "main" resolves and is refused
+#   2. is that commit in this repo, at or behind the sha?
+#   3. did anything the bundle is built from change after the build?   public/ outside public/dist must be untouched
+#   4. does the served bundle's own import list exist at the sha?      every chunk-*.js it names must be a file there
+#   5. is the served manifest the committed one, and the served code that commit's code?
+#
+# The framing that was the bug: "did the code come from this history" is answered by an ancestor test, and every earlier commit is
+# an ancestor, so that question alone passes for any sha in history. Question 4 is the one that says WHICH build is on the wire.
 #
 # Exit 0 = PASS, 1 = FAIL, 2 = usage. Prints one verdict line; anything else is detail above it.
 set -u
@@ -57,15 +63,27 @@ git merge-base --is-ancestor "$BUILT_FROM" "$SHA" || fail built_from-is-not-an-a
 # 2. NOTHING THE BUNDLE IS BUILT FROM MAY HAVE CHANGED AFTER THE BUILD. The point of naming built_from is that the served bytes
 #    came from it; if public/*.js changed between that commit and this one, the served bundle is missing a change and the sha
 #    says otherwise. public/dist is the build's own output and is expected to differ; docs and ops do not enter the bundle.
-CHANGED=$(git diff --name-only "$BUILT_FROM" "$SHA" -- public ':!public/dist' | head -5)
+# The diff is written to a file and read back rather than piped into head: a pipeline reports head's status, so a git diff that
+# could not run at all - a shallow clone with no merge base, a missing object - would hand back an empty string and read as a clean
+# diff. That is the same shape as a check that could not run reporting as a check that found nothing, and it gets its own reason so
+# it can never be mistaken for one.
+if ! git diff --name-only "$BUILT_FROM" "$SHA" -- public ':!public/dist' > "$TMP/source-diff.txt" 2> "$TMP/source-diff.err"; then
+  fail "diff-failed:$(head -1 "$TMP/source-diff.err" | tr -d '\n' | cut -c1-80)"
+fi
+CHANGED=$(head -5 "$TMP/source-diff.txt")
 [ -z "$CHANGED" ] || fail source-changed-after-the-build
 
 # 3. THE SERVED BUNDLE'S OWN IMPORTS MUST EXIST AT THIS SHA. This is the check the first version was missing: it normalised
 #    chunk names away and then compared, which erases the only signal that says WHICH build is being served. Every chunk name
 #    the served app.js references must be a file in public/dist at the sha - so a bundle built from a later commit cannot pass
 #    as an earlier one, however similar the code is.
+NAMES=$(grep -oE 'chunk-[A-Za-z0-9_-]+\.js' "$TMP/served.js" | sort -u)
+# A served bundle that names no chunks would make the loop below a no-op that passes. It cannot happen while the build splits, and
+# the day it stops splitting this check must say so rather than go quietly vacuous - check 5 would still pass, which is exactly how
+# a permanent no-op hides.
+[ -n "$NAMES" ] || fail no-chunks-in-served-bundle
 MISSING=''
-for c in $(grep -oE 'chunk-[A-Za-z0-9_-]+\.js' "$TMP/served.js" | sort -u); do
+for c in $NAMES; do
   git cat-file -e "$SHA:public/dist/$c" 2>/dev/null || MISSING="$MISSING $c"
 done
 [ -z "$MISSING" ] || fail "chunk-not-in-this-commit:$MISSING"
