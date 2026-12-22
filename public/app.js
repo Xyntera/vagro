@@ -1141,7 +1141,11 @@ function bumpGoal(key, city, amt, opts) {
     const before = s.n[key] || 0; if (before >= g[2]) return false;
     if (key === 'city') { if (!city || s.cities.includes(city)) return; s.cities.push(city); s.n.city = s.cities.length; } else s.n[key] = Math.min(g[2], before + (amt || 1));
     localStorage.setItem('vagro.goals', JSON.stringify(s)); _goalsFast = null;
-    if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) { prefSet('fgoal', '1'); state._fgNext = true; } syncFirstGoal(); } /* #326 the pill cached _fgNext as false at the first sync of the session, so finishing the stamp left it reading "Done" with no next step: set it here, at the moment the stamp lands */ /* #163 #209 once stamped, the welcome goal never comes back */
+    if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) { prefSet('fgoal', '1'); state._fgNext = true; } }
+    /* #1424zh EVERY goal change repaints the pill, not just the stamp. The collect step hides the pill (#337) and the 700 ms repaint
+       below only ran while the pill was visible, so finishing the fifth item moved the mission to the traveler and left the pill
+       hidden with a stale 'Stamp the landmark' label: nothing ever asked it to render again. Measured by ops/rig/collectgate.mjs. */
+    syncFirstGoal(); /* #326 the pill cached _fgNext as false at the first sync of the session, so finishing the stamp left it reading "Done" with no next step: set it here, at the moment the stamp lands */ /* #163 #209 once stamped, the welcome goal never comes back */
     if (s.n[key] >= g[2]) { /* #249 a caller that shows the news itself (the arrival card) passes quiet, so the player sees one element instead of a card and a toast stacked under it */
       if (!(opts && opts.quiet)) { pushToast('Goal done: ' + g[1], 'goal'); sfxGoal(false); } /* #1325 the toast has words; this is the part that carries across the room. Quiet stays quiet: the caller is showing its own news and, for a stamp, its own cue. */
       if (goalsOffered().every(x => (s.n[x[0]] || 0) >= x[2])) {
@@ -1780,7 +1784,7 @@ function syncDailyLine() {
   el.hidden = false;
 }
 setInterval(() => { try { syncDailyLine(); } catch (e) {} }, 3000);
-setInterval(() => { try { const fg = $('first-goal'); if (fg && !fg.hidden) syncFirstGoal(); } catch (e) {} }, 700); /* #281 the pill only repainted when the landmark distance changed, so a stale count (a spawn showing 191 m instead of 9 m) could sit there indefinitely */
+setInterval(() => { try { const fg = $('first-goal'); if (fg) syncFirstGoal(); } catch (e) {} }, 700); /* #1424zh the !fg.hidden guard meant a pill that stood down for the collect step could never come back: the mission moved on and the pill stayed hidden. Visibility is syncFirstGoal's to decide, so ask it every tick. */ /* #281 the pill only repainted when the landmark distance changed, so a stale count (a spawn showing 191 m instead of 9 m) could sit there indefinitely */
 function renderGoals() {
   const s = goalState(), ul = $('goal-list'); ul.replaceChildren();
   /* #1343 the panel is the third surface of the same set. #1338 made bumpGoal refuse a goal that is not offered, so a row the
