@@ -24,6 +24,8 @@
    leave a mark that outlives it. */
 'use strict';
 
+const { describe } = require('./safe-read'); /* the failure is logged through one guarded reader, because a log line is not a reason to throw */
+
 const DEFAULT_BUDGET_MS = 1500; /* it rides a ping, so it is well under a request */
 const DEFAULT_STALE_AFTER = 3;  /* consecutive unanswered scans before it stops claiming to know */
 const MAX_PENDING_SCANS = 2;    /* scans allowed to be in flight at once, because the pool is shared with every other route */
@@ -41,7 +43,7 @@ function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAU
     episodes++;
     const seen = kind === 'timeout' ? timeouts : errors;
     if (seen === 1 || seen % 100 === 0) {
-      const why = kind === 'timeout' ? `did not answer in ${budgetMs} ms` : `failed (${(err && err.message) || err})`;
+      const why = kind === 'timeout' ? `did not answer in ${budgetMs} ms` : `failed (${describe(err)})`;
       log(`presence ${why}; serving ${serving()} (${seen} ${kind}(s), ${episodes} episode(s) in a row)`);
     }
   }
