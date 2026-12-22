@@ -22,8 +22,17 @@ const { str, describe } = require('./safe-read'); /* every read of an unknown ob
 // Strong-engine pass 2 (Dec 4): a game server must not die on a stray async fault.
 // Routes and intervals are individually wrapped; these are the last-resort net so one
 // bad rejection can never drop every connected player with a dyno restart.
-process.on('unhandledRejection', (err) => { console.error('unhandledRejection:', err && err.stack || err); });
-process.on('uncaughtException', (err) => { console.error('uncaughtException:', err && err.stack || err); });
+/* THE TWO HANDLERS ABOVE RUN BEFORE ANY require, so they cannot call safe-read: a module that fails to load is exactly the case they
+   exist to report, and requiring one here would make that failure their failure. This is the same rule, inline and dependency-free:
+   read the property, and if the read itself throws, say so instead of throwing again from inside the handler. */
+function describeEarly(e) {
+  for (const prop of ['stack', 'message', 'name']) {
+    try { const v = e && e[prop]; if (typeof v === 'string' && v) return v; } catch { /* a hostile property is not a reason to lose the report */ }
+  }
+  try { return typeof e === 'string' ? e : 'an error with nothing readable on it'; } catch { return 'an error with nothing readable on it'; }
+}
+process.on('unhandledRejection', (err) => { console.error('unhandledRejection:', describeEarly(err)); });
+process.on('uncaughtException', (err) => { console.error('uncaughtException:', describeEarly(err)); });
 
 const http = require('http');
 const fs = require('fs');
