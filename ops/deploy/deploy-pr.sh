@@ -3,6 +3,10 @@
 # 2026-12-14 the suite reached 85 s against a 105 s budget and one gate run was killed at the limit, which costs a whole deploy
 # cycle and teaches nothing. A slow machine is not a hung test, so the number is generous and it lives here rather than inline.
 SUITE_TIMEOUT=${SUITE_TIMEOUT:-180}
+# #1424zh A BOX CONSTRAINT, measured on 2026-12-23: this box has 2 GB of memory, the suite takes ~95 s alone, and a headless
+# Chrome running alongside it (a rig, or any browser test) pushes the run past SUITE_TIMEOUT and the gate stops with exit=124.
+# That happened once and looked like a flake in a test that was fine. So: never run the gate and a rig at the same time, and treat
+# any suite timeout here as a contention question BEFORE a code question.
 # #482 SUITE_TIMEOUT is per invocation, not the gate's ceiling. There are two passes (the all-cities pass and the main suite), so
 # the worst case for the gate is 2 x SUITE_TIMEOUT = 360 s. A gate that blocks on failure may take that long; do not read the
 # number below as the bound on the whole gate.
