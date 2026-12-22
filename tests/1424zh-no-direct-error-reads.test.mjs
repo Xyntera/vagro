@@ -32,7 +32,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { parse } from 'acorn';
+/* acorn is vendored, not a dependency: CI installs with --omit=dev and Heroku prunes devDependencies, so a parser behind a
+   devDependency makes this test fail wherever it matters most - on the runner. ops/vendor/acorn.mjs is acorn 8.19.2, MIT, with its
+   licence beside it. */
+import { parse } from '../ops/vendor/acorn.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'vendor']);
