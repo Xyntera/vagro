@@ -58,8 +58,11 @@ try {
    wrong is worse than none, because liveness.sh would pass on it. */
 let dirty = '';
 try {
-  const st = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8', cwd: process.cwd(), stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  dirty = st.split('\n').filter(Boolean).map(l => l.slice(3).trim()).filter(p => !p.startsWith('public/dist/')).slice(0, 5).join(', ');
+  /* Only the paths the bundle is BUILT FROM count. A modified package-lock.json, a doc, a test - none of them enter the bundle, and
+     a CI checkout has a dirty lock file before anything runs. Restricting the pathspec to public/ outside dist is the same rule
+     liveness.sh uses, so the two cannot disagree about what "the source" means. */
+  const st = execFileSync('git', ['status', '--porcelain', '--', 'public', ':!public/dist'], { encoding: 'utf8', cwd: process.cwd(), stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  dirty = st.split('\n').filter(Boolean).map(l => l.slice(3).trim()).slice(0, 5).join(', ');
 } catch { /* not a repo: built_from is already "unknown" and liveness treats that as a FAIL */ }
 if (dirty) {
   console.error(`BLOCKED: the bundle would be built from a tree that is not a commit (${dirty}). Commit the source first.`);
