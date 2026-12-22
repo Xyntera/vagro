@@ -73,8 +73,13 @@ add('the run reached the traveler step', out.queue && out.queue.travFound ? true
     const w = out.returnLineWindow;
     /* a verdict needs enough samples to mean anything: one 0.5 s sample with an empty count would pass a one-second threshold and
        call a blank window clean. Three samples is the floor, and below it the answer is UNKNOWN. */
-    add('the return line never leaves the count slot blank', !w || w.returnLineSamples < 3 ? null : w.longestBlankSecs <= 1,
-      w ? `return-line samples=${w.returnLineSamples} blank=${w.blankSamples} longest blank=${w.longestBlankSecs}s` : 'no window measured');
+    /* ONLY THE COLLECT STEP IS JUDGED. The #823 fix fills the count slot while the queue is on collect; in the traveler, trail or
+       stamp steps the slot is deliberately empty and the pill carries the step instead, so an empty slot there is correct behaviour.
+       A window with no collect samples is UNKNOWN rather than a pass or a fail. */
+    const collectSamples = w ? (w.collectSamples || 0) : 0;
+    add('the return line never leaves the count slot blank while the queue is on collect',
+      !w || collectSamples < 3 ? null : w.collectLongestBlankSecs <= 1,
+      w ? `return-line samples=${w.returnLineSamples} by step=${JSON.stringify(w.byStep)} collect=${collectSamples} blank=${w.collectBlankSamples} longest blank=${w.collectLongestBlankSecs}s` : 'no window measured');
   }
   add('after the fifth item the pill shows what the queue says',
     p2.step === 'unexposed' ? null : p2.step === null ? (p2.hidden === true || !!p2.label) : p2.step === 'collect' ? p2.hidden === true : names(p2.step, p2),
@@ -201,9 +206,11 @@ const lineSample = () => p.evaluate(() => {
   /* OWNERSHIP IS `shownAt`, NOT `_remember`. `_remember` is set the moment the first stamp lands and stays set while the line
      WAITS for the slot - so filtering on it counted the collect line as the return line for the whole window and measured the wrong
      surface. `shownAt` is stamped by the branch that actually draws the line, and only then. */
+  let step = null;
+  try { step = window.__lk && window.__lk.missionStep ? window.__lk.missionStep() : null; } catch (e) { step = null; }
   const rem = window.__lk && window.__lk.state && window.__lk.state._remember;
   const remember = !!(rem && rem.shownAt);
-  return { hidden: dl ? !!dl.hidden : null, remember, label: label.trim().slice(0, 60), count: count.trim().slice(0, 30) };
+  return { hidden: dl ? !!dl.hidden : null, remember, step, label: label.trim().slice(0, 60), count: count.trim().slice(0, 30) };
 });
 const window0 = Date.now();
 const samples = [];
@@ -231,6 +238,21 @@ out.returnLineWindow = {
   firstAt: returnLine.length ? returnLine[0].t : null, lastAt: returnLine.length ? returnLine[returnLine.length - 1].t : null,
   blankSamples: returnLine.filter(x => !x.count).length,
   longestBlankSecs: +(blankMs / 1000).toFixed(1),
+  /* the same numbers restricted to the samples where the queue was on collect, which is the only step the count slot is filled on */
+  collectSamples: returnLine.filter(x => x.step === 'collect').length,
+  collectBlankSamples: returnLine.filter(x => x.step === 'collect' && !x.count).length,
+  /* a non-collect sample ENDS a blank run rather than being skipped: skipping it would join two collect stretches across a traveler
+     interval and over-count a blank that never happened continuously */
+  collectLongestBlankSecs: (() => {
+    let worst = 0, acc = 0;
+    for (const x of returnLine) {
+      if (x.step !== 'collect') { acc = 0; continue; }
+      if (!x.count) { acc += x.dtMs || 0; if (acc > worst) worst = acc; } else acc = 0;
+    }
+    return +(worst / 1000).toFixed(1);
+  })(),
+  /* which steps the excluded samples were on, so "and on what step" has an answer rather than only "how many" */
+  byStep: returnLine.reduce((a, x) => { const k = x.step || 'none'; a[k] = (a[k] || 0) + 1; return a; }, {}),
   medianPeriodMs: samples.length ? samples.map(x => x.dtMs).sort((a, b) => a - b)[Math.floor(samples.length / 2)] : null,
   sample: returnLine.slice(0, 3),
 };
