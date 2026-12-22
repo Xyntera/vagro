@@ -1,81 +1,93 @@
-/* An error after the response was sent must leave a record; an error before it must answer the client.
+/* An error after the response was sent must leave a record; an error before it must answer the client; a storage failure must not
+   answer with the driver's message.
 
-   WHY. The request wrapper's catch did nothing when headers were already on the wire - no response could be sent, so the error
-   vanished. That is the one case where the client cannot be told, so it is the case where the log is the only record. And when
-   headers were NOT sent, a send() that itself threw was swallowed by a bare `catch {}`, so the request ended with no response and
-   nothing saying why. Both halves are named now, and the count is exported to /api/health because a log line dies with the dyno. */
+   WHY THIS FILE CHANGED SHAPE. It used to slice reportRequestError out of server.js and run the copy through `new Function`,
+   injecting `send`, `isStorageDown` and `STORAGE_DOWN_MESSAGE`. Two things were wrong with that. The copy could not see its call
+   site, which is how a `ReferenceError` in the real handler shipped while this test passed. And the 503 case "drove" a stub
+   classifier the test itself supplied, so when the real classifier turned out to miss both of pg-pool's timeout shapes - the case
+   that reaches a player - this test could not have noticed. The handler is now a module built with the real dependencies, and this
+   test builds it the same way the server does.
+
+   The integration test at the bottom is the one that catches an error handler that errors: a real server, a real malformed body,
+   a bounded wait for a real answer. */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 
-const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-const start = server.indexOf('let RES_AFTER_SENT = 0;');
-assert.ok(start > 0, 'the counter exists in the server');
-const end = server.indexOf('\n}', server.indexOf('function reportRequestError(', start)) + 2;
-const src = server.slice(start, end);
+const require = createRequire(import.meta.url);
+const { createRequestErrorReporter } = require('../request-error.js');
+const { isStorageDown, STORAGE_DOWN_MESSAGE } = require('../db-error-code.js');
 
-/* the copy needs the two names the handler now uses, injected explicitly. This is the pattern's failure mode in the safe
-   direction: the moment reportRequestError gained a dependency, the sliced copy threw instead of quietly passing. */
-const DOWN = 'storage is unavailable, try again shortly';
-const make = (send, isDown = () => false) => new Function('send', 'isStorageDown', 'STORAGE_DOWN_MESSAGE', src +
-  '\nreturn { reportRequestError, get after() { return RES_AFTER_SENT; } };')(send, isDown, DOWN);
 const req = { method: 'GET' };
 const path = '/api/ping';
 
-/* headers already sent: no response is possible, so the record is the log and the counter */
-{
-  const sent = [];
+/* built exactly as server.js builds it: the real send, the real classifier, the real sentence, a counter */
+const make = (send) => {
+  let afterSent = 0;
   const logged = [];
+  const report = createRequestErrorReporter({
+    send, isStorageDown, storageMessage: STORAGE_DOWN_MESSAGE,
+    onAfterSent: () => { afterSent++; },
+    log: (...a) => logged.push(a.join(' ')),
+  });
+  return { report, logged, get afterSent() { return afterSent; } };
+};
+
+test('headers already sent: nothing is sent, and the record is the log and the counter', () => {
+  const sent = [];
   const r = make((res, code, body) => sent.push({ code, body }));
-  const original = console.error;
-  console.error = (...a) => logged.push(a.join(' '));
-  try {
-    const tooBig = r.reportRequestError(req, { headersSent: true }, path, new Error('boom after send'));
-    assert.equal(tooBig, false, 'an ordinary error is not a body-too-large');
-    assert.deepEqual(sent, [], 'nothing is sent once the headers are gone');
-    assert.equal(r.after, 1, 'the case is counted');
-    assert.match(logged.join('\n'), /request error after the response was sent: boom after send \(GET \/api\/ping\)/, 'and named in the log');
-  } finally { console.error = original; }
-}
+  const tooBig = r.report(req, { headersSent: true }, path, new Error('boom after send'));
+  assert.equal(tooBig, false, 'an ordinary error is not a body-too-large');
+  assert.deepEqual(sent, [], 'nothing is sent once the headers are gone');
+  assert.equal(r.afterSent, 1, 'the case is counted');
+  assert.match(r.logged.join('\n'), /request error after the response was sent: boom after send \(GET \/api\/ping\)/, 'and named in the log');
+});
 
-/* headers not sent: the client is answered, and a send that throws is recorded rather than swallowed */
-{
+test('headers not sent: the client is answered, and a send that throws is recorded rather than swallowed', () => {
   const sent = [];
-  const logged = [];
   const r = make((res, code, body) => { sent.push({ code, body }); if (code === 413) throw new Error('socket gone'); });
-  const original = console.error;
-  console.error = (...a) => logged.push(a.join(' '));
-  try {
-    assert.equal(r.reportRequestError(req, { headersSent: false }, path, new Error('body too large')), true, 'body too large is reported as such');
-    assert.deepEqual(sent, [{ code: 413, body: { error: 'body too large' } }], 'and the client gets the 413');
-    assert.match(logged.join('\n'), /could not send the error response: socket gone/, 'a send that throws is recorded, not swallowed');
-    assert.equal(r.after, 0, 'and it is not counted as a post-response error');
-  } finally { console.error = original; }
-}
+  assert.equal(r.report(req, { headersSent: false }, path, new Error('body too large')), true, 'body too large is reported as such');
+  assert.deepEqual(sent, [{ code: 413, body: { error: 'body too large' } }], 'and the client gets the 413');
+  assert.match(r.logged.join('\n'), /could not send the error response: socket gone/, 'a send that throws is recorded, not swallowed');
+  assert.equal(r.afterSent, 0, 'and it is not counted as a post-response error');
+});
 
-/* a connect failure is not a 400 with the driver's string in it */
-{
+test('a real pg-pool timeout answers the fixed sentence, through the real classifier', () => {
+  /* the two shapes pg-pool actually throws, taken from its source rather than invented: index.js:205 (queue wait) and :247
+     (connect timeout). Neither carries a code, which is why the first version of the classifier missed both. */
+  for (const err of [new Error('timeout exceeded when trying to connect'), new Error('Connection terminated due to connection timeout')]) {
+    const sent = [];
+    const r = make((res, code, body) => sent.push({ code, body }));
+    r.report(req, { headersSent: false }, path, err);
+    assert.deepEqual(sent, [{ code: 503, body: { error: STORAGE_DOWN_MESSAGE } }], 'a connect timeout is a 503 with the fixed sentence: ' + err.message);
+    assert.ok(!JSON.stringify(sent).includes('timeout exceeded'), 'and the driver text does not reach the client');
+  }
+});
+
+test('a refused connect answers the fixed sentence too', () => {
   const sent = [];
-  const r = make((res, code, body) => sent.push({ code, body }), () => true);
-  const original = console.error; console.error = () => {};
-  try {
-    assert.equal(r.reportRequestError(req, { headersSent: false }, path, Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' })), false, 'a connect failure is not a body-too-large');
-    assert.deepEqual(sent, [{ code: 503, body: { error: DOWN } }], 'the client gets a fixed sentence, not the driver string');
-    assert.ok(!JSON.stringify(sent).includes('10.0.0.7'), 'and no address reaches the response');
-  } finally { console.error = original; }
-}
+  const r = make((res, code, body) => sent.push({ code, body }));
+  r.report(req, { headersSent: false }, path, Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' }));
+  assert.deepEqual(sent, [{ code: 503, body: { error: STORAGE_DOWN_MESSAGE } }]);
+  assert.ok(!JSON.stringify(sent).includes('10.0.0.7'), 'no address reaches the response');
+});
 
-/* AND THE INTEGRATION, which the unit test above could not see: the catch used to pass a `url` that is scoped INSIDE the try, so
-   calling the helper from the catch threw a ReferenceError inside the error handler and the client got no response at all - the
-   request hung until the client gave up. That is the failure this whole test file is about, one level up: an error handler that
-   errors. So a real server, a real malformed body, and a bounded wait for a real answer. */
+test('an ordinary request error keeps its own message and its 400', () => {
+  const sent = [];
+  const r = make((res, code, body) => sent.push({ code, body }));
+  r.report(req, { headersSent: false }, path, new Error('unknown city'));
+  assert.deepEqual(sent, [{ code: 400, body: { error: 'unknown city' } }], 'the client still learns what was wrong with its request');
+});
+
+/* AND THE INTEGRATION, which none of the above can see: an error handler that errors leaves the client with no response at all.
+   A real server, a real malformed body, a bounded wait for a real answer. */
 test('a malformed body is answered, not hung', async (t) => {
   const { localServer } = await import('./support/local-server.mjs');
-  const base = await localServer(t);   /* t.after kills the child, which is why this needs a real test context */
+  const base = await localServer(t);
   const r = await fetch(base + '/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{not json', signal: AbortSignal.timeout(5000) });
   assert.ok(r.status >= 400 && r.status < 500, 'a malformed body gets a 4xx, not a hang: ' + r.status);
   const too = await fetch(base + '/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x'.repeat(6000) }), signal: AbortSignal.timeout(5000) });
   assert.ok(too.status >= 400 && too.status < 500, 'and so does a body past the limit: ' + too.status);
 });
 
-console.log('request errors: answered before the headers, recorded after them, never swallowed, and never a hang');
+console.log('request errors: answered before the headers, recorded after them, a storage failure named in a fixed sentence, and never a hang');
