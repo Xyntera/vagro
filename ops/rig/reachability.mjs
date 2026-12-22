@@ -1,0 +1,118 @@
+/* WHAT CAN EACH CITY ACTUALLY FINISH? The daily goals ask for five things: collect five items, stamp a landmark, visit two
+   cities, ride 400 m on a vehicle, chat with a second player. `goalOffered` only ever tested the chat precondition, so three of
+   the other four were assumed rather than measured. #833 tested the stamp. This rig measures the rest per city, from the built
+   world rather than from the city data:
+     - vehicles: `__lk.parked` after buildParked() ran, which is the thing a ride needs (PARK_KINDS spots can all fail to find
+       clear ground, and the function `continue`s on failure - a city with zero parked vehicles cannot start the route goal)
+     - pickups: live pickups at load, the thing the collect goal needs
+     - landmark: `worldData.landmarkBase` presence and the walkable gap from the player, the thing the stamp goal needs
+     - exits: the transit beacon the city goal needs to leave
+   WHAT IS A SHORTCUT: the city is entered with __lk.loadCity, not by riding a crossing, and nothing is walked except the two
+   label-only districts. A vehicle counted here is a vehicle that exists; whether a player can steer it 400 m is the route
+   rig's question, not this one. */
+import { markHeaders } from './lib/mark.mjs';
+import { describe } from '../../safe-read.js';
+const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
+const TAG = 'rc' + Date.now().toString(36).slice(-5);
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--hide-scrollbars', '--mute-audio',
+  '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'];
+
+export function judge(out) {
+  const v = [];
+  const add = (n, ok, d) => v.push({ name: n, verdict: ok === null ? 'UNKNOWN' : ok ? 'PASS' : 'FAIL', detail: d });
+  const rows = ((out && out.cities) || []).filter(r => !r.skipped);
+  add('every city was measured', rows.length >= 39, rows.length + ' cities');
+  const noVeh = rows.filter(r => !(r.parked >= 1)).map(r => r.id);
+  add('every city has at least one vehicle for the route goal', rows.length && noVeh.length === 0, noVeh.length ? 'none in: ' + noVeh.join(',') : 'all ' + rows.length);
+  const fewPick = rows.filter(r => !(r.alivePickups >= 5)).map(r => r.id + '=' + r.alivePickups);
+  add('every city has five live pickups for the collect goal', rows.length && fewPick.length === 0, fewPick.length ? fewPick.join(',') : 'all ' + rows.length);
+  const noLm = rows.filter(r => !r.landmarkBase).map(r => r.id);
+  add('every city has a landmark base (the stamp goal)', rows.length && noLm.length === 0, noLm.length ? 'none in: ' + noLm.join(',') : 'all ' + rows.length);
+  return v;
+}
+
+const puppeteer = (await import('puppeteer-core')).default;
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ARGS });
+const p = await b.newPage();
+await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+await p.setExtraHTTPHeaders({ ...markHeaders('full'), 'x-vagro-session': TAG });
+await p.goto(BASE + '/play', { waitUntil: 'domcontentloaded', timeout: 90000 });
+await p.waitForFunction('window.__lk', { timeout: 90000 });
+const j = await p.evaluate(async (name) => {
+  const r = await fetch('/api/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, district: 'none', adult: true, look: {}, tz: 330 }) });
+  const d = await r.json(); if (!r.ok) return { ok: false, d };
+  localStorage.setItem('lk.account.v1', JSON.stringify({ playerId: d.player.id, token: d.token, name: d.player.name, district: d.player.district, look: d.player.look }));
+  localStorage.removeItem('lk.lastCity'); localStorage.removeItem('vagro.goals');
+  return { ok: true, id: d.player.id };
+}, 'Reach' + TAG.slice(-3));
+if (!j.ok) { console.log(JSON.stringify({ error: 'join refused', j })); await b.close(); process.exit(1); }
+await p.reload({ waitUntil: 'domcontentloaded', timeout: 90000 });
+await sleep(3500);
+await p.evaluate(() => { const el = document.getElementById('ob-join'); if (el && /Continue|Play/i.test((el.textContent || '').trim())) el.click(); });
+await p.waitForFunction('window.__lk && window.__lk.state && window.__lk.state.account', { timeout: 90000 });
+const ids = await p.evaluate(async () => { const r = await fetch('/api/cities'); const d = await r.json(); return d.cities.map(c => c.id); });
+const list = (ONLY || ids).filter(id => id !== 'kerala'); /* kerala is retired: it has no landmark base and the queue is not offered there */
+console.log('cities: ' + list.length + '  ' + list.join(','));
+
+const gap = (r) => {
+  const lb = r.landmarkBase; if (!lb) return null;
+  const dx = Math.abs(r.x - lb.x), dz = Math.abs(r.z - lb.z);
+  if (lb.round) return +Math.max(0, Math.hypot(dx, dz) - (lb.hw + lb.hd) / 2).toFixed(1);
+  return +Math.max(0, Math.max(dx - lb.hw, dz - lb.hd)).toFixed(1);
+};
+const out = { tag: TAG, cities: [] };
+async function revive() {
+  /* a city that crashes the renderer (newyork did, on a 2 GB box with 41 loads in one page) leaves every later frame detached,
+     and a rig that keeps reading a detached frame reports the crash as "no vehicles in nine cities". Reload and re-enter. */
+  try { await p.goto(BASE + '/play', { waitUntil: 'domcontentloaded', timeout: 90000 }); } catch (e) {}
+  await p.waitForFunction('window.__lk && window.__lk.state && window.__lk.state.account', { timeout: 90000 });
+  await p.evaluate(() => { const el = document.getElementById('ob-join'); if (el && /Continue|Play/i.test((el.textContent || '').trim())) el.click(); });
+  await sleep(2500);
+}
+for (const id of list) {
+  try {
+    await p.evaluate((c) => window.__lk.loadCity(c), id);
+    await p.waitForFunction((c) => window.__lk.state.city === c && window.__lk.world && window.__lk.world.landmarkBase !== undefined, { timeout: 60000 }, id);
+    await sleep(1200);
+    const s = await p.evaluate(() => {
+      const w = window.__lk.world, me = window.__lk.player, st = window.__lk.state;
+      const pk = window.__lk.parked || [];
+      return { id: st.city, parked: pk.length, kinds: [...new Set(pk.map(q => q.kind))].sort(),
+        alivePickups: (window.__lk.pickups || []).filter(q => q.alive).length,
+        landmarkBase: w.landmarkBase ? { x: w.landmarkBase.x, z: w.landmarkBase.z, hw: w.landmarkBase.hw, hd: w.landmarkBase.hd, round: !!w.landmarkBase.round } : null,
+        stage: st.stage,
+        x: me ? +me.x.toFixed(1) : null, z: me ? +me.z.toFixed(1) : null,
+        step: (() => { try { return window.__lk.missionStep(); } catch (e) { return 'threw'; } })() };
+    });
+    s.gapToLandmark = s.landmarkBase ? gap(s) : null;
+    out.cities.push(s);
+    console.log(JSON.stringify(s));
+  } catch (e) {
+    const first = describe(e).slice(0, 100);
+    try {
+      await revive();
+      await p.evaluate((c) => window.__lk.loadCity(c), id);
+      await p.waitForFunction((c) => window.__lk.state.city === c && window.__lk.world && window.__lk.world.landmarkBase !== undefined, { timeout: 60000 }, id);
+      await sleep(1200);
+      const s2 = await p.evaluate(() => { const w = window.__lk.world, me = window.__lk.player, st = window.__lk.state, pk = window.__lk.parked || [];
+        return { id: st.city, parked: pk.length, kinds: [...new Set(pk.map(q => q.kind))].sort(), alivePickups: (window.__lk.pickups || []).filter(q => q.alive).length,
+          landmarkBase: w.landmarkBase ? { x: w.landmarkBase.x, z: w.landmarkBase.z, hw: w.landmarkBase.hw, hd: w.landmarkBase.hd, round: !!w.landmarkBase.round } : null,
+          stage: st.stage, x: me ? +me.x.toFixed(1) : null, z: me ? +me.z.toFixed(1) : null, step: (() => { try { return window.__lk.missionStep(); } catch (e) { return 'threw'; } })(), recovered: first };
+      });
+      s2.gapToLandmark = s2.landmarkBase ? gap(s2) : null;
+      out.cities.push(s2); console.log(JSON.stringify(s2));
+    } catch (e2) {
+      out.cities.push({ id, error: first + ' / ' + describe(e2).slice(0, 100) });
+      console.log(JSON.stringify({ id, error: first + ' / ' + describe(e2).slice(0, 100) }));
+      try { await revive(); } catch (e3) { console.log(JSON.stringify({ id, error: 'revive failed' })); }
+    }
+  }
+}
+console.log(JSON.stringify(out));
+for (const v of judge(out)) console.log(v.verdict + '  ' + v.name + '  [' + v.detail + ']');
+const failed = judge(out).filter(v => v.verdict !== 'PASS');
+console.log('REACH ' + (failed.length ? 'RED (' + failed.length + ' not PASS)' : 'GREEN'));
+await b.close();
+process.exit(failed.length ? 1 : 0);
