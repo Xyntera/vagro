@@ -30,7 +30,10 @@ test('the count carries the nearest live item distance', () => {
 
 test('both places that draw the line use the helper', () => {
   const draws = app.match(/collectCountText\(/g) || [];
-  assert.equal(draws.length, 3, 'one definition and two call sites, got ' + draws.length);
+  /* #1424zh the count moved 3 -> 4 when the return line started carrying the direction in its count slot: one definition and
+     three call sites. The number is pinned so a drawer that stops using the helper is caught, so it moves with a call site. */
+  assert.equal(draws.length, 4, 'one definition and three call sites, got ' + draws.length);
+  assert.match(app, /dir = collectCountText\(goalStateFast\(\)\.n\.collect \|\| 0, cg \? cg\[2\] : 5\)/, 'the return line carries the direction while it holds the label');
   assert.match(app, /const cntTxt = collectCountText\(have, cg \? cg\[2\] : 5\);/, 'the branch the player actually sees while the queue is on collect');
   assert.match(app, /pick\[0\] === 'collect' \? collectCountText\(n, pick\[2\]\) : n \+ '\/' \+ pick\[2\]/, 'and the fall-through branch');
 });
