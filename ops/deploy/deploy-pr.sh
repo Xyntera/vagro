@@ -50,23 +50,9 @@ PYX
   # boot to decide which chunks to modulepreload - a parse of a build artifact, and a guess that would quietly go wrong the day the
   # bundler changed how it emits imports. esbuild already knows the static import graph, so it writes it here and the server reads it:
   # one step produces both the bundle and the list of what the bundle will fetch, so they cannot disagree.
-  python3 - "$T" /tmp/esbuild-meta.json <<'PYM' || return 1
-import json, os, sys
-root, metap = sys.argv[1], sys.argv[2]
-outs = json.load(open(metap))['outputs']
-entry = next((v for k, v in outs.items() if os.path.basename(k) == 'app.js'), None)
-seen, order = set(), []
-def walk(node):
-    for imp in node.get('imports', []):
-        if imp.get('kind') != 'import-statement': continue
-        base = os.path.basename(imp.get('path', ''))
-        if not base.startswith('chunk-') or base in seen: continue
-        seen.add(base); order.append(base)
-        if imp.get('path') in outs: walk(outs[imp['path']])
-if entry: walk(entry)
-json.dump(sorted(order), open(os.path.join(root, 'dist', 'preload.json'), 'w'))
-print('preload manifest: %d chunk(s)' % len(order))
-PYM
+  # #1424y the manifest is written by a node step rather than a heredoc, so the shape it writes is pinned by a test
+  # (tests/1424y-preload-manifest.test.mjs) and it can carry what the bundle was built from. See that file for why.
+  node "$DEPLOY_DIR/preload-manifest.mjs" "$T" /tmp/esbuild-meta.json || return 1
 }
 
 build_dist() {
@@ -104,13 +90,28 @@ verify_dist() {
   rm -rf "$V"; mkdir -p "$V" || return 1
   git archive HEAD public | tar -x -C "$V" || { echo "BLOCKED: could not extract the committed tree"; rm -rf "$V"; return 1; }
   build_tree "$V/public" || { echo "BLOCKED: the committed tree does not build"; rm -rf "$V"; return 1; }
-  local D; D=$(diff -rq "$V/public/dist" public/dist 2>&1 | head -8)
+  # #1424y preload.json is EXCLUDED from the byte diff and compared structurally instead. It carries built_from and built_at, which
+  # are facts about the run: the committed manifest was written by the build that ran on the source commit, and this one by a build
+  # running on the dist commit a few seconds later. They are supposed to differ. What must not differ is the chunk list - a stale or
+  # hand-edited manifest still fails here, which is the thing this check exists for.
+  local D; D=$(diff -rq -x preload.json "$V/public/dist" public/dist 2>&1 | head -8)
   if [ -n "$D" ]; then
     echo "BLOCKED: the committed bundle is not what a fresh build of this commit produces. Either the bundle in the commit is stale or hand-edited, or the build stopped being deterministic (esbuild hashing, or a staging path that differs between the two builds):"
     echo "$D"
     rm -rf "$V"; return 1
   fi
-  rm -rf "$V"; echo "bundle verified: a fresh build of $(git rev-parse --short HEAD) matches the committed dist"
+  local MC; MC=$(python3 -c "
+import json,sys
+def chunks(p):
+    m=json.load(open(p)); return sorted(m.get('chunks') if isinstance(m,dict) else (m or []))
+a,b=chunks(sys.argv[1]),chunks(sys.argv[2])
+print('match' if a==b else 'MISMATCH %s vs %s' % (a,b))
+" "$V/public/dist/preload.json" public/dist/preload.json 2>&1)
+  if [ "$MC" != "match" ]; then
+    echo "BLOCKED: the committed preload manifest does not list the chunks a fresh build produces: $MC"
+    rm -rf "$V"; return 1
+  fi
+  rm -rf "$V"; echo "bundle verified: a fresh build of $(git rev-parse --short HEAD) matches the committed dist, and its preload manifest lists the same chunks"
 }
 
 # #493 a syntax error must fail in the first second, not at the bundle step: the fastest possible failure was happening last.

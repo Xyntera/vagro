@@ -66,29 +66,38 @@ That is what #441d did, merged as d41483a.
 A merge from a write-level collaborator can also land while a deploy is in flight, so re-check main's head between
 half one and half two, not only at the start.
 
-## The build's chunk names are not stable, so a bundle hash is not a liveness proof (2026-12-21)
+## The build's chunk names are not stable, so a bundle hash is not a liveness proof (2026-12-21, amended 2026-12-22)
 
-The build is not deterministic in its chunk names. Two gate runs over identical source produced two different sets of
-`chunk-XXXXXXXX.js` names on 2026-12-21, with `public/dist/app.js` byte-identical at 521,014 bytes once the names are
-normalised. The names are graph-derived rather than content-derived, so an unchanged source can still produce new ones.
+The build produces different chunk names for identical source. Two gate runs over the same tree on 2026-12-21 produced two
+different sets of `chunk-XXXXXXXX.js` names, with `public/dist/app.js` byte-identical at 521,014 bytes once the names are
+normalised. The cause is in the gate rather than in the source: esbuild's chunk hash includes the chunk's path, and `#488` gives
+every run its own staging suffix so two runs cannot clobber each other's half-written tree. Identical source therefore produces new
+names on every gate run, by design.
 
 Three things follow, and all three are in the loop as it runs today:
 
-- **Every gate run commits a `public/dist` churn.** A typical one is 16 files, 12 insertions and 12 deletions: chunk
-  renames plus the references to them in `dist/app.js` and `preload.json`. The served code does not change.
-- **A plan-only pull request moves the served bundle.** A document-only change still carries a rebuilt `public/dist`, so
-  the bundle's filenames change on merge even though nothing a player runs changed.
+- **Every gate run commits a `public/dist` churn.** A typical one is 16 files, 12 insertions and 12 deletions: chunk renames plus
+  the references to them in `dist/app.js` and `preload.json`. The served code does not change.
+- **A plan-only pull request moves the served bundle.** A document-only change still carries a rebuilt `public/dist`, so the
+  bundle's filenames change on merge even though nothing a player runs changed.
 - **A raw bundle hash is a proof with a shelf life.** Comparing the hash of the served `/dist/app.js` to the hash of
-  `public/dist/app.js` at the merged commit was used to show that #787 and #790 were live. It was true when it was
-  measured, and it stops being true at the next rebuild of the same source, because the names move.
+  `public/dist/app.js` at the merged commit was used to show that #787 and #790 were live. It was true when it was measured, and it
+  stops being true at the next rebuild of the same source, because the names move.
 
-What to do until the durable check lands:
+### What answers the question now
 
-- Compare **normalised** content: strip `chunk-XXXXXXXX.js` to `chunk-X.js` on both sides, then compare. That answers
-  "is the served code the merged code" without depending on names.
-- Pin the hash actually served at `/dist/app.js` into the deploy tail at deploy time. That records what went out, which
-  a rebuild cannot change after the fact.
+The bundle carries its own record of where it came from. `ops/deploy/preload-manifest.mjs` writes `dist/preload.json` in the same
+step that writes the bundle - `{chunks, built_from, built_at}`, where `built_from` is the commit the build ran from - and
+`ops/deploy/liveness.sh <sha>` asks two questions of the live site:
 
-The durable check is one line of build output away, and it is queued: the build already writes `public/dist/preload.json`
-from esbuild's metafile (`server.js:1570-1575`), so the same step can add `commit` and `built_at`, and liveness becomes
-"fetch `/dist/preload.json` live and compare `commit` to the merge sha". A check that cannot decay beats a hash that does.
+    ops/deploy/liveness.sh <merge-sha>          # exit 0 PASS, 1 FAIL, 2 usage
+
+1. **Did the code that produced the served bundle come from this history?** `built_from` must be the sha or an ancestor of it. A
+   manifest that cannot name a commit is a FAIL, not a pass with a caveat.
+2. **Is the served bundle that commit's?** `/dist/app.js` compared with `public/dist/app.js` at the sha, chunk names normalised, so
+   a rename cannot fail it and a code change cannot pass it.
+
+It prints one line - `liveness sha=... built_from=... built_at=... chunks=N app=match verdict=PASS` - so the deploy tail can quote
+it. `built_from` is the source commit, not the merge sha: the gate commits the source, builds, then commits the dist, so the sha
+that finally merges is one commit later than the one the bundle was built from. That is why the check is "this sha or behind it"
+rather than equality.
