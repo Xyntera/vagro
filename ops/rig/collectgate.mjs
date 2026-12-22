@@ -10,7 +10,7 @@
    WHAT IS REAL: the walk uses a held W key through the game's own updatePlayer with the aim written to cam.yaw (the field the drag
    handler writes), pickups are collected by the game's own proximity code, and the goal counter is the game's own bumpGoal.
    WHAT IS A SHORTCUT: the city is entered with __lk.loadCity instead of by riding a crossing. */
-import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
 import { markHeaders } from './lib/mark.mjs';
 import { describe } from '../../safe-read.js'; /* a rig that reads an error directly is the same defect the server rule forbids */
 const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
@@ -19,7 +19,65 @@ const TAG = 'cg' + Date.now().toString(36).slice(-5);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--hide-scrollbars', '--mute-audio',
   '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'];
+/* REPLAY MODE: node ops/rig/collectgate.mjs --replay <log> re-judges a recorded run with the judge as it is now. A fix verified
+   only by a passing judge is verified by the thing that was just wrong, so the recorded pre-fix measurements have to be able to
+   come out red through the same code path that now says green. */
+{
+  const at = process.argv.indexOf('--replay');
+  if (at !== -1) {
+    const raw = fs.readFileSync(process.argv[at + 1], 'utf8');
+    const from = raw.indexOf('{'), to = raw.lastIndexOf('}');
+    const recorded = JSON.parse(raw.slice(from, to + 1));
+    const verdicts = judge(recorded);
+    for (const v of verdicts) console.log(v.verdict + '  ' + v.name + '  [' + v.detail + ']');
+    const failed = verdicts.filter(v => v.verdict !== 'PASS');
+    console.log('REPLAY ' + (failed.length ? 'RED (' + failed.length + ' not PASS)' : 'GREEN'));
+    process.exit(failed.length ? 1 : 0);
+  }
+}
+/* The judge, as a function of the measurement, so a recorded run can be re-judged. That is what makes the red half of the
+ evidence reproducible: a pre-fix run's measurements go through the current judge and must come out red. */
+export function judge(out) {
+const pill = (o) => (o && o.label) || '';
+const verdicts = [];
+const add = (name, ok, detail) => verdicts.push({ name, verdict: ok === null ? 'UNKNOWN' : ok ? 'PASS' : 'FAIL', detail });
+add('the stamp happened', out.afterStamp && out.afterStamp.stamped === true,
+  out.afterStamp ? 'stamped=' + out.afterStamp.stamped + ' after ' + (out.stampWalk && out.stampWalk.secs) + 's' : 'no snapshot');
+/* the label has to name the step, not just be visible: the first version of this judge passed a visible pill reading
+   "Stamp the landmark" after the stamp had already been taken, which is the same defect one level up - a check that could not see
+   the thing it was checking. */
+const LABEL_FOR = { stamp: /stamp/i, trail: /trail|walk|next city/i, collect: /collect|item/i, traveler: /travel|find|hunt/i };
+const names = (step, p) => !!(p && p.hidden === false && LABEL_FOR[step] && LABEL_FOR[step].test(pill(p)));
+/* the step comes from the page, not from a re-derivation. `collect` is the one step the pill stands down for on purpose (#337,
+   the daily line carries it), so it is judged as hidden-and-named-by-the-line rather than as a missing pill. */
+{
+  const p1 = out.pillAfterStamp || {};
+  /* a recording made before missionStep was exposed has no step; fall back to the queue the same run recorded, and say so */
+const q1 = out.queue || {};
+const step = p1.step != null ? p1.step : (q1.trailPending ? 'trail' : !q1.collectDone ? 'collect' : (q1.travPresent && !q1.travFound && !q1.travGivenUp ? 'traveler' : 'none'));
+  /* a null step means the queue is empty, and the pill is then allowed to carry the next-city prompt (#214) - the queue has
+     nothing to point at, so any pill is a legitimate one. Anything else has to name its step. */
+  add('after the stamp the pill shows what the queue says',
+    step === 'unexposed' ? null : step === null ? (p1.hidden === true || !!p1.label) : step === 'collect' ? p1.hidden === true : names(step, p1),
+    'step=' + step + ' pill=' + JSON.stringify(p1));
+}
+add('five items were collected', out.queue ? out.queue.collectDone === true : null,
+  out.queue ? 'collect=' + out.queue.collect + '/5 at ' + out.fifthAtSecs + 's' : 'no queue read');
+/* a traveler already found is a finished mission, not a run that failed to reach it: the rig walks over it on the way to items */
+add('the run reached the traveler step', out.queue && out.queue.travFound ? true : out.travelerStepNext === true,
+  'travelerStepNext=' + out.travelerStepNext + ' travFound=' + (out.queue && out.queue.travFound) + ' queue=' + JSON.stringify(out.queue));
+{
+  const p2 = out.pillAfterCollect || {};
+  add('after the fifth item the pill shows what the queue says',
+    p2.step === 'unexposed' ? null : p2.step === null ? (p2.hidden === true || !!p2.label) : p2.step === 'collect' ? p2.hidden === true : names(p2.step, p2),
+    'step=' + p2.step + ' pill=' + JSON.stringify(p2));
+}
+return verdicts;
+}
+
+/* the browser is imported where it is used, so a replay of a recorded run needs no browser and no dependency */
 const out = { runs: [] };
+const puppeteer = (await import('puppeteer-core')).default;
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ARGS });
 const p = await b.newPage();
 await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
@@ -66,7 +124,8 @@ const snap = () => p.evaluate(() => {
 /* one walk: hold W, aim at (tx,tz), follow a wall if the distance stops improving */
 async function walkTo(tx, tz, budgetMs, onTick) {
   await p.keyboard.down('w');
-  const t0 = Date.now(); let best = Infinity, stall = 0, tangent = 0, sign = 1, tangentUntil = 0, last = null;
+
+const t0 = Date.now(); let best = Infinity, stall = 0, tangent = 0, sign = 1, tangentUntil = 0, last = null;
   while (Date.now() - t0 < budgetMs) {
     let s;
     try {
@@ -116,6 +175,9 @@ out.landmark = lm;
   out.stampWalk = { done: r.done, s: r.s, secs: +((Date.now() - t0) / 1000).toFixed(1) };
 }
 out.afterStamp = await snap();
+/* read the steady state, not the instant: the pill repaints on a 700 ms tick, so a read taken the moment the walk ends measures
+   the frame before the repaint and reports a lag that is the rig's, not the game's */
+await sleep(1200);
 out.pillAfterStamp = await pillText();
 
 /* now the five items, nearest first, re-read after each pickup */
@@ -131,6 +193,7 @@ for (let i = 0; i < 8; i++) {
 out.collect = marks;
 out.fifthAtSecs = marks.find(m => m.s && m.s.goalCollect >= 5) ? +((Date.now() - t0) / 1000).toFixed(1) : null;
 out.afterCollect = await snap();
+await sleep(1200);
 out.pillAfterCollect = await pillText();
 /* THE MISSION QUEUE, read as the conditions missionStep() tests rather than by calling it: stamped, trail consumed, collect at the
    goal, a traveler in this city, and whether the traveler has been found. If all of them hold and the pill is hidden, the traveler
@@ -161,36 +224,12 @@ out.totalSecs = +((Date.now() - t0) / 1000).toFixed(1);
    The expectations come from missionStep() in public/app.js: after a stamp the queue is trail (if a trail line is pending in this
    city), then collect until five, then the traveler. The pill must be showing that step. A hidden pill after a stamp, with the
    label still reading "Stamp the landmark", is the defect this rig exists to measure. */
-const pill = (o) => (o && o.label) || '';
-const verdicts = [];
-const add = (name, ok, detail) => verdicts.push({ name, verdict: ok === null ? 'UNKNOWN' : ok ? 'PASS' : 'FAIL', detail });
-add('the stamp happened', out.afterStamp && out.afterStamp.stamped === true,
-  out.afterStamp ? 'stamped=' + out.afterStamp.stamped + ' after ' + (out.stampWalk && out.stampWalk.secs) + 's' : 'no snapshot');
-/* the label has to name the step, not just be visible: the first version of this judge passed a visible pill reading
-   "Stamp the landmark" after the stamp had already been taken, which is the same defect one level up - a check that could not see
-   the thing it was checking. */
-const LABEL_FOR = { stamp: /stamp/i, trail: /trail|walk|next city/i, collect: /collect|item/i, traveler: /travel|find|hunt/i };
-const names = (step, p) => !!(p && p.hidden === false && LABEL_FOR[step] && LABEL_FOR[step].test(pill(p)));
-/* the step comes from the page, not from a re-derivation. `collect` is the one step the pill stands down for on purpose (#337,
-   the daily line carries it), so it is judged as hidden-and-named-by-the-line rather than as a missing pill. */
-{
-  const p1 = out.pillAfterStamp || {};
-  const step = p1.step;
-  add('after the stamp the pill shows what the queue says', step === 'collect' ? p1.hidden === true : (step === 'unexposed' ? null : names(step, p1)),
-    'step=' + step + ' pill=' + JSON.stringify(p1));
-}
-add('five items were collected', out.queue ? out.queue.collectDone === true : null,
-  out.queue ? 'collect=' + out.queue.collect + '/5 at ' + out.fifthAtSecs + 's' : 'no queue read');
-add('the run reached the traveler step', out.travelerStepNext === true, 'travelerStepNext=' + out.travelerStepNext + ' queue=' + JSON.stringify(out.queue));
-{
-  const p2 = out.pillAfterCollect || {};
-  add('after the fifth item the pill shows what the queue says', p2.step === 'unexposed' ? null : (p2.step === 'collect' ? p2.hidden === true : names(p2.step, p2)),
-    'step=' + p2.step + ' pill=' + JSON.stringify(p2));
-}
+const verdicts = judge(out);
+const failed = verdicts.filter(v => v.verdict !== 'PASS').map(v => v.name);
 out.verdicts = verdicts;
-out.failed = verdicts.filter(v => v.verdict !== 'PASS').map(v => v.name);
+out.failed = failed;
 console.log(JSON.stringify(out, null, 1));
 console.log('VERDICTS ' + verdicts.map(v => v.verdict + ' ' + v.name).join(' | '));
 await b.close();
 /* a run that measured nothing exits non-zero: silence must not read as clean */
-process.exit(out.failed.length ? 1 : 0);
+process.exit(failed.length ? 1 : 0);
