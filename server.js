@@ -7,7 +7,9 @@ const { isLocalHost, dbHostsOf } = require('./db-host.js'); /* #601 one definiti
    module that cannot load must look like a failed deploy, so it loads before anything can catch it. */
 const { createPresence } = require('./presence'); /* #1424y the count's bound, its floor and its age, in one place a test can drive */
 const { dbErrorCode, isStorageDown, STORAGE_DOWN_MESSAGE } = require('./db-error-code');
-const { createRequestErrorReporter } = require('./request-error'); /* #1424zg a failure on /api/health is a code, never the driver's message */
+const { createRequestErrorReporter } = require('./request-error');
+/* #1424zg a failure on /api/health is a code, never the driver's message */
+const { str, describe } = require('./safe-read'); /* every read of an unknown object's message, name or code goes through one guarded reader */
 /**
  * Little Kerala - independent full-stack recreation (UI + API in one app).
  * Serves the game from ./public and the JSON API under /api.
@@ -103,7 +105,7 @@ let eventsDirty = false;
 const pendingEventDeletes = []; // id batches whose delete write failed; retried by reconcile, capped
 let reconcileTimer = null, reconcileStep = 0;
 const eventWrite = Events.serialWriter(err => {
-  eventsDirty = true; console.error('event persist failed:', err.message); scheduleEventReconcile();
+  eventsDirty = true; console.error('event persist failed:', describe(err)); scheduleEventReconcile();
 });
 async function reconcileEvents() {
   await Events.reconcileShows(eventsDb, store, pendingEventDeletes);
@@ -361,7 +363,7 @@ async function initPostgres(databaseUrl) {
   await boot.end();
   pool = new Pool({ connectionString: databaseUrl, ssl, max: 5, statement_timeout: 5000, query_timeout: 5000, connectionTimeoutMillis: 5000 });
   // an error on an idle pool client (dropped connection, database restart) must not crash the server
-  pool.on('error', err => console.error('postgres idle client error:', err.message));
+  pool.on('error', err => console.error('postgres idle client error:', describe(err)));
   return {
     kind: 'postgres',
     showStore: true,
@@ -1100,7 +1102,7 @@ async function persistGame(g) {
   const k = gameKey(g);
   if (g._k === k) return;
   g._k = k;
-  try { await store.saveGame(g); } catch (e) { console.error('ludo save failed', e.message); }
+  try { await store.saveGame(g); } catch (e) { console.error('ludo save failed', describe(e)); }
 }
 async function loadLudo() {
   try {
@@ -1110,7 +1112,7 @@ async function loadLudo() {
       if (g.status === 'finished') for (const p of g.players) if (p && !p.bot && !playerGame.has(p.pid)) playerGame.set(p.pid, g.id);
     }
     console.log('ludo games restored:', ludoGames.size);
-  } catch (e) { console.error('ludo load failed', e.message); }
+  } catch (e) { console.error('ludo load failed', describe(e)); }
 }
 
 async function loadEvents() {
@@ -1124,7 +1126,7 @@ async function loadEvents() {
     }
     await store.purgeShows(cut); // retention: delete rows 10 minutes after end/cancel
     if (restored) console.log('events: restored', restored, 'show(s) from', store.kind);
-  } catch (err) { console.error('events restore failed (shows run in-memory only):', err.message); }
+  } catch (err) { console.error('events restore failed (shows run in-memory only):', describe(err)); }
 }
 function sweepGames(now) {
   for (const [id, g] of ludoGames) {
@@ -2036,7 +2038,7 @@ async function handleApi(req, res, url, parts) {
            answered with the same 409 the pre-check gives. Same class as the "Someone got there first" fix: a player never reads a
            diagnostic. */
         try { await store.setHandle(player.id, h); }
-        catch (e) { if (e && e.code === '23505') return send(res, 409, { error: 'That handle is taken' }); throw e; }
+        catch (e) { if (str(e, 'code') === '23505') return send(res, 409, { error: 'That handle is taken' }); throw e; }
         return send(res, 200, { ok: true, handle: h });
       }
       if (action === 'friends') {
@@ -2347,7 +2349,7 @@ async function handleApi(req, res, url, parts) {
         if (sub === 'roll') Ludo.roll(g, now);
         else if (sub === 'move') { const body = await readBody(req); const pc = Number(body.piece); if (!Number.isInteger(pc)) throw new Error('piece must be 0-3'); Ludo.move(g, pc, now); }
         else return send(res, 404, { error: 'unknown ludo action' });
-      } catch (e) { return send(res, 409, { error: e.message, game: Ludo.view(g, player.id) }); }
+      } catch (e) { return send(res, 409, { error: str(e, 'message'), game: Ludo.view(g, player.id) }); }
       Ludo.advance(g, now);
       await persistGame(g);
       await ludoReward(g, player);
@@ -2390,7 +2392,7 @@ async function handleApi(req, res, url, parts) {
       }
       if (sub === 'submit') {
         const body = await readBody(req);
-        try { Echo.submit(g, player.id, body && body.seq, now); } catch (e) { return send(res, 409, { error: e.message, game: Echo.view(g, player.id) }); }
+        try { Echo.submit(g, player.id, body && body.seq, now); } catch (e) { return send(res, 409, { error: str(e, 'message'), game: Echo.view(g, player.id) }); }
         Echo.advance(g, now);
         return send(res, 200, { game: Echo.view(g, player.id) });
       }
@@ -2434,7 +2436,7 @@ async function handleApi(req, res, url, parts) {
       }
       if (sub === 'tap') {
         const body = await readBody(req);
-        try { Freeze.freeze(g, player.id, now, body && body.reactionMs); } catch (e) { return send(res, 409, { error: e.message, game: Freeze.view(g, player.id) }); }
+        try { Freeze.freeze(g, player.id, now, body && body.reactionMs); } catch (e) { return send(res, 409, { error: str(e, 'message'), game: Freeze.view(g, player.id) }); }
         Freeze.advance(g, now);
         return send(res, 200, { game: Freeze.view(g, player.id) });
       }
@@ -2977,7 +2979,7 @@ async function handleApi(req, res, url, parts) {
   if (req.method === 'POST' && url.pathname === '/api/share') {
     /* #399 the picture comes from the player's own screen: JPEG only, 300 KB ceiling, real accounts only, one link per card */
     let body;
-    try { body = await readBody(req, 460000); } catch (e) { return send(res, e && e.message === 'body too large' ? 413 : 400, { error: 'share body too large' }); }
+    try { body = await readBody(req, 460000); } catch (e) { return send(res, str(e, 'message') === 'body too large' ? 413 : 400, { error: 'share body too large' }); }
     const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ''));
     const pid = String(body.playerId || '');
     const pl = pid ? await store.getPlayer(pid) : null;
@@ -3112,7 +3114,7 @@ async function eventPresence(now) {
   for (const e of eventsDb.values()) if (!e.cancelled && e.endsAt > now) { ids.add(e.host.id); for (const id of e.dancers.keys()) ids.add(id); for (const id of e.audience) ids.add(id); }
   let rows = [];
   try { rows = await store.activePlayersByIds([...ids]); } // narrow: only show members, never the whole active world
-  catch (err) { console.error('event presence lookup failed (counts degrade, shows keep running):', err.message); }
+  catch (err) { console.error('event presence lookup failed (counts degrade, shows keep running):', describe(err)); }
   for (const [id, s] of citySeenAt) if (s.t < now - Events.HOST_GRACE_MS * 2) citySeenAt.delete(id);
   return Events.buildPresence(rows, citySeenAt, now, PRESENCE_TTL_MS);
 }
@@ -3147,7 +3149,7 @@ async function main() {
   { const refusal = suiteDbRefusal(process.env.DATABASE_URL); if (refusal) { console.error('REFUSING: ' + refusal); process.exit(2); } }
   store = process.env.DATABASE_URL ? await initPostgres(process.env.DATABASE_URL) : initJson(DATA_FILE);
   if (store.integrityReport) { /* #20 nightly integrity log: one line, counts only (no names, ids or tokens) */
-    const runIntegrity = async () => { try { const r = await store.integrityReport(); const bad = r.negative_points + r.missing_token + r.missing_name + r.verified_without_wallet + (r.unmarked_qa_named || 0) + (r.duplicate_handles || 0); /* #448 an unmarked QA row is a person to every count, so the line says ATTENTION */ console.log('[integrity] ' + (bad ? 'ATTENTION ' : 'ok ') + JSON.stringify(r)); } catch (e) { console.log('[integrity] check failed: ' + String(e && e.message || e).slice(0, 120)); } };
+    const runIntegrity = async () => { try { const r = await store.integrityReport(); const bad = r.negative_points + r.missing_token + r.missing_name + r.verified_without_wallet + (r.unmarked_qa_named || 0) + (r.duplicate_handles || 0); /* #448 an unmarked QA row is a person to every count, so the line says ATTENTION */ console.log('[integrity] ' + (bad ? 'ATTENTION ' : 'ok ') + JSON.stringify(r)); } catch (e) { console.log('[integrity] check failed: ' + describe(e).slice(0, 120)); } };
     setTimeout(runIntegrity, 60 * 1000).unref(); setInterval(runIntegrity, 24 * 60 * 60 * 1000).unref();
   }
   Events.setChangeSink(ch => {
@@ -3175,7 +3177,7 @@ async function main() {
   }, purgeEvery).unref();
   { // DM retention: delete messages older than DM_RETENTION_DAYS at boot and then every sweep (DM_PURGE_SWEEP_MS, default 1 h).
     // With SOCIAL off the sweep still runs if dm_messages already exists (after a switch-off), so the expiry promise survives it; a fresh OFF install never creates the table.
-    const dmPurge = async () => { try { if (!SOCIAL && !(await store.hasDmTable())) return; dmPurgeState.active = true; const n = await store.purgeDms(dmCutoff()); dmPurgeState.lastOkAt = new Date().toISOString(); dmPurgeState.deleted += n; if (n) console.log('dm: deleted', n, 'message(s) past the', DM_RETENTION_DAYS, 'day retention'); } catch (e) { dmPurgeState.failures++; dmPurgeState.lastError = dbErrorCode(e); console.error('dm purge failed:', dbErrorCode(e), String((e && e.message) || e).slice(0, 200)); } };
+    const dmPurge = async () => { try { if (!SOCIAL && !(await store.hasDmTable())) return; dmPurgeState.active = true; const n = await store.purgeDms(dmCutoff()); dmPurgeState.lastOkAt = new Date().toISOString(); dmPurgeState.deleted += n; if (n) console.log('dm: deleted', n, 'message(s) past the', DM_RETENTION_DAYS, 'day retention'); } catch (e) { dmPurgeState.failures++; dmPurgeState.lastError = dbErrorCode(e); console.error('dm purge failed:', dbErrorCode(e), describe(e).slice(0, 200)); } };
     await dmPurge(); setInterval(dmPurge, +process.env.DM_PURGE_SWEEP_MS > 0 ? +process.env.DM_PURGE_SWEEP_MS : 3600000).unref();
   }
   await loadLudo();
@@ -3271,7 +3273,7 @@ async function main() {
       return send(res, 405, { error: 'method not allowed' });
     } catch (err) {
       const tooBig = reportRequestError(req, res, req.url, err);
-      if (tooBig || (err && err.message === 'request timeout')) res.on('finish', () => req.destroy());
+      if (tooBig || str(err, 'message') === 'request timeout') res.on('finish', () => req.destroy());
     }
   });
   server.listen(PORT, () => {
