@@ -1694,7 +1694,17 @@ function syncDailyLine() {
   const heldTooLong = !!(state._remember && state._remember.heldAt && (Date.now() - state._remember.heldAt) > 10000);
   if (state._remember && (!collectHasTarget() || heldTooLong)) { const rl = $('daily-label'), rc = $('daily-count'), t = rememberLine(state._streakN);
     if (rl && rl.textContent !== t) rl.textContent = t;
-    if (rc && rc.textContent !== '') rc.textContent = '';
+    /* #1424zh the count slot carries the mission while the return line holds the label. The return line is a sentence about the
+       past and it owns this slot for up to 10 s of waiting plus its 12 s, and the slot used to go blank for that whole stretch -
+       the one part of a first session with no instruction at all. The label says who was here; the count says where to walk. */
+    let dir = '';
+    try {
+      if (missionStep() === 'collect') {
+        const cg = GOALS.find(g => g[0] === 'collect');
+        dir = collectCountText(goalStateFast().n.collect || 0, cg ? cg[2] : 5);
+      }
+    } catch (e) { dir = ''; }
+    if (rc && rc.textContent !== dir) rc.textContent = dir;
     el.hidden = false;
     /* #336 the twelve seconds start when the line first CLAIMS the slot, not when it first happens to be laid out. While the goal
        pill has something to say, CSS #356 hides this line, so a clock keyed on a visible frame never started: _remember never
