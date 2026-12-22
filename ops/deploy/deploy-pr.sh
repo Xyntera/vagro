@@ -314,7 +314,11 @@ fi
 # statement about THIS run; the tail refuses a manifest whose id is not the state file's.
 RID="run-$(date +%s)-$$"
 printf '%s\n%s\n%s\n%s\n%s\n' "$BASE" "$RELSHA" "$RELC" "$(printf '%s' "$REL" | sha256sum | cut -c1-12)" "$RID" > /tmp/deploy-manifest
-echo "GATE GREEN for $SHA"; cd "$REPO"
+# #1427 THE SUMMARY WORD CARRIES ITS OWN QUALIFIER. Every gate run tonight read "GATE GREEN" with "skipped=3" one line above it, and
+# a green that hides its skip count is how a person learns to stop reading the line above. The count comes from the suite line the
+# gate just printed, and it is printed at zero too, so the absence of a number can never mean the number was not looked for.
+SKIPS=$(printf '%s' "$SUITELINE" | sed -n 's/.*skipped=\([0-9][0-9]*\).*/\1/p'); SKIPS=${SKIPS:-?}
+echo "GATE GREEN for $SHA ($SKIPS skipped)"; cd "$REPO"
 if [ -n "$GATE_ONLY" ]; then echo "GATE_ONLY: push and deploy skipped"; rm -rf "$G"; exit 0; fi
 # #416 the token comes from the environment first, so nothing secret lives in the repo; the vault path is only the
 # sandbox's way of filling it. See ops/deploy/README.md.
