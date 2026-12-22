@@ -7,7 +7,11 @@
    the day could never close.
 
    The property is #1338's, one goal further: the offered set, the completable set and the counted set are one set. Fails on the
-   build before the fix, which is the point of it. */
+   build before the fix, which is the point of it.
+
+   READ THIS BEFORE CHASING A RED: the test pins the whole offered set on purpose, so it also fails when another goal's rule
+   changes - a red here does not always mean the stamp rule broke. The property is worth that price, but the first thing to check
+   is which assertion failed: the stamp one, or the pin on the rest of the set. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
