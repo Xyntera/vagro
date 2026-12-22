@@ -176,15 +176,21 @@ const names = (step, p) => !!(p && p.hidden === false && LABEL_FOR[step] && LABE
 {
   const p1 = out.pillAfterStamp || {};
   const step = p1.step;
-  add('after the stamp the pill shows what the queue says', step === 'collect' ? p1.hidden === true : (step === 'unexposed' ? null : names(step, p1)),
+  /* a null step means the queue is empty, and the pill is then allowed to carry the next-city prompt (#214) - the queue has
+     nothing to point at, so any pill is a legitimate one. Anything else has to name its step. */
+  add('after the stamp the pill shows what the queue says',
+    step === 'unexposed' ? null : step === null ? (p1.hidden === true || !!p1.label) : step === 'collect' ? p1.hidden === true : names(step, p1),
     'step=' + step + ' pill=' + JSON.stringify(p1));
 }
 add('five items were collected', out.queue ? out.queue.collectDone === true : null,
   out.queue ? 'collect=' + out.queue.collect + '/5 at ' + out.fifthAtSecs + 's' : 'no queue read');
-add('the run reached the traveler step', out.travelerStepNext === true, 'travelerStepNext=' + out.travelerStepNext + ' queue=' + JSON.stringify(out.queue));
+/* a traveler already found is a finished mission, not a run that failed to reach it: the rig walks over it on the way to items */
+add('the run reached the traveler step', out.queue && out.queue.travFound ? true : out.travelerStepNext === true,
+  'travelerStepNext=' + out.travelerStepNext + ' travFound=' + (out.queue && out.queue.travFound) + ' queue=' + JSON.stringify(out.queue));
 {
   const p2 = out.pillAfterCollect || {};
-  add('after the fifth item the pill shows what the queue says', p2.step === 'unexposed' ? null : (p2.step === 'collect' ? p2.hidden === true : names(p2.step, p2)),
+  add('after the fifth item the pill shows what the queue says',
+    p2.step === 'unexposed' ? null : p2.step === null ? (p2.hidden === true || !!p2.label) : p2.step === 'collect' ? p2.hidden === true : names(p2.step, p2),
     'step=' + p2.step + ' pill=' + JSON.stringify(p2));
 }
 out.verdicts = verdicts;
