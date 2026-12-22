@@ -145,6 +145,27 @@ probe_guard() {
   fi
 }
 probe_guard
+# Lockfile guard: a dependency entry the lockfile does not contain passes every local check (the package is already installed)
+# and fails the Heroku build, because the buildpack installs from the lockfile. That happened on 2026-12-23: puppeteer-core was
+# added to package.json without the lock, the deploy came back `4 failed / BUILD FAILED`, and nothing in this gate could see it -
+# the gate does not build the slug. This step makes the class visible before the push instead of after the deploy.
+lockfile_guard() {
+  local out
+  if ! out=$(npm ls --package-lock-only 2>&1); then
+    echo "BLOCKED by lockfile_guard: package.json and package-lock.json disagree, and the Heroku build installs from the lock."
+    echo "$out" | tail -12
+    return 1
+  fi
+  # The other direction: a lock entry for a package package.json no longer lists. This is caught for the accuracy of the message
+  # above, not because it is known to break a build - a local, offline test of that tree exited 0, so the honest state is unproven.
+  if echo "$out" | grep -q extraneous; then
+    echo "BLOCKED by lockfile_guard: package-lock.json lists a package package.json does not."
+    echo "$out" | grep extraneous | head -5
+    return 1
+  fi
+  echo "lockfile ok: package.json and package-lock.json agree"
+}
+lockfile_guard || exit 1
 # The page loads /style.min.css, not /style.css. Same hole as the stale JS bundle (#311): a CSS change that is
 # not re-minified ships as a file nobody runs, and the deploy still says succeeded. Rebuild it here and refuse on
 # failure, so the served stylesheet always matches the source.
