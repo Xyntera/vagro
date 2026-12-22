@@ -198,7 +198,11 @@ const lineSample = () => p.evaluate(() => {
   const dl = document.getElementById('daily-line');
   const label = (document.getElementById('daily-label') || {}).textContent || '';
   const count = (document.getElementById('daily-count') || {}).textContent || '';
-  const remember = !!(window.__lk && window.__lk.state && window.__lk.state._remember);
+  /* OWNERSHIP IS `shownAt`, NOT `_remember`. `_remember` is set the moment the first stamp lands and stays set while the line
+     WAITS for the slot - so filtering on it counted the collect line as the return line for the whole window and measured the wrong
+     surface. `shownAt` is stamped by the branch that actually draws the line, and only then. */
+  const rem = window.__lk && window.__lk.state && window.__lk.state._remember;
+  const remember = !!(rem && rem.shownAt);
   return { hidden: dl ? !!dl.hidden : null, remember, label: label.trim().slice(0, 60), count: count.trim().slice(0, 30) };
 });
 const window0 = Date.now();
