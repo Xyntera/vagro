@@ -10,7 +10,16 @@
    source and requires it to yield at least five spots, so "the hub is exempt" can never quietly become "the hub is empty".
 
    A RED HERE MEANS: a city was added to CITY_ITEMS without spots, or the hub fallback stopped producing spots, or the client's
-   city list and the server's spot data drifted apart. The first assertion to read is the one that names the city. */
+   city list and the server's spot data drifted apart. The first assertion to read is the one that names the city.
+
+   WHAT THE WALKER CANNOT SEE, so a green here is not a claim about every form: it requires `computed === false`, so
+   `CITY_ITEMS['bracket'] = {...}` is missed, and it reads only the first two arguments of `Object.assign`, so a third source
+   object is missed. A second normal two-argument `Object.assign(CITY_ITEMS, {...})` IS collected. Both misses were tried by review
+   and stayed green - this is the coverage the guard has, not the coverage the property deserves.
+
+   AND WHAT `>= 40` BUYS, EXACTLY: the count is 40, so a one-entry miss reads 39 and goes red. That catches a city CONVERTED into a
+   form the walker cannot parse, because the conversion shrinks the sample. It does NOT catch a city ADDED in such a form, which
+   neither shrinks the count nor fails anything. The assertion measures a number; only the walker's own reach measures coverage. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as acorn from '../ops/vendor/acorn.mjs';
