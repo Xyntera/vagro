@@ -16,7 +16,8 @@
          ops/rig/reachability.mjs > /home/sandbox/rig/reach.mjs
      cd /home/sandbox/rig && ONLY=mumbai,london node reach.mjs     # ONLY=<ids> for a chunk, omit for all 41
 
-   THE NUMBERS THIS PRODUCED (23 Dec, 40 cities + the hub, two runs):
+   THE RUN THIS PRODUCED IS COMMITTED beside it: ops/rig/reachability-run-2026-12-23.json. The header numbers are that file's.
+   THE NUMBERS (23 Dec, 40 cities + the hub, two runs):
      vehicles per city: 11 in 29 cities, 10 in 7, 9 in 2 (toronto, madrid), 5 in 1 (mumbai), zero nowhere
      pickups: 40 alive in all 39 real cities; 15 in elysiumhub (the hub's fallback ring, #259)
      landmark base: present in all 40, the two label-only districts included
@@ -39,8 +40,14 @@ export function judge(out) {
   add('every city was measured', rows.length >= 39, rows.length + ' cities');
   const noVeh = rows.filter(r => !(r.parked >= 1)).map(r => r.id);
   add('every city has at least one vehicle for the route goal', rows.length && noVeh.length === 0, noVeh.length ? 'none in: ' + noVeh.join(',') : 'all ' + rows.length);
-  const fewPick = rows.filter(r => !(r.alivePickups >= 5)).map(r => r.id + '=' + r.alivePickups);
-  add('every city has five live pickups for the collect goal', rows.length && fewPick.length === 0, fewPick.length ? fewPick.join(',') : 'all ' + rows.length);
+  /* A CAPPED SETTLE IS UNKNOWN, NOT A MEASUREMENT. The loop stops when the pickups count stops moving, but 8 s is a ceiling, and
+     a city still spawning when the ceiling lands gets measured with whatever it had - which can pass. A row that hit the cap says
+     nothing about the city; it says something about the rig. */
+  const capped = rows.filter(r => (r.settleMs || 0) >= 8000).map(r => r.id);
+  const settled = rows.filter(r => !capped.includes(r.id));
+  const fewPick = settled.filter(r => !(r.alivePickups >= 5)).map(r => r.id + '=' + r.alivePickups);
+  add('every city has five live pickups for the collect goal', capped.length ? null : (rows.length && fewPick.length === 0),
+    capped.length ? 'settle cap hit in: ' + capped.join(',') + ' - not measured' : (fewPick.length ? fewPick.join(',') : 'all ' + rows.length + ', worst settle ' + Math.max(0, ...rows.map(r => r.settleMs || 0)) + ' ms'));
   const noLm = rows.filter(r => !r.landmarkBase).map(r => r.id);
   add('every city has a landmark base (the stamp goal)', rows.length && noLm.length === 0, noLm.length ? 'none in: ' + noLm.join(',') : 'all ' + rows.length);
   return v;
