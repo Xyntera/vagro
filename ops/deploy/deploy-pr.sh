@@ -257,7 +257,14 @@ REL=$(git -C "$REPO" diff --name-only "$BASE" "$RELSHA" | sed '/^[[:space:]]*$/d
 RELC=$(printf '%s' "$REL" | wc -w)
 echo "release: $RELSHA touches $RELC path(s) since $BASE: $REL"
 if [ "$RELC" -eq 0 ]; then block "the manifest is empty: $RELSHA differs from $BASE in 0 paths, so this gate cannot say what the release contains"; fi
-DIRTYNOW=$(git -C "$REPO" status --porcelain | sed '/^[[:space:]]*$/d' | wc -l)
+# #1424y git status piped into sed and wc reports WC's status, so a git status that could not run - a broken .git, a permissions
+# problem, an object store that cannot be read - yields 0, and the strict check below reads 0 as a clean tree and lets the release
+# through. The output is captured first, with its own exit check, and counted afterwards. Same shape as the liveness diff and the
+# find-pipe before it: a check that could not run must never look like a check that found nothing.
+if ! git -C "$REPO" status --porcelain > /tmp/gate-dirty-$$.txt 2> /tmp/gate-dirty-$$.err; then
+  block "git status could not run, so this gate cannot say whether the tree is clean: $(head -1 /tmp/gate-dirty-$$.err | cut -c1-80)"
+fi
+DIRTYNOW=$(sed '/^[[:space:]]*$/d' /tmp/gate-dirty-$$.txt | wc -l)
 # three ways the ref can make the count lie, each said out loud rather than trusted:
 SHALLOW=$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null || echo unknown)
 BASEDATE=$(git -C "$REPO" log -1 --format=%cI origin/main 2>/dev/null || echo unknown)

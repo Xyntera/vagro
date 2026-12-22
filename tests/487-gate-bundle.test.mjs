@@ -37,6 +37,9 @@ assert.match(sh, /diff -rq -x preload\.json "\$V\/public\/dist" public\/dist/, '
 assert.match(sh, /the committed preload manifest does not list the chunks a fresh build produces/, 'the manifest is compared structurally, and a stale chunk list still blocks');
 assert.match(sh, /BLOCKED: the committed bundle is not what a fresh build of this commit produces\. Either the bundle in the commit is stale or hand-edited, or the build stopped being deterministic/, 'a difference blocks the gate, and the message names both causes');
 assert.match(sh, /verify_dist \|\| exit 1/, 'and it is wired in with a hard stop');
+/* #1424y a git status that cannot run must not be counted as a clean tree: the count used to be the status of wc */
+assert.match(sh, /git -C "\$REPO" status --porcelain > \/tmp\/gate-dirty-\$\$\.txt 2> \/tmp\/gate-dirty-\$\$\.err/, 'the dirty count captures git status with its own exit check');
+assert.ok(!/status --porcelain \| sed/.test(sh), 'and no longer pipes it into sed and wc, which reported wc\'s status');
 const commitAt = sh.indexOf('git commit -qm "$MSG"');
 const verifyAt = sh.indexOf('verify_dist || exit 1');
 assert.ok(commitAt > 0 && verifyAt > commitAt, 'the verification runs on the commit that was just made');
