@@ -3783,7 +3783,20 @@ function bindInput() {
       }else drag = { id: e.pointerId, type:e.pointerType, x: e.clientX, y: e.clientY };
     }
     /* #1424zh a pointer that lifted before capture is an ordinary touch outcome, not an error: the run button has guarded this
-       call since it was written, and this one threw an uncaught NotFoundError on the first tap of a synthetic touch. */
+       call since it was written, and this one threw an uncaught NotFoundError on the first tap of a synthetic touch.
+
+       THE CENSUS, so the next person does not have to rebuild it. Four CALLS exist in public/: three here and one in
+       public/localmap.js, and the served bundle carries the same four. (A directory-wide search for the capture method also
+       returns the four lines of this comment - the sentence naming the method counts as a hit, so read the count as calls plus
+       this note, not as calls.)
+
+       HOW THE FIRST CENSUS GOT IT WRONG, because the same trap is waiting:
+       - localmap.js is imported with an ABSOLUTE specifier (from '/localmap.js', app.js:33), so a grep for relative imports
+         misses it, and a grep of app.js alone finds three of four;
+       - modules loaded as raw files (/drive-practice.js, /elysium.js and the rest) never appear in a dist search at all, so a
+         bundle census alone under-counts the tree;
+       - there is no source map - dist/app.js.map is 404 - so tracing a bundle hit back to its source means reading minified
+         context by hand. */
     try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
   });
   canvas.addEventListener('pointermove', e => {
