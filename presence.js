@@ -26,10 +26,11 @@
 
 const DEFAULT_BUDGET_MS = 1500; /* it rides a ping, so it is well under a request */
 const DEFAULT_STALE_AFTER = 3;  /* consecutive unanswered scans before it stops claiming to know */
+const MAX_PENDING_SCANS = 2;    /* scans allowed to be in flight at once, because the pool is shared with every other route */
 
 function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAULT_STALE_AFTER, log = (...a) => console.error(...a) } = {}) {
   if (typeof scan !== 'function') throw new TypeError('createPresence needs a scan function');
-  let last = 0, timeouts = 0, errors = 0, episodes = 0, inflight = null;
+  let last = 0, timeouts = 0, errors = 0, episodes = 0, inflight = null, pending = 0;
 
   const health = () => ({ last, timeouts, errors, consecutive: episodes });
   const serving = () => (episodes >= staleAfter ? 0 : last);
@@ -49,7 +50,14 @@ function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAU
      belongs to the scan, so a stall is counted once even when ten callers are watching it. */
   function scanOnce() {
     if (inflight) return inflight;
+    /* THE CAP. Clearing the pointer at the budget does not stop the query, so a store that answers in four seconds would have a
+       scan still running when the next caller starts another: roughly latency divided by the budget, capped only by the pool's
+       statement timeout. Three or four presence queries would then hold three or four of the pool's five clients, which is worse
+       than the stall they recover from - the stall costs one route its decoration, this costs every route its database. So a new
+       scan starts only while fewer than two are in flight, and a caller past the cap is served from what the counter knows. */
+    if (pending >= MAX_PENDING_SCANS) return null;
     let counted = false;
+    pending++;
     const p = Promise.resolve().then(scan);
     const timer = setTimeout(() => {
       if (counted) return;
@@ -62,8 +70,10 @@ function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAU
       if (inflight === p) inflight = null;
     }, budgetMs);
     if (timer.unref) timer.unref();
-    const done = () => { clearTimeout(timer); if (inflight === p) inflight = null; };
-    p.then(n => { last = n; episodes = 0; done(); },
+    const done = () => { clearTimeout(timer); pending--; if (inflight === p) inflight = null; };
+    /* A scan the module has already judged dead does not get to reset the run when it finally answers: gating the fulfilment on
+       `counted` means a slow store cannot restart the staleness clock from a scan that was counted as a stall. */
+    p.then(n => { if (!counted) { last = n; episodes = 0; } done(); },
            err => { if (!counted) { counted = true; episode('error', err); } done(); });
     inflight = p;
     return p;
@@ -77,6 +87,7 @@ function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAU
       /* every step is inside the try, including starting the scan: a decoration that throws fails the request it decorates, which
          is the defect this file was written for, and the narrowest place to leave that door open is the first line */
       const p = scanOnce();
+      if (!p) return serving(); /* the cap is full: serve what we know rather than queue another query */
       const wait = Number.isFinite(budget) && budget > 0 ? budget : budgetMs;
       const slow = Symbol('slow');
       const out = new Promise(resolve => { timer = setTimeout(() => resolve(slow), wait); });
@@ -87,7 +98,7 @@ function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAU
     } finally { if (timer) clearTimeout(timer); }
   }
 
-  return { count, health, get inFlight() { return !!inflight; } };
+  return { count, health, get inFlight() { return !!inflight; }, get pending() { return pending; } };
 }
 
 module.exports = { createPresence, DEFAULT_BUDGET_MS, DEFAULT_STALE_AFTER };

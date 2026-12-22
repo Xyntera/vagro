@@ -14,7 +14,11 @@ assert.ok(start > 0, 'the counter exists in the server');
 const end = server.indexOf('\n}', server.indexOf('function reportRequestError(', start)) + 2;
 const src = server.slice(start, end);
 
-const make = (send) => new Function('send', src + '\nreturn { reportRequestError, get after() { return RES_AFTER_SENT; } };')(send);
+/* the copy needs the two names the handler now uses, injected explicitly. This is the pattern's failure mode in the safe
+   direction: the moment reportRequestError gained a dependency, the sliced copy threw instead of quietly passing. */
+const DOWN = 'storage is unavailable, try again shortly';
+const make = (send, isDown = () => false) => new Function('send', 'isStorageDown', 'STORAGE_DOWN_MESSAGE', src +
+  '\nreturn { reportRequestError, get after() { return RES_AFTER_SENT; } };')(send, isDown, DOWN);
 const req = { method: 'GET' };
 const path = '/api/ping';
 
@@ -46,6 +50,18 @@ const path = '/api/ping';
     assert.deepEqual(sent, [{ code: 413, body: { error: 'body too large' } }], 'and the client gets the 413');
     assert.match(logged.join('\n'), /could not send the error response: socket gone/, 'a send that throws is recorded, not swallowed');
     assert.equal(r.after, 0, 'and it is not counted as a post-response error');
+  } finally { console.error = original; }
+}
+
+/* a connect failure is not a 400 with the driver's string in it */
+{
+  const sent = [];
+  const r = make((res, code, body) => sent.push({ code, body }), () => true);
+  const original = console.error; console.error = () => {};
+  try {
+    assert.equal(r.reportRequestError(req, { headersSent: false }, path, Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' })), false, 'a connect failure is not a body-too-large');
+    assert.deepEqual(sent, [{ code: 503, body: { error: DOWN } }], 'the client gets a fixed sentence, not the driver string');
+    assert.ok(!JSON.stringify(sent).includes('10.0.0.7'), 'and no address reaches the response');
   } finally { console.error = original; }
 }
 
