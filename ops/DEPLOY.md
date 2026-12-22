@@ -1,6 +1,8 @@
 # How a change reaches production
 
-1. The change is committed locally, with the built `public/dist` and `public/style.min.css` rebuilt from source in the same commit.
+1. The change is committed locally in two commits: the source half (including the rebuilt `public/style.min.css` and the
+   generated credits page), then the built `public/dist`. The source is committed **before** the bundle is built, because the
+   bundle records the commit it was built from and a build on a dirty tree would record the commit before the change.
 2. The full suite runs on that exact commit in a clean export of it (`node --test`). A red suite stops everything here.
 3. The gate pushes the commit to a `deploy/<sha>` branch and opens a pull request against `main`.
 4. GitHub runs the same suite as a check named `suite`. `main` requires that check, so a red or missing check cannot merge.
@@ -88,16 +90,39 @@ Three things follow, and all three are in the loop as it runs today:
 
 The bundle carries its own record of where it came from. `ops/deploy/preload-manifest.mjs` writes `dist/preload.json` in the same
 step that writes the bundle - `{chunks, built_from, built_at}`, where `built_from` is the commit the build ran from - and
-`ops/deploy/liveness.sh <sha>` asks two questions of the live site:
+`ops/deploy/liveness.sh <sha>` asks five questions of the live site:
 
     ops/deploy/liveness.sh <merge-sha>          # exit 0 PASS, 1 FAIL, 2 usage
 
-1. **Did the code that produced the served bundle come from this history?** `built_from` must be the sha or an ancestor of it. A
-   manifest that cannot name a commit is a FAIL, not a pass with a caveat.
-2. **Is the served bundle that commit's?** `/dist/app.js` compared with `public/dist/app.js` at the sha, chunk names normalised, so
-   a rename cannot fail it and a code change cannot pass it.
+1. **Does the manifest name a commit, by sha?** Forty hex characters. A ref like `main` resolves, so anything else is a FAIL -
+   otherwise a manifest could name nothing checkable and still pass an ancestry test.
+2. **Is that commit in this history, and is it this sha or behind it?** `built_from` must be the sha or an ancestor of it.
+3. **Did the source change after the build?** `git diff --name-only built_from..sha -- public ':!public/dist'` must be empty. If a
+   file the bundle is built from changed between the build and the merge, the served bundle is missing that change while the sha
+   says otherwise. `public/dist` is the build's own output and is expected to differ; docs and ops never enter the bundle.
+4. **Do the bundle's own imports exist at this sha?** Every `chunk-*.js` name the served `app.js` references must be a file in
+   `public/dist` at the sha. **This is the check the first version was missing.** It normalised chunk names away and then compared,
+   which erases the only signal that says *which* build is being served: the live manifest named `c4d70944` while the served bundle
+   was built from a later commit, and both passed. Now `c4d70944` fails on thirteen chunk names that do not exist there.
+5. **Is the served manifest the committed one, and the served code that commit's code?** The manifest's chunk list is compared with
+   the committed manifest's list, and `/dist/app.js` is compared with `public/dist/app.js` at the sha after normalising chunk names
+   - names are the identity check above, this is the body check, so a rename cannot fail it and a changed line cannot pass it.
 
 It prints one line - `liveness sha=... built_from=... built_at=... chunks=N app=match verdict=PASS` - so the deploy tail can quote
-it. `built_from` is the source commit, not the merge sha: the gate commits the source, builds, then commits the dist, so the sha
-that finally merges is one commit later than the one the bundle was built from. That is why the check is "this sha or behind it"
+it. `built_from` is the source commit, not the merge sha: the gate commits the source, builds, then commits the dist, so the sha that
+finally merges is one commit later than the one the bundle was built from. That is why the ancestry is "this sha or behind it"
 rather than equality.
+
+**What it does not prove, and this matters more than what it does:**
+
+- **It proves the bundle, and says nothing about `server.js`.** The manifest and the chunks describe the client. A server change
+  that never touched `public/` would pass liveness on any sha in history. Server behaviour is the suite's business, not this check's.
+- **A rollback is a red liveness by design.** Roll back to an older sha and the served manifest will name a commit that is not an
+  ancestor of the sha you ask about - FAIL, correctly, because the site is not serving that commit. Do not read a red liveness after
+  a rollback as a broken deploy; read it as "this is not the sha you asked about".
+- **It cannot see a cached copy.** It asks one host for two files. A CDN serving a stale `app.js` with a fresh manifest is outside
+  what this can tell you.
+
+**Who runs it and when:** whoever deploys, immediately after the deploy, and the line goes in the deploy tail with the merge sha.
+Before a deploy, `git fetch origin main && git log --oneline -1 origin/main` still applies (see the section below); liveness is the
+after-the-fact check, not a replacement for knowing what you deployed.

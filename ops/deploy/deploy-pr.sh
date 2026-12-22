@@ -132,7 +132,6 @@ syntax_check() {
   echo "syntax ok: app.js, cities.js, server.js"
 }
 syntax_check || exit 1
-build_dist || exit 1
 MSG="$1"
 # Probe guard: a ?probe / __lk hook / TEMP PROBE marker is allowed for one proof run and must be removed after.
 # If one is still in the tree, this deploy is almost certainly shipping it by accident, so stop before the commit.
@@ -162,8 +161,15 @@ node ops/build-assets.mjs || { echo "BLOCKED: the credits page did not regenerat
 # #360 the landing copy's place count is derived from the server's CITIES list, so it cannot drift from the travel
 # panel's live count. Non-fatal: if the derivation cannot run, the landing keeps the number it already has.
 node ops/derive-counts.mjs || echo "WARN: place counts not derived, landing left as-is"
-git add -A; MADE=0
+# #1424y COMMIT THE SOURCE BEFORE BUILDING THE BUNDLE, in two commits rather than one. The manifest records the commit the build
+# ran from, and a bundle built on a dirty tree records the commit BEFORE the change - that is exactly how the live manifest came
+# to name c4d70944 while serving a later bundle. So: the source half first (everything except public/dist), then the build, then
+# the dist half. After this, `git diff built_from..HEAD` touches only public/dist, which is what liveness.sh checks.
+git add -A -- . ':!public/dist'; MADE=0
 if ! git diff --cached --quiet; then git commit -qm "$MSG" && MADE=1; fi
+build_dist || exit 1
+git add -A
+if ! git diff --cached --quiet; then git commit -qm "$MSG (dist)" && MADE=1; fi
 # #487 the bundle in this commit is the gate's build; prove it is also what a fresh build of this commit produces.
 verify_dist || exit 1
 git fetch -q origin 2>/dev/null; [ -z "$TEST_REMOTE" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main 2>/dev/null)" ] && { echo "BLOCKED: nothing new to deploy (HEAD equals origin/main)"; exit 1; }
