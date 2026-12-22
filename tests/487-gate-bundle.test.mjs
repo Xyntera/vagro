@@ -30,7 +30,11 @@ assert.match(sh, /chunk hash includes the chunk's path/, 'with the reason writte
 /* the verification exists, runs on the commit, and blocks */
 assert.match(sh, /^verify_dist\(\) \{/m, 'there is a verification');
 assert.match(sh, /git archive HEAD public \| tar -x -C "\$V"/, 'it builds the committed tree, not the working copy');
-assert.match(sh, /diff -rq "\$V\/public\/dist" public\/dist/, 'and diffs it against the committed bundle');
+/* #1424y the manifest is excluded from the byte diff and compared structurally instead: it carries built_from and built_at, which
+   are facts about the run - the committed one was written on the source commit, the fresh one on the dist commit seconds later -
+   so they are supposed to differ. The chunk list is the part that must match, and a stale or hand-edited one still blocks. */
+assert.match(sh, /diff -rq -x preload\.json "\$V\/public\/dist" public\/dist/, 'and diffs it against the committed bundle, except the manifest');
+assert.match(sh, /the committed preload manifest does not list the chunks a fresh build produces/, 'the manifest is compared structurally, and a stale chunk list still blocks');
 assert.match(sh, /BLOCKED: the committed bundle is not what a fresh build of this commit produces\. Either the bundle in the commit is stale or hand-edited, or the build stopped being deterministic/, 'a difference blocks the gate, and the message names both causes');
 assert.match(sh, /verify_dist \|\| exit 1/, 'and it is wired in with a hard stop');
 const commitAt = sh.indexOf('git commit -qm "$MSG"');
