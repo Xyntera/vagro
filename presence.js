@@ -30,9 +30,9 @@ const MAX_PENDING_SCANS = 2;    /* scans allowed to be in flight at once, becaus
 
 function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAULT_STALE_AFTER, log = (...a) => console.error(...a) } = {}) {
   if (typeof scan !== 'function') throw new TypeError('createPresence needs a scan function');
-  let last = 0, timeouts = 0, errors = 0, episodes = 0, inflight = null, pending = 0;
+  let last = 0, timeouts = 0, errors = 0, episodes = 0, inflight = null, pending = 0, capped = 0;
 
-  const health = () => ({ last, timeouts, errors, consecutive: episodes });
+  const health = () => ({ last, timeouts, errors, consecutive: episodes, capped });
   const serving = () => (episodes >= staleAfter ? 0 : last);
 
   /* one bad scan, one increment - not one per caller */
@@ -73,7 +73,7 @@ function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAU
     const done = () => { clearTimeout(timer); pending--; if (inflight === p) inflight = null; };
     /* A scan the module has already judged dead does not get to reset the run when it finally answers: gating the fulfilment on
        `counted` means a slow store cannot restart the staleness clock from a scan that was counted as a stall. */
-    p.then(n => { if (!counted) { last = n; episodes = 0; } done(); },
+    p.then(n => { if (!counted) { last = n; episodes = 0; capped = 0; } done(); },
            err => { if (!counted) { counted = true; episode('error', err); } done(); });
     inflight = p;
     return p;
@@ -87,7 +87,15 @@ function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAU
       /* every step is inside the try, including starting the scan: a decoration that throws fails the request it decorates, which
          is the defect this file was written for, and the narrowest place to leave that door open is the first line */
       const p = scanOnce();
-      if (!p) return serving(); /* the cap is full: serve what we know rather than queue another query */
+      if (!p) {
+        /* THE CAP IS FULL. Serve what we know rather than queue another query - but count the window, because a store that never
+           settles holds its slot forever and the cap would otherwise freeze the number at its last value with health reporting a
+           stall that never grows. Three capped windows in a row mean the counter has been unable to look for long enough to stop
+           claiming to know, which is the same rule the episodes follow, reached from the other side. This is what makes the cap
+           self-correcting instead of dependent on all three pool bounds staying present. */
+        capped++;
+        return capped >= staleAfter ? 0 : serving();
+      }
       const wait = Number.isFinite(budget) && budget > 0 ? budget : budgetMs;
       const slow = Symbol('slow');
       const out = new Promise(resolve => { timer = setTimeout(() => resolve(slow), wait); });
