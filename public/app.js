@@ -1650,7 +1650,20 @@ function armShareSlot(now) {
    included, and is 1 before the first world poll); when it is skipped the day's rotation hands the slot to "Visit 2 cities" or
    "Travel 400 m on a vehicle", both of which one player can finish alone. */
 function goalOffered(g) {
-  try { if (g[0] !== 'chat') return true; return (state._online || 1) >= 2; } catch (e) { return g[0] !== 'chat'; }
+  try {
+    if (g[0] === 'chat') return (state._online || 1) >= 2;
+    /* #1426 A STAMP NEEDS A SPIRE. Two of the forty cities - bogotadowntown and lagosisland - are label-only districts: they have a
+       cathedral in the world but no entry in LANDMARK_NAMES, so nothing there can be stamped (LABEL_ONLY_LANDMARKS, #394), and
+       missionStep already refuses to point at one (#184). The daily line did not: it could ask for a stamp in a district that has
+       none, and the day could never close. Same property as #1338, one goal further - the offered set, the completable set and the
+       counted set are one set. While the city data is still loading the map is empty and this returns true, so the set does not flip
+       at boot. */
+    if (g[0] === 'stamp') {
+      if (!state.city || !LANDMARK_NAMES || !Object.keys(LANDMARK_NAMES).length) return true;
+      return state.city === 'elysiumhub' || !!LANDMARK_NAMES[state.city];
+    }
+    return true;
+  } catch (e) { return g[0] !== 'chat'; }
 }
 /* #1338 the property #1324 was half of: the goals a player can see, the goals they can complete, and the goals the day
    counts are one set, and it is computed here and nowhere else. The offer filter alone left goalsLeft() and the all-done
