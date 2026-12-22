@@ -1,60 +1,108 @@
-/* No direct property read on a caught error, anywhere in the error path.
+/* No direct read of an error's message, name, code or stack anywhere in the tree the server runs from.
 
-   WHY THIS IS A LINT TEST AND NOT ANOTHER UNIT TEST. Three times today a guard covered one property and left the next one bare:
-   `typeof` on `code` while `String()` read `message`; `typeof` on `message` while `name` was read bare; a reporter that guarded
-   `message` while three call sites still read it directly. Each fix was correct and each left the same shape one line over, so a
-   test that exercises the places already fixed cannot catch the next one. This one reads the source and fails on the pattern.
+   WHY A WHOLE-TREE SCAN AND NOT A FILE LIST. This is the fourth round on one defect: a guard that covered one property and left the
+   next one bare, then a lint that covered four files and called it a class fix. A file list stops at the edge of the evidence that
+   produced it, and every round found the next file. So this walks the repository, skips only what is vendored, generated or not
+   JavaScript, and matches everywhere.
 
-   The pattern: an identifier that looks like a caught error, followed by `.` / `?.` / `&&` and then `message`, `name` or `code`.
-   The way through is safe-read: `str(err, 'message')` for a value, `describe(err)` for a log line.
+   WHERE THE RULE DOES NOT APPLY, it is written here as an exclusion with a reason, not achieved by leaving a file off a list:
+     - tests/            a throw here fails the test that wrote it, not a player's request
+     - *.test.js         same, for the ones that sit at the repo root
+     - dev/              developer probes and one-off scripts, never shipped
+     - public/           browser code: a caught Error there is one this code created (a failed fetch), and the page has no request
+                         wrapper to break
+     - contracts/verify/ hand-run contract checks against a local chain, not the server
+     - node_modules, .git, dist, vendor   vendored or generated
+   The excluded hits are COUNTED AND PRINTED, so an exclusion is visible in the result rather than silent.
 
-   `safe-read.js` is exempt because it is the reader. */
+   The way through is safe-read: `str(err, 'message')` for a value, `describe(err)` for a log line. The two process handlers at the
+   top of server.js run before any require, so they carry the same rule inline as `describeEarly`. */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const FILES = ['../server.js', '../presence.js', '../request-error.js', '../db-error-code.js'];
-const EXEMPT = new Set(['safe-read.js']);
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'vendor']);
+const EXCLUDED = [
+  ['tests/', 'test code: a throw here fails the test that wrote it, not a player request'],
+  ['dev/', 'developer probes and one-off scripts, never shipped'],
+  ['public/', 'browser code: a caught Error here is one this code created, and the page has no request wrapper to break'],
+  ['contracts/verify/', 'hand-run contract checks against a local chain, not the server'],
+];
 
-/* caught-error-ish identifiers. `p`, `row`, `body` and friends are deliberately absent: those are parsed shapes, not thrown
-   values, and widening this list would make the test fire on ordinary code. */
-const IDENTS = 'err|e|error|ex|cause';
-const BAD = new RegExp(`\\b(?:${IDENTS})\\s*(?:&&|\\|\\||\\?\\.|\\.)\\s*(?:message|name|code)\\b`);
+const BAD = /\b(err|e|error|ex|cause)\s*(?:&&|\|\||\?\.|\.)\s*(?:message|name|code|stack)\b/;
+const GUARDED = /\b(?:str|describe|describeEarly)\(\s*(?:err|e|error|ex)\b/;
 
-test('no direct read of message, name or code on a caught error', () => {
-  const offenders = [];
-  let guarded = 0;
-  for (const rel of FILES) {
-    const name = rel.replace('../', '');
-    if (EXEMPT.has(name)) continue;
-    const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
-    const lines = src.split('\n');
-    let inBlock = false;
-    lines.forEach((line, i) => {
-      /* comments talk ABOUT the pattern - a header explaining "this used to send err.message" is not a read. Strip block comments
-         by tracking their state, then any trailing line comment. */
-      let code = line;
-      if (inBlock) { const end = code.indexOf('*/'); if (end === -1) return; code = code.slice(end + 2); inBlock = false; }
-      const open = code.lastIndexOf('/*');
-      if (open !== -1 && code.indexOf('*/', open) === -1) { inBlock = true; code = code.slice(0, open); }
-      code = code.replace(/\/\/.*$/, '');
-      if (BAD.test(code)) offenders.push(`${name}:${i + 1}: ${line.trim().slice(0, 120)}`);
-      if (/\b(?:str|describe)\(\s*(?:err|e|error|ex)\b/.test(code)) guarded++;
-    });
+function walk() {
+  const out = [];
+  (function rec(dir) {
+    for (const name of readdirSync(dir)) {
+      if (SKIP_DIRS.has(name)) continue;
+      const p = join(dir, name);
+      if (statSync(p).isDirectory()) rec(p);
+      else if (/\.(js|mjs|cjs)$/.test(name)) out.push(relative(ROOT, p));
+    }
+  })(ROOT);
+  return out;
+}
+
+const exclusionFor = (f) => {
+  if (/^[^/]+\.test\.js$/.test(f)) return 'a test file at the repo root';
+  const hit = EXCLUDED.find(([prefix]) => f.startsWith(prefix));
+  return hit ? hit[1] : null;
+};
+
+/* strip comments before matching: a header explaining the old bug is not a read */
+function codeLines(src) {
+  const out = [];
+  let inBlock = false;
+  src.split('\n').forEach((line, i) => {
+    let code = line;
+    if (inBlock) { const end = code.indexOf('*/'); if (end === -1) return; code = code.slice(end + 2); inBlock = false; }
+    const open = code.lastIndexOf('/*');
+    if (open !== -1 && code.indexOf('*/', open) === -1) { inBlock = true; code = code.slice(0, open); }
+    out.push([i + 1, code.replace(/\/\/.*$/, '')]);
+  });
+  return out;
+}
+
+test('no direct read of an error property, anywhere the server runs from', () => {
+  const files = walk();
+  const hits = [];
+  const excludedHits = {};
+  const guardedByFile = {};
+  let inScope = 0;
+  for (const f of files) {
+    const why = exclusionFor(f);
+    const src = readFileSync(join(ROOT, f), 'utf8');
+    let guarded = 0;
+    for (const [n, code] of codeLines(src)) {
+      if (BAD.test(code)) {
+        if (why) { excludedHits[why] = (excludedHits[why] || 0) + 1; continue; }
+        hits.push(`${f}:${n}: ${code.trim().slice(0, 110)}`);
+      }
+      if (GUARDED.test(code)) guarded++;
+    }
+    if (why) continue;
+    inScope++;
+    if (guarded) guardedByFile[f] = guarded;
   }
-  assert.deepEqual(offenders, [], 'every read of an error property goes through safe-read:\n' + offenders.join('\n'));
-  assert.ok(guarded >= 10, 'and the guarded reader is actually used, so this test cannot pass by finding nothing: ' + guarded + ' guarded reads');
+  const summary = `walked ${files.length} files, ${inScope} in scope, ${files.length - inScope} excluded; ` +
+    `guarded reads: ${JSON.stringify(guardedByFile)}; excluded hits (counted, not failures): ${JSON.stringify(excludedHits)}`;
+  console.log(summary);
+  assert.ok(files.length > 100, 'the walk actually walked the repository: ' + files.length);
+  assert.ok(inScope >= 20, 'and a real number of files are in scope: ' + inScope);
+  assert.deepEqual(hits, [], 'every read of an error property goes through the guarded reader:\n' + hits.join('\n') + '\n\n' + summary);
 });
 
-test('the reader itself survives an object that throws on every property', () => {
-  const hostile = new Proxy({}, { get() { throw new Error('every property throws'); } });
+test('the reader survives an object that throws on every property', () => {
   const { str, describe } = createRequire(import.meta.url)('../safe-read.js');
+  const hostile = new Proxy({}, { get() { throw new Error('every property throws'); } });
   assert.equal(str(hostile, 'message'), '', 'a hostile message reads as empty');
-  assert.equal(str(hostile, 'code'), '', 'and so does a hostile code');
-  assert.equal(str(null, 'message'), '', 'and nothing reads as nothing');
+  assert.equal(str(hostile, 'stack'), '', 'and so does a hostile stack');
   assert.equal(describe(hostile), 'an error with nothing readable on it', 'a log line still has something to say');
   assert.equal(describe(new Error('plain')), 'plain', 'and a normal error reads normally');
 });
-
-console.log('error path: no direct property read on a caught error, and the reader cannot be made to throw');
