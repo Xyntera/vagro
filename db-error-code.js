@@ -28,7 +28,13 @@ function isStorageDown(e) {
   if (/^08/.test(code)) return true;                                            /* connection exception class */
   if (code === '53300' || code === '57P01' || code === '57P03') return true;    /* too many clients, admin shutdown, cannot connect now */
   if (['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EHOSTUNREACH', 'ENETUNREACH'].includes(code)) return true;
-  if (e && e.name === 'TimeoutError' && /connect/i.test(String(e.message || ''))) return true;  /* pg's own connect-timeout error */
+  /* THE MESSAGE, NOT THE NAME. pg-pool produces two timeout shapes and neither carries a code: the queue wait throws a plain
+     Error('timeout exceeded when trying to connect') with name Error, and the connect timeout replaces the message with
+     'Connection terminated due to connection timeout'. Classifying on e.name === 'TimeoutError' missed both, which is how the
+     player got 400 {"error":"timeout exceeded when trying to connect"} - the disclosure this whole file exists to prevent, from the
+     bound that was added to prevent a hang. A message test catches both and needs no code. */
+  const msg = String((e && e.message) || '');
+  if (/timeout/i.test(msg) && /connect/i.test(msg)) return true;
   return false;
 }
 
