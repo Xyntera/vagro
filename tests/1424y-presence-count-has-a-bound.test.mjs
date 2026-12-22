@@ -163,9 +163,24 @@ test('three capped windows serve 0 rather than the last number forever', async (
   mode = 'hang';
   await p.count(); await p.count(); /* fill both slots; each is one timeout episode */
   assert.equal(p.health().consecutive, 2, 'two scans are in flight and neither has answered');
-  const served = [await p.count(), await p.count(), await p.count()];
+  const served = [];
+  for (let i = 0; i < 3; i++) { served.push(await p.count()); await sleep(30); } /* one caller per budget window */
   assert.deepEqual(served, [42, 42, 0], 'the capped windows still age the number, so it cannot freeze at 42');
   assert.equal(p.health().capped, 3, 'and the capped windows are visible on health');
+});
+
+test('capped counts windows, not callers', async () => {
+  let mode = 'ok';
+  const p = createPresence({ scan: () => mode === 'ok' ? Promise.resolve(42) : new Promise(() => {}), budgetMs: 40, log: quiet });
+  assert.equal(await p.count(), 42, 'a good read first');
+  mode = 'hang';
+  await p.count(); await p.count(); /* fill both slots */
+  const burst = await Promise.all([p.count(), p.count(), p.count(), p.count()]);
+  assert.deepEqual(burst, [42, 42, 42, 42], 'four players arriving together are served the number we know');
+  assert.equal(p.health().capped, 1, 'and they are one capped window, not four');
+  await sleep(60);
+  await p.count();
+  assert.equal(p.health().capped, 2, 'a caller in the next window counts again');
 });
 
 test('a real answer clears the capped run', async () => {

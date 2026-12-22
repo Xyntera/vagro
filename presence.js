@@ -30,7 +30,7 @@ const MAX_PENDING_SCANS = 2;    /* scans allowed to be in flight at once, becaus
 
 function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAULT_STALE_AFTER, log = (...a) => console.error(...a) } = {}) {
   if (typeof scan !== 'function') throw new TypeError('createPresence needs a scan function');
-  let last = 0, timeouts = 0, errors = 0, episodes = 0, inflight = null, pending = 0, capped = 0;
+  let last = 0, timeouts = 0, errors = 0, episodes = 0, inflight = null, pending = 0, capped = 0, cappedAt = 0;
 
   const health = () => ({ last, timeouts, errors, consecutive: episodes, capped });
   const serving = () => (episodes >= staleAfter ? 0 : last);
@@ -73,7 +73,7 @@ function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAU
     const done = () => { clearTimeout(timer); pending--; if (inflight === p) inflight = null; };
     /* A scan the module has already judged dead does not get to reset the run when it finally answers: gating the fulfilment on
        `counted` means a slow store cannot restart the staleness clock from a scan that was counted as a stall. */
-    p.then(n => { if (!counted) { last = n; episodes = 0; capped = 0; } done(); },
+    p.then(n => { if (!counted) { last = n; episodes = 0; capped = 0; cappedAt = 0; } done(); },
            err => { if (!counted) { counted = true; episode('error', err); } done(); });
     inflight = p;
     return p;
@@ -93,7 +93,11 @@ function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAU
            stall that never grows. Three capped windows in a row mean the counter has been unable to look for long enough to stop
            claiming to know, which is the same rule the episodes follow, reached from the other side. This is what makes the cap
            self-correcting instead of dependent on all three pool bounds staying present. */
-        capped++;
+        /* ONCE PER WINDOW, NOT ONCE PER CALLER. Without the clock this ran for every arriving player, so once both slots were held
+           three players arriving in the same millisecond took the count to 0 - honest, but a visible flicker to zero on a brief
+           store hiccup, and the same "counts answers, not episodes" shape this module already had twice. A window is one budget. */
+        const now = Date.now();
+        if (now - cappedAt >= budgetMs) { capped++; cappedAt = now; }
         return capped >= staleAfter ? 0 : serving();
       }
       const wait = Number.isFinite(budget) && budget > 0 ? budget : budgetMs;
