@@ -65,3 +65,30 @@ That is what #441d did, merged as d41483a.
 
 A merge from a write-level collaborator can also land while a deploy is in flight, so re-check main's head between
 half one and half two, not only at the start.
+
+## The build's chunk names are not stable, so a bundle hash is not a liveness proof (2026-12-21)
+
+The build is not deterministic in its chunk names. Two gate runs over identical source produced two different sets of
+`chunk-XXXXXXXX.js` names on 2026-12-21, with `public/dist/app.js` byte-identical at 521,014 bytes once the names are
+normalised. The names are graph-derived rather than content-derived, so an unchanged source can still produce new ones.
+
+Three things follow, and all three are in the loop as it runs today:
+
+- **Every gate run commits a `public/dist` churn.** A typical one is 16 files, 12 insertions and 12 deletions: chunk
+  renames plus the references to them in `dist/app.js` and `preload.json`. The served code does not change.
+- **A plan-only pull request moves the served bundle.** A document-only change still carries a rebuilt `public/dist`, so
+  the bundle's filenames change on merge even though nothing a player runs changed.
+- **A raw bundle hash is a proof with a shelf life.** Comparing the hash of the served `/dist/app.js` to the hash of
+  `public/dist/app.js` at the merged commit was used to show that #787 and #790 were live. It was true when it was
+  measured, and it stops being true at the next rebuild of the same source, because the names move.
+
+What to do until the durable check lands:
+
+- Compare **normalised** content: strip `chunk-XXXXXXXX.js` to `chunk-X.js` on both sides, then compare. That answers
+  "is the served code the merged code" without depending on names.
+- Pin the hash actually served at `/dist/app.js` into the deploy tail at deploy time. That records what went out, which
+  a rebuild cannot change after the fact.
+
+The durable check is one line of build output away, and it is queued: the build already writes `public/dist/preload.json`
+from esbuild's metafile (`server.js:1570-1575`), so the same step can add `commit` and `built_at`, and liveness becomes
+"fetch `/dist/preload.json` live and compare `commit` to the merge sha". A check that cannot decay beats a hash that does.
