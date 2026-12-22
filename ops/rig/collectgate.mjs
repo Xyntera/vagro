@@ -1,0 +1,196 @@
+/* HOW LONG UNTIL THE TRAVELER STEP, and does it ever appear?
+
+   WHY: missionStep() puts collect before the traveler, gated on the client's own collect count (GOALS: 'Collect 5 items', 5).
+   The full loop rig jumps straight to the traveler by calling loadCity and walking, which skips the gate. This one walks the gate
+   the way a first session does: arrive, stamp the landmark, collect five items, then read what the pill tells the player.
+
+   WHAT IT MEASURES: seconds from "in play" to the fifth pickup, and the pill text after it. A rig does not get bored, does not
+   misread a chevron and does not put the phone down; those three are the caveat on every number here.
+
+   WHAT IS REAL: the walk uses a held W key through the game's own updatePlayer with the aim written to cam.yaw (the field the drag
+   handler writes), pickups are collected by the game's own proximity code, and the goal counter is the game's own bumpGoal.
+   WHAT IS A SHORTCUT: the city is entered with __lk.loadCity instead of by riding a crossing. */
+import puppeteer from 'puppeteer-core';
+import { markHeaders } from './lib/mark.mjs';
+import { describe } from '../../safe-read.js'; /* a rig that reads an error directly is the same defect the server rule forbids */
+const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
+const CITY = process.env.CITY || 'mumbai';
+const TAG = 'cg' + Date.now().toString(36).slice(-5);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--hide-scrollbars', '--mute-audio',
+  '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'];
+const out = { runs: [] };
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ARGS });
+const p = await b.newPage();
+await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+await p.setExtraHTTPHeaders({ ...markHeaders('full'), 'x-vagro-session': TAG });
+const join = async (nm) => p.evaluate(async (name) => {
+  const r = await fetch('/api/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, district: 'none', adult: true, look: {}, tz: 330 }) });
+  const d = await r.json(); if (!r.ok) return { ok: false, d };
+  localStorage.setItem('lk.account.v1', JSON.stringify({ playerId: d.player.id, token: d.token, name: d.player.name, district: d.player.district, look: d.player.look }));
+  localStorage.removeItem('lk.lastCity'); localStorage.removeItem('vagro.goals');
+  return { ok: true, id: d.player.id };
+}, nm);
+
+await p.goto(BASE + '/play', { waitUntil: 'domcontentloaded', timeout: 90000 });
+await p.waitForFunction('window.__lk', { timeout: 90000 });
+const j = await join('Gate' + TAG.slice(-3));
+if (!j.ok) { console.log(JSON.stringify({ error: 'join refused', j })); await b.close(); process.exit(1); }
+await p.reload({ waitUntil: 'domcontentloaded', timeout: 90000 });
+await sleep(3500);
+await p.evaluate(() => { const el = document.getElementById('ob-join'); if (el && /Continue|Play/i.test((el.textContent || '').trim())) el.click(); });
+await p.waitForFunction('window.__lk && window.__lk.state && window.__lk.state.account', { timeout: 90000 });
+await p.evaluate((c) => window.__lk.loadCity(c), CITY);
+await sleep(9000);
+await p.evaluate(() => { window.__rigKey = { w: false }; addEventListener('keydown', e => { if (e.key === 'w' || e.key === 'W') window.__rigKey.w = true; }); addEventListener('keyup', e => { if (e.key === 'w' || e.key === 'W') window.__rigKey.w = false; }); });
+
+/* the pill is #first-goal with its own label; the earlier selector found the goals panel button instead and reported 'Goals' */
+/* the step the page itself says it is on. Re-deriving it from localStorage was the flaw: the two can disagree, and when they did
+   this rig could not tell which branch hid the pill. */
+const pillText = () => p.evaluate(() => {
+  const el = document.getElementById('first-goal-label'); const box = document.getElementById('first-goal');
+  let step = 'unexposed';
+  try { step = window.__lk && window.__lk.missionStep ? window.__lk.missionStep() : 'unexposed'; } catch (e) { step = 'threw'; }
+  return { label: el ? (el.textContent || '').trim().slice(0, 60) : null, hidden: box ? !!box.hidden : null, step };
+});
+const snap = () => p.evaluate(() => {
+  const st = window.__lk.state, me = window.__lk.player;
+  const g = (() => { try { return JSON.parse(localStorage.getItem('vagro.goals') || '{}'); } catch (e) { return {}; } })();
+  const alive = window.__lk.pickups.filter(q => q.alive);
+  const near = alive.map(q => ({ q, d: Math.hypot(q.x - me.x, q.z - me.z) })).sort((a, b) => a.d - b.d)[0] || null;
+  return { x: +me.x.toFixed(1), z: +me.z.toFixed(1), collected: st._collected || 0, goalCollect: (g.n && g.n.collect) || 0,
+    stamped: !!(st._passport && st._passport[st.city]), alive: alive.length,
+    nearest: near ? { x: near.q.x, z: near.q.z, d: +near.d.toFixed(2) } : null };
+});
+
+/* one walk: hold W, aim at (tx,tz), follow a wall if the distance stops improving */
+async function walkTo(tx, tz, budgetMs, onTick) {
+  await p.keyboard.down('w');
+  const t0 = Date.now(); let best = Infinity, stall = 0, tangent = 0, sign = 1, tangentUntil = 0, last = null;
+  while (Date.now() - t0 < budgetMs) {
+    let s;
+    try {
+      s = await p.evaluate((t) => {
+      const me = window.__lk.player, dx = t.tx - me.x, dz = t.tz - me.z, d = Math.hypot(dx, dz);
+      const aim = Math.atan2(dx, dz) + (t.tangent ? t.tangent * Math.PI / 2 : 0);
+      if (window.__lk.cam) window.__lk.cam.yaw = aim;
+      me.dir = aim;
+      const st = window.__lk.state, g = (() => { try { return JSON.parse(localStorage.getItem('vagro.goals') || '{}'); } catch (e) { return {}; } })();
+      return { d: +d.toFixed(2), x: +me.x.toFixed(1), z: +me.z.toFixed(1), collected: st._collected || 0,
+        goalCollect: (g.n && g.n.collect) || 0, stamped: !!(st._passport && st[ 'city'] && st._passport[st.city]) };
+      }, { tx, tz, tangent });
+    } catch (e) {
+      /* a detached frame means the page navigated mid-walk (a reload or a reconnect). That is a rig failure, not a game finding:
+         record it and stop this walk rather than crashing the run, so the other numbers still come out. */
+      await p.keyboard.up('w').catch(() => {});
+      return { done: false, s: last, error: describe(e).slice(0, 120) };
+    }
+    last = s;
+    if (onTick) { const stop = onTick(s); if (stop) { await p.keyboard.up('w'); return { done: true, s }; } }
+    if (s.d < best - 0.05) { best = s.d; stall = 0; if (tangent) tangent = 0; } else stall++;
+    if (tangent && Date.now() > tangentUntil) tangent = 0;
+    if (!tangent && stall >= 8) { tangent = sign; tangentUntil = Date.now() + 1500; stall = 0; if (best === s.d) sign = -sign; }
+    await sleep(250);
+  }
+  await p.keyboard.up('w');
+  return { done: false, s: last };
+}
+
+const t0 = Date.now();
+const start = await snap();
+out.start = start;
+
+/* the stamp first, the way a first session is told to: the landmark is the nav selection after a load */
+/* THE LANDMARK. navSelection was null on a fresh load, so the rig walks to the spire the city is built around: (0, -26) is the
+   centre every landmark placement in this world is measured from (the full-loop rig reads the traveler's distance from it too).
+   If the world ever exposes the landmark itself, that is the better source; this is the one that exists today. */
+const lm = await p.evaluate(() => {
+  const n = window.__lk.navSelection; if (n && typeof n.x === 'number') return { x: n.x, z: n.z, name: n.name, from: 'navSelection' };
+  const wd = window.__lk.worldData || {};
+  if (wd.landmark && typeof wd.landmark.x === 'number') return { x: wd.landmark.x, z: wd.landmark.z, name: wd.landmark.name || null, from: 'worldData' };
+  return { x: 0, z: -26, name: 'spire centre', from: 'constant' };
+});
+out.landmark = lm;
+{
+  const r = await walkTo(lm.x, lm.z, 70000, (s) => s.stamped);
+  out.stampWalk = { done: r.done, s: r.s, secs: +((Date.now() - t0) / 1000).toFixed(1) };
+}
+out.afterStamp = await snap();
+out.pillAfterStamp = await pillText();
+
+/* now the five items, nearest first, re-read after each pickup */
+const marks = [];
+for (let i = 0; i < 8; i++) {
+  const s = await snap();
+  if (s.goalCollect >= 5) break;
+  if (!s.nearest) { marks.push({ noPickup: true, at: s }); break; }
+  const before = s.goalCollect;
+  const r = await walkTo(s.nearest.x, s.nearest.z, 45000, (t) => t.goalCollect > before);
+  marks.push({ target: s.nearest, got: r.done, s: r.s, secs: +((Date.now() - t0) / 1000).toFixed(1) });
+}
+out.collect = marks;
+out.fifthAtSecs = marks.find(m => m.s && m.s.goalCollect >= 5) ? +((Date.now() - t0) / 1000).toFixed(1) : null;
+out.afterCollect = await snap();
+out.pillAfterCollect = await pillText();
+/* THE MISSION QUEUE, read as the conditions missionStep() tests rather than by calling it: stamped, trail consumed, collect at the
+   goal, a traveler in this city, and whether the traveler has been found. If all of them hold and the pill is hidden, the traveler
+   step is available and nothing is pointing at it. */
+out.queue = await p.evaluate(() => {
+  const st = window.__lk.state;
+  const g = (() => { try { return JSON.parse(localStorage.getItem('vagro.goals') || '{}'); } catch (e) { return {}; } })();
+  const collect = (g.n && g.n.collect) || 0;
+  return {
+    stamped: !!(st._passport && st._passport[st.city]),
+    trailPending: !!(st._trailLine && st._trailCity === st.city),
+    collect, goal: 5,
+    collectDone: collect >= 5,
+    travPresent: !!st._trav,
+    travFound: !!(st._travFound && st._travFound[st.city]),
+    travGivenUp: !!(st._travGivenUp && st._travGivenUp === st.city),
+    dToTrav: st._trav ? +Math.hypot(st._trav.x - window.__lk.player.x, st._trav.z - window.__lk.player.z).toFixed(1) : null,
+  };
+});
+out.travelerStepNext = !!(out.queue && out.queue.stamped && !out.queue.trailPending && out.queue.collectDone && out.queue.travPresent && !out.queue.travFound && !out.queue.travGivenUp);
+out.totalSecs = +((Date.now() - t0) / 1000).toFixed(1);
+
+/* THE JUDGE. Until now this rig printed numbers and nothing said whether a run was good: a run that never stamped, never
+   collected, or lost the page mid-walk produced a JSON object that read as a finished measurement. The question that matters is
+   not "did it pass" but "what would this run have to see in order to fail", so every verdict below names its expectation, and a
+   measurement that did not happen is UNKNOWN, which is a failure of the run rather than a clean result.
+
+   The expectations come from missionStep() in public/app.js: after a stamp the queue is trail (if a trail line is pending in this
+   city), then collect until five, then the traveler. The pill must be showing that step. A hidden pill after a stamp, with the
+   label still reading "Stamp the landmark", is the defect this rig exists to measure. */
+const pill = (o) => (o && o.label) || '';
+const verdicts = [];
+const add = (name, ok, detail) => verdicts.push({ name, verdict: ok === null ? 'UNKNOWN' : ok ? 'PASS' : 'FAIL', detail });
+add('the stamp happened', out.afterStamp && out.afterStamp.stamped === true,
+  out.afterStamp ? 'stamped=' + out.afterStamp.stamped + ' after ' + (out.stampWalk && out.stampWalk.secs) + 's' : 'no snapshot');
+/* the label has to name the step, not just be visible: the first version of this judge passed a visible pill reading
+   "Stamp the landmark" after the stamp had already been taken, which is the same defect one level up - a check that could not see
+   the thing it was checking. */
+const LABEL_FOR = { stamp: /stamp/i, trail: /trail|walk|next city/i, collect: /collect|item/i, traveler: /travel|find|hunt/i };
+const names = (step, p) => !!(p && p.hidden === false && LABEL_FOR[step] && LABEL_FOR[step].test(pill(p)));
+/* the step comes from the page, not from a re-derivation. `collect` is the one step the pill stands down for on purpose (#337,
+   the daily line carries it), so it is judged as hidden-and-named-by-the-line rather than as a missing pill. */
+{
+  const p1 = out.pillAfterStamp || {};
+  const step = p1.step;
+  add('after the stamp the pill shows what the queue says', step === 'collect' ? p1.hidden === true : (step === 'unexposed' ? null : names(step, p1)),
+    'step=' + step + ' pill=' + JSON.stringify(p1));
+}
+add('five items were collected', out.queue ? out.queue.collectDone === true : null,
+  out.queue ? 'collect=' + out.queue.collect + '/5 at ' + out.fifthAtSecs + 's' : 'no queue read');
+add('the run reached the traveler step', out.travelerStepNext === true, 'travelerStepNext=' + out.travelerStepNext + ' queue=' + JSON.stringify(out.queue));
+{
+  const p2 = out.pillAfterCollect || {};
+  add('after the fifth item the pill shows what the queue says', p2.step === 'unexposed' ? null : (p2.step === 'collect' ? p2.hidden === true : names(p2.step, p2)),
+    'step=' + p2.step + ' pill=' + JSON.stringify(p2));
+}
+out.verdicts = verdicts;
+out.failed = verdicts.filter(v => v.verdict !== 'PASS').map(v => v.name);
+console.log(JSON.stringify(out, null, 1));
+console.log('VERDICTS ' + verdicts.map(v => v.verdict + ' ' + v.name).join(' | '));
+await b.close();
+/* a run that measured nothing exits non-zero: silence must not read as clean */
+process.exit(out.failed.length ? 1 : 0);
