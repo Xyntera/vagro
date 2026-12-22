@@ -7,7 +7,9 @@ const { isLocalHost, dbHostsOf } = require('./db-host.js'); /* #601 one definiti
    module that cannot load must look like a failed deploy, so it loads before anything can catch it. */
 const { createPresence } = require('./presence'); /* #1424y the count's bound, its floor and its age, in one place a test can drive */
 const { dbErrorCode, isStorageDown, STORAGE_DOWN_MESSAGE } = require('./db-error-code');
-const { createRequestErrorReporter } = require('./request-error'); /* #1424zg a failure on /api/health is a code, never the driver's message */
+const { createRequestErrorReporter } = require('./request-error');
+/* #1424zg a failure on /api/health is a code, never the driver's message */
+const { pruneOnce } = require('./prune'); /* #1424zh the retention rule for the instrumentation tables: dry run unless PRUNE=1 */
 /**
  * Little Kerala - independent full-stack recreation (UI + API in one app).
  * Serves the game from ./public and the JSON API under /api.
@@ -3173,6 +3175,18 @@ async function main() {
       if (n) console.log('events: purged', n, 'show(s) past the 10-minute keep window');
     }).catch(() => {});
   }, purgeEvery).unref();
+  { // #1424zh retention for the tables that fill up with instrumentation. Dry run unless PRUNE=1, because a destructive default
+    // that turns itself on is how a retention rule becomes an incident. Counts only in the log: no ids, no names.
+    if (store.kind === 'postgres') {
+      const dryRun = process.env.PRUNE !== '1';
+      const prune = async () => {
+        try { await pruneOnce({ query: (q) => pool.query(q), dryRun }); }
+        catch (e) { console.error('prune failed:', String((e && e.message) || e).slice(0, 140)); }
+      };
+      setTimeout(prune, 120 * 1000).unref();
+      setInterval(prune, +process.env.PRUNE_SWEEP_MS > 0 ? +process.env.PRUNE_SWEEP_MS : 24 * 60 * 60 * 1000).unref();
+    }
+  }
   { // DM retention: delete messages older than DM_RETENTION_DAYS at boot and then every sweep (DM_PURGE_SWEEP_MS, default 1 h).
     // With SOCIAL off the sweep still runs if dm_messages already exists (after a switch-off), so the expiry promise survives it; a fresh OFF install never creates the table.
     const dmPurge = async () => { try { if (!SOCIAL && !(await store.hasDmTable())) return; dmPurgeState.active = true; const n = await store.purgeDms(dmCutoff()); dmPurgeState.lastOkAt = new Date().toISOString(); dmPurgeState.deleted += n; if (n) console.log('dm: deleted', n, 'message(s) past the', DM_RETENTION_DAYS, 'day retention'); } catch (e) { dmPurgeState.failures++; dmPurgeState.lastError = dbErrorCode(e); console.error('dm purge failed:', dbErrorCode(e), String((e && e.message) || e).slice(0, 200)); } };
