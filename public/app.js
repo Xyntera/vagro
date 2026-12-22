@@ -3782,7 +3782,9 @@ function bindInput() {
         pinch.gap=pinchGap(pinch);drag=null;
       }else drag = { id: e.pointerId, type:e.pointerType, x: e.clientX, y: e.clientY };
     }
-    canvas.setPointerCapture(e.pointerId);
+    /* #1424zh a pointer that lifted before capture is an ordinary touch outcome, not an error: the run button has guarded this
+       call since it was written, and this one threw an uncaught NotFoundError on the first tap of a synthetic touch. */
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
   });
   canvas.addEventListener('pointermove', e => {
     if(pinch&&(e.pointerId===pinch.a.id||e.pointerId===pinch.b.id)){
@@ -5845,7 +5847,7 @@ function lookPreviewStart() {
     const sync=()=>{for(const[id,on]of[['look-front',!lookPrev.spin&&Math.abs(Math.sin(lookPrev.yaw/2))<.001],['look-back',!lookPrev.spin&&Math.abs(Math.cos(lookPrev.yaw/2))<.001],['look-spin',lookPrev.spin]]){const b=$(id);b.classList.toggle('is-on',on);b.setAttribute('aria-pressed',String(on));}};
     const turn=yaw=>{lookPrev.spin=false;lookPrev.yaw=yaw;sync();};
     $('look-front').onclick=()=>turn(0);$('look-back').onclick=()=>turn(Math.PI);$('look-spin').onclick=()=>{lookPrev.spin=!lookPrev.spin;sync();};
-    canvas.addEventListener('pointerdown',e=>{if(lookPrev.down||lookPrev.pointer!==null||e.button!==0)return;lookPrev.pointer=e.pointerId;lookPrev.pointerX=e.clientX;lookPrev.spin=false;sync();canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});});
+    canvas.addEventListener('pointerdown',e=>{if(lookPrev.down||lookPrev.pointer!==null||e.button!==0)return;lookPrev.pointer=e.pointerId;lookPrev.pointerX=e.clientX;lookPrev.spin=false;sync();try{canvas.setPointerCapture(e.pointerId);}catch{}canvas.focus({preventScroll:true});});
     canvas.addEventListener('pointermove',e=>{if(lookPrev.pointer!==e.pointerId)return;lookPrev.yaw+=(e.clientX-lookPrev.pointerX)*.018;lookPrev.pointerX=e.clientX;sync();});
     const release=e=>{if(lookPrev.pointer===e.pointerId){lookPrev.pointer=null;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);}};canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',()=>{lookPrev.pointer=null;});
     canvas.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='Home'){e.preventDefault();turn(e.key==='Home'?0:lookPrev.yaw+(e.key==='ArrowRight'?1:-1)*Math.PI/8);}});
