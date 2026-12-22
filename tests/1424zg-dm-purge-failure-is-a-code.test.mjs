@@ -89,4 +89,16 @@ test('a message that is not a string is not read as one', () => {
   assert.equal(isStorageDown({ message: { toString() { throw new Error('nope'); } } }), false, 'nor is an object pretending to be one');
 });
 
+test('an object that throws on every property read cannot make the classifier throw', () => {
+  /* A PROXY, not just a throwing message: the three hand-rolled guards today each covered one property and left the next one bare,
+     so the test that would have caught them has to be an object that throws on all of them. */
+  const hostile = new Proxy({}, { get() { throw new Error('every property throws'); } });
+  assert.doesNotThrow(() => dbErrorCode(hostile), 'the classifier survives it');
+  assert.equal(dbErrorCode(hostile), 'other', 'and says nothing it does not know');
+  assert.doesNotThrow(() => isStorageDown(hostile), 'the storage classifier survives it');
+  assert.equal(isStorageDown(hostile), false, 'and does not call it a connect failure');
+  const { describe } = require('../safe-read.js');
+  assert.equal(describe(hostile), 'an error with nothing readable on it', 'and a log line still has something to say');
+});
+
 console.log('dm purge failures: a code from a fixed vocabulary on the wire, the message only in the log');

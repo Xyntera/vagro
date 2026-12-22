@@ -16,25 +16,27 @@
        send() that itself throws is logged instead of being swallowed by a bare catch. */
 'use strict';
 
+const { str, describe } = require('./safe-read');
+
 function createRequestErrorReporter({ send, isStorageDown, storageMessage, onAfterSent = () => {}, log = (...a) => console.error(...a) }) {
   if (typeof send !== 'function') throw new TypeError('createRequestErrorReporter needs a send function');
   if (typeof isStorageDown !== 'function') throw new TypeError('createRequestErrorReporter needs the storage classifier');
   return function reportRequestError(req, res, path, err) {
-    const tooBig = !!(err && err.message === 'body too large');
+    const tooBig = str(err, 'message') === 'body too large';
     const where = `${req && req.method} ${path}`;
     if (res.headersSent) {
       onAfterSent();
-      log(`request error after the response was sent: ${(err && err.message) || err} (${where})`);
+      log(`request error after the response was sent: ${describe(err)} (${where})`);
       return tooBig;
     }
     if (isStorageDown(err)) {
       /* the connect bound turns a hang into a rejection, and a rejection must not become a Postgres string in a player's response */
       try { send(res, 503, { error: storageMessage }); }
-      catch (e) { log(`could not send the error response: ${(e && e.message) || e} (${where})`); }
+      catch (e) { log(`could not send the error response: ${describe(e)} (${where})`); }
       return tooBig;
     }
-    try { send(res, tooBig ? 413 : 400, { error: (err && err.message) || 'bad request' }); }
-    catch (e) { log(`could not send the error response: ${(e && e.message) || e} (${where})`); }
+    try { send(res, tooBig ? 413 : 400, { error: str(err, 'message') || 'bad request' }); }
+    catch (e) { log(`could not send the error response: ${describe(e)} (${where})`); }
     return tooBig;
   };
 }

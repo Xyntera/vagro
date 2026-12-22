@@ -79,6 +79,17 @@ test('an ordinary request error keeps its own message and its 400', () => {
   assert.deepEqual(sent, [{ code: 400, body: { error: 'unknown city' } }], 'the client still learns what was wrong with its request');
 });
 
+test('a hostile error still gets an answer, and the handler does not throw', () => {
+  const hostile = new Proxy({}, { get() { throw new Error('every property throws'); } });
+  const sent = [];
+  const r = make((res, code, body) => sent.push({ code, body }));
+  assert.doesNotThrow(() => r.report(req, { headersSent: false }, path, hostile), 'the handler survives an object that throws on every read');
+  assert.deepEqual(sent, [{ code: 400, body: { error: 'bad request' } }], 'and the client still gets an answer');
+  const after = make(() => {});
+  assert.doesNotThrow(() => after.report(req, { headersSent: true }, path, hostile), 'and the post-response path survives it too');
+  assert.equal(after.afterSent, 1, 'while still recording that it happened');
+});
+
 /* AND THE INTEGRATION, which none of the above can see: an error handler that errors leaves the client with no response at all.
    A real server, a real malformed body, a bounded wait for a real answer. */
 test('a malformed body is answered, not hung', async (t) => {
