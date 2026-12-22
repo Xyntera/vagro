@@ -5,7 +5,8 @@
    operator actually needs (permission? timeout? no table?) and tells an anonymous reader nothing about the schema. The message
    itself stays in the log line, where only the operator reads it. */
 function dbErrorCode(e) {
-  const code = String((e && e.code) || '');
+  const raw = e && e.code;
+  const code = typeof raw === 'string' ? raw : ''; /* a non-string code is not a SQLSTATE, and String() on an object whose toString throws would throw inside an error path */
   if (code === '57014') return 'timeout';                       /* query_canceled: statement_timeout, or a cancelled query */
   if (code === '42P01') return 'no-table';                      /* undefined_table */
   if (code === '42501' || code === '28000' || code === '28P01') return 'permission';
