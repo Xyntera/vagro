@@ -19,8 +19,10 @@ assert.ok(green, 'the gate still prints a green line');
 assert.match(green, /skipped\)/, 'the green line names the skip count: ' + green.trim());
 assert.match(green, /\$SKIPS/, 'and it is a value, not a word: ' + green.trim());
 
-/* THE LAST ASSIGNMENT IS THE ONE THAT RUNS. A second `SKIPS=${SKIPS:-0}` appended below the first keeps the suite green and the
-   gate prints 0 anyway, so the test has to read what the shell would: the final assignment, not the first one it finds. */
+/* THE LAST ASSIGNMENT IS THE ONE THAT RUNS - with one limit worth stating: this reads the last MATCHING LINE, which is the last
+   one the shell reaches only while there is exactly one. A full duplicate of the `SKIPS=` line appended below the real one (at top
+   level, or indented inside a function that never runs) is what this test reads, and a function that never runs is not what the
+   shell runs. The guard closes the realistic case - someone editing the line - not every way a string can appear in a script. */
 const skipsLines = gate.split('\n').filter(l => /^\s*SKIPS=/.test(l));
 assert.ok(skipsLines.length >= 1, 'the gate assigns SKIPS');
 const extract = skipsLines[skipsLines.length - 1];
