@@ -38,6 +38,9 @@ write(join(repo, 'public/dist/preload.json'), manifest('AAA', A)); git(repo, 'ad
    "source changed after the build" check cannot be the one that catches it - the chunk-identity check has to. */
 write(join(repo, 'public/dist/app.js'), bundle('BBB'));
 write(join(repo, 'public/dist/chunk-BBB.js'), '// chunk B\n');
+/* a rebuild REPLACES the chunk set rather than adding to it: the old chunk file goes. Without this the old name still exists at B,
+   check 4 never fires, and the test passes through a different check while claiming to prove this one. */
+execFileSync('git', ['rm', '-q', 'public/dist/chunk-AAA.js'], { cwd: repo, stdio: 'ignore' });
 write(join(repo, 'public/dist/preload.json'), manifest('BBB', A2)); git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'B'); const B = git(repo, 'rev-parse', 'HEAD');
 
 /* a web root that serves the bundle COMMITTED AT A2 - i.e. the site is behind the repo, which is the case that matters */
@@ -67,7 +70,37 @@ assert.match(servedA2.out, /verdict=PASS$/, 'and the verdict says so');
 
 const servedB = await run(B);
 assert.equal(servedB.code, 1, 'the served bundle is NOT B, so asking about B must fail: ' + servedB.out);
-assert.match(servedB.out, /verdict=FAIL reason=/, 'and the verdict names a reason rather than passing');
+console.log('B (rebuild, served A):', servedB.out.replace(/\s+/g, ' ').slice(0, 200));
+assert.match(servedB.out, /verdict=FAIL reason=chunk-not-in-this-commit/, 'and the reason is the chunk-identity check, not another check passing it off');
+
+/* A check that CANNOT RUN must not report as a check that found nothing. git diff piped into head loses its status, so a shallow
+   clone or a missing object hands back an empty diff and check 3 passes. This damages the fixture the way a partial clone does -
+   the commit object is there, its tree is not - and the verdict must name the failure rather than pass. */
+const broken = mkdtempSync(join(tmpdir(), 'liveness-broken-'));
+execFileSync('cp', ['-a', repo + '/.', broken]);
+const tree = git(broken, 'rev-parse', A2 + '^{tree}');
+execFileSync('rm', ['-f', join(broken, '.git/objects', tree.slice(0, 2), tree.slice(2))]);
+write(join(web, 'dist/app.js'), bundle('AAA'));
+write(join(web, 'dist/preload.json'), manifest('AAA', A2));
+const damaged = await new Promise((resolve) => {
+  const env = { ...process.env, LIVENESS_REPO: broken };
+  delete env.DATABASE_URL; delete env.NODE_OPTIONS;
+  const p = spawn('bash', [SCRIPT, B, base], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { out += d; });
+  p.on('close', code => resolve({ code, out: out.trim() }));
+});
+assert.equal(damaged.code, 1, 'a diff that cannot run is a FAIL: ' + damaged.out);
+console.log('damaged repo (diff cannot run):', damaged.out.replace(/\s+/g, ' ').slice(0, 200));
+assert.match(damaged.out, /reason=diff-failed/, 'and it says the diff failed rather than that the diff was clean');
+
+/* And the deploy tail runs it. A check nobody calls is a document: the tail's own "DEPLOYED" is a claim about what the site serves,
+   so the check that asks the site belongs there, with a FAIL failing the tail and a declared rollback as the one accepted FAIL. */
+const tail = readFileSync(new URL('../ops/deploy/deploy-tail.sh', import.meta.url), 'utf8');
+assert.match(tail, /liveness\.sh" "\$SHA"/, 'the tail runs the liveness check on the sha it deployed');
+assert.match(tail, /verdict=PASS/, 'and reads the verdict rather than assuming success');
+assert.match(tail, /ROLLBACK:-0/, 'with a declared rollback as the one accepted FAIL');
+assert.match(tail, /fail "liveness says the site is not serving/, 'and a FAIL without that declaration fails the tail');
 
 server.close();
-console.log('liveness: passes for the bundle that is served, fails for the commit that is not');
+console.log('liveness: passes for the bundle that is served, fails for the commit that is not, and fails when it cannot tell');
