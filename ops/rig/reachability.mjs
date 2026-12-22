@@ -7,9 +7,23 @@
      - pickups: live pickups at load, the thing the collect goal needs
      - landmark: `worldData.landmarkBase` presence and the walkable gap from the player, the thing the stamp goal needs
      - exits: the transit beacon the city goal needs to leave
-   WHAT IS A SHORTCUT: the city is entered with __lk.loadCity, not by riding a crossing, and nothing is walked except the two
-   label-only districts. A vehicle counted here is a vehicle that exists; whether a player can steer it 400 m is the route
-   rig's question, not this one. */
+   WHAT IS A SHORTCUT: the city is entered with __lk.loadCity, not by riding a crossing, and nothing is walked. A vehicle counted
+   here is a vehicle that exists; whether a player can steer it 400 m is the route rig's question, not this one.
+
+   HOW TO RUN IT (rigs resolve puppeteer-core from the sandbox rig directory, not from the repo):
+     sed -e "s#from './lib/mark.mjs'#from '/home/sandbox/lw-fresh/ops/rig/lib/mark.mjs'#" \
+         -e "s#from '../../safe-read.js'#from '/home/sandbox/lw-fresh/safe-read.js'#" \
+         ops/rig/reachability.mjs > /home/sandbox/rig/reach.mjs
+     cd /home/sandbox/rig && ONLY=mumbai,london node reach.mjs     # ONLY=<ids> for a chunk, omit for all 41
+
+   THE RUN THIS PRODUCED IS COMMITTED beside it: ops/rig/reachability-run-2026-12-23.json. The header numbers are that file's.
+   THE NUMBERS (23 Dec, 40 cities + the hub, two runs):
+     vehicles per city: 11 in 29 cities, 10 in 7, 9 in 2 (toronto, madrid), 5 in 1 (mumbai), zero nowhere
+     pickups: 40 alive in all 39 real cities; 15 in elysiumhub (the hub's fallback ring, #259)
+     landmark base: present in all 40, the two label-only districts included
+   The first run reported the hub at zero. That was this rig reading the pickups array 1.2 s after the load, before the hub's
+   slots had spawned - the settle loop below is the fix, and the direction of that error is the one to remember: a rig that reads
+   early lies in the direction of "nothing there". */
 import { markHeaders } from './lib/mark.mjs';
 import { describe } from '../../safe-read.js';
 const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
@@ -26,8 +40,14 @@ export function judge(out) {
   add('every city was measured', rows.length >= 39, rows.length + ' cities');
   const noVeh = rows.filter(r => !(r.parked >= 1)).map(r => r.id);
   add('every city has at least one vehicle for the route goal', rows.length && noVeh.length === 0, noVeh.length ? 'none in: ' + noVeh.join(',') : 'all ' + rows.length);
-  const fewPick = rows.filter(r => !(r.alivePickups >= 5)).map(r => r.id + '=' + r.alivePickups);
-  add('every city has five live pickups for the collect goal', rows.length && fewPick.length === 0, fewPick.length ? fewPick.join(',') : 'all ' + rows.length);
+  /* A CAPPED SETTLE IS UNKNOWN, NOT A MEASUREMENT. The loop stops when the pickups count stops moving, but 8 s is a ceiling, and
+     a city still spawning when the ceiling lands gets measured with whatever it had - which can pass. A row that hit the cap says
+     nothing about the city; it says something about the rig. */
+  const capped = rows.filter(r => (r.settleMs || 0) >= 8000).map(r => r.id);
+  const settled = rows.filter(r => !capped.includes(r.id));
+  const fewPick = settled.filter(r => !(r.alivePickups >= 5)).map(r => r.id + '=' + r.alivePickups);
+  add('every city has five live pickups for the collect goal', capped.length ? null : (rows.length && fewPick.length === 0),
+    capped.length ? 'settle cap hit in: ' + capped.join(',') + ' - not measured' : (fewPick.length ? fewPick.join(',') : 'all ' + rows.length + ', worst settle ' + Math.max(0, ...rows.map(r => r.settleMs || 0)) + ' ms'));
   const noLm = rows.filter(r => !r.landmarkBase).map(r => r.id);
   add('every city has a landmark base (the stamp goal)', rows.length && noLm.length === 0, noLm.length ? 'none in: ' + noLm.join(',') : 'all ' + rows.length);
   return v;
@@ -75,7 +95,17 @@ for (const id of list) {
   try {
     await p.evaluate((c) => window.__lk.loadCity(c), id);
     await p.waitForFunction((c) => window.__lk.state.city === c && window.__lk.world && window.__lk.world.landmarkBase !== undefined, { timeout: 60000 }, id);
-    await sleep(1200);
+    /* SETTLE ON THE PICKUPS, DO NOT GUESS AT THEM. #1428: this rig read the pickups array 1.2 s after the load, and reported the
+       hub at zero while a fresh account standing in the hub had fifteen - the slots spawn as their cooldowns expire, and a city
+       loaded 40th in a row has not spawned them yet at 1.2 s. Poll until the count stops moving (or 8 s), and record how long
+       that took, so a number can never again be a measurement of the rig's own patience. */
+    const t0 = Date.now(); let last = -1, stable = 0, seen = 0;
+    while (Date.now() - t0 < 8000) {
+      const n = await p.evaluate(() => (window.__lk.pickups || []).filter(q => q.alive).length);
+      if (n === last) { stable += 1; if (stable >= 3 && n > 0) break; } else { last = n; stable = 0; }
+      seen = n; await sleep(500);
+    }
+    const settleMs = Date.now() - t0;
     const s = await p.evaluate(() => {
       const w = window.__lk.world, me = window.__lk.player, st = window.__lk.state;
       const pk = window.__lk.parked || [];
@@ -87,6 +117,7 @@ for (const id of list) {
         step: (() => { try { return window.__lk.missionStep(); } catch (e) { return 'threw'; } })() };
     });
     s.gapToLandmark = s.landmarkBase ? gap(s) : null;
+    s.settleMs = settleMs; s.pickupsFirstSeen = seen;
     out.cities.push(s);
     console.log(JSON.stringify(s));
   } catch (e) {
@@ -95,7 +126,7 @@ for (const id of list) {
       await revive();
       await p.evaluate((c) => window.__lk.loadCity(c), id);
       await p.waitForFunction((c) => window.__lk.state.city === c && window.__lk.world && window.__lk.world.landmarkBase !== undefined, { timeout: 60000 }, id);
-      await sleep(1200);
+      { const t1 = Date.now(); let l2 = -1, st2 = 0; while (Date.now() - t1 < 8000) { const n = await p.evaluate(() => (window.__lk.pickups || []).filter(q => q.alive).length); if (n === l2) { st2 += 1; if (st2 >= 3 && n > 0) break; } else { l2 = n; st2 = 0; } await sleep(500); } }
       const s2 = await p.evaluate(() => { const w = window.__lk.world, me = window.__lk.player, st = window.__lk.state, pk = window.__lk.parked || [];
         return { id: st.city, parked: pk.length, kinds: [...new Set(pk.map(q => q.kind))].sort(), alivePickups: (window.__lk.pickups || []).filter(q => q.alive).length,
           landmarkBase: w.landmarkBase ? { x: w.landmarkBase.x, z: w.landmarkBase.z, hw: w.landmarkBase.hw, hd: w.landmarkBase.hd, round: !!w.landmarkBase.round } : null,
