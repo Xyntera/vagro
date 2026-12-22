@@ -17,4 +17,19 @@ function dbErrorCode(e) {
   return 'other';
 }
 
-module.exports = { dbErrorCode };
+/* #1424zh a connect that cannot be established is now bounded at five seconds instead of waiting forever, which means it now
+   REJECTS - and a rejection on a route that does not catch it reaches the request wrapper, which sends err.message. A database
+   failover would therefore produce 400s carrying a Postgres string, the same disclosure shape as the DM purge message, on the path
+   the bound was added to. A connect failure answers with a fixed sentence instead. */
+const STORAGE_DOWN_MESSAGE = 'storage is unavailable, try again shortly';
+
+function isStorageDown(e) {
+  const code = typeof (e && e.code) === 'string' ? e.code : '';
+  if (/^08/.test(code)) return true;                                            /* connection exception class */
+  if (code === '53300' || code === '57P01' || code === '57P03') return true;    /* too many clients, admin shutdown, cannot connect now */
+  if (['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EHOSTUNREACH', 'ENETUNREACH'].includes(code)) return true;
+  if (e && e.name === 'TimeoutError' && /connect/i.test(String(e.message || ''))) return true;  /* pg's own connect-timeout error */
+  return false;
+}
+
+module.exports = { dbErrorCode, isStorageDown, STORAGE_DOWN_MESSAGE };
