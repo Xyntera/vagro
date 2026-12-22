@@ -1,0 +1,84 @@
+/* presence.js - the "N exploring together" number: bounded, shared between callers, and honest about not knowing.
+
+   Three defects, in the order they were found:
+     1. NO BOUND. The count is awaited by the ping, the join and the explore route, so a store that stopped answering took the
+        player's request with it.
+     2. NO FLOOR. It threw on a store error, every caller awaits it inside the response object, and the request wrapper answered
+        400 with Postgres's own message - the player got a database error instead of a ping. A decoration must never fail the
+        thing it decorates.
+     3. NO AGE. A count that never ages showed the last number it read for the length of an outage: a stale number claiming to
+        be a fact. After a few consecutive bad episodes it serves 0, because a zero says "we do not know".
+
+   And a fourth, found by the second read: the age counted ANSWERS, not EPISODES. Three pings arriving during one stall each ran
+   their own query and each incremented the run, so "three in a row" collapsed into "three at once": the third caller served 0 and
+   the next success served the real number again, so the world saw 42, 0, 42 inside a second. Now one scan is in flight at a time
+   and every caller waits on that same scan, which also stops N pings from firing N queries at a store that is already struggling.
+   An episode is one scan that did not answer, and it is counted once however many callers were waiting on it.
+
+   It lives in its own file because the behaviour above is the whole point of it, and a test that slices the function out of
+   server.js and runs a copy can pass while the shipped call site is broken - which is exactly what happened: the copy took a
+   `store` the real call site could not supply. Here the module is the code the server runs, and the test drives it through the
+   same export the server uses.
+
+   The counters are readable through health() so /api/health can carry them: a log line dies with the dyno, and an outage should
+   leave a mark that outlives it. */
+'use strict';
+
+const DEFAULT_BUDGET_MS = 1500; /* it rides a ping, so it is well under a request */
+const DEFAULT_STALE_AFTER = 3;  /* consecutive unanswered scans before it stops claiming to know */
+
+function createPresence({ scan, budgetMs = DEFAULT_BUDGET_MS, staleAfter = DEFAULT_STALE_AFTER, log = (...a) => console.error(...a) } = {}) {
+  if (typeof scan !== 'function') throw new TypeError('createPresence needs a scan function');
+  let last = 0, timeouts = 0, errors = 0, episodes = 0, inflight = null;
+
+  const health = () => ({ last, timeouts, errors, consecutive: episodes });
+  const serving = () => (episodes >= staleAfter ? 0 : last);
+
+  /* one bad scan, one increment - not one per caller */
+  function episode(kind, err) {
+    if (kind === 'timeout') timeouts++; else errors++;
+    episodes++;
+    const seen = kind === 'timeout' ? timeouts : errors;
+    if (seen === 1 || seen % 100 === 0) {
+      const why = kind === 'timeout' ? `did not answer in ${budgetMs} ms` : `failed (${(err && err.message) || err})`;
+      log(`presence ${why}; serving ${serving()} (${seen} ${kind}(s), ${episodes} episode(s) in a row)`);
+    }
+  }
+
+  /* THE ONE SCAN. A caller never starts a second query while one is in flight; it waits on the same promise. The episode clock
+     belongs to the scan, so a stall is counted once even when ten callers are watching it. */
+  function scanOnce() {
+    if (inflight) return inflight;
+    let counted = false;
+    const p = Promise.resolve().then(scan);
+    const timer = setTimeout(() => { if (!counted) { counted = true; episode('timeout', null); } }, budgetMs);
+    if (timer.unref) timer.unref();
+    const done = () => { clearTimeout(timer); if (inflight === p) inflight = null; };
+    p.then(n => { last = n; episodes = 0; done(); },
+           err => { if (!counted) { counted = true; episode('error', err); } done(); });
+    inflight = p;
+    return p;
+  }
+
+  /* A caller's own budget still bounds its wait: it serves what the counter knows and returns, whatever the scan goes on to do.
+     It does not count anything - the scan already did, once. */
+  async function count(budget) {
+    let timer = null;
+    try {
+      /* every step is inside the try, including starting the scan: a decoration that throws fails the request it decorates, which
+         is the defect this file was written for, and the narrowest place to leave that door open is the first line */
+      const p = scanOnce();
+      const wait = Number.isFinite(budget) && budget > 0 ? budget : budgetMs;
+      const slow = Symbol('slow');
+      const out = new Promise(resolve => { timer = setTimeout(() => resolve(slow), wait); });
+      const v = await Promise.race([p, out]);
+      return v === slow ? serving() : v;
+    } catch {
+      return serving();
+    } finally { if (timer) clearTimeout(timer); }
+  }
+
+  return { count, health, get inFlight() { return !!inflight; } };
+}
+
+module.exports = { createPresence, DEFAULT_BUDGET_MS, DEFAULT_STALE_AFTER };
