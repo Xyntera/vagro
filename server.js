@@ -7,7 +7,9 @@ const { isLocalHost, dbHostsOf } = require('./db-host.js'); /* #601 one definiti
    module that cannot load must look like a failed deploy, so it loads before anything can catch it. */
 const { createPresence } = require('./presence'); /* #1424y the count's bound, its floor and its age, in one place a test can drive */
 const { dbErrorCode, isStorageDown, STORAGE_DOWN_MESSAGE } = require('./db-error-code');
-const { createRequestErrorReporter } = require('./request-error'); /* #1424zg a failure on /api/health is a code, never the driver's message */
+const { createRequestErrorReporter } = require('./request-error');
+/* #1424zg a failure on /api/health is a code, never the driver's message */
+const { str, describe } = require('./safe-read'); /* every read of an unknown object's message, name or code goes through one guarded reader */
 /**
  * Little Kerala - independent full-stack recreation (UI + API in one app).
  * Serves the game from ./public and the JSON API under /api.
