@@ -167,11 +167,10 @@ node ops/derive-counts.mjs || echo "WARN: place counts not derived, landing left
 # the dist half. After this, `git diff built_from..HEAD` touches only public/dist, which is what liveness.sh checks.
 git add -A -- . ':!public/dist'; MADE=0
 if ! git diff --cached --quiet; then git commit -qm "$MSG" && MADE=1; fi
-build_dist || exit 1
-git add -A
-if ! git diff --cached --quiet; then git commit -qm "$MSG (dist)" && MADE=1; fi
-# #487 the bundle in this commit is the gate's build; prove it is also what a fresh build of this commit produces.
-verify_dist || exit 1
+# #1424y THE REBASE RUNS BEFORE THE BUILD, NOT AFTER IT. It rewrites the source commit, so a bundle built before it names a commit
+# the rebase then throws away: the deploy on 2026-12-22 recorded built_from=b88d696a, a sha that never reached main, and liveness
+# reported built_from-is-not-an-ancestor on a deploy that was otherwise correct. Rebase first, then build, then the manifest names a
+# commit that survives into the merge.
 git fetch -q origin 2>/dev/null; [ -z "$TEST_REMOTE" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main 2>/dev/null)" ] && { echo "BLOCKED: nothing new to deploy (HEAD equals origin/main)"; exit 1; }
 # #416 a deploy branch built from a local branch that has drifted from origin/main comes out CONFLICTING, the gate cannot
 # merge its own PR, and every deploy has to be finished by hand. That happened four times today. Rebuild the commit on
@@ -197,6 +196,11 @@ if ! git merge-base --is-ancestor origin/main HEAD; then
   MADE=1
   echo "rebased onto origin/main: $(git rev-parse --short HEAD) ($(git log -1 --format=%s))"
 fi
+build_dist || exit 1
+git add -A
+if ! git diff --cached --quiet; then git commit -qm "$MSG (dist)" && MADE=1; fi
+# #487 the bundle in this commit is the gate's build; prove it is also what a fresh build of this commit produces.
+verify_dist || exit 1
 SHA=$(git rev-parse HEAD)
 G=/tmp/gate-$$; rm -rf "$G"; mkdir -p "$G"; git archive "$SHA" | tar -x -C "$G"
 [ -d "$REPO/node_modules" ] && ln -s "$REPO/node_modules" "$G/node_modules"
