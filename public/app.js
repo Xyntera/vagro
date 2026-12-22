@@ -3785,8 +3785,10 @@ function bindInput() {
     /* #1424zh a pointer that lifted before capture is an ordinary touch outcome, not an error: the run button has guarded this
        call since it was written, and this one threw an uncaught NotFoundError on the first tap of a synthetic touch.
 
-       THE CENSUS, so the next person does not have to rebuild it. Four calls exist in public/: three here and one in
-       public/localmap.js. `grep -rn setPointerCapture public/` finds all four, and the served bundle has the same four.
+       THE CENSUS, so the next person does not have to rebuild it. Four CALLS exist in public/: three here and one in
+       public/localmap.js, and the served bundle carries the same four. (A directory-wide search for the capture method also
+       returns the four lines of this comment - the sentence naming the method counts as a hit, so read the count as calls plus
+       this note, not as calls.)
 
        HOW THE FIRST CENSUS GOT IT WRONG, because the same trap is waiting:
        - localmap.js is imported with an ABSOLUTE specifier (from '/localmap.js', app.js:33), so a grep for relative imports
