@@ -158,22 +158,23 @@ const voiceDrops = new Map(); // pid -> time: dropped from voice because the des
 let store = null; // { async getPlayer(id), putPlayer(p), bumpDistrict(id, playersDelta, pointsDelta), allPlayers(), districtRows(), ping(id) }
 
 async function initPostgres(databaseUrl) {
-  const { Pool } = require('pg');
-  const pool = new Pool({
-    connectionString: databaseUrl,
-    ssl: process.env.PGSSL === 'false' ? false : { rejectUnauthorized: false },
-    max: 5,
-    /* #1424y NO QUERY MAY HOLD A REQUEST OPEN FOREVER. Every route that touches the store answers a player's ping, and a query on a
-       dead or stalled connection used to sit there until the socket gave up - so a bad minute in Postgres became a minute of
-       unanswered pings on every route, not just the one that failed. statement_timeout is the server-side bound (Postgres cancels
-       and the client sees an error it can handle); query_timeout is the client-side bound for a connection that is gone and never
-       answers at all. The two catch different failures and both are cheap. 5 s is far longer than any query in this file and far
-       shorter than a player's patience. */
-    statement_timeout: 5000,
-    query_timeout: 5000,
-  });
-  // an error on an idle pool client (dropped connection, database restart) must not crash the server
-  pool.on('error', err => console.error('postgres idle client error:', err.message));
+  const { Pool, Client } = require('pg');
+  const ssl = process.env.PGSSL === 'false' ? false : { rejectUnauthorized: false };
+  /* #1424y BOOT GETS ITS OWN CLIENT, WITH NO TIME BOUND. The schema below is about thirty CREATE and ALTER statements, and the
+     realistic failure at boot is not a slow query - it is a LOCK WAIT: an ACCESS EXCLUSIVE lock on players held by a query from the
+     outgoing dyno during a rolling restart, which is exactly when boot runs. Before there was a bound that waited and then
+     succeeded; with the pool's statement_timeout applied to it, it aborts at five seconds, the process exits, and the release
+     fails. A request-level protection that can kill a deploy is not a protection. So the schema runs on a plain client with no
+     timeouts, and the pool the REQUESTS use carries both bounds. */
+  const boot = new Client({ connectionString: databaseUrl, ssl });
+  await boot.connect();
+  let pool = { query: (q, p) => boot.query(q, p) }; /* stands in for the pool while the schema runs */
+  /* #1424y NO REQUEST QUERY MAY HOLD A REQUEST OPEN FOREVER. Every route that touches the store answers a player's ping, and a query
+     on a dead or stalled connection used to sit there until the socket gave up - so a bad minute in Postgres became a minute of
+     unanswered pings on every route, not just the one that failed. statement_timeout is the server-side bound (Postgres cancels and
+     the client sees an error it can handle); query_timeout is the client-side bound for a connection that is gone and never answers
+     at all. The two catch different failures and both are cheap. 5 s is far longer than any query on a request path in this file
+     and far shorter than a player's patience. */
   await pool.query(`CREATE TABLE IF NOT EXISTS players (
       id text primary key, token text not null, name text not null,
       district text not null, points integer not null default 0,
@@ -341,6 +342,11 @@ async function initPostgres(databaseUrl) {
   await pool.query(`CREATE TABLE IF NOT EXISTS event_signups (
       show_id text not null, player_id text not null, role text not null, name text not null,
       primary key (show_id, player_id))`);
+  /* the schema is done: the boot client goes, and the pool the requests will use takes over */
+  await boot.end();
+  pool = new Pool({ connectionString: databaseUrl, ssl, max: 5, statement_timeout: 5000, query_timeout: 5000 });
+  // an error on an idle pool client (dropped connection, database restart) must not crash the server
+  pool.on('error', err => console.error('postgres idle client error:', err.message));
   return {
     kind: 'postgres',
     showStore: true,
@@ -3026,9 +3032,26 @@ async function handleApi(req, res, url, parts) {
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
-    return send(res, 200, { ok: true, rejects, joinRefused, storage: store.kind, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
+    return send(res, 200, { ok: true, rejects, joinRefused, presence: presenceHealth(), resAfterSent: RES_AFTER_SENT, storage: store.kind, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
   }
   return send(res, 404, { error: 'not found' });
+}
+
+/* #1424y WHAT HAPPENS TO THE ANSWER WHEN SOMETHING FAILS AFTER IT WAS SENT. The old catch did nothing when headers were already on
+   the wire: no response could be sent, so the error vanished - the one case where the client cannot be told is the one case where the
+   record has to be kept. It is counted and logged now. And when headers were NOT sent, a send() that itself threw was swallowed by a
+   bare catch, so the request ended with no response and no line saying why. Both halves are named. */
+let RES_AFTER_SENT = 0;
+function reportRequestError(req, res, url, err) {
+  const tooBig = err && err.message === 'body too large';
+  if (res.headersSent) {
+    RES_AFTER_SENT++;
+    console.error(`request error after the response was sent: ${(err && err.message) || err} (${req.method} ${url && url.pathname})`);
+  } else {
+    try { send(res, tooBig ? 413 : 400, { error: (err && err.message) || 'bad request' }); }
+    catch (e2) { console.error(`could not send the error response: ${(e2 && e2.message) || e2} (${req.method} ${url && url.pathname})`); }
+  }
+  return tooBig;
 }
 
 function sweepFreezeGames(now) {
@@ -3081,13 +3104,31 @@ async function eventPresence(now) {
   for (const [id, s] of citySeenAt) if (s.t < now - Events.HOST_GRACE_MS * 2) citySeenAt.delete(id);
   return Events.buildPresence(rows, citySeenAt, now, PRESENCE_TTL_MS);
 }
-/* #1424y presenceCount had no bound of its own. It is awaited by the ping, the join and the explore route, so a store that stopped
-   answering took the player's request with it - the count is a decoration on the ping, and a decoration must never be able to hold
-   the answer. It now races its own budget and, on timeout, serves the last count it successfully read (0 before the first one),
-   which is what a presence number should degrade to: slightly stale, never absent. The timeout is counted and logged on the first
-   occurrence and then every hundredth, because one line per request is its own outage. */
+/* #1424y presenceCount had no bound of its own, and then it had a bound and no floor. It is awaited by the ping, the join and the
+   explore route, so:
+     - a store that stops answering used to take the player's request with it (no bound);
+     - a store that ERRORS threw, every caller awaits it inside the response object, and the request wrapper answered 400 with
+       Postgres's own message - so the player got a database error instead of a ping. A decoration must never fail the thing it
+       decorates. eventPresence above already does the right thing (catch, log, carry on); this now matches it;
+     - and a count that never ages showed the last number it read for the length of an outage, which is a stale number claiming to
+       be a fact. After a few consecutive bad answers it serves 0: a zero says we do not know, which is honest.
+   The counters are exported so /api/health can carry them - a log line dies with the dyno, and an outage should leave a mark that
+   outlives it. */
 const PRESENCE_COUNT_MS = 1500;
-let PRESENCE_LAST = 0, PRESENCE_TIMEOUTS = 0;
+const PRESENCE_STALE_AFTER = 3;
+let PRESENCE_LAST = 0, PRESENCE_TIMEOUTS = 0, PRESENCE_ERRORS = 0, PRESENCE_BAD = 0;
+function presenceHealth() { return { last: PRESENCE_LAST, timeouts: PRESENCE_TIMEOUTS, errors: PRESENCE_ERRORS, consecutive: PRESENCE_BAD }; }
+function presenceDegrade(kind, budgetMs, err) {
+  if (kind === 'timeout') PRESENCE_TIMEOUTS++; else PRESENCE_ERRORS++;
+  PRESENCE_BAD++;
+  const seen = kind === 'timeout' ? PRESENCE_TIMEOUTS : PRESENCE_ERRORS;
+  const serving = PRESENCE_BAD >= PRESENCE_STALE_AFTER ? 0 : PRESENCE_LAST;
+  if (seen === 1 || seen % 100 === 0) {
+    const why = kind === 'timeout' ? `did not answer in ${budgetMs} ms` : `failed (${(err && err.message) || err})`;
+    console.error(`presenceCount ${why}; serving ${serving} (${seen} ${kind}(s), ${PRESENCE_BAD} in a row)`);
+  }
+  return serving;
+}
 async function presenceCount(budgetMs = PRESENCE_COUNT_MS) {
   let timer = null;
   const budget = new Promise(resolve => { timer = setTimeout(() => resolve(null), budgetMs); });
@@ -3096,15 +3137,14 @@ async function presenceCount(budgetMs = PRESENCE_COUNT_MS) {
       store.activeCityCounts(Date.now() - PRESENCE_TTL_MS).then(c => Object.values(c).reduce((a, b) => a + b, 0)),
       budget,
     ]);
-    if (n === null) {
-      PRESENCE_TIMEOUTS++;
-      if (PRESENCE_TIMEOUTS === 1 || PRESENCE_TIMEOUTS % 100 === 0) console.error(`presenceCount: no answer in ${budgetMs} ms; serving ${PRESENCE_LAST} (${PRESENCE_TIMEOUTS} timeout(s) so far)`);
-      return PRESENCE_LAST;
-    }
-    PRESENCE_LAST = n;
+    if (n === null) return presenceDegrade('timeout', budgetMs, null);
+    PRESENCE_LAST = n; PRESENCE_BAD = 0;
     return n;
+  } catch (err) {
+    return presenceDegrade('error', budgetMs, err);
   } finally { if (timer) clearTimeout(timer); }
 }
+
 
 /* #601 the suite must never touch the live database. On 16 Dec a test that inherited DATABASE_URL from the shell booted this
    server against production Postgres and joined four players into it while the gate was running.
@@ -3252,8 +3292,7 @@ async function main() {
       if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res, url.pathname);
       return send(res, 405, { error: 'method not allowed' });
     } catch (err) {
-      const tooBig = err && err.message === 'body too large';
-      try { if (!res.headersSent) send(res, tooBig ? 413 : 400, { error: err && err.message ? err.message : 'bad request' }); } catch {}
+      const tooBig = reportRequestError(req, res, url, err);
       if (tooBig || (err && err.message === 'request timeout')) res.on('finish', () => req.destroy());
     }
   });
