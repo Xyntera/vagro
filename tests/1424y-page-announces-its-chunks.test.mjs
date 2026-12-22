@@ -39,13 +39,27 @@ assert.ok(links.indexOf('chunk-A1') < links.indexOf('chunk-B2'), 'sorted, so the
 const before = reads; fn();
 assert.equal(reads, before, 'the manifest is read once per build, not once per request');
 
+/* #1424y the manifest is an object now ({chunks, built_from, built_at}) because the bundle should be able to say what it was built
+   from. The reader takes both shapes: an object serves its `chunks`, and a bare array - an older dist - still serves the same
+   links, so a rolled-back bundle does not lose its preloads. Anything else announces nothing rather than throwing. */
+const obj = make({ chunks: ['chunk-B2.js', 'chunk-A1.js', 'app.js'], built_from: 'a'.repeat(40), built_at: '2026-12-22T00:00:00.000Z' }, 2000);
+const objLinks = obj();
+assert.match(objLinks, /modulepreload" href="\/dist\/chunk-A1\.js"/, 'an object manifest announces its chunks');
+assert.ok(!/app\.js/.test(objLinks), 'and filters exactly as the array shape did');
+const junk = make({ nothing: [] }, 3000);
+assert.equal(junk(), '', 'a manifest with no chunk list announces nothing instead of throwing');
+
 /* no manifest: no announcement, and no throw - the page must still load */
 assert.equal(make(null, 1)(), '', 'a missing manifest announces nothing rather than failing the page');
 
 /* the build writes the manifest from the bundler's own graph, in the step that writes the bundle */
 assert.match(build, /--metafile=\/tmp\/esbuild-meta\.json/, 'esbuild writes its metafile');
-assert.match(build, /preload\.json/, 'and the same step writes dist/preload.json');
-assert.match(build, /kind'?\)\s*!=\s*'import-statement'|kind'\] != 'import-statement'/, 'only static imports are followed - a dynamic import is not a chunk that will be fetched');
+/* #1424y the manifest is written by ops/deploy/preload-manifest.mjs, not by a heredoc in the gate, so the shape it writes can be
+   exercised by a test (tests/1424y-preload-manifest.test.mjs). The gate's job is only to call it in the same step as the bundle. */
+assert.match(build, /preload-manifest\.mjs" "\$T" \/tmp\/esbuild-meta\.json/, 'and the same step calls the manifest writer with the metafile it just produced');
+const writer = readFileSync(new URL('../ops/deploy/preload-manifest.mjs', import.meta.url), 'utf8');
+assert.match(writer, /preload\.json/, 'the writer names the manifest it writes');
+assert.match(writer, /kind !== 'import-statement'/, 'only static imports are followed - a dynamic import is not a chunk that will be fetched');
 
 /* and the page only gets them when it is the game page */
 const svc = server.slice(server.indexOf('function serveStatic('), server.indexOf('function serveStatic(') + 3000);

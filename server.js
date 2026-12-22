@@ -1575,8 +1575,11 @@ function distPreloadLinks() {
     const file = path.join(PUBLIC_DIR, 'dist', 'preload.json');
     const st = fs.statSync(file);
     if (PRELOAD_CACHE.at === st.mtimeMs) return PRELOAD_CACHE.links;
-    const chunks = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const links = (Array.isArray(chunks) ? chunks : []).filter(f => /^chunk-[A-Za-z0-9_-]+\.js$/.test(f))
+    const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+    /* #1424y the manifest is an object now - {chunks, built_from, built_at} - because the bundle should be able to say what it was
+       built from. A bare array is an older manifest and still serves, so a rolled-back dist does not lose its preloads. */
+    const chunks = Array.isArray(manifest) ? manifest : (manifest && Array.isArray(manifest.chunks) ? manifest.chunks : []);
+    const links = chunks.filter(f => /^chunk-[A-Za-z0-9_-]+\.js$/.test(f))
       .sort() /* the build writes it sorted; sorting again keeps the served order stable even if a manifest is hand-edited */
       .map(f => '<link rel="modulepreload" href="/dist/' + f + '">').join('');
     PRELOAD_CACHE = { at: st.mtimeMs, links };
