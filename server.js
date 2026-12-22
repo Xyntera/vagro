@@ -30,6 +30,8 @@ const { visitStreak, dayOf } = require('./streak');
 const Freeze = require('./freeze');
 const Events = require('./events');
 const Safety = require('./safety');
+const { createPresence } = require('./presence'); /* #1424y the count's bound, its floor and its age, in one place a test can drive */
+const { dbErrorCode } = require('./db-error-code'); /* #1424zg a failure on /api/health is a code, never the driver's message */
 
 const SOCIAL = process.env.SOCIAL === '1';
 const PAIR_VOICE = SOCIAL && process.env.SOCIAL_PAIR_VOICE === '1'; // 1:1 voice rooms are a separate switch: text DMs/blocks/reports (SOCIAL=1) never open them // blocks/reports/DMs: default OFF, endpoints 404 and no DDL when off
@@ -165,8 +167,16 @@ async function initPostgres(databaseUrl) {
      outgoing dyno during a rolling restart, which is exactly when boot runs. Before there was a bound that waited and then
      succeeded; with the pool's statement_timeout applied to it, it aborts at five seconds, the process exits, and the release
      fails. A request-level protection that can kill a deploy is not a protection. So the schema runs on a plain client with no
-     timeouts, and the pool the REQUESTS use carries both bounds. */
-  const boot = new Client({ connectionString: databaseUrl, ssl });
+     STATEMENT bound, and the pool the REQUESTS use carries both.
+     AND THE CLIENT DOES GET A CONNECT BOUND, because the two bounds answer different questions. A statement bound asks "is this
+     query too slow", and at boot the answer must be no. A connect bound asks "is there a database at the other end at all", and
+     there the answer has to be a fast yes or a fast no: pg's default is no connect timeout at all, so an unreachable host, a
+     blackholed address or a dropped SYN leaves boot.connect() pending for as long as the socket lives. Then the dyno neither
+     starts nor exits, Heroku sees no crash to restart and reports nothing, and the release sits there. A failed connect is loud
+     instead: main().catch logs 'startup failed' and exits 1, and the dyno manager tries again. (The first version of this change
+     said in its PR body that the connect bound was there and it was not - a handover sentence asserting a safety property the
+     code did not implement. The option is named on the line below so a reader can grep for it.) */
+  const boot = new Client({ connectionString: databaseUrl, ssl, connectionTimeoutMillis: 5000 });
   await boot.connect();
   let pool = { query: (q, p) => boot.query(q, p) }; /* stands in for the pool while the schema runs */
   /* #1424y NO REQUEST QUERY MAY HOLD A REQUEST OPEN FOREVER. Every route that touches the store answers a player's ping, and a query
@@ -2452,7 +2462,7 @@ async function handleApi(req, res, url, parts) {
       const pingTab580 = typeof body?.tab === 'string' && /^[a-z0-9]{4,16}$/.test(body.tab) ? body.tab : 'x';
       if ([...pvClaims.values()].some(c => c.pid === player.id && c.tab !== pingTab580 && player.lastSeen - c.t <= PV_CLAIM_TTL_MS)) {
         await store.putPlayer(player);
-        return send(res, 200, { exploringTogether: await presenceCount(), pvDenied: !!body?.pv, positionSuppressed: true });
+        return send(res, 200, { exploringTogether: await presence.count(), pvDenied: !!body?.pv, positionSuppressed: true });
       }
       /* #369 the arrival row learns the city from the first ping and again only when it changes; the players column
          defaults to 'kerala', so "player.city is empty" is never true and cannot be the first-visit test. */
@@ -2510,7 +2520,7 @@ async function handleApi(req, res, url, parts) {
         /* #1424ze the gate now reads and writes a point the database keeps, so a restart is not a reset, and a refusal says where
            the server believes the player is - otherwise the client keeps sending the same rejected point forever. */
         const step = await store.acceptPosition(player.id, pcity, +body.x, +body.z, speedFor(body.veh));
-        if (!step.ok) { rejects.ping++; return send(res, 200, { exploringTogether: await presenceCount(), positionAccepted: false, at: step.at || null }); }
+        if (!step.ok) { rejects.ping++; return send(res, 200, { exploringTogether: await presence.count(), positionAccepted: false, at: step.at || null }); }
         tracks.set(player.id, { x: +body.x, z: +body.z, t: Date.now(), city: pcity }); /* the presence cache follows the point the database accepted */
         /* #1424ze the two records of one fact are written here, after the accept, from the point that was accepted: the positions
            row the traveller distance is read from, and the city the stamp and the traveller check. A refused step writes neither. */
@@ -2581,7 +2591,7 @@ async function handleApi(req, res, url, parts) {
       citySeenAt.set(player.id, { city: player.city || 'kerala', t: Date.now() });
       await store.putPlayer(player);
       /* #313 firstGot is built where the writes happen, never from the request body. */
-      return send(res, 200, { exploringTogether: await presenceCount(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, firstGot });
+      return send(res, 200, { exploringTogether: await presence.count(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, firstGot });
     }
     if (action === 'events') {
       const now = Date.now(), eid = parts[4] || '', sub = parts[5] || '';
@@ -2808,7 +2818,7 @@ async function handleApi(req, res, url, parts) {
       points: Number((cityRows.find(r => r.id === id) || { points: 0 }).points),
       online: counts[id] || 0,
     })).sort((a, b) => b.points - a.points || b.online - a.online || String(a.name).localeCompare(String(b.name)));
-    return send(res, 200, { players, districts, cities, exploringTogether: await presenceCount() });
+    return send(res, 200, { players, districts, cities, exploringTogether: await presence.count() });
   }
   if (req.method === 'GET' && url.pathname === '/api/cities/weekly') { const wk = weekKey(); const all = (await store.cityWeekRows(wk)).filter(r => CITIES.some(c => c[0] === r.id)); const rows = all.slice(0, 10); const out = { week: wk, resetsAt: new Date(Date.parse(wk) + 7 * 864e5).toISOString(), rows }; const city = url.searchParams.get('city'); if (city && CITIES.some(c => c[0] === city)) { const i = all.findIndex(r => r.id === city); if (i >= 10) out.you = { rank: i + 1, points: all[i].points }; } return send(res, 200, out); }
   if (req.method === 'GET' && url.pathname === '/api/cities') {
@@ -2992,7 +3002,7 @@ async function handleApi(req, res, url, parts) {
     return send(res, 201, { id, url: 'https://www.vagro.xyz/s/' + id, image: 'https://www.vagro.xyz/s/' + id + '.jpg' });
   }
   if (req.method === 'GET' && url.pathname === '/api/presence') {
-    return send(res, 200, { exploringTogether: await presenceCount() });
+    return send(res, 200, { exploringTogether: await presence.count() });
   }
   if (req.method === 'POST' && url.pathname === '/api/voice-diag') {
     const b = await readBody(req).catch(() => ({}));
@@ -3032,7 +3042,7 @@ async function handleApi(req, res, url, parts) {
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
-    return send(res, 200, { ok: true, rejects, joinRefused, presence: presenceHealth(), resAfterSent: RES_AFTER_SENT, storage: store.kind, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
+    return send(res, 200, { ok: true, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
   }
   return send(res, 404, { error: 'not found' });
 }
@@ -3104,46 +3114,12 @@ async function eventPresence(now) {
   for (const [id, s] of citySeenAt) if (s.t < now - Events.HOST_GRACE_MS * 2) citySeenAt.delete(id);
   return Events.buildPresence(rows, citySeenAt, now, PRESENCE_TTL_MS);
 }
-/* #1424y presenceCount had no bound of its own, and then it had a bound and no floor. It is awaited by the ping, the join and the
-   explore route, so:
-     - a store that stops answering used to take the player's request with it (no bound);
-     - a store that ERRORS threw, every caller awaits it inside the response object, and the request wrapper answered 400 with
-       Postgres's own message - so the player got a database error instead of a ping. A decoration must never fail the thing it
-       decorates. eventPresence above already does the right thing (catch, log, carry on); this now matches it;
-     - and a count that never ages showed the last number it read for the length of an outage, which is a stale number claiming to
-       be a fact. After a few consecutive bad answers it serves 0: a zero says we do not know, which is honest.
-   The counters are exported so /api/health can carry them - a log line dies with the dyno, and an outage should leave a mark that
-   outlives it. */
-const PRESENCE_COUNT_MS = 1500;
-const PRESENCE_STALE_AFTER = 3;
-let PRESENCE_LAST = 0, PRESENCE_TIMEOUTS = 0, PRESENCE_ERRORS = 0, PRESENCE_BAD = 0;
-function presenceHealth() { return { last: PRESENCE_LAST, timeouts: PRESENCE_TIMEOUTS, errors: PRESENCE_ERRORS, consecutive: PRESENCE_BAD }; }
-function presenceDegrade(kind, budgetMs, err) {
-  if (kind === 'timeout') PRESENCE_TIMEOUTS++; else PRESENCE_ERRORS++;
-  PRESENCE_BAD++;
-  const seen = kind === 'timeout' ? PRESENCE_TIMEOUTS : PRESENCE_ERRORS;
-  const serving = PRESENCE_BAD >= PRESENCE_STALE_AFTER ? 0 : PRESENCE_LAST;
-  if (seen === 1 || seen % 100 === 0) {
-    const why = kind === 'timeout' ? `did not answer in ${budgetMs} ms` : `failed (${(err && err.message) || err})`;
-    console.error(`presenceCount ${why}; serving ${serving} (${seen} ${kind}(s), ${PRESENCE_BAD} in a row)`);
-  }
-  return serving;
-}
-async function presenceCount(budgetMs = PRESENCE_COUNT_MS) {
-  let timer = null;
-  const budget = new Promise(resolve => { timer = setTimeout(() => resolve(null), budgetMs); });
-  try {
-    const n = await Promise.race([
-      store.activeCityCounts(Date.now() - PRESENCE_TTL_MS).then(c => Object.values(c).reduce((a, b) => a + b, 0)),
-      budget,
-    ]);
-    if (n === null) return presenceDegrade('timeout', budgetMs, null);
-    PRESENCE_LAST = n; PRESENCE_BAD = 0;
-    return n;
-  } catch (err) {
-    return presenceDegrade('error', budgetMs, err);
-  } finally { if (timer) clearTimeout(timer); }
-}
+/* #1424y presenceCount lives in ./presence.js now. The history is in that file's header: no bound, then a bound and no floor,
+   then a floor that counted answers instead of episodes. What stays here is the wiring - what a scan is - so the module is the
+   code the server runs and a test can drive it through the same export. */
+const presence = createPresence({
+  scan: () => store.activeCityCounts(Date.now() - PRESENCE_TTL_MS).then(c => Object.values(c).reduce((a, b) => a + b, 0)),
+});
 
 
 /* #601 the suite must never touch the live database. On 16 Dec a test that inherited DATABASE_URL from the shell booted this
@@ -3197,7 +3173,7 @@ async function main() {
   }, purgeEvery).unref();
   { // DM retention: delete messages older than DM_RETENTION_DAYS at boot and then every sweep (DM_PURGE_SWEEP_MS, default 1 h).
     // With SOCIAL off the sweep still runs if dm_messages already exists (after a switch-off), so the expiry promise survives it; a fresh OFF install never creates the table.
-    const dmPurge = async () => { try { if (!SOCIAL && !(await store.hasDmTable())) return; dmPurgeState.active = true; const n = await store.purgeDms(dmCutoff()); dmPurgeState.lastOkAt = new Date().toISOString(); dmPurgeState.deleted += n; if (n) console.log('dm: deleted', n, 'message(s) past the', DM_RETENTION_DAYS, 'day retention'); } catch (e) { dmPurgeState.failures++; dmPurgeState.lastError = String(e.message || e).slice(0, 200); console.error('dm purge failed:', dmPurgeState.lastError); } };
+    const dmPurge = async () => { try { if (!SOCIAL && !(await store.hasDmTable())) return; dmPurgeState.active = true; const n = await store.purgeDms(dmCutoff()); dmPurgeState.lastOkAt = new Date().toISOString(); dmPurgeState.deleted += n; if (n) console.log('dm: deleted', n, 'message(s) past the', DM_RETENTION_DAYS, 'day retention'); } catch (e) { dmPurgeState.failures++; dmPurgeState.lastError = dbErrorCode(e); console.error('dm purge failed:', dbErrorCode(e), String((e && e.message) || e).slice(0, 200)); } };
     await dmPurge(); setInterval(dmPurge, +process.env.DM_PURGE_SWEEP_MS > 0 ? +process.env.DM_PURGE_SWEEP_MS : 3600000).unref();
   }
   await loadLudo();

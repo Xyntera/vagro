@@ -30,8 +30,13 @@ const pool = literalAfter(/pool = new Pool\(\{([\s\S]*?)\}\);/);
 
 assert.ok(!('statement_timeout' in boot), 'the boot client has NO statement_timeout: a lock wait must be allowed to finish');
 assert.ok(!('query_timeout' in boot), 'and no client-side query timeout either, for the same reason');
+/* the other half of the same idea: no STATEMENT bound, but a CONNECT bound. pg's default is no connect timeout, so an unreachable
+   host leaves boot.connect() pending for as long as the socket lives - the dyno neither starts nor exits and Heroku reports
+   nothing. The first version of this change claimed this option in its PR body and did not have it, which is why the assertion is
+   on the option itself and not on a sentence about it. */
+assert.equal(boot.connectionTimeoutMillis, 5000, 'the boot client DOES bound the connect: a dead host must fail loudly, not hang');
 assert.equal(pool.statement_timeout, 5000, 'the request pool has the server-side bound');
 assert.equal(pool.query_timeout, 5000, 'and the client-side one, for a connection that never answers');
 assert.equal(pool.max, 5, 'and the pool size is unchanged');
 
-console.log(`boot: client without a time bound, pool with ${pool.statement_timeout}/${pool.query_timeout} ms`);
+console.log(`boot: client without a statement bound but with a ${boot.connectionTimeoutMillis} ms connect bound, pool with ${pool.statement_timeout}/${pool.query_timeout} ms`);
