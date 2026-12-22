@@ -24,6 +24,12 @@ assert.ok(extract, 'the count is taken from the suite line the gate just printed
 assert.match(extract, /SUITELINE/, 'from the suite line, not from a constant: ' + extract.trim());
 assert.match(extract, /skipped=/, 'and it reads the skipped= field: ' + extract.trim());
 
+/* THE FALLBACK IS PART OF THE FEATURE. `?` is the only value that reads as "nobody looked"; `0` reads as "checked, none
+   skipped". The first version of this test asserted the line carried a count and that the count came from the suite line, and
+   both stayed green when the fallback changed to `0` - the test could see the feature and not the word that keeps it honest. */
+assert.match(extract, /SKIPS:-\?/, 'an unparseable suite line falls back to ? : ' + extract.trim());
+assert.ok(!/\$\{SKIPS:-0\}/.test(extract), 'and never to 0, which would claim the gate checked and found none: ' + extract.trim());
+
 /* the suite is the half that can tell the difference at all: skips without --allow-skips are a non-zero exit */
 assert.match(suite, /VERDICT=INCOMPLETE/, 'suite.sh still reports a skipped run as INCOMPLETE');
 const incomplete = suite.split('\n').filter(l => /VERDICT=INCOMPLETE/.test(l));
