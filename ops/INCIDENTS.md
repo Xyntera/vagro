@@ -33,6 +33,11 @@ SELECT now() AS measured_at;
 So the measurement date is **2026-12-22** UTC. All literals are `timestamptz` with an explicit `+00:00` offset; the last section
 shows what a bare date would do instead.
 
+**Every output below is a point-in-time figure: true when it was pasted, and not after.** The tables grow, so re-running a block
+later returns a different number for the same question - one day's block keeps its size, the whole-table counts do not. A
+pasted output without its date would be the same kind of lie as prose, only harder to check, which is why the clock is the first
+block in this file. Where a figure here disagrees with a fresh run, the fresh run is right.
+
 ## 14 December 2026: the orphaned `positions` rows
 
 ### The day
@@ -147,6 +152,14 @@ SELECT round(100.0 * (SELECT count(*) FROM positions pos LEFT JOIN players p ON 
 
 ### What the sweep's own predicates match today
 
+The rules those predicates come from, quoted from `prune.js` so the windows a sentence below mentions are a block above it:
+
+```
+{ name: 'positions:rig',    table: 'positions', keep: '24 hours', where: "player_id IN (SELECT id FROM players WHERE test_marker LIKE 'rig%')" },
+{ name: 'positions:orphan', table: 'positions', keep: '24 hours', where: 'NOT EXISTS (SELECT 1 FROM players p WHERE p.id = positions.player_id)' },
+{ name: 'positions:player', table: 'positions', keep: '14 days',  where: 'player_id IN (SELECT id FROM players WHERE test_marker IS NULL)' },
+```
+
 Copied from `RULES` in `prune.js` on the held branch, not paraphrased, so this block and the code can be compared line for line.
 
 ```sql
@@ -254,9 +267,27 @@ Three sessions, one run each, same query, same answer.
 
 ### What a sweep takes from this block
 
+Where the rig rows are, by the day they were written:
+
+```sql
+SELECT to_char(ts,'YYYY-MM-DD') AS day, count(*) AS rig_rows
+  FROM positions
+ WHERE player_id IN (SELECT id FROM players WHERE test_marker LIKE 'rig%')
+ GROUP BY 1 ORDER BY 1;
+```
+
+```
+    day     | rig_rows
+------------+----------
+ 2026-12-19 |       16
+ 2026-12-20 |      640
+ 2026-12-21 |       60
+ 2026-12-22 |      100
+```
+
 **What a sweep would delete from this block on the day of measurement:** all 6,794 of its orphaned rows, which are part of the
-7,476 the orphan rule matches, and none of the 64, which the player rule does not reach until 28 December. The 716 rig rows
-belong to other days.
+7,476 the orphan rule matches, and none of the 64, which the player rule does not reach until 28 December. None of the 716 rig
+rows was written on 14 December.
 
 After the sweep runs, the counts above change but do not all become zero: `positions_orphan` becomes 0, `positions_rig` keeps
 matching as new rig rows age past 24 hours, and the day and orphan-id queries at the top of this file return 64 and 0 — 6,858
