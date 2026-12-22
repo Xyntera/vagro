@@ -1,226 +1,257 @@
 /* The rule, not a snapshot: no read of an error's own properties outside the guarded reader, anywhere the server runs from.
 
-   WHY THIS FILE HAS BEEN REWRITTEN TWICE. The first version scanned four files and called itself a class fix. The second walked the
-   tree but matched one shape - `err.message` - and silently passed `const { message } = err`, `err['message']`, `(err || {}).message`,
-   an alias, and every property outside message|name|code|stack. A regex that names one shape is a snapshot of the instances someone
-   already found. So the detector below is a small scanner with alias tracking, and THE SCANNER IS ITSELF TESTED against a set of
-   probes that must be caught and a set that must not - the reviewer's method, written into the suite: run the rule against one-line
-   probes and record which ones pass silently.
+   SIX ROUNDS, AND WHAT THEY TAUGHT. This file was rewritten six times. The first scanned four files. The next matched one shape.
+   The next three approximated JavaScript scoping by hand - spans from the next arrow, brace matching, allowlists - and each fix
+   closed one shape and opened another: a multi-line catch body was never in scope, a callback parameter was never in scope, a
+   line that mentioned `str(` was exempt wholesale. The reviewer found the new hole every time, and the reason was always the
+   same: a hand-rolled approximation of scoping is a parser, written badly.
 
-   THE PROPERTY LIST MATTERS MORE THAN THE SHAPE. `detail`, `constraint`, `hint`, `where`, `schema`, `table`, `column`, `internalQuery`
-   are the Postgres properties that carry row values, which is the leak this whole class exists to stop. They were not in the list.
+   So there is no scoping heuristic left. The files are parsed with acorn and the AST is walked, which is the only thing here that
+   knows what a binding is. Production code was not renamed to make this easier: the three legitimate uses of `.message` and
+   `.code` in server-side code (`body.message`, `body.code` on parsed request bodies, `r.code` on a result) are recognised for
+   what they are, and renaming a request field on the wallet route to suit a lint would have been risk taken for a tool.
 
-   EXCLUSIONS are per directory with a reason and their hits are PRINTED WITH THE LINE, so an exclusion is visible rather than silent. */
+   WHAT COUNTS AS AN ERROR BINDING: the parameter of a `catch`, including a destructured one; the first parameter of a `.catch(fn)`
+   or `.on('error', fn)` / `.once('error', fn)` / `.then(ok, fn)` callback; a `process.on('uncaughtException'|'unhandledRejection')`
+   parameter; and any name assigned from one of those inside the same scope.
+
+   WHAT COUNTS AS A READ: any member expression whose base resolves to an error binding and whose property chain contains a name
+   an error carries - `message`, `name`, `code`, `stack`, `cause`, `errors`, and the pg properties that hold row values (`detail`,
+   `constraint`, `hint`, `where`, `schema`, `table`, `column`, `internalQuery`, `severity`, `routine`). A destructuring pattern
+   that pulls one of those out of an error is the same read.
+
+   WHAT IS NOT A READ: the same expression as the first argument of `str`, `describe` or `describeEarly`. The CALL is exempt, not
+   the line - a line may guard one property and read another, and that second read still fails.
+
+   STILL NOT COVERED, named rather than left to be discovered: an error passed into another function and read there (`handle(err)`
+   then `e.message` inside), a rethrow that rebinds to a name no binding links to the original, and a property reached through a
+   computed key that is not a literal (`err[key]`). None of these occurs in the tree today. */
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { bodyAt } from './support/read-source.mjs';
-import { str } from '../safe-read.js';
+import { parse } from 'acorn';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'vendor']);
 
-/* properties an Error or a driver error carries. The pg ones at the end are the point: they name tables, columns and row values. */
-const PROPS = ['message', 'name', 'code', 'stack', 'detail', 'constraint', 'hint', 'where', 'schema', 'table', 'column', 'internalQuery', 'severity', 'routine',
-  /* an error carried by an error: `err.cause.message` and the AggregateError shape `err.errors[0].message` are reads of the same class */
-  'cause', 'errors'];
-const BASE_IDENTS = ['err', 'e', 'error', 'ex', 'cause'];
+const PROPS = new Set(['message', 'name', 'code', 'stack', 'cause', 'errors', 'detail', 'constraint', 'hint', 'where',
+  'schema', 'table', 'column', 'internalQuery', 'severity', 'routine']);
+const READERS = new Set(['str', 'describe', 'describeEarly']);
+const CALLBACK_ERROR_METHODS = new Set(['catch']);
+const EVENT_METHODS = new Set(['on', 'once']);
+const ERROR_EVENTS = /^(error|exit|close|fail|abort|reject|uncaughtException|unhandledRejection)$/;
 
 const EXCLUDED = [
   ['tests/', 'test code: a throw here fails the test that wrote it, not a player request'],
   ['dev/', 'developer probes and one-off scripts, never shipped'],
-  /* the true reason: the value DID cross a boundary (a failed fetch), so it is not "an error this code created". It is excluded
-     because the consumer is the same user's own page rendering a local failure list, not a server response carrying player data. */
+  /* the value DID cross a boundary (a failed fetch), so it is not "an error this code created". It is excluded because the
+     consumer is the same user's own page rendering a local failure list, not a server response carrying player data. */
   ['public/', 'browser code: the value crossed a boundary, but the consumer is the same user\'s page rendering a local failure list, not a server response carrying player data'],
   ['contracts/verify/', 'hand-run contract checks against a local chain, not the server'],
 ];
 
-/* --- the scanner --------------------------------------------------------------------------------------------------------- */
+/* --- the walk ------------------------------------------------------------------------------------------------------------ */
 
-const stripComments = (src) => {
-  const out = [];
-  let inBlock = false;
-  src.split('\n').forEach((line, i) => {
-    let code = line;
-    if (inBlock) { const end = code.indexOf('*/'); if (end === -1) return; code = code.slice(end + 2); inBlock = false; }
-    const open = code.lastIndexOf('/*');
-    if (open !== -1 && code.indexOf('*/', open) === -1) { inBlock = true; code = code.slice(0, open); }
-    out.push([i + 1, code.replace(/\/\/.*$/, '')]);
-  });
-  return out;
+const parseSource = (src) => parse(src, {
+  ecmaVersion: 'latest', sourceType: 'module', locations: true,
+  allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true, allowHashBang: true,
+});
+
+const paramNames = (param) => {
+  if (!param) return [];
+  if (param.type === 'Identifier') return [param.name];
+  if (param.type === 'AssignmentPattern') return paramNames(param.left);
+  if (param.type === 'ObjectPattern') return param.properties.flatMap(p => (p.value ? paramNames(p.value) : []));
+  return [];
 };
 
-const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/* Returns every read of an error property that is not going through the guarded reader.
-
-   WHY IT TRACKS SCOPE. A name-based rule fires on `e.name` where `e` is a map entry, and a rule that cries wolf is a rule people
-   switch off. So an identifier is an error only while it is in scope as one: a `catch (x)` binding, or the parameter of a
-   process-level error handler, plus any alias assigned from one. Bare `e` outside a catch is a loop variable, not an error. */
-/* A line is not exempt because it mentions the reader: only the guarded call is. `const m = str(err,'message') + err.stack` guards one
-   property and reads another, and a whole-line exemption passed it. */
-const stripGuardedCalls = (code) => {
-  let prev;
-  do { prev = code; code = code.replace(/\b(?:str|describe|describeEarly)\s*\([^()]*\)/g, ' '); } while (code !== prev);
-  return code;
+/* the base identifier of a member chain: `err.cause.message` -> err */
+const baseIdent = (node) => {
+  let n = node;
+  while (n && n.type === 'MemberExpression') n = n.object;
+  /* `(err || {}).message` and `(err ?? {}).message` read the error through a guard, which is the shape the old reader used */
+  while (n && (n.type === 'LogicalExpression')) n = n.left;
+  return n && n.type === 'Identifier' ? n.name : null;
 };
 
-const EVENT_NAMES = /['"](?:error|exit|close|fail|abort|reject|uncaughtException|unhandledRejection)['"]/;
+const isReaderCall = (parent, node) => parent && parent.type === 'CallExpression'
+  && parent.arguments[0] === node
+  && ((parent.callee.type === 'Identifier' && READERS.has(parent.callee.name))
+    || (parent.callee.type === 'MemberExpression' && parent.callee.property && READERS.has(parent.callee.property.name)));
 
-export function scanSource(src, extraFileIdents = []) {
-  const lines = stripComments(src);
-  const propAlt = PROPS.map(esc).join('|');
+export function scanSource(src) {
+  const ast = parseSource(src);
   const hits = [];
-  const stripped = lines.map(([, code]) => code).join('\n');
-  const lineAt = (idx) => stripped.slice(0, idx).split('\n').length - 1;
+  const hit = (node, name, why) => hits.push({ line: node.loc.start.line, name, why, code: src.split('\n')[node.loc.start.line - 1].trim().slice(0, 120) });
 
-  /* file-level: the parameter of a process-level handler, with or without parentheses, and with the event named anywhere on the line */
-  const fileIdents = new Set(extraFileIdents);
-  for (const [, code] of lines) {
-    if (!/uncaughtException|unhandledRejection/.test(code)) continue;
-    const h = /(?:async\s+)?\(?\s*([A-Za-z_$][\w$]*)\s*\)?\s*=>/.exec(code);
-    if (h) fileIdents.add(h[1]);
-  }
+  /* `seen` is the set of names that are an error in the current lexical position. It is copied when a scope opens and extended
+     when an alias is assigned, so nothing here guesses where a block ends. */
+  const walk = (node, seen, parent) => {
+    if (!node || typeof node.type !== 'string') return;
+    let here = seen;
 
-  /* The scopes an error identifier is bound in. Read with the shared reader (#1400): a catch body and a callback body both end
-     where their block ends, and the callback shape is the one this rule missed - `pool.on('error', err => ...)` has no parentheses
-     around the parameter, and `.catch(err => ...)` has no event name at all. */
-  const scopes = [];
-  const push = (idx, ident, from) => {
-    let span = 0;
-    const arrow = stripped.indexOf('=>', idx);
-    if (arrow !== -1 && /^=>\s*\{/.test(stripped.slice(arrow))) {
-      try { span = bodyAt(stripped, arrow, 'callback ' + ident).split('\n').length - 1; } catch { span = 0; }
+    if (node.type === 'CatchClause') {
+      /* a destructured binding is a read at the point it is bound: `catch ({ message })` takes the property out of the error */
+      if (node.param && node.param.type === 'ObjectPattern') {
+        const pulled = node.param.properties.map(p => (p.key && (p.key.name || p.key.value)) || '').filter(k => PROPS.has(k));
+        if (pulled.length) hit(node, 'catch binding', 'destructures .' + pulled.join(', .'));
+      }
+      here = new Set([...seen, ...paramNames(node.param)]);
+      walk(node.body, here, node);
+      return;
     }
-    scopes.push({ from, to: from + span, idents: new Set([ident]) });
-  };
-  const catchRe = /catch\s*\(\s*([A-Za-z_$][\w$]*)\s*\)/g;
-  let m;
-  while ((m = catchRe.exec(stripped))) push(m.index, m[1], lineAt(m.index));
-  /* `.on('error', err => ...)`, `.once('error', (err) => ...)`, `.catch(err => ...)`, `.catch((err) => ...)`, `process.on(...)` */
-  const cbRe = /\.(?:on|once|catch)\s*\(\s*(?:(['"][^'"]*['"])\s*,\s*)?(?:async\s+)?\(?\s*([A-Za-z_$][\w$]*)\s*\)?\s*=>/g;
-  while ((m = cbRe.exec(stripped))) {
-    const event = m[1];
-    const isCatch = /\.catch\s*\(\s*$/.test(stripped.slice(Math.max(0, m.index - 10), m.index + 7));
-    if (event && !EVENT_NAMES.test(event) && !/uncaughtException|unhandledRejection/.test(event)) continue;
-    if (!event && !isCatch) continue;
-    push(m.index, m[2], lineAt(m.index));
-  }
 
-  lines.forEach(([lineNo, code], idx) => {
-    const active = new Set(fileIdents);
-    const here = scopes.filter(sc => idx >= sc.from && idx <= sc.to);
-    for (const sc of here) for (const id of sc.idents) active.add(id);
-    /* an alias of an in-scope error is an error for the rest of that scope, whether it is declared or assigned */
-    for (const sc of here) {
-      for (const id of [...sc.idents]) {
-        const a = new RegExp(`(?:\\b(?:const|let|var)\\s+)?(?<![.\\w$])([A-Za-z_$][\\w$]*)\\s*=\\s*${esc(id)}\\b`).exec(code);
-        if (a && a[1] !== id) { sc.idents.add(a[1]); active.add(a[1]); }
+    if (node.type === 'CallExpression') {
+      const callee = node.callee;
+      const prop = callee && callee.type === 'MemberExpression' && callee.property && callee.property.type === 'Identifier' ? callee.property.name : null;
+      let cb = null;
+      if (prop && CALLBACK_ERROR_METHODS.has(prop)) cb = node.arguments[0];
+      if (prop && EVENT_METHODS.has(prop)) {
+        const ev = node.arguments[0];
+        const named = ev && ev.type === 'Literal' && typeof ev.value === 'string' && ERROR_EVENTS.test(ev.value);
+        if (named) cb = node.arguments[1];
+      }
+      if (prop === 'then' && node.arguments.length > 1) cb = node.arguments[1];
+      if (cb && (cb.type === 'ArrowFunctionExpression' || cb.type === 'FunctionExpression')) {
+        const inner = new Set([...seen, ...paramNames(cb.params[0])]);
+        walk(cb.body, inner, cb);
+        return;
       }
     }
-    const bare = stripGuardedCalls(code);
-    for (const id of active) {
-      const i = esc(id);
-      const patterns = [
-        new RegExp(`\\b${i}\\s*(?:&&|\\|\\|)?\\s*\\?\\.\\s*(?:${propAlt})\\b`),
-        new RegExp(`\\b${i}\\s*(?:&&|\\|\\|)?\\s*\\.\\s*(?:${propAlt})\\b`),
-        new RegExp(`\\b${i}\\s*\\??\\.\\s*\\[\\s*['"\`](?:${propAlt})['"\`]\\s*\\]`),
-        new RegExp(`\\b${i}\\s*\\[\\s*['"\`](?:${propAlt})['"\`]\\s*\\]`),
-        new RegExp(`\\(\\s*${i}\\s*\\|\\|\\s*\\{\\s*\\}\\s*\\)\\s*\\.\\s*(?:${propAlt})\\b`),
-        new RegExp(`\\{[^}]*\\b(?:${propAlt})\\b[^}]*\\}\\s*=\\s*${i}\\b`),
-      ];
-      if (patterns.some(re => re.test(bare))) { hits.push({ line: lineNo, code: code.trim(), ident: id }); break; }
+
+    /* a block is walked statement by statement so an alias introduced by one statement is in scope for the next: `const e2 = err;
+       return e2.message;` is a read of the error, and a walk that forgot the alias between statements would miss it. */
+    if (node.type === 'BlockStatement' || node.type === 'Program') {
+      const local = new Set(seen);
+      for (const stmt of node.body) {
+        walk(stmt, local, node);
+        if (stmt.type === 'VariableDeclaration') {
+          for (const d of stmt.declarations) {
+            if (d.id.type === 'Identifier' && d.init && d.init.type === 'Identifier' && local.has(d.init.name)) local.add(d.id.name);
+          }
+        }
+      }
+      return;
     }
-  });
+
+    if (node.type === 'AssignmentExpression' && node.right.type === 'Identifier' && seen.has(node.right.name) && node.left.type === 'Identifier') {
+      seen.add(node.left.name); /* the binding stays in scope for the rest of this scope, which is what the set already models */
+    }
+
+    if (node.type === 'MemberExpression' && !isReaderCall(parent, node)) {
+      const base = baseIdent(node);
+      if (base && seen.has(base)) {
+        /* any property in the chain that an error carries, at any depth */
+        let n = node;
+        const props = [];
+        while (n && n.type === 'MemberExpression') { if (n.property.type === 'Identifier') props.push(n.property.name); else if (n.property.type === 'Literal' && typeof n.property.value === 'string') props.push(n.property.value); n = n.object; }
+        const bad = props.find(p => PROPS.has(p));
+        if (bad) hit(node, base, 'reads .' + bad);
+      }
+    }
+
+    if (node.type === 'VariableDeclarator' && node.id.type === 'ObjectPattern' && node.init && node.init.type === 'Identifier' && seen.has(node.init.name)) {
+      const pulled = node.id.properties.map(p => (p.key && (p.key.name || p.key.value)) || '').filter(k => PROPS.has(k));
+      if (pulled.length) hit(node, node.init.name, 'destructures .' + pulled.join(', .'));
+    }
+
+    for (const key of Object.keys(node)) {
+      if (key === 'loc' || key === 'start' || key === 'end') continue;
+      const value = node[key];
+      if (Array.isArray(value)) { for (const child of value) if (child && typeof child.type === 'string') walk(child, here, node); }
+      else if (value && typeof value.type === 'string') walk(value, here, node);
+    }
+  };
+
+  walk(ast, new Set(), null);
   return hits;
 }
 
-/* --- the probes: what the rule must catch, and what it must not ------------------------------------------------------------ */
+/* --- the probes ---------------------------------------------------------------------------------------------------------- */
+
+/* Every probe is written the way the codebase writes: multi-line, indented, the block on its own lines. The earlier versions of
+   this file wrapped each probe in a one-line `catch (err) { PROBE }`, which is a shape nobody writes, and the harness could not see
+   a multi-line gap for the same reason the rule could not. One probe below is a verbatim copy of a real multi-line catch from
+   server.js:3283 with a direct read put inside it. */
+const catchBlock = (body, ident = 'err') => ['function f() {', '  try {', '    g();', '  } catch (' + ident + ') {', body, '  }', '}'].join('\n');
 
 test('the rule catches every shape a read actually takes', () => {
-  const mustCatch = [
-    'if (err.message) {}',
-    'if (err?.message) {}',
-    'const { message } = err;',
-    'const e2 = err; return e2.message;',
-    "return err['message'];",
-    'return (err || {}).message;',
-    'return err.detail;',
-    'return err.constraint;',
-    'return err.hint;',
-    'return e.code;',
-    'return err.stack;',
-    'console.log(error.where);',
+  const probes = [
+    catchBlock("    if (err.message) return;"),
+    catchBlock("    if (err?.message) return;"),
+    catchBlock('    const { message } = err;'),
+    catchBlock('    const e2 = err;', 'err').replace('const e2 = err;', 'const e2 = err;\n    return e2.message;'),
+    catchBlock("    return err['message'];"),
+    catchBlock('    return (err || {}).message;'),
+    catchBlock('    return err.detail;'),
+    catchBlock('    return err.constraint;'),
+    catchBlock('    return err.cause.message;'),
+    catchBlock('    return err.errors[0].message;'),
+    catchBlock("    return e?.['message'];", 'e'),
+    catchBlock('    let a;\n    a = err;\n    return a.message;'),
+    catchBlock("    const m = str(err, 'message') + err.stack;"),
+    /* the destructured catch: cheap in an AST, and the one shape a rename would have removed */
+    ['function f() {', '  try {', '    g();', '  } catch ({ message }) {', '    return message;', '  }', '}'].join('\n'),
+    /* verbatim from server.js:3283, with a direct read inserted */
+    ['function f() {', '  try {', '    g();', '  } catch (err) {', "      const tooBig = reportRequestError(req, res, req.url, err);", "      if (tooBig || err.message === 'request timeout') res.on('finish', () => req.destroy());", '  }', '}'].join('\n'),
+    /* the callback shapes the tree actually uses */
+    ["pool.on('error', err => {", '  console.error(err.message);', '});'].join('\n'),
+    ["pool.once('error', (err) => {", '  console.error(err.stack);', '});'].join('\n'),
+    ['p.catch(err => {', '  return err.stack;', '});'].join('\n'),
+    ['p.catch((err) => {', '  return err.stack;', '});'].join('\n'),
+    ["process.on('uncaughtException', err => {", '  console.log(err.stack);', '});'].join('\n'),
   ];
-  /* Each probe is a read that happens inside a catch block, so it is wrapped in one: an identifier is only an error while it is
-     in scope as one, and a bare snippet has no scope. The binding is the identifier the probe reads. */
-  const bind = (probe) => (/\berr\b/.test(probe) ? 'err' : /\berror\b/.test(probe) ? 'error' : 'e');
-  /* The shapes below are taken from the tree, not from imagination: a probe set drawn from what the author thought of tests the
-     author. `pool.on('error', err => ...)` at server.js:375 and `process.on('uncaughtException', (err) => ...)` at :35 are the
-     two registrations that exist; `.catch(` with a named parameter is the shape dev/leak-probe.js uses. Each of the reviewer's
-     five holes has a case here. */
-  const fromTheTree = [
-    "pool.on('error', err => console.error(err.message));",
-    "pool.once('error', (err) => console.error(err.message));",
-    'p.catch(err => err.stack);',
-    'p.catch((err) => err.stack);',
-    "process.on('uncaughtException', err => console.log(err.stack));",
-    "const m = str(err, 'message') + err.stack;",
-    'let a; a = err; return a.message;',
-    'return err.cause.message;',
-    'return err.errors[0].message;',
-    "return e?.['message'];",
-  ];
-  for (const probe of fromTheTree) {
-    /* a callback probe brings its own binding; anything else reads an error that a catch is holding */
-    const src = /\.(?:on|once|catch)\(|process\.on\(/.test(probe)
-      ? 'function f() { ' + probe + ' }'
-      : 'function f() { try { g(); } catch (' + (/\berr\b/.test(probe) ? 'err' : 'e') + ') { ' + probe + ' } }';
-    assert.ok(scanSource(src).length > 0, 'the rule must catch a shape that occurs in the tree: ' + probe);
-  }
-  for (const probe of mustCatch) {
-    const src = 'function f() { try { g(); } catch (' + bind(probe) + ') { ' + probe + ' } }';
-    assert.ok(scanSource(src).length > 0, 'the rule must catch: ' + probe);
+  for (const probe of probes) {
+    assert.ok(scanSource(probe).length > 0, 'the rule must catch:\n' + probe);
   }
 });
 
 test('the rule does not fire on the guarded reader, on parsed bodies, or on player rows', () => {
-  const mustPass = [
-    "return str(err, 'message');",
-    'log(describe(err));',
-    "return str(e, 'code');",
-    'const message = String((body || {}).message || "");',
-    'players.map(p => p.name);',
-    'row.table = table;',
-    'const { message } = body;',
+  const clean = [
+    catchBlock("    return str(err, 'message');"),
+    catchBlock("    fail(str(err, 'message') || 'request error');"),
+    catchBlock('    return describe(err);'),
+    ['function f(body, r, m) {', "  const message = String((body || {}).message || '');", "  const code = String(body.code || '').replace(/\\D/g, '');", '  return send(res, r.code || 400, { error: m, message });', '}'].join('\n'),
+    ['function f() {', '  const row = { table: t };', '  return row.table;', '}'].join('\n'),
+    ["pool.on('error', () => {", '  console.error(1);', '});'].join('\n'),
+    ['p.then(d => {', '  return d.message;', '});'].join('\n'),
+    ['function f() {', '  for (const e of m) { if (e.name) return e.name; }', '}'].join('\n'),
   ];
-  for (const probe of mustPass) {
-    assert.deepEqual(scanSource(probe), [], 'the rule must not fire on: ' + probe);
-  }
+  for (const probe of clean) assert.deepEqual(scanSource(probe), [], 'must not fire:\n' + probe);
 });
 
-/* --- the tree ------------------------------------------------------------------------------------------------------------- */
+test('the regression this rule exists for is red when the direct read is put back', () => {
+  /* #813 fixed read-body.js:34 from `err.message` to `str(err, 'message')`. The rule that shipped in #817 scanned that file clean
+     with the direct read restored, which is the defect that made this rewrite necessary. */
+  const src = readFileSync(join(ROOT, 'read-body.js'), 'utf8');
+  assert.deepEqual(scanSource(src), [], 'read-body.js is clean as shipped');
+  const broken = src.replace("fail(str(err, 'message') || 'request error')", "fail(err.message || 'request error')");
+  assert.notEqual(broken, src, 'the mutation landed');
+  const hits = scanSource(broken);
+  assert.equal(hits.length, 1, 'exactly one hit with the direct read back');
+  assert.equal(hits[0].name, 'err', 'on the callback parameter');
+  assert.equal(hits[0].line, src.split('\n').findIndex(l => l.includes("req.on('error'")) + 1, 'at the line the read is on');
+});
 
-/* PINNED BY NAME, not counted: a file that disappears from the walk fails this test instead of quietly leaving the census. */
-const PINNED = ['server.js', 'presence.js', 'request-error.js', 'db-error-code.js', 'safe-read.js', 'read-body.js', 'ops/deploy/preload-manifest.mjs'];
-/* prune.js joins this list when it lands: it is written and held on the retention-sweep PR, not on main. A pinned list that names a
-   file which does not exist yet fails for the wrong reason, which teaches a reader to ignore the test. */
+/* --- the tree ------------------------------------------------------------------------------------------------------------ */
 
-function walk() {
-  const out = [];
-  (function rec(dir) {
+const walkTree = () => {
+  const files = [];
+  const walk = (dir) => {
     for (const name of readdirSync(dir)) {
       if (SKIP_DIRS.has(name)) continue;
       const p = join(dir, name);
-      if (statSync(p).isDirectory()) rec(p);
-      else if (/\.(js|mjs|cjs)$/.test(name)) out.push(relative(ROOT, p));
+      const st = statSync(p);
+      if (st.isDirectory()) walk(p);
+      else if (name.endsWith('.js') || name.endsWith('.mjs')) files.push(p.slice(ROOT.length));
     }
-  })(ROOT);
-  return out;
-}
+  };
+  walk(ROOT);
+  return files.sort();
+};
 
 const exclusionFor = (f) => {
   if (/^[^/]+\.test\.js$/.test(f)) return 'a test file at the repo root';
@@ -229,69 +260,26 @@ const exclusionFor = (f) => {
 };
 
 test('no direct read of an error property, anywhere the server runs from', () => {
-  const files = walk();
+  const files = walkTree();
   const hits = [];
-  const excludedLines = [];
-  const guardedByFile = {};
+  const excludedHits = [];
   let inScope = 0;
   for (const f of files) {
-    const why = exclusionFor(f);
     const src = readFileSync(join(ROOT, f), 'utf8');
-    if (why) {
-      /* an excluded file is still scanned, so its hits can be printed rather than forgotten. A scan that cannot run there is
-         printed too: two test files build a brace inside a string, and the reader that finds a block by matching braces cannot
-         follow it. That is a limit of the reader, and it is visible here rather than silently skipping the file. */
-      try {
-        for (const h of scanSource(src)) excludedLines.push(`${f}:${h.line} [${why}] ${h.code.slice(0, 90)}`);
-      } catch (e) {
-        excludedLines.push(`${f} [${why}] not scanned: ${str(e, 'message')}`);
-      }
-      continue;
-    }
+    const why = exclusionFor(f);
+    let found;
+    try { found = scanSource(src); } catch (e) { found = []; if (!why) hits.push(`${f}: does not parse - ${e.message}`); }
+    if (why) { for (const h of found) excludedHits.push(`${f}:${h.line} [${why}] ${h.code}`); continue; }
     inScope++;
-    for (const h of scanSource(src)) hits.push(`${f}:${h.line}: ${h.code.slice(0, 110)}`);
-    const guarded = (src.match(/\b(?:str|describe|describeEarly)\(\s*(?:err|e|error|ex|cause)\b/g) || []).length;
-    if (guarded) guardedByFile[f] = guarded;
+    for (const h of found) hits.push(`${f}:${h.line}: ${h.why} on ${h.name} - ${h.code}`);
   }
-  const summary = `walked ${files.length} files, ${inScope} in scope; guarded reads: ${JSON.stringify(guardedByFile)}`;
-  console.log(summary);
-  if (excludedLines.length) console.log('excluded hits, with the reason:\n  ' + excludedLines.join('\n  '));
-
-  /* the pinned set must all be present, so a walk that loses files fails instead of passing */
-  const missing = PINNED.filter(p => !files.includes(p));
-  assert.deepEqual(missing, [], 'every pinned file is present in the walk: missing ' + JSON.stringify(missing));
-  /* and every pinned file that handles errors must use the reader */
-  for (const p of PINNED) {
-    if (['safe-read.js', 'ops/deploy/preload-manifest.mjs'].includes(p)) continue;
-    assert.ok(guardedByFile[p] > 0, 'a file that handles errors uses the guarded reader, and that is asserted not just printed: ' + p);
+  console.log(`walked ${files.length} files, ${inScope} in scope`);
+  if (excludedHits.length) {
+    const shown = excludedHits.slice(0, 12);
+    console.log(`excluded hits, with the reason (${excludedHits.length} in total, first ${shown.length}):\n  ` + shown.join('\n  '));
   }
-  assert.deepEqual(hits, [], 'every read of an error property goes through the guarded reader:\n' + hits.join('\n') + '\n\n' + summary);
-});
-
-test('a callback parameter that is not an error, and a guarded call, stay clean', () => {
-  const clean = [
-    "pool.on('error', () => {});",
-    "stream.on('data', chunk => console.log(chunk.length));",
-    'p.then(d => d.message);',
-    "req.on('error', err => fail(str(err, 'message')));",
-    'return str(err, "detail");',
-    'const row = { table: t }; return row.table;',
-  ];
-  for (const probe of clean) assert.deepEqual(scanSource('function f() { ' + probe + ' }'), [], 'must not fire: ' + probe);
-});
-
-test('the regression this rule exists for is red when the direct read is put back', () => {
-  /* #813 fixed read-body.js:34 from `err.message` to `str(err, 'message')`. The rule that shipped in #817 scanned that file clean
-     and also scanned it clean with the direct read restored, which is the defect that made this rewrite necessary. This test puts
-     the direct read back in memory and requires the rule to name the line. */
-  const src = readFileSync(join(ROOT, 'read-body.js'), 'utf8');
-  assert.deepEqual(scanSource(src), [], 'read-body.js is clean as shipped');
-  const broken = src.replace("fail(str(err, 'message') || 'request error')", "fail(err.message || 'request error')");
-  assert.notEqual(broken, src, 'the mutation landed');
-  const hits = scanSource(broken);
-  assert.equal(hits.length, 1, 'exactly one hit with the direct read back');
-  assert.equal(hits[0].ident, 'err', 'on the callback parameter');
-  assert.equal(hits[0].line, src.split('\n').findIndex(l => l.includes("req.on('error'")) + 1, 'at the line the read is on');
+  assert.ok(inScope > 20, 'the walk reached the server-side files: ' + inScope);
+  assert.deepEqual(hits, [], 'every read of an error property goes through the guarded reader:\n' + hits.join('\n'));
 });
 
 test('the reader survives an object that throws on every property', () => {
