@@ -14,15 +14,24 @@ function nextThingNow() { const s = goalState(); return nextThing(GOALS, s.n || 
    seventy-four seconds later the tab was closed. This offers the next thing instead - dismissible, and it does not come back in the
    session, because a card that reappears is a nag and a nag is the last thing a player remembers. Two marks ride the ping so the next
    real session can answer the question this one cannot: does a player who is handed a next thing take it? */
+/* #1462c "ONCE" MEANS ONCE A DAY, NOT ONCE PER PAGE LOAD. The flag lived in memory, so every reload after the goals closed brought the
+   card back - the nag this card exists not to be. It is written to sessionStorage keyed by the day AT DISPLAY, not at dismissal: a
+   reload between showing and dismissing would otherwise show it again, and a player who reloads has not asked for it twice.
+   TWO DIFFERENT JOBS, and neither reads the other: this key suppresses, and the `next_thing_seen` session mark is the measurement
+   (does a player handed a next thing take it). Logging a fact nothing reads back was the defect; the comment says which is which. */
+function nextThingKey() { try { return 'vagro.nextthing.' + goalDay(); } catch { return ''; } }
+function nextThingAlreadyShown() { try { const k = nextThingKey(); return !!k && sessionStorage.getItem(k) === '1'; } catch { return false; } }
+function markNextThingShown() { try { const k = nextThingKey(); if (k) sessionStorage.setItem(k, '1'); } catch { /* storage off: the in-memory flag still covers this load */ } }
 function showNextThing() {
   try {
-    if (state._nextThingShown) return;
+    if (state._nextThingShown || nextThingAlreadyShown()) return;
     const t = nextThingNow(); const el = $('next-thing'); if (!el || !t) return;
     state._nextThingShown = true;
     $('next-thing-line').textContent = t.line;
     $('next-thing-sub').textContent = t.sub || '';
     $('next-thing-go').hidden = t.key === 'streak'; /* there is nothing to go to tomorrow: the line is the whole message */
     el.hidden = false;
+    markNextThingShown(); /* written the moment it is on screen, so a reload cannot bring it back */
     logSessionGoal('next_thing_seen', t.key);
     /* #1462 the taxi status shares the card's anchor, and it has buttons, so it lifts by the card's MEASURED height - the same
        mechanism the action lane uses to publish its own. A constant here would be wrong on the next phone, in the direction of the
