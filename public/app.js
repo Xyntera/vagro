@@ -22,6 +22,19 @@ function nextThingNow() { const s = goalState(); return nextThing(GOALS, s.n || 
 function nextThingKey() { try { return 'vagro.nextthing.' + goalDay(); } catch { return ''; } }
 function nextThingAlreadyShown() { try { const k = nextThingKey(); return !!k && sessionStorage.getItem(k) === '1'; } catch { return false; } }
 function markNextThingShown() { try { const k = nextThingKey(); if (k) sessionStorage.setItem(k, '1'); } catch { /* storage off: the in-memory flag still covers this load */ } }
+/* #1462d Where Go takes the player, per goal the card can name. Each entry is a surface the game already has, not a new one:
+   chat is where you say hello, travel is where you leave for another city, the local map is where a landmark or an item is shown,
+   and the ride list is how a player starts the 400 m a vehicle goal asks for. A key that is not here gets no button. */
+function nextThingGo(key) {
+  const DEST = {
+    chat: () => setPanel('chat'),
+    city: () => setPanel('travel'),
+    stamp: () => setPanel('localmap'),
+    collect: () => setPanel('localmap'),
+    route: () => { const b = $('btn-ride'); if (b) b.click(); },
+  };
+  return DEST[key] || null;
+}
 function showNextThing() {
   try {
     if (state._nextThingShown || nextThingAlreadyShown()) return;
@@ -29,7 +42,12 @@ function showNextThing() {
     state._nextThingShown = true;
     $('next-thing-line').textContent = t.line;
     $('next-thing-sub').textContent = t.sub || '';
-    $('next-thing-go').hidden = t.key === 'streak'; /* there is nothing to go to tomorrow: the line is the whole message */
+    /* #1462d THE BUTTON HAS TO GO SOMEWHERE. It was wired to a body with two null branches: a player tapped Go, the card closed, and
+       `next_thing_tapped` counted a press as intent satisfied - the one metric this feature has said the fourth minute was solved
+       while the button did nothing. Go now runs the game's own surface for the goal the card named, and a key with no destination
+       does not get a button at all: a card that offers nothing must not offer a control that pretends. */
+    const go = nextThingGo(t.key);
+    $('next-thing-go').hidden = !go; /* no destination, no button - the streak has none, and neither has a key we cannot serve */
     el.hidden = false;
     markNextThingShown(); /* written the moment it is on screen, so a reload cannot bring it back */
     logSessionGoal('next_thing_seen', t.key);
@@ -53,7 +71,13 @@ function showNextThing() {
       if (tapped) logSessionGoal('next_thing_tapped', t.key);
     };
     $('next-thing-close').onclick = () => close(false);
-    $('next-thing-go').onclick = () => { close(true); try { openPanel && t.key !== 'streak' ? null : null; } catch (e) {} };
+    $('next-thing-go').onclick = () => {
+      let acted = false;
+      try { go(); acted = true; } catch (e) { /* the panel refused: the card still closes, but nothing claims the action happened */ }
+      close(true);
+      /* the tap mark means the action RAN. A press that reached no panel is not engagement and must not be counted as it. */
+      if (acted) logSessionGoal('next_thing_tapped', t.key); else logSessionGoal('next_thing_go_failed', t.key);
+    };
   } catch (e) { /* a card is never worth breaking a frame */ }
 }
 import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
