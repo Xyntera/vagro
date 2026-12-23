@@ -63,8 +63,16 @@ async function pruneOnce({ query, dryRun = true, log = (...a) => console.log(...
     try {
       const matched = await countRule(query, rule);
       const deleted = dryRun || matched === 0 ? 0 : await deleteRule(query, rule, batch);
-      out.push({ name: rule.name, table: rule.table, keep: rule.keep, matched, deleted });
-      log(`prune ${dryRun ? 'DRY RUN' : 'sweep'} ${rule.name}: ${matched} row(s) past ${rule.keep}${dryRun ? ' (nothing deleted)' : `, ${deleted} deleted`}`);
+      /* #1424zh THE SWEEP READS ITS OWN WORK BACK. `deleted` is what the DELETE statements claimed, and a claim is not a fact: a
+         statement that matched rows another connection had already removed, a rule that hit the batch ceiling and stopped with
+         rows still past the window, or a WHERE that stopped matching halfway through all report a number that looks like success.
+         So the rule's own predicate is counted again after the deletes, and a live run says whether the rule actually came out
+         empty. A non-zero `remaining` is the one line an operator needs and never had. */
+      const remaining = dryRun ? null : (matched === 0 ? 0 : await countRule(query, rule));
+      const row = { name: rule.name, table: rule.table, keep: rule.keep, matched, deleted };
+      if (!dryRun) { row.remaining = remaining; row.complete = remaining === 0; }
+      out.push(row);
+      log(`prune ${dryRun ? 'DRY RUN' : 'sweep'} ${rule.name}: ${matched} row(s) past ${rule.keep}${dryRun ? ' (nothing deleted)' : `, ${deleted} deleted${remaining ? `, ${remaining} STILL PAST THE WINDOW` : ', verified empty'}`}`);
     } catch (err) {
       const why = describe(err).slice(0, 140);
       out.push({ name: rule.name, table: rule.table, keep: rule.keep, error: why });
