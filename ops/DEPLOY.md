@@ -195,9 +195,18 @@ and deletes nothing. Check that before anything else: `heroku config:get PRUNE -
   (`postgresql-dimensional-26898`). Heroku's plan comparison lists Essential as Fork **No**, Follow **No**, Rollback **No**, HA
   **No** (https://devcenter.heroku.com/articles/heroku-postgres-plans, checked 23 Dec 2026). Standard has a 4-day rollback;
   Essential has none.
-- **Whether `pg:backups` is enabled on this addon is not verified.** Heroku's page lists daily logical backups (PGBackups) under
-  the Standard tier. Nobody has run `heroku pg:backups --app vagro` and recorded the answer, so until they do the assumption has to
-  be **no backup exists**.
+- **No backups are reachable for this addon. Checked 23 Dec 2026, not assumed.** The Heroku CLI is not installed on the box, so the
+  answer came from the same API `heroku pg:backups` calls, with the app's own token:
+  - `GET https://api.data.heroku.com/client/v11/databases/3cdedd18-a17f-4850-a999-c4c23652dfaf/backups` → **404 `{"id":"not_found",
+    "message":"Not found."}`**
+  - `GET …/backups/schedules` → **404, the same shape**
+  - the addon's own `info` block reports `Fork/Follow: Unsupported`, `Rollback: Unsupported`, `Continuous Protection: On`.
+  Read together: continuous protection is on as a disaster-recovery mechanism on Heroku's side, and there is **no self-service
+  backup, no fork, and no rollback**. Recovery would be a Heroku support action, and what that costs or guarantees is not something
+  this repository can state.
+- **What enabling backups would cost:** `essential-0` is **$5/month**; the tier with fork, follow and a 4-day rollback is
+  `standard-0` at **$50/month** — **+$45/month** (https://www.heroku.com/pricing, checked 23 Dec 2026). Heroku's PGBackups page
+  describes automatic backups as coming with Standard tier or higher. This is a spending decision and it has not been made.
 
 ### What an operator does today, in order
 
