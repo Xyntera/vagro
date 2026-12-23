@@ -20,7 +20,7 @@ const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 assert.doesNotMatch(src, /pruneOnce\(\{ query: \(q\) => pool\.query\(q\)/, 'the prune timer must not read a module-scope `pool`');
 
 /* it asks the store instead */
-assert.match(src, /await pruneOnce\(\{ query: store\.pruneQuery, dryRun \}\)/, 'the prune timer hands pruneOnce the store\'s query function');
+assert.match(src, /await pruneOnce\(\{ query: store\.pruneQuery, dryRun: /, 'the prune timer hands pruneOnce the store\'s query function'); /* #1443 the dryRun expression is the snapshot's business; what this pins is where the query comes from */
 
 /* a run that succeeds and a run that fails are both recorded */
 assert.match(src, /pruneState\.runs\+\+; pruneState\.lastOkAt = new Date\(\)\.toISOString\(\);/, 'a completed prune stamps itself');
