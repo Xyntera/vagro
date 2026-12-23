@@ -152,6 +152,19 @@ WITH human AS (
 )
 ```
 
+### The marker is only as good as the client that sends it, 2026-12-23
+
+`test_marker IS NULL` is a filter over a marker that something has to SET. On 23 Dec seven players joined production from this
+sandbox between 12:44 and 13:01 UTC — a voice test, two in-world render runs and a probe, all driven over the devtools protocol —
+and every one arrived unmarked, because a CDP-driven page sends no headers unless it is told to. The `human` CTE below dropped
+them anyway (`%HeadlessChrome%`), which is why the numbers stayed readable, **but the cohort query in `/home/sandbox/cohort.js`
+does not apply that CTE and would have counted them as people.** They were marked afterwards by user agent
+(`UPDATE players SET test_marker='rig' WHERE ua LIKE '%HeadlessChrome%' AND test_marker IS NULL`, 7 rows, reversible because the
+UA stays), and `ops/rig/lib/cdp.mjs` now makes a CDP driver send the marking headers before its first navigation.
+
+The lesson is the one this file keeps relearning: **the cohort filter is only as good as the marker, and a filter that names
+"not a person" by absence is measuring the marker's coverage, not the player's existence.**
+
 ### `ua = 'node'`, added 2026-12-15
 
 A client that sends Node's default fetch user agent joins as an unmarked player and reads as one in every query that
