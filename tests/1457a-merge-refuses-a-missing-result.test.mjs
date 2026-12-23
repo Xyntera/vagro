@@ -41,7 +41,9 @@ const merge = (body) => {
   try {
     return { code: 0, out: execFileSync('bash', [script, '870', sha], {
       cwd: root, encoding: 'utf8',
-      env: { ...process.env, API: 'file://' + dir, GH_TOKEN: 'x', WAIT_SECONDS: '8' },
+      /* a named environment, not an inherited one: #601 refuses a test that spawns with the shell's environment, and it is right
+         to - this one needs PATH and three values, and has no business carrying DATABASE_URL into anything */
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, API: 'file://' + dir, GH_TOKEN: 'x', WAIT_SECONDS: '8' },
     }) };
   } catch (e) {
     return { code: e.status === undefined ? 1 : e.status, out: String(e.stdout || '') + String(e.stderr || '') };
