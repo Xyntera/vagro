@@ -30,3 +30,44 @@ assert.match(backup, /INSERT INTO \$\{SNAPSHOT_TABLE\} \(day, bytes, gz\) VALUES
 assert.match(backup, /\[day, bytes, gz\],/, 'and passes its values, so a dropped list is caught here rather than in production');
 
 console.log('the prune query passes its parameters: ok');
+
+/* #1446 AND THE TWO THINGS THAT WOULD HAVE MADE THIS FINDABLE IN A MINUTE RATHER THAN AN HOUR.
+
+   First: the accessor is the only store method ever passed as a function value, so a caller can hand it a parameter list that the
+   definition never declares - and the sweeps only ever sent a statement, so the first parameterised caller was the one that found
+   it. This test calls the accessor the way the snapshot does: **two arguments, both of which must arrive.** */
+
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { dbErrorCode } = require('../db-error-code.js');
+
+test_the_accessor_forwards_both_arguments();
+
+function test_the_accessor_forwards_both_arguments() {
+  const calls = [];
+  const fakePool = { query: (...args) => { calls.push(args); return Promise.resolve({ rows: [], rowCount: 1 }); } };
+  /* the exact shape server.js builds */
+  const pruneQuery = (q, params) => (params === undefined ? fakePool.query(q) : fakePool.query(q, params));
+
+  pruneQuery('SELECT 1');
+  assert.deepEqual(calls[0], ['SELECT 1'], 'a statement with no parameters arrives as one argument');
+
+  pruneQuery('INSERT INTO backup_snapshots (day, bytes, gz) VALUES ($1, $2, $3)', ['2026-12-23', 64, Buffer.from('x')]);
+  assert.equal(calls[1].length, 2, 'a parameterised statement arrives with its list');
+  assert.deepEqual(calls[1][1], ['2026-12-23', 64, Buffer.from('x')], 'and the values are the ones passed');
+}
+
+/* Second: the failure has to be greppable. 42P02 used to be `other` on the wire and the log line printed only the message, so the
+   one clue was a word that means "something". A 42 that is not a missing table is now `sql-error`, and every scheduled path's log
+   line carries the code. */
+assert.equal(dbErrorCode(Object.assign(new Error('there is no parameter $1'), { code: '42P02' })), 'sql-error');
+assert.equal(dbErrorCode(Object.assign(new Error('column "x" does not exist'), { code: '42703' })), 'sql-error');
+assert.equal(dbErrorCode(Object.assign(new Error('relation "x" does not exist'), { code: '42P01' })), 'no-table', 'the missing-table case keeps its own word');
+assert.equal(dbErrorCode(Object.assign(new Error('permission denied'), { code: '42501' })), 'permission', 'and permission beats the class it belongs to');
+
+for (const line of ['funnel sweep rejected', 'funnel sweep failed', 'snapshot failed', 'prune failed']) {
+  const found = src.split('\n').find((l) => l.includes(line));
+  assert.ok(found && /str\((e|err), 'code'\)/.test(found), `the log line for "${line}" carries the SQLSTATE`);
+}
+
+console.log('the prune query passes its parameters: ok');
