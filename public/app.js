@@ -50,6 +50,13 @@ function nextThingGo(key) {
   };
   return DEST[key] || null;
 }
+/* #1462i THE BUTTON SAYS WHAT IT DOES. "Go" on a stamp or collect goal opened the local map, which shows the landmark and the
+   items but is not the landmark itself - so the card promised one thing and the control did another. The label is now the
+   destination: the map says Map, the ride list says Rides, chat and travel say Go because they are the thing itself. */
+function nextThingGoLabel(key) {
+  const LABEL = { chat: 'Go', city: 'Go', stamp: 'Map', collect: 'Map', route: 'Rides' };
+  return LABEL[key] || '';
+}
 function showNextThing() {
   try {
     if (state._nextThingShown || nextThingAlreadyShown()) return;
@@ -63,6 +70,7 @@ function showNextThing() {
        does not get a button at all: a card that offers nothing must not offer a control that pretends. */
     const go = nextThingGo(t.key);
     $('next-thing-go').hidden = !go; /* no destination, no button - the streak has none, and neither has a key we cannot serve */
+    $('next-thing-go').textContent = nextThingGoLabel(t.key); /* the control names its destination, so the card's sentence and the button agree */
     el.hidden = false;
     markNextThingShown(); /* written the moment it is on screen, so a reload cannot bring it back */
     logSessionGoal('next_thing_seen', t.key);
