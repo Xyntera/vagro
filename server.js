@@ -13,6 +13,7 @@ const { createRequestErrorReporter } = require('./request-error');
 /* #1424zg a failure on /api/health is a code, never the driver's message */
 const { str, describe } = require('./safe-read'); /* every read of an unknown object's message, name or code goes through one guarded reader */
 const { pruneOnce } = require('./prune'); /* #1424zh the retention rule for the instrumentation tables: dry run unless PRUNE=1 */
+const { rigSplitSql, rigSplitView } = require('./rig-split'); /* #1450 the rows the rig exclusion removes, said out loud */
 const { probeStorage, healthStatus } = require('./health-db'); /* #1449 a bounded database probe, so health answers when the database does not */
 const { makeQueryAccessor } = require('./query-accessor'); /* #1445 one definition of the accessor, so the test can call the shipped one instead of a copy */
 const { snapshotOnce } = require('./backup'); /* #1443 a restorable copy of the whole database, taken before every sweep and kept in it */
@@ -812,6 +813,8 @@ async function initPostgres(databaseUrl) {
     async playerCount() { const r = await pool.query('SELECT count(*)::int AS n FROM players'); return r.rows[0].n; },
     /* #437 the only honest population number: people since the marker became trustworthy, and everything older as a
        separate unknown bucket that is never summed into it. */
+    /* #1450 the rows the rig exclusion removes, per table the cohort is computed from. Counts only, same rule as peopleCounts. */
+    async rigSplit() { const r = await pool.query(rigSplitSql()); return r.rows; },
     async peopleCounts(since) {
       /* #438 three people-ish numbers and one rig number, each with its own filter and never summed together:
          peopleSince is certain (unmarked, created after the marker became trustworthy);
@@ -1041,7 +1044,7 @@ function initJson(file) {
     /* #1446 EVERY METHOD HERE IS DECLARED WITH NO PARAMETERS, so a signature drift between this store and the postgres one cannot
        show up in a dev run - and a dev run therefore proves nothing about signatures. Harmless while these do nothing; worth knowing
        before trusting a green dev session. */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async rigSplit() { return []; }, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -3133,6 +3136,7 @@ async function handleApi(req, res, url, parts) {
         peopleBeforeEvidence: { phoneUserAgent: Number(c.ev_ua) || 0, chosenDistrict: Number(c.ev_district) || 0, isolatedJoinTime: Number(c.ev_isolated) || 0 },
         unknownOlder: Number(c.unknown_older) || 0,
         markedRigs: Number(c.marked) || 0,
+        rowsExcludedAsRig: rigSplitView(await store.rigSplit().catch(() => [])), /* #1450 so the cohort is not silently a subset: every table a cohort number is computed from, with the rows the marker removed and the share it removed */
         note: 'peopleSince is certain; peopleBeforeCutoff is a floor - accounts that carry evidence recorded when they were classified, so at least that many people; unknownOlder is neither, and nothing in this response adds the buckets together',
       });
     } catch { return send(res, 200, { since: PEOPLE_SINCE, peopleSince: 0, unknownOlder: 0, markedRigs: 0, note: 'counts unavailable' }); }
