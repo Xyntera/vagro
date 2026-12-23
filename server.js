@@ -3264,7 +3264,7 @@ async function main() {
       const dryRun = process.env.PRUNE !== '1';
       const prune = async () => {
         try { await pruneOnce({ query: store.pruneQuery, dryRun }); pruneState.runs++; pruneState.lastOkAt = new Date().toISOString(); } /* #1440 not `pool`: that name lives inside initPostgres and does not exist out here */
-        catch (e) { pruneState.failures++; pruneState.lastError = dbErrorCode(e); console.error('prune failed:', String((e && e.message) || e).slice(0, 140)); }
+        catch (e) { pruneState.failures++; pruneState.lastError = dbErrorCode(e); console.error('prune failed:', describe(e).slice(0, 140)); }
       };
       setTimeout(prune, 120 * 1000).unref();
       setInterval(prune, +process.env.PRUNE_SWEEP_MS > 0 ? +process.env.PRUNE_SWEEP_MS : 24 * 60 * 60 * 1000).unref();

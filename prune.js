@@ -18,6 +18,8 @@
    length of a table, and it logs counts only - no ids, no names, nothing a log reader could turn back into a person. */
 'use strict';
 
+const { describe } = require('./safe-read'); /* #1424zh every read of an unknown error goes through the guarded reader: a property that throws on access would throw inside the sweep's own error path */
+
 const BATCH = 5000;
 const MAX_BATCHES = 200; /* 1,000,000 rows a run: a ceiling on a mistake, not a target */
 
@@ -64,7 +66,7 @@ async function pruneOnce({ query, dryRun = true, log = (...a) => console.log(...
       out.push({ name: rule.name, table: rule.table, keep: rule.keep, matched, deleted });
       log(`prune ${dryRun ? 'DRY RUN' : 'sweep'} ${rule.name}: ${matched} row(s) past ${rule.keep}${dryRun ? ' (nothing deleted)' : `, ${deleted} deleted`}`);
     } catch (err) {
-      const why = String((err && err.message) || err).slice(0, 140);
+      const why = describe(err).slice(0, 140);
       out.push({ name: rule.name, table: rule.table, keep: rule.keep, error: why });
       log(`prune ${rule.name} failed: ${why}`);
     }
