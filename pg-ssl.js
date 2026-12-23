@@ -24,7 +24,9 @@
        connection will do and why. */
 const fs = require('fs');
 
-const OFF = new Set(['off', 'false', '0', 'no']);
+/* #1439 `n`, `N`, `nope`, `nil` are in the off set for the same reason `OFF` is: a rollback that looks like it worked is the
+   worst kind. The failure mode this prevents is the opposite direction - a flag that reads as off and leaves verification ON. */
+const OFF = new Set(['off', 'false', '0', 'no', 'n', 'nope', 'nil']);
 
 function unescapePem(v) { return String(v || '').replace(/\\n/g, '\n'); }
 

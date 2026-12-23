@@ -34,7 +34,7 @@ assert.equal(sslFor({ PGSSL_CA: PEM.replace(/\n/g, '\\n') }).rejectUnauthorized,
 /* #1437 a configured CA that cannot be read REFUSES TO START rather than quietly connecting unpinned: a pin that is not a pin is
    worse than no pin, because it is believed */
 assert.throws(() => sslFor({ PGSSL_CA: '/no/such/ca.pem' }), /refusing to start/, 'an unreadable PGSSL_CA throws');
-for (const f of ['off', 'OFF', ' Off ', 'false', '0', 'no'])
+for (const f of ['off', 'OFF', ' Off ', 'false', 'FALSE', 'False ', '0', 'no', 'NO', 'n', 'N', 'nope', 'nil'])
   assert.equal(sslFor({ PGSSL_VERIFY: f, PGSSL_CA: PEM }).rejectUnauthorized, false, 'the rollback is case-insensitive and trimmed: ' + JSON.stringify(f));
 assert.equal(sslFor({ PGSSL_VERIFY: 'on', PGSSL_CA: PEM }).rejectUnauthorized, true, 'and anything else leaves the pin on');
 assert.equal(readCa(''), null, 'and an empty value is no CA');

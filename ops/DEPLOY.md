@@ -149,3 +149,19 @@ errors. **To undo it:** `PGSSL_VERIFY=off` and restart. **Rollback of last resor
 **What is not proven yet:** the CA's source is not pinned here. It has to be read from the Heroku Postgres credentials for this
 app before the value is set, and the certificate the server presents has to be checked against it. Until that happens the pin is
 implemented, tested and off.
+
+### The certificate this database actually presents (checked 23 Dec 2026)
+
+- leaf CN: `ier1k5bjs7m7co.czrs8kj4isg7.us-east-1.rds.amazonaws.com` — **a different cluster host from the one dialled**, so a
+  CN-based check fails while the SAN check passes. Only the SAN path works here.
+- leaf SAN: `DNS:ier1k5bjs7m7co…`, `DNS:cb2hoo1mhri2v2.cluster-czrs8kj4isg7.us-east-1.rds.amazonaws.com` (the host in
+  `DATABASE_URL`), `DNS:cb2hoo1mhri2v2.cluster-ro-…`
+- issuer: `Amazon RDS us-east-1 Subordinate CA RSA2048 G1`, which chains to `Amazon RDS us-east-1 Root CA RSA2048 G1`
+- leaf valid 2026-08-13 → 2027-08-13
+
+`checkServerCert(leafPem, host)` in `pg-ssl.js` answers the hostname question from the certificate the server presents. Verified
+against this database before the pin was set: `openssl verify -CAfile root.pem -untrusted inter.pem leaf.pem` → `leaf.pem: OK`,
+and a real `pg` connect with `{ca: root, rejectUnauthorized: true}` → `{"ok":1}`.
+
+**Rotation:** the leaf expires in August 2027 and Amazon rotates the RDS CA before that. When it does, the pin fails closed — the
+site stops connecting — and the rollback is `PGSSL_VERIFY=off` while the new root is fetched and verified.
