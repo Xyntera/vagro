@@ -1,3 +1,4 @@
+const { sslFor } = require('./pg-ssl.js'); /* #1435 the database connection's TLS settings, in one place */
 const { isReturn } = require('./return-gap.js'); /* #1431 the return rule, in one place so it cannot drift from its test */
 const { suspectReason, automationReason } = require('./join-suspect.js');
 const { referrerOf } = require('./join-referrer.js');
@@ -178,7 +179,9 @@ let store = null; // { async getPlayer(id), putPlayer(p), bumpDistrict(id, playe
 
 async function initPostgres(databaseUrl) {
   const { Pool, Client } = require('pg');
-  const ssl = process.env.PGSSL === 'false' ? false : { rejectUnauthorized: false };
+  /* #1435 the connection's TLS settings come from one place, so the pin and its rollback are a config value rather than a patch.
+     Without a CA in the environment this returns exactly what the old inline line did. */
+  const ssl = sslFor(process.env);
   /* #1424y BOOT GETS ITS OWN CLIENT, WITH NO TIME BOUND. The schema below is about thirty CREATE and ALTER statements, and the
      realistic failure at boot is not a slow query - it is a LOCK WAIT: an ACCESS EXCLUSIVE lock on players held by a query from the
      outgoing dyno during a rolling restart, which is exactly when boot runs. Before there was a bound that waited and then
