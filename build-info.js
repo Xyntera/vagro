@@ -13,6 +13,7 @@
    NOT "nothing is deployed" - the note says that, so a dashboard at 3am cannot read a null as a healthy unknown. */
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { str } = require('./safe-read'); /* #1424zh every read of an unknown error's property goes through the guarded reader: a getter that throws would throw inside the path that exists to report a missing manifest */
 
 const REL = 'public/dist/preload.json';
 
@@ -32,7 +33,7 @@ function readBuild(dir = __dirname) {
       builtAt: null,
       chunks: null,
       source: null,
-      note: `${REL} could not be read (${(e && e.code) || 'error'}), so the build is not measured here - this is not a claim that nothing is deployed`,
+      note: `${REL} could not be read (${str(e, 'code') || 'no-code'}), so the build is not measured here - this is not a claim that nothing is deployed`,
     };
   }
 }
