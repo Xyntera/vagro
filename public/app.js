@@ -26,12 +26,15 @@ function markNextThingShown() { try { const k = nextThingKey(); if (k) sessionSt
    chat is where you say hello, travel is where you leave for another city, the local map is where a landmark or an item is shown,
    and the ride list is how a player starts the 400 m a vehicle goal asks for. A key that is not here gets no button. */
 function nextThingGo(key) {
+  /* every destination returns TRUE only when it changed something. A panel that is not in the document, or a button that is
+     missing or disabled, returns false - so the caller can tell a press that went somewhere from one that reached nothing. */
+  const open = (name) => () => { if (!$('panel-' + name)) return false; setPanel(name); return true; };
   const DEST = {
-    chat: () => setPanel('chat'),
-    city: () => setPanel('travel'),
-    stamp: () => setPanel('localmap'),
-    collect: () => setPanel('localmap'),
-    route: () => { const b = $('btn-ride'); if (b) b.click(); },
+    chat: open('chat'),
+    city: open('travel'),
+    stamp: open('localmap'),
+    collect: open('localmap'),
+    route: () => { const b = $('btn-ride'); if (!b || b.disabled) return false; b.click(); return true; },
   };
   return DEST[key] || null;
 }
@@ -64,19 +67,23 @@ function showNextThing() {
       state._nextThingRO = new ResizeObserver(publishCardHeight);
       state._nextThingRO.observe(el);
     }
-    const close = (tapped) => {
+    /* #1462e CLOSE WRITES NO MARK. It used to take `tapped` and log `next_thing_tapped` for it, and when the meaning of "tapped"
+       changed from "the button was pressed" to "the action ran", the call site kept passing true on every press - so a successful Go
+       logged the mark twice and a failed one logged it once plus a failure. One word doing two jobs, and the comment above the line
+       said the opposite of what the line did. The caller owns the mark now, and there is exactly one of them. */
+    const close = () => {
       el.hidden = true;
       document.documentElement.style.removeProperty('--next-thing-height');
       state._nextThingRO?.disconnect(); state._nextThingRO = null;
-      if (tapped) logSessionGoal('next_thing_tapped', t.key);
     };
-    $('next-thing-close').onclick = () => close(false);
+    $('next-thing-close').onclick = () => close();
     $('next-thing-go').onclick = () => {
+      /* `acted` means something CHANGED, not that nothing threw: a destination whose panel or button is missing returns false
+         rather than throwing, so a press that reached nothing is not counted as intent satisfied. */
       let acted = false;
-      try { go(); acted = true; } catch (e) { /* the panel refused: the card still closes, but nothing claims the action happened */ }
-      close(true);
-      /* the tap mark means the action RAN. A press that reached no panel is not engagement and must not be counted as it. */
-      if (acted) logSessionGoal('next_thing_tapped', t.key); else logSessionGoal('next_thing_go_failed', t.key);
+      try { acted = go() !== false; } catch (e) { acted = false; }
+      close();
+      logSessionGoal(acted ? 'next_thing_tapped' : 'next_thing_go_failed', t.key);
     };
   } catch (e) { /* a card is never worth breaking a frame */ }
 }
