@@ -57,7 +57,9 @@ test('the flag is set where it becomes true, and cleared if the card never makes
   const show = bodyOf(app, 'function showNextThing(variant)');
   assert.ok(show.indexOf('state._nextThingUp = true') > show.indexOf('el.hidden = false'),
     'the flag is set once the card is actually visible');
-  assert.match(show, /catch \(e\) \{ state\._nextThingUp = false;/, 'and the outer catch gives the pill its instruction back');
+  assert.ok(show.indexOf('el.hidden = false') > show.indexOf('const close ='),
+    'and the card becomes visible last, after the dismissal handler is wired');
+  assert.match(show, /if \(!c \|\| c\.hidden\) state\._nextThingUp = false;/, 'and the catch gives the pill its instruction back only when the card never became visible');
 });
 
 test('the pill standing down does not stop the clocks it shares', () => {
