@@ -1,3 +1,4 @@
+const { isReturn } = require('./return-gap.js'); /* #1431 the return rule, in one place so it cannot drift from its test */
 const { suspectReason, automationReason } = require('./join-suspect.js');
 const { referrerOf } = require('./join-referrer.js');
 const { isLocalHost, dbHostsOf } = require('./db-host.js'); /* #601 one definition of this machine, shared with the suite's socket guard */
@@ -651,6 +652,14 @@ async function initPostgres(databaseUrl) {
     async sessionReturned(playerId, sid) {
       const r = await pool.query('SELECT previous_session_exists FROM funnel_sessions WHERE session_id=$1', [playerId + ':' + String(sid || '').slice(0, 24)]);
       return r.rows.length ? r.rows[0].previous_session_exists === true : null;
+    },
+    /* #1431 the time of the last session that is not this one. `sessionReturned` answers whether an earlier session existed; the
+       greeting needs to know how long ago it was, because a reload ten seconds later is not a return. Null when there is no
+       earlier row or the read fails, and isReturn falls back to account age then rather than guessing. */
+    async lastSessionBefore(playerId, sid) {
+      const r = await pool.query('SELECT max(started_at) AS last_at FROM funnel_sessions WHERE player_id=$1 AND session_id <> $2',
+        [playerId, playerId + ':' + String(sid || '').slice(0, 24)]);
+      return r.rows.length && r.rows[0].last_at ? r.rows[0].last_at : null;
     },
     /* #310 the retention sweep is not a login's job: it runs on its own timer (see funnelSweep below), so the request that
        happens to cross the hour never pays for it. */
@@ -1905,7 +1914,13 @@ async function handleApi(req, res, url, parts) {
       /* #1424h a return is someone who joined more than half an hour ago. A row on its own cannot tell a reload ten seconds
          later from a return tomorrow - both leave one behind - but the join time on this same row can, and the old pref had
          exactly the same edge. */
-      if (authed) { try { const prev = await store.sessionReturned(player.id, SID_OF(req)); returnedBefore = prev === true && (Date.now() - new Date(player.joinedAt).getTime()) > 30 * 60 * 1000; } catch { /* a greeting trigger is never worth a failed load */ } }
+      if (authed) { try {
+        const prev = await store.sessionReturned(player.id, SID_OF(req));
+        /* #1431 the gap, not the age: a reload ten seconds after the last session is not a return, and greeting it as one is a
+           message that describes something that did not happen. isReturn owns the rule; this line only feeds it. */
+        const lastSessionAt = prev === true ? await store.lastSessionBefore(player.id, SID_OF(req)) : null;
+        returnedBefore = isReturn({ prev, joinedAt: player.joinedAt, lastSessionAt, now: Date.now() });
+      } catch { /* a greeting trigger is never worth a failed load */ } }
       /* #304 the lifetime stamp count at login: the client cannot tell a first-ever stamp from a first-of-the-day one, and
          both the gem nudge and the return line need the lifetime answer. One read, once per session. */
       let stampsEver = 0; try { stampsEver = await store.stampsCount(player.id); } catch { /* a count never blocks a login */ }
