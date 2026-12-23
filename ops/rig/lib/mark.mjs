@@ -13,6 +13,9 @@
      await page.setExtraHTTPHeaders(markHeaders('two'));            // x-vagro-session is added by the rig itself
      await page.setExtraHTTPHeaders({ ...markHeaders('two'), 'x-vagro-session': sid });
 
+   AND A CDP DRIVER IS A RIG: a page driven over the devtools protocol sends no headers unless it is told to, and on 23 Dec seven
+   such sessions joined production unmarked. Use lib/cdp.mjs (markTarget) from any CDP driver before the first navigation.
+
    WHAT THIS CANNOT SEE: whether the server records the marker for a given route. It stamps what the rig sends; the row is the
    proof, and the check for it is "does this account have test_marker set" after a run. */
 import fs from 'node:fs';
