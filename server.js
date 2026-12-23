@@ -13,6 +13,7 @@ const { createRequestErrorReporter } = require('./request-error');
 /* #1424zg a failure on /api/health is a code, never the driver's message */
 const { str, describe } = require('./safe-read'); /* every read of an unknown object's message, name or code goes through one guarded reader */
 const { pruneOnce } = require('./prune'); /* #1424zh the retention rule for the instrumentation tables: dry run unless PRUNE=1 */
+const { probeStorage, healthStatus } = require('./health-db'); /* #1449 a bounded database probe, so health answers when the database does not */
 const { makeQueryAccessor } = require('./query-accessor'); /* #1445 one definition of the accessor, so the test can call the shipped one instead of a copy */
 const { snapshotOnce } = require('./backup'); /* #1443 a restorable copy of the whole database, taken before every sweep and kept in it */
 /**
@@ -3138,7 +3139,15 @@ async function handleApi(req, res, url, parts) {
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
-    return send(res, 200, { ok: true, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: pruneState, dbBackup: backupState, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
+    /* #1449 AN ENDPOINT THAT SAYS WHETHER THE APP IS ALIVE MUST NOT BE THE ONE THAT HANGS. One bounded `SELECT 1` decides the status
+       line: 200 when the database answers, 503 with a code when it does not, instead of a 200 `{ok:true}` that had awaited a dead
+       pool and would never arrive. The fields that need the database are omitted from the failing body rather than filled with
+       plausible zeroes - a monitor reads the status, a person reads the code. */
+    const db = await probeStorage({ query: store.pruneQuery });
+    if (!db.ok) {
+      return send(res, healthStatus(db), { ok: false, rejects, joinRefused, presence: presence.health(), storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbBackup: backupState, dbSweep: sweepState, note: 'the database did not answer inside the budget; anything that needs it is omitted rather than guessed' });
+    }
+    return send(res, healthStatus(db), { ok: true, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: pruneState, dbBackup: backupState, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
   }
   return send(res, 404, { error: 'not found' });
 }
