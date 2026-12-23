@@ -48,6 +48,15 @@ for i in $(seq 1 $(( WAIT_SECONDS / 8 )) ); do
   CS=$(printf '%s' "$RAW" | jq -r -f "$VERDICT_JQ" 2>/dev/null) || CS="unreadable"
   case "$CS" in success) break;; pending) sleep 8;; *) break;; esac
 done
+# #1463 A MERGE THAT ALREADY HAPPENED IS NOT A MERGE. GitHub answers a merge PUT on an already-merged PR with merged:true and the
+# EXISTING merge sha, so a script that only checks `merged` reports success for a head it never merged. This is the false-success
+# shape the whole day was about, and it happened here first: merge-pr.sh printed "merged #874 at 1d6afd5e as e9759e54" for a head
+# that is not in main.
+PRSTATE=$(curl -s -H "$AH" "$API/pulls/$PR")
+P_OPEN=$(printf '%s' "$PRSTATE" | jq -r '.state // empty'); P_MERGED=$(printf '%s' "$PRSTATE" | jq -r '.merged // false')
+if [ "$P_MERGED" = "true" ] || [ "$P_OPEN" != "open" ]; then
+  echo "merge-pr: PR #$PR is $P_OPEN and merged=$P_MERGED - it was already merged, so this head was NOT. Open a new PR for it"; exit 1
+fi
 echo "suite check for $SHA: ${CS:-unreadable}"
 if [ "$NO_CI" = 1 ]; then
   if [ "$CS" = "success" ]; then echo "merge-pr: CI gave a success for $SHA - use the normal path, the exception is for a CI that cannot run"; exit 1; fi
@@ -77,6 +86,11 @@ if [ "$NO_CI" = 1 ]; then
        -d "$(jq -nc --arg sha "$SHA" --arg t "Merge #$PR without CI: $REASON" --arg b "CI-absent: true\nCI-reason: $REASON\n$GATELINE\n\nMerged through ops/deploy/merge-pr.sh --no-ci. GitHub Actions could not run, so the local gate on this exact head is the only check that judged it." '{merge_method:"merge",sha:$sha,commit_title:$t,commit_message:$b}')")
   MERGED=$(printf '%s' "$MG" | jq -r '.merged // false'); MSHA=$(printf '%s' "$MG" | jq -r '.sha // empty')
   if [ "$MERGED" != "true" ] || [ -z "$MSHA" ]; then echo "merge-pr: GitHub refused the merge of #$PR at $SHA: $(printf '%s' "$MG" | jq -r '.message // "no message"')"; exit 1; fi
+  # #1463 and the merge commit must actually carry this head as a parent
+  if ! curl -s -H "$AH" "$API/commits/$MSHA" | jq -r '.parents[]?.sha' | grep -qx "$SHA"; then
+    echo "merge-pr: GitHub said merged as $MSHA, but that commit does not have $SHA as a parent - the merge did not happen for this head. Treat it as NOT merged"
+    exit 1
+  fi
   echo "merged #$PR at $SHA as $MSHA (CI absent)"
   exit 0
 fi
@@ -94,6 +108,10 @@ MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pull
 MERGED=$(printf '%s' "$MG" | jq -r '.merged // false'); MSHA=$(printf '%s' "$MG" | jq -r '.sha // empty')
 if [ "$MERGED" != "true" ] || [ -z "$MSHA" ]; then
   echo "merge-pr: GitHub refused the merge of #$PR at $SHA: $(printf '%s' "$MG" | jq -r '.message // "no message"')"
+  exit 1
+fi
+if ! curl -s -H "$AH" "$API/commits/$MSHA" | jq -r '.parents[]?.sha' | grep -qx "$SHA"; then
+  echo "merge-pr: GitHub said merged as $MSHA, but that commit does not have $SHA as a parent - the merge did not happen for this head"
   exit 1
 fi
 echo "merged #$PR at $SHA as $MSHA"
