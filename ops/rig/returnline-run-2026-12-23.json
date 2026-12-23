@@ -1,0 +1,65 @@
+{
+ "account": {
+  "joinedAt": "2026-12-23T00:03:44.682Z",
+  "marker": "rig-full",
+  "name": "Retsbn",
+  "playerId": "p_bb5e1c8130d77a3d20"
+ },
+ "ran_at": "2026-12-23T04:53-06:14 IST",
+ "resume_38min_both_surfaces": {
+  "labelsSeen": [
+   "Collect Hub token"
+  ],
+  "pillsSeen": [
+   "Welcome back, Retsbn."
+  ],
+  "returning": true,
+  "server": {
+   "joinedAt": "2026-12-23T00:03:44.682Z",
+   "returnedBefore": true,
+   "stampsEver": 1,
+   "status": 200,
+   "visitReturned": false
+  },
+  "toasts": []
+ },
+ "resume_38min_daily_line_only": {
+  "labelsSeen": [
+   "Collect Hub token"
+  ],
+  "note": "the rig sampled only #daily-line here, which is why it read as unrecognised",
+  "returning": true,
+  "server": {
+   "joinedAt": "2026-12-23T00:03:44.682Z",
+   "returnedBefore": true,
+   "stampsEver": 1,
+   "status": 200,
+   "visitReturned": false
+  }
+ },
+ "rig": "ops/rig/returnline.mjs",
+ "same_run_second_session": {
+  "labelsSeen": [
+   "Collect items"
+  ],
+  "note": "1 minute old: younger than the server's 30-minute gate, so correctly not a return",
+  "returning": false,
+  "toasts": []
+ },
+ "session1": {
+  "armed": true,
+  "bestGap": 1.27,
+  "countsSeen": [
+   "2/5 \u00b7 3 m"
+  ],
+  "labelsSeen": [
+   "Collect items",
+   "Day 1. The spire remembers you."
+  ],
+  "lineText": "Day 1. The spire remembers you.",
+  "rendered": true,
+  "stamped": true,
+  "walkSecs": 6.2
+ },
+ "what": "Two sessions on one marked rig account: a first stamp, then a return after the server's 30-minute gate."
+}
