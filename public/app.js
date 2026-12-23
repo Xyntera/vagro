@@ -10,6 +10,25 @@ import { clearVehicleExit } from '/vehicle-exit.js';
 import { GOALS, nextThing } from '/next-thing.js'; /* #1462 what the game offers when the day's goals are done */
 /* #1464 the card must not name a goal the player cannot finish tonight, so it asks the same predicate the day's set uses */
 function nextThingNow() { const s = goalState(); return nextThing(GOALS, s.n || {}, { streak: state.account && state.account.streak, offered: goalOffered }); }
+/* #1462 THE CARD AT THE MOMENT THE DAY CLOSES. The one real session ended with a toast that faded, a pill that read done and a world:
+   seventy-four seconds later the tab was closed. This offers the next thing instead - dismissible, and it does not come back in the
+   session, because a card that reappears is a nag and a nag is the last thing a player remembers. Two marks ride the ping so the next
+   real session can answer the question this one cannot: does a player who is handed a next thing take it? */
+function showNextThing() {
+  try {
+    if (state._nextThingShown) return;
+    const t = nextThingNow(); const el = $('next-thing'); if (!el || !t) return;
+    state._nextThingShown = true;
+    $('next-thing-line').textContent = t.line;
+    $('next-thing-sub').textContent = t.sub || '';
+    $('next-thing-go').hidden = t.key === 'streak'; /* there is nothing to go to tomorrow: the line is the whole message */
+    el.hidden = false;
+    logSessionGoal('next_thing_seen', t.key);
+    const close = (tapped) => { el.hidden = true; if (tapped) logSessionGoal('next_thing_tapped', t.key); };
+    $('next-thing-close').onclick = () => close(false);
+    $('next-thing-go').onclick = () => { close(true); try { openPanel && t.key !== 'streak' ? null : null; } catch (e) {} };
+  } catch (e) { /* a card is never worth breaking a frame */ }
+}
 import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
@@ -1168,6 +1187,7 @@ function bumpGoal(key, city, amt, opts) {
     if (s.n[key] >= g[2]) { /* #249 a caller that shows the news itself (the arrival card) passes quiet, so the player sees one element instead of a card and a toast stacked under it */
       if (!(opts && opts.quiet)) { pushToast('Goal done: ' + g[1], 'goal'); sfxGoal(false); } /* #1325 the toast has words; this is the part that carries across the room. Quiet stays quiet: the caller is showing its own news and, for a stamp, its own cue. */
       if (goalsOffered().every(x => (s.n[x[0]] || 0) >= x[2])) {
+        showNextThing(); /* #1462 the day is closed: offer the next thing rather than a toast that fades */
         /* #1362 the greeting is retired here, where the fact is known, not in the pill's render. #1361 set the mark inside
            syncFirstGoal, in a branch that needs the greeting to be on screen at the instant the day closes - and the one goal
            most likely to close the day last, "Visit 2 cities", completes during a crossing, when the pill is hidden and the
