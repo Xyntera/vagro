@@ -10,8 +10,12 @@
    TWO OF THOSE FOUR ARE MECHANICALLY CHECKABLE, and unlike the pin rule the signal is structural: a message that says something was
    removed must show a deletion, and one that says something was added must show an insertion.
 
-   THE FIXTURES ARE COMMITS IN THIS HISTORY, not strings retyped here - which is the rule the failed pin lint taught, applied to its
-   replacement. `7bb21de8` is the commit that said the lint was removed and kept it.
+   THE FIXTURES ARE COMMITS, not strings retyped here - which is the rule the failed pin lint taught, applied to its replacement.
+   Two are real commits from this history (`b540b223` passes, `03828651` is a merge and is skipped). The failing one is BUILT here,
+   in a throwaway repository, because the commit that exhibits the failure - `7bb21de8`, which said the lint was removed and kept
+   it - lives only in the session that produced it and never reached the remote. A fixture the CI clone cannot resolve is a red on
+   a tree that is fine, which is how this test first went red in Actions. So the failure case is a real commit with a real message
+   and a real stat, made a few lines up, and the rule is driven against it the same way.
 
    WHAT THIS DOES NOT COVER: a merge commit is skipped (its stat against one parent is not the change it describes), and a message
    that describes nothing in either direction is not checked at all. It is the check for the class it can see.
@@ -24,7 +28,9 @@
    back to passing when it cannot read its input. */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -41,21 +47,39 @@ const run = (rev, repoArg = repo) => {
   }
 };
 
-/* the fixtures are real commits in this history, so they must be readable here - a missing fixture is a red, not a skip */
-for (const rev of ['7bb21de8', '405912fb', 'b540b223', '03828651']) {
+/* the history fixtures must be readable here - a missing fixture is a red, not a skip */
+for (const rev of ['b540b223', '03828651']) {
   assert.equal(git(['cat-file', '-t', rev]).trim(), 'commit', 'fixture commit ' + rev + ' must be readable in ' + repo);
 }
 
-/* the real failure: a commit whose message says the lint was removed and whose stat removes nothing */
+/* the failure fixture, built here: a real commit whose message says something was removed and whose stat removes nothing.
+   The message is the shape of 7bb21de8's, which claimed exactly that and edited two files instead. */
+const fx = mkdtempSync(join(tmpdir(), 'msgcheck-'));
+const at = (args) => execFileSync('git', ['-C', fx, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME,
+  GIT_AUTHOR_NAME: 'Xyntera', GIT_AUTHOR_EMAIL: '139567708+Xyntera@users.noreply.github.com',
+  GIT_COMMITTER_NAME: 'Xyntera', GIT_COMMITTER_EMAIL: '139567708+Xyntera@users.noreply.github.com' } });
+at(['init', '-q', '-b', 'main']);
+writeFileSync(join(fx, 'a.txt'), 'one\ntwo\nthree\nfour\nfive\nsix\n');
+at(['add', '-A']); at(['commit', '-qm', 'a base']);
+writeFileSync(join(fx, 'a.txt'), 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n');
+writeFileSync(join(fx, 'b.txt'), 'a second file\n');
+at(['add', '-A']);
+at(['commit', '-qm', 'The pin lint cannot be built, and three attempts say why\n\nThis removes the lint, and the reason is that it cannot be built.']);
+const claimsRemoval = at(['rev-parse', 'HEAD']).trim();
+writeFileSync(join(fx, 'c.txt'), 'a line this commit says it adds\n');
+at(['add', '-A']); at(['commit', '-qm', 'This adds a line to a new file']);
+const agrees = at(['rev-parse', 'HEAD']).trim();
+
+/* the failure: a commit whose message says something was removed and whose stat removes nothing */
 {
-  const r = run('7bb21de8');
+  const r = run(claimsRemoval, fx);
   assert.equal(r.code, 1, 'the commit that said "removed" and removed nothing must fail');
   assert.match(r.out, /says something was removed, but the stat shows no deleted file/, 'and say why');
 }
 
 /* a commit whose message and stat agree passes - an addition */
 {
-  const r = run('405912fb');
+  const r = run(agrees, fx);
   assert.equal(r.code, 0, 'a commit that adds what it says it adds passes: ' + r.out.trim());
 }
 
@@ -75,7 +99,7 @@ for (const rev of ['7bb21de8', '405912fb', 'b540b223', '03828651']) {
 /* A CHECK THAT CANNOT READ ITS COMMIT DOES NOT PASS. This is the bug the first gate run of this test found: the gate runs from a
    `git archive` export with no .git, the check could not read the commit, printed one line and exited 0. */
 {
-  const r = run('7bb21de8', '/tmp/definitely-not-a-git-repo-' + process.pid);
+  const r = run(claimsRemoval, '/tmp/definitely-not-a-git-repo-' + process.pid);
   assert.equal(r.code, 2, 'an unreadable commit exits 2, not 0: ' + r.out.trim());
   assert.match(r.out, /CANNOT READ/, 'and says it could not read it rather than saying ok');
 }
@@ -94,4 +118,5 @@ for (const rev of ['7bb21de8', '405912fb', 'b540b223', '03828651']) {
   assert.ok(checkAt > -1 && (pushAt === -1 || checkAt < pushAt), 'and it runs before the push');
 }
 
+rmSync(fx, { recursive: true, force: true });
 console.log('a commit message matches its stat: ok');
