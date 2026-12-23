@@ -190,13 +190,14 @@ and deletes nothing. Check that before anything else: `heroku config:get PRUNE -
 
 ### The snapshot (built 23 Dec 2026, same day as the question)
 
-`backup.js` takes a gzipped `pg_dump` of the whole database once a day and stores it in `backup_snapshots` **in this database**:
+`backup.js` takes a gzipped `pg_dump` of the database once a day - everything except the snapshot table itself, so the series does not
+carry its own history - and stores it in `backup_snapshots` **in this database**:
 
 | | |
 | --- | --- |
 | what | one row per day: `day`, `at`, `bytes`, `gz` (the dump) |
 | when | on the existing 24-hour timer, **before** the prune runs, so it captures the state the prune is about to change |
-| size | **319,671 bytes** gzipped for the whole database, measured on this app 23 Dec 2026 (14.5 MB on disk) |
+| size | **319,909 bytes** gzipped, 32 of 33 tables (all but `backup_snapshots`), measured on this app 23 Dec 2026 (14.5 MB on disk) |
 | kept | 30 days, about 9 MB against a 1 GB plan |
 | ceiling | 8 MB per snapshot. Over it the snapshot is **refused**, nothing is written, and `dbBackup.lastError` says so — growth is a signal, not something to absorb |
 | health | `/api/health` → `dbBackup: { runs, failures, lastOkAt, lastError, bytes }` |
@@ -234,7 +235,11 @@ psql "$DATABASE_URL" -c "\copy pos_restore FROM '/tmp/positions.copy' WITH (FORM
 psql "$DATABASE_URL" -c "INSERT INTO positions SELECT * FROM pos_restore ON CONFLICT DO NOTHING"
 ```
 
-`restoreTable()` in `backup.js` does steps 2 and 3 in one call and is what `tests/1444zh` drives end to end. `ON CONFLICT DO
+`restoreTable()` in `backup.js` does steps 2 and 3 in one call and is what `tests/1444zh` drives end to end.
+
+**Restoring into a fresh database rebuilds the data but not the snapshot series.** The dumps are the one table a dump does not
+contain, so the rebuilt database starts at day one and has no earlier copies. That is fine for a repair and worth knowing before
+anyone reaches for it as disaster recovery. `ON CONFLICT DO
 NOTHING` is what makes it a repair rather than a replacement: rows that survived are left alone and the count it returns is what was
 actually missing.
 
