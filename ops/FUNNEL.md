@@ -164,7 +164,8 @@ UA stays). `ops/rig/lib/cdp.mjs` exists so a CDP driver can send the same markin
 has no callers in this repository**: the in-tree rigs call `markHeaders` directly, and the drivers that joined unmarked were ad-hoc
 scripts outside the tree. **The marker therefore still depends on each driver remembering**, and the check that catches a forgetful
 one is after the fact and runnable: `DATABASE_URL=... node ops/rig/unmarked-check.mjs` exits non-zero when an unmarked headless
-account exists.
+account exists, and `node ops/rig/run.mjs <driver.mjs>` runs a driver and then that check, **so a driver that forgot the marker fails
+the same run that created the row** rather than being cleaned up by hand an hour later.
 
 The lesson is the one this file keeps relearning: **the cohort filter is only as good as the marker, and a filter that names
 "not a person" by absence is measuring the marker's coverage, not the player's existence.**
