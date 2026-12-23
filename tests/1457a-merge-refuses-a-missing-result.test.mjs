@@ -77,6 +77,28 @@ assert.equal(verdict('{"check_runs":[]}'), 'none', 'no check runs is its own ans
   assert.match(r.out, /could not be read, so there is no result to merge on/);
 }
 
+/* NOTHING MERGED: an empty body - the reviewer's case, and the one this test was missing. A regression here would ship green. */
+{
+  const r = merge('');
+  assert.equal(r.code, 1, 'an empty body blocks: ' + r.out.trim());
+  assert.match(r.out, /could not be read, so there is no result to merge on/);
+}
+
+/* NOTHING MERGED: a null body, which parses as JSON and carries no check_runs at all */
+{
+  const r = merge('null');
+  assert.equal(r.code, 1, 'a null body blocks: ' + r.out.trim());
+  assert.match(r.out, /API refused the request/);
+}
+
+/* NOTHING MERGED, AND THE WORDS POINT AT THE CREDENTIAL, NOT AT CI: an API error is not "the workflow did not run" */
+{
+  const r = merge('{"message":"Bad credentials","documentation_url":"https://docs.github.com"}');
+  assert.equal(r.code, 1, 'an API error blocks: ' + r.out.trim());
+  assert.match(r.out, /API refused the request for .* \(Bad credentials\) - the workflow may be fine and the credential may not be/);
+  assert.doesNotMatch(r.out, /the workflow did not run/, 'and does not blame the workflow for a bad token');
+}
+
 /* NOTHING MERGED: a run that never finishes is a timeout, and it says so rather than reporting a verdict */
 {
   const r = merge('{"check_runs":[{"name":"suite","status":"in_progress","conclusion":null,"app":{"slug":"github-actions"}}]}');
