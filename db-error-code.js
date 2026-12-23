@@ -14,6 +14,12 @@ function dbErrorCode(e) {
   if (code === '57014') return 'timeout';                       /* query_canceled: statement_timeout, or a cancelled query */
   if (code === '42P01') return 'no-table';                      /* undefined_table */
   if (code === '42501' || code === '28000' || code === '28P01') return 'permission';
+  /* #1446 A 42 THAT IS NOT 42P01 IS A BUG IN OUR SQL, and it used to say 'other'. 42P02 undefined_parameter, 42703 undefined_column,
+     42601 syntax_error, 42883 undefined_function - the class that says "a statement is wrong", which is what the daily snapshot hit
+     when a wrapper dropped its parameter list and the only clue on the wire was the word `other`. It sits AFTER the permission line
+     because 42501 is class 42 as well and 'permission' is the more useful answer. Still a class, never a message: no table name, no
+     column, no query text. */
+  if (/^42/.test(code)) return 'sql-error';
   if (code === '53300' || code === '57P03') return 'unavailable'; /* too_many_connections, cannot_connect_now: the server is there and refusing */
   if (code === '40001' || code === '40P01') return 'conflict';  /* serialization_failure, deadlock_detected */
   if (/^08/.test(code)) return 'unreachable';                   /* connection exception class: 08006 connection_failure, 08001 cannot_connect */
