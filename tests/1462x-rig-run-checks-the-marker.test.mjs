@@ -51,11 +51,14 @@ test('the check answers for this run, not for the database', () => {
   /* #1462z without a lower bound, a row from an earlier driver fails every later run until someone cleans it by hand - the cleanup
      task the failure message disclaims - and names this driver for a row that may predate it. */
   const src = readFileSync(runner, 'utf8');
-  assert.match(src, /RUN_START/, 'the wrapper stamps the run');
+  assert.match(src, /env\.RUN_MS = String\(Date\.now\(\) - startedAt\)/, 'the wrapper stamps how long the run took');
   const check = readFileSync(join(root, 'ops/rig/unmarked-check.mjs'), 'utf8');
-  assert.match(check, /joined_at >= to_timestamp\(\$1\)/, 'and the query is bounded by it');
-  const out = spawnSync(process.execPath, [join(root, 'ops/rig/unmarked-check.mjs'), '--print-sql'], { encoding: 'utf8', env: { PATH: process.env.PATH, RUN_START: '1' } });
-  assert.match(String(out.stdout), /joined_at >= to_timestamp/, 'the printed query carries the bound when the run is stamped');
+  /* #1462ad the bound is the database's own clock minus the run's duration. A client timestamp and joined_at are two clocks,
+     and the skew between them made a row from before the run pass as joined during it. */
+  assert.match(check, /joined_at >= now\(\) - \(/, 'and the query is bounded by the database clock');
+  assert.ok(!/to_timestamp\(\$1\)/.test(check), 'not by a timestamp stamped on the client');
+  const out = spawnSync(process.execPath, [join(root, 'ops/rig/unmarked-check.mjs'), '--print-sql'], { encoding: 'utf8', env: { PATH: process.env.PATH, RUN_MS: '1' } });
+  assert.match(String(out.stdout), /joined_at >= now\(\) - \(/, 'the printed query carries the bound when the run is stamped');
 });
 
 test('a driver that hangs does not hang the wrapper silently', () => {
