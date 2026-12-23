@@ -26,15 +26,27 @@ function markNextThingShown() { try { const k = nextThingKey(); if (k) sessionSt
    chat is where you say hello, travel is where you leave for another city, the local map is where a landmark or an item is shown,
    and the ride list is how a player starts the 400 m a vehicle goal asks for. A key that is not here gets no button. */
 function nextThingGo(key) {
-  /* every destination returns TRUE only when it changed something. A panel that is not in the document, or a button that is
-     missing or disabled, returns false - so the caller can tell a press that went somewhere from one that reached nothing. */
-  const open = (name) => () => { if (!$('panel-' + name)) return false; setPanel(name); return true; };
+  /* #1462e OPEN, NEVER TOGGLE. setPanel and the Ride button both toggle: pressing Go on the panel you already have took it away,
+     so a player reading the map who tapped Go on "stamp" lost the map. A control labelled Go that closes the thing you want is the
+     same family as a button that does nothing, and it fails more quietly.
+     AND THE ANSWER IS READ FROM THE SURFACE, not from the absence of a throw: `acted` was true whenever nothing threw, so
+     `next_thing_go_failed` could only fire on an exception - in practice never. Each destination returns the state it produced. */
+  const open = (name) => () => {
+    if (!$('panel-' + name)) return false;
+    if (state.panel !== name) setPanel(name);
+    return state.panel === name;
+  };
   const DEST = {
     chat: open('chat'),
     city: open('travel'),
     stamp: open('localmap'),
     collect: open('localmap'),
-    route: () => { const b = $('btn-ride'); if (!b || b.disabled) return false; b.click(); return true; },
+    route: () => {
+      const b = $('btn-ride'); if (!b || b.disabled) return false;
+      const sheet = $('ride-menu'); if (!sheet) return false;
+      try { openRideSheet('ride-menu'); } catch (e) { return false; }
+      return sheet.classList.contains('open');
+    },
   };
   return DEST[key] || null;
 }
@@ -78,10 +90,10 @@ function showNextThing() {
     };
     $('next-thing-close').onclick = () => close();
     $('next-thing-go').onclick = () => {
-      /* `acted` means something CHANGED, not that nothing threw: a destination whose panel or button is missing returns false
-         rather than throwing, so a press that reached nothing is not counted as intent satisfied. */
+      /* `acted` means the surface CHANGED: the destination reports the state it produced, and only a strict true counts. A press
+         that reached nothing, or one that threw, is a failure - not a tap. */
       let acted = false;
-      try { acted = go() !== false; } catch (e) { acted = false; }
+      try { acted = go() === true; } catch (e) { acted = false; }
       close();
       logSessionGoal(acted ? 'next_thing_tapped' : 'next_thing_go_failed', t.key);
     };
