@@ -60,7 +60,9 @@ are not the problem.
 - **`from_city = elysiumhub` with `travelled = t`** says the player travelled into delhi, so elysiumhub was where they began. There is
   no arrival row for elysiumhub for this player, which is what the table looked like before the pre-Play event existed - so we know
   where they came from and not what they did there.
-- **`last_screen = none`** means no screen name was recorded when the session ended. It does not mean they saw nothing.
+- **`last_screen = none`** means no panel was open at the last ping - it is a value the client sends, not a missing measurement.
+  What it cannot tell you is *when* in the last 74 seconds he decided to leave; only that at the end of them he was in the world with
+  nothing open.
 
 ## Zero `positions` rows, and why that is not a bug
 
@@ -78,9 +80,19 @@ covers them; nothing here needs repairing.
 **It argues that the first minute works.** Seven seconds to move and twenty-eight to a first pickup is a page that loads, a world
 that is legible and a goal that is obvious. Any plan to rebuild the arrival experience is arguing with the only data there is.
 
-**It argues, weakly, that the exit is where the time goes.** The goal was done, the stamp was at 3:01, and the tab lived another
-74 seconds and then closed on a screen called `none`. That is one player and one exit, and it is a hint rather than a finding - but
-it is the only interval in the session where nothing was recorded and the player was still there.
+**It argues that the fourth minute is where the gap is, and this one is a measurement rather than a hint.**
+
+`last_screen = none` is **not** an absence of measurement. The client sends `screen: state.panel || 'none'` on every ping
+(`public/app.js`), so `none` is the value that means **no panel open - the player is in the world, looking at it**. The ping that
+wrote it is the same ping that set `last_seen`, at 04:32:00.804Z.
+
+So the last thing this player was doing, seventy-four seconds after the goal was stamped, was standing in the world with nothing
+open - and then closing the tab. **The game gave him nothing at the moment he had finished.** Not the first minute: that one worked.
+The fourth minute.
+
+That is one player and one exit, and it cannot tell you whether a next-thing-to-do would have kept him. **It can tell you the game
+offered nothing at 3:01, and that is cheaper to fix than anything else on this page:** the stamp should hand him the next thing -
+the streak, the season, the next landmark, a reason to come back tomorrow - rather than returning him to a world with no panel open.
 
 **It does not argue anything about retention.** One session, no return, and an account that has not been seen since. A game with one
 real player cannot tell you why a second one would stay.
