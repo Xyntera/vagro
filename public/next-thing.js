@@ -50,9 +50,13 @@ export function nextThing(goals, n, opts = {}) {
   if (left.length) {
     const pref = opts.prefer ? left.find((g) => g[0] === opts.prefer) : null;
     const g = pref || left[0];
+    /* #1462n THE DISTANCE TRAVELS WITH THE INSTRUCTION. The pill says "Stamp · 2m" and the pill is hidden while the card is up, so
+       without this the one number that says how far the thing is disappears at the exact moment the card says to go there.
+       `opts.dist` is metres, already rounded by the caller; the sub keeps the count. */
+    const dm = Number(opts.dist);
     return {
       key: g[0],
-      line: 'Next: ' + g[1],
+      line: 'Next: ' + g[1] + (Number.isFinite(dm) && dm > 1 ? ' · ' + Math.round(dm) + ' m' : ''),
       sub: left.length === 1 ? 'Last one today' : left.length + ' left today',
       left: left.length,
     };
