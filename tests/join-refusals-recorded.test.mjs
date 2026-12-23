@@ -10,8 +10,10 @@ assert.ok(/CREATE TABLE IF NOT EXISTS join_refusals \(id bigserial primary key, 
 assert.ok(/CREATE INDEX IF NOT EXISTS join_refusals_at ON join_refusals \(at\)/.test(server), 'and is indexed by time so a window query is cheap');
 
 /* both refusal paths record, with the reason, and neither blocks the response */
-assert.ok(/store\.recordJoinRefusal\('global', clientIp\(req\)\)\.catch\(\(\) => \{\}\)/.test(server), 'the global ceiling records');
-assert.ok(/store\.recordJoinRefusal\('ip-bucket', clientIp\(req\)\)\.catch\(\(\) => \{\}\)/.test(server), 'the bucket records');
+/* #1459 the pin names the property, not the shape of the call: the refusal is recorded AND the write is counted both ways, because
+   a bare `.catch(() => {})` makes "nothing was refused" and "the write failed" the same observation. */
+assert.ok(/store\.recordJoinRefusal\('global', clientIp\(req\)\)[^\n]*joinRefusalWrites\.ok\+\+[^\n]*joinRefusalWrites\.failed\+\+/.test(server), 'the global ceiling records, and counts the write both ways');
+assert.ok(/store\.recordJoinRefusal\('ip-bucket', clientIp\(req\)\)[^\n]*joinRefusalWrites\.ok\+\+[^\n]*joinRefusalWrites\.failed\+\+/.test(server), 'the bucket records, and counts the write both ways');
 /* #1459 the hash is one function now, shared with join_views and players.ip_hash: three inline copies would drift and a hash that
    differs by table cannot answer the only question these columns exist for. The property this line protects is unchanged - the
    address is hashed, never stored raw - and it is the shared function that guarantees it. */
