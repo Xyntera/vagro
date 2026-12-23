@@ -1244,6 +1244,7 @@ const clientErrRate = new Map(), clientErrors = []; /* #21 */
 // hit() lives in ratelimit.js with a hard memory bound; each protection has its OWN map, so a
 // flood on one bucket family cannot evict another family's entries.
 const pingIpRate = new Map(), pingPlayerRate = new Map();
+const sessionGoalRate = new Map(); /* #1433 its own map: a session's goal events are a few per load, not a ping's cadence */
 /* #312 funnel steps a client may report: first-touch timestamps only, no ordering, no payload */
 const FUNNEL_STEPS = new Set(['stamp', 'trav', 'pickup', 'city2', 'chat']);
 const PING_RL_WIN = Number(process.env.PING_RL_WIN) || 10000, PING_RL_PLAYER = Math.max(5, Number(process.env.PING_RL_PLAYER) || 45), PING_RL_IP = Math.max(20, Number(process.env.PING_RL_IP) || 1000);
@@ -2016,12 +2017,22 @@ async function handleApi(req, res, url, parts) {
       otherwise write into someone else's session row. */
       if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
       if (!checkToken(player.token, req.headers.authorization)) return send(res, 401, { error: 'auth required' });
+      /* #1434 BOUNDED, because "once per event per page load" is a promise the client makes and the server cannot see. The
+         blast radius is this player's own row, but a hand-rolled client could rewrite what a session was "offered" after the
+         fact - and a measurement that can be rewritten is not a measurement. */
+      if (!hit(sessionGoalRate, player.id, Date.now(), 60000, 30)) return send(res, 429, { error: 'too many session-goal writes' });
       const body = await readBody(req);
       const field = String(body.field || '');
       if (!['offered', 'changed', 'reached', 'greeted'].includes(field)) return send(res, 400, { error: 'unknown field' });
-      const goal = body.goal == null ? null : String(body.goal).slice(0, 24);
-      try { await store.markSessionGoal(player.id, SID_OF(req), field, goal); } catch { /* a measurement never fails a session */ }
-      return send(res, 200, { ok: true });
+      /* #1434 AN ENUM, NOT A STRING. Slicing to 24 characters stored whatever a request claimed - `<svg onload=alert(1)>` fits
+         in 22 - so the column could record a goal the game never offers. The five keys are the whole vocabulary. */
+      const goal = body.goal == null ? null : String(body.goal);
+      if (goal !== null && !SESSION_GOALS.includes(goal)) return send(res, 400, { error: 'unknown goal' });
+      let wrote = 0;
+      try { const r = await store.markSessionGoal(player.id, SID_OF(req), field, goal); wrote = (r && Number(r.rowCount)) || 0; } catch { /* a measurement never fails a session */ }
+      /* #1434 ZERO IS NOT SUCCESS. A write that matched no row - a session the funnel never opened, or a stale sid - answered
+         `ok: true` and looked identical to one that landed. The first empty column nobody can explain costs more than this. */
+      return send(res, wrote ? 200 : 202, { ok: !!wrote, matched: wrote });
     }
     if (action === 'stamp') { /* #380 the first stamp of a landmark pays; every later stamp of the same one pays nothing */
       if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
@@ -3137,6 +3148,7 @@ function sweepEcho(now) {
 const citySeenAt = new Map();
 /* #309 a session key the client carries: <player>:<sid>. It survives a restart because nothing about it lives in this
    process, and a request without a well-formed sid falls back to the player id exactly as before. */
+const SESSION_GOALS = ['collect', 'stamp', 'chat', 'city', 'route']; /* #1434 the five keys the client can offer, in one place */
 const SID_OF = (req) => { const v = String((req && req.headers && req.headers['x-vagro-session']) || ''); return /^[a-z0-9]{6,24}$/i.test(v) ? v : 'anon'; };
 const FUNNEL_RETENTION_DAYS = 30; /* #310 the funnel only needs recent sessions; rows older than this go */
 /* #310 one sweeper per cluster, on its own clock, not on a login's. The lock is transaction-scoped so it is released on

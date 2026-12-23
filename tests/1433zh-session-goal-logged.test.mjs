@@ -29,6 +29,19 @@ assert.match(route, /checkToken\(player\.token, req\.headers\.authorization\)/, 
 assert.match(route, /if \(!\[[^\]]*'offered'[^\]]*\]\.includes\(field\)\) return send\(res, 400/, 'only known fields are written');
 assert.match(route, /store\.markSessionGoal\(player\.id, SID_OF\(req\), field, goal\)/, 'and it lands on this session');
 
+/* #1434 THE VALUE IS AN ENUM, NOT A STRING. Slicing to 24 characters stored whatever a request claimed - `<svg onload=alert(1)>`
+   fits in 22 - so the column could record a goal the game never offers. */
+assert.match(server, /const SESSION_GOALS = \['collect', 'stamp', 'chat', 'city', 'route'\]/, 'the five goal keys are one list');
+assert.match(route, /!SESSION_GOALS\.includes\(goal\)\) return send\(res, 400/, 'and anything outside it is refused');
+assert.ok(!/String\(body\.goal \|\| ''\)\.slice\(0, 24\)/.test(route), 'the raw slice is gone');
+
+/* #1434 bounded: "once per event per page load" is the client's promise, and the server cannot see it */
+assert.match(route, /hit\(sessionGoalRate, player\.id, Date\.now\(\), 60000, 30\)/, 'the write is rate limited per player');
+
+/* #1434 zero is not success: a write that matched no row answered ok:true and looked identical to one that landed */
+assert.match(route, /matched: wrote/, 'the answer carries how many rows matched');
+assert.match(route, /wrote \? 200 : 202/, 'and a no-op is not a 200');
+
 /* the store writes a fixed column per field, and cannot create a row */
 const store = bodyOf(server, 'async markSessionGoal(');
 assert.ok(!/INSERT INTO/i.test(store), 'a measurement never opens a session row');
