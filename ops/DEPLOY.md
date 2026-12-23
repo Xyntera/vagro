@@ -165,3 +165,68 @@ and a real `pg` connect with `{ca: root, rejectUnauthorized: true}` → `{"ok":1
 
 **Rotation:** the leaf expires in August 2027 and Amazon rotates the RDS CA before that. When it does, the pin fails closed — the
 site stops connecting — and the rollback is `PGSSL_VERIFY=off` while the new root is fetched and verified.
+
+## Undoing a bad prune (written 23 Dec 2026, because nobody had written it down)
+
+The retention sweep (`prune.js`, merged in #854, its second read in #855) deletes rows from `positions`, `funnel_sessions` and
+`join_views`. **There is no restore path today.** This section says so plainly and records what an operator would actually do, so
+the next person does not have to work it out during an incident.
+
+### What it deletes, and the default that bounds it
+
+| rule | table | keeps | rows it owns |
+| --- | --- | --- | --- |
+| `positions:rig` | positions | 24 hours | `test_marker LIKE 'rig%'` |
+| `positions:orphan` | positions | 24 hours | no `players` row |
+| `positions:player` | positions | 14 days | `test_marker IS NULL` |
+| `funnel_sessions:rig` | funnel_sessions | 7 days | `test_marker LIKE 'rig%'` |
+| `funnel_sessions:player` | funnel_sessions | 90 days | `test_marker IS NULL` |
+| `join_views:rig` | join_views | 7 days | `rig` |
+| `join_views:unmarked` | join_views | 180 days | `NOT rig` |
+
+`players` is not in the file. **The sweep is a dry run unless `PRUNE=1`** — production does not set it, so today the sweep counts
+and deletes nothing. Check that before anything else: `heroku config:get PRUNE --app vagro` must print nothing.
+
+### Why there is no restore path
+
+- **No script.** `ops/` has no `pg_dump` or `pg_restore` wrapper, and nothing in `tests/` exercises a restore. Fifteen candidate
+  paths were searched across `ops/` and `tests/` on 23 Dec and none of them restores a row.
+- **The plan offers no fork and no rollback.** The database is `heroku-postgresql:essential-0`
+  (`postgresql-dimensional-26898`). Heroku's plan comparison lists Essential as Fork **No**, Follow **No**, Rollback **No**, HA
+  **No** (https://devcenter.heroku.com/articles/heroku-postgres-plans, checked 23 Dec 2026). Standard has a 4-day rollback;
+  Essential has none.
+- **No backups are reachable for this addon. Checked 23 Dec 2026, not assumed.** The Heroku CLI is not installed on the box, so the
+  answer came from the same API `heroku pg:backups` calls, with the app's own token:
+  - `GET https://api.data.heroku.com/client/v11/databases/3cdedd18-a17f-4850-a999-c4c23652dfaf/backups` → **404 `{"id":"not_found",
+    "message":"Not found."}`**
+  - `GET …/backups/schedules` → **404, the same shape**
+  - the addon's own `info` block reports `Fork/Follow: Unsupported`, `Rollback: Unsupported`, `Continuous Protection: On`.
+  Read together: continuous protection is on as a disaster-recovery mechanism on Heroku's side, and there is **no self-service
+  backup, no fork, and no rollback**. Recovery would be a Heroku support action, and what that costs or guarantees is not something
+  this repository can state.
+- **What enabling backups would cost:** `essential-0` is **$5/month**; the tier with fork, follow and a 4-day rollback is
+  `standard-0` at **$50/month** — **+$45/month** (https://www.heroku.com/pricing, checked 23 Dec 2026). Heroku's PGBackups page
+  describes automatic backups as coming with Standard tier or higher. This is a spending decision and it has not been made.
+
+### What an operator does today, in order
+
+1. **Stop the deleting.** `heroku config:unset PRUNE --app vagro` (or confirm it was never set). Nothing else matters while the
+   next run is still armed.
+2. **Find out what copies exist.** `heroku pg:backups --app vagro` and `heroku pg:backups:schedules --app vagro`. If both answer
+   "not found" or "not available", there is no copy and step 3 is the whole recovery.
+3. **If there is no copy, the rows are gone.** Say that to whoever is waiting rather than spending an hour looking. What survives:
+   - the sweep's own log line per rule (`prune sweep <rule>: N row(s) past <keep>, M deleted`) — counts, never ids;
+   - the second read's `STILL PAST THE WINDOW` line, which says what the delete did not take;
+   - `/api/health` → `dbPrune` (`runs`, `failures`, `lastOkAt`, `lastError`), which says whether a run happened at all.
+   None of these can rebuild a row. `positions` and `funnel_sessions` are instrumentation: losing them costs measurement, not
+   player state. `players` is never touched by this sweep.
+4. **If a copy does exist**, restore it into a **scratch database** first (`heroku pg:backups:restore <backup> <target> --app
+   vagro`), compare row counts against the counts in step 3's log lines, and only then decide whether to restore over the live one.
+   A restore over the live database also reverts every write since the backup, which is a bigger incident than the prune.
+
+### What would make this safe, and is not built
+
+A scheduled `pg_dump` written somewhere outside the database, and a rehearsal that restores it into a scratch database and asserts
+the row counts come back. **The test the review asked for cannot exist until that does**: a test that takes a pruned row set,
+restores it and asserts the rows return needs a restore to call. Writing the test first would mean asserting that a function
+exists, which is the check that could not see what it claimed to cover — the exact failure this codebase keeps finding.
