@@ -32,7 +32,11 @@ test('both files were read', () => {
 test('the server reads the fact back and sends it', () => {
   assert.match(route, /await store\.funnelInsert\(player\.id, SID_OF\(req\)/, 'the row is opened first');
   assert.match(route, /const prev = await store\.sessionReturned\(player\.id, SID_OF\(req\)\)/, 'then the fact is read for this session');
-  assert.match(route, /returnedBefore = prev === true && \(Date\.now\(\) - new Date\(player\.joinedAt\)\.getTime\(\)\) > 30 \* 60 \* 1000/, 'and a return means joined more than half an hour ago, so a reload inside the same visit is not one');
+  /* #1431 the rule moved out of this route and into return-gap.js, and it changed on the way: a return is a gap since the last
+     session, not the account's age. The intent of this assertion is unchanged - a reload inside the same visit is not a return -
+     and the new rule is the one that actually delivers it. */
+  assert.match(route, /returnedBefore = isReturn\(\{ prev, joinedAt: player\.joinedAt, lastSessionAt, now: Date\.now\(\) \}\)/, 'and a return is a gap since the last session, so a reload inside the same visit is not one (#1431)');
+  assert.match(route, /const lastSessionAt = prev === true \? await store\.lastSessionBefore\(/, 'the gap is read from the store, not assumed');
   assert.ok(!/Date\.parse\(player\.joinedAt\)/.test(route), 'getTime() takes a Date, an ISO string or a number alike, where Date.parse on a Date is a lossy round-trip');
   assert.match(route, /welcome, returnedBefore \}/, 'and it travels with the response');
 });
