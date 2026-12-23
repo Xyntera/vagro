@@ -48,24 +48,53 @@ for i in $(seq 1 $(( WAIT_SECONDS / 8 )) ); do
   CS=$(printf '%s' "$RAW" | jq -r -f "$VERDICT_JQ" 2>/dev/null) || CS="unreadable"
   case "$CS" in success) break;; pending) sleep 8;; *) break;; esac
 done
+# #1463 A MERGE THAT ALREADY HAPPENED IS NOT A MERGE. GitHub answers a merge PUT on an already-merged PR with merged:true and the
+# EXISTING merge sha, so a script that only checks `merged` reports success for a head it never merged. This is the false-success
+# shape the whole day was about, and it happened here first: merge-pr.sh printed "merged #874 at 1d6afd5e as e9759e54" for a head
+# that is not in main.
+# #1463 PORTED, NOT INVENTED: deploy-tail.sh already refuses a PR that is not open and only resumes one whose sha this gate recorded.
+# This path never read the PR before the PUT, so the guard that existed did not cover the merge that was actually being used.
+PRSTATE=$(curl -s -H "$AH" "$API/pulls/$PR")
+P_OPEN=$(printf '%s' "$PRSTATE" | jq -r '.state // empty'); P_MERGED=$(printf '%s' "$PRSTATE" | jq -r '.merged // false')
+if [ "$P_MERGED" = "true" ] || [ "$P_OPEN" != "open" ]; then
+  echo "merge-pr: PR #$PR is $P_OPEN and merged=$P_MERGED - it was already merged, so this head was NOT. Open a new PR for it"; exit 1
+fi
 echo "suite check for $SHA: ${CS:-unreadable}"
 if [ "$NO_CI" = 1 ]; then
   if [ "$CS" = "success" ]; then echo "merge-pr: CI gave a success for $SHA - use the normal path, the exception is for a CI that cannot run"; exit 1; fi
   if [ -z "$REASON" ]; then echo "merge-pr: --no-ci needs --reason; a merge that cannot say why it had no CI does not happen"; exit 1; fi
   if [ "$(date +%Y%m%d)" -gt "$CI_EXCEPTION_END" ]; then echo "merge-pr: the no-CI exception expired on $CI_EXCEPTION_END. It stops on that date even if CI is still down: batch instead of extending"; exit 1; fi
+  # #1462 THE GATE WRITES AN ARTIFACT AND THE MERGE READS IT. A typed string is a claim; a file the gate wrote is provenance, and the
+  # difference is the whole afternoon. suite.sh writes gate-<sha>.json with the sha it actually ran on; this refuses without it, with a
+  # different sha, with fail != 0, or when it is older than this run.
+  ART="${GATE_ARTIFACT_DIR:-/tmp}/gate-$SHA.json"
+  if [ ! -s "$ART" ]; then
+    echo "merge-pr: no gate artifact at $ART. A typed GATE GREEN line is a claim, not provenance - run the gate on this head first"
+    exit 1
+  fi
+  A_SHA=$(jq -r '.sha // empty' "$ART" 2>/dev/null); A_FAIL=$(jq -r '.fail // "?"' "$ART" 2>/dev/null)
+  A_AT=$(jq -r '.at // empty' "$ART" 2>/dev/null)
+  if [ "$A_SHA" != "$SHA" ]; then echo "merge-pr: the gate artifact names $A_SHA, not the head being merged ($SHA)"; exit 1; fi
+  if [ "$A_FAIL" != "0" ]; then echo "merge-pr: the gate artifact reports fail=$A_FAIL"; exit 1; fi
+  A_AGE=$(( $(date +%s) - $(date -d "$A_AT" +%s 2>/dev/null || echo 0) ))
+  if [ -z "$A_AT" ] || [ "$A_AGE" -gt 21600 ]; then echo "merge-pr: the gate artifact is older than six hours (${A_AT:-no timestamp}), so it is not a green for this merge"; exit 1; fi
   case "$GATELINE" in
     "GATE GREEN for $SHA "*) ;;
-    *) echo "merge-pr: the gate line must be a fresh GATE GREEN for THIS head ($SHA), not an earlier one. Got: ${GATELINE:-nothing}"; exit 1;;
+    *) echo "merge-pr: --gate-line must still quote this head's line for the commit body, and it must match the artifact. Got: ${GATELINE:-nothing}"; exit 1;;
   esac
-  case "$GATELINE" in
-    *"fail=0"*) ;;
-    *) echo "merge-pr: the gate line reports a failure: $GATELINE"; exit 1;;
-  esac
-  echo "MERGE WITHOUT CI: $SHA reason=$REASON gate=$GATELINE"
+  GATELINE="$GATELINE [artifact gate-$SHA.json pass=$(jq -r '.pass' "$ART") at $A_AT]"
+  # #1463 THE LINE IS THE CLAIM, so it is printed LAST, after the parent check proves the merge happened. It used to print here,
+  # before the PUT, and a test that pinned the line would have passed while the merge silently did not happen.
   MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" \
        -d "$(jq -nc --arg sha "$SHA" --arg t "Merge #$PR without CI: $REASON" --arg b "CI-absent: true\nCI-reason: $REASON\n$GATELINE\n\nMerged through ops/deploy/merge-pr.sh --no-ci. GitHub Actions could not run, so the local gate on this exact head is the only check that judged it." '{merge_method:"merge",sha:$sha,commit_title:$t,commit_message:$b}')")
   MERGED=$(printf '%s' "$MG" | jq -r '.merged // false'); MSHA=$(printf '%s' "$MG" | jq -r '.sha // empty')
   if [ "$MERGED" != "true" ] || [ -z "$MSHA" ]; then echo "merge-pr: GitHub refused the merge of #$PR at $SHA: $(printf '%s' "$MG" | jq -r '.message // "no message"')"; exit 1; fi
+  # #1463 and the merge commit must actually carry this head as a parent
+  if ! curl -s -H "$AH" "$API/commits/$MSHA" | jq -r '.parents[]?.sha' | grep -qx "$SHA"; then
+    echo "merge-pr: GitHub said merged as $MSHA, but that commit does not have $SHA as a parent - the merge did not happen for this head. Treat it as NOT merged"
+    exit 1
+  fi
+  echo "MERGE WITHOUT CI: $SHA reason=$REASON gate=$GATELINE"
   echo "merged #$PR at $SHA as $MSHA (CI absent)"
   exit 0
 fi
@@ -83,6 +112,10 @@ MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pull
 MERGED=$(printf '%s' "$MG" | jq -r '.merged // false'); MSHA=$(printf '%s' "$MG" | jq -r '.sha // empty')
 if [ "$MERGED" != "true" ] || [ -z "$MSHA" ]; then
   echo "merge-pr: GitHub refused the merge of #$PR at $SHA: $(printf '%s' "$MG" | jq -r '.message // "no message"')"
+  exit 1
+fi
+if ! curl -s -H "$AH" "$API/commits/$MSHA" | jq -r '.parents[]?.sha' | grep -qx "$SHA"; then
+  echo "merge-pr: GitHub said merged as $MSHA, but that commit does not have $SHA as a parent - the merge did not happen for this head"
   exit 1
 fi
 echo "merged #$PR at $SHA as $MSHA"

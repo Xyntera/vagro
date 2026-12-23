@@ -42,6 +42,14 @@ pin" had the alternation quietly dropped, and the rule only appeared to work bec
 - **A judge must be able to fail.** If a test cannot be made red by breaking the thing it names, say in its header what it does not
   cover, in the file, where the next person reads it.
 
+## An enumeration is only as good as its scope (23 Dec 2026)
+
+`tests/1460a` greps `tests/`, `ops/` and `dev/` for git invocations and requires every hit to be either run against the absence case or
+exempted with a reason. The first version of that grep did not walk `dev/` and did not know `spawnSync('git'`, and `dev/check.mjs`
+sat outside its scope using exactly that call. **The scope is where the next failure lives**, so the grep has to be broad enough that
+its own blind spots are visible, and every exemption has to name why it is safe - *"the block is one step later, in liveness.sh:57"*
+is an exemption; a filename with no reason is a hole with paperwork.
+
 ## Known limits of two relaxed pins (23 Dec 2026)
 
 The pin lint could not be built - ten legitimate pins died on it - and the corollary of that lesson is that a nearly-right regex
