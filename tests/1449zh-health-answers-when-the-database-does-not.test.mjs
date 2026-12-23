@@ -59,6 +59,10 @@ const { probeStorage, healthStatus } = require('../health-db.js');
   assert.match(src, /const db = await probeStorage\(\{ query: store\.pruneQuery \}\);/, 'health probes the database with a bounded query');
   assert.match(src, /if \(!db\.ok\) \{\s*\n\s*return send\(res, healthStatus\(db\), \{ ok: false,/, 'and a failed probe is answered with a failing status, not 200 ok:true');
   assert.match(src, /return send\(res, healthStatus\(db\), \{/, 'the healthy path takes its status from the same decision');
+  /* AND THE PROBE IS ON BOTH PATHS. Omitting it when the database is healthy makes `db` a field that only exists on failure, which
+     is the same shape as a health field that is only present when something is wrong: a reader cannot tell "fine" from "absent". */
+  assert.match(src, /return send\(res, healthStatus\(db\), \{ ok: true,[^}]*storage: store\.kind, db,/, 'the healthy body carries the probe too');
+  assert.match(src, /return send\(res, healthStatus\(db\), \{ ok: false,[^}]*storage: store\.kind, db,/, 'and so does the failing body');
 }
 
 console.log('health answers when the database does not: ok');
