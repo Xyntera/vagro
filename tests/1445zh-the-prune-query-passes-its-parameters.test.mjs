@@ -18,8 +18,8 @@ const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 assert.doesNotMatch(src, /pruneQuery: \(q\) => pool\.query\(q\)/, 'the accessor must not drop the parameter list');
 
 /* it forwards them, in both forms */
-assert.match(src, /pruneQuery: \(q, params\) => \(params === undefined \? pool\.query\(q\) : pool\.query\(q, params\)\)/,
-  'pruneQuery forwards a parameter list when it is given one');
+assert.match(src, /pruneQuery: makeQueryAccessor\(\(q, p\) => pool\.query\(q, p\)\)/,
+  'the store builds its accessor from the one shared definition');
 
 /* the dev store answers the same call shape, or development throws where production works */
 assert.match(src, /async pruneQuery\(\) \{ return \{ rows: \[\], rowCount: 0 \}; \}/, 'the json-file store answers pruneQuery');
@@ -33,21 +33,22 @@ console.log('the prune query passes its parameters: ok');
 
 /* #1446 AND THE TWO THINGS THAT WOULD HAVE MADE THIS FINDABLE IN A MINUTE RATHER THAN AN HOUR.
 
-   First: the accessor is the only store method ever passed as a function value, so a caller can hand it a parameter list that the
-   definition never declares - and the sweeps only ever sent a statement, so the first parameterised caller was the one that found
-   it. This test calls the accessor the way the snapshot does: **two arguments, both of which must arrive.** */
+   First: the accessor is imported, not rebuilt. The earlier version of this file reconstructed `(q, params) => ...` inside itself, so
+   it proved the pattern while the shipped expression was guarded only by a text pin - the same shape as every other check today that
+   looked at a copy of the thing. There is now one definition, in `query-accessor.js`, and this calls it with the arguments the
+   snapshot uses. */
 
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { dbErrorCode } = require('../db-error-code.js');
+const { makeQueryAccessor } = require('../query-accessor.js');
 
 test_the_accessor_forwards_both_arguments();
 
 function test_the_accessor_forwards_both_arguments() {
   const calls = [];
-  const fakePool = { query: (...args) => { calls.push(args); return Promise.resolve({ rows: [], rowCount: 1 }); } };
-  /* the exact shape server.js builds */
-  const pruneQuery = (q, params) => (params === undefined ? fakePool.query(q) : fakePool.query(q, params));
+  const fakePool = (...args) => { calls.push(args); return Promise.resolve({ rows: [], rowCount: 1 }); };
+  const pruneQuery = makeQueryAccessor(fakePool); /* the shipped function, not a replica */
 
   pruneQuery('SELECT 1');
   assert.deepEqual(calls[0], ['SELECT 1'], 'a statement with no parameters arrives as one argument');
