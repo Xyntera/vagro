@@ -20,6 +20,17 @@ const REL = 'public/dist/preload.json';
 function readBuild(dir = __dirname) {
   try {
     const p = JSON.parse(readFileSync(join(dir, REL), 'utf8'));
+    /* #1458 THE PATH BETWEEN "readable" AND "unreadable": a manifest that parses and carries no built_from. It fell through to the
+       ordinary note, so `builtFrom: null` arrived with reassurance next to it - the exact reading the note exists to prevent. */
+    if (!p || typeof p.built_from !== 'string' || !p.built_from) {
+      return {
+        builtFrom: null,
+        builtAt: typeof p.builtAt === 'string' ? p.builtAt : (typeof p.built_at === 'string' ? p.built_at : null),
+        chunks: Array.isArray(p.chunks) ? p.chunks.filter((c) => typeof c === 'string') : null,
+        source: REL,
+        note: `${REL} carries no built_from, so which commit produced this bundle is NOT MEASURED here - this is not a claim that nothing is deployed`,
+      };
+    }
     return {
       builtFrom: typeof p.built_from === 'string' && p.built_from ? p.built_from : null,
       builtAt: typeof p.built_at === 'string' && p.built_at ? p.built_at : null,
