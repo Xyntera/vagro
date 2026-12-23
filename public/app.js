@@ -24,7 +24,25 @@ function showNextThing() {
     $('next-thing-go').hidden = t.key === 'streak'; /* there is nothing to go to tomorrow: the line is the whole message */
     el.hidden = false;
     logSessionGoal('next_thing_seen', t.key);
-    const close = (tapped) => { el.hidden = true; if (tapped) logSessionGoal('next_thing_tapped', t.key); };
+    /* #1462 the taxi status shares the card's anchor, and it has buttons, so it lifts by the card's MEASURED height - the same
+       mechanism the action lane uses to publish its own. A constant here would be wrong on the next phone, in the direction of the
+       card covering a button. The property is removed on close so the taxi status goes back to its own anchor. */
+    const publishCardHeight = () => {
+      const h = el.getBoundingClientRect().height;
+      if (h) document.documentElement.style.setProperty('--next-thing-height', h + 'px');
+    };
+    publishCardHeight();
+    if (typeof ResizeObserver === 'function') {
+      state._nextThingRO?.disconnect();
+      state._nextThingRO = new ResizeObserver(publishCardHeight);
+      state._nextThingRO.observe(el);
+    }
+    const close = (tapped) => {
+      el.hidden = true;
+      document.documentElement.style.removeProperty('--next-thing-height');
+      state._nextThingRO?.disconnect(); state._nextThingRO = null;
+      if (tapped) logSessionGoal('next_thing_tapped', t.key);
+    };
     $('next-thing-close').onclick = () => close(false);
     $('next-thing-go').onclick = () => { close(true); try { openPanel && t.key !== 'streak' ? null : null; } catch (e) {} };
   } catch (e) { /* a card is never worth breaking a frame */ }
