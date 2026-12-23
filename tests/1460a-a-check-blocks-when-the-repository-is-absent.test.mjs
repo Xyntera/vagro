@@ -63,7 +63,7 @@ const EXEMPT = {
   'ops/deploy/deploy-all.sh': 'the entry point that runs the gate in the clone; a git failure there stops the release rather than passing it',
   'dev/check.mjs': 'the local dev check: it warns and exits 0 without a repository unless VAGRO_GATE_STRICT=1, which is the documented behaviour for a developer command rather than a gate artifact',
   'ops/deploy/suite.sh': 'the suite runner: it reads HEAD only to name the artifact gate-<sha>.json, and falls back to an empty sha rather than failing. Safe because merge-pr refuses an artifact whose sha does not match the head',
-  'ops/deploy/preload-manifest.mjs': 'it does not block without a repo: it writes built_from=unknown, which liveness.sh treats as FAIL. The block is one step later, it is deliberate (tests/1424y pins it), and it is recorded here rather than silently accepted',
+  'ops/deploy/preload-manifest.mjs': 'safe because liveness.sh refuses a manifest without built_from (manifest-has-no-built_from, liveness.sh:57): it writes built_from=unknown rather than blocking, tests/1424y pins that deliberately, and if liveness ever stops checking it this exemption becomes a hole - which is why the dependency is named here',
   'tests/1424y-liveness-proves-the-served-bundle.test.mjs': 'drives liveness.sh with a fixture bundle; its git use is inside the script it drives',
   'tests/1424y-preload-manifest.test.mjs': 'drives preload-manifest.mjs in a temp repo it creates itself',
   'tests/487-gate-bundle.test.mjs': 'drives the gate functions in the repository the suite runs in',

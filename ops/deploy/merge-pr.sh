@@ -86,7 +86,7 @@ if [ "$NO_CI" = 1 ]; then
   # #1463 THE LINE IS THE CLAIM, so it is printed LAST, after the parent check proves the merge happened. It used to print here,
   # before the PUT, and a test that pinned the line would have passed while the merge silently did not happen.
   MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" \
-       -d "$(jq -nc --arg sha "$SHA" --arg t "Merge #$PR without CI: $REASON" --arg b "CI-absent: true\nCI-reason: $REASON\n$GATELINE\n\nMerged through ops/deploy/merge-pr.sh --no-ci. GitHub Actions could not run, so the local gate on this exact head is the only check that judged it." '{merge_method:"merge",sha:$sha,commit_title:$t,commit_message:$b}')")
+       -d "$(jq -nc --arg sha "$SHA" --arg t "Merge #$PR without CI: $REASON" --arg b "$(printf 'CI-absent: true\nCI-reason: %s\n%s\n\nMerged through ops/deploy/merge-pr.sh --no-ci. GitHub Actions could not run, so the local gate on this exact head is the only check that judged it.' "$REASON" "$GATELINE")" '{merge_method:"merge",sha:$sha,commit_title:$t,commit_message:$b}')")
   MERGED=$(printf '%s' "$MG" | jq -r '.merged // false'); MSHA=$(printf '%s' "$MG" | jq -r '.sha // empty')
   if [ "$MERGED" != "true" ] || [ -z "$MSHA" ]; then echo "merge-pr: GitHub refused the merge of #$PR at $SHA: $(printf '%s' "$MG" | jq -r '.message // "no message"')"; exit 1; fi
   # #1463 and the merge commit must actually carry this head as a parent
