@@ -36,7 +36,7 @@ test('the evidence behind peopleBeforeCutoff is defined in the query, not assert
 test('the endpoint publishes the two buckets separately and says what they mean', () => {
   const i = src.indexOf("url.pathname === '/api/people'");
   assert.ok(i > -1, 'the /api/people endpoint is gone');
-  const body = src.slice(i, i + 900);
+  const body = src.slice(i, i + 1600); /* #1452 the route grew an operator gate; the window follows the payload, not a line count */
   assert.match(body, /peopleSince:/);
   assert.match(body, /peopleBeforeCutoff:/);
   assert.match(body, /peopleBeforeCutoffIsAFloor: true/);
