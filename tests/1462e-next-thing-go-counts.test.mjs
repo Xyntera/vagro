@@ -29,12 +29,12 @@ import { GOALS } from '../public/next-thing.js';
 const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.url)), 'utf8');
 const html = readFileSync(fileURLToPath(new URL('../public/index.html', import.meta.url)), 'utf8');
 
-const SHOW = 'function showNextThing() ' + bodyOf(app, 'function showNextThing()');
+const SHOW = 'function showNextThing(variant) ' + bodyOf(app, 'function showNextThing(variant)');
 const GO = 'function nextThingGo(key) ' + bodyOf(app, 'function nextThingGo(key)')
   + '\n' + 'function nextThingGoLabel(key) ' + bodyOf(app, 'function nextThingGoLabel(key)');
 
 /* A page stub: elements by id, the toggle setPanel really does, and a recorder for every mark written. */
-function harness({ key = 'chat', panels = ['chat', 'travel', 'localmap'], rideOpen = false } = {}) {
+function harness({ key = 'chat', variant = 'idle', panels = ['chat', 'travel', 'localmap'], rideOpen = false } = {}) {
   const marks = [];
   const els = new Map();
   const el = (id) => {
@@ -59,7 +59,7 @@ function harness({ key = 'chat', panels = ['chat', 'travel', 'localmap'], rideOp
     (m, k) => marks.push([m, k]),
     () => {}, () => false, setPanel, openRideSheet,
   );
-  show();
+  show(variant); /* the goal card is the idle variant; a 'close' call is the streak card and refuses a goal key */
   marks.length = 0; /* the card's own display mark is not part of what a press writes */
   return { marks, state, goEl: el('next-thing-go'), closeEl: el('next-thing-close'), show };
 }
@@ -110,8 +110,8 @@ test('every goal the card can name has a destination, read from the real list', 
 });
 
 test('a key with no destination gets no button at all', () => {
-  assert.equal(harness({ key: 'streak' }).goEl.hidden, true, 'the streak card hides Go: there is nothing to go to tomorrow');
-  assert.equal(harness({ key: 'something-new' }).goEl.hidden, true, 'and so does a goal nobody has given a destination');
+  assert.equal(harness({ key: 'streak', variant: 'close' }).goEl.hidden, true, 'the streak card hides Go: there is nothing to go to tomorrow');
+  assert.equal(harness({ key: 'something-new', variant: 'idle' }).goEl.hidden, true, 'and so does a goal nobody has given a destination');
 });
 
 test('the panels the card opens exist in the page', () => {
