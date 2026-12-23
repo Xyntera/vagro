@@ -15,7 +15,10 @@ function nextThingNow() {
      from; 'trail' has no goal behind it, so it prefers nothing. */
   const step = (() => { try { return missionStep(); } catch { return null; } })();
   const prefer = { stamp: 'stamp', collect: 'collect', traveler: 'city' }[step] || null;
-  return nextThing(GOALS, s.n || {}, { streak: state.account && state.account.streak, offered: goalOffered, prefer });
+  /* #1462n the same distance the pill was showing, so the card can carry it */
+  let dist = null;
+  try { if (prefer === 'stamp' && player) dist = landmarkMetres(player.x, player.z); } catch { dist = null; }
+  return nextThing(GOALS, s.n || {}, { streak: state.account && state.account.streak, offered: goalOffered, prefer, dist });
 }
 /* #1462 THE CARD AT THE MOMENT THE DAY CLOSES. The one real session ended with a toast that faded, a pill that read done and a world:
    seventy-four seconds later the tab was closed. This offers the next thing instead - dismissible, and it does not come back in the
