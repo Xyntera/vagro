@@ -2028,10 +2028,14 @@ async function handleApi(req, res, url, parts) {
          in 22 - so the column could record a goal the game never offers. The five keys are the whole vocabulary. */
       const goal = body.goal == null ? null : String(body.goal);
       if (goal !== null && !SESSION_GOALS.includes(goal)) return send(res, 400, { error: 'unknown goal' });
-      let wrote = 0;
-      try { const r = await store.markSessionGoal(player.id, SID_OF(req), field, goal); wrote = (r && Number(r.rowCount)) || 0; } catch { /* a measurement never fails a session */ }
+      let wrote = 0, failed = false;
+      try { const r = await store.markSessionGoal(player.id, SID_OF(req), field, goal); wrote = (r && Number(r.rowCount)) || 0; } catch { failed = true; /* a measurement never fails a session, but it does have to say so */ }
       /* #1434 ZERO IS NOT SUCCESS. A write that matched no row - a session the funnel never opened, or a stale sid - answered
-         `ok: true` and looked identical to one that landed. The first empty column nobody can explain costs more than this. */
+         `ok: true` and looked identical to one that landed. The first empty column nobody has to explain costs more than this.
+         AND A FAILED WRITE IS NOT A MISSING ROW: the catch left `wrote` at 0 and answered 202, so a database error and a row
+         that was never there were the same answer - the exact ambiguity this split exists to remove. 202 means the row was not
+         there; 500 means the write was tried and failed. */
+      if (failed) return send(res, 500, { ok: false, error: 'write failed' });
       return send(res, wrote ? 200 : 202, { ok: !!wrote, matched: wrote });
     }
     if (action === 'stamp') { /* #380 the first stamp of a landmark pays; every later stamp of the same one pays nothing */
