@@ -50,7 +50,9 @@ const backupState = { runs: 0, failures: 0, lastOkAt: null, lastError: null, byt
 const pruneState = { runs: 0, failures: 0, lastOkAt: null, lastError: null, degraded: null }; /* #1443 degraded: the last run counted but deleted nothing because there was no snapshot of the day */ /* #1441 a scheduled path that fails is unreadable on this app without it: there is no log drain */
 const sweepState = { runs: 0, failures: 0, lastOkAt: null, lastError: null }; /* #1441 a silent sweep is how ten days went by: the outcome is readable from /api/health because this app has no log drain */
 const BUILD_INFO = require('./build-info.js').readBuild(); /* #1458 what is deployed, readable from the health body by anyone */
-const { pruneNote } = require('./health-notes.js'); /* #1458 the words beside a null `degraded`, so a null cannot be read as fine */
+const { pruneNote } = require('./health-notes.js');
+const { ipHash } = require('./ip-hash.js'); /* #1459 the network a player joined from, as a salted hash and never as an address */
+const ipHashWrites = { failed: 0 }; /* #1459 joins whose network could not be recorded - counted rather than swallowed */
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { recordCollectTotals } = require('./collect-totals');
 const { createLegacyCounter } = require('./legacy-collects'); /* #243 who is using the legacy collect path, bounded, counts only */ /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
@@ -229,6 +231,10 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS facts jsonb not null default '{}'`); // server-verified facts for badge rules (Pilot badge, Dec 4)
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS wallet text`); // Dec 4 chain pass: wallet link + verification must survive reloads; putPlayer never wrote them before
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS test_marker text`);
+  /* #1459 the network a player joined from, as a salted hash: enough to answer "are these joins one person", not enough to hold an
+     address. Written once, at join, and never overwritten - see setJoinIpHash. */
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS ip_hash text`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS players_ip_hash ON players (ip_hash)`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS streak integer not null default 0`); // #304 consecutive days visited
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS last_day text`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS tz_offset int not null default 0`); /* #375 the player's own UTC offset in minutes, so a day means their day and the streak turns over at their midnight */ // #304 the UTC day the streak was last counted // #247 test players: a durable marker so cleanup is one statement. Never sent to a client and never shown in the game.
@@ -443,6 +449,13 @@ async function initPostgres(databaseUrl) {
         ON CONFLICT (id) DO UPDATE SET name=$3, district=$4, look=$6, last_seen=$9, pos=$10, city=$11`, /* points deliberately NOT overwritten: only addPoints/payLudo change them, atomically; the streak is written by setStreak alone */
         [p.id, p.token, p.name, p.district, p.points, p.look, p.auth, p.joinedAt, p.lastSeen, p.pos || {}, p.city || 'kerala', Number(p.streak) || 0, p.lastDay || null]);
     },
+    /* #1459 FIRST WRITE WINS: the network a player joined from is recorded once and never rewritten by a later session from
+       somewhere else, because "where did this account first appear" is the question this column answers. `AND ip_hash IS NULL`
+       makes that a property of the statement rather than of the caller remembering to check. */
+    async setJoinIpHash(id, hash) {
+      if (!hash) return;
+      await pool.query('UPDATE players SET ip_hash=$2 WHERE id=$1 AND ip_hash IS NULL', [id, hash]);
+    },
     async setToken(id, hashed, expectedOld) { await pool.query('UPDATE players SET token=$2 WHERE id=$1 AND token=$3', [id, hashed, expectedOld]); },
     /* #430 a real player must not find a rig account by name: a friend request to one is a conversation with nobody.
        Marked accounts can still find each other, which is how two rigs are paired. */
@@ -454,11 +467,13 @@ async function initPostgres(databaseUrl) {
        gap in the sequence is the only cost, and a gap is honest where a rig holding a number is not. */
     /* one row per refused join: reason and a hashed address, never the raw address */
     async recordJoinRefusal(reason, ip) {
-      const h = require('node:crypto').createHash('sha256').update(String(ip || '')).digest('hex').slice(0, 16);
+      /* #1459 one definition of the hash, shared with join_views and players: three inline copies would drift, and a hash that
+         differs by table cannot answer the only question these columns exist for. */
+      const h = ipHash(String(ip || '')) || '';
       await pool.query('INSERT INTO join_refusals (reason, ip_hash) VALUES ($1, $2)', [String(reason).slice(0, 24), h]);
     },
     async recordJoinView(ua, referrer, rig, ip, visit) {
-      const h = require('node:crypto').createHash('sha256').update(String(ip || '')).digest('hex').slice(0, 16);
+      const h = ipHash(String(ip || '')) || ''; /* #1459 the same definition as recordJoinRefusal and players.ip_hash */
       await pool.query('INSERT INTO join_views (ua, referrer, rig, ip_hash, visit_id) VALUES ($1,$2,$3,$4,$5)', [String(ua || '').slice(0, 200), String(referrer || '').slice(0, 200), !!rig, h, visit ? String(visit).slice(0, 40) : null]);
     },
     async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2, founder_no = CASE WHEN $2::text IS NULL THEN founder_no ELSE NULL END WHERE id=$1', [id, marker || null]); },
@@ -1053,6 +1068,13 @@ function initJson(file) {
       if (!old) recordSeasonScore(p);
       data.players[p.id] = old ? { ...p, testMarker: p.testMarker || old.testMarker, founderNo: p.founderNo || old.founderNo, points: old.points, seasonOnePoints: old.seasonOnePoints } : p;
       save();
+    },
+    /* #1459 the development store keeps the same first-write-wins rule on the player record: a later session from elsewhere does
+       not rewrite where the account first appeared. It has no database, so the hash lives beside the player in the JSON file. */
+    async setJoinIpHash(id, hash) {
+      if (!hash) return;
+      const p = data.players[id];
+      if (p && !p.ipHash) { p.ipHash = hash; save(); }
     },
     async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } },
     async findByName(name) { const n = String(name).toLowerCase(); return Object.values(data.players).filter(p => String(p.name).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name, handle: p.handle || null })); },
@@ -1807,6 +1829,10 @@ async function handleApi(req, res, url, parts) {
       auth: 'guest', joinedAt: new Date().toISOString(), lastSeen: Date.now(),
     };
     await store.putPlayer(player);
+    /* #1459 the address the join came from, hashed at the edge and written once. A failure here must not refuse a join - the player
+       is already created - but it is counted rather than swallowed, because a column that silently stops being written is the same
+       as no column. */
+    store.setJoinIpHash(player.id, ipHash(clientIp(req))).catch(() => { ipHashWrites.failed++; });
     /* #247 browser-test players carry a durable marker, so a cleanup is one statement instead of an archaeology dig.
        The marker is set when the request says it is a test, and automatically for an automation user agent.
        It is bookkeeping only: never returned by any endpoint and never shown in the game. */
