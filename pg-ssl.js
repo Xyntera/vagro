@@ -68,4 +68,14 @@ function checkServerCert(certPem, host, tls = require('node:tls')) {
   return err ? { ok: false, why: err.code || err.message } : { ok: true, subject: cert.subject, altNames: cert.subjectAltName };
 }
 
-module.exports = { sslFor, readCa, unescapePem, describeSsl, checkServerCert };
+/* #1438 the mode, in one word, for the health endpoint: never omitted, never ambiguous. A caller that cannot resolve the mode says
+   'unverified', because the safe reading of an unknown connection is that it is not verified. */
+function tlsMode(env = process.env) {
+  try {
+    const ssl = sslFor(env);
+    if (ssl === false) return 'off';
+    return ssl && ssl.rejectUnauthorized === true ? 'verified' : 'unverified';
+  } catch { return 'unverified'; }
+}
+
+module.exports = { sslFor, readCa, unescapePem, describeSsl, checkServerCert, tlsMode };
