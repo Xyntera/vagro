@@ -70,39 +70,33 @@ if [ "$NO_CI" = 1 ]; then
   if [ "$(date +%Y%m%d)" -gt "$CI_EXCEPTION_END" ]; then echo "merge-pr: the no-CI exception expired on $CI_EXCEPTION_END. It stops on that date even if CI is still down: batch instead of extending"; exit 1; fi
   # #1462g THE EXCEPTION MUST PROVE CI IS BROKEN, NOT MERELY THAT IT HAS NOT SUCCEEDED. The expiry date was the only stop, so the
   # moment Actions came back a head pushed before the first successful run could still go through --no-ci, and a head with a green
-  # run could not: the exception closed for some heads and not others, decided by timing rather than by whether CI works. This reads
-  # the repo's most recent completed workflow run and refuses when it concluded success, which is what makes "2 Jan or CI returning,
-  # whichever first" true. Unreadable is a refusal too - a check that could not run is not a pass.
-  RUNS=$(curl -s -H "$AH" -H "Accept: application/vnd.github+json" "$API/actions/runs")
-  LAST=$(printf '%s' "$RUNS" | jq -r '[.workflow_runs[]? | select(.status == "completed")] | sort_by(.created_at // "") | reverse | .[0] | "\(.id) \(.conclusion)"' 2>/dev/null)
-  LAST_ID=${LAST%% *}; LAST_CONC=${LAST#* }
-  if [ -z "$LAST" ] || [ "$LAST_ID" = "$LAST_CONC" ]; then
-    echo "merge-pr: could not read the most recent completed workflow run, so CI being broken is not proven. Refusing --no-ci"
-    exit 1
+  # run could not: the exception closed for some heads and not others, decided by timing rather than by whether CI works.
+  # #1462s AND IT MUST NOT CLOSE FOREVER. The first version refused whenever the most recent completed run concluded success - but a
+  # billing failure creates no completed run at all, so the last success stayed the newest one and the exception refused permanently
+  # with nothing but the date, which only blocks. Detecting breakage by the ABSENCE of success works until the breakage also removes
+  # the success, at which point the last success becomes permanent. So: the head's own check-run annotation is the evidence of
+  # breakage, and only a success with no such evidence shuts the exception.
+  RUN_ID=$(printf '%s' "$RAW" | jq -r '[.check_runs[]? | select(.name == "suite")][0].id // empty' 2>/dev/null)
+  BILLING=0
+  if [ -n "$RUN_ID" ]; then
+    ANN=$(curl -s -H "$AH" "$API/check-runs/$RUN_ID/annotations")
+    if printf '%s' "$ANN" | grep -qi 'payments have failed\|spending limit'; then BILLING=1; fi
   fi
-  echo "no-ci: most recent completed workflow run $LAST_ID concluded $LAST_CONC"
-  if [ "$LAST_CONC" = "success" ]; then
-    echo "merge-pr: the most recent completed workflow run ($LAST_ID) concluded success, so CI works: use the normal path"
-    exit 1
-  fi
-  if [ -z "$REASON" ]; then echo "merge-pr: --no-ci needs --reason; a merge that cannot say why it had no CI does not happen"; exit 1; fi
-  if [ "$(date +%Y%m%d)" -gt "$CI_EXCEPTION_END" ]; then echo "merge-pr: the no-CI exception expired on $CI_EXCEPTION_END. It stops on that date even if CI is still down: batch instead of extending"; exit 1; fi
-  # #1462g THE EXCEPTION MUST PROVE CI IS BROKEN, NOT MERELY THAT IT HAS NOT SUCCEEDED. The expiry date was the only stop, so the
-  # moment Actions came back a head pushed before the first successful run could still go through --no-ci, and a head with a green
-  # run could not: the exception closed for some heads and not others, decided by timing rather than by whether CI works. This reads
-  # the repo's most recent completed workflow run and refuses when it concluded success, which is what makes "2 Jan or CI returning,
-  # whichever first" true. Unreadable is a refusal too - a check that could not run is not a pass.
-  RUNS=$(curl -s -H "$AH" -H "Accept: application/vnd.github+json" "$API/actions/runs?per_page=1&status=completed")
-  LAST_CONC=$(printf '%s' "$RUNS" | jq -r '.workflow_runs[0].conclusion // empty' 2>/dev/null)
-  LAST_ID=$(printf '%s' "$RUNS" | jq -r '.workflow_runs[0].id // empty' 2>/dev/null)
-  if [ -z "$LAST_CONC" ]; then
-    echo "merge-pr: could not read the most recent completed workflow run, so CI being broken is not proven. Refusing --no-ci"
-    exit 1
-  fi
-  echo "no-ci: most recent completed workflow run $LAST_ID concluded $LAST_CONC"
-  if [ "$LAST_CONC" = "success" ]; then
-    echo "merge-pr: the most recent completed workflow run ($LAST_ID) concluded success, so CI works: use the normal path"
-    exit 1
+  if [ "$BILLING" = 1 ]; then
+    echo "no-ci: the head's check-run carries the billing annotation, so Actions cannot run: the exception is open"
+  else
+    RUNS=$(curl -s -H "$AH" -H "Accept: application/vnd.github+json" "$API/actions/runs")
+    LAST=$(printf '%s' "$RUNS" | jq -r '[.workflow_runs[]? | select(.status == "completed")] | sort_by(.created_at // "") | reverse | .[0] | "\(.id) \(.conclusion)"' 2>/dev/null)
+    LAST_ID=${LAST%% *}; LAST_CONC=${LAST#* }
+    if [ -z "$LAST" ] || [ "$LAST_ID" = "$LAST_CONC" ]; then
+      echo "merge-pr: could not read the most recent completed workflow run, so CI being broken is not proven. Refusing --no-ci"
+      exit 1
+    fi
+    echo "no-ci: most recent completed workflow run $LAST_ID concluded $LAST_CONC"
+    if [ "$LAST_CONC" = "success" ]; then
+      echo "merge-pr: the most recent completed workflow run ($LAST_ID) concluded success, so CI works: use the normal path"
+      exit 1
+    fi
   fi
   # #1462 THE GATE WRITES AN ARTIFACT AND THE MERGE READS IT. A typed string is a claim; a file the gate wrote is provenance, and the
   # difference is the whole afternoon. suite.sh writes gate-<sha>.json with the sha it actually ran on; this refuses without it, with a

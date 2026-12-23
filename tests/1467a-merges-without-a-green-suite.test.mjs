@@ -61,5 +61,14 @@ assert.equal(audit.merges.length, audit.count, 'the list and the count are the s
   assert.equal(audit.rev, undefined, 'the build sha is not in the file: it would make the bundle non-deterministic');
 }
 
+/* #1462u EVERY KEY IN THE FILE REACHES THE READER. newestUnprovenSha was dropped once because nothing asserted the reader's key
+   set, and a field that exists in the artifact and not in the output is a field nobody can read. */
+{
+  const fileKeys = Object.keys(audit).sort();
+  const readKeys = Object.keys(readMergeAudit(root)).sort();
+  for (const k of fileKeys) assert.ok(readKeys.includes(k), 'the reader drops "' + k + '" from the artifact');
+  assert.ok(audit.merges.length <= 10000, 'the list is not truncated by the reader: ' + audit.merges.length);
+}
+
 rmSync(dir, { recursive: true, force: true });
 console.log('merges without a green suite: ok');
