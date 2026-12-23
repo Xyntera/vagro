@@ -48,7 +48,7 @@ test('an edit whose replacement is identical is not a success', () => {
   writeFileSync(f, 'alpha\n');
   const r = run(f, [{ old: 'alpha', new: 'alpha' }]);
   assert.equal(r.status, 1);
-  assert.match(String(r.stderr), /produced no change|byte-identical/);
+  assert.match(String(r.stderr), /left the file unchanged since the edit before it/);
 });
 
 test('a real edit is applied and counted', () => {

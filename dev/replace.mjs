@@ -37,7 +37,9 @@ for (const [i, e] of edits.entries()) {
     process.exit(1);
   }
   text = text.split(e.old).join(e.new);
-  if (text === original) { console.error('replace: edit ' + i + ' produced no change (old === new).'); process.exit(1); }
+  /* #1462ad A two-step restore can legitimately return the file to its original text. The refusal stays - a false refusal is a red
+     you can read, a false success is not - but the message says which it was. */
+  if (text === original) { console.error('replace: edit ' + i + ' left the file unchanged since the edit before it (a replacement identical to its source, or a two-step restore). Nothing was written.'); process.exit(1); }
   changed++;
 }
 
