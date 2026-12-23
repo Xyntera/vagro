@@ -59,7 +59,10 @@ function readMergeAudit(dir = __dirname) {
       newestUnprovenSha: a.newestUnprovenSha || null, /* #1462g the newest merge the count includes, so the number is readable alone */
       oldestUnprovenAt: a.oldestUnprovenAt || null,
       newestUnprovenAt: a.newestUnprovenAt || null,
-      merges: Array.isArray(a.merges) ? a.merges.slice(0, 20) : [],
+      /* #1462u NOT TRUNCATED. `slice(0, 20)` beside a full `count` would have read "count 21" with twenty entries and said nothing -
+         the exact defect the count's companion field was added to prevent, five merges away. The file is written by our own gate and
+         is small; a reader that needs a page can ask for one. */
+      merges: Array.isArray(a.merges) ? a.merges : [],
       note: a.note || null,
     };
   } catch (e) {

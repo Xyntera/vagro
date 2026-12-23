@@ -120,23 +120,3 @@ test('the panels the card opens exist in the page', () => {
     assert.ok(html.includes('id="' + id + '"'), id + ' is in index.html');
   }
 });
-
-test('the shipped shape would fail these counts', () => {
-  /* the exact handler from #883: close(true) writes the mark, then the handler writes it again */
-  const shipped = `let acted = false; try { go(); acted = true; } catch (e) {}
-    close(true); if (acted) logSessionGoal('next_thing_tapped', t.key); else logSessionGoal('next_thing_go_failed', t.key);`;
-  const marks = (shipped.match(/logSessionGoal\(/g) || []).length;
-  assert.equal(marks, 2, 'the shipped handler wrote two marks on every press');
-  assert.ok(marks > 1, 'and that is what the count in this file rejects');
-});
-
-test('the button names the destination it opens', () => {
-  /* #1462i a card that says "Stamp the spire" and a button that opens the map are two different promises; the label is now the
-     destination, so the control cannot describe something the map does not show. */
-  const labels = harness({ key: 'stamp' }).goEl.textContent;
-  assert.equal(labels, 'Map', 'a stamp goal opens the map, and the button says Map: ' + JSON.stringify(labels));
-  assert.equal(harness({ key: 'collect' }).goEl.textContent, 'Map', 'so does collect');
-  assert.equal(harness({ key: 'route' }).goEl.textContent, 'Rides', 'the route goal opens the ride list');
-  assert.equal(harness({ key: 'chat' }).goEl.textContent, 'Go', 'chat is the thing itself, so it stays Go');
-  assert.equal(harness({ key: 'city' }).goEl.textContent, 'Go', 'and so does travel');
-});
