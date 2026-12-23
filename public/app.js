@@ -81,7 +81,6 @@ function showNextThing(variant) {
     state._nextThingShown[v] = true;
     /* #1462k ONE INSTRUCTION WHILE THE CARD IS UP. If the card could not adopt the pill's goal (it was not offered, or not
        reachable), the pill stands down rather than argue with it. */
-    state._nextThingUp = true;
     $('next-thing-line').textContent = t.line;
     $('next-thing-sub').textContent = t.sub || '';
     /* #1462j AND IT IS REACHABLE NOW: this card is the idle one (#1462j's trigger below). It used to be that the only call site
@@ -95,6 +94,10 @@ function showNextThing(variant) {
     $('next-thing-go').hidden = !go; /* no destination, no button - the streak has none, and neither has a key we cannot serve */
     $('next-thing-go').textContent = nextThingGoLabel(t.key); /* the control names its destination, so the card's sentence and the button agree */
     el.hidden = false;
+    /* #1462m SET WHERE IT BECOMES TRUE. The flag suppresses the pill, and it used to be set before the card rendered and before
+       close was wired - a throw in that window (inside the outer try, so swallowed) would leave the pill suppressed for the rest
+       of the session with nothing on screen to explain it. It is set once the card is visible, and the outer catch clears it. */
+    state._nextThingUp = true;
     markNextThingShown(v); /* written the moment it is on screen, so a reload cannot bring it back, and per variant */
     logSessionGoal('next_thing_seen', t.key);
     /* #1462 the taxi status shares the card's anchor, and it has buttons, so it lifts by the card's MEASURED height - the same
@@ -129,7 +132,7 @@ function showNextThing(variant) {
       close();
       logSessionGoal(acted ? 'next_thing_tapped' : 'next_thing_go_failed', t.key);
     };
-  } catch (e) { /* a card is never worth breaking a frame */ }
+  } catch (e) { state._nextThingUp = false; /* the card did not make it: the pill gets its instruction back */ }
 }
 import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
@@ -1528,7 +1531,6 @@ function _fgTickStart() {
 }
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
-  if (state._nextThingUp) { el.hidden = true; return; } /* #1462k the card owns the instruction while it is up */
   /* #378 the second nudge: a player who has not moved for 25 s gets the pill's count turned into a direction. 25 s is chosen
      against the two beats already on screen - the walk card changes its line at 8 s (#366) - so the hint gets ~17 s alone
      before the instruction escalates, and both fit inside the 45 s hunt handover. Movement clears it on the next pass. */
@@ -1540,6 +1542,10 @@ function syncFirstGoal(dist) {
      init, so a returning player whose current step was collect walked in with _fgStamp still null, the fallback read that
      as "never stamped", and the beginner line fired at a player who had stamped days ago. */
   if (state._fgStamp == null) { try { state._fgStamp = (Number(state._stampsEver) || 0) >= 1; } catch { state._fgStamp = false; } }
+  /* #1462m THE CARD OWNS THE INSTRUCTION, BUT NOT THE CLOCKS. This return used to sit at the top of the function, above the movement
+     stamp and the stamp flag, so while a card was up _lastMoveAt stopped advancing and the idle clock (#1462j) that reads it was
+     frozen by the very card it had just shown. It sits below both now: the card hides the pill, and nothing else stops. */
+  if (state._nextThingUp) { el.hidden = true; return; }
   /* #296 the fallback fires once: 30 s since the player's FIRST STEP, nothing collected, nothing stamped yet. #313 the clock
      starts at that step, not at play start: it was armed on the first pass of this function, which runs the moment the world
      loads, so a player who read the walk card for ten seconds and then walked was already ten seconds in. It is not 30 s of

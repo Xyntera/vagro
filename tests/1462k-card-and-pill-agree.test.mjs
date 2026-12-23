@@ -50,3 +50,23 @@ test('the pill stands down while the card is up', () => {
   assert.match(show, /state\._nextThingUp = true/, 'the card claims the instruction when it shows');
   assert.match(show, /state\._nextThingUp = false/, 'and gives it back when it closes');
 });
+
+test('the flag is set where it becomes true, and cleared if the card never makes it', () => {
+  /* #1462m the flag suppresses the pill; set before the card rendered and before close was wired, a swallowed throw in that
+     window would leave the pill hidden for the session with nothing on screen to explain it. */
+  const show = bodyOf(app, 'function showNextThing(variant)');
+  assert.ok(show.indexOf('state._nextThingUp = true') > show.indexOf('el.hidden = false'),
+    'the flag is set once the card is actually visible');
+  assert.match(show, /catch \(e\) \{ state\._nextThingUp = false;/, 'and the outer catch gives the pill its instruction back');
+});
+
+test('the pill standing down does not stop the clocks it shares', () => {
+  /* #1462m the early return used to sit above the movement stamp, so _lastMoveAt stopped advancing while a card was up and the
+     idle clock that reads it was frozen by the card it had just shown. */
+  const sync = bodyOf(app, 'function syncFirstGoal(dist)');
+  const guard = sync.indexOf('if (state._nextThingUp)');
+  const move = sync.indexOf('state._lastMoveAt = now');
+  const stampInit = sync.indexOf('state._fgStamp == null');
+  assert.ok(guard > move, 'the guard sits below the movement stamp');
+  assert.ok(guard > stampInit, 'and below the stamp flag it used to starve');
+});
