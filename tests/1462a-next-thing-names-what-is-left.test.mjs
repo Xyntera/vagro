@@ -64,4 +64,29 @@ assert.ok(GOALS.every((g) => typeof g[1] === 'string' && g[2] > 0));
   }
 }
 
+/* #1464 NEVER NAME A GOAL THE PLAYER CANNOT FINISH TONIGHT: the offered predicate decides, and a filtered-out goal is never returned
+   even when it is the closest to done */
+{
+  const n = { collect: 5, stamp: 1, chat: 0, city: 0, route: 0 };
+  const offered = (g) => g[0] !== 'chat'; /* no other player online: the chat goal is not in the day's set */
+  for (let i = 0; i < 5; i++) {
+    const t = nextThing(GOALS, n, { offered });
+    assert.notEqual(t.key, 'chat', 'a goal that is not offered is never named: ' + JSON.stringify(t));
+  }
+  assert.equal(nextThing(GOALS, n, { offered }).key, 'city', 'the closest OFFERED goal is named');
+}
+
+/* nothing offered at all: the streak, rather than a goal that cannot be done */
+{
+  const t = nextThing(GOALS, {}, { offered: () => false, streak: 2 });
+  assert.equal(t.key, 'streak');
+  assert.equal(t.sub, '2 days in a row');
+}
+
+/* a predicate that throws is a goal not offered, not a crash */
+{
+  const t = nextThing(GOALS, {}, { offered: () => { throw new Error('boom'); } });
+  assert.equal(t.key, 'streak');
+}
+
 console.log('next thing names what is left: ok');
