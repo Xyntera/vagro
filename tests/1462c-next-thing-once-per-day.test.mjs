@@ -15,14 +15,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { bodyOf } from './support/read-source.mjs';
 
 const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.url)), 'utf8');
 
-function showNextThing() {
-  const start = app.indexOf('function showNextThing()');
-  assert.ok(start > 0, 'showNextThing is in the client source');
-  return app.slice(start, start + 2600);
-}
+function showNextThing() { return bodyOf(app, 'function showNextThing()'); }
 
 test('the card is suppressed by a session mark keyed by the day, not by an in-memory flag alone', () => {
   const fn = showNextThing();

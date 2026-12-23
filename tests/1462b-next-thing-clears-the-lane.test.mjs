@@ -18,6 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { bodyOf } from './support/read-source.mjs';
 
 const css = readFileSync(fileURLToPath(new URL('../public/style.css', import.meta.url)), 'utf8');
 const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.url)), 'utf8');
@@ -121,7 +122,7 @@ test('the taxi status, which shares the anchor and has buttons, lifts by the car
 });
 
 test('the app publishes the card\'s height and takes it back when the card closes', () => {
-  const fn = app.slice(app.indexOf('function showNextThing()'), app.indexOf('function showNextThing()') + 2400);
+  const fn = bodyOf(app, 'function showNextThing()');
   assert.ok(fn.length > 200, 'showNextThing is in the client source');
   assert.match(fn, /--next-thing-height/, 'the card publishes its height');
   assert.match(fn, /new ResizeObserver\(/, 'it publishes it the way the lane does, from a measurement');
