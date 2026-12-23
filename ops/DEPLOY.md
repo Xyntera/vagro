@@ -1,5 +1,25 @@
 # How a change reaches production
 
+## A proof that depends on something only the prover can see (23 Dec 2026)
+
+Eleven words for the whole of 23 December, and they belong above every other rule here, because every failure that day was one
+shape and this is its shortest name.
+
+Eight times a check reported clean while the thing it was checking was outside what it could see: a test file reported as relaxed
+that was byte-identical; a fixture presented as the pre-#865 line with the alternation taken out; a commit titled "the pin lint
+cannot be built" that kept the lint; a merge that re-added both files it was meant to delete; a commit-message check that exited
+**0** on a commit it could not read, because the gate runs from `git archive` and there is no `.git` in it; a merge that ran after
+a poll whose answer nobody consumed; a CI that was red because a fixture commit **existed only in the prover's clone**; and a
+branch protection with `contexts: ["suite"]` and `enforce_admins: false`, where the required check was real and the account doing
+the merging held the documented exception.
+
+The purest case is `7bb21de8`: the gate was not wrong. It was answering a question about a repository that only one machine had.
+
+**The rule that follows, and it is the same rule as the field rule below: the artifact answers, not the message.** A check must be
+able to say "I could not look" and have that be a block in its own words, never a pass. A fixture must carry its own history, not
+name a commit only the author can resolve. A required check is only required if it binds the account that merges. And a number that
+can only say a count will eventually say the wrong one.
+
 1. The change is committed locally in two commits: the source half (including the rebuilt `public/style.min.css` and the
    generated credits page), then the built `public/dist`. The source is committed **before** the bundle is built, because the
    bundle records the commit it was built from and a build on a dirty tree would record the commit before the change.
