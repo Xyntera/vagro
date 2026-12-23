@@ -24,7 +24,7 @@ try {
   log = execFileSync('git', ['log', rev, '--merges', '--format=%H%x1f%cI%x1f%s%x1f%b%x1e'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 } catch {
   /* a tree with no repository cannot answer, and saying so is the only honest output */
-  writeFileSync(out, JSON.stringify({ count: null, merges: [], note: 'no git repository at build time, so merges without a green suite were not measured' }) + '\n');
+  writeFileSync(out, JSON.stringify({ newestUnprovenSha: null, count: null, merges: [], note: 'no git repository at build time, so merges without a green suite were not measured' }) + '\n');
   console.error('merge-audit: no git repository, wrote count=null');
   process.exit(0);
 }
@@ -38,7 +38,13 @@ for (const rec of log.split('\x1e')) {
   merges.push({ sha, at, subject: String(subject || '').slice(0, 120) });
 }
 merges.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+/* #1462g THE NUMBER SAYS WHAT IT COUNTS TO. "count 8" could be 8-as-merged-history or 8-as-a-head-that-predates the newest
+   merge it lists, and telling them apart took a second fetch and a comparison. newestUnprovenSha is the newest merge the count
+   includes, so a reader can compare it against the merge they are asking about without a second fetch.
+   NOT the build's own sha: that made this file different in every commit, and the bundle check rightly refuses a shipped file
+   that a fresh build of the same commit cannot reproduce. A field that identifies the build cannot live in the build. */
 const payload = {
+  newestUnprovenSha: merges.length ? merges[0].sha : null,
   count: merges.length,
   oldestUnprovenAt: merges.length ? merges[merges.length - 1].at : null,
   newestUnprovenAt: merges.length ? merges[0].at : null,
