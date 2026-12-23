@@ -166,6 +166,45 @@ and a real `pg` connect with `{ca: root, rejectUnauthorized: true}` → `{"ok":1
 **Rotation:** the leaf expires in August 2027 and Amazon rotates the RDS CA before that. When it does, the pin fails closed — the
 site stops connecting — and the rollback is `PGSSL_VERIFY=off` while the new root is fetched and verified.
 
+## A field must exist on every branch of a response (23 Dec 2026)
+
+**A field must exist on every branch of the response, and must be able to say "not measured". Anything that can only say a number
+will eventually say a wrong one.**
+
+Three times in one afternoon, in three different shapes, all mine:
+
+- `db` was on the failing health body and not on the healthy one, so `db: null` read as "no probe" when the probe was fine;
+- `rowsExcludedAsRig` answered `{0,0,0}` when its query failed — byte-identical to an empty database, in the field whose entire
+  purpose was to separate "no rows yet" from "not measured";
+- and the outer catch of the same route omitted the field instead of nulling it, so "not measured" was zeros in one branch and
+  absent in the other.
+
+The rule that prevents all three: **a value that cannot be measured is `null`, never a zero, and it is present in every branch.**
+A number that is missing and a number that is zero are the same thing to every reader who was not there when it was written.
+
+## `rowsExcludedAsRig` reads `null` in production, and that is deliberate
+
+`/api/people` carries the per-table rig/player split only to a caller presenting `OPERATOR_TOKEN` in `x-operator-token`. **No token
+is configured, so the field is `null` for everyone.** That is not a broken field and not a pending setup: there is no operator
+dashboard, and the one person who needs the split has the database. The question is answered in SQL, not on an endpoint:
+
+```sql
+SELECT 'players' AS t, count(*) FILTER (WHERE test_marker IS NOT NULL) AS rig,
+       count(*) FILTER (WHERE test_marker IS NULL) AS unmarked, 0 AS orphan, count(*) AS total FROM players
+UNION ALL
+SELECT 'funnel_sessions', count(*) FILTER (WHERE p.id IS NOT NULL AND p.test_marker IS NOT NULL),
+       count(*) FILTER (WHERE p.id IS NOT NULL AND p.test_marker IS NULL),
+       count(*) FILTER (WHERE p.id IS NULL), count(*) FROM funnel_sessions r LEFT JOIN players p ON p.id = r.player_id
+UNION ALL
+SELECT 'positions', count(*) FILTER (WHERE p.id IS NOT NULL AND p.test_marker IS NOT NULL),
+       count(*) FILTER (WHERE p.id IS NOT NULL AND p.test_marker IS NULL),
+       count(*) FILTER (WHERE p.id IS NULL), count(*) FROM positions r LEFT JOIN players p ON p.id = r.player_id;
+```
+
+**The `orphan` column is the point of the LEFT JOIN.** It is the number an INNER JOIN hides: on 23 Dec 2026 it was **7,476 of
+8,783 `positions` rows** — 85% of the table belonged to player ids with no `players` row, and the retention sweep is what creates
+more of them. A total that cannot say how many of its rows it cannot attribute is a total that reads cleaner than the data is.
+
 ## Reading a 503 from `/api/health` (23 Dec 2026)
 
 `/api/health` runs one bounded `SELECT 1` (1.5s) and answers **503** when it fails. The payload separates two of the three cases and
