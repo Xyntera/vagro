@@ -122,7 +122,7 @@ test('the taxi status, which shares the anchor and has buttons, lifts by the car
 });
 
 test('the app publishes the card\'s height and takes it back when the card closes', () => {
-  const fn = bodyOf(app, 'function showNextThing()');
+  const fn = bodyOf(app, 'function showNextThing(variant)');
   assert.ok(fn.length > 200, 'showNextThing is in the client source');
   assert.match(fn, /--next-thing-height/, 'the card publishes its height');
   assert.match(fn, /new ResizeObserver\(/, 'it publishes it the way the lane does, from a measurement');
