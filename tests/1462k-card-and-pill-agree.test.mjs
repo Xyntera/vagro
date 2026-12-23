@@ -77,10 +77,12 @@ test('the distance travels with the instruction, because the pill that showed it
   /* #1462n the pill says "Stamp · 2m" and the pill stands down while the card is up, so the card has to carry the number or the
      player loses the one fact that says how far it is at the moment they are told to go. */
   const card = nextThing(GOALS, fresh, { offered, prefer: 'stamp', dist: 900 });
-  assert.match(card.line, /· 900 m$/, 'the line carries the distance: ' + card.line);
-  assert.match(card.sub, /left today/, 'and the sub keeps the count: ' + card.sub);
+  /* #1462w the distance leads the SUB line: on a 390px phone it orphaned the title onto a second line as a stray "2 m" */
+  assert.match(card.sub, /^900 m · /, 'the distance leads the sub: ' + card.sub);
+  assert.match(card.sub, /left today/, 'and the count follows it: ' + card.sub);
+  assert.equal(card.line, 'Next: ' + GOALS.find((g) => g[0] === 'stamp')[1], 'the title stays one clean instruction: ' + card.line);
   const near = nextThing(GOALS, fresh, { offered, prefer: 'stamp', dist: 1 });
-  assert.equal(near.line, 'Next: ' + GOALS.find((g) => g[0] === 'stamp')[1], 'a metre or less is not worth a number');
+  assert.equal(near.sub, '5 left today', 'a metre or less is not worth a number: ' + near.sub);
   const fn = bodyOf(app, 'function nextThingNow()');
   assert.match(fn, /landmarkMetres\(player\.x, player\.z\)/, 'the app measures the same distance the pill showed');
   assert.match(fn, /dist\b/, 'and passes it to the chooser');
