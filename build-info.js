@@ -49,4 +49,21 @@ function readBuild(dir = __dirname) {
   }
 }
 
-module.exports = { readBuild };
+/* #1467 MERGES WITHOUT A GREEN SUITE, read from the audit the build writes. Always an object, always a number or an explicit null with
+   its own note: a missing field would read as "nothing to report", and that is the shape of the bug this build keeps meeting. */
+function readMergeAudit(dir = __dirname) {
+  try {
+    const a = JSON.parse(readFileSync(join(dir, 'public/dist/merge-audit.json'), 'utf8'));
+    return {
+      count: typeof a.count === 'number' ? a.count : null,
+      oldestUnprovenAt: a.oldestUnprovenAt || null,
+      newestUnprovenAt: a.newestUnprovenAt || null,
+      merges: Array.isArray(a.merges) ? a.merges.slice(0, 20) : [],
+      note: a.note || null,
+    };
+  } catch (e) {
+    return { count: null, oldestUnprovenAt: null, newestUnprovenAt: null, merges: [], note: `merge-audit.json could not be read (${str(e, 'code') || 'no-code'}), so merges without a green suite were NOT measured here` };
+  }
+}
+
+module.exports = { readBuild, readMergeAudit };

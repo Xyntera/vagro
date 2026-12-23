@@ -71,6 +71,8 @@ PYX
   # #1424y the manifest is written by a node step rather than a heredoc, so the shape it writes is pinned by a test
   # (tests/1424y-preload-manifest.test.mjs) and it can carry what the bundle was built from. See that file for why.
   node "$DEPLOY_DIR/preload-manifest.mjs" "$T" /tmp/esbuild-meta.json || return 1
+  # #1467 the merge audit ships with the build, derived from the commits at build time: a number nobody increments
+  node "$DEPLOY_DIR/merge-audit.mjs" "$T/dist/merge-audit.json" || return 1
 }
 
 build_dist() {
