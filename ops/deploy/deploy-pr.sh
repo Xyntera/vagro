@@ -20,15 +20,25 @@ REPO=${REPO:-${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh}}; cd "$REPO" |
 # and on 23 Dec that happened: the only thing that noticed was the dirty-tree check, which blocked for a reason it was not built for.
 # A rule that depends on remembering is not a rule, so the second run refuses in its own words instead of racing.
 LOCK="${VAGRO_GATE_LOCK:-/tmp/vagro-gate.lock}"
+# #1468 A LIVE PID IS NOT PROOF OF A LIVE GATE. The lock refuses while its pid answers kill -0, and a pid can be REUSED by an
+# unrelated long-lived process - after which the gate refuses forever, and a gate wedged by someone else's pid looks exactly like a
+# gate with nothing to do. The lock now carries when it was taken, and a lock older than any real gate run is REPORTED rather than
+# silently honoured. It still refuses: an old lock that really is a gate must not be broken by a second one either.
+LOCK_MAX_MINUTES="${VAGRO_GATE_LOCK_MAX_MINUTES:-90}"
 if [ -e "$LOCK" ]; then
-  HELD=$(cat "$LOCK" 2>/dev/null || echo '')
+  read -r HELD HELD_AT _ < "$LOCK" 2>/dev/null || { HELD=""; HELD_AT=""; }
   if [ -n "$HELD" ] && kill -0 "$HELD" 2>/dev/null; then
-    echo "BLOCKED: another gate is running in this tree (pid $HELD, lock $LOCK). One gate at a time: two of them write the same dist and the same commit, and the tree ends up dirty for a reason that looks like something else."
+    if [ -n "$HELD_AT" ]; then AGE_MIN=$(( ( $(date +%s) - HELD_AT ) / 60 )); else AGE_MIN=""; fi
+    if [ -n "$AGE_MIN" ] && [ "$AGE_MIN" -gt "$LOCK_MAX_MINUTES" ]; then
+      echo "BLOCKED: the gate lock at $LOCK is ${AGE_MIN} minutes old and pid $HELD still answers kill -0. No gate run takes that long, so the pid may be an unrelated process that reused the number - a live pid is not proof of a live gate. Check by hand: ps -p $HELD -o pid,etime,cmd. If it is not a gate, rm $LOCK and rerun."
+      exit 1
+    fi
+    echo "BLOCKED: another gate is running in this tree (pid $HELD, lock $LOCK${AGE_MIN:+, ${AGE_MIN} min}). One gate at a time: two of them write the same dist and the same commit, and the tree ends up dirty for a reason that looks like something else."
     exit 1
   fi
   echo "gate lock at $LOCK was held by pid ${HELD:-unknown}, which is gone: taking it"
 fi
-echo $$ > "$LOCK"
+echo "$$ $(date +%s)" > "$LOCK"
 trap 'rm -f "$LOCK"' EXIT INT TERM
 # Any failed step aborts the whole deploy. Added after a run where a failed `git checkout` was followed by a
 # deploy anyway, which shipped a probe flag a second time. A step that fails must stop the chain, not be

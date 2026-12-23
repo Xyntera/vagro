@@ -34,3 +34,18 @@ No token or key is in the repo. The scripts read `GH_TOKEN` and `HEROKU_API_TOKE
 - `VAGRO_REPO` - the working copy (default `/home/sandbox/lw-fresh`)
 - `VAGRO_HOME` - where the helper scripts and vault live (default `/home/sandbox`)
 - `MAX_RESUME_AGE` - seconds a state file may be resumed after (default 900)
+
+## Known edges
+
+- **The gate lock trusts `kill -0`, and a pid can be reused.** `deploy-pr.sh` refuses while the lock's pid answers `kill -0`, so
+  an unrelated long-lived process that inherited that number would refuse the gate forever, in the same words a real gate uses.
+  The lock carries the time it was taken, and one older than any real gate run (90 minutes, `VAGRO_GATE_LOCK_MAX_MINUTES`) is
+  reported as suspect with the `ps -p <pid>` check and the `rm` to clear it (#1468). It still refuses rather than breaking a lock
+  that might be real: clearing it is a decision for a person.
+- **`kill -0` answering `EPERM` is read as "gone".** On this single-user sandbox the only process we cannot signal is one that
+  does not exist, so the reading is right here and wrong in general: on a host with other users, a live gate owned by another
+  user would be treated as gone and a second one would start. If this gate ever moves to a shared machine, that line has to
+  change with it.
+- **`--no-ci` must prove CI is broken, not merely that it has not succeeded.** It reads the repo's most recent completed workflow
+  run and refuses when it concluded `success`, and it refuses when the read fails, because a check that could not run is not a
+  pass. The date (`CI_EXCEPTION_END`) is the other stop; both are enforced in the script, not documented here and hoped for.
