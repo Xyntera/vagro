@@ -98,6 +98,8 @@ function showNextThing(variant) {
        moment a goal completes, which for the chat goal is while the player is typing in the panel. The guard belongs here, for both,
        rather than in the callers. */
     if (state.panel && state.panel !== 'none') return;
+    /* #1462z the same rule at the writer: a hidden page shows nothing, and the mark belongs to a card that was on screen */
+    if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') return;
     const t = nextThingNow(); const el = $('next-thing'); if (!el || !t) return;
     /* #1462j THE CARD MUST MATCH THE JOB IT WAS CALLED FOR. A close call is the streak card; an idle call is a goal card. If the
        state moved between the check and here (the last goal landed in the same tick), the card that comes back is the other one,
@@ -157,7 +159,9 @@ function showNextThing(variant) {
   } catch (e) {
     /* the card did not make it: the pill gets its instruction back. If it DID make it (visible, handlers wired) the flag is
        telling the truth and must stay, or the pill would appear behind an undismissable card. */
-    try { const c = $('next-thing'); if (!c || c.hidden) state._nextThingUp = false; } catch (e2) {}
+    /* #1462z THE CATCH USES THE ONE HIDE PATH. Clearing only the flag left the published height and the ResizeObserver behind - the
+       taxi status lifted for a card that never appeared, and an observer still re-publishing it. */
+    try { const c = $('next-thing'); if (!c || c.hidden) hideNextThing(); } catch (e2) {}
   }
 }
 import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
@@ -2001,14 +2005,20 @@ const NEXT_THING_IDLE_MS = 90000;
 function maybeOfferNextThing() {
   try {
     if (state.stage !== 'play' || state.panel !== 'none' || state.transit) return;
-    if (state._nextThingShown && state._nextThingShown.idle) return;
-    if (nextThingAlreadyShown('idle')) return;
+    /* #1462z A CARD NOBODY SAW IS NOT A CARD SEEN. This tick keeps firing in a backgrounded tab, where stage is still 'play' and the
+       idle clock has advanced because there is no input - so the card was shown, marked seen, and never offered again that day. */
+    if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') return;
     const s = goalState();
     const left = goalsOffered().filter((g) => (Number(s.n[g[0]]) || 0) < g[2]);
     /* #1462w THE CLOSE CARD IS DELIVERED, NOT DROPPED. It fires from bumpGoal, where a panel may be open - the chat goal closes the
        day from inside the chat panel - and refusing there used to mean the card never came at all. It is offered here instead, on the
-       first tick after the panel closes. */
+       first tick after the panel closes.
+       #1462z AND THIS BRANCH SITS ABOVE THE IDLE GUARDS. Below them, the only player who ever reaches it is one who has NOT seen the
+       idle card - so the deferred close card could not fire for the player the idle card exists for, which is exactly the case it was
+       written for. */
     if (!left.length) { showNextThing('close'); return; }
+    if (state._nextThingShown && state._nextThingShown.idle) return;
+    if (nextThingAlreadyShown('idle')) return;
     /* idle counts from the LAST thing that happened, not from the first tick that noticed: a player who moved five seconds before
        the first tick has been idle five seconds, not zero. The stamp only ever moves forward. */
     const activity = Math.max(state._lastMoveAt || 0, state._goalProgressAt || 0);
