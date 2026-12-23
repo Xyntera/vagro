@@ -30,5 +30,6 @@ assert.ok(/const joinIsMarked = markerFor\(req\.headers\['x-vagro-test'\], joinU
 assert.ok(/if \(!joinIsMarked\) \{/.test(server), 'and the limit only applies to unmarked ones');
 assert.ok(/\[JOIN_REFUSED\] reason=global-ceiling/.test(server), 'the global ceiling logs loudly when it trips');
 assert.ok(/\[JOIN_REFUSED\] reason=ip-bucket/.test(server), 'the bucket logs when it refuses');
-assert.ok(/ok: true, rejects, joinRefused,/.test(server), 'refusals are visible on the health endpoint');
+/* #1451 the payload moved into a shared body both statuses spread; what this pins is that refusals are on it */
+assert.ok(/rejects, joinRefused,/.test(server), 'refusals are visible on the health endpoint');
 assert.ok(!/hit\(joinRate, clientIp\(req\), Date\.now\(\), 3600000, 60\)/.test(server), 'the fixed sixty-per-hour cap is gone');
