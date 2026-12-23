@@ -74,6 +74,18 @@ function nextThingGoLabel(key) {
   const LABEL = { chat: 'Go', city: 'Go', stamp: 'Map', collect: 'Map', route: 'Rides' };
   return LABEL[key] || '';
 }
+/* #1462r ONE WAY TO PUT THE CARD AWAY. It is hidden by the ✕, by Go, and by a panel opening - three callers, one body - and the
+   key is cleared with the flag so a later path cannot rewrite the next card's line with the previous goal's distance. */
+function hideNextThing() {
+  try {
+    const el = $('next-thing');
+    if (el) el.hidden = true;
+    state._nextThingUp = false; /* the pill comes back with the next sync */
+    state._nextThingKey = null;
+    document.documentElement.style.removeProperty('--next-thing-height');
+    state._nextThingRO?.disconnect(); state._nextThingRO = null;
+  } catch (e) { /* putting a card away is never worth breaking a frame */ }
+}
 function showNextThing(variant) {
   try {
     const v = variant || 'close';
@@ -117,21 +129,8 @@ function showNextThing(variant) {
        changed from "the button was pressed" to "the action ran", the call site kept passing true on every press - so a successful Go
        logged the mark twice and a failed one logged it once plus a failure. One word doing two jobs, and the comment above the line
        said the opposite of what the line did. The caller owns the mark now, and there is exactly one of them. */
-    const close = () => {
-      el.hidden = true;
-      state._nextThingUp = false; /* the pill comes back with the next sync */
-      document.documentElement.style.removeProperty('--next-thing-height');
-      state._nextThingRO?.disconnect(); state._nextThingRO = null;
-    };
+    const close = () => hideNextThing();
     $('next-thing-close').onclick = () => close();
-    /* #1462p THE CARD BECOMES VISIBLE LAST. It used to be shown before the close handler was wired, so a throw in the observer or
-       the height publish (neither swallows) left a visible card with no ✕ and no Go while the flag re-enabled the pill: two
-       instructions on screen, one of them undismissable. Everything that can fail now happens while the card is still hidden. */
-    el.hidden = false;
-    state._nextThingUp = true; /* set where it becomes true: the card is on screen and dismissable */
-    markNextThingShown(v); /* written the moment it is on screen, so a reload cannot bring it back, and per variant */
-    state._nextThingKey = t.key; /* #1462q what it is showing, so the distance can be re-measured while it is up */
-    logSessionGoal('next_thing_seen', t.key);
     $('next-thing-go').onclick = () => {
       /* `acted` means the surface CHANGED: the destination reports the state it produced, and only a strict true counts. A press
          that reached nothing, or one that threw, is a failure - not a tap. */
@@ -140,6 +139,14 @@ function showNextThing(variant) {
       close();
       logSessionGoal(acted ? 'next_thing_tapped' : 'next_thing_go_failed', t.key);
     };
+    /* #1462r BOTH HANDLERS ARE WIRED BEFORE THE CARD IS VISIBLE. The previous change moved visibility below the ✕ and left the Go
+       handler after it - the one handler the card exists for. Nothing in that window throws today, so it was not a live bug, but
+       the change was made to remove exactly this window and had removed it for one of the two handlers. */
+    el.hidden = false;
+    state._nextThingUp = true; /* set where it becomes true: the card is on screen and dismissable */
+    markNextThingShown(v); /* written the moment it is on screen, so a reload cannot bring it back, and per variant */
+    state._nextThingKey = t.key; /* #1462q what it is showing, so the distance can be re-measured while it is up */
+    logSessionGoal('next_thing_seen', t.key);
   } catch (e) {
     /* the card did not make it: the pill gets its instruction back. If it DID make it (visible, handlers wired) the flag is
        telling the truth and must stay, or the pill would appear behind an undismissable card. */
@@ -1061,6 +1068,9 @@ function setPanel(p, quiet) {
      fires the close tone first and sfxPanel's 120 ms debounce then drops the open tone, so the player hears "closed" for a
      panel that just opened. Whoever unhides an opener has to handle that. */
   state.panel = state.panel === p ? 'none' : p;
+  /* #1462r THE CARD DOES NOT SIT OVER A PANEL. maybeOfferNextThing refuses to SHOW while a panel is open, but a card shown on the
+     world stayed up when the player opened one afterwards - the guard checked one side of a two-sided condition. */
+  if (state.panel !== 'none' && state._nextThingUp) hideNextThing();
   document.body.classList.toggle('lk-panel-open',state.panel!=='none');
   if (!quiet) { try { sfxPanel(state.panel !== 'none'); } catch (e) {} } /* #198 batch 9: the panel itself, not only its buttons. #548 quiet is for a programmatic reset: a caller that is already making its own sound must not stack a second tone on the same gesture */
   if(state.panel!=='none'){closeRideSheets();state._resetInput?.();}
