@@ -30,7 +30,8 @@ const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.u
 const html = readFileSync(fileURLToPath(new URL('../public/index.html', import.meta.url)), 'utf8');
 
 const SHOW = 'function showNextThing() ' + bodyOf(app, 'function showNextThing()');
-const GO = 'function nextThingGo(key) ' + bodyOf(app, 'function nextThingGo(key)');
+const GO = 'function nextThingGo(key) ' + bodyOf(app, 'function nextThingGo(key)')
+  + '\n' + 'function nextThingGoLabel(key) ' + bodyOf(app, 'function nextThingGoLabel(key)');
 
 /* A page stub: elements by id, the toggle setPanel really does, and a recorder for every mark written. */
 function harness({ key = 'chat', panels = ['chat', 'travel', 'localmap'], rideOpen = false } = {}) {
@@ -126,4 +127,15 @@ test('the shipped shape would fail these counts', () => {
   const marks = (shipped.match(/logSessionGoal\(/g) || []).length;
   assert.equal(marks, 2, 'the shipped handler wrote two marks on every press');
   assert.ok(marks > 1, 'and that is what the count in this file rejects');
+});
+
+test('the button names the destination it opens', () => {
+  /* #1462i a card that says "Stamp the spire" and a button that opens the map are two different promises; the label is now the
+     destination, so the control cannot describe something the map does not show. */
+  const labels = harness({ key: 'stamp' }).goEl.textContent;
+  assert.equal(labels, 'Map', 'a stamp goal opens the map, and the button says Map: ' + JSON.stringify(labels));
+  assert.equal(harness({ key: 'collect' }).goEl.textContent, 'Map', 'so does collect');
+  assert.equal(harness({ key: 'route' }).goEl.textContent, 'Rides', 'the route goal opens the ride list');
+  assert.equal(harness({ key: 'chat' }).goEl.textContent, 'Go', 'chat is the thing itself, so it stays Go');
+  assert.equal(harness({ key: 'city' }).goEl.textContent, 'Go', 'and so does travel');
 });
