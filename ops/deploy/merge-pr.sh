@@ -29,6 +29,7 @@ echo "suite check for $SHA: ${CS:-unreadable}"
 case "$CS" in
   success) ;;
   none) echo "merge-pr: no suite check reported for $SHA - the workflow did not run for this commit. NOT a pass: nothing merged."; exit 1;;
+  refused:*) echo "merge-pr: the check-runs API refused the request for $SHA (${CS#refused:}) - the workflow may be fine and the credential may not be. NOT a pass: nothing merged."; exit 1;;
   pending) echo "merge-pr: the suite check for $SHA was still pending after ${WAIT_SECONDS}s. This is a timeout, not a verdict: nothing merged."; exit 1;;
   unreadable|"") echo "merge-pr: the check-runs response for $SHA could not be read, so there is no result to merge on: nothing merged."; exit 1;;
   *) echo "merge-pr: the suite check for $SHA did not pass ($CS): nothing merged."; exit 1;;
