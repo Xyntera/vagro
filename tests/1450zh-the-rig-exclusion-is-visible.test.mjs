@@ -15,6 +15,7 @@
    A RED HERE MEANS: one of those came back. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { bodyAt } from './support/read-source.mjs';
 import { TABLES, rigSplitSql, rigSplitView } from '../rig-split.js';
 
 /* the list is the one place the tables are named */
@@ -61,8 +62,8 @@ assert.match(src, /rowsExcludedAsRig: null, note: 'counts unavailable/, 'the out
 /* AND EVERY KEY THE HEALTHY BODY CARRIES IS ON THE CATCH BODY, as null: the third time this file had a field that existed on one
    branch and not the other */
 {
-  const i = src.indexOf("url.pathname === '/api/people'");
-  const body = src.slice(i, i + 2600);
+  /* #1400 the route is READ, not guessed at with a window: bodyAt returns the block at the needle, whole */
+  const body = bodyAt(src, src.indexOf("url.pathname === '/api/people'"));
   const healthy = body.slice(body.indexOf('return send(res, 200, {'), body.indexOf('} catch'));
   const caught = body.slice(body.indexOf('} catch'));
   for (const key of ['peopleSince', 'peopleBeforeCutoff', 'peopleBeforeCutoffIsAFloor', 'peopleBeforeEvidence', 'unknownOlder', 'markedRigs', 'rowsExcludedAsRig']) {
