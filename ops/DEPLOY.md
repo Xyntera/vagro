@@ -15,6 +15,13 @@ the merging held the documented exception.
 
 The purest case is `7bb21de8`: the gate was not wrong. It was answering a question about a repository that only one machine had.
 
+**What enforces what, named rather than implied.** The `suite` status check on `main` is enforced in GitHub - once
+`enforce_admins` is on, a merge with a red or missing check is refused by the API itself, whatever command anyone types. The second
+read is a convention held by the reviewer and the main agent, and nothing in this repository can enforce it. `merge-pr.sh` is the
+normal path for a merge and it reads the verdict before merging, but nothing forces anyone to run it. The protection is the control;
+the script is the convenience; the second read is discipline. Anyone reading this should be able to tell which of the three is
+holding the line at any moment.
+
 **The rule that follows, and it is the same rule as the field rule below: the artifact answers, not the message.** A check must be
 able to say "I could not look" and have that be a block in its own words, never a pass. A fixture must carry its own history, not
 name a commit only the author can resolve. A required check is only required if it binds the account that merges. And a number that

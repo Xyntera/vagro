@@ -115,7 +115,15 @@ print('match' if a==b else 'MISMATCH %s vs %s' % (a,b))
     echo "BLOCKED: the committed preload manifest does not list the chunks a fresh build produces: $MC"
     rm -rf "$V"; return 1
   fi
-  rm -rf "$V"; echo "bundle verified: a fresh build of $(git rev-parse --short HEAD) matches the committed dist, and its preload manifest lists the same chunks"
+  # #1458 the chunk list is the easy half; built_from is the half that carries the claim. The rule lives in a script so the test
+  # drives the shipped thing rather than a copy of it.
+  local BFRC=0
+  bash "$DEPLOY_DIR/built-from-check.sh" public/dist/preload.json "$(git rev-parse HEAD)" "$REPO" || BFRC=$?
+  if [ "$BFRC" != 0 ]; then
+    echo "BLOCKED: the committed preload manifest's built_from does not describe this tree, so /api/health would report a sha that did not build the code that is running"
+    rm -rf "$V"; return 1
+  fi
+  rm -rf "$V"; echo "bundle verified: a fresh build of $(git rev-parse --short HEAD) matches the committed dist, its preload manifest lists the same chunks, and its built_from names this commit or an ancestor with identical public source"
 }
 
 # #493 a syntax error must fail in the first second, not at the bundle step: the fastest possible failure was happening last.

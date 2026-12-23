@@ -41,3 +41,17 @@ pin" had the alternation quietly dropped, and the rule only appeared to work bec
   proves the stub. Drive the shipped function, or feed the check a red case through the same code path.
 - **A judge must be able to fail.** If a test cannot be made red by breaking the thing it names, say in its header what it does not
   cover, in the file, where the next person reads it.
+
+## Known limits of two relaxed pins (23 Dec 2026)
+
+The pin lint could not be built - ten legitimate pins died on it - and the corollary of that lesson is that a nearly-right regex
+with a written limit beats a third attempt. Two pins were relaxed on 23 Dec and their residual couplings are recorded here rather
+than fixed:
+
+- **`tests/1449zh`, "the shared body carries the probe"** now asserts `/const shared = \{[^}]*\bdb,/`. It needs a comma after `db`,
+  so `db` as the final key with no trailing comma would go red; and `[^}]*` stops at a nested object literal, so an inline
+  `build: { ... }` written *before* `db` would go red. Neither is reachable in the current body, and the second is the exact shape
+  that broke the previous version of this pin - which is why it is written down instead of chased with a cleverer regex.
+- **`tests/1424zh`'s guarded-reader rule** is a parse, not a type system: it reads the source for direct property access on an
+  error-shaped name. It caught a real one on 23 Dec (`build-info.js` read `e.code` inside the path that reports a missing
+  manifest), and it would not catch an access through an alias.
