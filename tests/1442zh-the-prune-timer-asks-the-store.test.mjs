@@ -20,14 +20,14 @@ const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 assert.doesNotMatch(src, /pruneOnce\(\{ query: \(q\) => pool\.query\(q\)/, 'the prune timer must not read a module-scope `pool`');
 
 /* it asks the store instead */
-assert.match(src, /await pruneOnce\(\{ query: store\.pruneQuery, dryRun \}\)/, 'the prune timer hands pruneOnce the store\'s query function');
+assert.match(src, /await pruneOnce\(\{ query: store\.pruneQuery, dryRun: /, 'the prune timer hands pruneOnce the store\'s query function'); /* #1443 the dryRun expression is the snapshot's business; what this pins is where the query comes from */
 
 /* a run that succeeds and a run that fails are both recorded */
 assert.match(src, /pruneState\.runs\+\+; pruneState\.lastOkAt = new Date\(\)\.toISOString\(\);/, 'a completed prune stamps itself');
 assert.match(src, /pruneState\.failures\+\+; pruneState\.lastError = dbErrorCode\(e\);/, 'a failed prune is counted and coded');
 
 /* every field present from boot, so health never omits one */
-assert.match(src, /const pruneState = \{ runs: 0, failures: 0, lastOkAt: null, lastError: null \};/, 'pruneState carries all four fields');
+assert.match(src, /const pruneState = \{ runs: 0, failures: 0, lastOkAt: null, lastError: null[,}]/, 'pruneState carries the four fields from boot, and may carry more (#1443 added degraded)');
 
 /* and it is readable, which a console line on this app is not */
 assert.match(src, /db_tls: tlsMode\(process\.env\),[^}]*dbPrune: pruneState,/, '/api/health carries the prune outcome'); /* #1441 the field is what matters, not where it sits in the object */
