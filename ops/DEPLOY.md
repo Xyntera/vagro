@@ -166,6 +166,22 @@ and a real `pg` connect with `{ca: root, rejectUnauthorized: true}` → `{"ok":1
 **Rotation:** the leaf expires in August 2027 and Amazon rotates the RDS CA before that. When it does, the pin fails closed — the
 site stops connecting — and the rollback is `PGSSL_VERIFY=off` while the new root is fetched and verified.
 
+## Reading a 503 from `/api/health` (23 Dec 2026)
+
+`/api/health` runs one bounded `SELECT 1` (1.5s) and answers **503** when it fails. The payload separates two of the three cases and
+cannot separate the third:
+
+| payload | what it means | how fast |
+| --- | --- | --- |
+| `db.state: "down"`, `code: "unreachable"` | the connection was **refused** — wrong host, refused port, no route | ~20 ms |
+| `db.state: "down"`, `code: "permission"` / `"sql-error"` / `"no-table"` | the server answered and said no | as fast as the query |
+| `db.state: "timeout"`, `code: "timeout"` | **either** slow **or** gone — the probe stopped waiting | pinned at the budget, `ms` ≈ 1500 |
+
+**A `timeout` does not tell you which problem you have, and the payload never will**: from inside a single connection there is no
+difference between a database that is thinking and a network that is swallowing packets. The difference is in the connection log —
+`postgres idle client error` lines, or their absence. If a 503 reads `timeout` and the log is silent, suspect the network path before
+the database.
+
 ## Undoing a bad prune (written 23 Dec 2026, because nobody had written it down)
 
 The retention sweep (`prune.js`, merged in #854, its second read in #855) deletes rows from `positions`, `funnel_sessions` and
