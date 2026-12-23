@@ -1927,6 +1927,11 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
   #next-thing { bottom: calc(84px + var(--world-actions-height, 146px) + 12px + env(safe-area-inset-bottom, 0px)); }
   body:has(#next-thing:not([hidden])) #taxi-status { bottom: calc(84px + var(--world-actions-height, 146px) + 12px + var(--next-thing-height, 96px) + env(safe-area-inset-bottom, 0px)); }
 }
+/* #1462f THE SAME ANCHOR ABOVE 640px. The lane exists there too (right-aligned, bottom:82px) and the card's base rule put it at
+   12px: measured at 768x1024 the card's top edge landed exactly on the lane's bottom edge, zero gap, and a card that wrapped to a
+   second line would have covered the lane by 11px. At 1280 and 1440 they do not meet horizontally, so this is the narrow desktop
+   case - the one a laptop at half width gives you. The fallback is the desktop lane height #taxi-status already uses there. */
+@media (min-width: 641px) { #next-thing { bottom: calc(82px + var(--world-actions-height, 72px) + 12px + env(safe-area-inset-bottom, 0px)); } }
 
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }

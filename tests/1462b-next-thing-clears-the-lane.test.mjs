@@ -128,3 +128,18 @@ test('the app publishes the card\'s height and takes it back when the card close
   assert.match(fn, /new ResizeObserver\(/, 'it publishes it the way the lane does, from a measurement');
   assert.match(fn, /removeProperty\('--next-thing-height'\)/, 'closing the card takes the property back');
 });
+
+test('the card clears the lane on a desktop viewport too', () => {
+  /* the lane exists above 640px as well, right-aligned at bottom:82px, and the card's base rule put it at 12px: measured at
+     768x1024 the card's top edge landed exactly on the lane's bottom edge with zero gap, and a second line of text would have
+     covered it. */
+  const desktopLane = css.match(/@media\(min-width:\s*641px\)\{#ride-bar\{bottom:(\d+)px/);
+  assert.ok(desktopLane, 'the desktop lane states where it sits');
+  const rule = css.match(/@media \(min-width: 641px\) \{ #next-thing \{[^}]*\}/);
+  assert.ok(rule, 'there is a desktop rule that anchors the card');
+  const decl = rule[0].match(/bottom:\s*([^;}]+)/)[1];
+  assert.match(decl, /var\(--world-actions-height/, 'the desktop anchor rides on the lane height too');
+  const bottom = resolve(decl, { laneHeight: 72 });
+  const needed = parseFloat(desktopLane[1]) + 72 + GAP;
+  assert.ok(bottom >= needed, 'the desktop card sits at ' + bottom + 'px, but the lane reaches to ' + needed + 'px');
+});
