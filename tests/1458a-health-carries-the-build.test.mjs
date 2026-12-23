@@ -12,7 +12,7 @@
    started reporting something that reads like a healthy answer. */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -48,6 +48,22 @@ const KEYS = ['builtFrom', 'builtAt', 'chunks', 'source', 'note'];
   assert.match(b.note, /could not be read/, 'the note names the cause');
   assert.match(b.note, /not a claim that nothing is deployed/, 'and refuses the reading a null invites');
   rmSync(empty, { recursive: true, force: true });
+}
+
+/* A MANIFEST THAT PARSES AND CARRIES NO built_from - the path between "readable" and "unreadable", and the one that used to fall
+   through to the ordinary note. A null there arrived with reassurance next to it, which is the reading the note exists to prevent. */
+{
+  const half = mkdtempSync(join(tmpdir(), 'buildinfo-half-'));
+  mkdirSync(join(half, 'public', 'dist'), { recursive: true });
+  writeFileSync(join(half, 'public/dist/preload.json'), JSON.stringify({ chunks: ['chunk-A.js'] }));
+  const b = readBuild(half);
+  assert.deepEqual(Object.keys(b).sort(), [...KEYS].sort());
+  assert.equal(b.builtFrom, null);
+  assert.deepEqual(b.chunks, ['chunk-A.js'], 'what it does carry is still reported');
+  assert.match(b.note, /carries no built_from/, 'the note names the missing key');
+  assert.match(b.note, /NOT MEASURED/, 'and refuses the reading a null invites');
+  assert.doesNotMatch(b.note, /^builtFrom is the commit/, 'and does not fall through to the ordinary sentence');
+  rmSync(half, { recursive: true, force: true });
 }
 
 /* the wiring: the field is in the object both statuses are built from, so a 503 carries it too */
