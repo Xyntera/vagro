@@ -16,6 +16,20 @@ DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)  # #416 the gate calls 
 # 3) any failure (or no tests) blocks; a failed test file may be retried ALONE once, must then pass
 # 4) only then push that sha and deploy an archive of that same sha.
 REPO=${REPO:-${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh}}; cd "$REPO" || exit 1
+# #1466 ONE GATE AT A TIME, ENFORCED RATHER THAN REMEMBERED. Two gate runs in the same tree write the same dist and the same commit,
+# and on 23 Dec that happened: the only thing that noticed was the dirty-tree check, which blocked for a reason it was not built for.
+# A rule that depends on remembering is not a rule, so the second run refuses in its own words instead of racing.
+LOCK="${VAGRO_GATE_LOCK:-/tmp/vagro-gate.lock}"
+if [ -e "$LOCK" ]; then
+  HELD=$(cat "$LOCK" 2>/dev/null || echo '')
+  if [ -n "$HELD" ] && kill -0 "$HELD" 2>/dev/null; then
+    echo "BLOCKED: another gate is running in this tree (pid $HELD, lock $LOCK). One gate at a time: two of them write the same dist and the same commit, and the tree ends up dirty for a reason that looks like something else."
+    exit 1
+  fi
+  echo "gate lock at $LOCK was held by pid ${HELD:-unknown}, which is gone: taking it"
+fi
+echo $$ > "$LOCK"
+trap 'rm -f "$LOCK"' EXIT INT TERM
 # Any failed step aborts the whole deploy. Added after a run where a failed `git checkout` was followed by a
 # deploy anyway, which shipped a probe flag a second time. A step that fails must stop the chain, not be
 # outvoted by the next command on the line.

@@ -42,6 +42,16 @@ pin" had the alternation quietly dropped, and the rule only appeared to work bec
 - **A judge must be able to fail.** If a test cannot be made red by breaking the thing it names, say in its header what it does not
   cover, in the file, where the next person reads it.
 
+## A check with a clear failure message gets reused by accident (23 Dec 2026)
+
+Two gate runs in one tree is not a thing a person should have to remember not to do. It happened, and **the check that caught it was
+the dirty-tree check, which blocked because the release contained more than the commit it named - a reason it was not built for.** It
+was right for the wrong reason, and it was the only thing that noticed. That is worth keeping: a check with a clear message gets
+reused outside its design, and that is a feature. Do not narrow it later to "only the files I expect".
+
+The gate now takes a lock (`/tmp/vagro-gate.lock`, pid inside) and refuses a second run in its own words. **One gate at a time is a
+rule that is enforced rather than remembered.**
+
 ## An enumeration is only as good as its scope (23 Dec 2026)
 
 `tests/1460a` greps `tests/`, `ops/` and `dev/` for git invocations and requires every hit to be either run against the absence case or
