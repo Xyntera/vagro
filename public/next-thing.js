@@ -53,11 +53,15 @@ export function nextThing(goals, n, opts = {}) {
     /* #1462n THE DISTANCE TRAVELS WITH THE INSTRUCTION. The pill says "Stamp · 2m" and the pill is hidden while the card is up, so
        without this the one number that says how far the thing is disappears at the exact moment the card says to go there.
        `opts.dist` is metres, already rounded by the caller; the sub keeps the count. */
-    const dm = Number(opts.dist);
+    /* #1462w THE DISTANCE LEADS THE SUB LINE, IT DOES NOT ORPHAN THE TITLE. On a 390px phone "Next: Stamp a landmark ·" wrapped and
+       left "2 m" alone on a second line - the number the change was for, reading as a layout accident. The title stays one clean
+       instruction; the distance becomes the first thing in the supporting line, where it is read before the count. */
+    const dm = Math.round(Number(opts.dist));
+    const sub = left.length === 1 ? 'Last one today' : left.length + ' left today';
     return {
       key: g[0],
-      line: 'Next: ' + g[1] + (Number.isFinite(dm) && dm > 1 ? ' · ' + Math.round(dm) + ' m' : ''),
-      sub: left.length === 1 ? 'Last one today' : left.length + ' left today',
+      line: 'Next: ' + g[1],
+      sub: (Number.isFinite(dm) && dm > 1 ? dm + ' m · ' : '') + sub,
       left: left.length,
     };
   }
