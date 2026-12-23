@@ -18,7 +18,8 @@
    length of a table, and it logs counts only - no ids, no names, nothing a log reader could turn back into a person. */
 'use strict';
 
-const { describe } = require('./safe-read'); /* #1424zh every read of an unknown error goes through the guarded reader: a property that throws on access would throw inside the sweep's own error path */
+const { describe } = require('./safe-read');
+const { isProtected, PROTECTED_TABLES } = require('./backup'); /* #1443 the one list of tables no deleting path may touch */ /* #1424zh every read of an unknown error goes through the guarded reader: a property that throws on access would throw inside the sweep's own error path */
 
 const BATCH = 5000;
 const MAX_BATCHES = 200; /* 1,000,000 rows a run: a ceiling on a mistake, not a target */
@@ -60,6 +61,14 @@ async function deleteRule(query, rule, batch = BATCH, maxBatches = MAX_BATCHES) 
 async function pruneOnce({ query, dryRun = true, log = (...a) => console.log(...a), rules = RULES, batch = BATCH }) {
   const out = [];
   for (const rule of rules) {
+    /* #1443 A SNAPSHOT A SWEEP CAN DELETE IS NOT A BACKUP. Checked by name, here, in the loop every rule passes through - not in a
+       pattern the rules happen to avoid, and not in a comment. tests/1443zh hands this function a rule aimed at every table in the
+       database and fails if any DELETE reaches a protected one. */
+    if (isProtected(rule.table)) {
+      out.push({ name: rule.name, table: rule.table, skipped: 'protected' });
+      log(`prune ${rule.name}: skipped, ${rule.table} is protected (${PROTECTED_TABLES.join(', ')})`);
+      continue;
+    }
     try {
       const matched = await countRule(query, rule);
       const deleted = dryRun || matched === 0 ? 0 : await deleteRule(query, rule, batch);

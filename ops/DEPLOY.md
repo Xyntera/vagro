@@ -169,8 +169,9 @@ site stops connecting — and the rollback is `PGSSL_VERIFY=off` while the new r
 ## Undoing a bad prune (written 23 Dec 2026, because nobody had written it down)
 
 The retention sweep (`prune.js`, merged in #854, its second read in #855) deletes rows from `positions`, `funnel_sessions` and
-`join_views`. **There is no restore path today.** This section says so plainly and records what an operator would actually do, so
-the next person does not have to work it out during an incident.
+`join_views`. Until 23 Dec 2026 there was **no restore path at all** — no script, no fork, no rollback — and this section was
+written to say so. The snapshot below is the restore path, and the paragraphs after it record what is still not covered, because a
+partial answer written down is worth more during an incident than a complete one that lives in somebody's head.
 
 ### What it deletes, and the default that bounds it
 
@@ -187,46 +188,61 @@ the next person does not have to work it out during an incident.
 `players` is not in the file. **The sweep is a dry run unless `PRUNE=1`** — production does not set it, so today the sweep counts
 and deletes nothing. Check that before anything else: `heroku config:get PRUNE --app vagro` must print nothing.
 
-### Why there is no restore path
+### The snapshot (built 23 Dec 2026, same day as the question)
 
-- **No script.** `ops/` has no `pg_dump` or `pg_restore` wrapper, and nothing in `tests/` exercises a restore. Fifteen candidate
-  paths were searched across `ops/` and `tests/` on 23 Dec and none of them restores a row.
-- **The plan offers no fork and no rollback.** The database is `heroku-postgresql:essential-0`
-  (`postgresql-dimensional-26898`). Heroku's plan comparison lists Essential as Fork **No**, Follow **No**, Rollback **No**, HA
-  **No** (https://devcenter.heroku.com/articles/heroku-postgres-plans, checked 23 Dec 2026). Standard has a 4-day rollback;
-  Essential has none.
-- **No backups are reachable for this addon. Checked 23 Dec 2026, not assumed.** The Heroku CLI is not installed on the box, so the
-  answer came from the same API `heroku pg:backups` calls, with the app's own token:
-  - `GET https://api.data.heroku.com/client/v11/databases/3cdedd18-a17f-4850-a999-c4c23652dfaf/backups` → **404 `{"id":"not_found",
-    "message":"Not found."}`**
-  - `GET …/backups/schedules` → **404, the same shape**
-  - the addon's own `info` block reports `Fork/Follow: Unsupported`, `Rollback: Unsupported`, `Continuous Protection: On`.
-  Read together: continuous protection is on as a disaster-recovery mechanism on Heroku's side, and there is **no self-service
-  backup, no fork, and no rollback**. Recovery would be a Heroku support action, and what that costs or guarantees is not something
-  this repository can state.
-- **What enabling backups would cost:** `essential-0` is **$5/month**; the tier with fork, follow and a 4-day rollback is
-  `standard-0` at **$50/month** — **+$45/month** (https://www.heroku.com/pricing, checked 23 Dec 2026). Heroku's PGBackups page
-  describes automatic backups as coming with Standard tier or higher. This is a spending decision and it has not been made.
+`backup.js` takes a gzipped `pg_dump` of the whole database once a day and stores it in `backup_snapshots` **in this database**:
 
-### What an operator does today, in order
+| | |
+| --- | --- |
+| what | one row per day: `day`, `at`, `bytes`, `gz` (the dump) |
+| when | on the existing 24-hour timer, **before** the prune runs, so it captures the state the prune is about to change |
+| size | **319,671 bytes** gzipped for the whole database, measured on this app 23 Dec 2026 (14.5 MB on disk) |
+| kept | 30 days, about 9 MB against a 1 GB plan |
+| ceiling | 8 MB per snapshot. Over it the snapshot is **refused**, nothing is written, and `dbBackup.lastError` says so — growth is a signal, not something to absorb |
+| health | `/api/health` → `dbBackup: { runs, failures, lastOkAt, lastError, bytes }` |
 
-1. **Stop the deleting.** `heroku config:unset PRUNE --app vagro` (or confirm it was never set). Nothing else matters while the
-   next run is still armed.
-2. **Find out what copies exist.** `heroku pg:backups --app vagro` and `heroku pg:backups:schedules --app vagro`. If both answer
-   "not found" or "not available", there is no copy and step 3 is the whole recovery.
-3. **If there is no copy, the rows are gone.** Say that to whoever is waiting rather than spending an hour looking. What survives:
-   - the sweep's own log line per rule (`prune sweep <rule>: N row(s) past <keep>, M deleted`) — counts, never ids;
-   - the second read's `STILL PAST THE WINDOW` line, which says what the delete did not take;
-   - `/api/health` → `dbPrune` (`runs`, `failures`, `lastOkAt`, `lastError`), which says whether a run happened at all.
-   None of these can rebuild a row. `positions` and `funnel_sessions` are instrumentation: losing them costs measurement, not
-   player state. `players` is never touched by this sweep.
-4. **If a copy does exist**, restore it into a **scratch database** first (`heroku pg:backups:restore <backup> <target> --app
-   vagro`), compare row counts against the counts in step 3's log lines, and only then decide whether to restore over the live one.
-   A restore over the live database also reverts every write since the backup, which is a bigger incident than the prune.
+**It is in the same database on purpose.** The risk it answers is a bad `DELETE` — a rule that removes the wrong rows from one table
+— and a `DELETE` on `positions` does not touch a different table. It does **not** survive losing the database, and that is the
+trade: the alternative was a private git repository, which puts player rows into git history where they are effectively permanent.
 
-### What would make this safe, and is not built
+**`backup_snapshots` is protected.** `prune.js` asks `isProtected(rule.table)` for every rule before it counts anything, so no rule
+can reach it, and `tests/1443zh` hands the sweep a rule aimed at **every table in the database** and fails if one `DELETE` names the
+snapshot table. A snapshot a sweep can delete is not a backup.
 
-A scheduled `pg_dump` written somewhere outside the database, and a rehearsal that restores it into a scratch database and asserts
-the row counts come back. **The test the review asked for cannot exist until that does**: a test that takes a pruned row set,
-restores it and asserts the rows return needs a restore to call. Writing the test first would mean asserting that a function
-exists, which is the check that could not see what it claimed to cover — the exact failure this codebase keeps finding.
+### Restoring a table from a snapshot
+
+The repair this database needs is rows, not a database. Every snapshot is a `pg_dump`, so the rows are in a `COPY` block that needs
+nothing but `gunzip` to read.
+
+```
+# 1. what is held (no bytes, just the index)
+psql "$DATABASE_URL" -c "SELECT day, at, bytes FROM backup_snapshots ORDER BY day DESC LIMIT 10;"
+
+# 2. the rows of one table, out of the snapshot and into a temp table
+psql "$DATABASE_URL" -At -c "SELECT encode(gz,'base64') FROM backup_snapshots WHERE day='2026-12-23'" \
+  | base64 -d | gunzip > /tmp/snap.sql
+awk '/^COPY public.positions /{f=1} f{print} /^\\.$/{if(f)exit}' /tmp/snap.sql > /tmp/positions.copy
+
+# 3. put back only what is missing
+psql "$DATABASE_URL" -c "CREATE TEMP TABLE pos_restore (LIKE positions)"
+psql "$DATABASE_URL" -c "\copy pos_restore FROM '/tmp/positions.copy' WITH (FORMAT text)"
+psql "$DATABASE_URL" -c "INSERT INTO positions SELECT * FROM pos_restore ON CONFLICT DO NOTHING"
+```
+
+`restoreTable()` in `backup.js` does steps 2 and 3 in one call and is what `tests/1444zh` drives end to end. `ON CONFLICT DO
+NOTHING` is what makes it a repair rather than a replacement: rows that survived are left alone and the count it returns is what was
+actually missing.
+
+### Turning deletion on is a separate decision
+
+`PRUNE` is **unset in production**, so the sweep counts and deletes nothing (`dbPrune.runs` climbing with `deleted: 0` in the log is
+what that looks like). Turning it on is not a config change to make in passing: the snapshot must have run at least once
+(`dbBackup.runs >= 1`, `lastOkAt` today), the restore above must have been rehearsed against a scratch copy of the rows, and the
+first live run should be watched. That decision is main's, not a task's.
+
+### What is still not covered
+
+Losing the whole database. `essential-0` has no fork, no follow, no rollback, and its backups and schedules endpoints answer 404;
+the tier that changes that is `standard-0` at $50/month against $5/month. That is a disaster-recovery cost and it comes up the day
+someone needs it, not before.
+
