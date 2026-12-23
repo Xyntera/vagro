@@ -77,17 +77,26 @@ if [ "$NO_CI" = 1 ]; then
   # the success, at which point the last success becomes permanent. So: the head's own check-run annotation is the evidence of
   # breakage, and only a success with no such evidence shuts the exception.
   RUN_ID=$(printf '%s' "$RAW" | jq -r '[.check_runs[]? | select(.name == "suite")][0].id // empty' 2>/dev/null)
-  BILLING=0
-  if [ -n "$RUN_ID" ]; then
-    ANN=$(curl -s -H "$AH" "$API/check-runs/$RUN_ID/annotations")
-    if printf '%s' "$ANN" | grep -qi 'payments have failed\|spending limit'; then BILLING=1; fi
+  BILLING=0; ANN_STATUS=ok
+  if [ -z "$RUN_ID" ]; then ANN_STATUS=no-suite-check-run; fi
+  if [ "$ANN_STATUS" = ok ]; then
+    ANN=$(curl -sf -H "$AH" "$API/check-runs/$RUN_ID/annotations"); ANN_RC=$?
+    # #1462ab AN UNREADABLE ANSWER IS NOT "NO BILLING EVIDENCE". A 403, a 404 or a rate limit used to fall through to BILLING=0 and
+    # let an unrelated workflow's last conclusion decide - honest in the message and wrong in the behaviour. It refuses now.
+    # #1462ac AND AN EMPTY BODY IS NOT A READ: jq -e exits 0 on empty input, so a failed fetch passed as a clean read.
+    if [ "$ANN_RC" != 0 ] || [ -z "$ANN" ] || ! printf '%s' "$ANN" | jq -e 'type == "array"' >/dev/null 2>&1; then ANN_STATUS=unreadable; fi
+    if [ "$ANN_STATUS" = ok ] && printf '%s' "$ANN" | grep -qi 'payments have failed\|spending limit'; then BILLING=1; fi
+  fi
+  if [ "$ANN_STATUS" != ok ] && [ "$BILLING" != 1 ]; then
+    echo "merge-pr: the check-run annotations could not be read ($ANN_STATUS), so neither CI being broken nor CI being fixed is proven. Refusing --no-ci: an unread answer is not a direction."
+    exit 1
   fi
   if [ "$BILLING" = 1 ]; then
     echo "no-ci: the head's check-run carries the billing annotation, so Actions cannot run: the exception is open"
   else
     # #1462z AND IT SAYS WHICH PATH IT TOOK. An unreadable annotation is not "no billing evidence", it is "cannot tell" - and a
     # direction chosen silently from an unread answer is how the first version of this check closed the exception forever.
-    echo "no-ci: no billing annotation read (check-run ${RUN_ID:-none}), so the decision falls to the newest completed run"
+    echo "no-ci: the check-run annotations read cleanly and carry no billing notice (check-run $RUN_ID), so the decision falls to the newest completed run"
     RUNS=$(curl -s -H "$AH" -H "Accept: application/vnd.github+json" "$API/actions/runs")
     LAST=$(printf '%s' "$RUNS" | jq -r '[.workflow_runs[]? | select(.status == "completed")] | sort_by(.created_at // "") | reverse | .[0] | "\(.id) \(.conclusion)"' 2>/dev/null)
     LAST_ID=${LAST%% *}; LAST_CONC=${LAST#* }
