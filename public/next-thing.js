@@ -23,7 +23,10 @@ export function nextThing(goals, n, opts = {}) {
      something unreachable, which is worse than saying nothing. `opts.offered` is that predicate; without it the list is taken as-is,
      so a caller that has no notion of availability still gets a line rather than an error. */
   const offered = typeof opts.offered === 'function' ? opts.offered : null;
-  const list = offered ? raw.filter((g) => { try { return !!offered(g); } catch { return false; } }) : raw;
+  /* #1465 NO PREDICATE MEANS THE STREAK, NOT THE UNFILTERED LIST. The first version fell back to every goal when the caller did not
+     pass `offered`, which is exactly the behaviour the predicate exists to prevent - a guarantee that depends on the caller
+     remembering is not a guarantee. The only thing that is true without knowing what is offered is the streak. */
+  const list = offered ? raw.filter((g) => { try { return !!offered(g); } catch { return false; } }) : [];
   if (!list.length) {
     /* nothing is available: say the true thing rather than name a goal that cannot be done */
     const streak0 = Math.max(0, Number(opts.streak) || 0);
