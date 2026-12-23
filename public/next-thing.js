@@ -9,7 +9,7 @@
    card that a tap dismisses.
 
    PURE, so the line can be tested without a browser and without a session. The goal list lives here rather than in app.js so the test
-   drives the same list the game does - a copy of it in the test would agree with itself and with nothing else. */
+   drives the same ARRAY the game does: app.js imports GOALS and uses it in missionStep, so there is one list and not two that agree. */
 
 export const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]];
 
@@ -20,8 +20,10 @@ export function nextThing(goals, n, opts = {}) {
   const counts = n && typeof n === 'object' ? n : {};
   /* #1464 ONLY A GOAL THE PLAYER CAN ACTUALLY FINISH TONIGHT. `goalOffered` already decides the day's set - "Say hello in chat" needs
      another player online, "Stamp a landmark" needs a city with a landmark in it - and a card that names one of those at 3:59 names
-     something unreachable, which is worse than saying nothing. `opts.offered` is that predicate; without it the list is taken as-is,
-     so a caller that has no notion of availability still gets a line rather than an error. */
+     something unreachable, which is worse than saying nothing. `opts.offered` is that predicate. WITHOUT IT THERE IS NO LINE ABOUT A
+     GOAL: a caller with no notion of availability cannot know what is offered, and the streak is the only thing true without that
+     knowledge. An earlier version fell back to the unfiltered list and called it "a line rather than an error" - the unsafe case
+     wearing a reasonable sentence. */
   const offered = typeof opts.offered === 'function' ? opts.offered : null;
   /* #1465 NO PREDICATE MEANS THE STREAK, NOT THE UNFILTERED LIST. The first version fell back to every goal when the caller did not
      pass `offered`, which is exactly the behaviour the predicate exists to prevent - a guarantee that depends on the caller
