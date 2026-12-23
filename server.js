@@ -657,7 +657,11 @@ async function initPostgres(databaseUrl) {
        greeting needs to know how long ago it was, because a reload ten seconds later is not a return. Null when there is no
        earlier row or the read fails, and isReturn falls back to account age then rather than guessing. */
     async lastSessionBefore(playerId, sid) {
-      const r = await pool.query('SELECT max(started_at) AS last_at FROM funnel_sessions WHERE player_id=$1 AND session_id <> $2',
+      /* #1432 the last SIGN OF LIFE, not the last session's start. A player who plays for forty minutes and then reloads has a
+         forty-minute "gap" if this reads started_at, so they are greeted without ever having left - the same false greeting as
+         the account-age rule, one size smaller. funnelInsert already ends the previous session at COALESCE(last_ping_at,
+         started_at) before this read, so ended_at is there to read; the coalesce keeps a row that never got an end honest. */
+      const r = await pool.query('SELECT max(COALESCE(ended_at, last_ping_at, started_at)) AS last_at FROM funnel_sessions WHERE player_id=$1 AND session_id <> $2',
         [playerId, playerId + ':' + String(sid || '').slice(0, 24)]);
       return r.rows.length && r.rows[0].last_at ? r.rows[0].last_at : null;
     },
