@@ -11,8 +11,11 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const PIN_CALL = /assert\.match\(\s*(?:src|server|SERVER)\b/;
-const LITERAL_STATUS_SEND = /send\(res,\s*\d{3}\s*,/;
+/* THE PATTERN MATCHES WHAT A TEST FILE ACTUALLY CONTAINS. A source pin asserts on a **regex literal**, so the text in the file is
+   `send\(res, 200,` - with a backslash - and the first version of this rule looked for `send(res,`, which cannot even be a valid
+   regex and therefore never appears. It scanned clean on the exact pins it was written to catch. The optional backslash covers both
+   the regex-literal form and a plain string form. */
+const LITERAL_STATUS_SEND = /send\\?\(res,\s*\d{3}\s*,/;
 
 export function findStatusPins(source) {
   const hits = [];

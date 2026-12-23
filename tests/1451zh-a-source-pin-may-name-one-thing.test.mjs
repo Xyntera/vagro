@@ -20,9 +20,23 @@ import { findStatusPins, scanForStatusPins, testFilesUnder } from './support/sou
 
 const here = dirname(fileURLToPath(import.meta.url));
 
+/* PROVEN ON THE REAL PIN, not on a fixture written to satisfy the rule. This is the exact line that was in
+   tests/collect-city-mismatch.test.mjs before #865 - a regex literal, so it carries the backslash - and the rule must see it. The
+   first version of the rule looked for the unescaped form, which cannot appear in a test file, and scanned clean on this. */
+const PRE_865_PIN = "assert.match(src, /return send\\(res, 200, \\{ ok: true, rejects,/, 'the status payload must report the counters');";
+assert.equal(findStatusPins(PRE_865_PIN).length, 1, 'the exact pre-#865 pin is caught');
+{
+  /* and in a scratch tree, written to disk and scanned the way the suite is scanned */
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'pin-'));
+  writeFileSync(join(dir, 'a.test.mjs'), PRE_865_PIN + '\n');
+  assert.equal(scanForStatusPins(dir).length, 1, 'a scratch tree holding the real pin is not clean');
+}
+
 /* the rule catches the shape that went red today, and passes the shapes that replaced it */
 assert.equal(findStatusPins("assert.match(src, /return send(res, 200, { ok: true, rejects,/, 'the counters');").length, 1,
-  'a pin on a literal status is caught');
+  'a pin on a literal status is caught, in the string form too');
 assert.equal(findStatusPins("assert.match(src, /return send(res,\n      200, { ok: true,/, 'multi-line');").length, 1,
   'and so is one split across lines');
 assert.equal(findStatusPins("assert.match(src, /const shared = \\{ rejects,/, 'the payload');").length, 0,

@@ -53,9 +53,13 @@ function rigSplitView(rows, tables = TABLES) {
     const unmarked = Number(r.unmarked) || 0;
     const orphan = Number(r.orphan) || 0;
     const total = rig + unmarked + orphan;
-    /* FLOORED, not rounded. 1999 rig of 2000 is 0.9995, and rounding that to 1 says "all of it" with a human row in the table.
-       A share that can round up to certainty lies at exactly the boundary where someone would stop looking. */
-    out[t.name] = { rig, unmarked, orphan, total, excludedShare: total ? Math.floor((rig / total) * 1000) / 1000 : 0 };
+    /* THE INVARIANT IS `rig > 0` IF AND ONLY IF `share > 0`, AND IT HAS TO HOLD AT BOTH ENDS.
+       Rounding broke the top: 1999 of 2000 is 0.9995 and printed as 1, "all of it" with a human row in the table. Flooring alone
+       breaks the bottom: 1 of 2000 floors to 0, so a single rig row reads as "none". Floored, with one unit as the floor when there
+       is anything to count - so the share can never claim certainty it does not have, nor deny a row that exists. */
+    const raw = total ? rig / total : 0;
+    const excludedShare = rig === 0 ? 0 : Math.max(0.001, Math.floor(raw * 1000) / 1000);
+    out[t.name] = { rig, unmarked, orphan, total, excludedShare };
   }
   return out;
 }
