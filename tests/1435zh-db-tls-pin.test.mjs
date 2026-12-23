@@ -19,7 +19,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
-const { sslFor, readCa, describeSsl, checkServerCert } = require('../pg-ssl.js');
+const { sslFor, readCa, describeSsl, checkServerCert, tlsMode } = require('../pg-ssl.js');
 
 const PEM = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----';
 
@@ -34,7 +34,7 @@ assert.equal(sslFor({ PGSSL_CA: PEM.replace(/\n/g, '\\n') }).rejectUnauthorized,
 /* #1437 a configured CA that cannot be read REFUSES TO START rather than quietly connecting unpinned: a pin that is not a pin is
    worse than no pin, because it is believed */
 assert.throws(() => sslFor({ PGSSL_CA: '/no/such/ca.pem' }), /refusing to start/, 'an unreadable PGSSL_CA throws');
-for (const f of ['off', 'OFF', ' Off ', 'false', '0', 'no'])
+for (const f of ['off', 'OFF', ' Off ', 'false', 'FALSE', 'False ', '0', 'no', 'NO', 'n', 'N', 'nope', 'nil'])
   assert.equal(sslFor({ PGSSL_VERIFY: f, PGSSL_CA: PEM }).rejectUnauthorized, false, 'the rollback is case-insensitive and trimmed: ' + JSON.stringify(f));
 assert.equal(sslFor({ PGSSL_VERIFY: 'on', PGSSL_CA: PEM }).rejectUnauthorized, true, 'and anything else leaves the pin on');
 assert.equal(readCa(''), null, 'and an empty value is no CA');
@@ -80,5 +80,13 @@ assert.equal(describeSsl(false), 'TLS off (PGSSL=false)', 'and TLS off');
 const leaf = execFileSync('openssl', ['x509', '-in', crt, '-noout'], { encoding: 'utf8' });
 assert.equal(checkServerCert(read(crt, 'utf8'), 'not-the-database').ok, true, 'the presented certificate names the host it was made for');
 assert.equal(checkServerCert(read(crt, 'utf8'), 'the-real-host').ok, false, 'and fails for a host it does not name: ' + JSON.stringify(checkServerCert(read(crt, 'utf8'), 'the-real-host')));
+
+/* #1438 the health field: a mode that is always there, and never ambiguous */
+assert.equal(tlsMode({}), 'unverified', 'no pin: unverified, said out loud');
+assert.equal(tlsMode({ PGSSL_CA: PEM }), 'verified', 'pin on: verified');
+assert.equal(tlsMode({ PGSSL: 'false' }), 'off', 'no TLS: off');
+assert.equal(tlsMode({ PGSSL_VERIFY: 'OFF', PGSSL_CA: PEM }), 'unverified', 'and the rollback reads as unverified, in any spelling');
+assert.equal(tlsMode({ PGSSL_CA: '/no/such' }), 'unverified', 'a broken pin reads as unverified, never as verified');
+assert.match(server, /db_tls: tlsMode\(process\.env\)/, 'the health endpoint carries it');
 
 console.log('db tls pin: the rule is one place, the rollback is a config value, and an untrusted certificate is refused');

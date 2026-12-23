@@ -1,4 +1,4 @@
-const { sslFor, describeSsl } = require('./pg-ssl.js'); /* #1435 the database connection's TLS settings, in one place */
+const { sslFor, describeSsl, tlsMode } = require('./pg-ssl.js'); /* #1435 the database connection's TLS settings, in one place */
 const { isReturn } = require('./return-gap.js'); /* #1431 the return rule, in one place so it cannot drift from its test */
 const { suspectReason, automationReason } = require('./join-suspect.js');
 const { referrerOf } = require('./join-referrer.js');
@@ -3123,7 +3123,7 @@ async function handleApi(req, res, url, parts) {
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
-    return send(res, 200, { ok: true, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
+    return send(res, 200, { ok: true, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
   }
   return send(res, 404, { error: 'not found' });
 }

@@ -24,7 +24,9 @@
        connection will do and why. */
 const fs = require('fs');
 
-const OFF = new Set(['off', 'false', '0', 'no']);
+/* #1439 `n`, `N`, `nope`, `nil` are in the off set for the same reason `OFF` is: a rollback that looks like it worked is the
+   worst kind. The failure mode this prevents is the opposite direction - a flag that reads as off and leaves verification ON. */
+const OFF = new Set(['off', 'false', '0', 'no', 'n', 'nope', 'nil']);
 
 function unescapePem(v) { return String(v || '').replace(/\\n/g, '\n'); }
 
@@ -68,4 +70,14 @@ function checkServerCert(certPem, host, tls = require('node:tls')) {
   return err ? { ok: false, why: err.code || err.message } : { ok: true, subject: cert.subject, altNames: cert.subjectAltName };
 }
 
-module.exports = { sslFor, readCa, unescapePem, describeSsl, checkServerCert };
+/* #1438 the mode, in one word, for the health endpoint: never omitted, never ambiguous. A caller that cannot resolve the mode says
+   'unverified', because the safe reading of an unknown connection is that it is not verified. */
+function tlsMode(env = process.env) {
+  try {
+    const ssl = sslFor(env);
+    if (ssl === false) return 'off';
+    return ssl && ssl.rejectUnauthorized === true ? 'verified' : 'unverified';
+  } catch { return 'unverified'; }
+}
+
+module.exports = { sslFor, readCa, unescapePem, describeSsl, checkServerCert, tlsMode };
