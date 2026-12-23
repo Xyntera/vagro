@@ -19,25 +19,26 @@ import { bodyOf } from './support/read-source.mjs';
 
 const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.url)), 'utf8');
 
-function showNextThing() { return bodyOf(app, 'function showNextThing()'); }
+function showNextThing() { return bodyOf(app, 'function showNextThing(variant)'); }
 
 test('the card is suppressed by a session mark keyed by the day, not by an in-memory flag alone', () => {
   const fn = showNextThing();
-  assert.match(fn, /nextThingAlreadyShown\(\)/, 'the card asks whether it has already been offered today');
-  assert.match(fn, /state\._nextThingShown \|\| nextThingAlreadyShown\(\)/, 'the in-memory flag stays as the fallback, not as the rule');
+  assert.match(fn, /nextThingAlreadyShown\(v\)/, 'the card asks whether it has already been offered today');
+  assert.match(fn, /state\._nextThingShown\[v\] \|\| nextThingAlreadyShown\(v\)/, 'the in-memory flag stays as the fallback, not as the rule');
 });
 
 test('the mark is keyed by the day the goals belong to', () => {
-  const key = app.match(/function nextThingKey\(\)\s*\{[^}]*\}/);
+  const key = app.match(/function nextThingKey\(variant\)\s*\{[^}]*\}/);
   assert.ok(key, 'there is a key function');
   assert.match(key[0], /goalDay\(\)/, 'the key follows the day, so tomorrow offers the card again');
+  assert.match(key[0], /variant/, 'and carries the variant, so the goal card and the streak card do not suppress each other');
   assert.match(key[0], /sessionStorage|vagro\.nextthing\./, 'the key names its storage slot');
 });
 
 test('the mark is written when the card is shown, not when it is dismissed', () => {
   const fn = showNextThing();
   const shown = fn.indexOf('el.hidden = false');
-  const marked = fn.indexOf('markNextThingShown()');
+  const marked = fn.indexOf('markNextThingShown(v)');
   const closed = fn.indexOf('const close =');
   assert.ok(shown > 0 && marked > shown, 'the mark is written after the card is on screen');
   assert.ok(closed > marked, 'and before the dismissal handler, which is not what writes it');
@@ -45,7 +46,7 @@ test('the mark is written when the card is shown, not when it is dismissed', () 
 });
 
 test('a storage refusal cannot stop the card from showing', () => {
-  const mark = app.match(/function markNextThingShown\(\)\s*\{[^}]*\}[^}]*\}/);
-  assert.ok(mark, 'there is a mark function');
-  assert.match(mark[0], /catch/, 'the write is guarded: private modes refuse storage and the card still shows');
+  const mark = bodyOf(app, 'function markNextThingShown(variant)');
+  assert.ok(mark.length > 10, 'there is a mark function');
+  assert.match(mark, /catch/, 'the write is guarded: private modes refuse storage and the card still shows');
 });
