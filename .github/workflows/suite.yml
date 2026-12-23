@@ -32,7 +32,13 @@ jobs:
       # "The server does not support SSL connections". PGSSL=false is the switch the server already reads for exactly this.
       PGSSL: 'false'
     steps:
+      # #1456 FULL HISTORY, because two tests judge commits rather than strings: the message-verb check drives the shipped script
+      # against real commits in this history, and the test fails loudly when a fixture is unreadable. With the default shallow
+      # checkout the fixtures are absent and the suite goes red on a tree that is fine - the guard working, on the wrong machine.
+      # A gate that judges a commit needs the commit; fetch-depth 0 is how CI gets the same history the gate has.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
