@@ -12,6 +12,7 @@ const { dbErrorCode, isStorageDown, STORAGE_DOWN_MESSAGE } = require('./db-error
 const { createRequestErrorReporter } = require('./request-error');
 /* #1424zg a failure on /api/health is a code, never the driver's message */
 const { str, describe } = require('./safe-read'); /* every read of an unknown object's message, name or code goes through one guarded reader */
+const { pruneOnce } = require('./prune'); /* #1424zh the retention rule for the instrumentation tables: dry run unless PRUNE=1 */
 /**
  * Little Kerala - independent full-stack recreation (UI + API in one app).
  * Serves the game from ./public and the JSON API under /api.
@@ -41,6 +42,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { newSlot: slotNewSlot, buildCitySlots: slotBuild, buildCitySlotsNear: slotBuildNear } = require('./pickup-slots'); /* #244 slot invariants, testable */
+const pruneState = { runs: 0, failures: 0, lastOkAt: null, lastError: null }; /* #1441 a scheduled path that fails is unreadable on this app without it: there is no log drain */
 const sweepState = { runs: 0, failures: 0, lastOkAt: null, lastError: null }; /* #1441 a silent sweep is how ten days went by: the outcome is readable from /api/health because this app has no log drain */
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { recordCollectTotals } = require('./collect-totals');
@@ -3130,7 +3132,7 @@ async function handleApi(req, res, url, parts) {
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
-    return send(res, 200, { ok: true, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbSweep: sweepState, /* #1441 the sweep's own outcome, so a run that never happens or never succeeds is visible without a log drain */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
+    return send(res, 200, { ok: true, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: pruneState, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
   }
   return send(res, 404, { error: 'not found' });
 }
@@ -3258,6 +3260,18 @@ async function main() {
       if (n) console.log('events: purged', n, 'show(s) past the 10-minute keep window');
     }).catch(() => {});
   }, purgeEvery).unref();
+  { // #1424zh retention for the tables that fill up with instrumentation. Dry run unless PRUNE=1, because a destructive default
+    // that turns itself on is how a retention rule becomes an incident. Counts only in the log: no ids, no names.
+    if (store.kind === 'postgres') {
+      const dryRun = process.env.PRUNE !== '1';
+      const prune = async () => {
+        try { await pruneOnce({ query: store.pruneQuery, dryRun }); pruneState.runs++; pruneState.lastOkAt = new Date().toISOString(); } /* #1440 not `pool`: that name lives inside initPostgres and does not exist out here */
+        catch (e) { pruneState.failures++; pruneState.lastError = dbErrorCode(e); console.error('prune failed:', describe(e).slice(0, 140)); }
+      };
+      setTimeout(prune, 120 * 1000).unref();
+      setInterval(prune, +process.env.PRUNE_SWEEP_MS > 0 ? +process.env.PRUNE_SWEEP_MS : 24 * 60 * 60 * 1000).unref();
+    }
+  }
   { // DM retention: delete messages older than DM_RETENTION_DAYS at boot and then every sweep (DM_PURGE_SWEEP_MS, default 1 h).
     // With SOCIAL off the sweep still runs if dm_messages already exists (after a switch-off), so the expiry promise survives it; a fresh OFF install never creates the table.
     const dmPurge = async () => { try { if (!SOCIAL && !(await store.hasDmTable())) return; dmPurgeState.active = true; const n = await store.purgeDms(dmCutoff()); dmPurgeState.lastOkAt = new Date().toISOString(); dmPurgeState.deleted += n; if (n) console.log('dm: deleted', n, 'message(s) past the', DM_RETENTION_DAYS, 'day retention'); } catch (e) { dmPurgeState.failures++; dmPurgeState.lastError = dbErrorCode(e); console.error('dm purge failed:', dbErrorCode(e), describe(e).slice(0, 200)); } };
