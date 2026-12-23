@@ -18,6 +18,7 @@
    module exists to prevent. */
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
+import { readFileSync } from 'node:fs';
 import { pruneOnce } from '../prune.js';
 import { snapshotOnce, restoreTable, SNAPSHOT_TABLE } from '../backup.js';
 
@@ -129,3 +130,12 @@ assert.equal(db[SNAPSHOT_TABLE].size, beforeFail, 'a failed dump leaves every sn
 assert.ok(db[SNAPSHOT_TABLE].has(snap.day), 'including the one from today');
 
 console.log('a snapshot restores what a prune deleted: ok');
+
+/* --- 10. the snapshot does not contain the snapshots ------------------------------------------------------------------------ */
+/* Day one was 320,232 bytes; day two was 684,981, because the dump included day one's dump. Left alone that doubles daily and hits
+   the 8 MB ceiling in five days with a refusal and no snapshot at all. */
+{
+  const src = readFileSync(new URL('../backup.js', import.meta.url), 'utf8');
+  assert.match(src, /pg_dump --exclude-table="\$1" "\$2" \| gzip -9/, 'the dump excludes the snapshot table');
+  assert.match(src, /'pg_dump', SNAPSHOT_TABLE, connectionString/, 'and names it from the one constant, not a literal that can drift');
+}
