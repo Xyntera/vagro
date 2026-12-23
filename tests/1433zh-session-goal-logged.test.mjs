@@ -41,6 +41,10 @@ assert.match(route, /hit\(sessionGoalRate, player\.id, Date\.now\(\), 60000, 30\
 /* #1434 zero is not success: a write that matched no row answered ok:true and looked identical to one that landed */
 assert.match(route, /matched: wrote/, 'the answer carries how many rows matched');
 assert.match(route, /wrote \? 200 : 202/, 'and a no-op is not a 200');
+/* #1434 a thrown write is not a missing row: the catch left wrote at 0 and answered 202, so a database error and a row that was
+   never there were indistinguishable - the ambiguity the 200/202 split exists to remove */
+assert.match(route, /catch \{ failed = true;/, 'a thrown write is recorded as a failure');
+assert.match(route, /if \(failed\) return send\(res, 500/, 'and answers 500, not 202');
 
 /* the store writes a fixed column per field, and cannot create a row */
 const store = bodyOf(server, 'async markSessionGoal(');
