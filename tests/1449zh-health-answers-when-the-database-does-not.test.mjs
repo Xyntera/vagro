@@ -58,7 +58,9 @@ const { probeStorage, healthStatus } = require('../health-db.js');
   const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
   assert.match(src, /const db = await probeStorage\(\{ query: store\.pruneQuery \}\);/, 'health probes the database with a bounded query');
   /* #1451 both statuses share one body, so the probe is on both by construction rather than by two lines that could drift apart */
-  assert.match(src, /const shared = \{ rejects, joinRefused, presence: presence\.health\(\), resAfterSent: RES_AFTER_SENT, storage: store\.kind, db,/, 'the shared body carries the probe');
+  /* #1458 the pin used to name the exact first four fields of the literal, so adding `build:` in front of them turned it red for a
+     reason that is not the thing it protects. It now names the thing: the shared body carries the probe, and both branches spread it. */
+  assert.match(src, /const shared = \{[^}]*\bdb,/, 'the shared body carries the probe');
   assert.match(src, /if \(!db\.ok\) \{\s*\n\s*return send\(res, healthStatus\(db\), \{ ok: false, \.\.\.shared,/, 'a failed probe is answered with a failing status and the same body');
   assert.match(src, /return send\(res, healthStatus\(db\), \{ ok: true, \.\.\.shared,/, 'the healthy path takes its status from the same decision and its body from the same object');
 }
