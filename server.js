@@ -50,7 +50,14 @@ const backupState = { runs: 0, failures: 0, lastOkAt: null, lastError: null, byt
 const pruneState = { runs: 0, failures: 0, lastOkAt: null, lastError: null, degraded: null }; /* #1443 degraded: the last run counted but deleted nothing because there was no snapshot of the day */ /* #1441 a scheduled path that fails is unreadable on this app without it: there is no log drain */
 const sweepState = { runs: 0, failures: 0, lastOkAt: null, lastError: null }; /* #1441 a silent sweep is how ten days went by: the outcome is readable from /api/health because this app has no log drain */
 const BUILD_INFO = require('./build-info.js').readBuild(); /* #1458 what is deployed, readable from the health body by anyone */
-const { pruneNote } = require('./health-notes.js'); /* #1458 the words beside a null `degraded`, so a null cannot be read as fine */
+const { pruneNote } = require('./health-notes.js');
+const { ipHash } = require('./ip-hash.js'); /* #1459 the network a player joined from, as a salted hash and never as an address */
+const ipHashWrites = { ok: 0, failed: 0 }; /* #1459 joins whose network was recorded, and joins where it was not - a silent catch is an
+   absence-of-evidence generator, and absence of evidence is the thing this build keeps being wrong about */
+/* #1459 THE SAME FOR THE REFUSAL RECORD. `recordJoinRefusal(...).catch(() => {})` makes "nothing was refused" and "the write failed"
+   the same observation. The in-memory counters above it say a refusal happened; this says whether the row landed. Two independent
+   records of one event is the only way to tell a quiet table from a broken write. */
+const joinRefusalWrites = { ok: 0, failed: 0 };
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { recordCollectTotals } = require('./collect-totals');
 const { createLegacyCounter } = require('./legacy-collects'); /* #243 who is using the legacy collect path, bounded, counts only */ /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
@@ -229,6 +236,10 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS facts jsonb not null default '{}'`); // server-verified facts for badge rules (Pilot badge, Dec 4)
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS wallet text`); // Dec 4 chain pass: wallet link + verification must survive reloads; putPlayer never wrote them before
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS test_marker text`);
+  /* #1459 the network a player joined from, as a salted hash: enough to answer "are these joins one person", not enough to hold an
+     address. Written once, at join, and never overwritten - see setJoinIpHash. */
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS ip_hash text`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS players_ip_hash ON players (ip_hash)`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS streak integer not null default 0`); // #304 consecutive days visited
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS last_day text`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS tz_offset int not null default 0`); /* #375 the player's own UTC offset in minutes, so a day means their day and the streak turns over at their midnight */ // #304 the UTC day the streak was last counted // #247 test players: a durable marker so cleanup is one statement. Never sent to a client and never shown in the game.
@@ -443,6 +454,13 @@ async function initPostgres(databaseUrl) {
         ON CONFLICT (id) DO UPDATE SET name=$3, district=$4, look=$6, last_seen=$9, pos=$10, city=$11`, /* points deliberately NOT overwritten: only addPoints/payLudo change them, atomically; the streak is written by setStreak alone */
         [p.id, p.token, p.name, p.district, p.points, p.look, p.auth, p.joinedAt, p.lastSeen, p.pos || {}, p.city || 'kerala', Number(p.streak) || 0, p.lastDay || null]);
     },
+    /* #1459 FIRST WRITE WINS: the network a player joined from is recorded once and never rewritten by a later session from
+       somewhere else, because "where did this account first appear" is the question this column answers. `AND ip_hash IS NULL`
+       makes that a property of the statement rather than of the caller remembering to check. */
+    async setJoinIpHash(id, hash) {
+      if (!hash) return;
+      await pool.query('UPDATE players SET ip_hash=$2 WHERE id=$1 AND ip_hash IS NULL', [id, hash]);
+    },
     async setToken(id, hashed, expectedOld) { await pool.query('UPDATE players SET token=$2 WHERE id=$1 AND token=$3', [id, hashed, expectedOld]); },
     /* #430 a real player must not find a rig account by name: a friend request to one is a conversation with nobody.
        Marked accounts can still find each other, which is how two rigs are paired. */
@@ -454,11 +472,13 @@ async function initPostgres(databaseUrl) {
        gap in the sequence is the only cost, and a gap is honest where a rig holding a number is not. */
     /* one row per refused join: reason and a hashed address, never the raw address */
     async recordJoinRefusal(reason, ip) {
-      const h = require('node:crypto').createHash('sha256').update(String(ip || '')).digest('hex').slice(0, 16);
+      /* #1459 one definition of the hash, shared with join_views and players: three inline copies would drift, and a hash that
+         differs by table cannot answer the only question these columns exist for. */
+      const h = ipHash(String(ip || '')) || '';
       await pool.query('INSERT INTO join_refusals (reason, ip_hash) VALUES ($1, $2)', [String(reason).slice(0, 24), h]);
     },
     async recordJoinView(ua, referrer, rig, ip, visit) {
-      const h = require('node:crypto').createHash('sha256').update(String(ip || '')).digest('hex').slice(0, 16);
+      const h = ipHash(String(ip || '')) || ''; /* #1459 the same definition as recordJoinRefusal and players.ip_hash */
       await pool.query('INSERT INTO join_views (ua, referrer, rig, ip_hash, visit_id) VALUES ($1,$2,$3,$4,$5)', [String(ua || '').slice(0, 200), String(referrer || '').slice(0, 200), !!rig, h, visit ? String(visit).slice(0, 40) : null]);
     },
     async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2, founder_no = CASE WHEN $2::text IS NULL THEN founder_no ELSE NULL END WHERE id=$1', [id, marker || null]); },
@@ -1053,6 +1073,13 @@ function initJson(file) {
       if (!old) recordSeasonScore(p);
       data.players[p.id] = old ? { ...p, testMarker: p.testMarker || old.testMarker, founderNo: p.founderNo || old.founderNo, points: old.points, seasonOnePoints: old.seasonOnePoints } : p;
       save();
+    },
+    /* #1459 the development store keeps the same first-write-wins rule on the player record: a later session from elsewhere does
+       not rewrite where the account first appeared. It has no database, so the hash lives beside the player in the JSON file. */
+    async setJoinIpHash(id, hash) {
+      if (!hash) return;
+      const p = data.players[id];
+      if (p && !p.ipHash) { p.ipHash = hash; save(); }
     },
     async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } },
     async findByName(name) { const n = String(name).toLowerCase(); return Object.values(data.players).filter(p => String(p.name).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name, handle: p.handle || null })); },
@@ -1774,13 +1801,13 @@ async function handleApi(req, res, url, parts) {
     if (!joinIsMarked) {
       if (!hit(joinGlobalRate, '*all', Date.now(), 3600000, JOIN_GLOBAL_MAX)) {
         joinRefused.global++;
-        store.recordJoinRefusal('global', clientIp(req)).catch(() => {});
+        store.recordJoinRefusal('global', clientIp(req)).then(() => { joinRefusalWrites.ok++; }).catch(() => { joinRefusalWrites.failed++; });
         console.warn('[JOIN_REFUSED] reason=global-ceiling ceiling=' + JOIN_GLOBAL_MAX + '/h refused_total=' + joinRefused.global);
         return send(res, 429, { error: 'the world is very busy right now, please try again in a few minutes' });
       }
       if (!bucket(joinBucketMap, clientIp(req), Date.now(), JOIN_BURST, JOIN_PER_HOUR)) {
         joinRefused.bucket++;
-        store.recordJoinRefusal('ip-bucket', clientIp(req)).catch(() => {});
+        store.recordJoinRefusal('ip-bucket', clientIp(req)).then(() => { joinRefusalWrites.ok++; }).catch(() => { joinRefusalWrites.failed++; });
         console.warn('[JOIN_REFUSED] reason=ip-bucket burst=' + JOIN_BURST + ' refill=' + JOIN_PER_HOUR + '/h refused_total=' + joinRefused.bucket);
         return send(res, 429, { error: 'too many new players from this network right now, please try again in a few minutes' });
       }
@@ -1807,6 +1834,10 @@ async function handleApi(req, res, url, parts) {
       auth: 'guest', joinedAt: new Date().toISOString(), lastSeen: Date.now(),
     };
     await store.putPlayer(player);
+    /* #1459 the address the join came from, hashed at the edge and written once. A failure here must not refuse a join - the player
+       is already created - but it is counted rather than swallowed, because a column that silently stops being written is the same
+       as no column. */
+    store.setJoinIpHash(player.id, ipHash(clientIp(req))).then(() => { ipHashWrites.ok++; }).catch(() => { ipHashWrites.failed++; });
     /* #247 browser-test players carry a durable marker, so a cleanup is one statement instead of an archaeology dig.
        The marker is set when the request says it is a test, and automatically for an automation user agent.
        It is bookkeeping only: never returned by any endpoint and never shown in the game. */
@@ -3162,7 +3193,7 @@ async function handleApi(req, res, url, parts) {
        constants that need nothing from the database - so a dashboard scraping `voice` or `legacyMode` during an outage got
        `undefined` for values that were sitting in memory. Only `unmarkedQaNamed` genuinely requires the database, so only it is
        absent on a failing body, and the note says exactly that. */
-    const shared = { build: BUILD_INFO, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() };
+    const shared = { build: BUILD_INFO, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, joinRefusalWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() };
     if (!db.ok) {
       return send(res, healthStatus(db), { ok: false, ...shared, unmarkedQaNamed: null, note: 'the database did not answer inside the budget; every field above is served from memory, and unmarkedQaNamed is the only one that needs the database, so it is null rather than guessed' });
     }

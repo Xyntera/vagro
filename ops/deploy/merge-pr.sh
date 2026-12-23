@@ -6,11 +6,34 @@
 # THE RULE, and it is the same rule as the message-verb check: a missing result is never a pass. It is a block, in different words
 # from a failure, because "the suite did not run" and "the suite failed" send a reader to different places.
 #
-# Usage: ops/deploy/merge-pr.sh <pr> <sha>
+# #1461 THE NO-CI MODE. GitHub Actions stopped on 23 December 2026 with a billing failure - the job never started, so the verdict for
+# every head is `failed:` and nothing could merge. The decision was to keep building rather than pay or make the repo public, so the
+# merge needs a path that does not depend on CI. That path is NOT a bypass flag: it is a different gate with its own conditions, all
+# of them required, and it expires.
+#
+#   1. an explicit --no-ci AND a written --reason; neither is a default
+#   2. a FRESH local gate line for the EXACT head being merged, passed in as --gate-line, matching `GATE GREEN for <sha>` with
+#      `fail=0` - a green from an earlier head is not a green
+#   3. that line goes into the merge commit body verbatim, with the reason and `CI: absent`, so `git log` carries what was and was
+#      not checked
+#   4. it refuses when CI actually gave a success (use the normal path) and refuses after the expiry date
+#   5. the marker it writes (`CI-absent: true`) is the data source for the mergesWithoutGreenSuite counter
+#
+# Usage: ops/deploy/merge-pr.sh <pr> <sha> [--no-ci --reason TEXT --gate-line TEXT]
 #   exit 0  the suite check for <sha> completed successfully and the PR merged
 #   exit 1  it did not: none | pending (after the wait) | failed | the merge itself refused
 set -uo pipefail
-PR="${1:?pr number}"; SHA="${2:?sha}"
+PR="${1:?pr number}"; SHA="${2:?sha}"; shift 2
+NO_CI=0; REASON=""; GATELINE=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --no-ci) NO_CI=1; shift;;
+    --reason) REASON="${2:-}"; shift 2;;
+    --gate-line) GATELINE="${2:-}"; shift 2;;
+    *) echo "merge-pr: unknown argument $1"; exit 2;;
+  esac
+done
+CI_EXCEPTION_END="${CI_EXCEPTION_END:-20270102}"
 API="${API:-https://api.github.com/repos/Xyntera/vagro}"
 GT="${GH_TOKEN:-$(cat "${GH_TOKEN_FILE:-$HOME/.vault/github-little-world-sui-push-token-dfd70d/password}" 2>/dev/null)}"
 [ -n "$GT" ] || { echo "merge-pr: no GitHub token (GH_TOKEN or GH_TOKEN_FILE) - refusing to merge unverified"; exit 1; }
@@ -26,6 +49,26 @@ for i in $(seq 1 $(( WAIT_SECONDS / 8 )) ); do
   case "$CS" in success) break;; pending) sleep 8;; *) break;; esac
 done
 echo "suite check for $SHA: ${CS:-unreadable}"
+if [ "$NO_CI" = 1 ]; then
+  if [ "$CS" = "success" ]; then echo "merge-pr: CI gave a success for $SHA - use the normal path, the exception is for a CI that cannot run"; exit 1; fi
+  if [ -z "$REASON" ]; then echo "merge-pr: --no-ci needs --reason; a merge that cannot say why it had no CI does not happen"; exit 1; fi
+  if [ "$(date +%Y%m%d)" -gt "$CI_EXCEPTION_END" ]; then echo "merge-pr: the no-CI exception expired on $CI_EXCEPTION_END. It stops on that date even if CI is still down: batch instead of extending"; exit 1; fi
+  case "$GATELINE" in
+    "GATE GREEN for $SHA "*) ;;
+    *) echo "merge-pr: the gate line must be a fresh GATE GREEN for THIS head ($SHA), not an earlier one. Got: ${GATELINE:-nothing}"; exit 1;;
+  esac
+  case "$GATELINE" in
+    *"fail=0"*) ;;
+    *) echo "merge-pr: the gate line reports a failure: $GATELINE"; exit 1;;
+  esac
+  echo "MERGE WITHOUT CI: $SHA reason=$REASON gate=$GATELINE"
+  MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" \
+       -d "$(jq -nc --arg sha "$SHA" --arg t "Merge #$PR without CI: $REASON" --arg b "CI-absent: true\nCI-reason: $REASON\n$GATELINE\n\nMerged through ops/deploy/merge-pr.sh --no-ci. GitHub Actions could not run, so the local gate on this exact head is the only check that judged it." '{merge_method:"merge",sha:$sha,commit_title:$t,commit_message:$b}')")
+  MERGED=$(printf '%s' "$MG" | jq -r '.merged // false'); MSHA=$(printf '%s' "$MG" | jq -r '.sha // empty')
+  if [ "$MERGED" != "true" ] || [ -z "$MSHA" ]; then echo "merge-pr: GitHub refused the merge of #$PR at $SHA: $(printf '%s' "$MG" | jq -r '.message // "no message"')"; exit 1; fi
+  echo "merged #$PR at $SHA as $MSHA (CI absent)"
+  exit 0
+fi
 case "$CS" in
   success) ;;
   none) echo "merge-pr: no suite check reported for $SHA - the workflow did not run for this commit. NOT a pass: nothing merged."; exit 1;;
