@@ -33,6 +33,6 @@ assert.match(src, /sweepState\.runs\+\+; sweepState\.lastOkAt = new Date\(\)\.to
 assert.match(src, /const sweepState = \{ runs: 0, failures: 0, lastOkAt: null, lastError: null \};/, 'sweepState carries all four fields from boot');
 
 /* and it is on /api/health, which is the only readable surface this app has */
-assert.match(src, /db_tls: tlsMode\(process\.env\), dbSweep: sweepState,/, '/api/health carries the sweep outcome');
+assert.match(src, /db_tls: tlsMode\(process\.env\),[^}]*dbSweep: sweepState,/, '/api/health carries the sweep outcome'); /* #1441 not the exact text: another field between them is not a regression, and a pin on ordering breaks on a legitimate change */
 
 console.log('a failing sweep is visible: ok');
