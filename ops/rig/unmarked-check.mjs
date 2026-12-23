@@ -8,9 +8,16 @@
      node ops/rig/unmarked-check.mjs --print-sql     # the query alone, no connection
 
    Exit 0: zero unmarked headless accounts. Exit 1: at least one, and it prints the rows. Exit 2: no DATABASE_URL. */
+/* #1462z IT ANSWERS FOR THIS RUN, NOT FOR THE DATABASE. Without a lower bound it asks "is there any unmarked headless account",
+   so a row from an earlier driver fails every later run until someone cleans it by hand - the cleanup task the failure message
+   disclaims - and it names this driver for a row that may predate it. A true number attached to the wrong subject is the same
+   defect as a count without its commit. */
+const SINCE = process.env.RUN_START || null;
 const SQL = `SELECT id, name, joined_at, ua FROM players
   WHERE test_marker IS NULL AND coalesce(ua,'') LIKE '%HeadlessChrome%'
+    ${SINCE ? "AND joined_at >= to_timestamp($1)" : ''}
   ORDER BY joined_at DESC LIMIT 50`;
+const PARAMS = SINCE ? [Number(SINCE)] : [];
 
 export { SQL };
 
@@ -29,8 +36,8 @@ const { Client } = await import('pg');
 const client = new Client({ connectionString: url, ssl: /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: false } });
 await client.connect();
 try {
-  const { rows } = await client.query(SQL);
-  if (!rows.length) { console.log('unmarked-check: 0 unmarked headless accounts'); process.exit(0); }
+  const { rows } = await client.query(SQL, PARAMS);
+  if (!rows.length) { console.log('unmarked-check: 0 unmarked headless accounts' + (SINCE ? ' joined since this run started' : ' in the whole database')); process.exit(0); }
   console.error('unmarked-check: ' + rows.length + ' unmarked headless account(s) - a driver joined without calling markTarget:');
   for (const r of rows) console.error('  ' + r.id + ' ' + r.name + ' ' + r.joined_at.toISOString());
   process.exit(1);

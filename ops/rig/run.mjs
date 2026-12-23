@@ -22,10 +22,22 @@ if (!driver) {
   process.exit(2);
 }
 
-const drive = spawnSync(process.execPath, [driver, ...args], { stdio: 'inherit', env: process.env });
+/* #1462z THE WINDOW STARTS HERE, so the check answers for this run rather than for the database. */
+const RUN_START = String(Date.now() / 1000);
+const env = { ...process.env, RUN_START };
+/* #1462z A DRIVER THAT HANGS MUST NOT HANG THE WRAPPER SILENTLY: no timeout is a failure nobody can attribute. */
+const DRIVER_TIMEOUT_MS = Number(process.env.RIG_DRIVER_TIMEOUT_MS || 900000);
+const drive = spawnSync(process.execPath, [driver, ...args], { stdio: 'inherit', env, timeout: DRIVER_TIMEOUT_MS });
+if (drive.error && drive.error.code === 'ETIMEDOUT') {
+  console.error('run: the driver did not finish within ' + DRIVER_TIMEOUT_MS + 'ms and was killed; the marker check still runs, because a browser it left open may have joined');
+}
 const driverCode = drive.status === null ? 1 : drive.status;
 
-const check = spawnSync(process.execPath, [join(here, 'unmarked-check.mjs')], { encoding: 'utf8', env: process.env });
+/* #1462z AND A SHORT SETTLE FIRST: a driver can exit while the browser it started is still joining, and a check at the instant of
+   exit would pass for the rows that had not landed yet. 3 s is a settle, not a guarantee - the run id in the message is what makes
+   a late row attributable. */
+spawnSync(process.execPath, ['-e', 'setTimeout(()=>{}, 3000)'], { env });
+const check = spawnSync(process.execPath, [join(here, 'unmarked-check.mjs')], { encoding: 'utf8', env });
 const checkOut = String(check.stdout || '') + String(check.stderr || '');
 process.stderr.write(checkOut);
 
