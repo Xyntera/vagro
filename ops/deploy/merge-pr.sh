@@ -56,8 +56,12 @@ done
 # This path never read the PR before the PUT, so the guard that existed did not cover the merge that was actually being used.
 PRSTATE=$(curl -s -H "$AH" "$API/pulls/$PR")
 P_OPEN=$(printf '%s' "$PRSTATE" | jq -r '.state // empty'); P_MERGED=$(printf '%s' "$PRSTATE" | jq -r '.merged // false')
-if [ "$P_MERGED" = "true" ] || [ "$P_OPEN" != "open" ]; then
-  echo "merge-pr: PR #$PR is $P_OPEN and merged=$P_MERGED - it was already merged, so this head was NOT. Open a new PR for it"; exit 1
+# two states, two sentences: a PR closed without merging is not a PR that merged, and saying so would be the same defect in words
+if [ "$P_MERGED" = "true" ]; then
+  echo "merge-pr: PR #$PR was already merged at a different head, so this head was NOT merged. Open a new PR for it"; exit 1
+fi
+if [ "$P_OPEN" != "open" ]; then
+  echo "merge-pr: PR #$PR is $P_OPEN and was closed WITHOUT merging, so nothing was merged for this head. Open a new PR for it"; exit 1
 fi
 echo "suite check for $SHA: ${CS:-unreadable}"
 if [ "$NO_CI" = 1 ]; then
