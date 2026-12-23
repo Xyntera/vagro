@@ -16,11 +16,17 @@ import test from 'node:test';
 const require = createRequire(import.meta.url);
 const { dbErrorCode, isStorageDown, STORAGE_DOWN_MESSAGE } = require('../db-error-code.js');
 
-const VOCABULARY = new Set(['timeout', 'no-table', 'permission', 'unavailable', 'conflict', 'unreachable', 'other']);
+const VOCABULARY = new Set(['timeout', 'no-table', 'permission', 'unavailable', 'conflict', 'unreachable', 'sql-error', 'other']);
 const pgError = (code, message) => Object.assign(new Error(message || 'driver said something'), { code });
 
 test('a SQLSTATE becomes a word from the fixed vocabulary', () => {
   assert.equal(dbErrorCode(pgError('42P01', 'relation "dm_messages" does not exist')), 'no-table');
+  /* #1446 every other 42 is a bug in our SQL, and it used to say 'other'. 42P02 is the one that cost an hour on 23 Dec: a wrapper
+     dropped a parameter list and the only clue on the wire was the word `other`. */
+  assert.equal(dbErrorCode(pgError('42P02', 'there is no parameter $1')), 'sql-error');
+  assert.equal(dbErrorCode(pgError('42703', 'column "nope" does not exist')), 'sql-error');
+  assert.equal(dbErrorCode(pgError('42601', 'syntax error at or near "SELEC"')), 'sql-error');
+  assert.equal(dbErrorCode(pgError('42883', 'function nope() does not exist')), 'sql-error');
   assert.equal(dbErrorCode(pgError('57014', 'canceling statement due to statement timeout')), 'timeout');
   assert.equal(dbErrorCode(pgError('42501', 'permission denied for table dm_messages')), 'permission');
   assert.equal(dbErrorCode(pgError('28P01', 'password authentication failed for user "vagro"')), 'permission');
