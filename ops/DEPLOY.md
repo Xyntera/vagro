@@ -126,3 +126,26 @@ rather than equality.
 **Who runs it and when:** whoever deploys, immediately after the deploy, and the line goes in the deploy tail with the merge sha.
 Before a deploy, `git fetch origin main && git log --oneline -1 origin/main` still applies (see the section below); liveness is the
 after-the-fact check, not a replacement for knowing what you deployed.
+
+## The database connection's TLS (pin, and how to undo it)
+
+`ssl: { rejectUnauthorized: false }` encrypts the connection and accepts **any** certificate on the other end, so anything that can
+answer on the database host and port is trusted with every query. Since #1435 the settings come from `pg-ssl.js`, and the pin is a
+**config value**, not a code change:
+
+| `PGSSL_CA` | `PGSSL_VERIFY` | `PGSSL` | what the connection does |
+|---|---|---|---|
+| unset | unset | unset | `{ rejectUnauthorized: false }` — today's behaviour, unchanged |
+| the CA PEM (or a path to it) | unset | unset | verifies the certificate against that CA and refuses anything else |
+| set | `off` | unset | back to `{ rejectUnauthorized: false }` **without a deploy** |
+| any | any | `false` | no TLS at all (local socket only) |
+
+A PEM can live in one config line with literal `\n`. A path that does not resolve is treated as no CA — a pin with nothing to pin
+is not attempted, because turning verification on with no CA takes the site down on the next deploy.
+
+**To turn it on:** put the CA in `PGSSL_CA`, deploy nothing, restart the dyno, and watch the health check and the postgres idle
+errors. **To undo it:** `PGSSL_VERIFY=off` and restart. **Rollback of last resort:** unset `PGSSL_CA`.
+
+**What is not proven yet:** the CA's source is not pinned here. It has to be read from the Heroku Postgres credentials for this
+app before the value is set, and the certificate the server presents has to be checked against it. Until that happens the pin is
+implemented, tested and off.
