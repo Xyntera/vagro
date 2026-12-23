@@ -57,7 +57,10 @@ const DDL = `CREATE TABLE IF NOT EXISTS ${SNAPSHOT_TABLE} (
 /* The default dump. `pg_dump` is present on this app's dyno (PostgreSQL 18.7, verified 23 Dec 2026) and writes a consistent
    snapshot of the whole database; gzip -9 because the output is text and compresses about 45x. */
 async function dumpDatabase(connectionString = process.env.DATABASE_URL) {
-  const { stdout } = await run('bash', ['-c', 'pg_dump "$1" | gzip -9', 'pg_dump', connectionString], {
+  /* #1447 THE SNAPSHOT TABLE IS EXCLUDED FROM THE SNAPSHOT, or every day carries every previous day inside it: day one was
+     320,232 bytes, day two was 684,981 - the dump of a database that now contains day one's dump - and the 8 MB ceiling would have
+     arrived in five days with a loud refusal and no snapshot at all. Found by reading the second day's number, not by reasoning. */
+  const { stdout } = await run('bash', ['-c', 'pg_dump --exclude-table="$1" "$2" | gzip -9', 'pg_dump', SNAPSHOT_TABLE, connectionString], {
     maxBuffer: MAX_BYTES * 2,
     encoding: 'buffer',
   });
