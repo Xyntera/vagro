@@ -8,7 +8,9 @@ const src = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 
 test('the counter exists and is reported', () => {
   assert.match(src, /const rejects = \{[^}]*city: 0[^}]*\}/, 'the rejects object must carry a city counter');
-  assert.match(src, /return send\(res, 200, \{ ok: true, rejects,/, 'the status payload must report the counters');
+  /* #1449 the status is now computed from the database probe rather than hard-coded 200; what this pins is that the payload reports
+     the counters, not which number sits in front of it */
+  assert.match(src, /return send\(res, (200|healthStatus\(db\)), \{ ok: (true|false), rejects,/, 'the status payload must report the counters');
 });
 
 test('the counter is incremented on a mismatch, and nothing is rejected because of it', () => {
