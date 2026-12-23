@@ -52,7 +52,8 @@ const sweepState = { runs: 0, failures: 0, lastOkAt: null, lastError: null }; /*
 const BUILD_INFO = require('./build-info.js').readBuild(); /* #1458 what is deployed, readable from the health body by anyone */
 const { pruneNote } = require('./health-notes.js');
 const { ipHash } = require('./ip-hash.js'); /* #1459 the network a player joined from, as a salted hash and never as an address */
-const ipHashWrites = { ok: 0, failed: 0 }; /* #1459 joins whose network was recorded, and joins where it was not - a silent catch is an
+const ipHashWrites = { ok: 0, failed: 0, noSalt: 0 }; /* #1462 noSalt is its own count: a missing salt is not a database failure, and a
+   reader of {ok:0, failed:0} could not otherwise tell whether anything was even attempted */ /* #1459 joins whose network was recorded, and joins where it was not - a silent catch is an
    absence-of-evidence generator, and absence of evidence is the thing this build keeps being wrong about */
 /* #1459 THE SAME FOR THE REFUSAL RECORD. `recordJoinRefusal(...).catch(() => {})` makes "nothing was refused" and "the write failed"
    the same observation. The in-memory counters above it say a refusal happened; this says whether the row landed. Two independent
@@ -1837,7 +1838,9 @@ async function handleApi(req, res, url, parts) {
     /* #1459 the address the join came from, hashed at the edge and written once. A failure here must not refuse a join - the player
        is already created - but it is counted rather than swallowed, because a column that silently stops being written is the same
        as no column. */
-    store.setJoinIpHash(player.id, ipHash(clientIp(req))).then(() => { ipHashWrites.ok++; }).catch(() => { ipHashWrites.failed++; });
+    { const h = ipHash(clientIp(req));
+      if (!h) { ipHashWrites.noSalt++; } /* the salt is absent or malformed: no row is written rather than an unsalted one */
+      else store.setJoinIpHash(player.id, h).then(() => { ipHashWrites.ok++; }).catch(() => { ipHashWrites.failed++; }); }
     /* #247 browser-test players carry a durable marker, so a cleanup is one statement instead of an archaeology dig.
        The marker is set when the request says it is a test, and automatically for an automation user agent.
        It is bookkeeping only: never returned by any endpoint and never shown in the game. */

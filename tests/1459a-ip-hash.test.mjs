@@ -22,33 +22,44 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(here);
 const require = createRequire(import.meta.url);
-const { ipHash, LEN } = require(join(root, 'ip-hash.js'));
+const { ipHash, saltOk, LEN } = require(join(root, 'ip-hash.js'));
+const SALT = 'a'.repeat(64); /* the shape the real salt has: 64 hex characters */
 
 /* stable, and short enough to index */
 {
-  assert.equal(ipHash('203.0.113.9'), ipHash('203.0.113.9'), 'the same address hashes the same');
-  assert.equal(ipHash('203.0.113.9').length, LEN);
-  assert.match(ipHash('203.0.113.9'), /^[0-9a-f]+$/);
+  assert.equal(ipHash('203.0.113.9', SALT), ipHash('203.0.113.9', SALT), 'the same address hashes the same');
+  assert.equal(ipHash('203.0.113.9', SALT).length, LEN);
+  assert.match(ipHash('203.0.113.9', SALT), /^[0-9a-f]+$/);
 }
 
 /* different addresses differ, and the address itself is nowhere in the value */
 {
-  const a = ipHash('203.0.113.9'), b = ipHash('203.0.113.10');
+  const a = ipHash('203.0.113.9', SALT), b = ipHash('203.0.113.10', SALT);
   assert.notEqual(a, b);
   assert.ok(!a.includes('203') && !a.includes('113'), 'the address does not appear in the hash: ' + a);
 }
 
 /* the salt is part of the input, so a secret salt makes enumeration the only attack left */
 {
-  assert.notEqual(ipHash('203.0.113.9', 'one'), ipHash('203.0.113.9', 'two'), 'a different salt is a different hash');
-  assert.equal(ipHash('203.0.113.9', 'one'), ipHash('203.0.113.9', 'one'));
+  assert.notEqual(ipHash('203.0.113.9', 'a'.repeat(64)), ipHash('203.0.113.9', 'b'.repeat(64)), 'a different salt is a different hash');
+  assert.equal(ipHash('203.0.113.9', SALT), ipHash('203.0.113.9', SALT));
 }
 
 /* nothing in, nothing out - and never the string "undefined" */
 {
   for (const v of [null, undefined, '', '   ', 42, {}]) {
-    assert.equal(ipHash(v), null, 'no address means no hash: ' + JSON.stringify(v));
+    assert.equal(ipHash(v, SALT), null, 'no address means no hash: ' + JSON.stringify(v));
   }
+}
+
+/* #1462 NO SALT, NO HASH: every one of these used to produce a well-formed hash, so an unsalted row was indistinguishable from a
+   salted one and {ok:42} could not tell a reader which they were looking at */
+{
+  for (const bad of [undefined, null, '', '   ', 'undefined', 'abc', 'not-hex-at-all-'.repeat(4), 'a'.repeat(31)]) {
+    assert.equal(ipHash('203.0.113.9', bad), null, 'a salt of ' + JSON.stringify(bad) + ' produces no hash');
+    assert.equal(saltOk(bad), false, 'and is not accepted as one');
+  }
+  assert.equal(saltOk(SALT), true);
 }
 
 /* one definition, three columns */

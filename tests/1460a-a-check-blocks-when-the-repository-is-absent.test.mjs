@@ -44,8 +44,8 @@ const TABLE = [
   /* the tree sha differs from the manifest's, so the equality branch cannot answer for it: the script has to ask the repository,
      and there is none */
   { artifact: 'ops/deploy/built-from-check.sh', run: () => absent('bash', [join(root, 'ops/deploy/built-from-check.sh'), manifest, 'cafebabecafebabecafebabecafebabecafebabe']), words: /is not an ancestor|names no commit/ },
-  { artifact: 'tests/1456zh-a-commit-message-matches-its-stat.test.mjs', run: () => { const t = join(dir, 'zh'); mkdirSync(t, { recursive: true }); copyFileSync(join(here, '1456zh-a-commit-message-matches-its-stat.test.mjs'), join(t, 'zh.test.mjs')); return absent(process.execPath, [join(t, 'zh.test.mjs')]); }, words: /must be readable|Command failed|not a git repository/ },
-  { artifact: 'tests/1458c-built-from-names-this-tree.test.mjs', run: () => { const t = join(dir, 'tests'); mkdirSync(t, { recursive: true }); copyFileSync(join(here, '1458c-built-from-names-this-tree.test.mjs'), join(t, '1458c.test.mjs')); return absent(process.execPath, [join(t, '1458c.test.mjs')]); }, words: /not a git repository|Command failed|AssertionError/ },
+  { artifact: 'tests/1456zh-a-commit-message-matches-its-stat.test.mjs', run: () => { const t = join(dir, 'zh'); mkdirSync(t, { recursive: true }); copyFileSync(join(here, '1456zh-a-commit-message-matches-its-stat.test.mjs'), join(t, 'zh.test.mjs')); return absent(process.execPath, [join(t, 'zh.test.mjs')]); }, words: /not a git repository|must be readable/ },
+  { artifact: 'tests/1458c-built-from-names-this-tree.test.mjs', run: () => { const t = join(dir, 'tests'); mkdirSync(t, { recursive: true }); copyFileSync(join(here, '1458c-built-from-names-this-tree.test.mjs'), join(t, '1458c.test.mjs')); return absent(process.execPath, [join(t, '1458c.test.mjs')]); }, words: /not a git repository/ },
 ];
 
 for (const { artifact, run, words } of TABLE) {
@@ -60,6 +60,9 @@ const EXEMPT = {
   'ops/deploy/deploy-tail.sh': 'the merge-and-deploy half: same, and it fails the release rather than passing',
   'ops/deploy/liveness.sh': 'given a sha and a served bundle; it reads the deployed tree, not the local one',
   'ops/deploy/tree-assert.sh': 'compares two shas inside the repository it is handed, and fails loudly',
+  'ops/deploy/deploy-all.sh': 'the entry point that runs the gate in the clone; a git failure there stops the release rather than passing it',
+  'dev/check.mjs': 'the local dev check: it warns and exits 0 without a repository unless VAGRO_GATE_STRICT=1, which is the documented behaviour for a developer command rather than a gate artifact',
+  'ops/deploy/suite.sh': 'the suite runner: it reads HEAD only to name the artifact gate-<sha>.json, and falls back to an empty sha rather than failing. Safe because merge-pr refuses an artifact whose sha does not match the head',
   'ops/deploy/preload-manifest.mjs': 'it does not block without a repo: it writes built_from=unknown, which liveness.sh treats as FAIL. The block is one step later, it is deliberate (tests/1424y pins it), and it is recorded here rather than silently accepted',
   'tests/1424y-liveness-proves-the-served-bundle.test.mjs': 'drives liveness.sh with a fixture bundle; its git use is inside the script it drives',
   'tests/1424y-preload-manifest.test.mjs': 'drives preload-manifest.mjs in a temp repo it creates itself',
@@ -71,7 +74,7 @@ const EXEMPT = {
 
 /* the enumeration: every file that invokes git, and nothing silently outside the two lists */
 {
-  const files = execSync("grep -rlE \"(execFileSync\\('git'|execSync\\('git|git -C |git rev-parse|git show|git cat-file|git diff|git merge-base)\" tests ops --include='*.mjs' --include='*.sh'", { cwd: root, encoding: 'utf8' })
+  const files = execSync("grep -rlE \"(execFileSync\\('git'|execSync\\('git|spawnSync\\('git|git -C |git rev-parse|git show|git cat-file|git diff|git merge-base|git rev-list|git status|git log )\" tests ops dev --include='*.mjs' --include='*.sh'", { cwd: root, encoding: 'utf8' })
     .split('\n').filter(Boolean).sort();
   const covered = new Set([...TABLE.map((t) => t.artifact), ...Object.keys(EXEMPT)]);
   const missing = files.filter((f) => !covered.has(f));
