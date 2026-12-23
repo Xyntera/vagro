@@ -262,7 +262,7 @@ fi
 # database test was skipping, and the number was read as covering it. The suite now runs through ops/deploy/suite.sh, which prints a
 # single line carrying pass, fail AND skipped, and marks itself INCOMPLETE when anything skipped - which the gate allows (there is no
 # database here) but the line says so, so a report that quotes it cannot leave the skips out.
-cd "$G"; timeout "$SUITE_TIMEOUT" env -u DATABASE_URL NODE_OPTIONS='--import ./tests/support/no-remote-db.mjs' bash ops/deploy/suite.sh --allow-skips --out /tmp/lastsuite.txt > /tmp/suiteline.txt 2>&1; RC=$?
+cd "$G"; GATE_SHA="$SHA" timeout "$SUITE_TIMEOUT" env -u DATABASE_URL NODE_OPTIONS='--import ./tests/support/no-remote-db.mjs' GATE_SHA="$SHA" bash ops/deploy/suite.sh --allow-skips --out /tmp/lastsuite.txt > /tmp/suiteline.txt 2>&1; RC=$?
 SUITELINE=$(grep -E "^suite pass=" /tmp/suiteline.txt | tail -1)
 PASS=$(echo "$SUITELINE" | sed -E 's/.*pass=([0-9]+).*/\1/'); FAIL=$(echo "$SUITELINE" | sed -E 's/.*fail=([a-z0-9]+).*/\1/')
 echo "gate run on $SHA: ${SUITELINE:-suite pass=? fail=? skipped=? VERDICT=NO-LINE} exit=$RC"

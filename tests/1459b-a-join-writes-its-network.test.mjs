@@ -20,7 +20,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(here);
 const dir = mkdtempSync(join(tmpdir(), 'joinip-'));
 const port = 8971 + (process.pid % 100);
-const env = { PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), DATA_FILE: join(dir, 'data.json'), PGSSL: 'false' };
+/* #1462 the hash refuses without a salt, so the test server carries one of the shape the real one has. Without it the join still
+   succeeds and the column stays empty - which is the behaviour the salt rule wants, and not the behaviour this test is proving. */
+const env = { PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), DATA_FILE: join(dir, 'data.json'), PGSSL: 'false', IP_HASH_SALT: 'f'.repeat(64) };
 const srv = spawn(process.execPath, ['server.js'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env });
 let log = '';
 srv.stdout.on('data', (d) => { log += String(d); });

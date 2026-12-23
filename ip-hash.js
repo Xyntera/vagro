@@ -27,11 +27,20 @@ const { createHash } = require('node:crypto');
 
 const LEN = 16;
 
-function ipHash(ip, salt = process.env.IP_HASH_SALT || '') {
+const SALT_RE = /^[0-9a-f]{32,}$/i; /* at least 128 bits of hex: shorter is not a secret, and a typo is not a salt */
+
+/* #1462 THE SALT MUST REFUSE RATHER THAN FALL BACK. Every case used to produce a well-formed hash - unset, empty, the literal string
+   'undefined', malformed, three characters - so an unsalted row and a salted one were indistinguishable, and `ipHashWrites {ok:42}`
+   could not tell a reader which they were looking at. Now: no salt, no hash. The caller counts the refusal, the join still completes,
+   and the column is empty rather than wrong. */
+function saltOk(salt) { return typeof salt === 'string' && SALT_RE.test(salt.trim()); }
+
+function ipHash(ip, salt = process.env.IP_HASH_SALT) {
   if (typeof ip !== 'string') return null;
   const addr = ip.trim();
   if (!addr) return null;
-  return createHash('sha256').update(`${salt}|${addr}`).digest('hex').slice(0, LEN);
+  if (!saltOk(salt)) return null;
+  return createHash('sha256').update(`${salt.trim()}|${addr}`).digest('hex').slice(0, LEN);
 }
 
-module.exports = { ipHash, LEN };
+module.exports = { ipHash, saltOk, LEN };

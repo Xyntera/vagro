@@ -60,6 +60,7 @@ const EXEMPT = {
   'ops/deploy/deploy-tail.sh': 'the merge-and-deploy half: same, and it fails the release rather than passing',
   'ops/deploy/liveness.sh': 'given a sha and a served bundle; it reads the deployed tree, not the local one',
   'ops/deploy/tree-assert.sh': 'compares two shas inside the repository it is handed, and fails loudly',
+  'ops/deploy/suite.sh': 'the suite runner: it reads HEAD only to name the artifact gate-<sha>.json, and falls back to an empty sha rather than failing. Safe because merge-pr refuses an artifact whose sha does not match the head',
   'ops/deploy/preload-manifest.mjs': 'it does not block without a repo: it writes built_from=unknown, which liveness.sh treats as FAIL. The block is one step later, it is deliberate (tests/1424y pins it), and it is recorded here rather than silently accepted',
   'tests/1424y-liveness-proves-the-served-bundle.test.mjs': 'drives liveness.sh with a fixture bundle; its git use is inside the script it drives',
   'tests/1424y-preload-manifest.test.mjs': 'drives preload-manifest.mjs in a temp repo it creates itself',

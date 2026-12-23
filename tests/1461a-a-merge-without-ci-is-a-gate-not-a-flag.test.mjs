@@ -29,13 +29,18 @@ const run = (args, extraEnv = {}) => {
   try {
     return { code: 0, out: execFileSync('bash', [script, '874', sha, ...args], {
       cwd: root, encoding: 'utf8',
-      env: { PATH: process.env.PATH, HOME: process.env.HOME, API: 'file://' + dir, GH_TOKEN: 'x', WAIT_SECONDS: '8', ...extraEnv },
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, API: 'file://' + dir, GH_TOKEN: 'x', WAIT_SECONDS: '8', GATE_ARTIFACT_DIR: artDir, ...extraEnv },
     }) };
   } catch (e) {
     return { code: e.status === undefined ? 1 : e.status, out: String(e.stdout || '') + String(e.stderr || '') };
   }
 };
 const GOOD = 'GATE GREEN for ' + sha + ' (suite pass=801 fail=0 skipped=3)';
+/* #1462 THE GATE WRITES THE ARTIFACT AND THE MERGE READS IT: a typed line is a claim, a file is provenance */
+const artDir = join('/tmp', 'gate-art-' + process.pid);
+mkdirSync(artDir, { recursive: true });
+const artifact = (obj) => writeFileSync(join(artDir, 'gate-' + sha + '.json'), JSON.stringify(obj));
+const FRESH = { sha, pass: 801, fail: '0', skipped: '3', at: new Date().toISOString(), verdict: 'green' };
 
 /* no reason: a merge that cannot say why it had no CI does not happen */
 {
@@ -44,18 +49,12 @@ const GOOD = 'GATE GREEN for ' + sha + ' (suite pass=801 fail=0 skipped=3)';
   assert.match(r.out, /needs --reason/);
 }
 
-/* a gate line from an earlier head is not a green for this one */
+/* the commit body must still quote THIS head's line, even when the artifact is good */
 {
+  artifact(FRESH);
   const r = run(['--no-ci', '--reason', 'CI down', '--gate-line', 'GATE GREEN for deadbeefdeadbeefdeadbeefdeadbeefdeadbeef (suite pass=1 fail=0)']);
   assert.equal(r.code, 1, r.out.trim());
-  assert.match(r.out, /fresh GATE GREEN for THIS head/);
-}
-
-/* a gate line that reports failures does not pass */
-{
-  const r = run(['--no-ci', '--reason', 'CI down', '--gate-line', 'GATE GREEN for ' + sha + ' (suite pass=798 fail=2)']);
-  assert.equal(r.code, 1, r.out.trim());
-  assert.match(r.out, /reports a failure/);
+  assert.match(r.out, /must still quote this head's line/);
 }
 
 /* the exception expires on its own date, whatever CI is doing */
@@ -65,8 +64,41 @@ const GOOD = 'GATE GREEN for ' + sha + ' (suite pass=801 fail=0 skipped=3)';
   assert.match(r.out, /expired on 20260101/);
 }
 
+/* no artifact: the typed line alone is a claim, not provenance */
+{
+  rmSync(join(artDir, 'gate-' + sha + '.json'), { force: true });
+  const r = run(['--no-ci', '--reason', 'CI down', '--gate-line', GOOD]);
+  assert.equal(r.code, 1, r.out.trim());
+  assert.match(r.out, /no gate artifact .* A typed GATE GREEN line is a claim, not provenance/);
+}
+
+/* an artifact for a different head */
+{
+  artifact({ ...FRESH, sha: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef' });
+  const r = run(['--no-ci', '--reason', 'CI down', '--gate-line', GOOD]);
+  assert.equal(r.code, 1, r.out.trim());
+  assert.match(r.out, /the gate artifact names deadbeef/);
+}
+
+/* an artifact that reports failures */
+{
+  artifact({ ...FRESH, fail: '2' });
+  const r = run(['--no-ci', '--reason', 'CI down', '--gate-line', GOOD]);
+  assert.equal(r.code, 1, r.out.trim());
+  assert.match(r.out, /the gate artifact reports fail=2/);
+}
+
+/* an artifact older than this run */
+{
+  artifact({ ...FRESH, at: new Date(Date.now() - 7 * 3600 * 1000).toISOString() });
+  const r = run(['--no-ci', '--reason', 'CI down', '--gate-line', GOOD]);
+  assert.equal(r.code, 1, r.out.trim());
+  assert.match(r.out, /older than six hours/);
+}
+
 /* every condition met: it announces the merge, and is stopped only by the file:// API refusing the PUT */
 {
+  artifact(FRESH);
   const r = run(['--no-ci', '--reason', 'Actions stopped on a billing failure', '--gate-line', GOOD]);
   assert.match(r.out, new RegExp('MERGE WITHOUT CI: ' + sha), 'the line a report can quote: ' + r.out.trim());
   assert.match(r.out, /reason=Actions stopped on a billing failure/);

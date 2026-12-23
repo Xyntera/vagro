@@ -36,6 +36,13 @@ if [ "$fail" != "0" ]; then
   bash "$(dirname "$0")/print-failures.sh" "$out"
   exit 1
 fi
+# #1462 THE VERDICT AS AN ARTIFACT, because a string a caller types is a claim and a file the gate writes is provenance. The no-CI
+# merge reads this file instead of trusting a pasted line: it carries the sha the suite actually ran on, the counts, and a timestamp.
+GATE_SHA_JSON="${GATE_SHA:-$(git rev-parse HEAD 2>/dev/null || echo '')}"
+printf '{"sha":"%s","pass":%s,"fail":"%s","skipped":"%s","at":"%s","verdict":"%s"}\n' \
+  "$GATE_SHA_JSON" "${pass:-0}" "$fail" "$skip" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$( [ "$fail" = "0" ] && echo green || echo red )" \
+  > "${GATE_ARTIFACT_DIR:-/tmp}/gate-${GATE_SHA_JSON}.json" 2>/dev/null || true
+
 if [ "$skip" != "0" ] && [ "$allow_skips" = "0" ]; then
   echo "suite pass=$pass fail=$fail skipped=$skip VERDICT=INCOMPLETE"
   echo "suite.sh: $skip test(s) skipped and this caller does not allow skips - a skipped test is not a passing test"
