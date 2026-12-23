@@ -3147,7 +3147,7 @@ async function handleApi(req, res, url, parts) {
         rowsExcludedAsRig: operator ? await store.rigSplit().then((r) => rigSplitView(r)).catch(() => null) : null,
         note: 'peopleSince is certain; peopleBeforeCutoff is a floor - accounts that carry evidence recorded when they were classified, so at least that many people; unknownOlder is neither, and nothing in this response adds the buckets together',
       });
-    } catch { return send(res, 200, { since: PEOPLE_SINCE, peopleSince: null, unknownOlder: null, markedRigs: null, rowsExcludedAsRig: null, note: 'counts unavailable: the database did not answer, so every count here is null rather than zero' }); }
+    } catch { return send(res, 200, { since: PEOPLE_SINCE, peopleSince: null, peopleBeforeCutoff: null, peopleBeforeCutoffIsAFloor: null, peopleBeforeEvidence: null, unknownOlder: null, markedRigs: null, rowsExcludedAsRig: null, note: 'counts unavailable: the database did not answer, so every count here is null rather than zero' }); } /* #1454 every key the healthy body carries, as null: the third time this file has had a field that exists on one branch and not the other */
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
