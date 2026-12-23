@@ -5,13 +5,19 @@
    answer 404 (see ops/DEPLOY.md). The only thing between a wrong rule and permanent loss was that the rule is correct. This module
    is the second read.
 
-   WHAT IT IS. One row per day in `backup_snapshots`, holding the gzipped output of `pg_dump` for the whole database. Measured on
-   this app on 23 Dec 2026: **319,671 bytes gzipped** for a 14.5 MB database, covering all 32 tables including `positions`,
-   `funnel_sessions` and `join_views`. Thirty days is about 9 MB against a 1 GB plan.
+   WHAT IT IS. One row per day in `backup_snapshots`, holding the gzipped output of `pg_dump` for the database **except the snapshot
+   table itself** (`--exclude-table`, #1447 - including it made each day carry every previous day: 320,232 bytes, then 684,981, and
+   the ceiling on day five). Measured on this app on 23 Dec 2026: **319,909 bytes gzipped** for a 14.5 MB database, covering **32 of
+   the 33 tables** - everything but `backup_snapshots` - including `positions`, `funnel_sessions`, `join_views` and `players`, each
+   with its schema and its data block. Thirty days is about 9 MB against a 1 GB plan.
 
    WHAT IT IS NOT. It is not off-box, so it does not survive losing the database, and that is deliberate: the risk it answers is a
    bad DELETE, and a DELETE on `positions` does not touch a different table. It is not a git repository or a third-party bucket
    either - that would put player rows into git history, where they are effectively permanent.
+
+   AND IT DOES NOT CARRY ITS OWN HISTORY. Restoring one of these dumps into a fresh database rebuilds the data but not the series:
+   the new database starts at day one, because the dumps are the one table the dump does not contain. Obvious to whoever wrote the
+   exclusion, invisible to whoever reads this in six weeks, so it is written here.
 
    THE RULE THAT MATTERS MOST: `backup_snapshots` is PROTECTED. Every deleting path consults PROTECTED_TABLES before it runs, by
    name, in one place, and `tests/1443zh` fails if any rule - existing or invented - can reach it. A snapshot a sweep can delete is
@@ -42,7 +48,7 @@ const normalise = (table) => String(table).trim().replace(/"/g, '').split('.').p
 const isProtected = (table) => PROTECTED_TABLES.includes(normalise(table));
 
 const KEEP_DAYS = 30;
-/* A ceiling on a mistake, not a target. The whole database dumps to ~312 KB; a snapshot twenty times that is a signal that
+/* A ceiling on a mistake, not a target. The database without its snapshots dumps to ~320 KB; a snapshot twenty times that is a signal that
    something changed (a table grew, a blob landed), not something to absorb quietly. Over the ceiling the snapshot is refused,
    nothing is written, and the failure is named. */
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -55,7 +61,7 @@ const DDL = `CREATE TABLE IF NOT EXISTS ${SNAPSHOT_TABLE} (
 )`;
 
 /* The default dump. `pg_dump` is present on this app's dyno (PostgreSQL 18.7, verified 23 Dec 2026) and writes a consistent
-   snapshot of the whole database; gzip -9 because the output is text and compresses about 45x. */
+   snapshot of the database except the snapshot table; gzip -9 because the output is text and compresses about 45x. */
 async function dumpDatabase(connectionString = process.env.DATABASE_URL) {
   /* #1447 THE SNAPSHOT TABLE IS EXCLUDED FROM THE SNAPSHOT, or every day carries every previous day inside it: day one was
      320,232 bytes, day two was 684,981 - the dump of a database that now contains day one's dump - and the 8 MB ceiling would have
