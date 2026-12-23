@@ -56,13 +56,14 @@ function readMergeAudit(dir = __dirname) {
     const a = JSON.parse(readFileSync(join(dir, 'public/dist/merge-audit.json'), 'utf8'));
     return {
       count: typeof a.count === 'number' ? a.count : null,
+      newestUnprovenSha: a.newestUnprovenSha || null, /* #1462g the newest merge the count includes, so the number is readable alone */
       oldestUnprovenAt: a.oldestUnprovenAt || null,
       newestUnprovenAt: a.newestUnprovenAt || null,
       merges: Array.isArray(a.merges) ? a.merges.slice(0, 20) : [],
       note: a.note || null,
     };
   } catch (e) {
-    return { count: null, oldestUnprovenAt: null, newestUnprovenAt: null, merges: [], note: `merge-audit.json could not be read (${str(e, 'code') || 'no-code'}), so merges without a green suite were NOT measured here` };
+    return { count: null, newestUnprovenSha: null, oldestUnprovenAt: null, newestUnprovenAt: null, merges: [], note: `merge-audit.json could not be read (${str(e, 'code') || 'no-code'}), so merges without a green suite were NOT measured here` };
   }
 }
 
