@@ -160,7 +160,10 @@ and every one arrived unmarked, because a CDP-driven page sends no headers unles
 them anyway (`%HeadlessChrome%`), which is why the numbers stayed readable, **but the cohort query in `/home/sandbox/cohort.js`
 does not apply that CTE and would have counted them as people.** They were marked afterwards by user agent
 (`UPDATE players SET test_marker='rig' WHERE ua LIKE '%HeadlessChrome%' AND test_marker IS NULL`, 7 rows, reversible because the
-UA stays), and `ops/rig/lib/cdp.mjs` now makes a CDP driver send the marking headers before its first navigation.
+UA stays). `ops/rig/lib/cdp.mjs` exists so a CDP driver can send the same marking headers before its first navigation, **but it
+has no callers in this repository**: the in-tree rigs call `markHeaders` directly, and the drivers that joined unmarked were ad-hoc
+scripts outside the tree. **The marker therefore still depends on each driver remembering**, and the check that catches a forgetful
+one is after the fact: `SELECT count(*) FROM players WHERE test_marker IS NULL AND ua LIKE '%HeadlessChrome%'` must be 0 after a run.
 
 The lesson is the one this file keeps relearning: **the cohort filter is only as good as the marker, and a filter that names
 "not a person" by absence is measuring the marker's coverage, not the player's existence.**
