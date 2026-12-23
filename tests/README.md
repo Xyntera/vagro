@@ -18,8 +18,22 @@ Three pins went red on 23 December 2026 for the same reason, and none of them wa
 The difference between a fixed pin and a good one is **ownership**: all three pinned something the test did not own. Syntax cannot
 tell them apart — two lint rules were prototyped and neither worked — so this is a sentence rather than a check.
 
-One narrow rule does work and lives in `1451zh-a-source-pin-may-name-one-thing.test.mjs`: **no source pin may assert a literal
-HTTP status inside a `send(res, …)` call.** Pin the payload, or the decision that produces the status, not the number.
+**A lint for this cannot work, and three attempts proved it.** The third tried to catch the one pin that actually broke — a payload
+pin that included the literal `200` in front of `send(res, …)` — and it flagged **ten legitimate pins** in the same suite (`1375`,
+`1385`, `1388`, `1406`, `1412`, `1413`, `1433zh`), each asserting a *route's refusal status* (`429`, `422`, `409`, `404`, `400`,
+`500`) and each exactly the thing that test exists to protect. The difference is ownership, not syntax: one pins a number it chose,
+the other pinned a number that was context. Nothing in the text says which is which, which is why the reviewer's two prototypes
+failed as well and why this is a sentence rather than a check.
+
+So: **pin the payload, or the decision that produces the status, not a number you did not choose.**
+
+Two earlier attempts, recorded so nobody rebuilds them: a rule on `send(res, <3 digits>` missed the real pin because a source pin is
+a **regex literal** and writes `send\\(res,`; and a version that handled the escaping still missed it, because the real status was
+the alternation `(200|healthStatus\\(db\\))`.
+
+**Fixtures come from the artifact.** A fixture retyped from the real line can be retyped wrong — the third attempt's "exact pre-#865
+pin" had the alternation quietly dropped, and the rule only appeared to work because of the edit. Read fixtures with
+`git show <sha>:<path>`, never by typing them again.
 
 ## Two other conventions that cost us time
 
