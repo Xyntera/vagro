@@ -1036,6 +1036,9 @@ function initJson(file) {
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
+    /* #1446 EVERY METHOD HERE IS DECLARED WITH NO PARAMETERS, so a signature drift between this store and the postgres one cannot
+       show up in a dev run - and a dev run therefore proves nothing about signatures. Harmless while these do nothing; worth knowing
+       before trusting a green dev session. */
     async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
@@ -3175,7 +3178,7 @@ const FUNNEL_RETENTION_DAYS = 30; /* #310 the funnel only needs recent sessions;
 /* #310 one sweeper per cluster, on its own clock, not on a login's. The lock is transaction-scoped so it is released on
    commit or rollback whatever happens, and SET LOCAL only means anything inside that transaction - outside one Postgres
    ignores it, which is how the first version of this both ignored the timeout and could strand the lock. */
-let funnelSweepTimer = setInterval(() => { funnelSweep().catch((err) => { sweepState.failures++; sweepState.lastError = dbErrorCode(err); console.error('funnel sweep rejected:', describe(err)); }); }, 3600000); if (funnelSweepTimer.unref) funnelSweepTimer.unref(); /* #310 hourly, off the request path */
+let funnelSweepTimer = setInterval(() => { funnelSweep().catch((err) => { sweepState.failures++; sweepState.lastError = dbErrorCode(err); console.error('funnel sweep rejected:', str(err, 'code') || 'no-code', describe(err)); }); }, 3600000); if (funnelSweepTimer.unref) funnelSweepTimer.unref(); /* #310 hourly, off the request path */
 async function funnelSweep() {
   let c = null;
   try {
@@ -3192,7 +3195,7 @@ async function funnelSweep() {
     }
     await c.query('COMMIT');
     sweepState.runs++; sweepState.lastOkAt = new Date().toISOString();
-  } catch (err) { sweepState.failures++; sweepState.lastError = dbErrorCode(err); console.error('funnel sweep failed (retention and unended sessions wait for the next hour):', describe(err)); try { if (c) await c.query('ROLLBACK'); } catch { /* the release in finally is what matters */ } }
+  } catch (err) { sweepState.failures++; sweepState.lastError = dbErrorCode(err); console.error('funnel sweep failed (retention and unended sessions wait for the next hour):', str(err, 'code') || 'no-code', describe(err)); try { if (c) await c.query('ROLLBACK'); } catch { /* the release in finally is what matters */ } }
   finally { if (c) { try { c.release(); } catch { /* already released */ } } }
 }
 const arrivalCity = new Map(); /* #369 what the arrival row currently says for a player: the only honest "first city" test, since the players column is defaulted */ // playerId -> { city, t } of last ping (stage-show host grace is per show city)
@@ -3272,9 +3275,9 @@ async function main() {
            broken dump would delete rows while the health field showed `failures: 1` beside rows already gone. Loud, not destructive. */
         let snapOk = false;
         try { const s = await snapshotOnce({ query: store.pruneQuery }); backupState.runs++; backupState.lastOkAt = new Date().toISOString(); backupState.bytes = s.bytes; snapOk = true; }
-        catch (e) { backupState.failures++; backupState.lastError = dbErrorCode(e); console.error('snapshot failed, so this sweep counts and deletes nothing:', describe(e).slice(0, 140)); }
+        catch (e) { backupState.failures++; backupState.lastError = dbErrorCode(e); console.error('snapshot failed, so this sweep counts and deletes nothing:', str(e, 'code') || 'no-code', describe(e).slice(0, 140)); }
         try { await pruneOnce({ query: store.pruneQuery, dryRun: dryRun || !snapOk }); pruneState.runs++; pruneState.lastOkAt = new Date().toISOString(); pruneState.degraded = !snapOk; } /* #1443 degraded says in the place an operator is looking that this run counted without a copy, instead of asking them to correlate dbPrune with dbBackup at 3am */ /* #1440 not `pool`: that name lives inside initPostgres and does not exist out here */
-        catch (e) { pruneState.failures++; pruneState.lastError = dbErrorCode(e); console.error('prune failed:', describe(e).slice(0, 140)); }
+        catch (e) { pruneState.failures++; pruneState.lastError = dbErrorCode(e); console.error('prune failed:', str(e, 'code') || 'no-code', describe(e).slice(0, 140)); }
       };
       setTimeout(prune, 120 * 1000).unref();
       setInterval(prune, +process.env.PRUNE_SWEEP_MS > 0 ? +process.env.PRUNE_SWEEP_MS : 24 * 60 * 60 * 1000).unref();
