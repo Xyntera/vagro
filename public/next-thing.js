@@ -16,8 +16,19 @@ export const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a land
 /* `n` is the shape goalState() stores: { collect: 3, stamp: 1, ... }. `opts.streak` is the player's current streak in days.
    Returns { key, line, sub, left } - always an object, never null, so a caller cannot end up with an empty card. */
 export function nextThing(goals, n, opts = {}) {
-  const list = Array.isArray(goals) ? goals : GOALS;
+  const raw = Array.isArray(goals) ? goals : GOALS;
   const counts = n && typeof n === 'object' ? n : {};
+  /* #1464 ONLY A GOAL THE PLAYER CAN ACTUALLY FINISH TONIGHT. `goalOffered` already decides the day's set - "Say hello in chat" needs
+     another player online, "Stamp a landmark" needs a city with a landmark in it - and a card that names one of those at 3:59 names
+     something unreachable, which is worse than saying nothing. `opts.offered` is that predicate; without it the list is taken as-is,
+     so a caller that has no notion of availability still gets a line rather than an error. */
+  const offered = typeof opts.offered === 'function' ? opts.offered : null;
+  const list = offered ? raw.filter((g) => { try { return !!offered(g); } catch { return false; } }) : raw;
+  if (!list.length) {
+    /* nothing is available: say the true thing rather than name a goal that cannot be done */
+    const streak0 = Math.max(0, Number(opts.streak) || 0);
+    return { key: 'streak', line: 'Tomorrow: keep the streak', sub: streak0 > 0 ? streak0 + (streak0 === 1 ? ' day' : ' days') + ' in a row' : 'Come back tomorrow to start one', left: 0 };
+  }
   /* #1462 THE LINE HAS TO BE TRUE. Naming a goal the player cannot reach tonight is worse than saying nothing, so the card names
      the one CLOSEST TO DONE rather than the first in the list: that is the goal whose remaining work is smallest, and therefore the
      one most likely to be reachable in the minutes the player still has. No goal here needs another player or a purchase; the only

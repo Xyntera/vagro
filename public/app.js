@@ -8,6 +8,8 @@ import { setCitySize } from '/cities.js'; /* #357 measurement hook: lets dev/cit
 import { createClipRecorder, pickClipMime } from '/cliprec.js';
 import { clearVehicleExit } from '/vehicle-exit.js';
 import { GOALS, nextThing } from '/next-thing.js'; /* #1462 what the game offers when the day's goals are done */
+/* #1464 the card must not name a goal the player cannot finish tonight, so it asks the same predicate the day's set uses */
+function nextThingNow() { const s = goalState(); return nextThing(GOALS, s.n || {}, { streak: state.account && state.account.streak, offered: goalOffered }); }
 import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
