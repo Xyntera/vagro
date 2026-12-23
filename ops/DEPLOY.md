@@ -205,6 +205,11 @@ and deletes nothing. Check that before anything else: `heroku config:get PRUNE -
 — and a `DELETE` on `positions` does not touch a different table. It does **not** survive losing the database, and that is the
 trade: the alternative was a private git repository, which puts player rows into git history where they are effectively permanent.
 
+**Both timers are boot-relative.** The snapshot and the prune run from a `setTimeout(…, 120 * 1000)` after boot, the funnel sweep
+from an hourly `setInterval` started at boot, so **every deploy resets them**. `dbBackup.runs: 0` or `dbSweep.runs: 0` in the hour
+after a deploy is the clock, not a failure; the fields only mean something once the interval since the deploy's boot time exceeds
+their period.
+
 **`backup_snapshots` is protected.** `prune.js` asks `isProtected(rule.table)` for every rule before it counts anything, so no rule
 can reach it, and `tests/1443zh` hands the sweep a rule aimed at **every table in the database** and fails if one `DELETE` names the
 snapshot table. A snapshot a sweep can delete is not a backup.
