@@ -50,5 +50,14 @@ assert.equal(audit.merges.length, audit.count, 'the list and the count are the s
   assert.match(missing.note, /NOT measured/, 'and the note refuses the reading a null invites: ' + missing.note);
 }
 
+/* #1462g THE COUNT SAYS WHAT IT COUNTS TO. "count 8" could be 8-as-merged-history or 8-as-a-head-that-predates the newest merge
+   it lists, and telling them apart took a second fetch and a comparison. rev is the commit the file was built for. */
+{
+  assert.equal(typeof audit.rev, 'string', 'the payload names the commit it counts to: ' + JSON.stringify(Object.keys(audit)));
+  assert.match(audit.rev, /^[0-9a-f]{40}$/, 'and it is a full sha, not a branch name: ' + audit.rev);
+  const head = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  assert.equal(audit.rev, head, 'it is the commit the audit was built on');
+}
+
 rmSync(dir, { recursive: true, force: true });
 console.log('merges without a green suite: ok');

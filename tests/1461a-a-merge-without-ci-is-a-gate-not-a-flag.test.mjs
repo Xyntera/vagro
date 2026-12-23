@@ -26,6 +26,10 @@ mkdirSync(join(dir, 'commits', sha), { recursive: true });
 mkdirSync(join(dir, 'pulls'), { recursive: true });
 const prState = (obj) => writeFileSync(join(dir, 'pulls', '874'), JSON.stringify(obj));
 prState({ state: 'open', merged: false });
+/* #1462g the exception has to prove CI is broken: the script reads the repo's most recent completed workflow run */
+mkdirSync(join(dir, 'actions'), { recursive: true });
+const lastRun = (obj) => writeFileSync(join(dir, 'actions', 'runs'), JSON.stringify(obj));
+lastRun({ workflow_runs: [{ id: 990, status: 'completed', conclusion: 'failure', created_at: '2026-12-23T11:00:00Z' }] });
 /* a captured CI failure: exactly the state a billing outage produces */
 writeFileSync(join(dir, 'commits', sha, 'check-runs'), readFileSync(join(here, 'fixtures/check-runs-failed.json'), 'utf8'));
 
@@ -138,5 +142,26 @@ const FRESH = { sha, pass: 801, fail: '0', skipped: '3', at: new Date().toISOStr
   assert.match(s, /\$GATELINE/, 'and the gate line verbatim');
 }
 
-rmSync(dir, { recursive: true, force: true });
 console.log('a merge without CI is a gate, not a flag: ok');
+/* #1462g CI WORKING SHUTS THE EXCEPTION, whatever the date says. A head pushed before the first successful run could otherwise
+   still go through --no-ci after Actions came back: the exception closed for some heads and not others, decided by timing. */
+{
+  artifact(FRESH);
+  lastRun({ workflow_runs: [{ id: 991, status: 'completed', conclusion: 'success', created_at: '2026-12-23T12:00:00Z' }] });
+  const r = run(['--no-ci', '--reason', 'CI down', '--gate-line', GOOD]);
+  assert.equal(r.code, 1, r.out.trim());
+  assert.match(r.out, /concluded success, so CI works/);
+  assert.match(r.out, /991/, 'and it names the run it read');
+  lastRun({ workflow_runs: [{ id: 990, status: 'completed', conclusion: 'failure', created_at: '2026-12-23T11:00:00Z' }] });
+}
+/* and a check that could not run is not a pass */
+{
+  artifact(FRESH);
+  rmSync(join(dir, 'actions', 'runs'), { force: true });
+  const r = run(['--no-ci', '--reason', 'CI down', '--gate-line', GOOD]);
+  assert.equal(r.code, 1, r.out.trim());
+  assert.match(r.out, /could not read the most recent completed workflow run/);
+  lastRun({ workflow_runs: [{ id: 990, status: 'completed', conclusion: 'failure', created_at: '2026-12-23T11:00:00Z' }] });
+}
+
+rmSync(dir, { recursive: true, force: true });
