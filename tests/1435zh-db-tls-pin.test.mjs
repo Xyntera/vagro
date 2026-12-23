@@ -19,7 +19,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
-const { sslFor, readCa } = require('../pg-ssl.js');
+const { sslFor, readCa, describeSsl, checkServerCert } = require('../pg-ssl.js');
 
 const PEM = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----';
 
@@ -31,7 +31,12 @@ const pinned = sslFor({ PGSSL_CA: PEM });
 assert.equal(pinned.rejectUnauthorized, true, 'a CA turns verification on');
 assert.equal(pinned.ca, PEM, 'and the CA is the one given');
 assert.equal(sslFor({ PGSSL_CA: PEM.replace(/\n/g, '\\n') }).rejectUnauthorized, true, 'a PEM stored with literal \\n still pins');
-assert.equal(sslFor({ PGSSL_CA: '/no/such/ca.pem' }).rejectUnauthorized, false, 'a path that does not resolve is not a pin');
+/* #1437 a configured CA that cannot be read REFUSES TO START rather than quietly connecting unpinned: a pin that is not a pin is
+   worse than no pin, because it is believed */
+assert.throws(() => sslFor({ PGSSL_CA: '/no/such/ca.pem' }), /refusing to start/, 'an unreadable PGSSL_CA throws');
+for (const f of ['off', 'OFF', ' Off ', 'false', '0', 'no'])
+  assert.equal(sslFor({ PGSSL_VERIFY: f, PGSSL_CA: PEM }).rejectUnauthorized, false, 'the rollback is case-insensitive and trimmed: ' + JSON.stringify(f));
+assert.equal(sslFor({ PGSSL_VERIFY: 'on', PGSSL_CA: PEM }).rejectUnauthorized, true, 'and anything else leaves the pin on');
 assert.equal(readCa(''), null, 'and an empty value is no CA');
 
 /* ---- the server uses it ---- */
@@ -43,7 +48,9 @@ assert.ok(!/rejectUnauthorized: false\s*\}/.test(server), 'the inline accept-any
 /* ---- and the pin can fail: a real handshake against a certificate we do not trust ---- */
 const dir = mkdtempSync(join(tmpdir(), 'tls-'));
 const key = join(dir, 'key.pem'), crt = join(dir, 'crt.pem');
-execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', crt, '-days', '1', '-subj', '/CN=not-the-database'], { stdio: 'ignore' });
+/* with a SAN, because a modern TLS stack ignores CN entirely: a certificate without one fails the hostname check for every host,
+   which would make the "names the host it was made for" assertion below pass for the wrong reason */
+execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', crt, '-days', '1', '-subj', '/CN=not-the-database', '-addext', 'subjectAltName=DNS:not-the-database'], { stdio: 'ignore' });
 const { readFileSync: read } = await import('node:fs');
 const tlsServer = createServer({ key: read(key), cert: read(crt) }, (req, res) => res.end('hello'));
 await new Promise(r => tlsServer.listen(0, '127.0.0.1', r));
@@ -66,4 +73,12 @@ const unpinned = await attempt({ ...sslFor({}) });
 assert.equal(unpinned.ok, true, 'while the old setting connects anyway: ' + JSON.stringify(unpinned));
 
 tlsServer.close();
+/* #1437 the boot line, and the hostname question answered from the certificate the server presents */
+assert.match(describeSsl(sslFor({})), /accepting ANY/, 'the mode is sayable in words');
+assert.match(describeSsl(sslFor({ PGSSL_CA: read(crt, 'utf8') })), /verifying the server certificate/, 'and so is the pin');
+assert.equal(describeSsl(false), 'TLS off (PGSSL=false)', 'and TLS off');
+const leaf = execFileSync('openssl', ['x509', '-in', crt, '-noout'], { encoding: 'utf8' });
+assert.equal(checkServerCert(read(crt, 'utf8'), 'not-the-database').ok, true, 'the presented certificate names the host it was made for');
+assert.equal(checkServerCert(read(crt, 'utf8'), 'the-real-host').ok, false, 'and fails for a host it does not name: ' + JSON.stringify(checkServerCert(read(crt, 'utf8'), 'the-real-host')));
+
 console.log('db tls pin: the rule is one place, the rollback is a config value, and an untrusted certificate is refused');
