@@ -19,8 +19,8 @@
    live outside the tree (a voice run, two render runs and a probe, all in /tmp, gone). A helper the driver has to remember to
    import is a convention, not a guarantee - exactly what #1424y said about rigs one layer out. The list of drivers that exist is:
    ops/rig/{collectgate,reachability,returnline}.mjs (marked, in-tree) and the ad-hoc CDP scripts an agent writes per task (not in
-   the tree, not enforced). The only reliable check is after the fact: `SELECT count(*) FROM players WHERE test_marker IS NULL AND
-   ua LIKE '%HeadlessChrome%'` must be 0 after a run, and a non-zero answer is a driver that did not call this. */
+   the tree, not enforced). The only reliable check is after the fact, and it is a program, not a sentence:
+   `DATABASE_URL=... node ops/rig/unmarked-check.mjs` exits non-zero when an unmarked headless account exists. */
 import { markHeaders } from './mark.mjs';
 
 export async function markTarget(send, sessionId, tag) {

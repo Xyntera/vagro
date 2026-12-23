@@ -29,7 +29,8 @@ import { GOALS } from '../public/next-thing.js';
 const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.url)), 'utf8');
 const html = readFileSync(fileURLToPath(new URL('../public/index.html', import.meta.url)), 'utf8');
 
-const SHOW = 'function showNextThing(variant) ' + bodyOf(app, 'function showNextThing(variant)');
+const SHOW = 'function showNextThing(variant) ' + bodyOf(app, 'function showNextThing(variant)')
+  + '\n' + 'function hideNextThing() ' + bodyOf(app, 'function hideNextThing()');
 const GO = 'function nextThingGo(key) ' + bodyOf(app, 'function nextThingGo(key)')
   + '\n' + 'function nextThingGoLabel(key) ' + bodyOf(app, 'function nextThingGoLabel(key)');
 
