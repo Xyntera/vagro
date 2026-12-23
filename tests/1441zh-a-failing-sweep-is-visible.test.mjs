@@ -23,8 +23,8 @@ assert.match(src, /funnelSweep\(\)\.catch\(\(err\)\s*=>\s*\{[^}]*sweepState\.fai
   'the timer catch records the failure and logs it');
 
 /* the sweep's own catch does the same - a rollback is not a report */
-assert.match(src, /catch \(err\) \{ sweepState\.failures\+\+; sweepState\.lastError = dbErrorCode\(err\); console\.error\('funnel sweep failed[^']*', describe\(err\)\);/,
-  'funnelSweep records the failure and logs it');
+assert.match(src, /catch \(err\) \{ sweepState\.failures\+\+; sweepState\.lastError = dbErrorCode\(err\); console\.error\('funnel sweep failed[^']*', str\(err, 'code'\)[^,]*, describe\(err\)\);/,
+  'funnelSweep records the failure and logs it, with the SQLSTATE (#1446)');
 
 /* a run that succeeds says so, so "no failures" and "never ran" are different states */
 assert.match(src, /sweepState\.runs\+\+; sweepState\.lastOkAt = new Date\(\)\.toISOString\(\);/, 'a completed sweep stamps itself');
