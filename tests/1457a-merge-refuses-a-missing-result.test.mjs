@@ -34,6 +34,9 @@ const sha = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
 const serve = (body) => {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(join(dir, 'commits', sha), { recursive: true });
+  mkdirSync(join(dir, 'pulls'), { recursive: true });
+  /* #1463 the script reads the PR before the PUT now, so every case serves an open, unmerged one */
+  writeFileSync(join(dir, 'pulls', '870'), JSON.stringify({ state: 'open', merged: false }));
   writeFileSync(join(dir, 'commits', sha, 'check-runs'), body);
 };
 const merge = (body) => {
