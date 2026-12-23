@@ -52,7 +52,12 @@ const sweepState = { runs: 0, failures: 0, lastOkAt: null, lastError: null }; /*
 const BUILD_INFO = require('./build-info.js').readBuild(); /* #1458 what is deployed, readable from the health body by anyone */
 const { pruneNote } = require('./health-notes.js');
 const { ipHash } = require('./ip-hash.js'); /* #1459 the network a player joined from, as a salted hash and never as an address */
-const ipHashWrites = { failed: 0 }; /* #1459 joins whose network could not be recorded - counted rather than swallowed */
+const ipHashWrites = { ok: 0, failed: 0 }; /* #1459 joins whose network was recorded, and joins where it was not - a silent catch is an
+   absence-of-evidence generator, and absence of evidence is the thing this build keeps being wrong about */
+/* #1459 THE SAME FOR THE REFUSAL RECORD. `recordJoinRefusal(...).catch(() => {})` makes "nothing was refused" and "the write failed"
+   the same observation. The in-memory counters above it say a refusal happened; this says whether the row landed. Two independent
+   records of one event is the only way to tell a quiet table from a broken write. */
+const joinRefusalWrites = { ok: 0, failed: 0 };
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { recordCollectTotals } = require('./collect-totals');
 const { createLegacyCounter } = require('./legacy-collects'); /* #243 who is using the legacy collect path, bounded, counts only */ /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
@@ -1796,13 +1801,13 @@ async function handleApi(req, res, url, parts) {
     if (!joinIsMarked) {
       if (!hit(joinGlobalRate, '*all', Date.now(), 3600000, JOIN_GLOBAL_MAX)) {
         joinRefused.global++;
-        store.recordJoinRefusal('global', clientIp(req)).catch(() => {});
+        store.recordJoinRefusal('global', clientIp(req)).then(() => { joinRefusalWrites.ok++; }).catch(() => { joinRefusalWrites.failed++; });
         console.warn('[JOIN_REFUSED] reason=global-ceiling ceiling=' + JOIN_GLOBAL_MAX + '/h refused_total=' + joinRefused.global);
         return send(res, 429, { error: 'the world is very busy right now, please try again in a few minutes' });
       }
       if (!bucket(joinBucketMap, clientIp(req), Date.now(), JOIN_BURST, JOIN_PER_HOUR)) {
         joinRefused.bucket++;
-        store.recordJoinRefusal('ip-bucket', clientIp(req)).catch(() => {});
+        store.recordJoinRefusal('ip-bucket', clientIp(req)).then(() => { joinRefusalWrites.ok++; }).catch(() => { joinRefusalWrites.failed++; });
         console.warn('[JOIN_REFUSED] reason=ip-bucket burst=' + JOIN_BURST + ' refill=' + JOIN_PER_HOUR + '/h refused_total=' + joinRefused.bucket);
         return send(res, 429, { error: 'too many new players from this network right now, please try again in a few minutes' });
       }
@@ -1832,7 +1837,7 @@ async function handleApi(req, res, url, parts) {
     /* #1459 the address the join came from, hashed at the edge and written once. A failure here must not refuse a join - the player
        is already created - but it is counted rather than swallowed, because a column that silently stops being written is the same
        as no column. */
-    store.setJoinIpHash(player.id, ipHash(clientIp(req))).catch(() => { ipHashWrites.failed++; });
+    store.setJoinIpHash(player.id, ipHash(clientIp(req))).then(() => { ipHashWrites.ok++; }).catch(() => { ipHashWrites.failed++; });
     /* #247 browser-test players carry a durable marker, so a cleanup is one statement instead of an archaeology dig.
        The marker is set when the request says it is a test, and automatically for an automation user agent.
        It is bookkeeping only: never returned by any endpoint and never shown in the game. */
@@ -3188,7 +3193,7 @@ async function handleApi(req, res, url, parts) {
        constants that need nothing from the database - so a dashboard scraping `voice` or `legacyMode` during an outage got
        `undefined` for values that were sitting in memory. Only `unmarkedQaNamed` genuinely requires the database, so only it is
        absent on a failing body, and the note says exactly that. */
-    const shared = { build: BUILD_INFO, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() };
+    const shared = { build: BUILD_INFO, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, joinRefusalWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() };
     if (!db.ok) {
       return send(res, healthStatus(db), { ok: false, ...shared, unmarkedQaNamed: null, note: 'the database did not answer inside the budget; every field above is served from memory, and unmarkedQaNamed is the only one that needs the database, so it is null rather than guessed' });
     }
