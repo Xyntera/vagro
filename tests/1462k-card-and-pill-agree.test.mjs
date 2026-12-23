@@ -48,7 +48,8 @@ test('the pill stands down while the card is up', () => {
   assert.match(sync, /if \(state\._nextThingUp\) \{ el\.hidden = true; return; \}/, 'one instruction at a time');
   const show = bodyOf(app, 'function showNextThing(variant)');
   assert.match(show, /state\._nextThingUp = true/, 'the card claims the instruction when it shows');
-  assert.match(show, /state\._nextThingUp = false/, 'and gives it back when it closes');
+  const hide = bodyOf(app, 'function hideNextThing()');
+  assert.match(hide, /state\._nextThingUp = false/, 'and gives it back when it closes, through the one hide path');
 });
 
 test('the flag is set where it becomes true, and cleared if the card never makes it', () => {
@@ -59,7 +60,7 @@ test('the flag is set where it becomes true, and cleared if the card never makes
     'the flag is set once the card is actually visible');
   assert.ok(show.indexOf('el.hidden = false') > show.indexOf('const close ='),
     'and the card becomes visible last, after the dismissal handler is wired');
-  assert.match(show, /if \(!c \|\| c\.hidden\) state\._nextThingUp = false;/, 'and the catch gives the pill its instruction back only when the card never became visible');
+  assert.match(show, /if \(!c \|\| c\.hidden\) hideNextThing\(\);/, 'and the catch gives the pill its instruction back - and the published height - only when the card never became visible');
 });
 
 test('the pill standing down does not stop the clocks it shares', () => {
