@@ -7,6 +7,7 @@ import { cameraFootprintFraction } from '/camera-footprint.js';
 import { setCitySize } from '/cities.js'; /* #357 measurement hook: lets dev/city-size-probe.mjs ask for a bigger square. Nothing in play calls it. */
 import { createClipRecorder, pickClipMime } from '/cliprec.js';
 import { clearVehicleExit } from '/vehicle-exit.js';
+import { GOALS, nextThing } from '/next-thing.js'; /* #1462 what the game offers when the day's goals are done */
 import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
@@ -1129,7 +1130,8 @@ function renderSettings() {
   { const v = prefGet('vol', VOL_DEFAULT); document.querySelectorAll('#panel-settings [data-vol]').forEach(b => { const on = b.dataset.vol === v; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }); } /* #198 */
 }
 const GOAL_COUNT_WORDS = { 1: 'One', 2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five' }; /* #1405 the panel's header counts the offered set in words */
-const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]]; /* #33 daily route challenge: distance on any ride, bike, car, boat or aircraft */
+/* #1462 the goal list and the "what next" line live in /next-thing.js, so the line can be tested without a browser and the test drives
+   the same list the game does. #33 daily route challenge: distance on any ride, bike, car, boat or aircraft */
 function goalDay() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function goalState() { try { const s = JSON.parse(localStorage.getItem('vagro.goals') || '{}'); if (s.day === goalDay()) return s; } catch { /* fresh day */ } return { day: goalDay(), n: {}, cities: [] }; }
 /* #1433 WHAT THIS SESSION WAS GIVEN, written once per event per page load. A real returning session left nothing to read about

@@ -1,0 +1,47 @@
+/* #1462 THE FOURTH MINUTE: WHAT THE GAME SAYS WHEN A PLAYER HAS FINISHED.
+
+   The one real session this game has had (ops/FIRST-SESSION.md) ended with the goal done at 3 min 1 s, a toast that faded, a pill that
+   read "done", and seventy-four seconds of a world with no panel open before the tab closed. The game offered nothing at the moment he
+   had finished.
+
+   THIS DECIDES WHAT TO OFFER, and it offers only things the game already has: the next unfinished daily goal, or - when there is none -
+   the streak. Nothing new is invented for one observation, and no surface is added: the caller puts this line in the pill and in one
+   card that a tap dismisses.
+
+   PURE, so the line can be tested without a browser and without a session. The goal list lives here rather than in app.js so the test
+   drives the same list the game does - a copy of it in the test would agree with itself and with nothing else. */
+
+export const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]];
+
+/* `n` is the shape goalState() stores: { collect: 3, stamp: 1, ... }. `opts.streak` is the player's current streak in days.
+   Returns { key, line, sub, left } - always an object, never null, so a caller cannot end up with an empty card. */
+export function nextThing(goals, n, opts = {}) {
+  const list = Array.isArray(goals) ? goals : GOALS;
+  const counts = n && typeof n === 'object' ? n : {};
+  /* #1462 THE LINE HAS TO BE TRUE. Naming a goal the player cannot reach tonight is worse than saying nothing, so the card names
+     the one CLOSEST TO DONE rather than the first in the list: that is the goal whose remaining work is smallest, and therefore the
+     one most likely to be reachable in the minutes the player still has. No goal here needs another player or a purchase; the only
+     thing that makes one unreachable tonight is the effort left in it, which is exactly what this orders by. */
+  const left = list.filter((g) => (Number(counts[g[0]]) || 0) < g[2])
+    .sort((a, b) => {
+      const ra = 1 - (Number(counts[a[0]]) || 0) / a[2];
+      const rb = 1 - (Number(counts[b[0]]) || 0) / b[2];
+      return ra - rb;
+    });
+  if (left.length) {
+    const g = left[0];
+    return {
+      key: g[0],
+      line: 'Next: ' + g[1],
+      sub: left.length === 1 ? 'Last one today' : left.length + ' left today',
+      left: left.length,
+    };
+  }
+  const streak = Math.max(0, Number(opts.streak) || 0);
+  return {
+    key: 'streak',
+    line: 'Tomorrow: keep the streak',
+    sub: streak > 0 ? streak + (streak === 1 ? ' day' : ' days') + ' in a row' : 'Come back tomorrow to start one',
+    left: 0,
+  };
+}

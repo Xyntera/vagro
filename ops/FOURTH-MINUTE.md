@@ -30,11 +30,22 @@ must be dismissible with one tap.**
 
 ## What would count as working, and what would not
 
-**Measured, not felt:** a new progress mark for "saw the next-thing card" and one for "tapped it", both riding the existing ping like
-every other funnel step. Then the question is answerable from the table: **after a goal completes, does the player stay longer than
-74 seconds, and does anything they tapped lead anywhere?**
+**Measured, not felt:** a new progress mark for "saw the next-thing card" and one for "the next goal moved", both riding the existing
+ping like every other funnel step.
 
-**What would not count:** more time on the page with nothing tapped. That is a card in the way, not a next thing.
+**The measure is whether the next goal gets STARTED, not how long the player stays.** Time is a proxy and a bad one: a player can
+stay longer because the card is interesting, because the game is slow, or because they walked away. **If the card works, a goal begins
+that would not have. That is the thing itself.**
+
+**What would not count:** more time on the page with nothing started. That is a card in the way, not a next thing.
+
+**Two conditions, not niceties:**
+
+- **Dismissible, and it does not come back in that session.** A card that reappears after being dismissed is a nag, and a nag is worse
+  than nothing because it is the last thing the player remembers.
+- **The line has to be true.** The card names the goal closest to done, because that is the one most likely to be reachable in the
+  minutes the player still has. **Naming something unreachable is worse than saying nothing** - the same failure as a message that
+  describes something other than what is there.
 
 **And it will not be claimed:** that a next-thing would have kept Dinkan. One session, one exit. The claim is only that the game
 offered nothing at 3:01, and that is checkable.
