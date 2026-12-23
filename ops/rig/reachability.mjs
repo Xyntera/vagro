@@ -43,6 +43,14 @@ export function judge(out) {
   /* A CAPPED SETTLE IS UNKNOWN, NOT A MEASUREMENT. The loop stops when the pickups count stops moving, but 8 s is a ceiling, and
      a city still spawning when the ceiling lands gets measured with whatever it had - which can pass. A row that hit the cap says
      nothing about the city; it says something about the rig. */
+  /* POSITIVE CONTROL, before any verdict: did the instrument work? The settle loop is only a measurement if it stopped because
+     the pickups count stopped moving. Three of tonight's findings were this rig reporting its own blindness - the hub read at
+     1.2 s, a fixed sleep mistaken for a settle - so the control runs first and a run where nothing settled by condition reports
+     UNKNOWN rather than a verdict about cities. */
+  const settledByCondition = rows.filter(r => (r.settleMs || 0) < 8000 && (r.alivePickups || 0) > 0);
+  add('the instrument could see: the pickups count settled on the condition, not the cap',
+    rows.length === 0 ? null : (settledByCondition.length > 0 ? true : null),
+    settledByCondition.length + ' of ' + rows.length + ' rows settled below the cap; worst ' + Math.max(0, ...rows.map(r => r.settleMs || 0)) + ' ms');
   const capped = rows.filter(r => (r.settleMs || 0) >= 8000).map(r => r.id);
   const settled = rows.filter(r => !capped.includes(r.id));
   const fewPick = settled.filter(r => !(r.alivePickups >= 5)).map(r => r.id + '=' + r.alivePickups);
