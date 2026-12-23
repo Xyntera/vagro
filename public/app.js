@@ -15,10 +15,14 @@ function nextThingNow() {
      from; 'trail' has no goal behind it, so it prefers nothing. */
   const step = (() => { try { return missionStep(); } catch { return null; } })();
   const prefer = { stamp: 'stamp', collect: 'collect', traveler: 'city' }[step] || null;
-  /* #1462n the same distance the pill was showing, so the card can carry it */
+  const base = { streak: state.account && state.account.streak, offered: goalOffered, prefer };
+  /* #1462q THE DISTANCE BELONGS TO THE GOAL THE CARD CHOSE, NOT THE ONE IT PREFERRED. Asking about `prefer` meant a card that
+     named stamp while the pill's step was collect got no number at all. The chooser is pure, so it is asked twice: once for the
+     key, then for the line with that goal's distance. */
+  const first = nextThing(GOALS, s.n || {}, base);
   let dist = null;
-  try { if (prefer === 'stamp' && player) dist = landmarkMetres(player.x, player.z); } catch { dist = null; }
-  return nextThing(GOALS, s.n || {}, { streak: state.account && state.account.streak, offered: goalOffered, prefer, dist });
+  try { if (first.key === 'stamp' && player) dist = landmarkMetres(player.x, player.z); } catch { dist = null; }
+  return dist == null ? first : nextThing(GOALS, s.n || {}, { ...base, dist });
 }
 /* #1462 THE CARD AT THE MOMENT THE DAY CLOSES. The one real session ended with a toast that faded, a pill that read done and a world:
    seventy-four seconds later the tab was closed. This offers the next thing instead - dismissible, and it does not come back in the
@@ -96,13 +100,6 @@ function showNextThing(variant) {
     const go = nextThingGo(t.key);
     $('next-thing-go').hidden = !go; /* no destination, no button - the streak has none, and neither has a key we cannot serve */
     $('next-thing-go').textContent = nextThingGoLabel(t.key); /* the control names its destination, so the card's sentence and the button agree */
-    el.hidden = false;
-    /* #1462m SET WHERE IT BECOMES TRUE. The flag suppresses the pill, and it used to be set before the card rendered and before
-       close was wired - a throw in that window (inside the outer try, so swallowed) would leave the pill suppressed for the rest
-       of the session with nothing on screen to explain it. It is set once the card is visible, and the outer catch clears it. */
-    state._nextThingUp = true;
-    markNextThingShown(v); /* written the moment it is on screen, so a reload cannot bring it back, and per variant */
-    logSessionGoal('next_thing_seen', t.key);
     /* #1462 the taxi status shares the card's anchor, and it has buttons, so it lifts by the card's MEASURED height - the same
        mechanism the action lane uses to publish its own. A constant here would be wrong on the next phone, in the direction of the
        card covering a button. The property is removed on close so the taxi status goes back to its own anchor. */
@@ -127,6 +124,14 @@ function showNextThing(variant) {
       state._nextThingRO?.disconnect(); state._nextThingRO = null;
     };
     $('next-thing-close').onclick = () => close();
+    /* #1462p THE CARD BECOMES VISIBLE LAST. It used to be shown before the close handler was wired, so a throw in the observer or
+       the height publish (neither swallows) left a visible card with no ✕ and no Go while the flag re-enabled the pill: two
+       instructions on screen, one of them undismissable. Everything that can fail now happens while the card is still hidden. */
+    el.hidden = false;
+    state._nextThingUp = true; /* set where it becomes true: the card is on screen and dismissable */
+    markNextThingShown(v); /* written the moment it is on screen, so a reload cannot bring it back, and per variant */
+    state._nextThingKey = t.key; /* #1462q what it is showing, so the distance can be re-measured while it is up */
+    logSessionGoal('next_thing_seen', t.key);
     $('next-thing-go').onclick = () => {
       /* `acted` means the surface CHANGED: the destination reports the state it produced, and only a strict true counts. A press
          that reached nothing, or one that threw, is a failure - not a tap. */
@@ -135,7 +140,11 @@ function showNextThing(variant) {
       close();
       logSessionGoal(acted ? 'next_thing_tapped' : 'next_thing_go_failed', t.key);
     };
-  } catch (e) { state._nextThingUp = false; /* the card did not make it: the pill gets its instruction back */ }
+  } catch (e) {
+    /* the card did not make it: the pill gets its instruction back. If it DID make it (visible, handlers wired) the flag is
+       telling the truth and must stay, or the pill would appear behind an undismissable card. */
+    try { const c = $('next-thing'); if (!c || c.hidden) state._nextThingUp = false; } catch (e2) {}
+  }
 }
 import { STAGE_DANCES, danceName, stageGroups } from '/stage-groups.js';
 import { detailVehicle } from '/vehicle-detail.js';
@@ -1990,6 +1999,19 @@ function maybeOfferNextThing() {
   } catch (e) { /* a card is never worth breaking a frame */ }
 }
 setInterval(() => { try { maybeOfferNextThing(); } catch (e) {} }, 3000);
+/* #1462q THE CARD INHERITED THE PILL'S JOB, SO IT INHERITS ITS LIVENESS. The card appears because the player STOPPED; the next
+   thing they do is walk, and a distance measured once at show time stays 900 m while they close the gap. The pill recomputed on
+   every sync - the card was a photograph of a number that used to be a measurement. Re-measured here, on the same kind of tick. */
+setInterval(() => {
+  try {
+    if (!state._nextThingUp || !state._nextThingKey) return;
+    const t = nextThingNow();
+    if (t.key !== state._nextThingKey) return; /* the day moved on: the close card owns it now */
+    const line = $('next-thing-line'), sub = $('next-thing-sub');
+    if (line && line.textContent !== t.line) line.textContent = t.line;
+    if (sub && sub.textContent !== (t.sub || '')) sub.textContent = t.sub || '';
+  } catch (e) { /* never let a distance break a frame */ }
+}, 1000);
 setInterval(() => { try { const fg = $('first-goal'); if (fg) syncFirstGoal(); } catch (e) {} }, 700); /* #1424zh the !fg.hidden guard meant a pill that stood down for the collect step could never come back: the mission moved on and the pill stayed hidden. Visibility is syncFirstGoal's to decide, so ask it every tick. */ /* #281 the pill only repainted when the landmark distance changed, so a stale count (a spawn showing 191 m instead of 9 m) could sit there indefinitely */
 function renderGoals() {
   const s = goalState(), ul = $('goal-list'); ul.replaceChildren();

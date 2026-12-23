@@ -39,10 +39,9 @@ test('the mark is written when the card is shown, not when it is dismissed', () 
   const fn = showNextThing();
   const shown = fn.indexOf('el.hidden = false');
   const marked = fn.indexOf('markNextThingShown(v)');
-  const closed = fn.indexOf('const close =');
+  const closeBody = fn.slice(fn.indexOf('const close ='), fn.indexOf('$(' + "'next-thing-close'" + ')'));
   assert.ok(shown > 0 && marked > shown, 'the mark is written after the card is on screen');
-  assert.ok(closed > marked, 'and before the dismissal handler, which is not what writes it');
-  assert.equal(fn.slice(closed).includes('markNextThingShown'), false, 'dismissal does not write the mark');
+  assert.equal(closeBody.includes('markNextThingShown'), false, 'dismissal does not write the mark');
 });
 
 test('a storage refusal cannot stop the card from showing', () => {
