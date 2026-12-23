@@ -46,3 +46,21 @@ test('the runner runs the check after the driver, not instead of it', () => {
 
 /* the module body finishes before the tests run, so cleanup has to be registered, not executed here */
 after(() => rmSync(dir, { recursive: true, force: true }));
+
+test('the check answers for this run, not for the database', () => {
+  /* #1462z without a lower bound, a row from an earlier driver fails every later run until someone cleans it by hand - the cleanup
+     task the failure message disclaims - and names this driver for a row that may predate it. */
+  const src = readFileSync(runner, 'utf8');
+  assert.match(src, /RUN_START/, 'the wrapper stamps the run');
+  const check = readFileSync(join(root, 'ops/rig/unmarked-check.mjs'), 'utf8');
+  assert.match(check, /joined_at >= to_timestamp\(\$1\)/, 'and the query is bounded by it');
+  const out = spawnSync(process.execPath, [join(root, 'ops/rig/unmarked-check.mjs'), '--print-sql'], { encoding: 'utf8', env: { PATH: process.env.PATH, RUN_START: '1' } });
+  assert.match(String(out.stdout), /joined_at >= to_timestamp/, 'the printed query carries the bound when the run is stamped');
+});
+
+test('a driver that hangs does not hang the wrapper silently', () => {
+  const src = readFileSync(runner, 'utf8');
+  assert.match(src, /timeout: DRIVER_TIMEOUT_MS/, 'the driver has a timeout');
+  assert.match(src, /did not finish within/, 'and says so rather than dying quietly');
+  assert.match(src, /settle/, 'and there is a settle before the check, for a browser still joining');
+});

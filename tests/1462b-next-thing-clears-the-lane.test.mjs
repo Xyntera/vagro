@@ -129,3 +129,21 @@ test('the app publishes the card\'s height and takes it back when the card close
   assert.match(fn, /new ResizeObserver\(/, 'it publishes it the way the lane does, from a measurement');
   assert.match(hide, /removeProperty\('--next-thing-height'\)/, 'closing the card takes the property back');
 });
+
+test('the card clears the lane on a desktop viewport too', () => {
+  /* #1462t THIS TEST WAS DELETED BY MY OWN REWRITE in #896 and the PR body of #897 described an update to it that matched nothing.
+     Restored, with the fallback checked against a MEASURED lane rather than against the rule under test: 94px is what the lane
+     measures at 768x1024, 1280x800 and 1440x900 (top 176 off the bottom, minus its own bottom:82px). */
+  const desktopLane = css.match(/@media\(min-width:\s*641px\)\{#ride-bar\{bottom:(\d+)px/);
+  assert.ok(desktopLane, 'the desktop lane states where it sits');
+  const rule = css.match(/@media \(min-width: 641px\) \{ #next-thing \{[^}]*\}/);
+  assert.ok(rule, 'there is a desktop rule that anchors the card');
+  const decl = rule[0].match(/bottom:\s*([^;}]+)/)[1];
+  assert.match(decl, /var\(--world-actions-height/, 'the desktop anchor rides on the lane height too');
+  const DESKTOP_LANE_MEASURED = 94;
+  const bottom = resolve(decl, { laneHeight: DESKTOP_LANE_MEASURED });
+  const needed = parseFloat(desktopLane[1]) + DESKTOP_LANE_MEASURED + GAP;
+  assert.ok(bottom >= needed, 'the desktop card sits at ' + bottom + 'px, but the lane reaches to ' + needed + 'px');
+  const fallback = parseFloat(/var\(--world-actions-height,\s*(\d+)px\)/.exec(decl)[1]);
+  assert.ok(fallback >= DESKTOP_LANE_MEASURED, 'the fallback is ' + fallback + 'px against a measured lane of ' + DESKTOP_LANE_MEASURED + 'px');
+});

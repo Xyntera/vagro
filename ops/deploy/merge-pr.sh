@@ -85,6 +85,9 @@ if [ "$NO_CI" = 1 ]; then
   if [ "$BILLING" = 1 ]; then
     echo "no-ci: the head's check-run carries the billing annotation, so Actions cannot run: the exception is open"
   else
+    # #1462z AND IT SAYS WHICH PATH IT TOOK. An unreadable annotation is not "no billing evidence", it is "cannot tell" - and a
+    # direction chosen silently from an unread answer is how the first version of this check closed the exception forever.
+    echo "no-ci: no billing annotation read (check-run ${RUN_ID:-none}), so the decision falls to the newest completed run"
     RUNS=$(curl -s -H "$AH" -H "Accept: application/vnd.github+json" "$API/actions/runs")
     LAST=$(printf '%s' "$RUNS" | jq -r '[.workflow_runs[]? | select(.status == "completed")] | sort_by(.created_at // "") | reverse | .[0] | "\(.id) \(.conclusion)"' 2>/dev/null)
     LAST_ID=${LAST%% *}; LAST_CONC=${LAST#* }
