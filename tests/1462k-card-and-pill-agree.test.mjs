@@ -70,3 +70,16 @@ test('the pill standing down does not stop the clocks it shares', () => {
   assert.ok(guard > move, 'the guard sits below the movement stamp');
   assert.ok(guard > stampInit, 'and below the stamp flag it used to starve');
 });
+
+test('the distance travels with the instruction, because the pill that showed it is hidden', () => {
+  /* #1462n the pill says "Stamp · 2m" and the pill stands down while the card is up, so the card has to carry the number or the
+     player loses the one fact that says how far it is at the moment they are told to go. */
+  const card = nextThing(GOALS, fresh, { offered, prefer: 'stamp', dist: 900 });
+  assert.match(card.line, /· 900 m$/, 'the line carries the distance: ' + card.line);
+  assert.match(card.sub, /left today/, 'and the sub keeps the count: ' + card.sub);
+  const near = nextThing(GOALS, fresh, { offered, prefer: 'stamp', dist: 1 });
+  assert.equal(near.line, 'Next: ' + GOALS.find((g) => g[0] === 'stamp')[1], 'a metre or less is not worth a number');
+  const fn = bodyOf(app, 'function nextThingNow()');
+  assert.match(fn, /landmarkMetres\(player\.x, player\.z\)/, 'the app measures the same distance the pill showed');
+  assert.match(fn, /dist\b/, 'and passes it to the chooser');
+});
