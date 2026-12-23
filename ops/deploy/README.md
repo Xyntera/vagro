@@ -58,3 +58,10 @@ No token or key is in the repo. The scripts read `GH_TOKEN` and `HEROKU_API_TOKE
   check that reports nothing looks exactly like a check that passed, the same shape as a gate whose failing-file list was blank.
   Eleven unmarked players joined production on 23 Dec from drivers that did not import `markTarget`; a run that fails at the end
   catches the row while it is still attributable, instead of the watch finding it an hour later.
+- **An edit that matched nothing must fail.** Twice on 23 Dec a patch printed ok and changed nothing: a rewrite that replaced
+  everything from a test to the end of its file, and a `String.replace` whose pattern that rewrite had removed. Both were counted as
+  done, and the second was found three PRs later by a reviewer reading the tree. `node dev/replace.mjs <file> <edits.json>` requires
+  each `old` to match exactly `count` times (default 1), refuses a replacement identical to its source, writes only when every edit
+  applied, and exits non-zero naming the edit that matched nothing. **An operation whose success condition is "it returned" rather
+  than "the thing changed" will eventually report a change it did not make** - the same sentence as `acted` before it was fixed, the
+  count that read one behind, and the card that fired only at day close.
