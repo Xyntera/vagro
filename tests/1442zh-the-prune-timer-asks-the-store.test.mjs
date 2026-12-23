@@ -27,7 +27,7 @@ assert.match(src, /pruneState\.runs\+\+; pruneState\.lastOkAt = new Date\(\)\.to
 assert.match(src, /pruneState\.failures\+\+; pruneState\.lastError = dbErrorCode\(e\);/, 'a failed prune is counted and coded');
 
 /* every field present from boot, so health never omits one */
-assert.match(src, /const pruneState = \{ runs: 0, failures: 0, lastOkAt: null, lastError: null \};/, 'pruneState carries all four fields');
+assert.match(src, /const pruneState = \{ runs: 0, failures: 0, lastOkAt: null, lastError: null[,}]/, 'pruneState carries the four fields from boot, and may carry more (#1443 added degraded)');
 
 /* and it is readable, which a console line on this app is not */
 assert.match(src, /db_tls: tlsMode\(process\.env\),[^}]*dbPrune: pruneState,/, '/api/health carries the prune outcome'); /* #1441 the field is what matters, not where it sits in the object */
