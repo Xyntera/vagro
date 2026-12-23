@@ -3148,10 +3148,15 @@ async function handleApi(req, res, url, parts) {
        pool and would never arrive. The fields that need the database are omitted from the failing body rather than filled with
        plausible zeroes - a monitor reads the status, a person reads the code. */
     const db = await probeStorage({ query: store.pruneQuery });
+    /* #1451 ONE BODY, TWO STATUSES. The first version of the failing branch dropped every field the healthy one carried, including
+       constants that need nothing from the database - so a dashboard scraping `voice` or `legacyMode` during an outage got
+       `undefined` for values that were sitting in memory. Only `unmarkedQaNamed` genuinely requires the database, so only it is
+       absent on a failing body, and the note says exactly that. */
+    const shared = { rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbBackup: backupState, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() };
     if (!db.ok) {
-      return send(res, healthStatus(db), { ok: false, rejects, joinRefused, presence: presence.health(), storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbBackup: backupState, dbSweep: sweepState, note: 'the database did not answer inside the budget; anything that needs it is omitted rather than guessed' });
+      return send(res, healthStatus(db), { ok: false, ...shared, unmarkedQaNamed: null, note: 'the database did not answer inside the budget; every field above is served from memory, and unmarkedQaNamed is the only one that needs the database, so it is null rather than guessed' });
     }
-    return send(res, healthStatus(db), { ok: true, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbBackup: backupState, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
+    return send(res, healthStatus(db), { ok: true, ...shared, unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null });
   }
   return send(res, 404, { error: 'not found' });
 }
