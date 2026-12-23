@@ -3267,11 +3267,13 @@ async function main() {
     if (store.kind === 'postgres') {
       const dryRun = process.env.PRUNE !== '1';
       const prune = async () => {
-        /* #1443 THE SNAPSHOT COMES FIRST, and its failure does not stop the sweep: a database with no restorable copy is a reason to
-           say so loudly, not a reason to stop collecting. The other order would snapshot the damage. */
-        try { const s = await snapshotOnce({ query: store.pruneQuery }); backupState.runs++; backupState.lastOkAt = new Date().toISOString(); backupState.bytes = s.bytes; }
-        catch (e) { backupState.failures++; backupState.lastError = dbErrorCode(e); console.error('snapshot failed (the sweep still runs, but there is no restorable copy of today):', describe(e).slice(0, 140)); }
-        try { await pruneOnce({ query: store.pruneQuery, dryRun }); pruneState.runs++; pruneState.lastOkAt = new Date().toISOString(); } /* #1440 not `pool`: that name lives inside initPostgres and does not exist out here */
+        /* #1443 THE SNAPSHOT COMES FIRST, AND A DAY WITHOUT ONE IS A DRY RUN. Collecting the counts does not require deleting the
+           rows, so a failed snapshot does not stop the sweep - it stops the deleting. Without this, the day someone sets PRUNE=1 a
+           broken dump would delete rows while the health field showed `failures: 1` beside rows already gone. Loud, not destructive. */
+        let snapOk = false;
+        try { const s = await snapshotOnce({ query: store.pruneQuery }); backupState.runs++; backupState.lastOkAt = new Date().toISOString(); backupState.bytes = s.bytes; snapOk = true; }
+        catch (e) { backupState.failures++; backupState.lastError = dbErrorCode(e); console.error('snapshot failed, so this sweep counts and deletes nothing:', describe(e).slice(0, 140)); }
+        try { await pruneOnce({ query: store.pruneQuery, dryRun: dryRun || !snapOk }); pruneState.runs++; pruneState.lastOkAt = new Date().toISOString(); } /* #1440 not `pool`: that name lives inside initPostgres and does not exist out here */
         catch (e) { pruneState.failures++; pruneState.lastError = dbErrorCode(e); console.error('prune failed:', describe(e).slice(0, 140)); }
       };
       setTimeout(prune, 120 * 1000).unref();

@@ -111,4 +111,15 @@ await assert.rejects(
   'a dump that produced nothing is an error, never a snapshot of zero bytes',
 );
 
+/* --- 9. a failed dump costs nothing ---------------------------------------------------------------------------------------- */
+/* The purge runs after a dump that succeeded. The other order spends the oldest good copy to take a snapshot that may not exist,
+   which is exactly the day it is needed. */
+const beforeFail = db[SNAPSHOT_TABLE].size;
+await assert.rejects(
+  () => snapshotOnce({ query, dump: async () => { throw new Error('pg_dump died'); }, log: () => {} }),
+  /pg_dump died/,
+);
+assert.equal(db[SNAPSHOT_TABLE].size, beforeFail, 'a failed dump leaves every snapshot that already existed');
+assert.ok(db[SNAPSHOT_TABLE].has(snap.day), 'including the one from today');
+
 console.log('a snapshot restores what a prune deleted: ok');
