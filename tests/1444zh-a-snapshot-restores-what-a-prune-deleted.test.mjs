@@ -8,6 +8,12 @@
    only the database is a small in-memory stand-in that understands exactly the statements those functions issue and throws on
    anything else, so a change in the SQL cannot pass by being ignored.
 
+   WHAT THIS DOES NOT PROVE: the `WHERE` clause. The stand-in matches `DELETE FROM positions WHERE ctid IN` by prefix and empties the
+   table whatever the tail says, so appending `AND false` to the DELETE - a statement that would remove nothing in real Postgres -
+   still passes this test (checked by the reviewer on 23 Dec). What is proven here is the plumbing and the restore: snapshot, delete,
+   restore, rows back by content. The predicate is prune.js's own business and tests/1424zh covers the rule text. Nobody should read
+   a green run of this file as evidence that a rule deletes the right rows.
+
    A RED HERE MEANS: a snapshot taken before a prune no longer restores what the prune removed. That is the failure this whole
    module exists to prevent. */
 import assert from 'node:assert/strict';

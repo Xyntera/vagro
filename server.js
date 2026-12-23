@@ -44,7 +44,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { newSlot: slotNewSlot, buildCitySlots: slotBuild, buildCitySlotsNear: slotBuildNear } = require('./pickup-slots'); /* #244 slot invariants, testable */
 const backupState = { runs: 0, failures: 0, lastOkAt: null, lastError: null, bytes: null }; /* #1443 whether today's restorable copy exists, which is the one thing an operator needs after a bad delete */
-const pruneState = { runs: 0, failures: 0, lastOkAt: null, lastError: null }; /* #1441 a scheduled path that fails is unreadable on this app without it: there is no log drain */
+const pruneState = { runs: 0, failures: 0, lastOkAt: null, lastError: null, degraded: null }; /* #1443 degraded: the last run counted but deleted nothing because there was no snapshot of the day */ /* #1441 a scheduled path that fails is unreadable on this app without it: there is no log drain */
 const sweepState = { runs: 0, failures: 0, lastOkAt: null, lastError: null }; /* #1441 a silent sweep is how ten days went by: the outcome is readable from /api/health because this app has no log drain */
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { recordCollectTotals } = require('./collect-totals');
@@ -3273,7 +3273,7 @@ async function main() {
         let snapOk = false;
         try { const s = await snapshotOnce({ query: store.pruneQuery }); backupState.runs++; backupState.lastOkAt = new Date().toISOString(); backupState.bytes = s.bytes; snapOk = true; }
         catch (e) { backupState.failures++; backupState.lastError = dbErrorCode(e); console.error('snapshot failed, so this sweep counts and deletes nothing:', describe(e).slice(0, 140)); }
-        try { await pruneOnce({ query: store.pruneQuery, dryRun: dryRun || !snapOk }); pruneState.runs++; pruneState.lastOkAt = new Date().toISOString(); } /* #1440 not `pool`: that name lives inside initPostgres and does not exist out here */
+        try { await pruneOnce({ query: store.pruneQuery, dryRun: dryRun || !snapOk }); pruneState.runs++; pruneState.lastOkAt = new Date().toISOString(); pruneState.degraded = !snapOk; } /* #1443 degraded says in the place an operator is looking that this run counted without a copy, instead of asking them to correlate dbPrune with dbBackup at 3am */ /* #1440 not `pool`: that name lives inside initPostgres and does not exist out here */
         catch (e) { pruneState.failures++; pruneState.lastError = dbErrorCode(e); console.error('prune failed:', describe(e).slice(0, 140)); }
       };
       setTimeout(prune, 120 * 1000).unref();

@@ -5,6 +5,10 @@
    aimed at **every table in the database** - the real rules plus invented ones - and fails if a single DELETE reaches the
    snapshot table.
 
+   WHAT THIS DOES NOT SEE: the server.js scan below reads **literal** table names. A future `DELETE FROM ${table}` in server.js - which
+   is the shape a sweep with a configurable table would use - is invisible to it. Stated here so the next person reads the limit
+   rather than rediscovering it, and so nobody treats a green run as covering a statement this scan cannot parse.
+
    A RED HERE MEANS: a rule can delete the backups. Look at the table it names and at prune.js's protected check, which must stay in
    the loop every rule passes through rather than in a pattern the current rules happen to avoid. */
 import assert from 'node:assert/strict';
@@ -79,5 +83,6 @@ for (const t of deletes) assert.equal(isProtected(t), false, `server.js deletes 
    closure, and the failure mode here is a one-token change that a person must see. */
 assert.match(server, /dryRun: dryRun \|\| !snapOk/, 'the prune is a dry run on a day the snapshot failed');
 assert.match(server, /snapOk = true/, 'and the snapshot outcome is what decides it');
+assert.match(server, /pruneState\.degraded = !snapOk/, 'and the degraded run says so on the field an operator reads first');
 
 console.log('a snapshot is not a prune target: ok');
