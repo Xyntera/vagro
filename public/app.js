@@ -71,8 +71,11 @@ function nextThingGo(key) {
    items but is not the landmark itself - so the card promised one thing and the control did another. The label is now the
    destination: the map says Map, the ride list says Rides, chat and travel say Go because they are the thing itself. */
 function nextThingGoLabel(key) {
-  const LABEL = { chat: 'Go', city: 'Go', stamp: 'Map', collect: 'Map', route: 'Rides' };
-  return LABEL[key] || '';
+  /* #1462v A GOAL ADDED WITHOUT A LABEL MUST NOT SHIP AN EMPTY BUTTON. The map named its own five keys, so a sixth goal with a
+     destination and no label would have rendered a visible button with no text and both tests would have stayed green. Only the two
+     that are not "Go" need naming; everything else says Go, which is what a destination you can go to should say. */
+  const LABEL = { stamp: 'Map', collect: 'Map', route: 'Rides' };
+  return LABEL[key] || 'Go';
 }
 /* #1462r ONE WAY TO PUT THE CARD AWAY. It is hidden by the ✕, by Go, and by a panel opening - three callers, one body - and the
    key is cleared with the flag so a later path cannot rewrite the next card's line with the previous goal's distance. */

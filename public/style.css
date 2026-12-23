@@ -1931,7 +1931,11 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
    12px: measured at 768x1024 the card's top edge landed exactly on the lane's bottom edge, zero gap, and a card that wrapped to a
    second line would have covered the lane by 11px. At 1280 and 1440 they do not meet horizontally, so this is the narrow desktop
    case - the one a laptop at half width gives you. The fallback is the desktop lane height #taxi-status already uses there. */
-@media (min-width: 641px) { #next-thing { bottom: calc(82px + var(--world-actions-height, 72px) + 12px + env(safe-area-inset-bottom, 0px)); } }
+/* #1462t THE FALLBACK IS THE LANE'S REAL HEIGHT, MEASURED: 94px, at 768x1024, 1280x800 and 1440x900 (lane top 176 off the bottom,
+   minus its own bottom:82px). The first version used 72 - #taxi-status's desktop fallback - which put the card at 166, ten pixels
+   INSIDE the lane until the ResizeObserver wrote the measured height. A fallback that hides a collision for one frame is wrong in the
+   only direction that matters; if the number cannot be known before the observer runs, it must overshoot, not undershoot. */
+@media (min-width: 641px) { #next-thing { bottom: calc(82px + var(--world-actions-height, 94px) + 12px + env(safe-area-inset-bottom, 0px)); } }
 
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }

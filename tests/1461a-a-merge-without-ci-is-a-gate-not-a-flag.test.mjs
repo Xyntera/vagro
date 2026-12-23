@@ -154,6 +154,22 @@ console.log('a merge without CI is a gate, not a flag: ok');
   assert.match(r.out, /991/, 'and it names the run it read');
   lastRun({ workflow_runs: [{ id: 990, status: 'completed', conclusion: 'failure', created_at: '2026-12-23T11:00:00Z' }] });
 }
+/* #1462s A BILLING FAILURE CREATES NO COMPLETED RUN, so the last success stays the newest one and the exception would refuse
+   forever. The head's own annotation is the evidence of breakage, and it opens the exception even when the newest completed run
+   is a success. */
+{
+  artifact(FRESH);
+  mkdirSync(join(dir, 'check-runs', '5550001'), { recursive: true });
+  writeFileSync(join(dir, 'check-runs', '5550001', 'annotations'),
+    JSON.stringify([{ message: 'The job was not started because recent account payments have failed or your spending limit needs to be increased.' }]));
+  lastRun({ workflow_runs: [{ id: 992, status: 'completed', conclusion: 'success', created_at: '2026-12-23T12:00:00Z' }] });
+  const r = run(['--no-ci', '--reason', 'Actions stopped on a billing failure', '--gate-line', GOOD]);
+  assert.match(r.out, /billing annotation, so Actions cannot run/, 'the annotation opens the exception: ' + r.out.trim());
+  assert.doesNotMatch(r.out, /concluded success, so CI works/, 'and the stale success does not close it');
+  rmSync(join(dir, 'check-runs'), { recursive: true, force: true });
+  lastRun({ workflow_runs: [{ id: 990, status: 'completed', conclusion: 'failure', created_at: '2026-12-23T11:00:00Z' }] });
+}
+
 /* and a check that could not run is not a pass */
 {
   artifact(FRESH);
