@@ -1916,7 +1916,17 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
   background: #ff8a1f; color: #1a1207; font-weight: 700; border: 0; font-size: 14px; }
 #next-thing .nt-close { flex: 0 0 auto; min-width: 44px; min-height: 44px; background: transparent; border: 0;
   color: #b9ada0; font-size: 18px; line-height: 1; }
-@media (max-width: 640px) { #next-thing { bottom: calc(146px + env(safe-area-inset-bottom, 0px)); } }
+/* #1462 the card rides above the action lane, not inside it. 146px is the lane's HEIGHT; the lane sits at bottom:84px, so its
+   top edge is 84 + 146 = 230 off the bottom and a card anchored at 146 is buried in the Run/Jump column by its full height.
+   Anchor on the lane's own measured height, the way #taxi-status does, so the card follows a lane that wraps or opens its menu.
+   The 146 fallback is the lane height measured on the phones we check at 390, 320 and 360 - it only covers the first paint,
+   before the lane's ResizeObserver writes the real number. The taxi status shares this anchor and has tappable buttons, so it
+   lifts by the card's own measured height (#next-thing-height, published in showNextThing); 96px is that height's fallback for
+   the one frame before the card's observer runs, not a layout constant. */
+@media (max-width: 640px) {
+  #next-thing { bottom: calc(84px + var(--world-actions-height, 146px) + 12px + env(safe-area-inset-bottom, 0px)); }
+  body:has(#next-thing:not([hidden])) #taxi-status { bottom: calc(84px + var(--world-actions-height, 146px) + 12px + var(--next-thing-height, 96px) + env(safe-area-inset-bottom, 0px)); }
+}
 
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
