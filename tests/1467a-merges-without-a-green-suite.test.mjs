@@ -1,0 +1,54 @@
+/* #1467 THE COUNT IS DERIVED FROM THE COMMITS, NOT INCREMENTED BY ANYONE.
+
+   Actions stopped on a billing failure and merges continued through merge-pr.sh --no-ci, each writing `CI-absent: true` into its merge
+   commit body. A promise was made to the user on the strength of a number: anything merged without a green CI run gets counted and
+   shown on health. A counter is a claim; the commit body is a fact, so the number is read out of the history.
+
+   THE SCRIPT IS DRIVEN against this repository through VAGRO_GIT_REPO (the gate runs the suite inside `git archive`, which has no
+   .git). Every merge it lists must actually carry the marker - the test re-reads each commit body and checks, rather than trusting the
+   audit's own count.
+
+   ZERO IS 0, NEVER ABSENT: the reader returns an object on every path, and the unmeasurable path says so in its own words.
+
+   A RED HERE MEANS: the audit stopped reading the marker, started counting merges that were not merged without CI, or the health
+   reader started returning something that reads as "nothing to report" when nothing was measured. */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = dirname(here);
+const repo = process.env.VAGRO_GIT_REPO || root;
+const require = createRequire(import.meta.url);
+const { readMergeAudit } = require(join(root, 'build-info.js'));
+const dir = mkdtempSync(join(tmpdir(), 'merge-audit-'));
+const out = join(dir, 'merge-audit.json');
+
+/* drive the shipped script against the real history */
+execFileSync(process.execPath, [join(root, 'ops/deploy/merge-audit.mjs'), out, 'HEAD'], { cwd: repo, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME } });
+const audit = JSON.parse(readFileSync(out, 'utf8'));
+assert.equal(typeof audit.count, 'number', 'the count is a number, never absent: ' + JSON.stringify(audit).slice(0, 200));
+assert.ok(audit.count >= 1, 'the merges made without CI are in this history: ' + audit.count);
+
+/* every merge it lists actually carries the marker - checked against the commit, not taken from the audit */
+for (const m of audit.merges) {
+  const body = execFileSync('git', ['-C', repo, 'log', '-1', '--format=%B', m.sha], { encoding: 'utf8' });
+  assert.match(body, /CI-absent:\s*true/, 'the listed merge carries the marker in its own body: ' + m.sha);
+}
+assert.equal(audit.merges.length, audit.count, 'the list and the count are the same set');
+
+/* the reader: an object on every path, and the unmeasurable path says so */
+{
+  const ok = readMergeAudit(root);
+  assert.equal(typeof ok.count === 'number' || ok.count === null, true, 'count is a number or an explicit null');
+  const missing = readMergeAudit(dir);
+  assert.equal(missing.count, null, 'no file means null, not zero');
+  assert.match(missing.note, /NOT measured/, 'and the note refuses the reading a null invites: ' + missing.note);
+}
+
+rmSync(dir, { recursive: true, force: true });
+console.log('merges without a green suite: ok');
