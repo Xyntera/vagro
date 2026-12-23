@@ -12,8 +12,16 @@ const SQL = `SELECT id, name, joined_at, ua FROM players
   WHERE test_marker IS NULL AND coalesce(ua,'') LIKE '%HeadlessChrome%'
   ORDER BY joined_at DESC LIMIT 50`;
 
-if (process.argv.includes('--print-sql')) { console.log(SQL); process.exit(0); }
+export { SQL };
 
+/* #1462r ONLY WHEN RUN, NEVER ON IMPORT. A rig script that calls process.exit at import time kills any test runner that walks
+   ops/rig - which is exactly how this file first landed, and the gate went red with a blank failing-file list. */
+const runDirectly = process.argv[1] && import.meta.url === 'file://' + process.argv[1];
+if (!runDirectly) { /* imported: export the query and do nothing */ }
+else if (process.argv.includes('--print-sql')) { console.log(SQL); process.exit(0); }
+else await main();
+
+async function main() {
 const url = process.env.DATABASE_URL;
 if (!url) { console.error('unmarked-check: no DATABASE_URL, so the check did not run'); process.exit(2); }
 
@@ -27,3 +35,4 @@ try {
   for (const r of rows) console.error('  ' + r.id + ' ' + r.name + ' ' + r.joined_at.toISOString());
   process.exit(1);
 } finally { await client.end(); }
+}
