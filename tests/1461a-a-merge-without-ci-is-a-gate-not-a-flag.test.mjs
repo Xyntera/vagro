@@ -22,6 +22,10 @@ const script = join(root, 'ops/deploy/merge-pr.sh');
 const sha = 'abcdef0123456789abcdef0123456789abcdef01';
 const dir = join('/tmp', 'merge-noci-' + process.pid);
 mkdirSync(join(dir, 'commits', sha), { recursive: true });
+/* #1463 the script now reads the PR before the PUT (ported from deploy-tail.sh), so the fixture serves one */
+mkdirSync(join(dir, 'pulls'), { recursive: true });
+const prState = (obj) => writeFileSync(join(dir, 'pulls', '874'), JSON.stringify(obj));
+prState({ state: 'open', merged: false });
 /* a captured CI failure: exactly the state a billing outage produces */
 writeFileSync(join(dir, 'commits', sha, 'check-runs'), readFileSync(join(here, 'fixtures/check-runs-failed.json'), 'utf8'));
 
@@ -64,6 +68,16 @@ const FRESH = { sha, pass: 801, fail: '0', skipped: '3', at: new Date().toISOStr
   assert.match(r.out, /expired on 20260101/);
 }
 
+/* #1463 an already-merged PR: the case that actually happened. GitHub answers a merge PUT on it with merged:true and the OLD sha. */
+{
+  artifact(FRESH);
+  prState({ state: 'closed', merged: true });
+  const r = run(['--no-ci', '--reason', 'CI down', '--gate-line', GOOD]);
+  assert.equal(r.code, 1, r.out.trim());
+  assert.match(r.out, /already merged, so this head was NOT/);
+  prState({ state: 'open', merged: false });
+}
+
 /* no artifact: the typed line alone is a claim, not provenance */
 {
   rmSync(join(artDir, 'gate-' + sha + '.json'), { force: true });
@@ -96,13 +110,14 @@ const FRESH = { sha, pass: 801, fail: '0', skipped: '3', at: new Date().toISOStr
   assert.match(r.out, /older than six hours/);
 }
 
-/* every condition met: it announces the merge, and is stopped only by the file:// API refusing the PUT */
+/* every condition met: it reaches the merge call, and the announcement is NOT printed - because the merge did not happen.
+   #1463 the success line is printed only after the parent check proves the merge, and this case proves the line is not printed
+   when it does not. A test that pinned the announcement would have passed while the real bug happened. */
 {
   artifact(FRESH);
   const r = run(['--no-ci', '--reason', 'Actions stopped on a billing failure', '--gate-line', GOOD]);
-  assert.match(r.out, new RegExp('MERGE WITHOUT CI: ' + sha), 'the line a report can quote: ' + r.out.trim());
-  assert.match(r.out, /reason=Actions stopped on a billing failure/);
-  assert.match(r.out, /refused the merge/, 'and it reached the merge call: ' + r.out.trim());
+  assert.match(r.out, /refused the merge/, 'it reached the merge call: ' + r.out.trim());
+  assert.doesNotMatch(r.out, /MERGE WITHOUT CI: /, 'and did not announce a merge that did not happen: ' + r.out.trim());
 }
 
 /* the marker the counter will read, and the gate line, travel in the merge commit body */
