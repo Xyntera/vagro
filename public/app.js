@@ -9,7 +9,14 @@ import { createClipRecorder, pickClipMime } from '/cliprec.js';
 import { clearVehicleExit } from '/vehicle-exit.js';
 import { GOALS, nextThing } from '/next-thing.js'; /* #1462 what the game offers when the day's goals are done */
 /* #1464 the card must not name a goal the player cannot finish tonight, so it asks the same predicate the day's set uses */
-function nextThingNow() { const s = goalState(); return nextThing(GOALS, s.n || {}, { streak: state.account && state.account.streak, offered: goalOffered }); }
+function nextThingNow() {
+  const s = goalState();
+  /* #1462k the pill's goal, so the card and the pill cannot name different things. missionStep is the same queue the pill draws
+     from; 'trail' has no goal behind it, so it prefers nothing. */
+  const step = (() => { try { return missionStep(); } catch { return null; } })();
+  const prefer = { stamp: 'stamp', collect: 'collect', traveler: 'city' }[step] || null;
+  return nextThing(GOALS, s.n || {}, { streak: state.account && state.account.streak, offered: goalOffered, prefer });
+}
 /* #1462 THE CARD AT THE MOMENT THE DAY CLOSES. The one real session ended with a toast that faded, a pill that read done and a world:
    seventy-four seconds later the tab was closed. This offers the next thing instead - dismissible, and it does not come back in the
    session, because a card that reappears is a nag and a nag is the last thing a player remembers. Two marks ride the ping so the next
@@ -72,6 +79,9 @@ function showNextThing(variant) {
     if (v === 'idle' && t.key === 'streak') return;
     if (v === 'close' && t.key !== 'streak') return;
     state._nextThingShown[v] = true;
+    /* #1462k ONE INSTRUCTION WHILE THE CARD IS UP. If the card could not adopt the pill's goal (it was not offered, or not
+       reachable), the pill stands down rather than argue with it. */
+    state._nextThingUp = true;
     $('next-thing-line').textContent = t.line;
     $('next-thing-sub').textContent = t.sub || '';
     /* #1462j AND IT IS REACHABLE NOW: this card is the idle one (#1462j's trigger below). It used to be that the only call site
@@ -106,6 +116,7 @@ function showNextThing(variant) {
        said the opposite of what the line did. The caller owns the mark now, and there is exactly one of them. */
     const close = () => {
       el.hidden = true;
+      state._nextThingUp = false; /* the pill comes back with the next sync */
       document.documentElement.style.removeProperty('--next-thing-height');
       state._nextThingRO?.disconnect(); state._nextThingRO = null;
     };
@@ -1517,6 +1528,7 @@ function _fgTickStart() {
 }
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
+  if (state._nextThingUp) { el.hidden = true; return; } /* #1462k the card owns the instruction while it is up */
   /* #378 the second nudge: a player who has not moved for 25 s gets the pill's count turned into a direction. 25 s is chosen
      against the two beats already on screen - the walk card changes its line at 8 s (#366) - so the hint gets ~17 s alone
      before the instruction escalates, and both fit inside the 45 s hunt handover. Movement clears it on the next pass. */
