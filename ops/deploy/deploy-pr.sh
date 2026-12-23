@@ -228,6 +228,10 @@ if ! git diff --cached --quiet; then git commit -qm "$MSG (dist)" && MADE=1; fi
 verify_dist || exit 1
 SHA=$(git rev-parse HEAD)
 G=/tmp/gate-$$; rm -rf "$G"; mkdir -p "$G"; git archive "$SHA" | tar -x -C "$G"
+# #1456 THE EXPORT HAS NO .git. Anything that has to read a commit - the message check, and the test that proves it - runs inside
+# this archive, so the repository is exported by name. The first version of the check did not know that, could not read its own
+# commit, and exited 0: it went green on a commit it never looked at.
+export VAGRO_GIT_REPO="$REPO"
 [ -d "$REPO/node_modules" ] && ln -s "$REPO/node_modules" "$G/node_modules"
 block(){ cd "$REPO"; echo "BLOCKED: $1. Not pushed, not deployed. Commit $SHA stays local only."; [ "$MADE" = 1 ] && { echo "undoing the commit this run made (changes kept)"; git reset -q --soft HEAD~1; }; rm -rf "$G"; exit 1; }
 # #482 the full city list runs as its own pass, before the suite, not inside it. Measured on 15 Dec: with VAGRO_SLOW=1 in the
@@ -318,6 +322,17 @@ printf '%s\n%s\n%s\n%s\n%s\n' "$BASE" "$RELSHA" "$RELC" "$(printf '%s' "$REL" | 
 # a green that hides its skip count is how a person learns to stop reading the line above. The count comes from the suite line the
 # gate just printed, and it is printed at zero too, so the absence of a number can never mean the number was not looked for.
 SKIPS=$(printf '%s' "$SUITELINE" | sed -n 's/.*skipped=\([0-9][0-9]*\).*/\1/p'); SKIPS=${SKIPS:-?}
+# #1456 A COMMIT MESSAGE IS A CLAIM; THE STAT IS THE ARTIFACT. Four times on 23 Dec a message was right and the commit was not, and
+# every one was caught by reading the artifact back rather than by the command that claimed to do the work. Two of the four are
+# mechanically checkable: a message that says something was removed must show a deletion, one that says something was added must
+# show an insertion. Checked BEFORE the push, so it fails the release rather than advising it.
+# #1456 the check reads the REPO, not the export: $G is `git archive` and has no .git, and the first version of this check ran
+# plain `git` here, could not read its own commit, and exited 0 - a check that passed on a commit it never looked at. It fails
+# closed (exit 2) and both exits block, with different words, because "could not check" and "the check failed" are not the same
+# statement and the gate's output is what a report quotes.
+bash "$G/ops/deploy/commit-message-check.sh" "$SHA" "$REPO"; CMC=$?
+if [ "$CMC" = 2 ]; then block "the commit-message check could not read $SHA in $REPO, so it did not run (it fails closed rather than passing unchecked)"
+elif [ "$CMC" != 0 ]; then block "the commit message claims a change the stat does not show (see the lines above); amend the message or the commit"; fi
 echo "GATE GREEN for $SHA ($SKIPS skipped)"; cd "$REPO"
 if [ -n "$GATE_ONLY" ]; then echo "GATE_ONLY: push and deploy skipped"; rm -rf "$G"; exit 0; fi
 # #416 the token comes from the environment first, so nothing secret lives in the repo; the vault path is only the
