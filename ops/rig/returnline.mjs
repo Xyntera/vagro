@@ -97,7 +97,9 @@ if (RESUME) {
   /* the account must be the authenticated one: without its Bearer token the read is anonymous, no session row is written, and
      `returnedBefore` answers null - which reads exactly like "this player never came back" */
   await p.waitForFunction('window.__lk.state.account && window.__lk.state.account.token', { timeout: 60000 });
-  for (let i = 0; i < 14; i++) {
+  /* 75 SAMPLES, NOT 14. The greeting retires after the session's first minute (#1424h), so a 14 s window cannot see the retire
+     at all - it can only repeat the code's claim. This samples past the mark and records the frame the pill clears. */
+  for (let i = 0; i < 75; i++) {
     /* THE RETURNING GREETING IS NOT THE DAILY LINE. `fgWelcome()` (#217) writes "welcome back, and how many goals are left" into
        the FIRST-GOAL pill and retires after the session's first minute, so a rig that only samples #daily-line reports "nothing
        recognised the player" while the greeting is on the other element. Both surfaces are read here. */
@@ -106,7 +108,11 @@ if (RESUME) {
       label: ((document.getElementById('daily-label') || {}).textContent || '').trim().slice(0, 70),
       dlHidden: (document.getElementById('daily-line') || {}).hidden === true,
       pill: ((document.getElementById('first-goal-label') || {}).textContent || '').trim().slice(0, 90),
-      pillHidden: (document.getElementById('first-goal') || {}).hidden === true })));
+      pillHidden: (document.getElementById('first-goal') || {}).hidden === true,
+      /* the greeting's own state beside its text: if `done` is set and the label still reads "Welcome back", the state retired
+         and the label was never repainted, which is a different finding from the greeting never retiring */
+      welcomeDone: !!window.__lk.state._fgWelcomeDone, bootAt: window.__lk.state._fgBootAt || null,
+      sinceBootMs: window.__lk.state._fgBootAt ? Date.now() - window.__lk.state._fgBootAt : null })));
     await sleep(1000);
   }
   out.session2.samples = s2r; out.session2.toasts = await toasts();
@@ -114,6 +120,13 @@ if (RESUME) {
   out.session2.streakSeen = [...new Set(s2r.map(x => x.streak).filter(v => v !== null))].slice(0, 4);
   out.session2.labelsSeen = [...new Set(s2r.map(x => x.label).filter(Boolean))].slice(0, 6);
   out.session2.pillsSeen = [...new Set(s2r.map(x => x.pill).filter(Boolean))].slice(0, 6);
+  /* the retire, as a frame rather than a claim: the first sample index where the greeting was up and the next one where it is not */
+  {
+    const at = s2r.findIndex(x => /welcome back/i.test(x.pill));
+    const gone = at >= 0 ? s2r.findIndex((x, i) => i > at && !/welcome back/i.test(x.pill)) : -1;
+    out.session2.greetingRetire = at < 0 ? { seen: false }
+      : { seen: true, firstAtSec: at, clearedAtSec: gone, heldSec: gone < 0 ? null : gone - at };
+  }
   const welc = out.session2.toasts.some(t => /welcome back|again|remember/i.test(t));
   out.session2.recognised = out.session2.returning || welc ? true : null;
   out.session2.recognisedDetail = out.session2.returning ? '_returning=true after a real gap (account older than 30 min)'
