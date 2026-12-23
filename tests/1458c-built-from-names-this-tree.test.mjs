@@ -23,14 +23,17 @@ import { tmpdir } from 'node:os';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(here);
 const script = join(root, 'ops/deploy/built-from-check.sh');
-const git = (args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
+/* the gate runs the suite inside `git archive`, which has no .git: the repository is named rather than assumed, and the gate
+   exports VAGRO_GIT_REPO for exactly this. A test that reads history and does not know where it is reads nothing. */
+const repo = process.env.VAGRO_GIT_REPO || root;
+const git = (args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
 
 const tree = git(['rev-parse', 'HEAD']);
 const dir = mkdtempSync(join(tmpdir(), 'builtfrom-'));
 const manifest = (obj) => { const p = join(dir, 'm.json'); writeFileSync(p, JSON.stringify(obj)); return p; };
 const run = (man, t, p) => {
   try {
-    return { code: 0, out: execFileSync('bash', [script, man, t, p], { encoding: 'utf8' }) };
+    return { code: 0, out: execFileSync('bash', [script, man, t, repo], { encoding: 'utf8' }) };
   } catch (e) {
     return { code: e.status === undefined ? 1 : e.status, out: String(e.stdout || '') + String(e.stderr || '') };
   }
@@ -38,7 +41,7 @@ const run = (man, t, p) => {
 
 /* the real manifest on the real tree: it names the source commit, which is this commit's parent */
 {
-  const r = run(join(root, 'public/dist/preload.json'), tree, '.');
+  const r = run(join(root, 'public/dist/preload.json'), tree, repo);
   assert.equal(r.code, 0, 'the committed manifest describes this tree: ' + r.out.trim());
   assert.match(r.out, /is an ancestor of .* with identical public source|is this commit/);
 }
@@ -54,14 +57,14 @@ const run = (man, t, p) => {
 /* an ancestor whose public source has moved on since the build: the bundle in this commit is not what that source produces */
 {
   const older = git(['rev-list', '--max-parents=0', 'HEAD']); /* the root commit: an ancestor with a very different public source */
-  const r = run(manifest({ built_from: older }), tree, '.');
+  const r = run(manifest({ built_from: older }), tree, repo);
   assert.equal(r.code, 1, 'an ancestor with changed public source is blocked: ' + r.out.trim());
   assert.match(r.out, /public source changed after the build/);
 }
 
 /* built from other code: not an ancestor at all */
 {
-  const r = run(manifest({ built_from: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef' }), tree, '.');
+  const r = run(manifest({ built_from: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef' }), tree, repo);
   assert.equal(r.code, 1, 'a manifest naming a commit outside this history is blocked: ' + r.out.trim());
   assert.match(r.out, /is not an ancestor/);
 }
@@ -69,7 +72,7 @@ const run = (man, t, p) => {
 /* a manifest that names no commit at all - the "unknown" fallback for a tree without git */
 {
   for (const bf of ['unknown', '']) {
-    const r = run(manifest({ built_from: bf }), tree, '.');
+    const r = run(manifest({ built_from: bf }), tree, repo);
     assert.equal(r.code, 1, 'built_from=' + JSON.stringify(bf) + ' is blocked: ' + r.out.trim());
     assert.match(r.out, /names no commit/);
   }
