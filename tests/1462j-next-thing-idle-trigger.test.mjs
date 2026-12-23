@@ -26,10 +26,12 @@ function harness({ goalsLeft = ['chat'], panel = 'none', stage = 'play', movedAg
   const goalState = () => ({ day: 'x', n: done ? { collect: 5, chat: 1 } : { collect: 0, chat: 0 }, cities: [] });
   /* mirrors the real showNextThing's contract: showing it marks the variant, which is what stops a second offer */
   const showNextThing = (v) => { calls.push(v); state._nextThingShown[v] = true; };
+  /* the real one refuses over a panel; the stub mirrors that so the tick's behaviour is what is under test */
+  const showGuarded = (v) => { if (state.panel !== 'none') return; showNextThing(v); };
   const fn = new Function('state', 'goalsOffered', 'goalState', 'nextThingAlreadyShown', 'showNextThing',
     'const NEXT_THING_IDLE_MS = ' + /const NEXT_THING_IDLE_MS = (\d+);/.exec(app)[1] + ';\n'
     + 'function maybeOfferNextThing() ' + bodyOf(app, 'function maybeOfferNextThing()')
-    + '\nreturn maybeOfferNextThing;')(state, goalsOffered, goalState, () => false, showNextThing);
+    + '\nreturn maybeOfferNextThing;')(state, goalsOffered, goalState, () => false, showGuarded);
   return { fn, state, calls };
 }
 
@@ -48,10 +50,18 @@ test('a panel on screen is not the moment', () => {
   assert.deepEqual(h.calls, [], 'a card over an open panel is a second thing to dismiss');
 });
 
-test('no work left is the streak card\'s moment, not this one', () => {
+test('no work left is the close card\'s moment, delivered rather than dropped', () => {
+  /* #1462w the close card fires from bumpGoal, where a panel may be open - the chat goal closes the day from inside the chat panel.
+     This tick offers it on the first pass after the panel closes, so refusing over a panel does not mean never. */
   const h = harness({ goalsLeft: [] });
-  h.fn(); h.state._idleSince = Date.now() - 120000; h.fn();
-  assert.deepEqual(h.calls, [], 'the day is closed: that card belongs to the close');
+  h.fn();
+  assert.deepEqual(h.calls, ['close'], 'the tick offers the close card');
+});
+
+test('neither variant shows over an open panel', () => {
+  const h = harness({ goalsLeft: [], panel: 'chat' });
+  h.fn();
+  assert.deepEqual(h.calls, [], 'a card over the panel the player is typing in is the same defect one variant along');
 });
 
 test('a player who is moving is not idle', () => {
