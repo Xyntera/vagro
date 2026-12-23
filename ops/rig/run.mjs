@@ -22,9 +22,10 @@ if (!driver) {
   process.exit(2);
 }
 
-/* #1462z THE WINDOW STARTS HERE, so the check answers for this run rather than for the database. */
-const RUN_START = String(Date.now() / 1000);
-const env = { ...process.env, RUN_START };
+/* #1462ac THE WINDOW IS THE RUN'S DURATION, measured on one clock. The check turns it into a database-side now() bound, so a
+   sandbox clock that is slow cannot exclude this run's rows and pass. */
+const startedAt = Date.now();
+const env = { ...process.env };
 /* #1462z A DRIVER THAT HANGS MUST NOT HANG THE WRAPPER SILENTLY: no timeout is a failure nobody can attribute. */
 const DRIVER_TIMEOUT_MS = Number(process.env.RIG_DRIVER_TIMEOUT_MS || 900000);
 const drive = spawnSync(process.execPath, [driver, ...args], { stdio: 'inherit', env, timeout: DRIVER_TIMEOUT_MS });
@@ -37,6 +38,7 @@ const driverCode = drive.status === null ? 1 : drive.status;
    exit would pass for the rows that had not landed yet. 3 s is a settle, not a guarantee - the run id in the message is what makes
    a late row attributable. */
 spawnSync(process.execPath, ['-e', 'setTimeout(()=>{}, 3000)'], { env });
+env.RUN_MS = String(Date.now() - startedAt);
 const check = spawnSync(process.execPath, [join(here, 'unmarked-check.mjs')], { encoding: 'utf8', env });
 const checkOut = String(check.stdout || '') + String(check.stderr || '');
 process.stderr.write(checkOut);

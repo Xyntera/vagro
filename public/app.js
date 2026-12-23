@@ -2016,6 +2016,10 @@ function maybeOfferNextThing() {
        #1462z AND THIS BRANCH SITS ABOVE THE IDLE GUARDS. Below them, the only player who ever reaches it is one who has NOT seen the
        idle card - so the deferred close card could not fire for the player the idle card exists for, which is exactly the case it was
        written for. */
+    /* #1462ad THE MIDNIGHT EDGE IS A DECISION, NOT AN ACCIDENT. If the panel closes after midnight, goalState() has rolled to the
+       new day, `left` is the new day's list, and this branch does not fire: the player gets the new day's idle card rather than
+       yesterday's streak card. That is right - yesterday's streak is already banked and the new day is what they can act on - and it
+       is written here so the next reader meets it as a choice rather than as a surprise. */
     if (!left.length) { showNextThing('close'); return; }
     if (state._nextThingShown && state._nextThingShown.idle) return;
     if (nextThingAlreadyShown('idle')) return;
