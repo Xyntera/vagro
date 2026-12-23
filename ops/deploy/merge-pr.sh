@@ -56,8 +56,12 @@ done
 # This path never read the PR before the PUT, so the guard that existed did not cover the merge that was actually being used.
 PRSTATE=$(curl -s -H "$AH" "$API/pulls/$PR")
 P_OPEN=$(printf '%s' "$PRSTATE" | jq -r '.state // empty'); P_MERGED=$(printf '%s' "$PRSTATE" | jq -r '.merged // false')
-if [ "$P_MERGED" = "true" ] || [ "$P_OPEN" != "open" ]; then
-  echo "merge-pr: PR #$PR is $P_OPEN and merged=$P_MERGED - it was already merged, so this head was NOT. Open a new PR for it"; exit 1
+# two states, two sentences: a PR closed without merging is not a PR that merged, and saying so would be the same defect in words
+if [ "$P_MERGED" = "true" ]; then
+  echo "merge-pr: PR #$PR was already merged at a different head, so this head was NOT merged. Open a new PR for it"; exit 1
+fi
+if [ "$P_OPEN" != "open" ]; then
+  echo "merge-pr: PR #$PR is $P_OPEN and was closed WITHOUT merging, so nothing was merged for this head. Open a new PR for it"; exit 1
 fi
 echo "suite check for $SHA: ${CS:-unreadable}"
 if [ "$NO_CI" = 1 ]; then
@@ -86,7 +90,7 @@ if [ "$NO_CI" = 1 ]; then
   # #1463 THE LINE IS THE CLAIM, so it is printed LAST, after the parent check proves the merge happened. It used to print here,
   # before the PUT, and a test that pinned the line would have passed while the merge silently did not happen.
   MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" \
-       -d "$(jq -nc --arg sha "$SHA" --arg t "Merge #$PR without CI: $REASON" --arg b "CI-absent: true\nCI-reason: $REASON\n$GATELINE\n\nMerged through ops/deploy/merge-pr.sh --no-ci. GitHub Actions could not run, so the local gate on this exact head is the only check that judged it." '{merge_method:"merge",sha:$sha,commit_title:$t,commit_message:$b}')")
+       -d "$(jq -nc --arg sha "$SHA" --arg t "Merge #$PR without CI: $REASON" --arg b "$(printf 'CI-absent: true\nCI-reason: %s\n%s\n\nMerged through ops/deploy/merge-pr.sh --no-ci. GitHub Actions could not run, so the local gate on this exact head is the only check that judged it.' "$REASON" "$GATELINE")" '{merge_method:"merge",sha:$sha,commit_title:$t,commit_message:$b}')")
   MERGED=$(printf '%s' "$MG" | jq -r '.merged // false'); MSHA=$(printf '%s' "$MG" | jq -r '.sha // empty')
   if [ "$MERGED" != "true" ] || [ -z "$MSHA" ]; then echo "merge-pr: GitHub refused the merge of #$PR at $SHA: $(printf '%s' "$MG" | jq -r '.message // "no message"')"; exit 1; fi
   # #1463 and the merge commit must actually carry this head as a parent

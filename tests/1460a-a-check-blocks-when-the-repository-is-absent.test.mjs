@@ -60,10 +60,12 @@ const EXEMPT = {
   'ops/deploy/deploy-tail.sh': 'the merge-and-deploy half: same, and it fails the release rather than passing',
   'ops/deploy/liveness.sh': 'given a sha and a served bundle; it reads the deployed tree, not the local one',
   'ops/deploy/tree-assert.sh': 'compares two shas inside the repository it is handed, and fails loudly',
+  'ops/deploy/deploy-sha.sh': 'deploys an already-merged sha from the clone; a git failure stops the deploy rather than passing it',
+  'ops/deploy/merge-pr.sh': 'the merge gate itself: it reads the repository only through the gate artifact and the API, and every git-shaped failure in it exits non-zero',
   'ops/deploy/deploy-all.sh': 'the entry point that runs the gate in the clone; a git failure there stops the release rather than passing it',
-  'dev/check.mjs': 'the local dev check: it warns and exits 0 without a repository unless VAGRO_GATE_STRICT=1, which is the documented behaviour for a developer command rather than a gate artifact',
+  'dev/check.mjs': 'the local dev check: it warns and exits 0 without a repository unless VAGRO_GATE_STRICT=1, which is the documented behaviour for a developer command rather than a gate artifact. If npm run check ever becomes the gate, this exemption becomes a hole - it is safe only while the gate is ops/deploy',
   'ops/deploy/suite.sh': 'the suite runner: it reads HEAD only to name the artifact gate-<sha>.json, and falls back to an empty sha rather than failing. Safe because merge-pr refuses an artifact whose sha does not match the head',
-  'ops/deploy/preload-manifest.mjs': 'it does not block without a repo: it writes built_from=unknown, which liveness.sh treats as FAIL. The block is one step later, it is deliberate (tests/1424y pins it), and it is recorded here rather than silently accepted',
+  'ops/deploy/preload-manifest.mjs': 'safe because liveness.sh refuses a manifest without built_from (manifest-has-no-built_from, liveness.sh:57): it writes built_from=unknown rather than blocking, tests/1424y pins that deliberately, and if liveness ever stops checking it this exemption becomes a hole - which is why the dependency is named here',
   'tests/1424y-liveness-proves-the-served-bundle.test.mjs': 'drives liveness.sh with a fixture bundle; its git use is inside the script it drives',
   'tests/1424y-preload-manifest.test.mjs': 'drives preload-manifest.mjs in a temp repo it creates itself',
   'tests/487-gate-bundle.test.mjs': 'drives the gate functions in the repository the suite runs in',
@@ -74,7 +76,7 @@ const EXEMPT = {
 
 /* the enumeration: every file that invokes git, and nothing silently outside the two lists */
 {
-  const files = execSync("grep -rlE \"(execFileSync\\('git'|execSync\\('git|spawnSync\\('git|git -C |git rev-parse|git show|git cat-file|git diff|git merge-base|git rev-list|git status|git log )\" tests ops dev --include='*.mjs' --include='*.sh'", { cwd: root, encoding: 'utf8' })
+  const files = execSync("grep -rlE \"(execFileSync\\('git'|execSync\\('git|spawnSync\\('git|git -C |git rev-parse|git show|git cat-file|git diff|git merge-base|git rev-list|git status|git log|git archive|git ls-files|git hash-object|git fetch|git symbolic-ref|sh -c .git )\" tests ops dev --include='*.mjs' --include='*.sh'", { cwd: root, encoding: 'utf8' })
     .split('\n').filter(Boolean).sort();
   const covered = new Set([...TABLE.map((t) => t.artifact), ...Object.keys(EXEMPT)]);
   const missing = files.filter((f) => !covered.has(f));

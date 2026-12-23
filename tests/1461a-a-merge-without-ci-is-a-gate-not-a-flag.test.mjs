@@ -74,7 +74,18 @@ const FRESH = { sha, pass: 801, fail: '0', skipped: '3', at: new Date().toISOStr
   prState({ state: 'closed', merged: true });
   const r = run(['--no-ci', '--reason', 'CI down', '--gate-line', GOOD]);
   assert.equal(r.code, 1, r.out.trim());
-  assert.match(r.out, /already merged, so this head was NOT/);
+  assert.match(r.out, /was already merged at a different head, so this head was NOT merged/);
+  prState({ state: 'open', merged: false });
+}
+
+/* #1463 closed WITHOUT merging is a different state from merged, and it gets its own sentence */
+{
+  artifact(FRESH);
+  prState({ state: 'closed', merged: false });
+  const r = run(['--no-ci', '--reason', 'CI down', '--gate-line', GOOD]);
+  assert.equal(r.code, 1, r.out.trim());
+  assert.match(r.out, /closed WITHOUT merging/);
+  assert.doesNotMatch(r.out, /already merged/, 'and does not describe a merge that did not happen');
   prState({ state: 'open', merged: false });
 }
 
