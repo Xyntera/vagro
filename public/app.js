@@ -26,12 +26,27 @@ function markNextThingShown() { try { const k = nextThingKey(); if (k) sessionSt
    chat is where you say hello, travel is where you leave for another city, the local map is where a landmark or an item is shown,
    and the ride list is how a player starts the 400 m a vehicle goal asks for. A key that is not here gets no button. */
 function nextThingGo(key) {
+  /* #1462e OPEN, NEVER TOGGLE. setPanel and the Ride button both toggle: pressing Go on the panel you already have took it away,
+     so a player reading the map who tapped Go on "stamp" lost the map. A control labelled Go that closes the thing you want is the
+     same family as a button that does nothing, and it fails more quietly.
+     AND THE ANSWER IS READ FROM THE SURFACE, not from the absence of a throw: `acted` was true whenever nothing threw, so
+     `next_thing_go_failed` could only fire on an exception - in practice never. Each destination returns the state it produced. */
+  const open = (name) => () => {
+    if (!$('panel-' + name)) return false;
+    if (state.panel !== name) setPanel(name);
+    return state.panel === name;
+  };
   const DEST = {
-    chat: () => setPanel('chat'),
-    city: () => setPanel('travel'),
-    stamp: () => setPanel('localmap'),
-    collect: () => setPanel('localmap'),
-    route: () => { const b = $('btn-ride'); if (b) b.click(); },
+    chat: open('chat'),
+    city: open('travel'),
+    stamp: open('localmap'),
+    collect: open('localmap'),
+    route: () => {
+      const b = $('btn-ride'); if (!b || b.disabled) return false;
+      const sheet = $('ride-menu'); if (!sheet) return false;
+      try { openRideSheet('ride-menu'); } catch (e) { return false; }
+      return sheet.classList.contains('open');
+    },
   };
   return DEST[key] || null;
 }
@@ -64,19 +79,23 @@ function showNextThing() {
       state._nextThingRO = new ResizeObserver(publishCardHeight);
       state._nextThingRO.observe(el);
     }
-    const close = (tapped) => {
+    /* #1462e CLOSE WRITES NO MARK. It used to take `tapped` and log `next_thing_tapped` for it, and when the meaning of "tapped"
+       changed from "the button was pressed" to "the action ran", the call site kept passing true on every press - so a successful Go
+       logged the mark twice and a failed one logged it once plus a failure. One word doing two jobs, and the comment above the line
+       said the opposite of what the line did. The caller owns the mark now, and there is exactly one of them. */
+    const close = () => {
       el.hidden = true;
       document.documentElement.style.removeProperty('--next-thing-height');
       state._nextThingRO?.disconnect(); state._nextThingRO = null;
-      if (tapped) logSessionGoal('next_thing_tapped', t.key);
     };
-    $('next-thing-close').onclick = () => close(false);
+    $('next-thing-close').onclick = () => close();
     $('next-thing-go').onclick = () => {
+      /* `acted` means the surface CHANGED: the destination reports the state it produced, and only a strict true counts. A press
+         that reached nothing, or one that threw, is a failure - not a tap. */
       let acted = false;
-      try { go(); acted = true; } catch (e) { /* the panel refused: the card still closes, but nothing claims the action happened */ }
-      close(true);
-      /* the tap mark means the action RAN. A press that reached no panel is not engagement and must not be counted as it. */
-      if (acted) logSessionGoal('next_thing_tapped', t.key); else logSessionGoal('next_thing_go_failed', t.key);
+      try { acted = go() === true; } catch (e) { acted = false; }
+      close();
+      logSessionGoal(acted ? 'next_thing_tapped' : 'next_thing_go_failed', t.key);
     };
   } catch (e) { /* a card is never worth breaking a frame */ }
 }
