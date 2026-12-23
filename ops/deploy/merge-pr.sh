@@ -53,14 +53,25 @@ if [ "$NO_CI" = 1 ]; then
   if [ "$CS" = "success" ]; then echo "merge-pr: CI gave a success for $SHA - use the normal path, the exception is for a CI that cannot run"; exit 1; fi
   if [ -z "$REASON" ]; then echo "merge-pr: --no-ci needs --reason; a merge that cannot say why it had no CI does not happen"; exit 1; fi
   if [ "$(date +%Y%m%d)" -gt "$CI_EXCEPTION_END" ]; then echo "merge-pr: the no-CI exception expired on $CI_EXCEPTION_END. It stops on that date even if CI is still down: batch instead of extending"; exit 1; fi
+  # #1462 THE GATE WRITES AN ARTIFACT AND THE MERGE READS IT. A typed string is a claim; a file the gate wrote is provenance, and the
+  # difference is the whole afternoon. suite.sh writes gate-<sha>.json with the sha it actually ran on; this refuses without it, with a
+  # different sha, with fail != 0, or when it is older than this run.
+  ART="${GATE_ARTIFACT_DIR:-/tmp}/gate-$SHA.json"
+  if [ ! -s "$ART" ]; then
+    echo "merge-pr: no gate artifact at $ART. A typed GATE GREEN line is a claim, not provenance - run the gate on this head first"
+    exit 1
+  fi
+  A_SHA=$(jq -r '.sha // empty' "$ART" 2>/dev/null); A_FAIL=$(jq -r '.fail // "?"' "$ART" 2>/dev/null)
+  A_AT=$(jq -r '.at // empty' "$ART" 2>/dev/null)
+  if [ "$A_SHA" != "$SHA" ]; then echo "merge-pr: the gate artifact names $A_SHA, not the head being merged ($SHA)"; exit 1; fi
+  if [ "$A_FAIL" != "0" ]; then echo "merge-pr: the gate artifact reports fail=$A_FAIL"; exit 1; fi
+  A_AGE=$(( $(date +%s) - $(date -d "$A_AT" +%s 2>/dev/null || echo 0) ))
+  if [ -z "$A_AT" ] || [ "$A_AGE" -gt 21600 ]; then echo "merge-pr: the gate artifact is older than six hours (${A_AT:-no timestamp}), so it is not a green for this merge"; exit 1; fi
   case "$GATELINE" in
     "GATE GREEN for $SHA "*) ;;
-    *) echo "merge-pr: the gate line must be a fresh GATE GREEN for THIS head ($SHA), not an earlier one. Got: ${GATELINE:-nothing}"; exit 1;;
+    *) echo "merge-pr: --gate-line must still quote this head's line for the commit body, and it must match the artifact. Got: ${GATELINE:-nothing}"; exit 1;;
   esac
-  case "$GATELINE" in
-    *"fail=0"*) ;;
-    *) echo "merge-pr: the gate line reports a failure: $GATELINE"; exit 1;;
-  esac
+  GATELINE="$GATELINE [artifact gate-$SHA.json pass=$(jq -r '.pass' "$ART") at $A_AT]"
   echo "MERGE WITHOUT CI: $SHA reason=$REASON gate=$GATELINE"
   MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" \
        -d "$(jq -nc --arg sha "$SHA" --arg t "Merge #$PR without CI: $REASON" --arg b "CI-absent: true\nCI-reason: $REASON\n$GATELINE\n\nMerged through ops/deploy/merge-pr.sh --no-ci. GitHub Actions could not run, so the local gate on this exact head is the only check that judged it." '{merge_method:"merge",sha:$sha,commit_title:$t,commit_message:$b}')")
