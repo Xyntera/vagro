@@ -28,11 +28,18 @@ const run = promisify(execFile);
 
 const SNAPSHOT_TABLE = 'backup_snapshots';
 
-/* Every table no deleting path may touch. Adding a table here is the whole protection: prune.js and the funnel sweep both ask
-   `isProtected()` rather than carrying their own list. */
+/* Every table no deleting path may touch. `prune.js` asks `isProtected()` for every rule, so a rule can never reach one of these.
+   `funnelSweep` in server.js carries two literal tables (`funnel_sessions`, `positions`) and does NOT ask - there is nothing dynamic
+   there to ask about, and a guard on a literal is dead code that reads as protection. What covers it instead is tests/1443zh, which
+   reads server.js and fails if any DELETE in it names a table on this list. Two mechanisms, each doing what it can actually do, and
+   no comment claiming more than the code does. */
 const PROTECTED_TABLES = Object.freeze([SNAPSHOT_TABLE]);
 
-const isProtected = (table) => PROTECTED_TABLES.includes(String(table));
+/* Postgres accepts `backup_snapshots`, `"backup_snapshots"` and `public.backup_snapshots` for the same table, and a comparison that
+   only knows the first is a comparison a future rule walks around by writing the third. Normalised before comparing: quotes stripped,
+   schema prefix stripped, lowercased. */
+const normalise = (table) => String(table).trim().replace(/"/g, '').split('.').pop().toLowerCase();
+const isProtected = (table) => PROTECTED_TABLES.includes(normalise(table));
 
 const KEEP_DAYS = 30;
 /* A ceiling on a mistake, not a target. The whole database dumps to ~312 KB; a snapshot twenty times that is a signal that
@@ -62,13 +69,18 @@ async function dumpDatabase(connectionString = process.env.DATABASE_URL) {
 async function snapshotOnce({ query, dump = dumpDatabase, keepDays = KEEP_DAYS, maxBytes = MAX_BYTES, log = (...a) => console.log(...a), today = null } = {}) {
   await query(DDL);
   const day = today || new Date().toISOString().slice(0, 10);
-  await query(`DELETE FROM ${SNAPSHOT_TABLE} WHERE day < (now() - interval '${Number(keepDays)} days')::date`);
   const gz = await dump();
   const bytes = gz && gz.length ? gz.length : 0;
+  /* THE ZERO-BYTE CHECK IS LOAD-BEARING. `pg_dump | gzip -9` is a pipeline without `pipefail`, so a pg_dump that failed writes
+     nothing and gzip still exits 0 with a valid, empty stream. Without this line a broken dump would be stored as a 20-byte
+     "backup" that restores nothing, and it would look exactly like a good day. */
   if (!bytes) throw new Error('snapshot produced no bytes');
   if (bytes > maxBytes) {
     throw new Error(`snapshot is ${bytes} bytes, over the ${maxBytes}-byte ceiling: nothing written`);
   }
+  /* The purge runs AFTER a dump that succeeded and passed both checks. The other order spends the oldest good copy to take a
+     snapshot that may not exist, which is the one day you would want it. */
+  await query(`DELETE FROM ${SNAPSHOT_TABLE} WHERE day < (now() - interval '${Number(keepDays)} days')::date`);
   await query(
     `INSERT INTO ${SNAPSHOT_TABLE} (day, bytes, gz) VALUES ($1, $2, $3)
        ON CONFLICT (day) DO UPDATE SET at = now(), bytes = EXCLUDED.bytes, gz = EXCLUDED.gz`,
