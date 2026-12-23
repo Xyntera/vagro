@@ -38,3 +38,11 @@ test('the funnel file records why the marker was not enough on its own', () => {
 test('the rig usage notes point a CDP driver at the helper', () => {
   assert.match(mark, /A CDP DRIVER IS A RIG/, 'mark.mjs says so where the rigs read it');
 });
+
+test('the helper says it has no callers, and names the check that catches a driver that forgets', () => {
+  /* #1462p "there is no path that joins unmarked" was the claim that had to go: the helper is imported by nobody in this
+     repository, and the drivers that joined unmarked live outside it. */
+  assert.match(cdp, /NO call sites in this repository/, 'the file says what it cannot do');
+  assert.match(cdp, /must be 0 after a run/, 'and names the after-the-fact check');
+  assert.match(funnel, /still depends on each driver remembering/, 'and the funnel file says the same');
+});
