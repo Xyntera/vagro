@@ -1,5 +1,23 @@
 # How a change reaches production
 
+## The state of the gate from 23 December 2026 (CI absent)
+
+GitHub Actions stopped on 23 December with a billing failure: the job never starts, so every head's check is `failed:` and no merge
+can pass the normal path. The decision was to keep building rather than pay or make the repository public.
+
+**So for the duration: the local gate is the merge gate.** CI is absent, not failing; the reviewer still reads every change from file
+contents at a sha, and it is now the only check in this pipeline that is not the machine that wrote the code. Every merge made this
+way carries `CI-absent: true`, the reason and the gate line in its commit body, and `ops/deploy/merge-pr.sh --no-ci` refuses without
+all three plus a fresh `GATE GREEN for <sha>` on the exact head.
+
+**The exception expires on 2 January 2027 whether or not CI is back.** It also stops the moment CI returns. A temporary exception that
+can be renewed is a permanent exception with paperwork.
+
+**What this costs, stated rather than implied:** the local gate runs on the machine that wrote the change. Every failure of 23 December
+- a fixture that existed only in the author's clone, a check that ran in a `git archive` with no `.git`, a test that read history and
+did not know where the repository was - was green locally and wrong everywhere else. `tests/1460a` is the answer to that class, and it
+is the reason the local gate is still worth something: it runs each artifact where its input is missing and requires it to block.
+
 ## A proof that depends on something only the prover can see (23 Dec 2026)
 
 Eleven words for the whole of 23 December, and they belong above every other rule here, because every failure that day was one
