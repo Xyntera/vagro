@@ -41,6 +41,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { newSlot: slotNewSlot, buildCitySlots: slotBuild, buildCitySlotsNear: slotBuildNear } = require('./pickup-slots'); /* #244 slot invariants, testable */
+const sweepState = { runs: 0, failures: 0, lastOkAt: null, lastError: null }; /* #1441 a silent sweep is how ten days went by: the outcome is readable from /api/health because this app has no log drain */
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { recordCollectTotals } = require('./collect-totals');
 const { createLegacyCounter } = require('./legacy-collects'); /* #243 who is using the legacy collect path, bounded, counts only */ /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
@@ -3129,7 +3130,7 @@ async function handleApi(req, res, url, parts) {
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
-    return send(res, 200, { ok: true, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
+    return send(res, 200, { ok: true, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbSweep: sweepState, /* #1441 the sweep's own outcome, so a run that never happens or never succeeds is visible without a log drain */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
   }
   return send(res, 404, { error: 'not found' });
 }
@@ -3170,7 +3171,7 @@ const FUNNEL_RETENTION_DAYS = 30; /* #310 the funnel only needs recent sessions;
 /* #310 one sweeper per cluster, on its own clock, not on a login's. The lock is transaction-scoped so it is released on
    commit or rollback whatever happens, and SET LOCAL only means anything inside that transaction - outside one Postgres
    ignores it, which is how the first version of this both ignored the timeout and could strand the lock. */
-let funnelSweepTimer = setInterval(() => { funnelSweep().catch(() => {}); }, 3600000); if (funnelSweepTimer.unref) funnelSweepTimer.unref(); /* #310 hourly, off the request path */
+let funnelSweepTimer = setInterval(() => { funnelSweep().catch((err) => { sweepState.failures++; sweepState.lastError = dbErrorCode(err); console.error('funnel sweep rejected:', describe(err)); }); }, 3600000); if (funnelSweepTimer.unref) funnelSweepTimer.unref(); /* #310 hourly, off the request path */
 async function funnelSweep() {
   let c = null;
   try {
@@ -3186,7 +3187,8 @@ async function funnelSweep() {
       await c.query(`UPDATE funnel_sessions SET ended_at = COALESCE(last_ping_at, started_at) WHERE ended_at IS NULL AND COALESCE(last_ping_at, started_at) < now() - interval '30 minutes'`);
     }
     await c.query('COMMIT');
-  } catch { try { if (c) await c.query('ROLLBACK'); } catch { /* the release in finally is what matters */ } }
+    sweepState.runs++; sweepState.lastOkAt = new Date().toISOString();
+  } catch (err) { sweepState.failures++; sweepState.lastError = dbErrorCode(err); console.error('funnel sweep failed (retention and unended sessions wait for the next hour):', describe(err)); try { if (c) await c.query('ROLLBACK'); } catch { /* the release in finally is what matters */ } }
   finally { if (c) { try { c.release(); } catch { /* already released */ } } }
 }
 const arrivalCity = new Map(); /* #369 what the arrival row currently says for a player: the only honest "first city" test, since the players column is defaulted */ // playerId -> { city, t } of last ping (stage-show host grace is per show city)
