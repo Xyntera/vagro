@@ -53,3 +53,8 @@ No token or key is in the repo. The scripts read `GH_TOKEN` and `HEROKU_API_TOKE
   any runner that walks that directory: the gate went red with a **blank** failing-file list, which is a red nobody can read. A
   failure that names nothing gets re-run until it passes rather than understood. Side effects belong behind
   `import.meta.url === 'file://' + process.argv[1]`.
+- **A rig run must end with its marker check.** `node ops/rig/run.mjs <driver.mjs>` runs the driver and then
+  `unmarked-check.mjs`, and fails the run when the check finds an unmarked headless account **or cannot run at all** — because a
+  check that reports nothing looks exactly like a check that passed, the same shape as a gate whose failing-file list was blank.
+  Eleven unmarked players joined production on 23 Dec from drivers that did not import `markTarget`; a run that fails at the end
+  catches the row while it is still attributable, instead of the watch finding it an hour later.
