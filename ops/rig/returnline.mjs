@@ -98,16 +98,22 @@ if (RESUME) {
      `returnedBefore` answers null - which reads exactly like "this player never came back" */
   await p.waitForFunction('window.__lk.state.account && window.__lk.state.account.token', { timeout: 60000 });
   for (let i = 0; i < 14; i++) {
+    /* THE RETURNING GREETING IS NOT THE DAILY LINE. `fgWelcome()` (#217) writes "welcome back, and how many goals are left" into
+       the FIRST-GOAL pill and retires after the session's first minute, so a rig that only samples #daily-line reports "nothing
+       recognised the player" while the greeting is on the other element. Both surfaces are read here. */
     s2r.push(await p.evaluate(() => ({ returning: window.__lk.state._returning === true, streak: window.__lk.state._streakN || null,
       remember: !!window.__lk.state._remember, stampsEver: window.__lk.state._stampsEver || null,
       label: ((document.getElementById('daily-label') || {}).textContent || '').trim().slice(0, 70),
-      dlHidden: (document.getElementById('daily-line') || {}).hidden === true })));
+      dlHidden: (document.getElementById('daily-line') || {}).hidden === true,
+      pill: ((document.getElementById('first-goal-label') || {}).textContent || '').trim().slice(0, 90),
+      pillHidden: (document.getElementById('first-goal') || {}).hidden === true })));
     await sleep(1000);
   }
   out.session2.samples = s2r; out.session2.toasts = await toasts();
   out.session2.returning = s2r.some(x => x.returning);
   out.session2.streakSeen = [...new Set(s2r.map(x => x.streak).filter(v => v !== null))].slice(0, 4);
   out.session2.labelsSeen = [...new Set(s2r.map(x => x.label).filter(Boolean))].slice(0, 6);
+  out.session2.pillsSeen = [...new Set(s2r.map(x => x.pill).filter(Boolean))].slice(0, 6);
   const welc = out.session2.toasts.some(t => /welcome back|again|remember/i.test(t));
   out.session2.recognised = out.session2.returning || welc ? true : null;
   out.session2.recognisedDetail = out.session2.returning ? '_returning=true after a real gap (account older than 30 min)'
