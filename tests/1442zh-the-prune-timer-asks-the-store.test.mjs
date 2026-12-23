@@ -30,7 +30,7 @@ assert.match(src, /pruneState\.failures\+\+; pruneState\.lastError = dbErrorCode
 assert.match(src, /const pruneState = \{ runs: 0, failures: 0, lastOkAt: null, lastError: null \};/, 'pruneState carries all four fields');
 
 /* and it is readable, which a console line on this app is not */
-assert.match(src, /db_tls: tlsMode\(process\.env\), dbPrune: pruneState,/, '/api/health carries the prune outcome');
+assert.match(src, /db_tls: tlsMode\(process\.env\),[^}]*dbPrune: pruneState,/, '/api/health carries the prune outcome'); /* #1441 the field is what matters, not where it sits in the object */
 
 /* the dev store answers the same call, or the dry run throws on the JSON store instead of reporting zero */
 assert.match(src, /async pruneQuery\(\) \{ return \{ rows: \[\], rowCount: 0 \}; \}/, 'the json-file store answers pruneQuery');
