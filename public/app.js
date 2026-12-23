@@ -19,9 +19,12 @@ function nextThingNow() { const s = goalState(); return nextThing(GOALS, s.n || 
    reload between showing and dismissing would otherwise show it again, and a player who reloads has not asked for it twice.
    TWO DIFFERENT JOBS, and neither reads the other: this key suppresses, and the `next_thing_seen` session mark is the measurement
    (does a player handed a next thing take it). Logging a fact nothing reads back was the defect; the comment says which is which. */
-function nextThingKey() { try { return 'vagro.nextthing.' + goalDay(); } catch { return ''; } }
-function nextThingAlreadyShown() { try { const k = nextThingKey(); return !!k && sessionStorage.getItem(k) === '1'; } catch { return false; } }
-function markNextThingShown() { try { const k = nextThingKey(); if (k) sessionStorage.setItem(k, '1'); } catch { /* storage off: the in-memory flag still covers this load */ } }
+/* #1462j TWO VARIANTS, TWO MARKS. The card fires twice a day for two different jobs - the streak at day close, a goal when the
+   player has been idle with work left - and one mark per day meant whichever fired first suppressed the other. The less important
+   card would have silenced the more important one. The key carries the variant, so each fires once and neither eats the other. */
+function nextThingKey(variant) { try { return 'vagro.nextthing.' + goalDay() + '.' + (variant || 'close'); } catch { return ''; } }
+function nextThingAlreadyShown(variant) { try { const k = nextThingKey(variant); return !!k && sessionStorage.getItem(k) === '1'; } catch { return false; } }
+function markNextThingShown(variant) { try { const k = nextThingKey(variant); if (k) sessionStorage.setItem(k, '1'); } catch { /* storage off: the in-memory flag still covers this load */ } }
 /* #1462d Where Go takes the player, per goal the card can name. Each entry is a surface the game already has, not a new one:
    chat is where you say hello, travel is where you leave for another city, the local map is where a landmark or an item is shown,
    and the ride list is how a player starts the 400 m a vehicle goal asks for. A key that is not here gets no button. */
@@ -57,13 +60,23 @@ function nextThingGoLabel(key) {
   const LABEL = { chat: 'Go', city: 'Go', stamp: 'Map', collect: 'Map', route: 'Rides' };
   return LABEL[key] || '';
 }
-function showNextThing() {
+function showNextThing(variant) {
   try {
-    if (state._nextThingShown || nextThingAlreadyShown()) return;
+    const v = variant || 'close';
+    state._nextThingShown = state._nextThingShown || {};
+    if (state._nextThingShown[v] || nextThingAlreadyShown(v)) return;
     const t = nextThingNow(); const el = $('next-thing'); if (!el || !t) return;
-    state._nextThingShown = true;
+    /* #1462j THE CARD MUST MATCH THE JOB IT WAS CALLED FOR. A close call is the streak card; an idle call is a goal card. If the
+       state moved between the check and here (the last goal landed in the same tick), the card that comes back is the other one,
+       and showing it under this call's mark would burn the mark on the wrong variant. */
+    if (v === 'idle' && t.key === 'streak') return;
+    if (v === 'close' && t.key !== 'streak') return;
+    state._nextThingShown[v] = true;
     $('next-thing-line').textContent = t.line;
     $('next-thing-sub').textContent = t.sub || '';
+    /* #1462j AND IT IS REACHABLE NOW: this card is the idle one (#1462j's trigger below). It used to be that the only call site
+       was the day close, where the card is the streak and this button hides - so #1462d, #1462e and #1462i were correct code
+       waiting for a trigger nobody had written. Do not delete them as unreachable; the trigger is the idle tick. */
     /* #1462d THE BUTTON HAS TO GO SOMEWHERE. It was wired to a body with two null branches: a player tapped Go, the card closed, and
        `next_thing_tapped` counted a press as intent satisfied - the one metric this feature has said the fourth minute was solved
        while the button did nothing. Go now runs the game's own surface for the goal the card named, and a key with no destination
@@ -72,7 +85,7 @@ function showNextThing() {
     $('next-thing-go').hidden = !go; /* no destination, no button - the streak has none, and neither has a key we cannot serve */
     $('next-thing-go').textContent = nextThingGoLabel(t.key); /* the control names its destination, so the card's sentence and the button agree */
     el.hidden = false;
-    markNextThingShown(); /* written the moment it is on screen, so a reload cannot bring it back */
+    markNextThingShown(v); /* written the moment it is on screen, so a reload cannot bring it back, and per variant */
     logSessionGoal('next_thing_seen', t.key);
     /* #1462 the taxi status shares the card's anchor, and it has buttons, so it lifts by the card's MEASURED height - the same
        mechanism the action lane uses to publish its own. A constant here would be wrong on the next phone, in the direction of the
@@ -1256,6 +1269,7 @@ function bumpGoal(key, city, amt, opts) {
     const before = s.n[key] || 0; if (before >= g[2]) return false;
     if (key === 'city') { if (!city || s.cities.includes(city)) return; s.cities.push(city); s.n.city = s.cities.length; } else s.n[key] = Math.min(g[2], before + (amt || 1));
     localStorage.setItem('vagro.goals', JSON.stringify(s)); _goalsFast = null;
+    state._goalProgressAt = Date.now(); /* #1462j the idle clock: progress resets it, so the card waits for a player who has stopped */
     logSessionGoal('reached', key); /* #1433 a goal that moved, on the session row */
     if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) { prefSet('fgoal', '1'); state._fgNext = true; } }
     /* #1424zh EVERY goal change repaints the pill, not just the stamp. The collect step hides the pill (#337) and the 700 ms repaint
@@ -1265,7 +1279,7 @@ function bumpGoal(key, city, amt, opts) {
     if (s.n[key] >= g[2]) { /* #249 a caller that shows the news itself (the arrival card) passes quiet, so the player sees one element instead of a card and a toast stacked under it */
       if (!(opts && opts.quiet)) { pushToast('Goal done: ' + g[1], 'goal'); sfxGoal(false); } /* #1325 the toast has words; this is the part that carries across the room. Quiet stays quiet: the caller is showing its own news and, for a stamp, its own cue. */
       if (goalsOffered().every(x => (s.n[x[0]] || 0) >= x[2])) {
-        showNextThing(); /* #1462 the day is closed: offer the next thing rather than a toast that fades */
+        showNextThing('close'); /* #1462 the day is closed: offer the next thing rather than a toast that fades */
         /* #1362 the greeting is retired here, where the fact is known, not in the pill's render. #1361 set the mark inside
            syncFirstGoal, in a branch that needs the greeting to be on screen at the instant the day closes - and the one goal
            most likely to close the day last, "Visit 2 cities", completes during a crossing, when the pill is hidden and the
@@ -1928,6 +1942,33 @@ function syncDailyLine() {
   el.hidden = false;
 }
 setInterval(() => { try { syncDailyLine(); } catch (e) {} }, 3000);
+/* #1462j THE FOURTH MINUTE, WHICH THE CARD WAS BUILT FOR AND NEVER FIRED IN. showNextThing had one call site, inside bumpGoal,
+   guarded by "every offered goal is complete" - so the card only ever appeared at day close, where nextThingNow() returns the
+   streak branch and the Go button hides itself. The goal card, the one with a destination, was unreachable. This is its trigger:
+   in the world, no panel open, at least one offered goal with work left, and NO MOVEMENT AND NO GOAL PROGRESS FOR 90 SECONDS.
+   90 because the screen already has three beats of its own - the walk card changes its line at 8 s (#366), the nudge at 25 s
+   (#377), the hunt handover at 45 s - and a fourth instruction before the third has finished is noise. The idle clock is driven by
+   state._lastMoveAt (the game's own movement stamp, updated only when the player actually moves) and state._goalProgressAt, so it
+   needs no new input plumbing. */
+const NEXT_THING_IDLE_MS = 90000;
+function maybeOfferNextThing() {
+  try {
+    if (state.stage !== 'play' || state.panel !== 'none' || state.transit) return;
+    if (state._nextThingShown && state._nextThingShown.idle) return;
+    if (nextThingAlreadyShown('idle')) return;
+    const s = goalState();
+    const left = goalsOffered().filter((g) => (Number(s.n[g[0]]) || 0) < g[2]);
+    if (!left.length) return; /* the day is closed: that is the streak card's moment, at the close, not here */
+    /* idle counts from the LAST thing that happened, not from the first tick that noticed: a player who moved five seconds before
+       the first tick has been idle five seconds, not zero. The stamp only ever moves forward. */
+    const activity = Math.max(state._lastMoveAt || 0, state._goalProgressAt || 0);
+    const since = Math.max(activity, state._idleSince || 0) || Date.now();
+    state._idleSince = since;
+    if (Date.now() - since < NEXT_THING_IDLE_MS) return;
+    showNextThing('idle');
+  } catch (e) { /* a card is never worth breaking a frame */ }
+}
+setInterval(() => { try { maybeOfferNextThing(); } catch (e) {} }, 3000);
 setInterval(() => { try { const fg = $('first-goal'); if (fg) syncFirstGoal(); } catch (e) {} }, 700); /* #1424zh the !fg.hidden guard meant a pill that stood down for the collect step could never come back: the mission moved on and the pill stayed hidden. Visibility is syncFirstGoal's to decide, so ask it every tick. */ /* #281 the pill only repainted when the landmark distance changed, so a stale count (a spawn showing 191 m instead of 9 m) could sit there indefinitely */
 function renderGoals() {
   const s = goalState(), ul = $('goal-list'); ul.replaceChildren();
