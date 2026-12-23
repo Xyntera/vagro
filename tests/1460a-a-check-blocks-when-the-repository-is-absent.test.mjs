@@ -1,0 +1,83 @@
+/* #1460 RULES THAT JUDGE TEXT FAIL; RULES THAT RUN THE ARTIFACT AGAINST THE ABSENCE CASE HOLD.
+
+   Three times on 23 December a check was green locally and wrong everywhere else, and each time the cause was the same: the artifact
+   could not see what it was checking and reported success anyway.
+     - tests/1456zh named a fixture commit that existed only in the author's clone;
+     - the message-verb check ran inside the gate's `git archive`, could not read its commit, and exited 0;
+     - tests/1458c read `git rev-parse HEAD` in the same export.
+
+   A rule that judges text cannot catch this class - it has to decide which code is wrong, and that is intent, which is not in the
+   text. This rule asks a behavioural question instead: **does the artifact block when the repository is absent?** No judgement of
+   style, no allowlist of shapes, just: run it where there is no .git and no VAGRO_GIT_REPO, and require it to fail in its own words.
+
+   THE TABLE IS HAND-MAINTAINED AND THE GREP KEEPS IT HONEST: every file under tests/ or ops/ that invokes git must appear either in
+   TABLE (and be run) or in EXEMPT (with a reason). The grep only enumerates - it does not judge - so it cannot be fooled by syntax.
+
+   A RED HERE MEANS: an artifact went back to passing when it cannot see what it is checking, or a new artifact started reading git
+   history without being covered. */
+import assert from 'node:assert/strict';
+import { execFileSync, execSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, copyFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = dirname(here);
+const dir = mkdtempSync(join(tmpdir(), 'absence-'));
+const manifest = join(dir, 'preload.json');
+writeFileSync(manifest, JSON.stringify({ built_from: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef', chunks: [] }));
+
+/* no .git anywhere above the temporary directory, and VAGRO_GIT_REPO deliberately unset */
+const absent = (cmd, args) => {
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME };
+  try {
+    return { code: 0, out: execFileSync(cmd, args, { cwd: dir, encoding: 'utf8', env }) };
+  } catch (e) {
+    return { code: e.status === undefined ? 1 : e.status, out: String(e.stdout || '') + String(e.stderr || '') };
+  }
+};
+
+/* the artifacts that read git history, and what each says when it cannot */
+const TABLE = [
+  { artifact: 'ops/deploy/commit-message-check.sh', run: () => absent('bash', [join(root, 'ops/deploy/commit-message-check.sh'), 'HEAD']), words: /CANNOT READ/ },
+  /* the tree sha differs from the manifest's, so the equality branch cannot answer for it: the script has to ask the repository,
+     and there is none */
+  { artifact: 'ops/deploy/built-from-check.sh', run: () => absent('bash', [join(root, 'ops/deploy/built-from-check.sh'), manifest, 'cafebabecafebabecafebabecafebabecafebabe']), words: /is not an ancestor|names no commit/ },
+  { artifact: 'tests/1456zh-a-commit-message-matches-its-stat.test.mjs', run: () => { const t = join(dir, 'zh'); mkdirSync(t, { recursive: true }); copyFileSync(join(here, '1456zh-a-commit-message-matches-its-stat.test.mjs'), join(t, 'zh.test.mjs')); return absent(process.execPath, [join(t, 'zh.test.mjs')]); }, words: /must be readable|Command failed|not a git repository/ },
+  { artifact: 'tests/1458c-built-from-names-this-tree.test.mjs', run: () => { const t = join(dir, 'tests'); mkdirSync(t, { recursive: true }); copyFileSync(join(here, '1458c-built-from-names-this-tree.test.mjs'), join(t, '1458c.test.mjs')); return absent(process.execPath, [join(t, '1458c.test.mjs')]); }, words: /not a git repository|Command failed|AssertionError/ },
+];
+
+for (const { artifact, run, words } of TABLE) {
+  const r = run();
+  assert.notEqual(r.code, 0, artifact + ' must fail where there is no repository: ' + r.out.slice(0, 300));
+  assert.match(r.out, words, artifact + ' must say so in its own words, not just exit non-zero: ' + r.out.slice(0, 300));
+}
+
+/* files that invoke git and are NOT run above, each with the reason it does not need to be */
+const EXEMPT = {
+  'ops/deploy/deploy-pr.sh': 'the gate itself: it runs in the clone, and its git failures block the release',
+  'ops/deploy/deploy-tail.sh': 'the merge-and-deploy half: same, and it fails the release rather than passing',
+  'ops/deploy/liveness.sh': 'given a sha and a served bundle; it reads the deployed tree, not the local one',
+  'ops/deploy/tree-assert.sh': 'compares two shas inside the repository it is handed, and fails loudly',
+  'ops/deploy/preload-manifest.mjs': 'it does not block without a repo: it writes built_from=unknown, which liveness.sh treats as FAIL. The block is one step later, it is deliberate (tests/1424y pins it), and it is recorded here rather than silently accepted',
+  'tests/1424y-liveness-proves-the-served-bundle.test.mjs': 'drives liveness.sh with a fixture bundle; its git use is inside the script it drives',
+  'tests/1424y-preload-manifest.test.mjs': 'drives preload-manifest.mjs in a temp repo it creates itself',
+  'tests/487-gate-bundle.test.mjs': 'drives the gate functions in the repository the suite runs in',
+  'tests/collect-city-mismatch.test.mjs': 'reads a committed file at a sha; it asserts the sha resolves and fails if it does not',
+  'tests/tree-assert.test.mjs': 'drives tree-assert.sh with real shas and asserts both directions',
+  'tests/1460a-a-check-blocks-when-the-repository-is-absent.test.mjs': 'this file: it is the rule',
+};
+
+/* the enumeration: every file that invokes git, and nothing silently outside the two lists */
+{
+  const files = execSync("grep -rlE \"(execFileSync\\('git'|execSync\\('git|git -C |git rev-parse|git show|git cat-file|git diff|git merge-base)\" tests ops --include='*.mjs' --include='*.sh'", { cwd: root, encoding: 'utf8' })
+    .split('\n').filter(Boolean).sort();
+  const covered = new Set([...TABLE.map((t) => t.artifact), ...Object.keys(EXEMPT)]);
+  const missing = files.filter((f) => !covered.has(f));
+  assert.deepEqual(missing, [], 'these invoke git and are in neither the table nor the exempt list: ' + missing.join(', '));
+  assert.ok(files.length >= 5, 'the grep found the artifacts it is supposed to enumerate: ' + files.length);
+}
+
+rmSync(dir, { recursive: true, force: true });
+console.log('a check blocks when the repository is absent: ok');

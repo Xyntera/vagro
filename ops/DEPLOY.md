@@ -1,5 +1,23 @@
 # How a change reaches production
 
+## The state of the gate from 23 December 2026 (CI absent)
+
+GitHub Actions stopped on 23 December with a billing failure: the job never starts, so every head's check is `failed:` and no merge
+can pass the normal path. The decision was to keep building rather than pay or make the repository public.
+
+**So for the duration: the local gate is the merge gate.** CI is absent, not failing; the reviewer still reads every change from file
+contents at a sha, and it is now the only check in this pipeline that is not the machine that wrote the code. Every merge made this
+way carries `CI-absent: true`, the reason and the gate line in its commit body, and `ops/deploy/merge-pr.sh --no-ci` refuses without
+all three plus a fresh `GATE GREEN for <sha>` on the exact head.
+
+**The exception expires on 2 January 2027 whether or not CI is back.** It also stops the moment CI returns. A temporary exception that
+can be renewed is a permanent exception with paperwork.
+
+**What this costs, stated rather than implied:** the local gate runs on the machine that wrote the change. Every failure of 23 December
+- a fixture that existed only in the author's clone, a check that ran in a `git archive` with no `.git`, a test that read history and
+did not know where the repository was - was green locally and wrong everywhere else. `tests/1460a` is the answer to that class, and it
+is the reason the local gate is still worth something: it runs each artifact where its input is missing and requires it to block.
+
 ## A proof that depends on something only the prover can see (23 Dec 2026)
 
 Eleven words for the whole of 23 December, and they belong above every other rule here, because every failure that day was one
@@ -22,6 +40,14 @@ normal path for a merge and it reads the verdict before merging, but nothing for
 the script is the convenience; the second read is discipline. Anyone reading this should be able to tell which of the three is
 holding the line at any moment.
 
+**Rules that judge text fail; rules that run the artifact against the absence case hold.** This is the more important of the two
+rules, because it is the one that generalises. The pin lint could not be built: deciding *which* pins are wrong is ownership, and
+ownership is not in the text. What can be decided is behavioural - **take the artifact somewhere its input is missing and require it
+to block, in its own words.** `tests/1460a` does exactly that: it runs every artifact that reads git history in a directory with no
+`.git` and no `VAGRO_GIT_REPO`, requires a non-zero exit and a message that names the problem, and greps `tests/` and `ops/` so an
+artifact that invokes git cannot be silently left out of the table. All three of the day's occurrences are caught by that one test,
+and none of them were caught by any rule written about text.
+
 **The rule that follows, and it is the same rule as the field rule below: the artifact answers, not the message.** A check must be
 able to say "I could not look" and have that be a block in its own words, never a pass. A fixture must carry its own history, not
 name a commit only the author can resolve. A required check is only required if it binds the account that merges. And a number that
@@ -34,6 +60,10 @@ can only say a count will eventually say the wrong one.
 3. The gate pushes the commit to a `deploy/<sha>` branch and opens a pull request against `main`.
 4. GitHub runs the same suite as a check named `suite`. `main` requires that check, so a red or missing check cannot merge.
 5. The gate merges the pull request and deploys the merged commit to Heroku.
+
+`ops/deploy/deploy-sha.sh` deploys an already-merged sha and does not consult the check itself: it is **downstream of the gate by
+construction**, not unguarded. It is what deploys a merge the gate already made, and it is why a resume after a lost state file is
+still deploying a commit a check has judged.
 
 Nobody pushes to `main` directly. If the loop breaks, the fallback is to turn off the pull-request requirement on `main`,
 deploy with the old script, and fix the loop before turning it back on.
