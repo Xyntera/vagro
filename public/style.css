@@ -1900,6 +1900,9 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
 /* #1462 the next-thing card: what the game offers at the moment the day's goals close.
    Dark, orange, phone-first, one line and one sub, a 44px dismiss. It sits above the toasts and never covers the world's centre. */
 #next-thing {
+  /* #1462 IT MUST NOT SIT ON THE CONTROLS. Rendered over the real /play page it covered the bottom row of the join screen, and in the
+     world the bottom-left is the 110px drag pad (#joy). So on a phone the card rides above that zone; on a wide screen the bottom
+     edge is empty and 12px is right. */
   position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   z-index: 60; display: flex; align-items: center; gap: 10px;
   background: #14100c; border: 1px solid #ff8a1f; border-radius: 14px; padding: 12px 12px 12px 14px;
@@ -1913,6 +1916,7 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
   background: #ff8a1f; color: #1a1207; font-weight: 700; border: 0; font-size: 14px; }
 #next-thing .nt-close { flex: 0 0 auto; min-width: 44px; min-height: 44px; background: transparent; border: 0;
   color: #b9ada0; font-size: 18px; line-height: 1; }
+@media (max-width: 640px) { #next-thing { bottom: calc(146px + env(safe-area-inset-bottom, 0px)); } }
 
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
