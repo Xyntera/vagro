@@ -1,43 +1,55 @@
-/* #1450 A SUBSET THAT LOOKS LIKE THE WHOLE.
+/* #1450 A SUBSET THAT LOOKS LIKE THE WHOLE, AND A FAILURE THAT LOOKED LIKE AN EMPTY TABLE.
 
-   Every cohort number this project quotes excludes rig accounts by marker. That is right, and it has one failure mode: a number that
-   is a subset reads exactly like a number that is the whole, and the reader cannot tell. `/api/people` reported `markedRigs` for
-   accounts; nothing reported the *rows* the exclusion removes from the tables the cohorts are computed from.
+   Every cohort number this project quotes excludes rig accounts by marker. `/api/people` reported `markedRigs` for accounts and
+   nothing reported the rows the exclusion removes from the tables a cohort is computed from.
 
-   WHAT THIS PINS: the SQL covers every table in one list, the view answers for a table with no rows instead of omitting it, and the
-   share is arithmetic rather than a claim.
+   THE FIRST VERSION OF THIS FIELD FAILED AT ITS OWN PURPOSE, and this file exists to keep that failure out:
+     - a failed query, or a store with no database, answered `0/0` for all three tables - byte-identical to an empty database, in the
+       one field whose job is to separate "no rows yet" from "not measured";
+     - the outer catch omitted the field entirely, so "not measured" was zeros in one branch and missing in the other;
+     - `funnel_sessions` and `positions` were INNER JOINed to `players`, so rows whose player is gone - exactly what the retention
+       sweep creates - appeared in no bucket, and the total silently excluded what it could not see;
+     - `excludedShare` rounded, so 1999 of 2000 printed `1`: "all of it" with a human row in the table;
+     - and it was on a public endpoint with no token.
 
-   A RED HERE MEANS: a table dropped out of the split, or an empty table silently disappeared from the answer. */
+   A RED HERE MEANS: one of those came back. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { TABLES, rigSplitSql, rigSplitView } from '../rig-split.js';
 
 /* the list is the one place the tables are named */
 assert.deepEqual(TABLES.map((t) => t.name), ['players', 'funnel_sessions', 'positions'], 'the tables a cohort is computed from');
 
-/* the SQL names each of them once, and joins on the column that list says */
 const sql = rigSplitSql();
 for (const t of TABLES) assert.ok(sql.includes(`FROM ${t.name}`), `${t.name} is in the statement`);
-assert.equal((sql.match(/UNION ALL/g) || []).length, TABLES.length - 1, 'one branch per table, joined by UNION ALL');
-assert.ok(sql.includes('JOIN players p ON p.id = r.player_id'), 'the non-player tables join on the key the list declares');
-assert.ok(sql.includes('p.test_marker IS NOT NULL') && sql.includes('p.test_marker IS NULL'), 'both sides of the marker are counted');
-assert.ok(!/SELECT [a-z_]+,/.test(sql), 'counts only - no column of a row is selected');
+assert.equal((sql.match(/UNION ALL/g) || []).length, TABLES.length - 1, 'one branch per table');
+assert.ok(sql.includes('LEFT JOIN players p ON p.id = r.player_id'), 'the non-player tables LEFT JOIN, so an orphan is counted rather than dropped');
+assert.ok(sql.includes('count(*) FILTER (WHERE p.id IS NULL)::int AS orphan'), 'and orphans are their own number');
 
-/* the view: both counts, the total, and the share */
+/* NOT MEASURED IS null, never zeros */
+assert.equal(rigSplitView([]), null, 'an empty answer is not a measurement');
+assert.equal(rigSplitView(null), null, 'nor is no answer');
+assert.equal(rigSplitView([{ table_name: 'players', rig: 1, unmarked: 1, orphan: 0 }]), null, 'nor is a partial one');
+
+/* the view: every bucket, the total, and a share that cannot round up to certainty */
 const view = rigSplitView([
-  { table_name: 'players', rig: 236, unmarked: 128 },
-  { table_name: 'funnel_sessions', rig: 900, unmarked: 12 },
+  { table_name: 'players', rig: 236, unmarked: 128, orphan: 0 },
+  { table_name: 'funnel_sessions', rig: 900, unmarked: 12, orphan: 3 },
+  { table_name: 'positions', rig: 1999, unmarked: 1, orphan: 0 },
 ]);
-assert.deepEqual(view.players, { rig: 236, unmarked: 128, total: 364, excludedShare: 0.648 });
-assert.deepEqual(view.funnel_sessions, { rig: 900, unmarked: 12, total: 912, excludedShare: 0.987 });
+assert.deepEqual(view.players, { rig: 236, unmarked: 128, orphan: 0, total: 364, excludedShare: 0.648 });
+assert.deepEqual(view.funnel_sessions, { rig: 900, unmarked: 12, orphan: 3, total: 915, excludedShare: 0.983 }, 'the orphan is in the total');
+assert.equal(view.positions.excludedShare, 0.999, '1999 of 2000 is not 1: a share that rounds to certainty lies at the boundary');
 
 /* a table with no rows answers, rather than going missing from the answer */
-assert.deepEqual(view.positions, { rig: 0, unmarked: 0, total: 0, excludedShare: 0 }, 'an empty table says zero, not nothing');
-for (const t of TABLES) assert.ok(view[t.name], `${t.name} is always present`);
+const empty = rigSplitView(TABLES.map((t) => ({ table_name: t.name, rig: 0, unmarked: 0, orphan: 0 })));
+for (const t of TABLES) assert.deepEqual(empty[t.name], { rig: 0, unmarked: 0, orphan: 0, total: 0, excludedShare: 0 }, 'an empty table says zero, not nothing');
 
-/* and the route carries it */
-import { readFileSync } from 'node:fs';
+/* the route: operator-gated, and a failure is null */
 const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-assert.match(src, /rowsExcludedAsRig: rigSplitView\(await store\.rigSplit\(\)\.catch\(\(\) => \[\]\)\)/, 'the operator surface carries the split');
-assert.match(src, /async rigSplit\(\) \{ const r = await pool\.query\(rigSplitSql\(\)\); return r\.rows; \}/, 'and the store answers it from the one statement');
+assert.match(src, /const operator = Boolean\(OPERATOR_TOKEN\) && str\(req\.headers, 'x-operator-token'\) === OPERATOR_TOKEN;/, 'the split needs a configured, matching token');
+assert.match(src, /rowsExcludedAsRig: operator \? await store\.rigSplit\(\)\.then\(\(r\) => rigSplitView\(r\)\)\.catch\(\(\) => null\) : null,/, 'and a failed query is null, never zeros');
+assert.match(src, /rowsExcludedAsRig: null, note: 'counts unavailable/, 'the outer catch answers null too, not an absent field');
+assert.match(src, /async rigSplit\(\) \{ const r = await pool\.query\(rigSplitSql\(\)\); return r\.rows; \}/, 'the store answers it from the one statement');
 
 console.log('the rig exclusion is visible: ok');

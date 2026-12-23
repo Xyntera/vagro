@@ -161,6 +161,7 @@ const STAMP_POINTS = 120;
    that refuses a marked account actually fires (#420). An unmarked account created before it is unknown - it may be a
    person, it may be a rig from before the rule - and unknown is never added to people. IST because that is the day the
    owner's clock was on when the rule landed. */
+const OPERATOR_TOKEN = process.env.OPERATOR_TOKEN || ''; /* #1452 no default, no fallback: unset means the operator-only fields are never served */
 const PEOPLE_SINCE = '2026-12-12T00:00:00+05:30';
 const PRESENCE_TTL_MS = 60 * 1000;
 const PV_CLAIM_TTL_MS = 14 * 1000;
@@ -3126,6 +3127,9 @@ async function handleApi(req, res, url, parts) {
     return send(res, 200, { build: id });
   }
   if (req.method === 'GET' && url.pathname === '/api/people') { /* #437 counts only, no names, no ids */
+    /* #1452 the rig split needs a token that is configured and matched; with no token configured it is never served, so it fails
+       closed rather than becoming public by omission */
+    const operator = Boolean(OPERATOR_TOKEN) && str(req.headers, 'x-operator-token') === OPERATOR_TOKEN;
     try {
       const c = await store.peopleCounts(PEOPLE_SINCE);
       return send(res, 200, {
@@ -3136,10 +3140,14 @@ async function handleApi(req, res, url, parts) {
         peopleBeforeEvidence: { phoneUserAgent: Number(c.ev_ua) || 0, chosenDistrict: Number(c.ev_district) || 0, isolatedJoinTime: Number(c.ev_isolated) || 0 },
         unknownOlder: Number(c.unknown_older) || 0,
         markedRigs: Number(c.marked) || 0,
-        rowsExcludedAsRig: rigSplitView(await store.rigSplit().catch(() => [])), /* #1450 so the cohort is not silently a subset: every table a cohort number is computed from, with the rows the marker removed and the share it removed */
+        /* #1452 OPERATOR-ONLY, AND "NOT MEASURED" IS null. This is a per-table rig breakdown - a new disclosure that does not belong
+           on an unauthenticated endpoint, so it is served only to a caller holding OPERATOR_TOKEN. A failed query answers null, never
+           zeros: rigSplitView([]) used to answer 0/0 for all three tables, byte-identical to an empty database, in the one field whose
+           purpose is to separate "no rows yet" from "not measured". */
+        rowsExcludedAsRig: operator ? await store.rigSplit().then((r) => rigSplitView(r)).catch(() => null) : null,
         note: 'peopleSince is certain; peopleBeforeCutoff is a floor - accounts that carry evidence recorded when they were classified, so at least that many people; unknownOlder is neither, and nothing in this response adds the buckets together',
       });
-    } catch { return send(res, 200, { since: PEOPLE_SINCE, peopleSince: 0, unknownOlder: 0, markedRigs: 0, note: 'counts unavailable' }); }
+    } catch { return send(res, 200, { since: PEOPLE_SINCE, peopleSince: null, unknownOlder: null, markedRigs: null, rowsExcludedAsRig: null, note: 'counts unavailable: the database did not answer, so every count here is null rather than zero' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
