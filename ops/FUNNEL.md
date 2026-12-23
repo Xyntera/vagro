@@ -163,7 +163,8 @@ does not apply that CTE and would have counted them as people.** They were marke
 UA stays). `ops/rig/lib/cdp.mjs` exists so a CDP driver can send the same marking headers before its first navigation, **but it
 has no callers in this repository**: the in-tree rigs call `markHeaders` directly, and the drivers that joined unmarked were ad-hoc
 scripts outside the tree. **The marker therefore still depends on each driver remembering**, and the check that catches a forgetful
-one is after the fact: `SELECT count(*) FROM players WHERE test_marker IS NULL AND ua LIKE '%HeadlessChrome%'` must be 0 after a run.
+one is after the fact and runnable: `DATABASE_URL=... node ops/rig/unmarked-check.mjs` exits non-zero when an unmarked headless
+account exists.
 
 The lesson is the one this file keeps relearning: **the cohort filter is only as good as the marker, and a filter that names
 "not a person" by absence is measuring the marker's coverage, not the player's existence.**

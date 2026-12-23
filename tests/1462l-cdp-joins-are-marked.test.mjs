@@ -10,7 +10,8 @@
    account have test_marker set". */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -39,10 +40,28 @@ test('the rig usage notes point a CDP driver at the helper', () => {
   assert.match(mark, /A CDP DRIVER IS A RIG/, 'mark.mjs says so where the rigs read it');
 });
 
-test('the helper says it has no callers, and names the check that catches a driver that forgets', () => {
-  /* #1462p "there is no path that joins unmarked" was the claim that had to go: the helper is imported by nobody in this
-     repository, and the drivers that joined unmarked live outside it. */
-  assert.match(cdp, /NO call sites in this repository/, 'the file says what it cannot do');
-  assert.match(cdp, /must be 0 after a run/, 'and names the after-the-fact check');
-  assert.match(funnel, /still depends on each driver remembering/, 'and the funnel file says the same');
+test('the marker has a runnable check, not a sentence', () => {
+  /* #1462r a test that pins prose keeps a sentence true after it has stopped being true. This pins a program instead: the query is
+     printed by the script itself, so the check exists whether or not anyone remembers it. */
+  const out = execFileSync(process.execPath, [new URL('../ops/rig/unmarked-check.mjs', import.meta.url).pathname, '--print-sql'], { encoding: 'utf8' });
+  assert.match(out, /test_marker IS NULL/, 'the check asks for unmarked accounts');
+  assert.match(out, /HeadlessChrome/, 'and for the user agent that is not a person');
+});
+
+test('no driver in the tree calls the helper yet, and that is a number, not a claim', () => {
+  /* #1462r the call-site count is falsifiable: when a driver starts calling markTarget, this fails and someone writes down which
+     driver it is. The old version of this file pinned the words "NO call sites in this repository", which would have forced the
+     comment to keep saying that after it stopped being true. */
+  const dir = new URL('../ops/rig/', import.meta.url).pathname;
+  const files = [];
+  const walk = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = d + e.name;
+      if (e.isDirectory()) walk(p + '/');
+      else if (e.name.endsWith('.mjs') && !p.endsWith('lib/cdp.mjs')) files.push(p);
+    }
+  };
+  walk(dir);
+  const callers = files.filter((f) => /markTarget\(/.test(readFileSync(f, 'utf8')));
+  assert.deepEqual(callers.map((f) => f.slice(dir.length)), [], 'a driver now calls markTarget: name it here and in ops/FUNNEL.md');
 });
