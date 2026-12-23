@@ -36,6 +36,10 @@ if [ -e "$LOCK" ]; then
     echo "BLOCKED: another gate is running in this tree (pid $HELD, lock $LOCK${AGE_MIN:+, ${AGE_MIN} min}). One gate at a time: two of them write the same dist and the same commit, and the tree ends up dirty for a reason that looks like something else."
     exit 1
   fi
+  if [ -z "$HELD" ]; then
+    echo "BLOCKED: the gate lock at $LOCK exists but could not be read, so it is not known whether a gate is running. Check it by hand: cat $LOCK; if no gate is running, rm $LOCK and rerun."
+    exit 1
+  fi
   echo "gate lock at $LOCK was held by pid ${HELD:-unknown}, which is gone: taking it"
 fi
 echo "$$ $(date +%s)" > "$LOCK"

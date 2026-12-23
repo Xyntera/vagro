@@ -49,3 +49,7 @@ No token or key is in the repo. The scripts read `GH_TOKEN` and `HEROKU_API_TOKE
 - **`--no-ci` must prove CI is broken, not merely that it has not succeeded.** It reads the repo's most recent completed workflow
   run and refuses when it concluded `success`, and it refuses when the read fails, because a check that could not run is not a
   pass. The date (`CI_EXCEPTION_END`) is the other stop; both are enforced in the script, not documented here and hoped for.
+- **A script under `ops/rig/` must not act at import time.** `unmarked-check.mjs` first called `process.exit` at import, which killed
+  any runner that walks that directory: the gate went red with a **blank** failing-file list, which is a red nobody can read. A
+  failure that names nothing gets re-run until it passes rather than understood. Side effects belong behind
+  `import.meta.url === 'file://' + process.argv[1]`.
