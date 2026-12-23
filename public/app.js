@@ -94,6 +94,10 @@ function showNextThing(variant) {
     const v = variant || 'close';
     state._nextThingShown = state._nextThingShown || {};
     if (state._nextThingShown[v] || nextThingAlreadyShown(v)) return;
+    /* #1462w NEITHER VARIANT SITS OVER A PANEL. The idle card refused and the close card did not - and the close card fires at the
+       moment a goal completes, which for the chat goal is while the player is typing in the panel. The guard belongs here, for both,
+       rather than in the callers. */
+    if (state.panel && state.panel !== 'none') return;
     const t = nextThingNow(); const el = $('next-thing'); if (!el || !t) return;
     /* #1462j THE CARD MUST MATCH THE JOB IT WAS CALLED FOR. A close call is the streak card; an idle call is a goal card. If the
        state moved between the check and here (the last goal landed in the same tick), the card that comes back is the other one,
@@ -2001,7 +2005,10 @@ function maybeOfferNextThing() {
     if (nextThingAlreadyShown('idle')) return;
     const s = goalState();
     const left = goalsOffered().filter((g) => (Number(s.n[g[0]]) || 0) < g[2]);
-    if (!left.length) return; /* the day is closed: that is the streak card's moment, at the close, not here */
+    /* #1462w THE CLOSE CARD IS DELIVERED, NOT DROPPED. It fires from bumpGoal, where a panel may be open - the chat goal closes the
+       day from inside the chat panel - and refusing there used to mean the card never came at all. It is offered here instead, on the
+       first tick after the panel closes. */
+    if (!left.length) { showNextThing('close'); return; }
     /* idle counts from the LAST thing that happened, not from the first tick that noticed: a player who moved five seconds before
        the first tick has been idle five seconds, not zero. The stamp only ever moves forward. */
     const activity = Math.max(state._lastMoveAt || 0, state._goalProgressAt || 0);
