@@ -286,6 +286,8 @@ async function initPostgres(databaseUrl) {
      holds one row per PLAYER (first insert wins), so a second session recorded nothing - and the read of 2026-12-16 could not
      compare a player who returned with one who did not, because no account had both a first session and a later one on record. */
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS moved boolean not null default false, ADD COLUMN IF NOT EXISTS stamped boolean not null default false, ADD COLUMN IF NOT EXISTS collected int not null default 0, ADD COLUMN IF NOT EXISTS chat boolean not null default false, ADD COLUMN IF NOT EXISTS travelled boolean not null default false, ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
+  /* #1433 WHAT THE SESSION WAS ACTUALLY GIVEN. A real returning session (jabbar, 22 days old, 3 min 27 s of walking, load 488 ms) left nothing to read about which goal it was offered or whether it was greeted, so every such report is a half-blind one. These four columns are the write the client now makes: the goal as offered, when it changed, when a goal was reached, and when the greeting drew. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS goal_offered text, ADD COLUMN IF NOT EXISTS goal_offered_at timestamptz, ADD COLUMN IF NOT EXISTS goal_changed_at timestamptz, ADD COLUMN IF NOT EXISTS goal_reached text, ADD COLUMN IF NOT EXISTS greeted_at timestamptz`);
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS last_screen text, ADD COLUMN IF NOT EXISTS last_ping_at timestamptz, ADD COLUMN IF NOT EXISTS ended_at timestamptz, ADD COLUMN IF NOT EXISTS previous_session_exists boolean not null default false`);
   /* #598 one column, one write: did this account ever stamp a landmark. It is the cheapest fact that makes the whole existing
      population answerable, including every account that predates the session instrumentation. */
@@ -670,6 +672,17 @@ async function initPostgres(databaseUrl) {
     /* #371 one row per page load, first city only: the sample the client measured for the load it started in. The source
        is part of the row so the funnel can read tap_source = 'input' and drop rigs, synthetic clicks and boot replays by
        construction, on top of the test_marker exclusion that already keeps machines out. */
+    /* #1433 the session's goal events, written by the client on the row it is already in. A field is written once per session:
+       `offered` and `changed` keep the latest goal, `reached` and `greeted` are timestamps, and nothing here can create a row -
+       a session the funnel never opened is not given one by a measurement. */
+    async markSessionGoal(playerId, sid, field, goal) {
+      const sk = playerId + ':' + String(sid || '').slice(0, 24);
+      const col = { offered: 'goal_offered', changed: 'goal_changed_at', reached: 'goal_reached', greeted: 'greeted_at' }[field];
+      if (!col) return 'rejected';
+      if (field === 'offered') return pool.query('UPDATE funnel_sessions SET goal_offered=$3, goal_offered_at=COALESCE(goal_offered_at, now()) WHERE session_id=$1 AND player_id=$2', [sk, playerId, String(goal || '').slice(0, 24)]);
+      if (field === 'reached') return pool.query('UPDATE funnel_sessions SET goal_reached=$3 WHERE session_id=$1 AND player_id=$2', [sk, playerId, String(goal || '').slice(0, 24)]);
+      return pool.query(`UPDATE funnel_sessions SET ${col}=now() WHERE session_id=$1 AND player_id=$2`, [sk, playerId]);
+    },
     async loadMark(playerId, sid, city, ms, tapMs, src) {
       const clamp = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Math.max(0, Math.min(600000, Math.round(Number(v))));
       const a = clamp(ms);
@@ -1006,7 +1019,7 @@ function initJson(file) {
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -1997,6 +2010,18 @@ async function handleApi(req, res, url, parts) {
       const claim = await store.claimTravelerPaid(player.id, city + ':' + last.player_id, day, pts);
       if (!claim.first) return send(res, 200, { ok: true, awarded: 0, points: claim.total == null ? (Number(player.points) || 0) : claim.total, name, country, agoMin, km });
       return send(res, 200, { ok: true, awarded: pts, points: claim.total == null ? (Number(player.points) || 0) + pts : claim.total, name, country, agoMin, km });
+    }
+    if (action === 'session-goal') { /* #1433 measurement only: which goal this session was offered, when it changed, when one was
+      reached, and when the greeting drew. Token-authed like every other write in this branch - an anonymous request could
+      otherwise write into someone else's session row. */
+      if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
+      if (!checkToken(player.token, req.headers.authorization)) return send(res, 401, { error: 'auth required' });
+      const body = await readBody(req);
+      const field = String(body.field || '');
+      if (!['offered', 'changed', 'reached', 'greeted'].includes(field)) return send(res, 400, { error: 'unknown field' });
+      const goal = body.goal == null ? null : String(body.goal).slice(0, 24);
+      try { await store.markSessionGoal(player.id, SID_OF(req), field, goal); } catch { /* a measurement never fails a session */ }
+      return send(res, 200, { ok: true });
     }
     if (action === 'stamp') { /* #380 the first stamp of a landmark pays; every later stamp of the same one pays nothing */
       if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });

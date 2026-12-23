@@ -1132,6 +1132,20 @@ const GOAL_COUNT_WORDS = { 1: 'One', 2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five' 
 const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]]; /* #33 daily route challenge: distance on any ride, bike, car, boat or aircraft */
 function goalDay() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function goalState() { try { const s = JSON.parse(localStorage.getItem('vagro.goals') || '{}'); if (s.day === goalDay()) return s; } catch { /* fresh day */ } return { day: goalDay(), n: {}, cities: [] }; }
+/* #1433 WHAT THIS SESSION WAS GIVEN, written once per event per page load. A real returning session left nothing to read about
+   which goal it was offered or whether the greeting drew, so the report could only say what did NOT happen. One POST per event,
+   fire and forget: a measurement never blocks the line, and a failed write is not retried, because a missing sample is better than
+   a session that stutters on telemetry. */
+const _sessGoalSent = new Set();
+function logSessionGoal(field, goal) {
+  try {
+    if (!state.account || !state.account.token) return;
+    const k = field + ':' + (goal || '');
+    if (_sessGoalSent.has(k)) return;
+    _sessGoalSent.add(k);
+    api('/players/' + state.account.playerId + '/session-goal', { method: 'POST', body: JSON.stringify({ field, goal: goal || null }) }).catch(() => {});
+  } catch (e) { /* never let telemetry throw into the frame */ }
+}
 let _goalsFast = null, _goalsFastT = 0; /* #354 missionStep() runs every frame and now needs the collect count, so read the goals once per half second instead of once per frame */
 function goalStateFast() { const t = Date.now(); if (!_goalsFast || t - _goalsFastT > 500) { _goalsFast = goalState(); _goalsFastT = t; } return _goalsFast; }
 function bumpGoal(key, city, amt, opts) {
@@ -1141,6 +1155,7 @@ function bumpGoal(key, city, amt, opts) {
     const before = s.n[key] || 0; if (before >= g[2]) return false;
     if (key === 'city') { if (!city || s.cities.includes(city)) return; s.cities.push(city); s.n.city = s.cities.length; } else s.n[key] = Math.min(g[2], before + (amt || 1));
     localStorage.setItem('vagro.goals', JSON.stringify(s)); _goalsFast = null;
+    logSessionGoal('reached', key); /* #1433 a goal that moved, on the session row */
     if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) { prefSet('fgoal', '1'); state._fgNext = true; } }
     /* #1424zh EVERY goal change repaints the pill, not just the stamp. The collect step hides the pill (#337) and the 700 ms repaint
        below only ran while the pill was visible, so finishing the fifth item moved the mission to the traveler and left the pill
@@ -1443,6 +1458,7 @@ function syncFirstGoal(dist) {
      greeting whether or not the pill would otherwise stand down. It is an acknowledgement, not an instruction, so it does
      not compete with the daily line's collect step; it says its sentence once and retires (#217, #1361). */
   { const wb = fgWelcome(); if (wb) {
+      logSessionGoal('greeted', null); /* #1433 the greeting drew: the event, not the mechanism */
       const wl = $('first-goal-label'), wn = $('first-goal-count');
       if (wl && wl.textContent !== wb.label) wl.textContent = wb.label;
       if (wn && wn.textContent !== wb.count) wn.textContent = wb.count;
@@ -1794,6 +1810,9 @@ function syncDailyLine() {
   if (!pick) { for (const g of order) if ((s.n[g[0]] || 0) < g[2] && goalOffered(g)) { pick = g; break; } if (pick) state._dailyKey = pick[0]; } /* #1324 and the rotation never lands on a goal that needs company that is not there */
   if (!pick) { if (!renderLastArrival()) el.hidden = true; return; }
   const n = Math.min(s.n[pick[0]] || 0, pick[2]);
+  /* #1433 the goal this session was given, and every change of it: `offered` keeps the latest goal, `changed` the last moment it
+     moved. Written where the line is drawn, so what is logged is what was on screen. */
+  if (state._sessGoal !== pick[0]) { logSessionGoal(state._sessGoal ? 'changed' : 'offered', pick[0]); state._sessGoal = pick[0]; }
   const lab = $('daily-label'), cnt = $('daily-count');
   if (lab && lab.textContent !== pick[1]) lab.textContent = pick[1];
   /* #581 the count without the direction is the bug, not the count. Measured on a fresh player: from 37 s to the end of a
