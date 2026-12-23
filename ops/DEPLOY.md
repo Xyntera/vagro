@@ -165,3 +165,84 @@ and a real `pg` connect with `{ca: root, rejectUnauthorized: true}` → `{"ok":1
 
 **Rotation:** the leaf expires in August 2027 and Amazon rotates the RDS CA before that. When it does, the pin fails closed — the
 site stops connecting — and the rollback is `PGSSL_VERIFY=off` while the new root is fetched and verified.
+
+## Undoing a bad prune (written 23 Dec 2026, because nobody had written it down)
+
+The retention sweep (`prune.js`, merged in #854, its second read in #855) deletes rows from `positions`, `funnel_sessions` and
+`join_views`. Until 23 Dec 2026 there was **no restore path at all** — no script, no fork, no rollback — and this section was
+written to say so. The snapshot below is the restore path, and the paragraphs after it record what is still not covered, because a
+partial answer written down is worth more during an incident than a complete one that lives in somebody's head.
+
+### What it deletes, and the default that bounds it
+
+| rule | table | keeps | rows it owns |
+| --- | --- | --- | --- |
+| `positions:rig` | positions | 24 hours | `test_marker LIKE 'rig%'` |
+| `positions:orphan` | positions | 24 hours | no `players` row |
+| `positions:player` | positions | 14 days | `test_marker IS NULL` |
+| `funnel_sessions:rig` | funnel_sessions | 7 days | `test_marker LIKE 'rig%'` |
+| `funnel_sessions:player` | funnel_sessions | 90 days | `test_marker IS NULL` |
+| `join_views:rig` | join_views | 7 days | `rig` |
+| `join_views:unmarked` | join_views | 180 days | `NOT rig` |
+
+`players` is not in the file. **The sweep is a dry run unless `PRUNE=1`** — production does not set it, so today the sweep counts
+and deletes nothing. Check that before anything else: `heroku config:get PRUNE --app vagro` must print nothing.
+
+### The snapshot (built 23 Dec 2026, same day as the question)
+
+`backup.js` takes a gzipped `pg_dump` of the whole database once a day and stores it in `backup_snapshots` **in this database**:
+
+| | |
+| --- | --- |
+| what | one row per day: `day`, `at`, `bytes`, `gz` (the dump) |
+| when | on the existing 24-hour timer, **before** the prune runs, so it captures the state the prune is about to change |
+| size | **319,671 bytes** gzipped for the whole database, measured on this app 23 Dec 2026 (14.5 MB on disk) |
+| kept | 30 days, about 9 MB against a 1 GB plan |
+| ceiling | 8 MB per snapshot. Over it the snapshot is **refused**, nothing is written, and `dbBackup.lastError` says so — growth is a signal, not something to absorb |
+| health | `/api/health` → `dbBackup: { runs, failures, lastOkAt, lastError, bytes }` |
+
+**It is in the same database on purpose.** The risk it answers is a bad `DELETE` — a rule that removes the wrong rows from one table
+— and a `DELETE` on `positions` does not touch a different table. It does **not** survive losing the database, and that is the
+trade: the alternative was a private git repository, which puts player rows into git history where they are effectively permanent.
+
+**`backup_snapshots` is protected.** `prune.js` asks `isProtected(rule.table)` for every rule before it counts anything, so no rule
+can reach it, and `tests/1443zh` hands the sweep a rule aimed at **every table in the database** and fails if one `DELETE` names the
+snapshot table. A snapshot a sweep can delete is not a backup.
+
+### Restoring a table from a snapshot
+
+The repair this database needs is rows, not a database. Every snapshot is a `pg_dump`, so the rows are in a `COPY` block that needs
+nothing but `gunzip` to read.
+
+```
+# 1. what is held (no bytes, just the index)
+psql "$DATABASE_URL" -c "SELECT day, at, bytes FROM backup_snapshots ORDER BY day DESC LIMIT 10;"
+
+# 2. the rows of one table, out of the snapshot and into a temp table
+psql "$DATABASE_URL" -At -c "SELECT encode(gz,'base64') FROM backup_snapshots WHERE day='2026-12-23'" \
+  | base64 -d | gunzip > /tmp/snap.sql
+awk '/^COPY public.positions /{f=1} f{print} /^\\.$/{if(f)exit}' /tmp/snap.sql > /tmp/positions.copy
+
+# 3. put back only what is missing
+psql "$DATABASE_URL" -c "CREATE TEMP TABLE pos_restore (LIKE positions)"
+psql "$DATABASE_URL" -c "\copy pos_restore FROM '/tmp/positions.copy' WITH (FORMAT text)"
+psql "$DATABASE_URL" -c "INSERT INTO positions SELECT * FROM pos_restore ON CONFLICT DO NOTHING"
+```
+
+`restoreTable()` in `backup.js` does steps 2 and 3 in one call and is what `tests/1444zh` drives end to end. `ON CONFLICT DO
+NOTHING` is what makes it a repair rather than a replacement: rows that survived are left alone and the count it returns is what was
+actually missing.
+
+### Turning deletion on is a separate decision
+
+`PRUNE` is **unset in production**, so the sweep counts and deletes nothing (`dbPrune.runs` climbing with `deleted: 0` in the log is
+what that looks like). Turning it on is not a config change to make in passing: the snapshot must have run at least once
+(`dbBackup.runs >= 1`, `lastOkAt` today), the restore above must have been rehearsed against a scratch copy of the rows, and the
+first live run should be watched. That decision is main's, not a task's.
+
+### What is still not covered
+
+Losing the whole database. `essential-0` has no fork, no follow, no rollback, and its backups and schedules endpoints answer 404;
+the tier that changes that is `standard-0` at $50/month against $5/month. That is a disaster-recovery cost and it comes up the day
+someone needs it, not before.
+
