@@ -42,6 +42,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { newSlot: slotNewSlot, buildCitySlots: slotBuild, buildCitySlotsNear: slotBuildNear } = require('./pickup-slots'); /* #244 slot invariants, testable */
+const pruneState = { runs: 0, failures: 0, lastOkAt: null, lastError: null }; /* #1441 a scheduled path that fails is unreadable on this app without it: there is no log drain */
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { recordCollectTotals } = require('./collect-totals');
 const { createLegacyCounter } = require('./legacy-collects'); /* #243 who is using the legacy collect path, bounded, counts only */ /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
@@ -3130,7 +3131,7 @@ async function handleApi(req, res, url, parts) {
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
-    return send(res, 200, { ok: true, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
+    return send(res, 200, { ok: true, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: pruneState, /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ unmarkedQaNamed: store.unmarkedQaNamed ? await store.unmarkedQaNamed() : null, voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() });
   }
   return send(res, 404, { error: 'not found' });
 }
@@ -3262,8 +3263,8 @@ async function main() {
     if (store.kind === 'postgres') {
       const dryRun = process.env.PRUNE !== '1';
       const prune = async () => {
-        try { await pruneOnce({ query: (q) => pool.query(q), dryRun }); }
-        catch (e) { console.error('prune failed:', String((e && e.message) || e).slice(0, 140)); }
+        try { await pruneOnce({ query: store.pruneQuery, dryRun }); pruneState.runs++; pruneState.lastOkAt = new Date().toISOString(); } /* #1440 not `pool`: that name lives inside initPostgres and does not exist out here */
+        catch (e) { pruneState.failures++; pruneState.lastError = dbErrorCode(e); console.error('prune failed:', String((e && e.message) || e).slice(0, 140)); }
       };
       setTimeout(prune, 120 * 1000).unref();
       setInterval(prune, +process.env.PRUNE_SWEEP_MS > 0 ? +process.env.PRUNE_SWEEP_MS : 24 * 60 * 60 * 1000).unref();
