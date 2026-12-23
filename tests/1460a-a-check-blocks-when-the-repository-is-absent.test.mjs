@@ -74,14 +74,26 @@ const EXEMPT = {
   'tests/1460a-a-check-blocks-when-the-repository-is-absent.test.mjs': 'this file: it is the rule',
 };
 
-/* the enumeration: every file that invokes git, and nothing silently outside the two lists */
+/* the enumeration: every file that invokes git, and nothing silently outside the two lists.
+   #1464 a shell grep inside a JS string was two languages of quoting stacked, and it broke on its own pattern. The scan is a JS walk
+   and a JS regex now, which is one language and cannot be quoted wrong. */
 {
-  const files = execSync("grep -rlE \"(execFileSync\\('git'|execSync\\('git|spawnSync\\('git|git -C |git rev-parse|git show|git cat-file|git diff|git merge-base|git rev-list|git status|git log|git archive|git ls-files|git hash-object|git fetch|git symbolic-ref|sh -c .git|\$\(git )\" tests ops dev --include='*.mjs' --include='*.sh'", { cwd: root, encoding: 'utf8' })
-    .split('\n').filter(Boolean).sort();
+  const { readdirSync, statSync } = await import('node:fs');
+  const CALL = /(execFileSync\(\s*['"]git|execSync\(\s*['"]git|spawnSync\(\s*['"]git|spawn\(\s*['"]git|git -C |git rev-parse|git show |git cat-file|git diff|git merge-base|git rev-list|git status|git log |git archive|git ls-files|git hash-object|git fetch|git symbolic-ref|sh -c .git |\$\(git )/;
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+    if (e.name === 'node_modules' || e.name === '.git') return [];
+    const full = join(d, e.name);
+    if (e.isDirectory()) return walk(full);
+    if (!/\.(mjs|sh|js)$/.test(e.name)) return [];
+    return [full];
+  });
+  const files = ['tests', 'ops', 'dev'].flatMap((d) => { try { return walk(join(root, d)); } catch { return []; } })
+    .filter((f) => CALL.test(readFileSync(f, 'utf8')))
+    .map((f) => f.slice(root.length + 1)).sort();
   const covered = new Set([...TABLE.map((t) => t.artifact), ...Object.keys(EXEMPT)]);
   const missing = files.filter((f) => !covered.has(f));
   assert.deepEqual(missing, [], 'these invoke git and are in neither the table nor the exempt list: ' + missing.join(', '));
-  assert.ok(files.length >= 5, 'the grep found the artifacts it is supposed to enumerate: ' + files.length);
+  assert.ok(files.length >= 6, 'the scan found the artifacts it is supposed to enumerate: ' + files.length + ' (' + files.join(', ') + ')');
 }
 
 rmSync(dir, { recursive: true, force: true });
