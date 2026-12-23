@@ -384,6 +384,12 @@ async function initPostgres(databaseUrl) {
   pool.on('error', err => console.error('postgres idle client error:', describe(err)));
   return {
     kind: 'postgres',
+    /* #1440 THE SCHEDULED WORK ASKS THE STORE. `pool` is declared inside this function, so a module-scope sweep that calls
+       `pool.connect()` throws a ReferenceError, catches it itself, and has never done anything - the funnel sweep included, which
+       is why 246 sessions still sat with `ended_at IS NULL`. These two keep the pool private and make the dependency explicit
+       instead of widening a module-scope variable. */
+    sweepClient: () => pool.connect(),
+    pruneQuery: (q) => pool.query(q),
     showStore: true,
     async saveShow(e) {
       const r = Events.showRow(e);
@@ -1025,7 +1031,7 @@ function initJson(file) {
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
-    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -3168,7 +3174,7 @@ let funnelSweepTimer = setInterval(() => { funnelSweep().catch(() => {}); }, 360
 async function funnelSweep() {
   let c = null;
   try {
-    c = await pool.connect();
+    c = await store.sweepClient(); /* #1440 not `pool`: that name lives inside initPostgres and does not exist out here */
     await c.query('BEGIN');
     const l = await c.query('SELECT pg_try_advisory_xact_lock(730110) AS ok');
     if (l.rows[0] && l.rows[0].ok) {
