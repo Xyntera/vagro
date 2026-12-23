@@ -134,13 +134,19 @@ for (const id of list) {
       await revive();
       await p.evaluate((c) => window.__lk.loadCity(c), id);
       await p.waitForFunction((c) => window.__lk.state.city === c && window.__lk.world && window.__lk.world.landmarkBase !== undefined, { timeout: 60000 }, id);
-      { const t1 = Date.now(); let l2 = -1, st2 = 0; while (Date.now() - t1 < 8000) { const n = await p.evaluate(() => (window.__lk.pickups || []).filter(q => q.alive).length); if (n === l2) { st2 += 1; if (st2 >= 3 && n > 0) break; } else { l2 = n; st2 = 0; } await sleep(500); } }
+      /* THE RETRY PATH HAS TO RECORD ITS SETTLE TOO. It ran the same condition loop and then built `s2` with no `settleMs`, so the
+         control read `(undefined || 0) < 8000` as "settled by condition" - true by absence - and a retried city that actually hit
+         the cap would have its low count blamed on the city. A control with a path around it is worse than no control. */
+      const t1 = Date.now(); let l2 = -1, st2 = 0, firstSeen2 = 0;
+      while (Date.now() - t1 < 8000) { const n = await p.evaluate(() => (window.__lk.pickups || []).filter(q => q.alive).length); if (n === l2) { st2 += 1; if (st2 >= 3 && n > 0) break; } else { l2 = n; st2 = 0; } firstSeen2 = n; await sleep(500); }
+      const settleMs2 = Date.now() - t1;
       const s2 = await p.evaluate(() => { const w = window.__lk.world, me = window.__lk.player, st = window.__lk.state, pk = window.__lk.parked || [];
         return { id: st.city, parked: pk.length, kinds: [...new Set(pk.map(q => q.kind))].sort(), alivePickups: (window.__lk.pickups || []).filter(q => q.alive).length,
           landmarkBase: w.landmarkBase ? { x: w.landmarkBase.x, z: w.landmarkBase.z, hw: w.landmarkBase.hw, hd: w.landmarkBase.hd, round: !!w.landmarkBase.round } : null,
           stage: st.stage, x: me ? +me.x.toFixed(1) : null, z: me ? +me.z.toFixed(1) : null, step: (() => { try { return window.__lk.missionStep(); } catch (e) { return 'threw'; } })(), recovered: first };
       });
       s2.gapToLandmark = s2.landmarkBase ? gap(s2) : null;
+      s2.settleMs = settleMs2; s2.pickupsFirstSeen = firstSeen2;
       out.cities.push(s2); console.log(JSON.stringify(s2));
     } catch (e2) {
       out.cities.push({ id, error: first + ' / ' + describe(e2).slice(0, 100) });
