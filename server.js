@@ -394,7 +394,7 @@ async function initPostgres(databaseUrl) {
        is why 246 sessions still sat with `ended_at IS NULL`. These two keep the pool private and make the dependency explicit
        instead of widening a module-scope variable. */
     sweepClient: () => pool.connect(),
-    pruneQuery: (q) => pool.query(q),
+    pruneQuery: (q, params) => (params === undefined ? pool.query(q) : pool.query(q, params)), /* #1445 the second argument is not optional: a wrapper that drops it turns `INSERT ... VALUES ($1,$2,$3)` into a statement with three parameters and none supplied, which Postgres rejects with 42P02 and the health field can only report as 'other' */
     showStore: true,
     async saveShow(e) {
       const r = Events.showRow(e);
