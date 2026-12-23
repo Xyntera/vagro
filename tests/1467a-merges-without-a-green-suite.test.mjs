@@ -51,12 +51,14 @@ assert.equal(audit.merges.length, audit.count, 'the list and the count are the s
 }
 
 /* #1462g THE COUNT SAYS WHAT IT COUNTS TO. "count 8" could be 8-as-merged-history or 8-as-a-head-that-predates the newest merge
-   it lists, and telling them apart took a second fetch and a comparison. rev is the commit the file was built for. */
+   it lists. newestUnprovenSha is the newest merge included, so the reader compares it to the merge they are asking about. It is
+   NOT the build's own sha: that made the file differ in every commit, and the bundle check refuses a shipped file a fresh build
+   of the same commit cannot reproduce - a field that identifies the build cannot live in the build. */
 {
-  assert.equal(typeof audit.rev, 'string', 'the payload names the commit it counts to: ' + JSON.stringify(Object.keys(audit)));
-  assert.match(audit.rev, /^[0-9a-f]{40}$/, 'and it is a full sha, not a branch name: ' + audit.rev);
-  const head = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-  assert.equal(audit.rev, head, 'it is the commit the audit was built on');
+  assert.equal(typeof audit.newestUnprovenSha, 'string', 'the payload names the newest merge it counted: ' + JSON.stringify(Object.keys(audit)));
+  assert.match(audit.newestUnprovenSha, /^[0-9a-f]{40}$/, 'a full sha, not a branch name: ' + audit.newestUnprovenSha);
+  assert.equal(audit.newestUnprovenSha, audit.merges[0].sha, 'and it is the newest entry in the list');
+  assert.equal(audit.rev, undefined, 'the build sha is not in the file: it would make the bundle non-deterministic');
 }
 
 rmSync(dir, { recursive: true, force: true });
