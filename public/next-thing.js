@@ -44,8 +44,12 @@ export function nextThing(goals, n, opts = {}) {
       const rb = 1 - (Number(counts[b[0]]) || 0) / b[2];
       return ra - rb;
     });
+  /* #1462k THE CARD ADOPTS THE PILL. The pill is already on screen with a distance on it, so the player is oriented by that
+     goal; a card naming a different one is two instructions at once, which is worse than either alone. `opts.prefer` is the
+     pill's goal: when it still has work left it wins, and the closest-to-done rule only decides between the rest. */
   if (left.length) {
-    const g = left[0];
+    const pref = opts.prefer ? left.find((g) => g[0] === opts.prefer) : null;
+    const g = pref || left[0];
     return {
       key: g[0],
       line: 'Next: ' + g[1],
