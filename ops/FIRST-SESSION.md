@@ -82,6 +82,10 @@ that is legible and a goal that is obvious. Any plan to rebuild the arrival expe
 
 **It argues that the fourth minute is where the gap is - and the argument rests on the code, not on the 74 seconds.**
 
+**CORRECTION, 23 Dec: the paragraph below claims more than the row supports.** `last_screen = none` is not an absence of
+measurement - that part stands - but the ping loop does not stop when the tab is hidden, so the row cannot tell "in the world,
+watching" from "backgrounded, a throttled ping landed". The corrected reading is four lines down; read it before quoting this.
+
 `last_screen = none` is **not** an absence of measurement. The client sends `screen: state.panel || 'none'` on every ping
 (`public/app.js`), so `none` is the value that means **no panel open - the player is in the world, looking at it**. The ping that
 wrote it is the same ping that set `last_seen`, at 04:32:00.804Z.
