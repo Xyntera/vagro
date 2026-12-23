@@ -80,15 +80,21 @@ covers them; nothing here needs repairing.
 **It argues that the first minute works.** Seven seconds to move and twenty-eight to a first pickup is a page that loads, a world
 that is legible and a goal that is obvious. Any plan to rebuild the arrival experience is arguing with the only data there is.
 
-**It argues that the fourth minute is where the gap is, and this one is a measurement rather than a hint.**
+**It argues that the fourth minute is where the gap is - and the argument rests on the code, not on the 74 seconds.**
 
 `last_screen = none` is **not** an absence of measurement. The client sends `screen: state.panel || 'none'` on every ping
 (`public/app.js`), so `none` is the value that means **no panel open - the player is in the world, looking at it**. The ping that
 wrote it is the same ping that set `last_seen`, at 04:32:00.804Z.
 
-So the last thing this player was doing, seventy-four seconds after the goal was stamped, was standing in the world with nothing
-open - and then closing the tab. **The game gave him nothing at the moment he had finished.** Not the first minute: that one worked.
-The fourth minute.
+**What the row supports, exactly:** he was connected, and no panel was open at the last ping. **What it does not support: that he was
+watching.** `loop(ping, 4000, 1000)` at `public/app.js:7228` does not pass the skip flag, so a backgrounded tab keeps pinging on a
+throttled timer and still reports `screen: 'none'`. The 74 seconds cannot tell *stood in the world with nothing* from *the tab was
+hidden and a throttled ping landed in the window*. An earlier draft of this file said the stronger thing; it was wrong and it was
+corrected on the same day.
+
+**The finding does not need the 74 seconds, because it is a fact about the code:** at the moment the day's goals complete, the game
+fires a toast, plays a sound, repaints the pill to "Done" - **and does nothing else.** That is true of every session, not of this one.
+**The game gave him nothing to do at the moment he had finished**, and no session row is required to say so.
 
 That is one player and one exit, and it cannot tell you whether a next-thing-to-do would have kept him. **It can tell you the game
 offered nothing at 3:01, and that is cheaper to fix than anything else on this page:** the stamp should hand him the next thing -
