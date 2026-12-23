@@ -52,6 +52,10 @@ than fixed:
   so `db` as the final key with no trailing comma would go red; and `[^}]*` stops at a nested object literal, so an inline
   `build: { ... }` written *before* `db` would go red. Neither is reachable in the current body, and the second is the exact shape
   that broke the previous version of this pin - which is why it is written down instead of chased with a cleverer regex.
+- **A pin that names punctuation fails when the punctuation changes for a good reason.** `tests/join-refusals-recorded` required the
+  exact `.catch(() => {})` shape on both refusal paths, so adding the counters that exist to make a failed write distinguishable from
+  a quiet table turned it red. It now requires both counters on both paths - the property, not the punctuation. Same lesson as the
+  `1449zh` pin above, twice in one day, and both times the suite caught it rather than a person.
 - **`tests/1424zh`'s guarded-reader rule** is a parse, not a type system: it reads the source for direct property access on an
   error-shaped name. It caught a real one on 23 Dec (`build-info.js` read `e.code` inside the path that reports a missing
   manifest), and it would not catch an access through an alias.

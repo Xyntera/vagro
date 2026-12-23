@@ -22,6 +22,14 @@ normal path for a merge and it reads the verdict before merging, but nothing for
 the script is the convenience; the second read is discipline. Anyone reading this should be able to tell which of the three is
 holding the line at any moment.
 
+**Rules that judge text fail; rules that run the artifact against the absence case hold.** This is the more important of the two
+rules, because it is the one that generalises. The pin lint could not be built: deciding *which* pins are wrong is ownership, and
+ownership is not in the text. What can be decided is behavioural - **take the artifact somewhere its input is missing and require it
+to block, in its own words.** `tests/1460a` does exactly that: it runs every artifact that reads git history in a directory with no
+`.git` and no `VAGRO_GIT_REPO`, requires a non-zero exit and a message that names the problem, and greps `tests/` and `ops/` so an
+artifact that invokes git cannot be silently left out of the table. All three of the day's occurrences are caught by that one test,
+and none of them were caught by any rule written about text.
+
 **The rule that follows, and it is the same rule as the field rule below: the artifact answers, not the message.** A check must be
 able to say "I could not look" and have that be a block in its own words, never a pass. A fixture must carry its own history, not
 name a commit only the author can resolve. A required check is only required if it binds the account that merges. And a number that
@@ -34,6 +42,10 @@ can only say a count will eventually say the wrong one.
 3. The gate pushes the commit to a `deploy/<sha>` branch and opens a pull request against `main`.
 4. GitHub runs the same suite as a check named `suite`. `main` requires that check, so a red or missing check cannot merge.
 5. The gate merges the pull request and deploys the merged commit to Heroku.
+
+`ops/deploy/deploy-sha.sh` deploys an already-merged sha and does not consult the check itself: it is **downstream of the gate by
+construction**, not unguarded. It is what deploys a merge the gate already made, and it is why a resume after a lost state file is
+still deploying a commit a check has judged.
 
 Nobody pushes to `main` directly. If the loop breaks, the fallback is to turn off the pull-request requirement on `main`,
 deploy with the old script, and fix the loop before turning it back on.
