@@ -2,22 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { bodyOf } from './support/read-source.mjs';
 
 const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const world = fs.readFileSync(new URL('../public/world.js', import.meta.url), 'utf8');
 const css = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
 
-function fnBody(name) {
-  const i = app.indexOf('function ' + name + '(');
-  assert.ok(i >= 0, name + ' defined');
-  const start = app.indexOf('{', i);
-  let depth = 0;
-  for (let j = start; j < app.length; j++) {
-    if (app[j] === '{') depth++;
-    else if (app[j] === '}') { depth--; if (!depth) return app.slice(start, j + 1); }
-  }
-  throw new Error('unbalanced braces in ' + name);
-}
+/* #1400 the body is the body: the shared reader brace-matches instead of this file carrying its own loop */
+const fnBody = (name) => bodyOf(app, 'function ' + name + '(');
 
 test('dust pool is 10 flat sprites, built once', () => {
   assert.match(app, /const DUST_N = 10, DUST_LIFE = \.6, DUST_GAP = \.9/);
