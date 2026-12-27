@@ -6266,6 +6266,11 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
     saveAccount();
     setPoints(state.points + 15);
     state.apiDown = true;
+    /* #1462 A JOIN THAT NEVER REACHED THE SERVER IS A SESSION THAT WILL NEVER BE SAVED. The player goes into the world on a local
+       account with no player id, and until now nothing said so: the offline banner follows `navigator.onLine`, which is still true
+       when one request fails. Measured on the rig with the join failed at the transport: the world started, +15 points, no message.
+       The words the banner already carries are the honest ones - offline, reconnecting - so it is shown rather than rewritten. */
+    { const nb = document.getElementById('net-banner'); if (nb) nb.hidden = false; }
   }
   state.districtIdx = -1;
   const { zc } = districtZone(3); // the country pick no longer moves the Kerala spawn (Ernakulam default)

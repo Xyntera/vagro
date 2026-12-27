@@ -142,7 +142,7 @@ ws.onmessage = (m) => {
     paused++;
     const id = msg.params.requestId;
     failed++;
-    send('Fetch.failRequest', { requestId: id, errorReason: 'Failed' }).catch(() => {});
+    send('Fetch.failRequest', { requestId: id, errorReason: 'Failed' }, sessionId).catch(() => {});
     return;
   }
   base(m);
