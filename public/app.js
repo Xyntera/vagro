@@ -6271,6 +6271,9 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
        when one request fails. Measured on the rig with the join failed at the transport: the world started, +15 points, no message.
        The words the banner already carries are the honest ones - offline, reconnecting - so it is shown rather than rewritten. */
     { const nb = document.getElementById('net-banner'); if (nb) nb.hidden = false; }
+    /* The banner's words are "offline, reconnecting" and in THIS case they promise more than the code keeps: the local account has
+       no token, so `ping()` returns at its guard and nothing clears apiDown without a reload. The sentence is still the right one
+       to show - the session is not being saved - but do not read it as a retry that will land on its own. */
   }
   state.districtIdx = -1;
   const { zc } = districtZone(3); // the country pick no longer moves the Kerala spawn (Ernakulam default)
