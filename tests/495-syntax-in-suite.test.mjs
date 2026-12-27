@@ -13,7 +13,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const files = ['public/app.js', 'public/cities.js', 'server.js'];
+/* #1462 THIS SWEEP NOW OWNS public/dist. The page loads /dist/app.js, not /app.js, and neither sweep parsed it: this one
+   hand-listed three files, and the gate's check covers `public/*.js` without recursing into `public/dist/`. So the file the
+   browser actually executes could be syntactically broken while every check stayed green - the one failure that stops the game
+   loading for a player while production reports healthy. Every chunk is parsed, not just the entry, because the entry imports
+   them and a broken chunk breaks the page the same way. */
+import { readdirSync } from 'node:fs';
+const dist = readdirSync(join(root, 'public/dist')).filter((f) => f.endsWith('.js')).map((f) => 'public/dist/' + f);
+const files = ['public/app.js', 'public/cities.js', 'server.js', ...dist];
 const dir = mkdtempSync(join(tmpdir(), 'syntax-'));
 try {
   for (const f of files) {
@@ -31,4 +38,4 @@ assert.throws(() => {
   writeFileSync(bad, 'export function x() { if (1) { return 1; }\n');
   execFileSync(process.execPath, ['--check', bad], { stdio: 'pipe' });
 }, 'a file that does not parse fails the check');
-console.log('syntax in suite: ok');
+console.log('syntax in suite: ok (' + files.length + ' files, including ' + dist.length + ' built chunks)');
