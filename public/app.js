@@ -1540,7 +1540,9 @@ function firstTouches() {
   /* #1424zb the card's own cost goes on its own, not inside the load sample: on a cold arrival that sample is built at the first
      reveal, which happens before Play is tapped, so a value riding it would be null for the very session it is meant to describe. */
   if (typeof state._cardTapMs === 'number' && !got.cardTap) out.cardTapMs = state._cardTapMs;
-  if (state._loadSample && !got.load) out.load = state._loadSample;
+  /* #1462ae a sample with no usable source is not sent: the server answers 'rejected', the client treats that as handled, and the
+     session is then permanently without a load sample while both sides believe it was dealt with. */
+  if (state._loadSample && !got.load && state._loadSampleUsable !== false) out.load = state._loadSample;
   return Object.keys(out).length ? out : null;
 }
 /* #296 the safety net: one plain instruction for a player who has walked for 30 s and picked nothing up. */
@@ -6721,6 +6723,23 @@ function noteTap(ev) {
      behind the join screen, not the city load that follows. Measured from the event's own timestamp, the same clock as
      performance.now, so a tap queued behind a busy thread is not recorded as a fast one. Kept per page load and sent with the
      load sample, because it is a property of the same moment. */
+  /* #1462ae THE COLD ARRIVAL'S LOAD SAMPLE. On a first visit the city load starts before anyone has tapped, so the mark carries
+     no tap source, the sample is unsendable, and the server rejects it - which is why no first arrival has ever had a load_ms.
+     The tap that lands after the reveal is exactly what 'input-late' names: the load time is real, tap-to-playable is not (the
+     world was ready first), so the sample goes with the load and a null tap rather than with a figure that would be a lie. */
+  try {
+    if (state._tapSource === 'input-late') {
+      const m = state._cityLoadMark;
+      if (m && m.gen === cityLoadGen && m.tPlay && !m.tapSource) { m.tapSource = 'input-late'; m.tTap = null; }
+      if (state._loadSample && !state._loadSampleUsable && m && state._loadSample.city === m.id) {
+        state._loadSample = { city: state._loadSample.city, ms: state._loadSample.ms, tapMs: null, tapSource: 'input-late' };
+        state._loadSampleUsable = true;
+        /* the unusable sample may already have been answered 'rejected' before this tap arrived, and a conclusive answer sets the
+           same handled flag a stored sample sets; the upgraded sample has never been sent, so the flag goes with it */
+        if (state._firstGot) state._firstGot.load = 0;
+      }
+    }
+  } catch (e) { /* measurement only */ }
   const tapClock = state._tapT;
   if (tapClock !== null && typeof requestAnimationFrame === 'function') {
     try {
