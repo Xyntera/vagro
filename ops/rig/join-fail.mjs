@@ -14,6 +14,7 @@
 
 import { spawn } from 'node:child_process';
 import { markHeaders } from './lib/mark.mjs';
+import { str } from '../../safe-read.js'; /* the guarded error reader the whole tree uses */
 
 const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
 const TAG = 'funnel' + Date.now().toString(36).slice(-5);
@@ -104,7 +105,7 @@ ws.onmessage = (m) => {
     /* the outcome of the fail is recorded, not assumed: a failRequest that silently did nothing would leave the fetch pending and
        the probe would report a defect the probe caused */
     send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }, sessionId)
-      .then(() => { failedOk++; }).catch((e) => { failErr.push(String(e && e.message || e).slice(0, 60)); });
+      .then(() => { failedOk++; }).catch((e) => { failErr.push(str(e, 'message').slice(0, 60)); });
     return;
   }
   if (msg.method === 'Network.loadingFailed') { loadFailed.push((msg.params.errorText || '') + ' ' + (msg.params.type || '')); }
