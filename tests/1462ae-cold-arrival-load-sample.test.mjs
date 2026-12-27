@@ -34,6 +34,8 @@ assert.match(noteTap, /state\._loadSample = \{ city: state\._loadSample\.city, m
   'the sample already stored at the reveal is upgraded in place, keeping its measured load');
 assert.match(noteTap, /state\._loadSampleUsable = true;/,
   'and it is marked usable, which is what lets it be sent');
+assert.match(noteTap, /if \(state\._firstGot\) state\._firstGot\.load = 0;/,
+  'and the handled flag a rejected sample set is cleared, or the upgraded one would never be sent');
 
 /* THE SECOND HALF: a sample with no usable source must not be sent at all. Sending it is what turns a missing sample into a
    permanent one, because the server answers 'rejected' and the client treats that as handled. */

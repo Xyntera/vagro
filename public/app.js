@@ -6734,6 +6734,9 @@ function noteTap(ev) {
       if (state._loadSample && !state._loadSampleUsable && m && state._loadSample.city === m.id) {
         state._loadSample = { city: state._loadSample.city, ms: state._loadSample.ms, tapMs: null, tapSource: 'input-late' };
         state._loadSampleUsable = true;
+        /* the unusable sample may already have been answered 'rejected' before this tap arrived, and a conclusive answer sets the
+           same handled flag a stored sample sets; the upgraded sample has never been sent, so the flag goes with it */
+        if (state._firstGot) state._firstGot.load = 0;
       }
     }
   } catch (e) { /* measurement only */ }
