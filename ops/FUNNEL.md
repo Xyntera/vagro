@@ -14,7 +14,7 @@
 | `first_stamp_ms` | milliseconds from the tap to the first stamp, null if never |
 | `load_ms` | the city build the client measured for the load this session started in, null if never reported |
 | `load_tap_ms` | the player's own wait, tap to the first frame they could move, null if there was no trustworthy tap |
-| `load_tap_source` | who tapped: `input`, `boot-replay` or `synthetic` |
+| `load_tap_source` | who tapped: `input`, `input-late`, `boot-replay` or `synthetic`. `input-late` means the tap came after the card had already revealed, so the load is known and tap-to-playable is not (`load_tap_ms` null) |
 
 Index: `(player_id, started_at)`. Retention: rows older than **30 days** are deleted, swept at most once an hour on insert.
 The funnel only needs recent sessions, so it does not keep history.
@@ -304,8 +304,15 @@ Run it weekly. Any row is a play path with no tap clock, and it gets investigate
 
 ## Cold arrivals: why the load sample is empty, and what to read instead (#385)
 
-Read this before treating an empty `load_ms` / `load_tap_ms` / `load_tap_source` as missing data. On a cold arrival those
-columns were **null by construction**, not lost, and that was true of every build before #385.
+Read this before treating an empty `load_ms` / `load_tap_ms` / `load_tap_source` as missing data.
+
+**Fixed on 27 Dec (#1462ae, #903 and #904): a cold arrival now records its load.** Everything below about the prebuild still
+holds and the prebuild still starts at page load - what changed is that the tap which lands while that load is still running is
+adopted by the mark instead of being dropped, so the sample is built with `tapSource = input` and a real tap-to-playable, and a
+tap that lands after the reveal labels it `input-late` with `load_tap_ms` null. Measured on the rig, before and after on the
+same driver: before, `load_ms`/`load_tap_ms`/`load_tap_source` all null; after, `load_ms 8155, load_tap_ms 849,
+load_tap_source input`. The nulls that remain in the table are history from builds before that, and `input-late` only starts
+appearing from that build on. Read the rest of this section as the account of the defect, not as the current behaviour.
 
 The sequence. `startPrebuild()` calls `loadCity(id, {silent:true})` while the page is still loading, so the load's mark is
 created and the tap fields are cleared **before any tap can exist**. The player then taps the card; `enterWorld()` calls
@@ -323,6 +330,23 @@ and only the tap, with no fallback) to the first frame the player can move, stor
 first-touch times. It is not a load time and must not be reported as one - on a cold arrival the world was already
 loading behind the card, so part of that wait is the join round trip. It is the wait the player actually had after
 committing, which is the number the onboarding funnel exists to answer.
+
+## `goal_offered` is the daily line's column, not the session's goal (#1462ae follow-up)
+
+`goal_offered` is written by the client from one place only: the point where the HUD's **daily line** draws a goal
+(`state._sessGoal !== pick[0]`). That line is not the only goal surface - the **mission pill** owns the same slot while it has
+something to say, and the render function returns before the write when it does (`ms !== 'collect'`). A first session therefore
+leaves `goal_offered` null **by construction** whenever the pill is up, which on a fresh arrival is the whole session.
+
+`goal_reached` is a different call site: `bumpGoal` writes it when a goal's counter moves, and it only requires the goal to be in
+the offered *set*, not that the session was ever given it. It also keeps the **latest** goal, so two moves leave one value.
+
+Measured on the rig, 27 Dec: the client sent `{"field":"reached","goal":"collect"}` then `{"field":"reached","goal":"stamp"}`,
+both 200, and never sent `offered`; `#daily-label` did not exist in the DOM at all, because the pill was showing "Stamp". The row
+read `goal_reached = 'stamp'`, `goal_offered` null. That is the goal surface working as written, not a lost write.
+
+**So do not read `goal_offered` as "was this session given a goal".** Read it as "did the daily line draw one". On a first
+arrival the answer is null and the goal that was actually on screen is the pill's.
 
 ## 'input' is not a person (#385 follow-up)
 
