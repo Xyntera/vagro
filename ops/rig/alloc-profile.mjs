@@ -1,52 +1,23 @@
 /* WHAT THE FRAME LOOP ALLOCATES, MEASURED IN THE PAGE (#1462 follow-up)
 
-   `loop` declares `camPointBlocked` and `camGuard` inside its own body, so both function objects are created every frame. A
-   microbenchmark says that is nanoseconds; a microbenchmark is not the page. This samples the live heap for ten seconds of play
-   through CDP's heap sampler and prints the allocation attributed to each function, with the share taken by the frame loop and by
-   the two declarations inside it. Also counts frames, so the per-frame figure is real rather than assumed.
+   `loop` in public/app.js declares `camPointBlocked` and `camGuard` inside its own body, so both function objects are created every
+   frame. This file measures that two ways and prints both, so the claim is checkable by running it:
 
-   Original header follows.
+   1. A microbenchmark in this process (same V8 Chrome ships): the declarations alone, and the full declared-inside-and-called
+      shape against the same two functions hoisted. Printed as ns per iteration, which is ns per frame, because a frame runs the
+      body once.
+   2. CDP heap sampling of the live page for ten seconds of play, aggregated by function, plus the frame count. This says what
+      share of the page's allocation is attributable to anything in the frame loop.
 
-   WHICH NODE DRAWS THE FIRST INSTRUCTION? (#1462ae follow-up)
+   IT PRINTS THE ACTUAL RENDERER. The rig renders through swiftshader, a software rasteriser, so the per-frame figures below are
+   the software renderer's and not a phone's; the RENDERER line reads that from the page rather than asserting it here. That
+   inflates the per-frame total, which makes the declarations look SMALLER as a share, not larger - the microbenchmark is the
+   load-bearing number for the allocation itself.
 
-   A fresh session's visible text carries "Stamp · N m" while the four surfaces a previous probe mapped - the move hint, the
-   mission pill (#first-goal), the daily line (#daily-line) and the next-thing card (#next-thing) - all read hidden. So the
-   instruction is drawn by something else, or one of those reads hidden while a descendant is visible.
+   Runs on a marked rig account against production and changes nothing.
 
-   This walks every element in the document, keeps the ones whose OWN text node mentions the instruction, and prints for each:
-   the tag, id and class, its own hidden/display/visibility, its box, and the chain of ancestors with ids. That names the
-   element instead of guessing at it.
+   Usage: node ops/rig/run.mjs ops/rig/alloc-profile.mjs */
 
-   Does not change anything. Reads the page.
-
-   Original header follows.
-
-   DOES A FIRST-SESSION PLAYER EVER SEE THE DAILY GOAL LINE? (#1462ae follow-up)
-
-   `goal_offered` is null on a fresh arrival because the mission pill owns the HUD slot and the daily-line render returns before
-   the write that logs an offered goal. That explains the column. This answers the product question underneath it: is the pill a
-   replacement for the daily line across the whole first session, or does the line ever appear?
-
-   It joins the way a player does, then samples the two surfaces every 3 s for 36 s: the pill's text, whether it is hidden and
-   whether it reads done; the daily line's text, its hidden attribute and its computed display and visibility (the CSS hides the
-   line whenever the pill is up). Every session-goal POST body is captured too, so "did the client ever say offered" is read from
-   the wire rather than inferred from a column.
-
-   Does not answer whether this is right or wrong. It answers whether it happens.
-
-   Original driver header follows.
-
-   Does the funnel record a player who actually plays?
-
-   The question this answers, and nothing else: a fresh account opens /play, taps the first-move card, and moves. What lands in
-   `funnel_sessions` for that account? Every sample column the recorder is supposed to write is read back and printed, so an empty
-   column is a fact about the instrument rather than a guess.
-
-   Not a retention measurement. A rig is not a person; this says whether the surface that would record a person's first minute is
-   armed, which is the thing every retention number after it depends on.
-
-   CDP over node's built-in WebSocket: no puppeteer in this sandbox, and a driver that needs an uninstalled package is a driver
-   that does not run. The account is marked with the rig key before the first navigation, per ops/rig/lib/cdp.mjs. */
 import { spawn } from 'node:child_process';
 import { markHeaders } from './lib/mark.mjs';
 
@@ -186,8 +157,48 @@ const snap = async (label) => {
   console.log('SLOT ' + label + ' ' + j);
 };
 
-/* count frames for ten seconds of play, and sample the heap for the same stretch */
-await evaluate('window.__f=0; window.__fr=0; (function tick(){ window.__f++; requestAnimationFrame(tick); })();');
+/* 1. THE MICROBENCHMARK. Two shapes of the same work, and the declarations on their own with nothing called. */
+{
+  const N = 2000000;
+  const worldData = { colliders: [{ x: 0, z: 0, hw: 2, hd: 2, h: 3 }, { x: 5, z: 5, r: 1.5, h: 2 }] };
+  function loopInside(i) {
+    function blocked(x, y, z) {
+      const cs = worldData && worldData.colliders; if (!cs) return false;
+      for (const c of cs) { if (c.off) continue; const top = typeof c.h === 'number' ? c.h : 1e9; if (y > top) continue;
+        if (c.hw !== undefined) { if (Math.abs(x - c.x) < c.hw + .7 && Math.abs(z - c.z) < c.hd + .7) return true; }
+        else if (typeof c.r === 'number' && Math.hypot(x - c.x, z - c.z) < c.r + .7) return true; }
+      return false;
+    }
+    function guard(x, z) { return blocked(x, 1.6, z) ? 1 : 2; }
+    return guard(i & 7, i & 3);
+  }
+  function blockedH(x, y, z) {
+    const cs = worldData && worldData.colliders; if (!cs) return false;
+    for (const c of cs) { if (c.off) continue; const top = typeof c.h === 'number' ? c.h : 1e9; if (y > top) continue;
+      if (c.hw !== undefined) { if (Math.abs(x - c.x) < c.hw + .7 && Math.abs(z - c.z) < c.hd + .7) return true; }
+      else if (typeof c.r === 'number' && Math.hypot(x - c.x, z - c.z) < c.r + .7) return true; }
+    return false;
+  }
+  function guardH(x, z) { return blockedH(x, 1.6, z) ? 1 : 2; }
+  function loopHoisted(i) { return guardH(i & 7, i & 3); }
+  function loopDeclareOnly() { function blocked() {} function guard() {} return 1; }
+  const time = (f) => { const t = process.hrtime.bigint(); let s = 0; for (let i = 0; i < N; i++) s += f(i); return { ms: Number(process.hrtime.bigint() - t) / 1e6, s }; };
+  const median = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  for (const [name, f] of [['declared inside + called', loopInside], ['hoisted + called', loopHoisted], ['declared inside, not called', loopDeclareOnly]]) {
+    for (let w = 0; w < 3; w++) time(f);
+    const runs = []; for (let r = 0; r < 7; r++) runs.push(time(f).ms);
+    const med = median(runs);
+    console.log('BENCH ' + name.padEnd(30) + ' ' + (med * 1e6 / N).toFixed(1) + ' ns/iter (median of 7, ' + N + ' iterations each)');
+  }
+}
+
+/* 2. THE PAGE. Frames and allocation over ten seconds of play, and the renderer that produced them. */
+await evaluate('window.__f=0; (function tick(){ window.__f++; requestAnimationFrame(tick); })();');
+const renderer = await evaluate(`(() => { try { const c = document.createElement('canvas');
+  const gl = c.getContext('webgl') || c.getContext('experimental-webgl'); if (!gl) return 'no webgl';
+  const d = gl.getExtension('WEBGL_debug_renderer_info');
+  return d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER)); } catch (e) { return 'unreadable'; } })()`);
+console.log('RENDERER ' + renderer + (String(renderer).toLowerCase().includes('swiftshader') ? ' - software, not a phone' : ''));
 await S('HeapProfiler.enable');
 await S('HeapProfiler.startSampling', { samplingInterval: 64 });
 await S('Input.dispatchKeyEvent', { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87, text: 'w' });
@@ -200,18 +211,16 @@ let total = 0;
 (function walk(node) {
   const cf = node.callFrame || {};
   const name = (cf.functionName || '(anonymous)') + (cf.url ? ' @' + String(cf.url).split('/').pop() : '');
-  const size = (node.selfSize || 0);
+  const size = node.selfSize || 0;
   if (size) { byFn.set(name, (byFn.get(name) || 0) + size); total += size; }
   for (const c of node.children || []) walk(c);
 })(prof.profile.head);
-const top = [...byFn.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15);
 const INTERVAL = 64;
 console.log('FRAMES ' + frames + ' over 10 s (' + (frames / 10).toFixed(1) + ' fps)');
-console.log('TOTAL sampled allocation ' + total + ' bytes');
-for (const [n, v] of top) console.log('ALLOC ' + String(v).padStart(9) + ' B  ' + (100 * v / total).toFixed(2) + '%  n~' + Math.round(v / INTERVAL) + '  ' + n);
-console.log('PERFRAME ' + JSON.stringify([...byFn.entries()].map(([n, v]) => [n, Math.round(v / INTERVAL / (frames || 1))]).filter(([, per]) => per >= 1).sort((a, b) => b[1] - a[1]).slice(0, 12)));
-const loopLine = [...byFn.entries()].filter(([n]) => /\bloop\b/.test(n));
-console.log('LOOP-SITE ' + JSON.stringify(loopLine));
+console.log('TOTAL ' + total + ' B sampled, ' + Math.round(total / (frames || 1)) + ' B per frame');
+for (const [n, v] of [...byFn.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)) {
+  console.log('ALLOC ' + String(v).padStart(9) + ' B  ' + (100 * v / total).toFixed(2) + '%  n~' + Math.round(v / INTERVAL) + '  ' + n);
+}
 try { ws.close(); } catch {}
 try { chrome.kill('SIGKILL'); } catch {}
 console.log('DONE tag=' + TAG);
