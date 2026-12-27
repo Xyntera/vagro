@@ -48,6 +48,28 @@ const bodyOfA = (inner) => bodyOf(fixture(inner), 'function a(');
   assert.ok(!body.includes('function b'), 'a brace inside a regex does not end the body');
 }
 
+/* THE SLASH AFTER A KEYWORD IS A REGEX, and a one-character lookbehind cannot see that. These four are the cases that broke the
+   first version of this walker: a regex whose previous character is a letter, so `startsRegex` read it as division, the `}` inside
+   it counted as a closing brace, and the body came back truncated. Each of these returned a body ending inside `a` before the
+   token-aware rule existed. */
+{
+  const body = bodyOfA('  return /}/.test("x");');
+  assert.ok(!body.includes('function b'), 'a regex after return is a regex, not division');
+  assert.ok(body.includes('/}/.test("x")'), 'and it stays in the body');
+}
+{
+  const body = bodyOfA('  return typeof /}/;');
+  assert.ok(!body.includes('function b'), 'a regex after typeof is a regex');
+}
+{
+  const body = bodyOfA('  switch (1) { case /}/.source: break; }');
+  assert.ok(!body.includes('function b'), 'a regex after case is a regex');
+}
+{
+  const body = bodyOfA('  const t = `${ "}".replace(/}/g, "") }`;');
+  assert.ok(!body.includes('function b'), 'a regex inside a template expression is a regex');
+}
+
 /* a slash that is division must not be read as the start of a regex, which would swallow the rest of the function */
 {
   const body = bodyOfA('  const half = n / 2; const other = m / 3;');
