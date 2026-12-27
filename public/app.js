@@ -6723,6 +6723,15 @@ function noteTap(ev) {
      behind the join screen, not the city load that follows. Measured from the event's own timestamp, the same clock as
      performance.now, so a tap queued behind a busy thread is not recorded as a fast one. Kept per page load and sent with the
      load sample, because it is a property of the same moment. */
+  /* #1462ae A TAP THAT LANDS WHILE THE CITY IS STILL LOADING is the tap that started play, and the mark was built before it (the
+     load begins at page start, the finger arrives seconds later), so the mark carries no source and the sample built at the reveal
+     is unsendable. Measured on the rig: mark built at 2.6 s, Play tapped at 9.0 s, reveal at 10.8 s, sample built with
+     tapSource null. Adopting the tap here is what makes a first arrival's load storable, and it carries a real tap-to-playable,
+     because the player tapped and then waited. */
+  try {
+    const m0 = state._cityLoadMark;
+    if (m0 && m0.gen === cityLoadGen && !m0.tPlay && !m0.tapSource && state._tapSource) { m0.tapSource = state._tapSource; m0.tTap = state._tapT; }
+  } catch (e) { /* measurement only */ }
   /* #1462ae THE COLD ARRIVAL'S LOAD SAMPLE. On a first visit the city load starts before anyone has tapped, so the mark carries
      no tap source, the sample is unsendable, and the server rejects it - which is why no first arrival has ever had a load_ms.
      The tap that lands after the reveal is exactly what 'input-late' names: the load time is real, tap-to-playable is not (the
