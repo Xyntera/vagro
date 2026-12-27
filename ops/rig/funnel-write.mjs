@@ -98,11 +98,20 @@ const pressed = await evaluate(`(() => {
   if (box) { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); }
   const join = document.getElementById('ob-join');
   if (!join) return 'no #ob-join';
-  const info = join.tagName + ' disabled=' + join.disabled + ' text=' + JSON.stringify((join.textContent || '').trim());
-  join.click();
-  return 'clicked #ob-join ' + info;
+  const r = join.getBoundingClientRect();
+  return JSON.stringify({ tag: join.tagName, disabled: join.disabled, text: (join.textContent || '').trim(),
+    x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), w: Math.round(r.width), h: Math.round(r.height) });
 })()`);
 console.log('PRESS ' + pressed);
+/* A REAL POINTER TAP, not element.click(): the load sample's tap source is written from a trusted pointer event, and a
+   programmatic click measures card_tap_ms without setting it - which would make this rig report a defect it caused. */
+if (pressed && pressed.startsWith('{')) {
+  const b = JSON.parse(pressed);
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await S('Input.dispatchMouseEvent', { type, x: b.x, y: b.y, button: 'left', clickCount: 1 });
+    await sleep(70);
+  }
+}
 await sleep(9000); /* the join lands after the world builds */
 
 const joined = await evaluate(`JSON.stringify({
