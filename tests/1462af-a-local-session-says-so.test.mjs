@@ -27,6 +27,12 @@ assert.match(after.slice(0, 900), /const nb = document\.getElementById\('net-ban
 
 /* the banner's own words, unchanged: this change shows the existing message rather than writing a new one */
 assert.match(app, /bar\.textContent = 'You are offline\. Reconnecting\.\.\.'/, 'the banner still carries its own sentence');
+/* AND THE CREATION ITSELF HONOURS apiDown. The banner is created inside startPresence, which the join path calls AFTER its catch,
+   so the catch alone could not show it: the element did not exist yet and the creation hid it again. Measured on the rig after the
+   first version of this fix shipped - apiDown true, banner still hidden. */
+assert.match(app, /set\(navigator\.onLine === false \|\| state\.apiDown === true\);/,
+  'the banner is shown at creation when the session is already local');
+
 /* the world banner's "may not be saved" sentence belongs to the other surface and is untouched; the check that matters is that
    this change shows the existing banner rather than adding a second message for the same fact */
 assert.match(app, /worldConnection\.hidden=!stale/, 'the world-connection banner keeps its own rule');
