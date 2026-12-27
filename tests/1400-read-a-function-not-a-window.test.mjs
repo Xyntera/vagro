@@ -28,8 +28,9 @@ assert.throws(() => bodyAt('function d(){ unterminated', 0), /unterminated/, 'an
 assert.equal(canary(4, 3, 'sweep'), 4, 'a sweep with results passes and returns the count');
 assert.throws(() => canary(0, 3, 'sweep'), /sweep: expected at least 3, found 0/, 'an empty sweep fails');
 
-/* the ratchet: hand-rolled brace-match loops in the suite may only go down. #1400 converted four; the rest are a batch at a
-   time, and a new test should call the helper instead of copying the loop. */
+/* the ratchet: hand-rolled brace-match loops in the suite may only go down. #1400 converted four; speedo, dust-puffs,
+   swim-stroke and boat-wake are the second batch (29 -> 25), each one carrying the same private fnBody loop with the same
+   unbalanced-braces throw; the rest are a batch at a time, and a new test should call the helper instead of copying the loop. */
 const files = readdirSync(new URL('.', import.meta.url)).filter(f => f.endsWith('.mjs'));
 const SELF = '1400-read-a-function-not-a-window.test.mjs'; /* not this file: its own scan text would match */
 /* #1409 the detector was the literal string "let depth = 0", so the same loop with the counter called d was invisible - a
@@ -49,7 +50,7 @@ const windows = files.filter(f => f !== SELF && numericWindow(read(f)));
 canary(files.length, 100, 'the suite was read');
 canary(handRolled.length, 1, 'hand-rolled brace matches found'); /* a detector that finds nothing passes for the wrong reason */
 canary(windows.length, 1, 'numeric windows found');
-assert.ok(handRolled.length <= 29, 'no new hand-rolled brace match: found ' + handRolled.length + ' - ' + handRolled.join(', '));
+assert.ok(handRolled.length <= 25, 'no new hand-rolled brace match: found ' + handRolled.length + ' - ' + handRolled.join(', '));
 assert.ok(windows.length <= 39, 'no new guessed-length read: found ' + windows.length + ' - ' + windows.join(', '));
 
 console.log('1400 read a function: one reader, a missing needle throws, an empty sweep is red, no new hand-rolled copies');
