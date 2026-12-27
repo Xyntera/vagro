@@ -1,5 +1,16 @@
 # The two real sessions, 2026-12-13
 
+> **KNOWN WRONG AS A MEASURE OF A FIRST ARRIVAL (27 Dec, #1462ae).** Every load figure below was recorded on a session whose
+> load sample carried a tap source. On a **cold first arrival the load sample was never stored at all** - the city load starts
+> before the player taps, the sample was built with no source, the server rejected it, acked it, and the client stopped sending -
+> so a first arrival has `load_ms`, `load_tap_ms` and `load_tap_source` all null. Measured on production on 27 Dec: a marked rig
+> joined, moved at 9.2 s, collected and stamped, and its row came back with all three load columns null and `card_tap_ms` 53.
+> Of 309 sessions, `load_tap_source` is null on 261, `synthetic` on 40, `input` on 8, and `input-late` never once.
+>
+> **What that means for the bands below: they describe travel and return loads, not arrivals.** The numbers stay as history. The
+> cold-arrival reading is `input-late` with `tapMs` null - the load is known, tap-to-playable is not - and it only starts
+> arriving after #1462ae shipped. **Do not rebuild a judgement on these bands as though they were arrival data.**
+
 The first two sessions that pass the human filter in `ops/FUNNEL.md` (unmarked, no ` QA` name, no `curl/`, no
 `HeadlessChrome` UA). Both arrived from `loxleyswap.com` and both ran Android Chrome 158 with tz_offset 330 (IST).
 Everything below is what the database holds. Where a sentence goes beyond a stored row it says so.
