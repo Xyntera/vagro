@@ -121,6 +121,18 @@ const joined = await evaluate(`JSON.stringify({
 })`);
 console.log('AFTER JOIN ' + joined);
 
+/* THE CLIENT'S OWN RECORD OF WHAT IT BUILT. `__cityLoadSamples` holds every sample the reveal produced with the tap source it
+   carried; the mark holds the load in progress. Without this, a null column cannot be told apart from a sample that was built
+   without a source and a sample that was built and lost on the way out. */
+const probe = await evaluate(`JSON.stringify({
+  revealAt: window.__revealAt || 0,
+  samples: (window.__cityLoadSamples || []).slice(-4),
+  mark: window.__cityLoadMark ? { id: window.__cityLoadMark.id, t0: Math.round(window.__cityLoadMark.t0),
+    tPlay: Math.round(window.__cityLoadMark.tPlay || 0), tapSource: window.__cityLoadMark.tapSource || null,
+    tTap: window.__cityLoadMark.tTap ? Math.round(window.__cityLoadMark.tTap) : null } : null,
+})`);
+console.log('LOAD PROBE ' + probe);
+
 /* one move: W held, which is the input the recorder reads as a first move */
 await S('Input.dispatchKeyEvent', { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87, text: 'w' });
 await sleep(2500);
