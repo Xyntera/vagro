@@ -37,6 +37,12 @@ assert.match(noteTap, /state\._loadSampleUsable = true;/,
 assert.match(noteTap, /if \(state\._firstGot\) state\._firstGot\.load = 0;/,
   'and the handled flag a rejected sample set is cleared, or the upgraded one would never be sent');
 
+/* THE CASE THAT ACTUALLY HAPPENS ON A FIRST VISIT: the load starts at page start, the Play tap lands seconds later, and the reveal
+   comes after that - so the mark was built before the tap and carries no source. Measured on the rig: mark 2.6 s, tap 9.0 s,
+   reveal 10.8 s, sample built with tapSource null and the column never written. The tap in flight is adopted by the mark. */
+assert.match(noteTap, /if \(m0 && m0\.gen === cityLoadGen && !m0\.tPlay && !m0\.tapSource && state\._tapSource\) \{ m0\.tapSource = state\._tapSource; m0\.tTap = state\._tapT; \}/,
+  'a tap that lands while the city is still loading is the tap the load was waiting for');
+
 /* THE SECOND HALF: a sample with no usable source must not be sent at all. Sending it is what turns a missing sample into a
    permanent one, because the server answers 'rejected' and the client treats that as handled. */
 assert.match(app, /if \(state\._loadSample && !got\.load && state\._loadSampleUsable !== false\) out\.load = state\._loadSample;/,
