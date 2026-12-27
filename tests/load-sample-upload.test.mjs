@@ -11,7 +11,7 @@ const doc = readFileSync(new URL('../ops/FUNNEL.md', import.meta.url), 'utf8');
 /* client: the sample is kept and sent once, on the ping's existing first-touch channel */
 assert.ok(/const next = \{ city: mark\.id, ms: Math\.round\(mark\.tPlay - mark\.t0\), tapMs:/.test(app), 'the client builds the sample');
 assert.ok(/state\._loadSample = next;/.test(app), 'and keeps it');
-assert.ok(/if \(state\._loadSample && !got\.load\) out\.load = state\._loadSample;/.test(app), 'and sends it on the next ping, once');
+assert.ok(/if \(state\._loadSample && !got\.load && state\._loadSampleUsable !== false\) out\.load = state\._loadSample;/.test(app), 'and sends it on the next ping, once - #1462ae a sample with no usable source is not sent at all, because the server answers rejected and the client counts that as handled');
 assert.ok(app.indexOf('const next = { city') > app.indexOf('(window.__cityLoadSamples = window.__cityLoadSamples || []).push'), 'it is set after the sample is pushed, never before');
 
 /* server: one row per session, first sample only, and only for a known tap source */
