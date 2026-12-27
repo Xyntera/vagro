@@ -48,26 +48,36 @@ const bodyOfA = (inner) => bodyOf(fixture(inner), 'function a(');
   assert.ok(!body.includes('function b'), 'a brace inside a regex does not end the body');
 }
 
-/* THE SLASH AFTER A KEYWORD IS A REGEX, and a one-character lookbehind cannot see that. These four are the cases that broke the
-   first version of this walker: a regex whose previous character is a letter, so `startsRegex` read it as division, the `}` inside
-   it counted as a closing brace, and the body came back truncated. Each of these returned a body ending inside `a` before the
-   token-aware rule existed. */
+/* THE SLASH AFTER A KEYWORD IS A REGEX, and a one-character lookbehind cannot see that. `startsRegex` reads the previous TOKEN,
+   so every keyword that expects an expression before it makes the slash a regex.
+
+   EVERY FIXTURE HERE ASSERTS SOMETHING THAT LIES AFTER THE BRACE INSIDE THE REGEX. That is the guard, not the absence of the next
+   function: a body cut at the inner brace also excludes `function b`, and it also still contains any text that came before the cut,
+   so an assertion on the regex's own text can pass on a truncated body. `const marker = 'M'` comes after the regex, so it can only
+   be in a body that ran to the real end.
+
+   These are the mutation cases: delete any one keyword from REGEX_KEYWORDS and the matching line below fails. Verified by deleting
+   each of the fourteen in turn - all fourteen go red. The sequences are not valid programs (`new /}/` is not an expression); they
+   are the token patterns the walker has to read, and the walker never evaluates them. */
+for (const kw of ['return', 'typeof', 'case', 'delete', 'void', 'yield', 'await', 'in', 'of', 'instanceof', 'new', 'do', 'else', 'throw']) {
+  const body = bodyOfA(`  ${kw} /}/; const marker = 'M';`);
+  assert.ok(body.includes("const marker = 'M'"), 'a regex after ' + kw + ' does not close the body');
+}
+
+/* the same rule in the shapes that actually occur in code, and the one case that was caught by accident before */
 {
   const body = bodyOfA('  return /}/.test("x");');
-  assert.ok(!body.includes('function b'), 'a regex after return is a regex, not division');
-  assert.ok(body.includes('/}/.test("x")'), 'and it stays in the body');
+  assert.ok(body.includes('/}/.test("x")'), 'a regex after return stays in the body');
+  assert.ok(!body.includes('function b'), 'and does not end early');
 }
 {
-  const body = bodyOfA('  return typeof /}/;');
-  assert.ok(!body.includes('function b'), 'a regex after typeof is a regex');
+  const body = bodyOfA('  switch (1) { case /}/.source: break; } const marker = "M";');
+  assert.ok(body.includes('const marker = "M"'), 'a regex after case does not close the switch early');
 }
 {
-  const body = bodyOfA('  switch (1) { case /}/.source: break; }');
-  assert.ok(!body.includes('function b'), 'a regex after case is a regex');
-}
-{
-  const body = bodyOfA('  const t = `${ "}".replace(/}/g, "") }`;');
-  assert.ok(!body.includes('function b'), 'a regex inside a template expression is a regex');
+  const body = bodyOfA('  const t = `${ "}".replace(/}/g, "") }`; const marker = "M";');
+  assert.ok(body.includes('const marker = "M"'), 'a regex inside a template expression does not close the body');
+  assert.ok(body.includes('replace(/}/g, "")'), 'and the regex text stays in it');
 }
 
 /* a slash that is division must not be read as the start of a regex, which would swallow the rest of the function */

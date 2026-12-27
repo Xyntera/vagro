@@ -9,6 +9,11 @@
    2. CDP heap sampling of the live page for ten seconds of play, aggregated by function, plus the frame count. This says what
       share of the page's allocation is attributable to anything in the frame loop.
 
+   KNOWN LIMIT OF THE WALKER THIS MEASURES: a regex in statement position after `)` - `if (x) /}/.test(y)` - still reads as
+   division and truncates the body, because division after `)` is the common case and no keyword list closes that. No such pattern
+   exists in public/app.js or server.js today, so it is precautionary. Recorded rather than fixed: a heuristic that grows until it
+   is wrong in a new way is worse than a documented limit.
+
    IT PRINTS THE ACTUAL RENDERER. The rig renders through swiftshader, a software rasteriser, so the per-frame figures below are
    the software renderer's and not a phone's; the RENDERER line reads that from the page rather than asserting it here. That
    inflates the per-frame total, which makes the declarations look SMALLER as a share, not larger - the microbenchmark is the
@@ -184,12 +189,24 @@ const snap = async (label) => {
   function loopDeclareOnly() { function blocked() {} function guard() {} return 1; }
   const time = (f) => { const t = process.hrtime.bigint(); let s = 0; for (let i = 0; i < N; i++) s += f(i); return { ms: Number(process.hrtime.bigint() - t) / 1e6, s }; };
   const median = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  const stat = (a) => { const m = median(a), lo = Math.min(...a), hi = Math.max(...a);
+    const mean = a.reduce((x, y) => x + y, 0) / a.length;
+    const sd = Math.sqrt(a.reduce((x, y) => x + (y - mean) * (y - mean), 0) / a.length);
+    return { m, lo, hi, sd }; };
+  /* THE SPREAD IS PRINTED BECAUSE THE ABSOLUTE NUMBERS MOVE BETWEEN RUNS. Two runs of this file printed 3.2 and 6.3 ns for the
+     same case: the noise is wider than the gap being argued, so a bare ns figure invites a reader to compare across runs when the
+     only thing that repeats is the RATIO. The ratio is printed for that reason, with its own spread. */
+  const out = {};
   for (const [name, f] of [['declared inside + called', loopInside], ['hoisted + called', loopHoisted], ['declared inside, not called', loopDeclareOnly]]) {
     for (let w = 0; w < 3; w++) time(f);
-    const runs = []; for (let r = 0; r < 7; r++) runs.push(time(f).ms);
-    const med = median(runs);
-    console.log('BENCH ' + name.padEnd(30) + ' ' + (med * 1e6 / N).toFixed(1) + ' ns/iter (median of 7, ' + N + ' iterations each)');
+    const runs = []; for (let r = 0; r < 7; r++) runs.push(time(f).ms * 1e6 / N);
+    const st = stat(runs); out[name] = st;
+    console.log('BENCH ' + name.padEnd(30) + ' median ' + st.m.toFixed(1) + ' ns/iter  min ' + st.lo.toFixed(1) + '  max ' + st.hi.toFixed(1) + '  sd ' + st.sd.toFixed(1) + '  (7 runs, ' + N + ' iterations each)');
   }
+  const ratios = [];
+  for (let r = 0; r < 7; r++) { const a = time(loopInside).ms, b = time(loopHoisted).ms; ratios.push(a / b); }
+  const rt = stat(ratios);
+  console.log('BENCH ratio inside/hoisted      median ' + rt.m.toFixed(2) + '  min ' + rt.lo.toFixed(2) + '  max ' + rt.hi.toFixed(2) + '  sd ' + rt.sd.toFixed(2) + '  (>1 means declaring inside costs more; the ratio is the number that repeats across runs)');
 }
 
 /* 2. THE PAGE. Frames and allocation over ten seconds of play, and the renderer that produced them. */
