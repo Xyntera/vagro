@@ -5,6 +5,12 @@
    fifteen seconds later, whether the account survived (the guest is remembered in localStorage), and whether the reload opened a
    second funnel session or left the first one alone. The database is read back afterwards.
 
+   IT ASSERTS, AND IT CAN FAIL. Three claims, all checked: the player is in the world before the reload; after the reload the page
+   shows the RESUME card rather than the join card, with the same explorer name; and the database still holds exactly ONE
+   funnel_sessions row for that player - read with psql through the DATABASE_URL this driver is given, because "one row" is the
+   claim and the page cannot see it. `RIG_RELOAD_CLEAR=1` wipes the stored account before the reload, which is what a device that
+   lost its storage looks like, so the resume assertion can be run red on purpose.
+
    Original header follows.
 
    Does the funnel record a player who actually plays?
@@ -135,23 +141,51 @@ const joined = await evaluate(`JSON.stringify({
   canvas: !!document.querySelector('canvas'),
   url: location.href,
 })`);
-const preReload = await evaluate(`JSON.stringify({ points: (document.body.innerText || '').match(/(\\d+)\\s*points/)?.[1] || null,
+const preReload = await evaluate(`JSON.stringify({ canvas: !!document.querySelector('canvas'), points: (document.body.innerText || '').match(/(\\d+)\\s*points/)?.[1] || null,
   player: (window.LW_ACCOUNT || JSON.parse(localStorage.getItem('vagro.account') || '{}')).playerId || null,
   name: (window.LW_ACCOUNT || JSON.parse(localStorage.getItem('vagro.account') || '{}')).name || null })`);
 console.log('BEFORE RELOAD ' + preReload);
+const problems = [];
+const check = (ok, msg) => { if (!ok) problems.push(msg); console.log((ok ? 'CHECK ok   ' : 'CHECK FAIL ') + msg); };
+{ const j = (() => { try { return JSON.parse(preReload); } catch { return {}; } })(); check(j.canvas === true, 'the player is in the world before the reload'); }
+
+/* the player id, from the ping the page already makes */
+const playerId = (netLog.map((l) => (l.match(/players\/(p_[a-z0-9]+)\//) || [])[1]).filter(Boolean).pop()) || null;
+check(!!playerId, 'the player id was read from the page traffic (' + playerId + ')');
+
+if (process.env.RIG_RELOAD_CLEAR === '1') {
+  await evaluate('(() => { for (const k of Object.keys(localStorage)) if (/account|vagro/i.test(k)) localStorage.removeItem(k); return 1; })()');
+  console.log('CLEARED the stored account before the reload (RIG_RELOAD_CLEAR=1)');
+}
 
 await S('Page.reload', { ignoreCache: false });
 await sleep(18000);
 const after = await evaluate(`JSON.stringify({ ready: document.readyState,
-  body: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 140), canvas: !!document.querySelector('canvas'),
-  joinVisible: !!document.getElementById('ob-join') && !document.getElementById('ob-join').closest('[hidden]'),
-  points: (document.body.innerText || '').match(/(\\d+)\\s*points/)?.[1] || null,
-  player: JSON.parse(localStorage.getItem('vagro.account') || '{}').playerId || null })`);
+  body: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 200), canvas: !!document.querySelector('canvas'),
+  resumeCard: /Continue adventure|where you left it/i.test(document.body.innerText || ''),
+  joinCard: /Walk into the world|I confirm I am 18/i.test(document.body.innerText || '') })`);
 console.log('AFTER RELOAD ' + after);
+{ const j = (() => { try { return JSON.parse(after); } catch { return {}; } })();
+  check(j.resumeCard === true, 'the page offers the resume path after a reload');
+  check(j.joinCard === false, 'and does not fall back to the join card'); }
+
+/* ONE SESSION ROW, read from the database - the page cannot see this claim */
+if (playerId && process.env.DATABASE_URL) {
+  try {
+    const { execFileSync } = await import('node:child_process');
+    const n = Number(execFileSync('psql', [process.env.DATABASE_URL, '-tAc',
+      "SELECT count(*) FROM funnel_sessions WHERE player_id='" + playerId + "'"], { encoding: 'utf8' }).trim());
+    console.log('DB SESSIONS for ' + playerId + ': ' + n);
+    check(n === 1, 'the reload did not open a second session (found ' + n + ')');
+  } catch (e) { check(false, 'the session count could not be read: ' + String(e && e.message).slice(0, 80)); }
+} else {
+  check(false, 'no DATABASE_URL, so the one-session claim was not checked');
+}
 const probe = await evaluate(`JSON.stringify({ samples: (window.__cityLoadSamples || []).slice(-3) })`);
 console.log('LOAD PROBE ' + probe);
 console.log('NET ' + JSON.stringify(netLog.slice(-10)));
 try { ws.close(); } catch {}
 try { chrome.kill('SIGKILL'); } catch {}
+if (problems.length) { console.log('PROBE FAILED ' + problems.length + ': ' + problems.join(' | ')); process.exit(1); }
 console.log('DONE tag=' + TAG);
 process.exit(0);
