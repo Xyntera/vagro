@@ -167,17 +167,32 @@ if (pressed && pressed.startsWith('{')) {
 }
 await sleep(16000);
 const at32 = await evaluate(`JSON.stringify({ body: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 220), canvas: !!document.querySelector('canvas'),
-  toast: (document.querySelector('#toasts') || {}).innerText || '', errors: (window.__earlyErr || null) })`);
+  toast: (document.querySelector('#toasts') || {}).innerText || '', errors: (window.__earlyErr || null),
+  banner: (() => { const b = document.getElementById('world-connection'); return b ? { hidden: !!b.hidden, text: (b.innerText || '').replace(/\\s+/g, ' ').trim() } : null; })() })`);
 console.log('FAILING AT 32s ' + at32);
+/* THE BANNER IS THE PLAYER-VISIBLE HALF OF THE CLAIM, so it is checked rather than read out of innerText by eye. It is created
+   lazily by worldConnectionStatus and hidden unless the snapshot is stale and the stage is play. */
+{ const j = JSON.parse(at32);
+  check(j.banner && j.banner.hidden === false, 'the player is shown the connection banner while the world request is failing');
+  check(!!j.banner && /Nearby players are not updating/.test(j.banner.text), 'and it says what is wrong: ' + JSON.stringify(j.banner ? j.banner.text.slice(0, 60) : null));
+  check(!!j.banner && /You can keep exploring/.test(j.banner.text), 'and that they can keep playing'); }
 console.log('WORLD REQUESTS paused=' + paused + ' failed=' + failed);
 check(paused >= 1, 'the interception caught the world request (paused ' + paused + ', pattern ' + pattern + ')');
+/* the baseline is taken IMMEDIATELY before the lift, so the comparison is exact rather than a post-lift total against a pre-lift
+   failure count that only happens to be smaller */
+const beforeLift = await evaluate(`JSON.stringify({ world: (performance.getEntriesByType('resource') || []).filter((r) => /api\\/world/.test(r.name)).length })`);
+console.log('BEFORE LIFT ' + beforeLift);
 /* lift the interception: does it recover without a reload? */
 await S('Fetch.disable');
 await sleep(15000);
 const after = await evaluate(`JSON.stringify({ body: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 220), canvas: !!document.querySelector('canvas'),
-  worldOk: (performance.getEntriesByType('resource') || []).filter((r) => /api\\/world/.test(r.name)).length })`);
+  worldOk: (performance.getEntriesByType('resource') || []).filter((r) => /api\\/world/.test(r.name)).length,
+  banner: (() => { const b = document.getElementById('world-connection'); return b ? { hidden: !!b.hidden } : null; })() })`);
 console.log('AFTER LIFT ' + after + ' paused_total=' + paused);
-{ const j = JSON.parse(after); check(typeof j.worldOk === 'number' && j.worldOk > paused, 'the world loaded after the lift: ' + j.worldOk + ' requests against ' + paused + ' failed'); }
+{ const j = JSON.parse(after), b = JSON.parse(beforeLift);
+  check(typeof j.worldOk === 'number' && typeof b.world === 'number' && j.worldOk > b.world,
+    'the world loaded after the lift: ' + (j.worldOk - (b.world || 0)) + ' new world requests after ' + (b.world || 0) + ' before it');
+  check(!j.banner || j.banner.hidden === true, 'the banner clears once the world loads again'); }
 console.log('NET ' + JSON.stringify(netLog.slice(-14)));
 try { ws.close(); } catch {}
 try { chrome.kill('SIGKILL'); } catch {}
