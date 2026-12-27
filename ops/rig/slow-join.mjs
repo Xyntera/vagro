@@ -54,6 +54,7 @@
    that does not run. The account is marked with the rig key before the first navigation, per ops/rig/lib/cdp.mjs. */
 import { spawn } from 'node:child_process';
 import { markHeaders } from './lib/mark.mjs';
+import { str } from '../../safe-read.js'; /* the guarded error reader the whole tree uses - reading e.message directly fails tests/1424zh */
 
 const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
 const TAG = 'funnel' + Date.now().toString(36).slice(-5);
@@ -185,7 +186,7 @@ if (playerId && process.env.DATABASE_URL) {
     const [ms, src] = row.split(',');
     check(ms && ms !== 'NULL', 'the load was recorded on a slow connection: load_ms ' + ms);
     check(['input', 'input-late', 'synthetic', 'boot-replay'].includes(src), 'and it carries a stored source: ' + src);
-  } catch (e) { check(false, 'the row could not be read: ' + String(e && e.message).slice(0, 80)); }
+  } catch (e) { check(false, 'the row could not be read: ' + str(e, 'message').slice(0, 80)); }
 } else {
   check(false, 'no DATABASE_URL, so the row was not checked');
 }
