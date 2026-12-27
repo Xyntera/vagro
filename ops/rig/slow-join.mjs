@@ -5,6 +5,11 @@
    first navigation, joins the way a player does, and prints what the page shows at each stage plus the client's own record of
    the sample it built. The row is read back from the database afterwards.
 
+   IT ASSERTS, AND IT CAN FAIL. The join must complete - a canvas and the world's own text - and the row must come back with a load
+   recorded: `load_ms` non-null and `load_tap_source` one of the sources the server stores. Those are read with psql through the
+   DATABASE_URL this driver is given, because the page cannot see its own row. `RIG_THROTTLE_KBPS=1` throttles so hard the join
+   cannot finish, so the assertion can be run red on purpose and the probe says so instead of printing a plausible number.
+
    Original header follows.
 
    WHICH NODE DRAWS THE FIRST INSTRUCTION? (#1462ae follow-up)
@@ -49,6 +54,7 @@
    that does not run. The account is marked with the rig key before the first navigation, per ops/rig/lib/cdp.mjs. */
 import { spawn } from 'node:child_process';
 import { markHeaders } from './lib/mark.mjs';
+import { str } from '../../safe-read.js'; /* the guarded error reader the whole tree uses - reading e.message directly fails tests/1424zh */
 
 const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
 const TAG = 'funnel' + Date.now().toString(36).slice(-5);
@@ -129,7 +135,11 @@ const evaluate = async (expression) => {
 };
 
 /* slow 3G: 400 ms round trip, 400 kbit/s down and up - the profile a phone on one bar behaves like */
-await S('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: 400 * 1024 / 8, uploadThroughput: 400 * 1024 / 8 });
+const KBPS = Number(process.env.RIG_THROTTLE_KBPS || 0) || 400;
+const problems = [];
+const check = (ok, msg) => { if (!ok) problems.push(msg); console.log((ok ? 'CHECK ok   ' : 'CHECK FAIL ') + msg); };
+await S('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: KBPS * 1024 / 8, uploadThroughput: KBPS * 1024 / 8 });
+console.log('THROTTLE ' + KBPS + ' kbit/s each way, 400 ms latency');
 const t0 = Date.now();
 await S('Page.navigate', { url: BASE + '/play' });
 await sleep(20000);
@@ -137,6 +147,7 @@ const at20 = await evaluate(`JSON.stringify({ t: Math.round(performance.now()), 
   body: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 120),
   hasJoin: !!document.getElementById('ob-join'), joinDisabled: document.getElementById('ob-join') ? document.getElementById('ob-join').disabled : null })`);
 console.log('AT 20s ' + at20 + ' wall=' + (Date.now() - t0));
+check(typeof at20 === 'string', 'the page finished loading its own script within 20 s at this throttle');
 const pressed = await evaluate(`(() => { const box = document.getElementById('ob-adult');
   if (box) { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); }
   const join = document.getElementById('ob-join'); if (!join) return 'no #ob-join';
@@ -151,11 +162,37 @@ if (pressed && pressed.startsWith('{')) {
 await sleep(25000);
 const joined = await evaluate(`JSON.stringify({ t: Math.round(performance.now()), body: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 140), canvas: !!document.querySelector('canvas') })`);
 console.log('AFTER JOIN ' + joined);
+check(typeof joined === 'string', 'the page could still be read after the join window');
+{ const j = (() => { try { return JSON.parse(joined); } catch { return {}; } })();
+  check(j.canvas === true, 'the world rendered on a slow connection');
+  check(/Elysium|Stamp|points/i.test(j.body || ''), 'and the page shows the game, not an error: ' + JSON.stringify((j.body || '').slice(0, 60))); }
 const probe = await evaluate(`JSON.stringify({ samples: (window.__cityLoadSamples || []).slice(-3),
   mark: window.__cityLoadMark ? { id: window.__cityLoadMark.id, t0: Math.round(window.__cityLoadMark.t0), tPlay: Math.round(window.__cityLoadMark.tPlay || 0), tapSource: window.__cityLoadMark.tapSource || null } : null })`);
 console.log('LOAD PROBE ' + probe);
+const playerId = (netLog.map((l) => (l.match(/players\/(p_[a-z0-9]+)\//) || [])[1]).filter(Boolean).pop()) || null;
+check(!!playerId, 'the player id was read from the page traffic (' + playerId + ')');
+if (playerId && process.env.DATABASE_URL) {
+  try {
+    const { execFileSync } = await import('node:child_process');
+    /* the sample rides the next ping, so the row lands seconds after the join: poll for it rather than reading once and calling an
+       empty result a missing load - the first version of this probe did exactly that and the assertion caught it */
+    /* NO `--csv` HERE: combined with -A it printed nothing at all and exited 0, which is the same silent-empty shape as everything
+       else tonight. The two columns are concatenated in SQL instead, and the assertion is what caught the empty read. */
+    const readRow = () => execFileSync('psql', [process.env.DATABASE_URL, '-tAc',
+      "SELECT coalesce(load_ms::text,'NULL')||','||coalesce(load_tap_source,'NULL') FROM funnel_sessions WHERE player_id='" + playerId + "' ORDER BY started_at DESC LIMIT 1"], { encoding: 'utf8' }).trim();
+    let row = '', waited = 0;
+    for (let i = 0; i < 12; i++) { row = readRow(); if (row && !/^NULL,/.test(row)) break; await sleep(2000); waited += 2; }
+    console.log('DB ROW ' + row + ' after ' + waited + ' s of waiting');
+    const [ms, src] = row.split(',');
+    check(ms && ms !== 'NULL', 'the load was recorded on a slow connection: load_ms ' + ms);
+    check(['input', 'input-late', 'synthetic', 'boot-replay'].includes(src), 'and it carries a stored source: ' + src);
+  } catch (e) { check(false, 'the row could not be read: ' + str(e, 'message').slice(0, 80)); }
+} else {
+  check(false, 'no DATABASE_URL, so the row was not checked');
+}
 console.log('NET ' + JSON.stringify(netLog.slice(-12)));
 try { ws.close(); } catch {}
 try { chrome.kill('SIGKILL'); } catch {}
+if (problems.length) { console.log('PROBE FAILED ' + problems.length + ': ' + problems.join(' | ')); process.exit(1); }
 console.log('DONE tag=' + TAG);
 process.exit(0);
