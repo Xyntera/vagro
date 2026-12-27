@@ -55,6 +55,13 @@ ws.onmessage = (m) => {
   if (msg.method === 'Network.requestWillBeSent' && /\/api\/(join|session|funnel)/.test(msg.params.request.url)) {
     netLog.push('-> ' + msg.params.request.method + ' ' + msg.params.request.url.replace(BASE, ''));
   }
+  /* THE BODY, NOT JUST THE URL. A session-goal POST that returns 200 and leaves its column empty cannot be explained from the
+     response: the field it named and the session id it carried are both in the request. Same for the ping, which is where the
+     load sample rides. */
+  if (msg.method === 'Network.requestWillBeSent' && msg.params.request.postData && /\/api\//.test(msg.params.request.url)) {
+    const u = msg.params.request.url.replace(BASE, '');
+    if (/session-goal|\/ping$/.test(u)) netLog.push('-> ' + msg.params.request.method + ' ' + u + ' ' + String(msg.params.request.postData).slice(0, 240));
+  }
   if (msg.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(msg.params.type)) {
     consoleLog.push(msg.params.type + ': ' + msg.params.args.map(a => a.value || a.description || '').join(' ').slice(0, 200));
   }
@@ -132,6 +139,15 @@ const probe = await evaluate(`JSON.stringify({
     tTap: window.__cityLoadMark.tTap ? Math.round(window.__cityLoadMark.tTap) : null } : null,
 })`);
 console.log('LOAD PROBE ' + probe);
+
+/* THE DAILY LINE ITSELF. `goal_offered` is written where that line is drawn, so whether it drew is the fact that decides between
+   the goal surface and the recorder. */
+const goalProbe = await evaluate(`JSON.stringify({
+  label: (document.getElementById('daily-label') || {}).textContent || null,
+  count: (document.getElementById('daily-count') || {}).textContent || null,
+  labelShown: !!(document.getElementById('daily-label') && document.getElementById('daily-label').offsetParent),
+})`);
+console.log('GOAL PROBE ' + goalProbe);
 
 /* one move: W held, which is the input the recorder reads as a first move */
 await S('Input.dispatchKeyEvent', { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87, text: 'w' });
