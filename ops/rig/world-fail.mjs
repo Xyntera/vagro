@@ -5,6 +5,11 @@
    shows while it is failing, whether it retries, and whether it recovers on its own once the interception is lifted - the three
    things that decide whether a player on a bad connection is told something or left looking at a screen that does nothing.
 
+   IT ASSERTS, AND IT CAN FAIL. The interception must have paused at least one request before the lift (otherwise the pattern missed
+   the URL and the run proves nothing), and after the lift the world must have loaded more requests than were failed - counted from
+   `performance.getEntriesByType('resource')`, which only lists real requests, so a cached world cannot fake the recovery. Either
+   failure exits non-zero. `RIG_WORLD_PATTERN` changes the pattern so the no-match failure path can be run on purpose.
+
    Original header follows.
 
    WHICH NODE DRAWS THE FIRST INSTRUCTION? (#1462ae follow-up)
@@ -142,7 +147,10 @@ ws.onmessage = (m) => {
   }
   base(m);
 };
-await S('Fetch.enable', { patterns: [{ urlPattern: '*/api/world*', requestStage: 'Request' }] });
+const pattern = process.env.RIG_WORLD_PATTERN || '*/api/world*';
+const problems = [];
+const check = (ok, msg) => { if (!ok) problems.push(msg); console.log((ok ? 'CHECK ok   ' : 'CHECK FAIL ') + msg); };
+await S('Fetch.enable', { patterns: [{ urlPattern: pattern, requestStage: 'Request' }] });
 
 await S('Page.navigate', { url: BASE + '/play' });
 await sleep(16000);
@@ -162,14 +170,17 @@ const at32 = await evaluate(`JSON.stringify({ body: (document.body.innerText || 
   toast: (document.querySelector('#toasts') || {}).innerText || '', errors: (window.__earlyErr || null) })`);
 console.log('FAILING AT 32s ' + at32);
 console.log('WORLD REQUESTS paused=' + paused + ' failed=' + failed);
+check(paused >= 1, 'the interception caught the world request (paused ' + paused + ', pattern ' + pattern + ')');
 /* lift the interception: does it recover without a reload? */
 await S('Fetch.disable');
 await sleep(15000);
 const after = await evaluate(`JSON.stringify({ body: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 220), canvas: !!document.querySelector('canvas'),
   worldOk: (performance.getEntriesByType('resource') || []).filter((r) => /api\\/world/.test(r.name)).length })`);
 console.log('AFTER LIFT ' + after + ' paused_total=' + paused);
+{ const j = JSON.parse(after); check(typeof j.worldOk === 'number' && j.worldOk > paused, 'the world loaded after the lift: ' + j.worldOk + ' requests against ' + paused + ' failed'); }
 console.log('NET ' + JSON.stringify(netLog.slice(-14)));
 try { ws.close(); } catch {}
 try { chrome.kill('SIGKILL'); } catch {}
+if (problems.length) { console.log('PROBE FAILED ' + problems.length + ': ' + problems.join(' | ')); process.exit(1); }
 console.log('DONE tag=' + TAG);
 process.exit(0);
