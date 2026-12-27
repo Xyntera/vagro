@@ -135,10 +135,10 @@ const joined = await evaluate(`JSON.stringify({
   canvas: !!document.querySelector('canvas'),
   url: location.href,
 })`);
-const before = await evaluate(`JSON.stringify({ points: (document.body.innerText || '').match(/(\\d+)\\s*points/)?.[1] || null,
+const preReload = await evaluate(`JSON.stringify({ points: (document.body.innerText || '').match(/(\\d+)\\s*points/)?.[1] || null,
   player: (window.LW_ACCOUNT || JSON.parse(localStorage.getItem('vagro.account') || '{}')).playerId || null,
   name: (window.LW_ACCOUNT || JSON.parse(localStorage.getItem('vagro.account') || '{}')).name || null })`);
-console.log('BEFORE RELOAD ' + before);
+console.log('BEFORE RELOAD ' + preReload);
 
 await S('Page.reload', { ignoreCache: false });
 await sleep(18000);
