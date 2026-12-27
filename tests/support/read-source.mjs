@@ -21,14 +21,19 @@ import assert from 'node:assert/strict';
 
    The walk reads the source the way a lexer does: line comments, block comments, quoted strings, template literals (including
    `${ ... }`, which is code again and may nest), and regex literals. Whether a slash opens a regex is decided by the previous
-   TOKEN, not the previous character: after `return`, `typeof`, `case`, `delete`, `void`, `yield` or `await` a slash is a regex,
-   and a one-character lookbehind cannot see that. Measured before this rule existed: `function f() { return /}/.test("x"); }`
-   came back as `{ return /}` - truncated, and silently.
+   TOKEN, not the previous character. A slash is a regex after any of these fourteen keywords - `return`, `typeof`, `case`,
+   `delete`, `void`, `yield`, `await`, `in`, `of`, `instanceof`, `new`, `do`, `else`, `throw` - after a punctuator that cannot end
+   an expression, or at the start of the file. The list is exported as REGEX_KEYWORDS and `tests/read-source-walker.test.mjs`
+   loops over it, so a keyword added here without a fixture fails the suite instead of passing quietly.
+
+   KNOWN LIMIT, RECORDED RATHER THAN FIXED: a slash in statement position after `)` - `if (x) /}/.test(y)` - still reads as
+   division and truncates the body, because division after `)` is the common case and no keyword list closes that. No such pattern
+   exists in public/app.js or server.js today, so it is precautionary. A heuristic grown until it is wrong in a new way is worse
+   than a limit written down.
 
    Checked against every function in public/app.js (402) and server.js (45): this walk and the old raw one return the same body
-   for all 447 sites on today's tree, so the rule changes nothing that exists and only changes what a future regex would break.
-   `tests/read-source-walker.test.mjs` pins the property with fixtures and pins both files. */
-const REGEX_KEYWORDS = new Set(['return', 'typeof', 'case', 'delete', 'void', 'yield', 'await', 'in', 'of', 'instanceof', 'new', 'do', 'else', 'throw']);
+   for all 447 sites on today's tree, so the rule changes nothing that exists and only changes what a future regex would break. */
+export const REGEX_KEYWORDS = new Set(['return', 'typeof', 'case', 'delete', 'void', 'yield', 'await', 'in', 'of', 'instanceof', 'new', 'do', 'else', 'throw']);
 const REGEX_PUNCT = new Set(['(', ',', '=', ':', ';', '[', '!', '&', '|', '?', '{', '}', '+', '-', '*', '%', '<', '>', '^', '~']);
 const startsRegex = (tok) => tok === '' || REGEX_PUNCT.has(tok) || REGEX_KEYWORDS.has(tok);
 

@@ -9,11 +9,6 @@
    2. CDP heap sampling of the live page for ten seconds of play, aggregated by function, plus the frame count. This says what
       share of the page's allocation is attributable to anything in the frame loop.
 
-   KNOWN LIMIT OF THE WALKER THIS MEASURES: a regex in statement position after `)` - `if (x) /}/.test(y)` - still reads as
-   division and truncates the body, because division after `)` is the common case and no keyword list closes that. No such pattern
-   exists in public/app.js or server.js today, so it is precautionary. Recorded rather than fixed: a heuristic that grows until it
-   is wrong in a new way is worse than a documented limit.
-
    IT PRINTS THE ACTUAL RENDERER. The rig renders through swiftshader, a software rasteriser, so the per-frame figures below are
    the software renderer's and not a phone's; the RENDERER line reads that from the page rather than asserting it here. That
    inflates the per-frame total, which makes the declarations look SMALLER as a share, not larger - the microbenchmark is the
