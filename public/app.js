@@ -6270,6 +6270,9 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
        account with no player id, and until now nothing said so: the offline banner follows `navigator.onLine`, which is still true
        when one request fails. Measured on the rig with the join failed at the transport: the world started, +15 points, no message.
        The words the banner already carries are the honest ones - offline, reconnecting - so it is shown rather than rewritten. */
+    /* AND HERE, for the case the creation cannot cover: `startPresence` runs once per page load (`presenceStarted`), so a second
+       join in the same page - a rejoin after a stale session, or a card shown again after a refusal - finds the banner already
+       created and nothing re-runs the creation. This line is the one that shows it there. */
     { const nb = document.getElementById('net-banner'); if (nb) nb.hidden = false; }
     /* The banner's words are "offline, reconnecting" and in THIS case they promise more than the code keeps: the local account has
        no token, so `ping()` returns at its guard and nothing clears apiDown without a reload. The sentence is still the right one
