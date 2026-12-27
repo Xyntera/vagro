@@ -7472,8 +7472,11 @@ function startPresence() {
     const set = off => { bar.hidden = !off; };
     window.addEventListener('offline', () => set(true));
     window.addEventListener('online', () => { set(false); state.apiDown = false; state._collectHoldUntil = 0; state._collectPaused = false; /* #1384 a reconnect ends the pause: the hold is only there to stop a retry loop while there is no network */ pollWorld(); ping(); /* #350 a returning player who opens the game offline, or whose five resync attempts all miss on a bad connection, kept an empty passport - and so was told to stamp a spire they had already stamped - until they opened the board or collected. The player read is what seeds the passport (#349), and nothing re-ran it on reconnect: ping carries drop and position flags, not the player record. */ try { resyncPointsRetry(); } catch (e) { /* the next online event or the board will retry */ } pushToast('Back online', 'net'); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { set(navigator.onLine === false); pollWorld(); } });
-    set(navigator.onLine === false);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { set(navigator.onLine === false || state.apiDown === true); pollWorld(); } });
+    /* #1462 the banner is created HERE, inside startPresence, which the join path calls AFTER its catch - so a join that fell back to a
+       local session had already set apiDown before this element existed, and the creation hid it again. `apiDown` is part of the
+       initial state for that reason: the session is local and unsaved whether or not navigator.onLine happens to be true. */
+    set(navigator.onLine === false || state.apiDown === true);
   }
   /* #52 Low data: the world poll skips while the tab is hidden (the visibility handler above refreshes at once on return) and both loops slow to 2.5x while the player stands still and nothing rides */
   let _offTick = false; /* #129: the world poll skips while the tab is hidden (any setting; the visibility handler refreshes at once on return) and runs every other tick while the browser reports offline */
