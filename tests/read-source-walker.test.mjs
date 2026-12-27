@@ -11,7 +11,7 @@
    cannot pass. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bodyOf, canary } from './support/read-source.mjs';
+import { bodyOf, canary, REGEX_KEYWORDS } from './support/read-source.mjs';
 
 /* `function a() { <inner> }` followed by another top-level function, so an early close is visible as `b` appearing in the body */
 const fixture = (inner) => 'function a() {\n' + inner + '\n}\nfunction b() { return 2; }';
@@ -59,7 +59,10 @@ const bodyOfA = (inner) => bodyOf(fixture(inner), 'function a(');
    These are the mutation cases: delete any one keyword from REGEX_KEYWORDS and the matching line below fails. Verified by deleting
    each of the fourteen in turn - all fourteen go red. The sequences are not valid programs (`new /}/` is not an expression); they
    are the token patterns the walker has to read, and the walker never evaluates them. */
-for (const kw of ['return', 'typeof', 'case', 'delete', 'void', 'yield', 'await', 'in', 'of', 'instanceof', 'new', 'do', 'else', 'throw']) {
+/* THE LOOP ITERATES THE EXPORTED SET, NOT A COPY OF IT. A hand-written array drifts: the fifteenth keyword added to
+   REGEX_KEYWORDS would have no fixture and the suite would stay green. Looping the set makes that impossible - add a keyword and
+   the fixture for it exists by construction. */
+for (const kw of [...REGEX_KEYWORDS]) {
   const body = bodyOfA(`  ${kw} /}/; const marker = 'M';`);
   assert.ok(body.includes("const marker = 'M'"), 'a regex after ' + kw + ' does not close the body');
 }
@@ -85,6 +88,15 @@ for (const kw of ['return', 'typeof', 'case', 'delete', 'void', 'yield', 'await'
   const body = bodyOfA('  const half = n / 2; const other = m / 3;');
   assert.ok(body.includes('const other = m / 3;'), 'division is not a regex');
   assert.ok(!body.includes('function b'), 'and the body still ends where it should');
+}
+
+/* THE HEADER NAMES THE KEYWORDS, AND EVERY KEYWORD IN THE SET MUST BE NAMED THERE. This is the one-line guard against the
+   failure that produced most of tonight's corrections: a document describing code it does not carry. Add a keyword to the set and
+   forget the header, and this goes red. */
+{
+  const src = readFileSync(new URL('./support/read-source.mjs', import.meta.url), 'utf8');
+  const named = new Set([...src.matchAll(/`([a-z]+)`/g)].map((m) => m[1]).filter((w) => REGEX_KEYWORDS.has(w)));
+  assert.deepEqual([...named].sort(), [...REGEX_KEYWORDS].sort(), 'the header names exactly the keywords the set contains');
 }
 
 /* THE REAL FILES. Every top-level function resolves, and every body ends at a brace. The floor is what stops an empty sweep from

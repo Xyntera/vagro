@@ -20,7 +20,16 @@ const root = fileURLToPath(new URL('../', import.meta.url));
    them and a broken chunk breaks the page the same way. */
 import { readdirSync } from 'node:fs';
 const dist = readdirSync(join(root, 'public/dist')).filter((f) => f.endsWith('.js')).map((f) => 'public/dist/' + f);
-const files = ['public/app.js', 'public/cities.js', 'server.js', ...dist];
+/* A FLOOR ON WHAT THE SWEEP FOUND. Without it an empty or missing public/dist reads green: the sweep parses nothing, prints
+   "ok (3 files, including 0 built chunks)" and the bundle can be broken while every counter reports healthy. This build produces
+   14 chunks; if a future build produces fewer, the floor moves with it deliberately rather than the sweep quietly covering less. */
+assert.ok(dist.length >= 14, 'the built chunks are present: expected at least 14 in public/dist, found ' + dist.length);
+/* AND ops/rig IS PARSED TOO. It is where the probes live, one of them already failed to parse once tonight, and no other sweep
+   covers it. */
+const rig = readdirSync(join(root, 'ops/rig'), { recursive: true })
+  .map(String).filter((f) => f.endsWith('.mjs')).map((f) => 'ops/rig/' + f);
+assert.ok(rig.length >= 8, 'the rig probes are present: expected at least 8, found ' + rig.length);
+const files = ['public/app.js', 'public/cities.js', 'server.js', ...dist, ...rig];
 const dir = mkdtempSync(join(tmpdir(), 'syntax-'));
 try {
   for (const f of files) {
@@ -38,4 +47,4 @@ assert.throws(() => {
   writeFileSync(bad, 'export function x() { if (1) { return 1; }\n');
   execFileSync(process.execPath, ['--check', bad], { stdio: 'pipe' });
 }, 'a file that does not parse fails the check');
-console.log('syntax in suite: ok (' + files.length + ' files, including ' + dist.length + ' built chunks)');
+console.log('syntax in suite: ok (' + files.length + ' files, including ' + dist.length + ' built chunks and ' + rig.length + ' rig probes)');
