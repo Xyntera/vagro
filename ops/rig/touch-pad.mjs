@@ -189,12 +189,18 @@ const check = (ok, msg) => { if (!ok) problems.push(msg); console.log((ok ? 'CHE
 await drag('short', px);
 await drag('long', px * 3);
 
-/* control: the same player, keyboard, so "did not move" cannot be the rig */
-await S('Input.dispatchKeyEvent', { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87, text: 'w' });
+/* control: the same player, keyboard, so "did not move" cannot be the rig - AND IT ASSERTS, because a control that only proves keys
+   were pressed is not a control. Same 0.35 m quantum as the drags. */
+const kA = await pos();
+const key = process.env.RIG_KEY || 'w'; /* a knob so the control's own failure can be run on purpose */
+await S('Input.dispatchKeyEvent', { type: 'keyDown', key, code: 'Key' + key.toUpperCase(), windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0), text: key });
 await sleep(2000);
-await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 });
-await sleep(2000);
-console.log('KEYBOARD after ' + JSON.stringify(pingBodies().slice(-2).map(posOf)));
+await S('Input.dispatchKeyEvent', { type: 'keyUp', key, code: 'Key' + key.toUpperCase(), windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0) });
+await sleep(1500);
+const kB = await pos();
+{ const kd = (kA && kB) ? Math.hypot(kB.x - kA.x, kB.z - kA.z) : null;
+  console.log('KEYBOARD ' + JSON.stringify(kA) + ' -> ' + JSON.stringify(kB) + ' moved ' + (kd == null ? 'n/a' : kd.toFixed(2)) + ' m');
+  check(kd != null && kd > 0.35, 'the keyboard control (' + key + ') moved the player too (' + (kd == null ? 'n/a' : kd.toFixed(2)) + ' m), so a still player cannot be the rig'); }
 console.log('ALL PINGS ' + JSON.stringify(pingBodies().map(posOf)));
 try { ws.close(); } catch {}
 try { chrome.kill('SIGKILL'); } catch {}
