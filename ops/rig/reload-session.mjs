@@ -26,6 +26,7 @@
    that does not run. The account is marked with the rig key before the first navigation, per ops/rig/lib/cdp.mjs. */
 import { spawn } from 'node:child_process';
 import { markHeaders } from './lib/mark.mjs';
+import { str } from '../../safe-read.js'; /* the guarded error reader the whole tree uses - reading e.message directly fails tests/1424zh */
 
 const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
 const TAG = 'funnel' + Date.now().toString(36).slice(-5);
@@ -177,7 +178,7 @@ if (playerId && process.env.DATABASE_URL) {
       "SELECT count(*) FROM funnel_sessions WHERE player_id='" + playerId + "'"], { encoding: 'utf8' }).trim());
     console.log('DB SESSIONS for ' + playerId + ': ' + n);
     check(n === 1, 'the reload did not open a second session (found ' + n + ')');
-  } catch (e) { check(false, 'the session count could not be read: ' + String(e && e.message).slice(0, 80)); }
+  } catch (e) { check(false, 'the session count could not be read: ' + str(e, 'message').slice(0, 80)); }
 } else {
   check(false, 'no DATABASE_URL, so the one-session claim was not checked');
 }
