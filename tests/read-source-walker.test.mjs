@@ -48,6 +48,15 @@ const bodyOfA = (inner) => bodyOf(fixture(inner), 'function a(');
   assert.ok(!body.includes('function b'), 'a brace inside a regex does not end the body');
 }
 
+/* THE FOURTEEN, AS A RECORD INSIDE THE TEST - NOT READ FROM THE WALKER.
+   The fixtures are generated from this list and the walker's set is asserted EQUAL to it. That is deliberate: an earlier version
+   looped over the exported set, so deleting a keyword also deleted the fixture that covered it and the suite stayed green - a test
+   that derived its cases from the thing it was testing. With the record here, removing a keyword from the set fails the equality,
+   and adding one without a record entry fails it too. Both directions are edits to this list. */
+const KEYWORDS = ['return', 'typeof', 'case', 'delete', 'void', 'yield', 'await', 'in', 'of', 'instanceof', 'new', 'do', 'else', 'throw'];
+assert.deepEqual([...REGEX_KEYWORDS].sort(), [...KEYWORDS].sort(),
+  'the walker reads a slash as a regex after exactly these keywords - changing either side is an edit to this record');
+
 /* THE SLASH AFTER A KEYWORD IS A REGEX, and a one-character lookbehind cannot see that. `startsRegex` reads the previous TOKEN,
    so every keyword that expects an expression before it makes the slash a regex.
 
@@ -56,13 +65,21 @@ const bodyOfA = (inner) => bodyOf(fixture(inner), 'function a(');
    so an assertion on the regex's own text can pass on a truncated body. `const marker = 'M'` comes after the regex, so it can only
    be in a body that ran to the real end.
 
-   These are the mutation cases: delete any one keyword from REGEX_KEYWORDS and the matching line below fails. Verified by deleting
-   each of the fourteen in turn - all fourteen go red. The sequences are not valid programs (`new /}/` is not an expression); they
-   are the token patterns the walker has to read, and the walker never evaluates them. */
-/* THE LOOP ITERATES THE EXPORTED SET, NOT A COPY OF IT. A hand-written array drifts: the fifteenth keyword added to
-   REGEX_KEYWORDS would have no fixture and the suite would stay green. Looping the set makes that impossible - add a keyword and
-   the fixture for it exists by construction. */
-for (const kw of [...REGEX_KEYWORDS]) {
+   These are the mutation cases: delete any one keyword from REGEX_KEYWORDS and the suite goes red, two ways - the set no longer
+   equals KEYWORDS, and the fixture for that keyword fails on its own. Verified by deleting each of the fourteen in turn after the
+   record was introduced: fourteen of fourteen red, baseline green. (An earlier version looped over the exported set instead, which
+   meant deleting a keyword also deleted its fixture; that version measured one of fourteen red, and the one was a fixture that
+   happened to live outside the loop.)
+
+   ONE CASE NEEDS SAYING OUT LOUD, because it is why a fixture alone is not enough: with `case` gone the misparse is masked by a
+   SECOND misparse - the slash reads as division, the `}` inside the regex closes the switch, and the regex's own closing slash is
+   then read as the start of a new regex that swallows the rest of the line, so a marker on that line survives. Right answer, wrong
+   reason. The set equality is what catches that one; the fixture catches the behaviour for every keyword where it is not masked.
+
+   The sequences are not valid programs (`new /}/` is not an expression); they are the token patterns the walker has to read, and
+   the walker never evaluates them. */
+/* one fixture per keyword in the record, generated from the record */
+for (const kw of KEYWORDS) {
   const body = bodyOfA(`  ${kw} /}/; const marker = 'M';`);
   assert.ok(body.includes("const marker = 'M'"), 'a regex after ' + kw + ' does not close the body');
 }
@@ -90,13 +107,18 @@ for (const kw of [...REGEX_KEYWORDS]) {
   assert.ok(!body.includes('function b'), 'and the body still ends where it should');
 }
 
-/* THE HEADER NAMES THE KEYWORDS, AND EVERY KEYWORD IN THE SET MUST BE NAMED THERE. This is the one-line guard against the
-   failure that produced most of tonight's corrections: a document describing code it does not carry. Add a keyword to the set and
-   forget the header, and this goes red. */
+/* THE HEADER NAMES THE KEYWORDS, AND IT IS CHECKED AGAINST THE RECORD - not against the walker's set. Filtering the header's
+   words through the set made this half a guard: a keyword in the header but absent from the set was filtered out and stayed green,
+   and a keyword removed from the set took its own evidence with it. The words are taken from the one sentence that lists them, so
+   the comparison is against KEYWORDS, which neither side controls. */
 {
   const src = readFileSync(new URL('./support/read-source.mjs', import.meta.url), 'utf8');
-  const named = new Set([...src.matchAll(/`([a-z]+)`/g)].map((m) => m[1]).filter((w) => REGEX_KEYWORDS.has(w)));
-  assert.deepEqual([...named].sort(), [...REGEX_KEYWORDS].sort(), 'the header names exactly the keywords the set contains');
+  const at = src.indexOf('A slash is a regex after');
+  assert.ok(at !== -1, 'the header still carries the sentence that lists the keywords');
+  const sentence = src.slice(at, src.indexOf('after a punctuator', at));
+  const named = [...sentence.matchAll(/`([a-z]+)`/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(named)].sort(), [...KEYWORDS].sort(), 'the header names exactly the fourteen, checked against the record');
+  assert.ok(/these fourteen keywords/.test(sentence), 'and the header still says how many there are');
 }
 
 /* THE REAL FILES. Every top-level function resolves, and every body ends at a brace. The floor is what stops an empty sweep from
