@@ -29,6 +29,11 @@ assert.match(presence, /set\(navigator\.onLine === false \|\| state\.apiDown ===
   'the banner is shown at creation when the session is already local');
 assert.ok(!/set\(navigator\.onLine === false\);/.test(presence), 'and no call site in startPresence can drop the apiDown clause');
 
+/* AND THE CATCH SHOWS IT TOO, for the join that happens after the banner already exists: `startPresence` runs once per page load,
+   so a second join in the same page finds the element created and the creation will not run again. */
+assert.match(joinBody, /const nb = document\.getElementById\('net-banner'\); if \(nb\) nb\.hidden = false;/,
+  'the catch shows the banner when it already exists');
+
 /* THE RETURN PATH: the banner has to be able to go away, or it is a permanent accusation. */
 assert.match(presence, /addEventListener\('online', \(\) => \{ set\(false\); state\.apiDown = false;/, 'coming back online clears the banner and the flag');
 assert.match(presence, /if \(!document\.hidden\) \{ set\(navigator\.onLine === false \|\| state\.apiDown === true\); pollWorld\(\); \}/,
