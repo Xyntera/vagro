@@ -7,6 +7,14 @@
 
    A keyboard move runs afterwards as a control, so a null result can be told apart from "this rig cannot move at all".
 
+   IT ASSERTS, AND IT CAN FAIL. Each drag must move the player more than 0.35 m - that is the source's own quantum: `_nudgeX` is
+   only rewritten once the player has moved past 0.35 m, so a drag that does not clear it reads zero no matter how well the pad
+   works. A null read fails too. Either failure exits non-zero, because a probe that prints a number and exits 0 cannot tell anyone
+   its instrument broke. `RIG_TOUCH_PX` shortens the drag so the failure path can be run on purpose.
+
+   LIMIT: this is a synthesised touch through CDP, not a finger on real hardware. It proves the touch path handles the gesture; it
+   does not prove anything about real touch timing or a real digitiser.
+
    Original header follows.
 
    Does the funnel record a player who actually plays?
@@ -170,10 +178,16 @@ const drag = async (label, px) => {
   await sleep(1500);
   const d = (a && b) ? Math.hypot(b.x - a.x, b.z - a.z) : null;
   console.log('DRAG ' + label + ' px=' + px + ' ' + JSON.stringify(a) + ' -> ' + JSON.stringify(b) + ' moved ' + (d == null ? 'n/a' : d.toFixed(2)) + ' m in ' + dt.toFixed(1) + ' s = ' + (d == null ? 'n/a' : (d / dt).toFixed(2)) + ' m/s');
+  check(a != null && b != null, label + ': the position was readable at both ends');
+  check(d != null && d > 0.35, label + ': the drag moved the player past the 0.35 m quantum (moved ' + (d == null ? 'n/a' : d.toFixed(2)) + ' m)');
+  return d;
 };
 
-await drag('short', 100);
-await drag('long', 300);
+const px = Number(process.env.RIG_TOUCH_PX || 0) || 100;
+const problems = [];
+const check = (ok, msg) => { if (!ok) problems.push(msg); console.log((ok ? 'CHECK ok   ' : 'CHECK FAIL ') + msg); };
+await drag('short', px);
+await drag('long', px * 3);
 
 /* control: the same player, keyboard, so "did not move" cannot be the rig */
 await S('Input.dispatchKeyEvent', { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87, text: 'w' });
@@ -184,5 +198,6 @@ console.log('KEYBOARD after ' + JSON.stringify(pingBodies().slice(-2).map(posOf)
 console.log('ALL PINGS ' + JSON.stringify(pingBodies().map(posOf)));
 try { ws.close(); } catch {}
 try { chrome.kill('SIGKILL'); } catch {}
+if (problems.length) { console.log('PROBE FAILED ' + problems.length + ': ' + problems.join(' | ')); process.exit(1); }
 console.log('DONE tag=' + TAG);
 process.exit(0);
