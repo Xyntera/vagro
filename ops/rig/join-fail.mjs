@@ -94,11 +94,21 @@ const evaluate = async (expression) => {
 };
 
 /* fail every /api/join from here on, and count what was asked for */
-let paused = 0;
+let paused = 0, failedOk = 0;
+const failErr = [], loadFailed = [], exceptions = [];
 const base = ws.onmessage;
 ws.onmessage = (m) => {
   let msg; try { msg = JSON.parse(m.data); } catch { return base(m); }
-  if (msg.method === 'Fetch.requestPaused') { paused++; send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }).catch(() => {}); return; }
+  if (msg.method === 'Fetch.requestPaused') {
+    paused++;
+    /* the outcome of the fail is recorded, not assumed: a failRequest that silently did nothing would leave the fetch pending and
+       the probe would report a defect the probe caused */
+    send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }, sessionId)
+      .then(() => { failedOk++; }).catch((e) => { failErr.push(String(e && e.message || e).slice(0, 60)); });
+    return;
+  }
+  if (msg.method === 'Network.loadingFailed') { loadFailed.push((msg.params.errorText || '') + ' ' + (msg.params.type || '')); }
+  if (msg.method === 'Runtime.exceptionThrown') { exceptions.push(String((msg.params.exceptionDetails && msg.params.exceptionDetails.text) || '').slice(0, 120)); }
   base(m);
 };
 const pattern = process.env.RIG_JOIN_PATTERN || '*/api/join';
@@ -116,7 +126,14 @@ if (pressed && pressed.startsWith('{')) {
   const b = JSON.parse(pressed);
   for (const type of ['mousePressed', 'mouseReleased']) { await S('Input.dispatchMouseEvent', { type, x: b.x, y: b.y, button: 'left', clickCount: 1 }); await sleep(120); }
 }
-await sleep(12000);
+/* SAMPLE THE CARD OVER TIME, because "disabled" at one instant cannot tell a 12-second stall from a permanently dead button */
+for (const t of [3, 6, 9, 12, 18, 24, 30]) {
+  await sleep(t === 3 ? 3000 : 3000);
+  const s = await evaluate(`JSON.stringify({ stage: (window.__game && window.__game.state) ? window.__game.state.stage : null,
+    btn: (() => { const b = document.getElementById('ob-join'); return b ? !!b.disabled : null; })(),
+    canvasStage: /VAGRO . Elysium/.test(document.body.innerText || '') })`);
+  console.log('T+' + t + 's ' + s);
+}
 const state = await evaluate(`JSON.stringify({ body: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 240), canvas: !!document.querySelector('canvas'),
   toast: (document.querySelector('#toasts') || {}).innerText || '', netBanner: (() => { const b = document.getElementById('net-banner'); return b ? { hidden: !!b.hidden, text: (b.innerText || '').slice(0, 80) } : null; })(),
   worldBanner: (() => { const b = document.getElementById('world-connection'); return b ? { hidden: !!b.hidden } : null; })(),
@@ -129,6 +146,9 @@ console.log('AFTER FAILED JOIN ' + state);
 { const j = (() => { try { return JSON.parse(state); } catch { return {}; } })();
   check(typeof state === 'string', 'the page could still be read after the failed join');
   check(paused >= 1, 'the interception caught the join (paused ' + paused + ', pattern ' + pattern + ')');
+  /* THE FIELD THAT CAUGHT THE BUG. A failRequest that errors leaves the request paused, the fetch pending and the probe measuring
+     its own hang - which is exactly what happened once and was reported as a dead button on the site. */
+  check(failedOk >= 1 && failErr.length === 0, 'the join was actually failed, not left hanging (failRequest ok=' + failedOk + ' err=' + JSON.stringify(failErr) + ')');
   check(j.cardStillUp === true || j.canvas === true, 'the player is either still on the card or in the world, not on a dead screen');
   /* the banner's text exists in the DOM even when the banner is hidden, so only its visible state counts - reading the text alone
      made this check pass on a page that told the player nothing */
@@ -136,7 +156,9 @@ console.log('AFTER FAILED JOIN ' + state);
   const told = /not saved|offline|connection|try again|could not|failed/i.test((j.body || '') + ' ' + (j.toast || '') + ' ' + bannerText);
   check(told, 'the player is told something about the failed join rather than left guessing'); }
 
-console.log('JOIN REQUESTS paused=' + paused);
+console.log('JOIN REQUESTS paused=' + paused + ' failRequest_ok=' + failedOk + ' failRequest_err=' + JSON.stringify(failErr));
+console.log('LOAD FAILED ' + JSON.stringify(loadFailed.slice(0, 4)));
+console.log('PAGE EXCEPTIONS ' + JSON.stringify(exceptions.slice(0, 4)));
 await S('Fetch.disable');
 await sleep(12000);
 const after = await evaluate(`JSON.stringify({ body: (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 200), canvas: !!document.querySelector('canvas'),
