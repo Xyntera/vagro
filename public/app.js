@@ -3832,11 +3832,12 @@ function pauseCollectingRate(){
 /* #1470 THE PICKUP A REFUSAL DID NOT TAKE GOES BACK IN THE WORLD. The server consumed nothing on a refusal, so the item is still in
    the world it is serving; a client that removed it locally has taken something from the player that nobody else lost. The offline
    branch has always done this (#1382); it is a function now so the branch that had no words does the same thing rather than a copy. */
-/* #1470a HOW LONG THE GEM STAYS GONE AFTER A REFUSAL THE CLIENT HAS NO SENTENCE FOR. Not a courtesy pause: the frame loop collects
-   anything alive under the player's feet, and `_collectPaused` is released by any successful request (#1391) - on a 500 the resync
-   that follows the refusal SUCCEEDS, so the pause is gone before the next frame. Restoring the gem immediately therefore means one
-   refused collect per frame: measured on the deployed build with the collect answered 500, forty-five attempts in twelve seconds
-   (one before the fix). The delay is what bounds that, and it is a number here so a test can hold it. */
+/* #1470a HOW LONG THE FRAME LOOP LEAVES A RESTORED GEM ALONE. Not a courtesy pause: the loop collects anything alive under the
+   player's feet, and `_collectPaused` is released by any successful request (#1391) - on a 500 the resync that follows the refusal
+   SUCCEEDS, so the pause is gone before the next frame. Restoring the gem with nothing holding the loop meant one refused collect
+   per frame: measured on the deployed build with the collect answered 500, 45 then 54 attempts in twelve seconds, against one
+   before the fix. `_collectHoldUntil` is the hold the loop already honours (set after travel, public/app.js:5456), so the number
+   lives here and a test can hold it. */
 const COLLECT_RESTORE_MS = 3000;
 function restorePickup(p) { p.alive = true; p.popT = undefined; p.model.visible = true; p.model.scale.set(.25, .25, .25); p.growT = 0; if (p.label && p.label.el) p.label.el.style.display = 'block'; }
 async function resyncPoints() { // applies only if it is still the latest resync requested, so an older response can never clobber a newer score
@@ -4003,17 +4004,14 @@ async function onCollect(p) {
          samples, and the toasts, the recovery panel and the net banner were all empty. The item goes back and the player is told once,
          exactly as the offline branch above does. apiDown follows the status rather than the event: a 5xx is a server that cannot
          answer, a 400 or a 404 is one that did. */
-      state._collectPaused = true; /* #1391 released by the online event or any successful request, never by a clock */
       state.apiDown = st >= 500;
       refuse('Not saved - that one did not go through. Try again in a moment.', 'collect', true);
-      /* #1470a and the gem comes back on a delay rather than on the next frame - see COLLECT_RESTORE_MS for why, with the count that
-         made it necessary. The guards are the three ways this timer can outlive what it was restoring for: a different account, a
-         different city, or a pickup list a later sync has already replaced (an object that is no longer in `pickups` is not in the
-         world, and making it alive would leave an invisible gem the frame loop could collect). */
-      setTimeout(() => {
-        if (account !== state.account || gen !== state._cityGen || p.alive || pickups.indexOf(p) < 0) return;
-        restorePickup(p);
-      }, COLLECT_RESTORE_MS);
+      /* #1470a the gem goes back on screen at once, and the frame loop is held off it for a moment - see COLLECT_RESTORE_MS for the
+         count that made the hold necessary. `_collectPaused` is deliberately not set here: it is released by any successful request
+         (#1391), which on a 500 is the resync that follows this refusal, so it cannot bound anything on this path. The hold is the
+         tree's own mechanism, honoured by the collect guard, and it is a number rather than a new flag. */
+      state._collectHoldUntil = Date.now() + COLLECT_RESTORE_MS;
+      restorePickup(p);
     }
     const okSync = await resyncPoints(); // drop the optimistic points the server did not accept (latest-resync-wins, safe across travel)
     /* #1463b when that read cannot run, the credit this refusal never earned must not stay on the counter. A pessimistic number
