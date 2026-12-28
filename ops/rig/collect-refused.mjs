@@ -192,6 +192,14 @@ const told = /not saved|offline|too fast|try again|could not|couldn't|paused|som
    the only question is whether this client put it back on screen. */
 const gemBack = snaps.some((s) => s.back >= 1);
 
+/* #1470c THE SCORE COMPARISON HAS TO BE LIKE WITH LIKE. The server's number was read only after the lift, so a gem that was restored
+   and then collected FOR REAL once the interception came down showed up as a server number higher than the screen ever was during the
+   window - the probe reporting its own lift as a defect. Read the server at the end of the window as well, before the lift, and judge
+   the window against that; the post-lift read keeps its own job, which is whether anything corrects the score on its own. */
+const atEndRaw = await evaluate(`(async () => { const acc = window.__game.state.account;
+  try { const r = await fetch('/api/players/' + acc.playerId, { headers: { Authorization: 'Bearer ' + acc.token } }); const j = await r.json();
+    return JSON.stringify({ status: r.status, serverPoints: j && j.player ? j.player.points : null, screenPoints: window.__game.state.points }); } catch (e) { return 'THREW ' + String(e && e.message).slice(0, 60); } })()`);
+console.log('AT WINDOW END ' + atEndRaw);
 /* the network comes back: does anything put the score on the server's number without a reload? */
 armed = false;
 const resyncBefore = resyncRequests.length;
@@ -226,6 +234,7 @@ if (!passthrough) {
 }
 
 const a = (() => { try { return JSON.parse(after); } catch { return {}; } })();
+const w = (() => { try { return JSON.parse(atEndRaw); } catch { return {}; } })();
 const peak = Math.max(...screenPoints.filter((n) => typeof n === 'number'), 0);
 const endScreen = typeof last.screen === 'number' ? last.screen : null;
 const serverPoints = a.serverPoints;
@@ -235,13 +244,14 @@ if (passthrough) {
   /* the control: a real collect. The judge must find nothing wrong here, or it is measuring its own instrument. */
   if (!(serverPoints > beforePoints)) defect.push('control run: the collect did not pay (' + beforePoints + ' -> ' + serverPoints + ')');
 } else {
-  if (serverPoints != null && endScreen != null && endScreen !== serverPoints) defect.push('the score on screen was ' + endScreen + ' while the server held ' + serverPoints + ' for the whole window');
+  const serverAtWindowEnd = w.serverPoints == null ? null : w.serverPoints;
+  if (serverAtWindowEnd != null && endScreen != null && endScreen !== serverAtWindowEnd) defect.push('the score on screen was ' + endScreen + ' while the server held ' + serverAtWindowEnd + ' at the end of the window');
   if (!told) defect.push('nothing on screen explained the refusal (toasts, the recovery panel and the net banner were empty of any sentence about it)');
   if (!RESYNC_FAIL && !gemBack) defect.push('the gem was never put back: the slot is still live on the server and this client removed it from the world for the session (slot ' + pickupSlot + ')');
   if (serverPoints != null && typeof a.screenPoints === 'number' && a.screenPoints !== serverPoints) defect.push('and 10 s after the network came back the screen still read ' + a.screenPoints + ' against the server\'s ' + serverPoints + ' (no correction without a reload)');
 }
 
-console.log('RESULT ' + JSON.stringify({ playerId, city: CITY, status: STATUS, resyncFail: RESYNC_FAIL, paused, refused, resyncFailed, resyncPassed, peak, endScreen, serverPoints, told, gemBack, afterLiftScreen: a.screenPoints }));
+console.log('RESULT ' + JSON.stringify({ playerId, city: CITY, status: STATUS, resyncFail: RESYNC_FAIL, paused, refused, resyncFailed, resyncPassed, peak, endScreen, serverAtWindowEnd: w.serverPoints == null ? null : w.serverPoints, serverPointsAfterLift: serverPoints, told, gemBack, afterLiftScreen: a.screenPoints }));
 if (problems.length) { console.log('PROBE FAILED ' + problems.length + ': ' + problems.join(' | ')); process.exit(1); }
 console.log(defect.length ? 'DEFECT CONFIRMED: ' + defect.join(' | ')
   : passthrough ? 'NO DEFECT: control run, a real collect paid and the score is the server\'s'
