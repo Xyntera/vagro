@@ -63,6 +63,12 @@ const ipHashWrites = { ok: 0, failed: 0, noSalt: 0 }; /* #1462 noSalt is its own
    the same observation. The in-memory counters above it say a refusal happened; this says whether the row landed. Two independent
    records of one event is the only way to tell a quiet table from a broken write. */
 const joinRefusalWrites = { ok: 0, failed: 0 };
+/* #1469 THE SAME FOR THE FUNNEL MARKS, and for a sharper reason: the collect and the ping both wrapped the markProgress call in a
+   `try/catch` with a comment saying a measurement must never fail a request. A try/catch cannot see a promise, so the comment was the
+   only thing enforcing it - a rejected write went past the catch to the process handler, which printed an error with no route, no
+   mark and no player in it, and the funnel lost an event with nothing that said so. Held, counted both ways, and on the health body
+   because this app has no log drain. */
+const progressWrites = { ok: 0, failed: 0 };
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { recordCollectTotals } = require('./collect-totals');
 const { createLegacyCounter } = require('./legacy-collects'); /* #243 who is using the legacy collect path, bounded, counts only */ /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
@@ -2641,7 +2647,7 @@ async function handleApi(req, res, url, parts) {
          city2 is not derived here: the first ping reports the city the player spawned in, so a server-side diff
          marked every join as a city change. The client reports it when it actually arrives somewhere else. */
       try {
-        if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st); /* #1380 chat is not mapped here: the chat route writes it, and only when it accepted the message. */ if (st === 'stamp') mark('stamped'); else if (st === 'pickup') mark('collected', Number(player.points) - JOIN_BONUS); }
+        if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st).then(() => { progressWrites.ok++; }).catch((err) => { progressWrites.failed++; console.log('[progress] ' + st + ' mark not written: ' + (str(err, 'code') || 'no-code')); }); /* #1380 chat is not mapped here: the chat route writes it, and only when it accepted the message. */ if (st === 'stamp') mark('stamped'); else if (st === 'pickup') mark('collected', Number(player.points) - JOIN_BONUS); }
         /* #298 the client sends each first-touch once, already in ms from its session start. #313 these three are awaited and
            only echoed when the write RESOLVED: echoing what the body carried would tell the client to stop sending a key the
            server failed to store, and that session's number would be gone with no retry. Three awaits on the one ping per
@@ -2675,7 +2681,7 @@ async function handleApi(req, res, url, parts) {
           try { const st = await store.loadMark(player.id, sid, L.city, Number(L.ms), L.tapMs === null || L.tapMs === undefined ? null : Number(L.tapMs), String(L.tapSource || '')); if (st) firstGot.push('load'); } catch { /* the client keeps sending it */ }
         }
         /* #1424ze the positions row is written beside the accept, from the accepted point, not here from the request. */
-        if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved'); mark('moved'); } /* #368 same signal, second record: the per-arrival row */
+        if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved').then(() => { progressWrites.ok++; }).catch((err) => { progressWrites.failed++; console.log('[progress] moved mark not written: ' + (str(err, 'code') || 'no-code')); }); mark('moved'); } /* #368 same signal, second record: the per-arrival row */
         if (body && body.collected !== undefined) mark('collected', Number(body.collected) || 0); /* #369 the client counts its own pickups; the points column is not that count */
         if (body && Number(body.goalDone) === 1) mark('goal_done'); /* #371 */
         if (body && body.screen !== undefined) mark('last_screen', body.screen);
@@ -2840,7 +2846,10 @@ async function handleApi(req, res, url, parts) {
       return send(res, 200, { city, radius: PICK_RADIUS, slots: sl.map(x => Object.assign(slotView(x, city), { readyIn: Math.max(0, x.ready - now) })) });
     }
     if (req.method === 'POST' && action === 'collect') {
-      try { store.markProgress(player.id, 'pickup'); } catch { /* measurement must never fail a collect */ }
+      /* #1469 the pickup mark is a measurement and must never fail a collect - but the try/catch that said so caught nothing: the
+         promise was never held, so a rejected write went past it to the process handler, which prints an error with no route, no mark
+         and no player in it. Held and counted instead, the way ipHashWrites and joinRefusalWrites already are. */
+      store.markProgress(player.id, 'pickup').then(() => { progressWrites.ok++; }).catch((err) => { progressWrites.failed++; console.log('[progress] pickup mark not written: ' + (str(err, 'code') || 'no-code')); });
       const body = await readBody(req);
       /* #242 measurement only: how often does a collect name a city the player is not in? The endpoint accepts it today,
          and this counts it without changing the answer, the payout or the client. Nothing here rejects anything. */
@@ -3225,7 +3234,7 @@ async function handleApi(req, res, url, parts) {
        constants that need nothing from the database - so a dashboard scraping `voice` or `legacyMode` during an outage got
        `undefined` for values that were sitting in memory. Only `unmarkedQaNamed` genuinely requires the database, so only it is
        absent on a failing body, and the note says exactly that. */
-    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, shareViewWrites, joinRefusalWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() };
+    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() };
     if (!db.ok) {
       return send(res, healthStatus(db), { ok: false, ...shared, unmarkedQaNamed: null, note: 'the database did not answer inside the budget; every field above is served from memory, and unmarkedQaNamed is the only one that needs the database, so it is null rather than guessed' });
     }
