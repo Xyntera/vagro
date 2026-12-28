@@ -6371,10 +6371,13 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
        account with no player id, and until now nothing said so: the offline banner follows `navigator.onLine`, which is still true
        when one request fails. Measured on the rig with the join failed at the transport: the world started, +15 points, no message.
        The words the banner already carries are the honest ones - offline, reconnecting - so it is shown rather than rewritten. */
-    /* AND HERE, for the case the creation cannot cover: `startPresence` runs once per page load (`presenceStarted`), so a second
-       join in the same page - a rejoin after a stale session, or a card shown again after a refusal - finds the banner already
-       created and nothing re-runs the creation. This line is the one that shows it there. */
-    { const nb = document.getElementById('net-banner'); if (nb) nb.hidden = false; }
+    /* #921e THE LINE THAT STOOD HERE WAS A BELT OVER NOTHING, and its comment named two paths that do not reach it. A stale
+       session goes through `recoverStaleSession`, which posts its own `/join` and never calls this function; a card shown again
+       after a refusal returns at the top of the catch, before `setStage('play')`. And the case the comment claimed the creation
+       could not cover is covered by the creation: `startPresence` builds the banner and ends with
+       `set(navigator.onLine === false || state.apiDown === true)`, and this branch has already set `apiDown = true` before
+       `startPresence()` runs four lines below - so on the only join that can reach here the element does not exist yet and the
+       line was a no-op. Deleted rather than re-commented: a guard nobody can name is worse than no guard. */
     /* The banner's words are "offline, reconnecting" and in THIS case they promise more than the code keeps: the local account has
        no token, so `ping()` returns at its guard and nothing clears apiDown without a reload. The sentence is still the right one
        to show - the session is not being saved - but do not read it as a retry that will land on its own. */
