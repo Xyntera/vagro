@@ -19,14 +19,23 @@
 Index: `(player_id, started_at)`. Retention: rows older than **30 days** are deleted, swept at most once an hour on insert.
 The funnel only needs recent sessions, so it does not keep history.
 
-`arrivals` is a different table with a different meaning: **one row per session**, keyed on `session_id`, the social record
+`arrivals` is a different table with a different meaning, and **the column name and the contents disagree**: the table is
+keyed on `session_id`, and the join path fills that column with the **player id** (`recordArrival`, `server.js:693`:
+`VALUES ($1,$1,$2,$3,$4)` with `ON CONFLICT (session_id) DO NOTHING`). **So the schema is per-session-shaped and what it
+holds is one row per player, written at the join.**
+
+**Measured 28 Dec 2026: 983 rows, 979 distinct players, 966 rows where `session_id = player_id`.** It is the social record
 behind the welcome line ("N people walked into your city") and the traveler card (which reads the newest row's `from_city`).
 Nothing in the funnel writes to it.
 
-#1379 corrects this line: it said "one row per player", which the schema has never been. Measured on 20 Dec 2026 - 665
-arrival rows across 128 accounts, `session_id` as the primary key. Read it as a session record: a per-player rate computed
-over `arrivals` divides session rows by nothing and comes out several times too high. For "one row per player", aggregate
-`arrivals` by `player_id`, or use `players` itself.
+**When the number is read: `arrivals` counts players who joined, never visits.** A per-player rate over it is fine; a
+per-session or per-visit rate over it is not, and **a returning player who resumes from a stored account adds nothing** - on
+28 Dec the only returning session in eleven days (three sessions, two of them before the recorder) had **zero** rows here.
+A second row for one person would be a second account, not a second visit.
+
+The 20 Dec 2026 measurement recorded here earlier (665 rows across 128 accounts) does not match this one; the insert has
+used the player id since at least the current call site, so **read the table by what the code writes rather than by the
+older number.**
 
 ## The load sample, and which taps count
 
