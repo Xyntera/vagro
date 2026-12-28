@@ -5599,7 +5599,13 @@ async function shareCard() {
            degrees below centre, which is 79% of the way to the bottom edge, behind the name band. So the shot takes its height
            from the ground the player is standing on rather than from the spire's midpoint, and the spire still frames whole
            because the distance is unchanged and the aim stays on the landmark. */
-        const eyeH = (typeof window.__lkShareEye === 'number' && isFinite(window.__lkShareEye)) ? window.__lkShareEye : Math.min(aimY, Math.max(1.7, LH * 0.22));
+        /* #1466e MEASURED, THEN PUT BACK. The card that read well (#928) shot from the spire's mid-height with the player where
+           he stood. Three compositions were shot against the live build - eye height with him 0.38 forward, 0.55 forward, and the
+           tighter pull-in - and none of them beats it: the spire is 20.6 m at 31.66 m, 33 degrees of a 42 degree frame, so there
+           is no vertical room left to lift a 40-60px figure clear of the name band. Bringing him forward makes him bigger and
+           drops him into the band; bringing him back crops him at the edge. The defaults are the #928 shot, and the hooks stay
+           for the day the band or the framing changes. */
+        const eyeH = (typeof window.__lkShareEye === 'number' && isFinite(window.__lkShareEye)) ? window.__lkShareEye : aimY;
         cam2.position.set(SQX, eyeH, SQZ + dist);
         cam2.lookAt(SQX, aimY, SQZ);
         cam2.updateProjectionMatrix();
@@ -5613,7 +5619,7 @@ async function shareCard() {
         av1 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
         if (av1) {
           avRest = { x: av1.position.x, y: av1.position.y, z: av1.position.z, ry: av1.rotation.y };
-          const fwd = (typeof window.__lkShareAvZ === 'number' && isFinite(window.__lkShareAvZ)) ? window.__lkShareAvZ : 0.38;
+          const fwd = (typeof window.__lkShareAvZ === 'number' && isFinite(window.__lkShareAvZ)) ? window.__lkShareAvZ : 1.0;
           av1.position.set(SQX + 2.0, av1.position.y, SQZ + dist * fwd);
           av1.updateMatrixWorld(true);
         }
