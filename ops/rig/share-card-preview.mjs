@@ -223,6 +223,34 @@ if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/jpeg;base64,')
   console.log('SHOT ' + OUT + '/share-image.jpg (' + Math.round(dataUrl.length * 0.75 / 1024) + ' KB)');
 } else { problems.push('the dry share returned no JPEG'); }
 
+
+/* #1466d THREE COMPOSITIONS FROM ONE BUILD, because a composition is chosen by looking rather than by describing. A and B use the
+   shot's own eye height and differ in how far forward the player is put; C reproduces the tighter pull-in at the old aim, the
+   variant that cannot work but that the parent asked to see beside the others. */
+const camInfo = await evaluate(`JSON.stringify(window.__lkShareCam || null)`);
+console.log('SHARE CAM ' + camInfo);
+let aimY = null; try { aimY = JSON.parse(camInfo).aimY; } catch {}
+const variants = [
+  ['a', { eye: null, fwd: 0.38, scale: 1 }],
+  ['b', { eye: null, fwd: 0.55, scale: 1 }],
+  ['c', { eye: aimY, fwd: 0.38, scale: 0.85 }],
+];
+for (const [name, v] of variants) {
+  const set = await evaluate(`(() => {
+    if (${v.eye === null ? 'true' : 'false'}) delete window.__lkShareEye; else window.__lkShareEye = ${v.eye === null ? 0 : v.eye};
+    window.__lkShareAvZ = ${v.fwd}; window.__lkShareDistScale = ${v.scale};
+    window.__lkDryCard = null; return 'set'; })()`);
+  const ok = await evaluate(`(async () => { const b = document.getElementById('la-share-btn'); if (!b) return 'no button';
+    b.disabled = false; b.click();
+    for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 250)); if (window.__lkDryCard) return 'ok'; }
+    return 'no card after 15s'; })()`);
+  const url = await evaluate(`String(window.__lkDryCard || '')`);
+  if (ok === 'ok' && typeof url === 'string' && url.startsWith('data:image/jpeg;base64,')) {
+    writeFileSync(OUT + '/share-variant-' + name + '.jpg', Buffer.from(url.slice(23), 'base64'));
+    console.log('SHOT ' + OUT + '/share-variant-' + name + '.jpg (' + Math.round(url.length * 0.75 / 1024) + ' KB) eye=' + String(v.eye) + ' fwd=' + v.fwd + ' scale=' + v.scale);
+  } else { problems.push('variant ' + name + ' produced no card (' + ok + ')'); console.log('CHECK FAIL variant ' + name + ' (' + ok + ')'); }
+}
+
 console.log('AVATAR SCREEN POSITION ' + box);
 if (problems.length) { console.log('PROBE FAILED ' + problems.length + ': ' + problems.join(' | ')); process.exit(1); }
 console.log('DONE tag=' + TAG);

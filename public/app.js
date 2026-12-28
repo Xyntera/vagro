@@ -5594,7 +5594,13 @@ async function shareCard() {
         const dist = Math.min(120, Math.max(10, fitH * 1.18)) * (window.__lkShareDistScale || 1);
         const aimY = seen >= 4 ? lo + LH * 0.45 : 9.2;
         cam2.fov = 42; cam2.aspect = 1200 / 630;
-        cam2.position.set(SQX, aimY, SQZ + dist);
+        /* #1466d THE AIM IS PART OF THE COMPOSITION. Moving the player toward a camera that looks horizontally at the spire's
+           mid-height puts him lower in the frame the closer he comes - at 0.62 of the distance from the camera he projects 16
+           degrees below centre, which is 79% of the way to the bottom edge, behind the name band. So the shot takes its height
+           from the ground the player is standing on rather than from the spire's midpoint, and the spire still frames whole
+           because the distance is unchanged and the aim stays on the landmark. */
+        const eyeH = (typeof window.__lkShareEye === 'number' && isFinite(window.__lkShareEye)) ? window.__lkShareEye : Math.min(aimY, Math.max(1.7, LH * 0.22));
+        cam2.position.set(SQX, eyeH, SQZ + dist);
         cam2.lookAt(SQX, aimY, SQZ);
         cam2.updateProjectionMatrix();
         window.__lkShareCam = { dist: +dist.toFixed(2), aimY: +aimY.toFixed(2), h: +LH.toFixed(2), r: +LR.toFixed(2), meshes: seen };
@@ -5607,7 +5613,8 @@ async function shareCard() {
         av1 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
         if (av1) {
           avRest = { x: av1.position.x, y: av1.position.y, z: av1.position.z, ry: av1.rotation.y };
-          av1.position.set(SQX + 2.0, av1.position.y, SQZ + dist * 0.38);
+          const fwd = (typeof window.__lkShareAvZ === 'number' && isFinite(window.__lkShareAvZ)) ? window.__lkShareAvZ : 0.38;
+          av1.position.set(SQX + 2.0, av1.position.y, SQZ + dist * fwd);
           av1.updateMatrixWorld(true);
         }
         R.render(S, cam2);
