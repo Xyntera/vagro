@@ -46,13 +46,22 @@ export function nextThing(goals, n, opts = {}) {
     });
   /* #1462k THE CARD ADOPTS THE PILL. The pill is already on screen with a distance on it, so the player is oriented by that
      goal; a card naming a different one is two instructions at once, which is worse than either alone. `opts.prefer` is the
-     pill's goal: when it still has work left it wins, and the closest-to-done rule only decides between the rest. */
+     pill's goal: when it still has work left it wins, and the closest-to-done rule only decides between the rest.
+     #1472b MEASURED, 29 Dec, and the rule stands on a different fact than the one it was written for. A fresh session sampled every
+     5 s for two minutes with a frame per sample shows the landmark pill ("Stamp · 2 m", then "Stamp · 1 m") on screen from the FIRST
+     frame, and the card arriving at 77 s and staying 40 s with the pill still visible underneath it - so the two surfaces are up
+     together, and the reason the card adopts the pill's goal is that they would otherwise CONTRADICT each other, not that the pill
+     disappears. Same outcome, different justification, and the old one was a claim about the screen that the screen does not make. */
   if (left.length) {
     const pref = opts.prefer ? left.find((g) => g[0] === opts.prefer) : null;
     const g = pref || left[0];
-    /* #1462n THE DISTANCE TRAVELS WITH THE INSTRUCTION. The pill says "Stamp · 2m" and the pill is hidden while the card is up, so
-       without this the one number that says how far the thing is disappears at the exact moment the card says to go there.
-       `opts.dist` is metres, already rounded by the caller; the sub keeps the count. */
+    /* #1462n THE DISTANCE TRAVELS WITH THE INSTRUCTION - for a target far enough that the number is what orients the player.
+       #1472b the premise here said the pill is hidden while the card is up; the frames show it is not (both are on screen together
+       for the whole 40 s the card lives), so this line is not recovering a number that would otherwise vanish, it is putting the
+       same number in the place the player is reading. That makes the `dm > 1` guard below the right call rather than an accident:
+       at 1 m or less the player is standing on the thing, the pill says so, and repeating "1 m" in the card's supporting line adds a
+       digit and no information. Decided from the frames, not from the code: t77 of the probe run shows "4 left today" on the card and
+       "Stamp · 1 m" on the pill, which reads as one instruction and one count rather than two numbers in two places. */
     /* #1462w THE DISTANCE LEADS THE SUB LINE, IT DOES NOT ORPHAN THE TITLE. On a 390px phone "Next: Stamp a landmark ·" wrapped and
        left "2 m" alone on a second line - the number the change was for, reading as a layout accident. The title stays one clean
        instruction; the distance becomes the first thing in the supporting line, where it is read before the count. */
