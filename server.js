@@ -838,7 +838,7 @@ async function initPostgres(databaseUrl) {
     },
     async setPlayerFact(id, key, val) { await pool.query('UPDATE players SET facts = facts || jsonb_build_object($2::text, $3::jsonb) WHERE id=$1', [id, key, JSON.stringify(val)]); },
     async setWallet(id, address, verified) { await pool.query('UPDATE players SET wallet=$2, wallet_verified=$3 WHERE id=$1', [id, address, !!verified]); },
-    async founderRows() { const r = await pool.query('SELECT id, founder_no FROM players WHERE founder_no IS NOT NULL AND founder_no <= 1000 ORDER BY founder_no'); return r.rows.map(x => ({ id: x.id, no: x.founder_no })); },
+    async founderRows() { const r = await pool.query('SELECT id, founder_no FROM players WHERE founder_no IS NOT NULL AND founder_no <= 1000 AND test_marker IS NULL ORDER BY founder_no'); /* #1462au a rig that joined unmarked once keeps a founder number; it is not a founder */ return r.rows.map(x => ({ id: x.id, no: x.founder_no })); },
     /* #248 the only way a Founder number is issued: a marked test player never gets one, and the cap is the count of numbers already out */
     async issueFounderNo(id) {
       const c = await pool.connect();
@@ -854,8 +854,8 @@ async function initPostgres(databaseUrl) {
       } catch (e) { try { await c.query('ROLLBACK'); } catch {} return null; }
       finally { c.release(); }
     },
-    async founderIssued() { const r = await pool.query('SELECT count(*)::int AS n FROM players WHERE founder_no IS NOT NULL'); return r.rows[0].n; },
-    async founderHighest() { const r = await pool.query('SELECT coalesce(max(founder_no),0)::int AS n FROM players WHERE founder_no IS NOT NULL'); return r.rows[0].n; },
+    async founderIssued() { const r = await pool.query('SELECT count(*)::int AS n FROM players WHERE founder_no IS NOT NULL AND test_marker IS NULL'); /* #1462au the counter a player reads excludes marked accounts: 14 rig/QA rows held a number on 28 Dec */ return r.rows[0].n; },
+    async founderHighest() { const r = await pool.query('SELECT coalesce(max(founder_no),0)::int AS n FROM players WHERE founder_no IS NOT NULL AND test_marker IS NULL'); /* #1462au */ return r.rows[0].n; },
     async playerCount() { const r = await pool.query('SELECT count(*)::int AS n FROM players'); return r.rows[0].n; },
     /* #437 the only honest population number: people since the marker became trustworthy, and everything older as a
        separate unknown bucket that is never summed into it. */
