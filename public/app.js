@@ -5537,6 +5537,7 @@ async function shareCard() {
       const av0 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
       const w0 = R ? R.domElement.width : 0, h0 = R ? R.domElement.height : 0;
       const hidden = [];
+      let av1 = null, avRest = null; /* #1466c declared outside the try: the restore runs after it, and a const inside the block threw there and killed the whole share */
       try {
         const cam2 = C.clone();
         /* #1466 THE CHARACTER STAYS IN THE FRAME. This line hid the avatar so the card was a photograph of a building; the point of
@@ -5603,8 +5604,7 @@ async function shareCard() {
            not fit a 630px card. So the shot composes him a few metres toward the camera, the way a photograph of a person at a
            landmark does, and puts him back exactly where he stood afterwards. Measured against the same card before this line:
            the figure went from ~20px to the size a person reads at in a thumbnail. */
-        const av1 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
-        let avRest = null;
+        av1 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
         if (av1) {
           avRest = { x: av1.position.x, y: av1.position.y, z: av1.position.z, ry: av1.rotation.y };
           av1.position.set(SQX + 2.0, av1.position.y, SQZ + dist * 0.38);
