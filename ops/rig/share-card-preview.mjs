@@ -14,7 +14,8 @@
    It asserts what it photographed: the world was frozen before both captures, the two frames differ only inside the avatar's
    screen region, and the dry run returned an image rather than an error. Runs on a marked rig account and publishes nothing. */
 import { spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { markHeaders } from './lib/mark.mjs';
 
 const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
@@ -65,6 +66,44 @@ const shot = async (path) => {
   writeFileSync(path, Buffer.from(data, 'base64'));
   console.log('SHOT ' + path);
 };
+/* the pair is only evidence if it differs, and only about the avatar if it differs there. Chrome hands back PNGs, so read them:
+   no decoder library, the standard library inflates and unfilters them. */
+const decodePng = (buf) => {
+  let p = 8, w = 0, h = 0, ct = 0; const idat = [];
+  while (p + 8 <= buf.length) {
+    const len = buf.readUInt32BE(p), type = buf.toString('ascii', p + 4, p + 8);
+    const data = buf.subarray(p + 8, p + 8 + len);
+    if (type === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4); ct = data[9]; }
+    else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    p += 12 + len;
+  }
+  const bpp = ct === 6 ? 4 : ct === 2 ? 3 : 0;
+  if (!bpp) throw new Error('unsupported png colour type ' + ct);
+  const raw = inflateSync(Buffer.concat(idat)), stride = w * bpp, out = Buffer.alloc(h * stride);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    const cur = out.subarray(y * stride, (y + 1) * stride), prev = y ? out.subarray((y - 1) * stride, y * stride) : null;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? cur[x - bpp] : 0, b = prev ? prev[x] : 0, c = (prev && x >= bpp) ? prev[x - bpp] : 0;
+      let v = line[x];
+      if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
+      else if (f === 4) { const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c); v += (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c); }
+      cur[x] = v & 255;
+    }
+  }
+  return { w, h, bpp, px: out };
+};
+const pixelDiff = (A, B) => {
+  if (A.w !== B.w || A.h !== B.h) throw new Error('the two shots are not the same size: ' + A.w + 'x' + A.h + ' vs ' + B.w + 'x' + B.h);
+  let n = 0, minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+  for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) {
+    const i = (y * A.w + x) * A.bpp;
+    const d = Math.max(Math.abs(A.px[i] - B.px[i]), Math.abs(A.px[i + 1] - B.px[i + 1]), Math.abs(A.px[i + 2] - B.px[i + 2]));
+    if (d > 12) { n++; if (x < minX) minX = x; if (y < minY) minY = y; if (x > maxX) maxX = x; if (y > maxY) maxY = y; }
+  }
+  return { n, total: A.w * A.h, box: n ? [minX, minY, maxX, maxY] : null };
+};
 const problems = [];
 const check = (ok, msg) => { if (!ok) problems.push(msg); console.log((ok ? 'CHECK ok   ' : 'CHECK FAIL ') + msg); };
 
@@ -104,19 +143,63 @@ const fz = (() => { try { return JSON.parse(frozen); } catch { return {}; } })()
 check(fz.card === true, 'the arrival card is up for the capture');
 check(/lk-btn(?!-ghost)/.test(String(fz.shareBtn)) && !/lk-btn-ghost/.test(String(fz.shareBtn)), 'the share is the primary button on the card, not a ghost beside Close');
 
-/* the OLD card: the avatar hidden, which is what the shipped build did before #1466 */
-await evaluate(`(() => { const g = window.__lk.player && window.__lk.player.group; if (g) g.visible = false; return g ? 'hidden' : 'no group'; })()`);
-await sleep(600);
-const box = await evaluate(`(() => { const g = window.__lk.player && window.__lk.player.group; if (!g) return null;
+/* the avatar's screen position, read while it is still visible */
+const box = await evaluate(`(() => { const g = window.__lk.player && window.__lk.player.group; if (!g) return 'no group';
   g.updateMatrixWorld(true); const p = g.position.clone(); p.y += 1.2; p.project(window.__lk.camera);
   const w = window.innerWidth, h = window.innerHeight;
-  return JSON.stringify({ x: Math.round((p.x * .5 + .5) * w), y: Math.round((-p.y * .5 + .5) * h) }); })()`);
-await shot(OUT + '/share-avatar-hidden.png');
+  return JSON.stringify({ x: Math.round((p.x * .5 + .5) * w), y: Math.round((-p.y * .5 + .5) * h), visible: g.visible }); })()`);
+check(typeof box === 'string' && box.startsWith('{'), 'the player group is reachable for the pair (' + box + ')');
+
+/* THE PAIR COMES OFF THE CANVAS, not off the compositor: the loop is frozen, so no new frame reaches the screen and a page
+   screenshot hands back the same frame twice however the flags are set (that pair proved nothing and passed). The app's own
+   grab reads the canvas in the same task it renders it (#399/#410), which is exactly what the share does. */
+/* THE WORLD HAS TO SETTLE BEFORE THE PAIR MEANS ANYTHING: the arrival sequence keeps moving the camera on timers that do not go
+   through requestAnimationFrame, so two renders a few hundred ms apart differed over half the frame and the "it differs at the
+   avatar" check passed on a picture that had changed everywhere. Render until two frames in a row are identical, and only then
+   toggle the avatar. */
+const framePng = async () => evaluate(`(() => { const r = window.__lk.renderer, s = window.__lk.scene, c = window.__lk.camera;
+  if (!r || !s || !c) return 'no renderer'; r.render(s, c);
+  try { return r.domElement.toDataURL('image/png'); } catch (e) { return 'THREW ' + e.message; } })()`);
+let settled = null;
+for (let i = 0; i < 10; i++) {
+  const a = await framePng(); await sleep(350); const b = await framePng();
+  if (typeof a === 'string' && a.startsWith('data:') && a === b) { settled = a; break; }
+}
+check(!!settled, 'the frozen world settled: two renders in a row are identical before the avatar is touched');
+if (!settled) { console.log('PROBE FAILED: the frame never settled, so a pair here would differ for reasons that are not the avatar'); process.exit(1); }
+const grabCanvas = async (path, dataUrl) => {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) return 'no canvas: ' + String(dataUrl).slice(0, 80);
+  writeFileSync(path, Buffer.from(dataUrl.slice(22), 'base64'));
+  console.log('SHOT ' + path);
+  return 'ok';
+};
+const hid = await evaluate(`(() => { const g = window.__lk.player && window.__lk.player.group; if (!g) return 'no group'; g.visible = false; return 'hidden'; })()`);
+const hidShot = await grabCanvas(OUT + '/share-avatar-hidden.png', await framePng());
 
 /* the NEW card: the same frozen frame, the avatar visible */
-await evaluate(`(() => { const g = window.__lk.player && window.__lk.player.group; if (g) g.visible = true; return 'shown'; })()`);
-await sleep(600);
-await shot(OUT + '/share-avatar-shown.png');
+const sho = await evaluate(`(() => { const g = window.__lk.player && window.__lk.player.group; if (!g) return 'no group'; g.visible = true; return 'shown'; })()`);
+const shoShot = await grabCanvas(OUT + '/share-avatar-shown.png', await framePng());
+check(hid === 'hidden' && sho === 'shown' && hidShot === 'ok' && shoShot === 'ok',
+  'both states were read off the canvas (' + hid + '/' + hidShot + ', ' + sho + '/' + shoShot + ')');
+
+/* THE PAIR PROVES THE AVATAR, OR IT PROVES NOTHING */
+{
+  const A = decodePng(readFileSync(OUT + '/share-avatar-hidden.png')), B = decodePng(readFileSync(OUT + '/share-avatar-shown.png'));
+  const d = pixelDiff(A, B);
+  const pct = (100 * d.n / d.total).toFixed(3);
+  console.log('PAIR DIFF ' + d.n + ' px (' + pct + '%) box=' + JSON.stringify(d.box) + ' frame=' + A.w + 'x' + A.h + ' avatar=' + box);
+  check(d.n > 0, 'the two frames differ, so the avatar is drawn in one and not the other (' + d.n + ' px, ' + pct + '%)');
+  if (d.n > 0) {
+    const ab = JSON.parse(box), scale = A.w / 412; /* device pixels per css pixel */
+    const ax = ab.x * scale, ay = ab.y * scale, slack = 40 * scale; /* the anchor is the avatar's chest: the body stands around it, so the box must contain it, not sit within a point */
+    const [x0, y0, x1, y1] = d.box;
+    const near = ax >= x0 - slack && ax <= x1 + slack && ay >= y0 - slack && ay <= y1 + slack;
+    /* localised, not "touches the avatar somewhere": a whole-frame difference is not the avatar, whatever it overlaps */
+    const localised = (x1 - x0) <= A.w * 0.35 && (y1 - y0) <= A.h * 0.45;
+    check(near && localised, 'and the difference is the avatar, not the frame (diff box ' + JSON.stringify(d.box) + ' = '
+      + (x1 - x0 + 1) + 'x' + (y1 - y0 + 1) + ' of ' + A.w + 'x' + A.h + ', around avatar ' + Math.round(ax) + ',' + Math.round(ay) + ')');
+  }
+}
 
 /* the composed share image itself, through the real path with the server's dry run */
 const dry = await evaluate(`(async () => { window.__lkDryShare = true; const b = document.getElementById('la-share-btn'); if (!b) return 'no button'; b.click();
