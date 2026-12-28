@@ -5617,9 +5617,13 @@ async function shareCard() {
            landmark does, and puts him back exactly where he stood afterwards. Measured against the same card before this line:
            the figure went from ~20px to the size a person reads at in a thumbnail. */
         av1 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
-        if (av1) {
+        /* #1466f NO MOVE UNLESS ASKED FOR. The default here was 1.0, meaning `SQZ + dist`, which is the CAMERA's own z: the
+           avatar was put at the lens for every share and the card lost him entirely - three variants came back byte-identical
+           because all three had him behind the camera. A null default leaves him where he stands, which is the #928 shot; a rig
+           asks for a fraction and gets the composed version. */
+        const fwd = (typeof window.__lkShareAvZ === 'number' && isFinite(window.__lkShareAvZ)) ? window.__lkShareAvZ : null;
+        if (av1 && fwd !== null) {
           avRest = { x: av1.position.x, y: av1.position.y, z: av1.position.z, ry: av1.rotation.y };
-          const fwd = (typeof window.__lkShareAvZ === 'number' && isFinite(window.__lkShareAvZ)) ? window.__lkShareAvZ : 1.0;
           av1.position.set(SQX + 2.0, av1.position.y, SQZ + dist * fwd);
           av1.updateMatrixWorld(true);
         }

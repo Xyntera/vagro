@@ -224,22 +224,30 @@ if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/jpeg;base64,')
 } else { problems.push('the dry share returned no JPEG'); }
 
 
-/* #1466d THREE COMPOSITIONS FROM ONE BUILD, because a composition is chosen by looking rather than by describing. A and B use the
-   shot's own eye height and differ in how far forward the player is put; C reproduces the tighter pull-in at the old aim, the
-   variant that cannot work but that the parent asked to see beside the others. */
+/* #1466d WHERE THE PLAYER ACTUALLY STANDS, then three compositions from one build. STAMP_RING is 1.5 m, so a player arrives
+   within 1.5 m of the landmark's own base coordinates - which is why the figure kept disappearing: he was standing in the
+   pedestal. The probe prints the base's footprint beside his position so the answer is a measurement rather than a theory. */
+const geom = await evaluate(`(() => { const b = window.__lk.worldData && window.__lk.worldData.landmarkBase, p = window.__lk.player;
+  return JSON.stringify({ base: b ? { x: +b.x.toFixed(2), z: +b.z.toFixed(2), hw: b.hw, hd: b.hd, round: !!b.round, h: b.h } : null,
+    player: p ? { x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.group.position.y.toFixed(2) } : null,
+    insideFootprint: !!(b && p && Math.abs(p.x - b.x) <= (b.hw || 0) && Math.abs(p.z - b.z) <= (b.hd || 0)) }); })()`);
+console.log('GEOM ' + geom);
+
 const camInfo = await evaluate(`JSON.stringify(window.__lkShareCam || null)`);
 console.log('SHARE CAM ' + camInfo);
 let aimY = null; try { aimY = JSON.parse(camInfo).aimY; } catch {}
 const variants = [
-  ['a', { eye: null, fwd: 0.38, scale: 1 }],
-  ['b', { eye: null, fwd: 0.55, scale: 1 }],
-  ['c', { eye: aimY, fwd: 0.38, scale: 0.85 }],
+  ['a', { eye: null, fwd: 1, scale: 1, place: [2.6, 2.6] }],   /* deliberately off the pedestal axis, facing the spire */
+  ['b', { eye: null, fwd: 1, scale: 1, place: null }],         /* exactly where he arrived: the live card */
+  ['c', { eye: aimY, fwd: 1, scale: 0.85, place: [2.6, 2.6] }], /* the tighter pull-in, for the record */
 ];
 for (const [name, v] of variants) {
-  const set = await evaluate(`(() => {
-    if (${v.eye === null ? 'true' : 'false'}) delete window.__lkShareEye; else window.__lkShareEye = ${v.eye === null ? 0 : v.eye};
+  await evaluate(`(() => {
+    ${v.eye === null ? 'delete window.__lkShareEye;' : 'window.__lkShareEye = ' + v.eye + ';'}
     window.__lkShareAvZ = ${v.fwd}; window.__lkShareDistScale = ${v.scale};
+    ${v.place ? 'const b = window.__lk.worldData.landmarkBase, p = window.__lk.player; p.x = b.x + ' + v.place[0] + '; p.z = b.z + ' + v.place[1] + ';' : ''}
     window.__lkDryCard = null; return 'set'; })()`);
+  await sleep(400);
   const ok = await evaluate(`(async () => { const b = document.getElementById('la-share-btn'); if (!b) return 'no button';
     b.disabled = false; b.click();
     for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 250)); if (window.__lkDryCard) return 'ok'; }
@@ -247,7 +255,7 @@ for (const [name, v] of variants) {
   const url = await evaluate(`String(window.__lkDryCard || '')`);
   if (ok === 'ok' && typeof url === 'string' && url.startsWith('data:image/jpeg;base64,')) {
     writeFileSync(OUT + '/share-variant-' + name + '.jpg', Buffer.from(url.slice(23), 'base64'));
-    console.log('SHOT ' + OUT + '/share-variant-' + name + '.jpg (' + Math.round(url.length * 0.75 / 1024) + ' KB) eye=' + String(v.eye) + ' fwd=' + v.fwd + ' scale=' + v.scale);
+    console.log('SHOT ' + OUT + '/share-variant-' + name + '.jpg (' + Math.round(url.length * 0.75 / 1024) + ' KB) place=' + JSON.stringify(v.place) + ' eye=' + String(v.eye) + ' scale=' + v.scale);
   } else { problems.push('variant ' + name + ' produced no card (' + ok + ')'); console.log('CHECK FAIL variant ' + name + ' (' + ok + ')'); }
 }
 
