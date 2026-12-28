@@ -26,6 +26,10 @@ import { str } from '../../safe-read.js';
 const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
 const CITY = process.env.RIG_CITY || 'mumbai';
 const STATUS = Number(process.env.RIG_COLLECT_STATUS || 409); /* 0 = let everything through: the control run, where the same judge must find no defect */
+/* #1470 the resync that follows a refusal is a SEPARATE thing to fail. RIG_RESYNC_FAIL=0 lets it through, which is the run that
+   measures the refusal on its own: the score corrects itself and the question left is whether the player was told and whether the
+   gem came back. Left at 1, every resync fails, which is the #1393 run this file was built for. */
+const RESYNC_FAIL = process.env.RIG_RESYNC_FAIL !== '0';
 const TAG = 'cf' + Date.now().toString(36).slice(-5);
 const PORT = 9300 + Math.floor(Math.random() * 400);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -91,7 +95,7 @@ const evaluate = async (expression) => {
 
 /* the two behaviours, both recorded: a refused collect is answered with the status and the sentence the server would send, and
    every resync is failed at the transport. `refused` and `resyncFailed` are the proof this run did what it claims. */
-let paused = 0, refused = 0, resyncFailed = 0;
+let paused = 0, refused = 0, resyncFailed = 0, resyncPassed = 0;
 const hookErr = [];
 let armed = true;
 const baseHandler = ws.onmessage;
@@ -110,9 +114,12 @@ ws.onmessage = (m) => {
       const body = Buffer.from(JSON.stringify({ error: STATUS === 429 ? 'collecting too fast' : 'someone got there first' })).toString('base64');
       send('Fetch.fulfillRequest', { requestId: msg.params.requestId, responseCode: STATUS, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body }, sessionId)
         .then(() => { refused++; }).catch((e) => hookErr.push('fulfil ' + str(e, 'message').slice(0, 40)));
-    } else {
+    } else if (RESYNC_FAIL) {
       send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }, sessionId)
         .then(() => { resyncFailed++; }).catch((e) => hookErr.push('fail ' + str(e, 'message').slice(0, 40)));
+    } else {
+      send('Fetch.continueRequest', { requestId: msg.params.requestId }, sessionId)
+        .then(() => { resyncPassed++; }).catch((e) => hookErr.push('continue ' + str(e, 'message').slice(0, 40)));
     }
     return;
   }
@@ -160,6 +167,7 @@ const tele = await evaluate(`(() => { const me = window.__lk.player, ps = (windo
   me.x = near.q.x; me.z = near.q.z;
   return JSON.stringify({ pickup: { x: +near.q.x.toFixed(1), z: +near.q.z.toFixed(1), d: +near.d.toFixed(1), slot: near.q.slot, item: near.q.type && near.q.type.name, points: near.q.type && near.q.type.points }, city: window.__game.state.city }); })()`);
 console.log('TELEPORT ' + tele);
+const pickupSlot = (() => { try { return JSON.parse(tele).pickup.slot; } catch { return null; } })();
 
 const snaps = [];
 for (let i = 0; i < 12; i++) {
@@ -169,6 +177,8 @@ for (let i = 0; i < 12; i++) {
     return JSON.stringify({ t: ${i + 1}, screen: st.points, apiDown: !!st.apiDown, paused: !!st._collectPaused,
       panel: panel ? { hidden: !!panel.hidden, text: (panel.innerText || '').replace(/\\s+/g, ' ').slice(0, 160) } : null,
       toast: (document.querySelector('#toasts') || {}).innerText || '',
+      banner: (() => { const b = document.getElementById('net-banner'); return b && !b.hidden ? (b.innerText || '') : ''; })(),
+      back: (window.__lk.pickups || []).filter(q => q.alive && q.slot === ${JSON.stringify(pickupSlot)}).length,
       alive: (window.__lk.pickups || []).filter(q => q.alive).length }); })()`);
   if (typeof s === 'string' && s.startsWith('{')) snaps.push(JSON.parse(s));
 }
@@ -176,7 +186,11 @@ const last = snaps[snaps.length - 1] || {};
 const screenPoints = snaps.map((s) => s.screen);
 const toastText = snaps.map((s) => s.toast || '').join(' | ');
 const panelText = snaps.map((s) => (s.panel && !s.panel.hidden ? s.panel.text : '')).filter(Boolean).join(' | ');
-const told = /not saved|offline|too fast|try again|could not|couldn't|paused|someone got there first|refused|slow down/i.test(toastText + ' ' + panelText);
+const bannerText = snaps.map((s) => s.banner || '').filter(Boolean).join(' | ');
+const told = /not saved|offline|too fast|try again|could not|couldn't|paused|someone got there first|refused|slow down|didn't save|did not save/i.test(toastText + ' ' + panelText + ' ' + bannerText);
+/* #1470 did the gem come back? The server never consumed the slot on a refusal, so the item is still in the world it is serving -
+   the only question is whether this client put it back on screen. */
+const gemBack = snaps.some((s) => s.back >= 1);
 
 /* the network comes back: does anything put the score on the server's number without a reload? */
 armed = false;
@@ -191,6 +205,8 @@ console.log('SNAP-LAST ' + JSON.stringify(last));
 console.log('SCREEN POINTS OVER TIME ' + JSON.stringify(screenPoints));
 console.log('TOASTS ' + JSON.stringify(toastText.slice(0, 220)));
 console.log('PANEL ' + JSON.stringify(panelText.slice(0, 220)));
+console.log('BANNER ' + JSON.stringify(bannerText.slice(0, 160)));
+console.log('GEM BACK ' + JSON.stringify({ slot: pickupSlot, back: snaps.map((s) => s.back) }));
 console.log('COLLECT REQUESTS ' + JSON.stringify(collectRequests));
 console.log('RESYNCS ' + resyncRequests.length + ' (before lift ' + resyncBefore + ')');
 console.log('AFTER LIFT ' + after);
@@ -201,7 +217,8 @@ check(paused >= 1, 'the interception caught the collect (paused ' + paused + ', 
 check(hookErr.length === 0, 'every interception was answered rather than left hanging (err=' + JSON.stringify(hookErr) + ')');
 if (!passthrough) {
   check(refused >= 1, 'the collect was answered with ' + STATUS + ' (refused ' + refused + ')');
-  check(resyncFailed >= 1, 'the resync that follows the refusal was failed at the transport (' + resyncFailed + ')');
+  if (RESYNC_FAIL) check(resyncFailed >= 1, 'the resync that follows the refusal was failed at the transport (' + resyncFailed + ')');
+  else check(resyncPassed >= 1, 'the resync that follows the refusal was let through (' + resyncPassed + ')');
 }
 
 const a = (() => { try { return JSON.parse(after); } catch { return {}; } })();
@@ -215,14 +232,16 @@ if (passthrough) {
   if (!(serverPoints > beforePoints)) defect.push('control run: the collect did not pay (' + beforePoints + ' -> ' + serverPoints + ')');
 } else {
   if (serverPoints != null && endScreen != null && endScreen !== serverPoints) defect.push('the score on screen was ' + endScreen + ' while the server held ' + serverPoints + ' for the whole window');
-  if (!told) defect.push('nothing on screen explained the refusal (toasts and the recovery panel were empty of any sentence about it)');
+  if (!told) defect.push('nothing on screen explained the refusal (toasts, the recovery panel and the net banner were empty of any sentence about it)');
+  if (!RESYNC_FAIL && !gemBack) defect.push('the gem was never put back: the slot is still live on the server and this client removed it from the world for the session (slot ' + pickupSlot + ')');
   if (serverPoints != null && typeof a.screenPoints === 'number' && a.screenPoints !== serverPoints) defect.push('and 10 s after the network came back the screen still read ' + a.screenPoints + ' against the server\'s ' + serverPoints + ' (no correction without a reload)');
 }
 
-console.log('RESULT ' + JSON.stringify({ playerId, city: CITY, status: STATUS, paused, refused, resyncFailed, peak, endScreen, serverPoints, told, afterLiftScreen: a.screenPoints }));
+console.log('RESULT ' + JSON.stringify({ playerId, city: CITY, status: STATUS, resyncFail: RESYNC_FAIL, paused, refused, resyncFailed, resyncPassed, peak, endScreen, serverPoints, told, gemBack, afterLiftScreen: a.screenPoints }));
 if (problems.length) { console.log('PROBE FAILED ' + problems.length + ': ' + problems.join(' | ')); process.exit(1); }
 console.log(defect.length ? 'DEFECT CONFIRMED: ' + defect.join(' | ')
   : passthrough ? 'NO DEFECT: control run, a real collect paid and the score is the server\'s'
-  : 'NO DEFECT: the player was told, and the score ended on the server\'s number');
+  : RESYNC_FAIL ? 'NO DEFECT: the player was told, and the score ended on the server\'s number'
+  : 'NO DEFECT: the player was told and the gem came back');
 console.log('DONE tag=' + TAG + ' player=' + playerId);
 process.exit(0);
