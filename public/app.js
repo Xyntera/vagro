@@ -294,6 +294,9 @@ async function api(path, opts) {
   /* #1391 a request that came back is the proof the network is back, so it is also where the collect pause ends. This is the
      second release, beside the online event, and both are facts the app already has: no clock, nothing to expire. */
   if (state._collectPaused) state._collectPaused = false;
+  /* #1463 the same proof releases the stamp retry: a stamp that never reached the server is asked for again here, on a
+     request that came back, rather than on a timer that would fire into the same dead network. */
+  if (state._stampPending) { try { retryPendingStamp(); } catch { /* the next request that comes back tries again */ } }
   return res.json();
 }
 let sessionRecovery = null;
@@ -5787,20 +5790,52 @@ async function meetTraveler(city) {
 }
 /* #380 the first stamp of a landmark pays, and the card says so next to the score: the number moves at the moment they did
    the thing. The server decides - the insert into stamps is the test - so a re-stamp of the same landmark pays nothing and
-   two taps in flight cannot pay twice. */
+   two taps in flight cannot pay twice.
+
+   #1463 A STAMP THAT NEVER REACHED THE SERVER IS NOT A STAMP, and it used to vanish without a word: the catch below was a
+   comment. Measured on the rig with this POST failed at the transport (ops/rig/stamp-fail.mjs, 14 one-second samples of the
+   arrival card): no line on screen anywhere, apiDown untouched, one stamp request for the whole run and still one after the
+   network came back, and the server's own answer `stamped:[] stampsEver:0 points:15` while the card read "In your passport".
+   The passport it named is `state._passport`, written by showArrival before this call and session-only; this POST is the only
+   thing that persists the stamp, and it pays 120 points, the biggest single reward of a first session.
+
+   So a failed stamp is queued, said once, and retried on the same two release points the collect pause already uses - any
+   request that came back (api()) and the online event - never on a clock. The retry cannot double-pay: the server's insert
+   into `stamps` is the test, so a second POST pays 0. Two failed attempts is the bound; a third would be a loop on every poll. */
 async function claimStamp(city) {
   const el = $('la-award'); if (el) { el.hidden = true; el.textContent = ''; }
   if (!state.account || !state.account.playerId) return;
+  const pend = () => (state._stampPending && state._stampPending.city === city) ? state._stampPending : null;
   try {
     const r = await api('/players/' + state.account.playerId + '/stamp', { method: 'POST', body: JSON.stringify({ city }) });
-    if (!r || !r.ok) return;
+    if (pend()) state._stampPending = null; /* this call is the retry that landed, or the first one: either way nothing is owed */
+    if (!r || !r.ok) return; /* the server answered and declined: nothing to retry, and nothing was paid */
     if (typeof r.points === 'number') setPoints(r.points);
     /* #303 incident 2: the line is for a genuinely first-ever stamp, and only the server knows that: goalState().n.stamp
        counts today's goals, so a returning player stamping on a new day used to get the line. */
     if (r.stampsEver === 1 && Number(r.awarded) > 0 && !state._remember) { state._remember = { at: Date.now(), city };  /* #322 the stamped city, not state.city: the response can land after a travel, and the line describes a spire in the old city */ try { syncDailyLine(); } catch (e) {} } /* awarded > 0: this stamp was new, so a repeat visit to the same spire cannot arm it again */
-    if (Number(r.awarded) > 0 && el) { el.textContent = '+' + r.awarded + ' points \u00b7 first stamp here'; el.hidden = false; }
+    if (Number(r.awarded) > 0) { const aw = $('la-award'), card = $('landmark-arrival');
+      /* the card is the carrier while it is up; the retry can land after it closed, and the points are the same fact either way,
+         so the toast is the carrier that still exists then (#1463) */
+      if (aw && card && !card.hidden) { aw.textContent = '+' + r.awarded + ' points \u00b7 first stamp here'; aw.hidden = false; }
+      else pushToast('+' + r.awarded + ' points \u00b7 first stamp here', 'stamp', true); }
     try { localMap.clearStampedLandmark(); } catch { /* a nav marker must never fail a stamp */ } /* #551 the bar stops naming a landmark that is already in the passport */
-  } catch { /* offline: the stamp still counts in the passport */ }
+  } catch (e) {
+    /* a refusal with a status is the server's answer: it decided, so asking again would be asking it to change its mind */
+    if (e && e.status) { if (pend()) state._stampPending = null; return; }
+    const tries = (pend() ? pend().tries : 0) + 1;
+    state._stampPending = tries <= 2 ? { city, tries } : null;
+    if (tries === 1) refuse('Not saved - your stamp did not reach the server. Trying again when you are back.', 'stamp', true);
+  }
+}
+/* the retry, released by a request that came back (api()) or the online event. `stampRetry` is what stops the retry's own
+   successful request from releasing it again: the flag is set before claimStamp's fetch can resolve, and the pending entry is
+   cleared by the call that lands. */
+let stampRetry = null;
+function retryPendingStamp() {
+  const p = state._stampPending;
+  if (!p || stampRetry || !state.account || !state.account.playerId) return;
+  stampRetry = claimStamp(p.city).finally(() => { stampRetry = null; });
 }
 /* ---------- #372 postcards: one screened line left at a landmark, read by whoever lands there next ---------- */
 async function postcardsShow(city, opts) {
@@ -7477,7 +7512,7 @@ function startPresence() {
     const bar = document.createElement('div'); bar.id = 'net-banner'; bar.setAttribute('role', 'status'); bar.hidden = true; bar.textContent = 'You are offline. Reconnecting...'; document.body.appendChild(bar);
     const set = off => { bar.hidden = !off; };
     window.addEventListener('offline', () => set(true));
-    window.addEventListener('online', () => { set(false); state.apiDown = false; state._collectHoldUntil = 0; state._collectPaused = false; /* #1384 a reconnect ends the pause: the hold is only there to stop a retry loop while there is no network */ pollWorld(); ping(); /* #350 a returning player who opens the game offline, or whose five resync attempts all miss on a bad connection, kept an empty passport - and so was told to stamp a spire they had already stamped - until they opened the board or collected. The player read is what seeds the passport (#349), and nothing re-ran it on reconnect: ping carries drop and position flags, not the player record. */ try { resyncPointsRetry(); } catch (e) { /* the next online event or the board will retry */ } pushToast('Back online', 'net'); });
+    window.addEventListener('online', () => { set(false); state.apiDown = false; state._collectHoldUntil = 0; state._collectPaused = false; /* #1384 a reconnect ends the pause: the hold is only there to stop a retry loop while there is no network */ pollWorld(); ping(); /* #350 a returning player who opens the game offline, or whose five resync attempts all miss on a bad connection, kept an empty passport - and so was told to stamp a spire they had already stamped - until they opened the board or collected. The player read is what seeds the passport (#349), and nothing re-ran it on reconnect: ping carries drop and position flags, not the player record. */ try { resyncPointsRetry(); } catch (e) { /* the next online event or the board will retry */ } try { retryPendingStamp(); } catch (e) { /* a request that comes back releases it too, in api() */ } pushToast('Back online', 'net'); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { set(navigator.onLine === false || state.apiDown === true); pollWorld(); } });
     /* #1462 the banner is created HERE, inside startPresence, which the join path calls AFTER its catch - so a join that fell back to a
        local session had already set apiDown before this element existed, and the creation hid it again. `apiDown` is part of the
