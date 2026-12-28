@@ -193,7 +193,9 @@ import { planLibrary, forCity } from '/assets/plan.js'; /* #413 the imported lib
 import { loadRecords, loadRest, fetchManifest } from '/assets/library-loader.js';
 import { planCityArt } from '/assets/spots.js';
 import { restingDistance, restingDistanceInfo, cameraColliders } from '/assets/framing.js';
-import { standingPoint, gapToBase, stepAside } from '/spawn-ring.js'; /* #475 the hub projection and the landmark footprint gap, shared with the probe */
+import { standingPoint, gapToBase, stepAside } from '/spawn-ring.js';
+import { nextPending, shouldTell } from '/stamp-retry.js'; /* #1463c the retry rule, so a test drives it */
+/* #475 the hub projection and the landmark footprint gap, shared with the probe */
 import { placeBackgroundModel } from '/assets/bg-place.js';
 import { TINT_EXEMPT_CATEGORIES } from '/assets/plan.js'; /* #405 any 4xx from /join is a refusal, not a network failure */
 import { syncBeat, beatNow, buildAvatar, animateAvatar, ridePose, setRidePose, SKIN_TONES, HAIR_COLORS, PRESETS } from '/avatar.js';
@@ -5816,19 +5818,22 @@ async function meetTraveler(city) {
 
    So a failed stamp is queued, said once, and retried on the same two release points the collect pause already uses - any
    request that came back (api()) and the online event - never on a clock. The retry cannot double-pay: the server's insert
-   into `stamps` is the test, so a second POST pays 0. Two failed attempts is the bound; a third would be a loop on every poll. */
+   into `stamps` is the test, so a second POST pays 0. Three attempts is the bound - the first failure tells the player, the
+   entry survives one more, the third drops it (#1463c) - because a fourth would be a loop on every poll. */
 async function claimStamp(city) {
   const el = $('la-award'); if (el) { el.hidden = true; el.textContent = ''; }
   if (!state.account || !state.account.playerId) return;
   const pend = () => (state._stampPending && state._stampPending.city === city) ? state._stampPending : null;
   try {
     const r = await api('/players/' + state.account.playerId + '/stamp', { method: 'POST', body: JSON.stringify({ city }) });
+    const wasPending = !!pend(); /* #1463e the last thing this player was told was "did not reach the server"; a retry that lands owes them the correction, and a re-stamp pays 0 so the award line cannot carry it */
     if (pend()) state._stampPending = null; /* this call is the retry that landed, or the first one: either way nothing is owed */
     if (!r || !r.ok) return; /* the server answered and declined: nothing to retry, and nothing was paid */
     if (typeof r.points === 'number') setPoints(r.points);
     /* #303 incident 2: the line is for a genuinely first-ever stamp, and only the server knows that: goalState().n.stamp
        counts today's goals, so a returning player stamping on a new day used to get the line. */
     if (r.stampsEver === 1 && Number(r.awarded) > 0 && !state._remember) { state._remember = { at: Date.now(), city };  /* #322 the stamped city, not state.city: the response can land after a travel, and the line describes a spire in the old city */ try { syncDailyLine(); } catch (e) {} } /* awarded > 0: this stamp was new, so a repeat visit to the same spire cannot arm it again */
+    if (wasPending && !(Number(r.awarded) > 0)) pushToast('Your stamp saved.', 'stamp', true); /* the response that was lost had already written it */
     if (Number(r.awarded) > 0) { const aw = $('la-award'), card = $('landmark-arrival');
       /* the card is the carrier while it is up; the retry can land after it closed, and the points are the same fact either way,
          so the toast is the carrier that still exists then (#1463) */
@@ -5838,9 +5843,16 @@ async function claimStamp(city) {
   } catch (e) {
     /* a refusal with a status is the server's answer: it decided, so asking again would be asking it to change its mind */
     if (e && e.status) { if (pend()) state._stampPending = null; return; }
+    /* #1463c THREE attempts, not two: the first failure tells the player, the entry survives one more, the third drops it. The
+       rule lives in public/stamp-retry.js so a test drives it rather than reading this expression - the expression was right and
+       the sentence beside it was wrong, and a test that reads the expression cannot tell. */
+    const other = state._stampPending && state._stampPending.city !== city ? state._stampPending.city : null;
     const tries = (pend() ? pend().tries : 0) + 1;
-    state._stampPending = tries <= 2 ? { city, tries } : null;
-    if (tries === 1) refuse('Not saved - your stamp did not reach the server. Trying again when you are back.', 'stamp', true);
+    state._stampPending = nextPending(pend() ? pend().tries : 0, city);
+    /* #1463d one slot, and the overwrite is announced: the earlier stamp was already told "trying again", so replacing it
+       silently would leave the player waiting for a retry that no longer exists. */
+    if (other) { const onm = (LANDMARK_NAMES[other] || other); refuse('Your stamp at ' + onm + ' did not save. Walk back and stamp it again.', 'stamp', true); }
+    if (shouldTell(tries)) refuse('Not saved - your stamp did not reach the server. Trying again when you are back.', 'stamp', true);
   }
 }
 /* the retry, released by a request that came back (api()) or the online event. `stampRetry` is what stops the retry's own

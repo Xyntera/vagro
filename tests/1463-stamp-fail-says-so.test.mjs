@@ -27,10 +27,13 @@ const at = claim.indexOf('} catch (e) {');
 assert.ok(at > 0, 'the stamp catch names its error, so it can tell a refusal from a dead network');
 const net = claim.slice(at);
 assert.match(net, /if \(e && e\.status\)/, 'a refusal with a status is told apart from a network failure');
-assert.match(net, /state\._stampPending = tries <= 2 \? \{ city, tries \} : null/, 'the failed stamp is queued, and the queue is bounded at two attempts');
+assert.match(net, /state\._stampPending = nextPending\(pend\(\) \? pend\(\)\.tries : 0, city\)/, 'the failed stamp is queued through the one rule (public/stamp-retry.js), which bounds it at three attempts');
 assert.match(net, /refuse\('Not saved - your stamp did not reach the server\./, 'the player is told, in the same "Not saved" words the collect path uses');
-assert.match(net, /if \(tries === 1\) refuse\(/, 'and told once, not on every attempt');
-assert.ok(net.indexOf('tries === 1') < net.indexOf('refuse('), 'the once-only guard is what reaches the refusal');
+assert.match(net, /if \(shouldTell\(tries\)\) refuse\(/, 'and told once, not on every attempt');
+/* the overwrite line above it also refuses, so the search starts after the guard: what this pins is that the guard reaches ITS refusal */
+{ const g = net.indexOf('shouldTell(tries)');
+  assert.ok(g > 0 && net.indexOf('refuse(', g) > g, 'the once-only guard is what reaches its refusal'); }
+assert.match(net, /if \(other\) \{ const onm = \(LANDMARK_NAMES\[other\] \|\| other\); refuse\(/, 'and a second failed stamp in another city announces the one it replaced');
 assert.ok(!/setTimeout|_collectHoldUntil/.test(net), 'no clock in the failure branch: a timer fires into the same dead network');
 assert.ok(!/catch \{\s*\/\* offline: the stamp still counts in the passport \*\/\s*\}/.test(claim), 'the comment-only catch is gone');
 
