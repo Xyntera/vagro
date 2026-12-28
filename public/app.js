@@ -3829,6 +3829,10 @@ function pauseCollectingRate(){
  setTimeout(()=>{if(city===state.city&&gen===state._cityGen&&account===state.account&&state._collectRecovery)recoverCollecting();},60000);
 }
 /* ---------- collect ---------- */
+/* #1470 THE PICKUP A REFUSAL DID NOT TAKE GOES BACK IN THE WORLD. The server consumed nothing on a refusal, so the item is still in
+   the world it is serving; a client that removed it locally has taken something from the player that nobody else lost. The offline
+   branch has always done this (#1382); it is a function now so the branch that had no words does the same thing rather than a copy. */
+function restorePickup(p) { p.alive = true; p.popT = undefined; p.model.visible = true; p.model.scale.set(.25, .25, .25); p.growT = 0; if (p.label && p.label.el) p.label.el.style.display = 'block'; }
 async function resyncPoints() { // applies only if it is still the latest resync requested, so an older response can never clobber a newer score
   const sq = (state._ptsSeq = (state._ptsSeq || 0) + 1);
   const account=state.account;
@@ -3976,8 +3980,7 @@ async function onCollect(p) {
          is the same path a refused collect already takes - subtracting them here would fight a resync that is in flight. */
       /* put it back the way a respawned pickup comes back (spawnPickup's own idiom), because the pop-out animation may already
          have hidden the model by the time a failed fetch returns */
-      p.alive = true; p.popT = undefined; p.model.visible = true; p.model.scale.set(.25, .25, .25); p.growT = 0;
-      if (p.label && p.label.el) p.label.el.style.display = 'block';
+      restorePickup(p);
       /* hold the next attempt: the restored item is under the player's feet, and without this the render loop collects it again
          on the next frame - the rig measured that as a 15 to 440 point run in under three seconds. Three seconds, not thirty:
          the hold is one number for the whole city, so a long one stops the player collecting any gem anywhere for its
@@ -3986,7 +3989,19 @@ async function onCollect(p) {
       state.apiDown = true;
       refuse('Not saved - you are offline. Try again when you are back.', 'collect', true);
     }
-    else if (st !== 429) state.apiDown = true;
+    else if (st !== 429) {
+      /* #1470 A STATUS THE CLIENT HAS NO SENTENCE FOR IS STILL A REFUSAL. 410, 429 and 409 are handled above; anything else - a 400
+         "position required", a 404, a 500 - fell to `state.apiDown = true` and then the resync: the gem stayed removed from the world
+         (the server never consumed the slot, so it is still live for everyone else), nothing was said, and the optimistic praise for
+         it was never corrected. Measured on production with the collect answered 500 and then 400: the gem was back in 0 of 12
+         samples, and the toasts, the recovery panel and the net banner were all empty. The item goes back and the player is told once,
+         exactly as the offline branch above does. apiDown follows the status rather than the event: a 5xx is a server that cannot
+         answer, a 400 or a 404 is one that did. */
+      restorePickup(p);
+      state._collectPaused = true; /* #1391 released by the online event or any successful request, never by a clock */
+      state.apiDown = st >= 500;
+      refuse('Not saved - that one did not go through. Try again in a moment.', 'collect', true);
+    }
     const okSync = await resyncPoints(); // drop the optimistic points the server did not accept (latest-resync-wins, safe across travel)
     /* #1463b when that read cannot run, the credit this refusal never earned must not stay on the counter. A pessimistic number
        the player sees corrected is better than an optimistic one nothing will ever fix. Two guards, both facts the code already
