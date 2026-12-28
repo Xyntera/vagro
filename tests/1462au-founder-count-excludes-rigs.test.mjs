@@ -12,7 +12,6 @@ const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 
 const reads = {
   founderIssued: /async founderIssued\(\)[^;]*FROM players WHERE founder_no IS NOT NULL AND test_marker IS NULL/,
-  founderHighest: /async founderHighest\(\)[^;]*FROM players WHERE founder_no IS NOT NULL AND test_marker IS NULL/,
   founderRows: /async founderRows\(\)[^;]*founder_no <= 1000 AND test_marker IS NULL/,
 };
 
@@ -22,5 +21,12 @@ for (const [name, re] of Object.entries(reads)) {
 
 assert.ok(!/async founderIssued\(\)[^;]*FROM players WHERE founder_no IS NOT NULL';/.test(server),
   'the claimed count does not read every founder_no regardless of who holds it');
+
+/* THE HIGHEST IS NOT FILTERED, and that is the correction this test made on itself: `highest` answers "how many numbers can
+   still be taken", and a number is issued as max+1 over every row that holds one. A marked account holding 430 consumed 430
+   whether or not it is a person, so filtering made the board read 416 while the next join would be issued 431. The count of
+   PEOPLE excludes rigs; the count of NUMBERS ISSUED cannot. */
+assert.match(server, /async founderHighest\(\)[^;]*FROM players WHERE founder_no IS NOT NULL'/,
+  'the highest number is the allocation max over every row that holds one');
 
 console.log('1462au founders: the counter and the board exclude marked accounts');
