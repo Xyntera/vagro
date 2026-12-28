@@ -346,6 +346,10 @@ async function initPostgres(databaseUrl) {
      The image is capped at 300 KB by the writer and every player keeps only their newest 20 cards, so the table has a ceiling. */
   await pool.query(`CREATE TABLE IF NOT EXISTS share_cards (id text primary key, player_id text not null, city text not null, at_slug text, title text, jpeg bytea not null, bytes int not null, created_at timestamptz not null default now())`);
   await pool.query(`CREATE INDEX IF NOT EXISTS share_cards_player ON share_cards (player_id, created_at DESC)`);
+  /* #1464 a card that is opened is the only evidence the share pipe carries anyone. Two cards exist and nothing recorded whether
+     either was ever looked at, so "nobody shares" and "shares land on nobody" were the same fact. Two counters because they are
+     two events: the page opened (a person), and the image fetched (an unfurl in a chat, or a person). Neither is a join. */
+  await pool.query(`ALTER TABLE share_cards ADD COLUMN IF NOT EXISTS page_views int not null default 0, ADD COLUMN IF NOT EXISTS image_views int not null default 0, ADD COLUMN IF NOT EXISTS last_view_at timestamptz`);
   await pool.query(`CREATE TABLE IF NOT EXISTS postcard_reports (postcard_id bigint not null, player_id text not null, at timestamptz not null default now(), primary key (postcard_id, player_id))`); /* #373 one report per player per card; two reports hide it */ // #312 funnel: first-touch timestamps, one write per step per player for life, never sent to a client
   /* #248 Founder numbers are frozen on the row instead of being recomputed from join order.
      Until now a player's number was their position in the join order, so excluding test players (or deleting them later)
@@ -662,6 +666,9 @@ async function initPostgres(databaseUrl) {
       await pool.query(`DELETE FROM share_cards WHERE player_id=$1 AND id NOT IN (SELECT id FROM share_cards WHERE player_id=$1 ORDER BY created_at DESC LIMIT 20)`, [playerId]);
     },
     async getShareCard(id) { const r = await pool.query('SELECT id, player_id, city, at_slug, title, jpeg, bytes FROM share_cards WHERE id=$1', [id]); return r.rows[0] || null; },
+    /* #1464 one increment, one row, never on the request path: a counter that could fail a card would be a worse trade than no
+       counter. `kind` is 'page' or 'image' and nothing else reaches this. */
+    async countShareView(id, kind) { try { await pool.query(kind === 'image' ? 'UPDATE share_cards SET image_views = image_views + 1, last_view_at = now() WHERE id = $1' : 'UPDATE share_cards SET page_views = page_views + 1, last_view_at = now() WHERE id = $1', [id]); } catch { /* a counter never breaks a card */ } },
     /* #373 a report is one tap and one row per player per card; the second report hides the card from every reader */
     async reportPostcard(cardId, playerId) {
       /* #1388 a report is a claim about a card that exists. Nothing here checked that, and a card id is public (it is in the
@@ -1069,7 +1076,7 @@ function initJson(file) {
     /* #1446 EVERY METHOD HERE IS DECLARED WITH NO PARAMETERS, so a signature drift between this store and the postgres one cannot
        show up in a dev run - and a dev run therefore proves nothing about signatures. Harmless while these do nothing; worth knowing
        before trusting a green dev session. */
-    async setArrivalInfo() {}, async recordArrival() {}, async rigSplit() { return []; }, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+    async setArrivalInfo() {}, async recordArrival() {}, async rigSplit() { return []; }, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async countShareView() { /* #1464 the dev store has no share cards to count */ }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, async claimStampPaid() { return { first: false, total: null }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -3402,6 +3409,9 @@ async function main() {
         const id = (isImg ? seg.slice(0, -4) : seg).replace(/[^A-Za-z0-9]/g, '').slice(0, 16);
         const card = id ? await store.getShareCard(id).catch(() => null) : null;
         if (!card) return isImg ? send(res, 404, { error: 'not found' }) : serveStatic(req, res, '/index.html'); /* a dead link still lands in the game */
+        /* #1464 count the open, not the check: GET only (a HEAD is a probe), and the image is counted apart from the page because
+           an unfurl in a chat is not a person reading it. The image is cached for a year, so this counts fetches, not views. */
+        if (req.method === 'GET') store.countShareView(card.id, isImg ? 'image' : 'page').catch(() => {});
         if (isImg) {
           res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': card.jpeg.length, 'Cache-Control': 'public, max-age=31536000, immutable' });
           return res.end(req.method === 'HEAD' ? undefined : card.jpeg);
