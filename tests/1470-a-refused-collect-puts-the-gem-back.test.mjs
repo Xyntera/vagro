@@ -62,6 +62,29 @@ test('a status the client has no branch for puts the gem back and says so', () =
   assert.ok(!/else if \(st !== 429\) state\.apiDown = true;/.test(app), 'the old silent one-liner is gone');
 });
 
+test('the gem comes back on a delay, so one refusal cannot become one per frame', () => {
+  /* #1470a MEASURED, AND THIS IS THE ASSERTION THAT KEEPS IT FROM COMING BACK. The pause above does not bound the retries: it is
+     released by any successful request (#1391) and on a 500 the resync that follows the refusal succeeds, so the gem restored on
+     the next frame is collected on the next frame. On the build that restored it immediately the probe counted 45 and then 54
+     refused collects in twelve seconds. A delay is what bounds it, and the count itself is asserted in the probe
+     (ops/rig/collect-refused.mjs, `attempts per refused collect stayed small`), because only a browser can count requests. */
+  const at = app.indexOf('else if (st !== 429) {');
+  const end = app.indexOf('const okSync = await resyncPoints();', at);
+  const unhandled = app.slice(at, end);
+  canary(unhandled.length, 100, 'the unhandled-status branch');
+  const timerAt = unhandled.indexOf('setTimeout(');
+  const restoreAt = unhandled.indexOf('restorePickup(p)');
+  assert.ok(timerAt > 0, 'the restore is scheduled, not immediate');
+  assert.ok(restoreAt > timerAt, 'the first restore in this branch is inside the timer: timer at ' + timerAt + ', restore at ' + restoreAt);
+  const k = app.match(/const COLLECT_RESTORE_MS = (\d+);/);
+  assert.ok(k, 'the delay is a named constant, not a literal in the call');
+  assert.ok(Number(k[1]) >= 2000, 'and it is long enough to bound the retries, not a token pause: ' + k[1] + ' ms');
+  /* the timer can outlive what it was restoring for: a different account, a different city, or a pickup list a later sync replaced */
+  assert.match(unhandled, /account !== state\.account/, 'the timer checks the account is still the same one');
+  assert.match(unhandled, /gen !== state\._cityGen/, 'and that the player is still in the city the gem belongs to');
+  assert.match(unhandled, /pickups\.indexOf\(p\) < 0/, 'and that the object is still in the world, so no invisible gem is made alive');
+});
+
 test('the sentence is the player\'s, not the operator\'s', () => {
   const m = app.match(/refuse\('(Not saved - that one did not go through[^']*)'/);
   assert.ok(m, 'the refusal sentence exists');
