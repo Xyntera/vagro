@@ -217,20 +217,24 @@ console.log('EXCEPTIONS ' + JSON.stringify(exceptions.slice(0, 3)));
 
 check(paused >= 1, 'the interception caught the stamp POST (paused ' + paused + ', pattern ' + pattern + ')');
 check(failedOk >= 1 && failErr.length === 0, 'the stamp POST was actually failed, not left hanging (failRequest ok=' + failedOk + ' err=' + JSON.stringify(failErr) + ')');
-check(recovering ? continued >= 1 : true, 'the recovery run let a later attempt through (continued ' + continued + ')');
+if (recovering) check(continued >= 1, 'the recovery run let a later attempt through (continued ' + continued + ')');
 check(!!(last.passport), 'the arrival happened: the session passport carries ' + CITY + ' (passport=' + last.passport + ')');
 
 const defect = [];
 if (!told) defect.push('the player was never told the stamp did not save (card/toast/banner said nothing)');
 if (passportClaim && !told) defect.push('the card claims "In your passport" while the server has no stamp row and nothing said otherwise');
 if (!recovering && reqsAfterLift <= 1) defect.push('no retry: ' + reqsAfterLift + ' stamp request(s) for the whole run (' + reqsBeforeLift + ' before the lift, ' + reqsAfterLift + ' after 8 s of a working network), nothing queued for the reconnect');
-if (!recovering && !serverHasStamp) defect.push('the server has no stamp for ' + CITY + ' (stamped=' + JSON.stringify(srv.stamped) + ', stampsEver=' + srv.stampsEver + ')');
+/* in the loss run the server having no stamp is the honest end state of a network that never came back - what is judged there is
+   that the player was told, that a retry was attempted, and that nothing was paid. The stamp's absence is reported, not scored. */
+if (!recovering && serverHasStamp) defect.push('the server holds a stamp the probe never let through (stamped=' + JSON.stringify(srv.stamped) + ')');
 if (recovering && !serverHasStamp) defect.push('the recovery did not land: a later attempt was let through and the server still has no stamp for ' + CITY);
 if (recovering && !awardShown) defect.push('the retry paid but nothing showed it: no award line and no toast for the points');
 if (!recovering && awardShown) defect.push('an award line was shown for a stamp the server never took: ' + JSON.stringify(awardShown));
 
 console.log('RESULT ' + JSON.stringify({ playerId, city: CITY, mode: recovering ? 'recovery(fail ' + failLimit + ')' : 'loss', paused, failedOk, continued, told, passportClaim, stampRequests: stampRequests.length, serverHasStamp, awardShown: awardShown || null, points: last.points }));
 if (problems.length) { console.log('PROBE FAILED ' + problems.length + ': ' + problems.join(' | ')); process.exit(1); }
-console.log(defect.length ? 'DEFECT CONFIRMED: ' + defect.join(' | ') : 'NO DEFECT: the player was told, nothing claimed the passport, and the server holds the stamp');
+console.log(defect.length ? 'DEFECT CONFIRMED: ' + defect.join(' | ')
+  : recovering ? 'NO DEFECT: the player was told, the retry landed, and the server holds the stamp'
+  : 'NO DEFECT: the player was told, ' + stampRequests.length + ' attempts were made, nothing was paid, and the server holds no stamp (' + CITY + ') because the probe never let one through');
 console.log('DONE tag=' + TAG + ' player=' + playerId);
 process.exit(0);
