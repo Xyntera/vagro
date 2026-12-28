@@ -29,10 +29,15 @@ assert.match(presence, /set\(navigator\.onLine === false \|\| state\.apiDown ===
   'the banner is shown at creation when the session is already local');
 assert.ok(!/set\(navigator\.onLine === false\);/.test(presence), 'and no call site in startPresence can drop the apiDown clause');
 
-/* AND THE CATCH SHOWS IT TOO, for the join that happens after the banner already exists: `startPresence` runs once per page load,
-   so a second join in the same page finds the element created and the creation will not run again. */
-assert.match(joinBody, /const nb = document\.getElementById\('net-banner'\); if \(nb\) nb\.hidden = false;/,
-  'the catch shows the banner when it already exists');
+/* THE CATCH DOES NOT NEED TO SHOW IT, and this assertion used to say it did - with the same wrong reason the source carried: a
+   "second join in the same page" that no path can produce. `recoverStaleSession` posts its own /join and never calls this
+   function; a refusal returns at the top of the catch; and after a join the stage is `play`, with the only `setStage('onboard')`
+   in boot. The creation below already covers the one join that reaches the catch, because `join()` calls `startPresence()`
+   after it and that ends with `set(navigator.onLine === false || state.apiDown === true)` - and this branch sets `apiDown`
+   before it runs. Deleted from the source; the mechanism is asserted instead. */
+assert.ok(!/const nb = document\.getElementById\('net-banner'\); if \(nb\) nb\.hidden = false;/.test(joinBody),
+  'the catch does not carry a second banner line for a path that cannot happen');
+assert.match(joinBody, /setStage\('play'\);\s*\n\s*startPresence\(\);/, 'it calls startPresence after the catch, which is what shows the banner');
 
 /* THE RETURN PATH: the banner has to be able to go away, or it is a permanent accusation. */
 assert.match(presence, /addEventListener\('online', \(\) => \{ set\(false\); state\.apiDown = false;/, 'coming back online clears the banner and the flag');
