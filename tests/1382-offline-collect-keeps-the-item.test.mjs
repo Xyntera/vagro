@@ -23,12 +23,18 @@ assert.ok(netAt > 0, 'the no-answer branch exists');
 
 /* the branch puts the pickup back the way a respawn does, not by half */
 const net = body.slice(netAt, body.indexOf('await resyncPoints()', netAt));
-assert.match(net, /p\.alive = true/, 'the pickup is alive again');
-assert.match(net, /p\.popT = undefined/, 'the pop-out is cancelled');
-assert.match(net, /p\.model\.visible = true/, 'the model is shown again, since the pop-out may already have hidden it');
-assert.match(net, /p\.model\.scale\.set\(\.25, \.25, \.25\)/, 'and it grows back in from the respawn size');
-assert.match(net, /p\.growT = 0/, 'through the same grow-in a respawn uses');
-assert.match(net, /p\.label\.el\.style\.display = 'block'/, 'and its label comes back');
+/* #1470 the restore is one function now, because a second branch needed it: a status the client has no sentence for (400, 404,
+   500) also leaves the item in the world, and a copy of these five lines in that branch is how one of them ends up half done. The
+   property this test has always asserted is unchanged - the pickup comes back the way a respawn does, not by half - so the
+   assertions move to the one definition rather than being loosened. */
+assert.match(net, /restorePickup\(p\);/, 'the branch puts the pickup back through the one restore');
+const restore = bodyOf(app, 'function restorePickup(p) {');
+assert.match(restore, /p\.alive = true/, 'the pickup is alive again');
+assert.match(restore, /p\.popT = undefined/, 'the pop-out is cancelled');
+assert.match(restore, /p\.model\.visible = true/, 'the model is shown again, since the pop-out may already have hidden it');
+assert.match(restore, /p\.model\.scale\.set\(\.25, \.25, \.25\)/, 'and it grows back in from the respawn size');
+assert.match(restore, /p\.growT = 0/, 'through the same grow-in a respawn uses');
+assert.match(restore, /p\.label\.el\.style\.display = 'block'/, 'and its label comes back');
 assert.match(net, /state\.apiDown = true/, 'the session is marked as offline');
 assert.match(net, /refuse\('Not saved - you are offline\./, 'and the player is told once, as a refusal');
 
@@ -64,8 +70,10 @@ assert.match(body, /if \(st === 410\)/, '410 still runs recovery');
 assert.match(body, /st===429\)pauseCollectingRate\(\)/, '429 still pauses the rate');
 assert.match(body, /st === 409\) \{ removePickup\(p\); syncPickups\(\)/, '409 still removes the pickup it lost');
 
-/* the network branch comes before the generic one, so it is not shadowed */
-const generic = body.indexOf("else if (st !== 429) state.apiDown = true;");
-assert.ok(generic > netAt, 'the no-answer branch is checked before the generic apiDown line');
+/* the network branch comes before the branch that catches every other status, so it is not shadowed. #1470 that branch is a block
+   now, not a one-line apiDown: a status the client has no sentence for puts the item back and says so, and the offline branch must
+   still be the one that answers a request which never came back. */
+const generic = body.indexOf('else if (st !== 429) {');
+assert.ok(generic > netAt, 'the no-answer branch is checked before the branch for every other status');
 
 console.log('1382 offline collect: the pickup comes back, the player is told, server refusals are unchanged');
