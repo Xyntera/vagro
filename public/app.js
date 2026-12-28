@@ -3913,6 +3913,11 @@ async function onCollect(p) {
   if (pending) { popup('···', p.x, p.z); pushToast(itemLabel(p.type) + ' ···', 'collect', true); }
   else {
     setPoints(state.points + p.type.points);
+    /* #1463b what this collect put on the counter, kept for the refusal branches: the resync below is what normally takes it
+       back, and on a refusal it can fail - the 429 branch never sets apiDown, so the ping-ack recovery that reverses the
+       offline case never runs on this path. Measured on the rig: one 429, one optimistic +10, and ten seconds after the
+       network came back the counter still read 25 against the server's 15. */
+    state._collectCredit = { seq: collectSeq, points: p.type.points };
     popup('+' + p.type.points, p.x, p.z);
     { const now = Date.now(), nm = p.type.name; // identical pickups in a burst aggregate into one refreshing toast instead of stacking duplicates
       pushToast(praiseText, 'collect');
@@ -3973,7 +3978,17 @@ async function onCollect(p) {
       refuse('Not saved - you are offline. Try again when you are back.', 'collect', true);
     }
     else if (st !== 429) state.apiDown = true;
-    await resyncPoints(); // drop the optimistic points the server did not accept (latest-resync-wins, safe across travel)
+    const okSync = await resyncPoints(); // drop the optimistic points the server did not accept (latest-resync-wins, safe across travel)
+    /* #1463b when that read cannot run, the credit this refusal never earned must not stay on the counter. A pessimistic number
+       the player sees corrected is better than an optimistic one nothing will ever fix. Two guards, both facts the code already
+       has: the read really failed (okSync false), and no later collect has already applied a newer server number since this one
+       started (a newer apply means the number on screen is the server's and subtracting would corrupt it). The offline branch
+       is deliberately not covered - it sets apiDown, and the ping ack reverses that credit by re-reading the server. */
+    { const c = state._collectCredit;
+      if (!okSync && account === state.account && c && c.seq === collectSeq && !(collectSeq < (state._collectApplied || 0))) {
+        setPoints(Math.max(0, state.points - c.points));
+        state._collectCredit = null;
+      } }
   }
 }
 function popup(text, x, z) {
