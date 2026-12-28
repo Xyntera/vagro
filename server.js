@@ -855,7 +855,7 @@ async function initPostgres(databaseUrl) {
       finally { c.release(); }
     },
     async founderIssued() { const r = await pool.query('SELECT count(*)::int AS n FROM players WHERE founder_no IS NOT NULL AND test_marker IS NULL'); /* #1462au the counter a player reads excludes marked accounts: 14 rig/QA rows held a number on 28 Dec */ return r.rows[0].n; },
-    async founderHighest() { const r = await pool.query('SELECT coalesce(max(founder_no),0)::int AS n FROM players WHERE founder_no IS NOT NULL AND test_marker IS NULL'); /* #1462au */ return r.rows[0].n; },
+    async founderHighest() { const r = await pool.query('SELECT coalesce(max(founder_no),0)::int AS n FROM players WHERE founder_no IS NOT NULL'); /* #1462au NOT filtered, on purpose: `highest` answers how many numbers can still be taken, and numbers are issued as max+1 over EVERY row that holds one - a marked account holding 430 consumed that number whether or not it is a person. Filtering it made the board say 416 while the next join would be issued 431. */ return r.rows[0].n; },
     async playerCount() { const r = await pool.query('SELECT count(*)::int AS n FROM players'); return r.rows[0].n; },
     /* #437 the only honest population number: people since the marker became trustworthy, and everything older as a
        separate unknown bucket that is never summed into it. */
