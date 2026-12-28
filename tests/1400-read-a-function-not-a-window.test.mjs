@@ -43,7 +43,27 @@ const SELF = '1400-read-a-function-not-a-window.test.mjs'; /* not this file: its
 const braceWalk = (t) => /let depth = 0/.test(t)
   || (/===\s*'\{'/.test(t) && /===\s*'\}'/.test(t) && /\[\w+\]\s*===/.test(t));
 /* and the other half of the same debt: a function read by a guessed length. The helper exists so this number only goes down. */
-const numericWindow = (t) => /\.slice\([A-Za-z_$][\w$]*,\s*[A-Za-z_$][\w$]*\s*\+\s*\d{2,}/.test(t);
+/* #1465c WIDENED FROM THE LITERAL TO THE SHAPE. The old rule was `slice(X, X + <2+ digits>)` - one spelling of one call. In one
+   night five tests used a positional window; this rule saw four of the spellings and none of these: `app.slice(loopAt - 1400,
+   loopAt + 900)`, `cities.slice(at - 700, at + 220)`, `code.slice(ack - 200, ack + 400)` - a centred window, a slice with a
+   subtracted base, a window whose length is a variable. Same defect, different spelling.
+
+   What it reads now: any slice/substring/substr whose end is the same base plus or minus a length, or whose start is a base
+   offset, with any constant of 20 or more, or a variable length. Two exclusions, both earned: `+ 1` and other small constants are
+   a brace walk's own block end (`code.slice(open, i + 1)`), not a guessed window; and comments are stripped first, because a
+   comment that DESCRIBES the old code is not the old code (tests/1424g hit exactly that).
+
+   The ceiling moves 39 -> 46 in this commit and that is the detector getting wider, not the debt growing: the same files are
+   counted and eight of them were invisible before. "Only goes down" is true from here. */
+const stripComments = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const WINDOW_CALL = /\.(?:slice|substring|substr)\(\s*[A-Za-z_$][\w$]*\s*[+-]\s*(\d+)\s*,\s*[A-Za-z_$][\w$]*\s*[+-]\s*(\d+)\s*\)|\.(?:slice|substring|substr)\(\s*[A-Za-z_$][\w$]*\s*,\s*[A-Za-z_$][\w$]*\s*[+-]\s*(\d+)\s*\)|\.(?:slice|substring|substr)\(\s*[A-Za-z_$][\w$]*\s*,\s*[A-Za-z_$][\w$]*\s*[+-]\s*[A-Za-z_$][\w$]*\s*\)/g;
+const numericWindow = (t) => {
+  for (const m of stripComments(t).matchAll(WINDOW_CALL)) {
+    const nums = m.slice(1).filter(Boolean).map(Number);
+    if (!nums.length || nums.some(n => n >= 20)) return true;
+  }
+  return false;
+};
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 const handRolled = files.filter(f => f !== SELF && braceWalk(read(f)));
 const windows = files.filter(f => f !== SELF && numericWindow(read(f)));
@@ -51,6 +71,16 @@ canary(files.length, 100, 'the suite was read');
 canary(handRolled.length, 1, 'hand-rolled brace matches found'); /* a detector that finds nothing passes for the wrong reason */
 canary(windows.length, 1, 'numeric windows found');
 assert.ok(handRolled.length <= 25, 'no new hand-rolled brace match: found ' + handRolled.length + ' - ' + handRolled.join(', '));
-assert.ok(windows.length <= 39, 'no new guessed-length read: found ' + windows.length + ' - ' + windows.join(', '));
+assert.ok(windows.length <= 46, 'no new guessed-length read: found ' + windows.length + ' - ' + windows.join(', '));
+
+/* THE LINT IS TESTED, not just trusted: the shapes it must catch and the three it must not, as fixtures. */
+{
+  const must = ['app.slice(at, at + 300)', 'app.slice(at - 400, at + 2400)', 'app.slice(loopAt - 1400, loopAt + 900)',
+    'cities.slice(at - 700, at + 220)', 'code.slice(ack - 200, ack + 400)', 'sync.slice(guardAt, guardAt + 120)', 'app.slice(at, at + len)'];
+  const mustNot = ['code.slice(open, i + 1)', 'rows.slice(0, 20)', 'app.slice(0, 4)'];
+  for (const f of must) assert.equal(numericWindow(f), true, 'the lint must catch: ' + f);
+  for (const f of mustNot) assert.equal(numericWindow(f), false, 'the lint must not catch: ' + f);
+  assert.equal(numericWindow('/* old code was app.slice(at, at + 400) */ const x = 1;'), false, 'a comment describing the old code is not the old code');
+}
 
 console.log('1400 read a function: one reader, a missing needle throws, an empty sweep is red, no new hand-rolled copies');
