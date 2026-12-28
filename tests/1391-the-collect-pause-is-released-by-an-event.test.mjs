@@ -60,6 +60,10 @@ assert.ok(clear < api.indexOf('return res.json()'), 'before the caller sees the 
 
 /* 5. and nothing else releases it: the flag is written in exactly those three places plus its default */
 const writes = [...code.matchAll(/state\._collectPaused = (true|false)/g)].map(m => m[1]);
-assert.equal(writes.length, 4, 'two pauses and two releases, found ' + writes.length + ': ' + writes.join(','));
+/* #1470 a third pause joins them: a status the client has no sentence for (400, 404, 500) leaves the item in the world exactly
+   as the offline branch does, so the frame loop needs the same hold or it re-collects what it just put back. The claim this test
+   makes is unchanged - the flag is written nowhere else, and nothing releases it but an event - so the count grows by one pause
+   and the releases stay two. */
+assert.equal(writes.length, 5, 'three pauses and two releases, found ' + writes.length + ': ' + writes.join(','));
 
 console.log('1391 the collect pause: set before the refusal, released by the online event or a successful request, never by a clock');
