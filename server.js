@@ -845,6 +845,13 @@ async function initPostgres(databaseUrl) {
       try {
         await c.query('BEGIN');
         await c.query("SELECT pg_advisory_xact_lock(hashtext('vagro-founder-no'))");
+        /* #1462av THE NUMBERS IN THE MIDDLE ARE LOST, ON PURPOSE, AND HERE IS WHY. A number is issued as max+1 over every row
+           that holds one, so a number given to an account that was later marked and cleared is free but unreachable: on 28 Dec
+           128 people held a number and the next join was issued 431, so 302 numbers were spent on accounts that no longer hold
+           one. "Lowest free number" would recover them and needs a uniqueness constraint plus a retry on the JOIN path - the one
+           path in this game that must never fail - so it is not being done for a cap that bites at about 698 real players. If
+           this game ever passes 400 real players, do it properly: a partial unique index on (founder_no) already exists, so the
+           retry is the only missing piece. */
         const r = await c.query('SELECT coalesce(max(founder_no),0) + 1 AS n FROM players WHERE founder_no IS NOT NULL');
         const n = Number(r.rows[0].n);
         if (n > 1000) { await c.query('COMMIT'); return null; }
