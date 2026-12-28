@@ -868,7 +868,7 @@ async function initPostgres(databaseUrl) {
       finally { c.release(); }
     },
     async founderIssued() { const r = await pool.query('SELECT count(*)::int AS n FROM players WHERE founder_no IS NOT NULL AND test_marker IS NULL'); /* #1462au the counter a player reads excludes marked accounts: 14 rig/QA rows held a number on 28 Dec */ return r.rows[0].n; },
-    async founderHighest() { const r = await pool.query('SELECT coalesce(max(founder_no),0)::int AS n FROM players WHERE founder_no IS NOT NULL'); /* #1462au NOT filtered, on purpose: `highest` answers how many numbers can still be taken, and numbers are issued as max+1 over EVERY row that holds one - a marked account holding 430 consumed that number whether or not it is a person. Filtering it made the board say 416 while the next join would be issued 431. */ return r.rows[0].n; },
+    async founderHighest() { const r = await pool.query('SELECT coalesce(max(founder_no),0)::int AS n FROM players WHERE founder_no IS NOT NULL'); /* #1462au NOT filtered, on purpose: `highest` is how many numbers are TAKEN - the highest number issued - and badges LEFT is the cap minus this, never this itself. (The sentence here said the inverse until 28 Dec; the code was right and the comment was not, and a reader who trusted it would render 416 as remaining when 584 remain.) Numbers are issued as max+1 over EVERY row that holds one, so a marked account holding 430 consumed that number whether or not it is a person: filtering it made the board say 416 while the next join would be issued 431. */ return r.rows[0].n; },
     async playerCount() { const r = await pool.query('SELECT count(*)::int AS n FROM players'); return r.rows[0].n; },
     /* #437 the only honest population number: people since the marker became trustworthy, and everything older as a
        separate unknown bucket that is never summed into it. */
@@ -3060,8 +3060,10 @@ async function handleApi(req, res, url, parts) {
     return send(res, 200, {
       season: 'Season 1', ...seasonTime(), top: top.map((p, i) => ({ rank: i + 1, name: p.name, points: Number(p.points), founder: fm.get(p.id) || null })),
       /* #398 claimed and highest answer different questions: claimed is how many people hold a number (a count of rows),
-         highest is how many numbers can still be taken (the max issued, because numbers are issued as max+1). Driving
-         "badges left" from the count over-promised by however many numbers are missing from the run. */
+         highest is how many numbers are TAKEN (the max issued, because numbers are issued as max+1), so badges left is
+         cap - highest and not highest. Driving "badges left" from the count over-promised by however many numbers are
+         missing from the run; driving it from highest is what public/landing.html does, and the two readings are inverses -
+         the comment here said the inverse until 28 Dec and the code never agreed with it. */
       founders: { claimed: Math.min(FOUNDER_CAP, await store.founderIssued()), highest: Math.min(FOUNDER_CAP, await store.founderHighest()), cap: FOUNDER_CAP }, /* #248 the counter is the numbers actually out, and a test player never gets one */
       drop: { cityName: d.cityName, reward: d.reward, endsAt: d.endsAt, claimed: await store.dropClaimCount(d.day) },
     });
