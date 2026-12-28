@@ -25,7 +25,9 @@ assert.ok(guardAt > 0, 'the pill reads the setting');
 const firstShow = sync.indexOf('el.hidden = false');
 assert.ok(guardAt < firstShow, 'and the guard comes before anything can show it');
 assert.ok(guardAt < sync.indexOf('el.hidden'), 'the guard is what hides it');
-assert.match(sync.slice(guardAt, guardAt + 120), /el\.hidden = true; return;/, 'off means hidden and done: nothing else in the function runs');
+/* no positional slice: the whole body, matched exactly. A guessed window here is the thing #1400 refuses, and it refused this
+   file's first version - the ratchet caught a window written by the person who had just repaired two of them. */
+assert.match(sync, /if \(prefGet\('goalpill', 'off'\) !== 'on'\) \{ if \(!el\.hidden\) el\.hidden = true; return; \}/, 'off means hidden and done: nothing else in the function runs');
 
 /* the default is off, in the read as well as in the guard's comparison */
 assert.match(sync, /prefGet\('goalpill', 'off'\)/, 'an unset preference reads as off');
