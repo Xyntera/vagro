@@ -53,6 +53,9 @@ const BUILD_INFO = require('./build-info.js').readBuild();
 const MERGE_AUDIT = require('./build-info.js').readMergeAudit(); /* #1467 merges that shipped without a green suite, derived from commits */ /* #1458 what is deployed, readable from the health body by anyone */
 const { pruneNote } = require('./health-notes.js');
 const { ipHash } = require('./ip-hash.js'); /* #1459 the network a player joined from, as a salted hash and never as an address */
+/* #1464 a share view that fails to count is counted itself: a schema regression that dropped the column would silently zero
+   both counters forever, and a zero nobody can tell is broken reads as a real zero. Same shape as ipHashWrites. */
+const shareViewWrites = { ok: 0, failed: 0 };
 const ipHashWrites = { ok: 0, failed: 0, noSalt: 0 }; /* #1462 noSalt is its own count: a missing salt is not a database failure, and a
    reader of {ok:0, failed:0} could not otherwise tell whether anything was even attempted */ /* #1459 joins whose network was recorded, and joins where it was not - a silent catch is an
    absence-of-evidence generator, and absence of evidence is the thing this build keeps being wrong about */
@@ -668,7 +671,7 @@ async function initPostgres(databaseUrl) {
     async getShareCard(id) { const r = await pool.query('SELECT id, player_id, city, at_slug, title, jpeg, bytes FROM share_cards WHERE id=$1', [id]); return r.rows[0] || null; },
     /* #1464 one increment, one row, never on the request path: a counter that could fail a card would be a worse trade than no
        counter. `kind` is 'page' or 'image' and nothing else reaches this. */
-    async countShareView(id, kind) { try { await pool.query(kind === 'image' ? 'UPDATE share_cards SET image_views = image_views + 1, last_view_at = now() WHERE id = $1' : 'UPDATE share_cards SET page_views = page_views + 1, last_view_at = now() WHERE id = $1', [id]); } catch { /* a counter never breaks a card */ } },
+    async countShareView(id, kind) { try { await pool.query(kind === 'image' ? 'UPDATE share_cards SET image_views = image_views + 1, last_view_at = now() WHERE id = $1' : 'UPDATE share_cards SET page_views = page_views + 1, last_view_at = now() WHERE id = $1', [id]); shareViewWrites.ok++; } catch { shareViewWrites.failed++; /* a counter never breaks a card, and a failed count is counted (#1464) */ } },
     /* #373 a report is one tap and one row per player per card; the second report hides the card from every reader */
     async reportPostcard(cardId, playerId) {
       /* #1388 a report is a claim about a card that exists. Nothing here checked that, and a card id is public (it is in the
@@ -3204,7 +3207,7 @@ async function handleApi(req, res, url, parts) {
        constants that need nothing from the database - so a dashboard scraping `voice` or `legacyMode` during an outage got
        `undefined` for values that were sitting in memory. Only `unmarkedQaNamed` genuinely requires the database, so only it is
        absent on a failing body, and the note says exactly that. */
-    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, joinRefusalWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() };
+    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, shareViewWrites, joinRefusalWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() };
     if (!db.ok) {
       return send(res, healthStatus(db), { ok: false, ...shared, unmarkedQaNamed: null, note: 'the database did not answer inside the budget; every field above is served from memory, and unmarkedQaNamed is the only one that needs the database, so it is null rather than guessed' });
     }
@@ -3410,7 +3413,10 @@ async function main() {
         const card = id ? await store.getShareCard(id).catch(() => null) : null;
         if (!card) return isImg ? send(res, 404, { error: 'not found' }) : serveStatic(req, res, '/index.html'); /* a dead link still lands in the game */
         /* #1464 count the open, not the check: GET only (a HEAD is a probe), and the image is counted apart from the page because
-           an unfurl in a chat is not a person reading it. The image is cached for a year, so this counts fetches, not views. */
+           an unfurl in a chat is not a person reading it. WHAT NEITHER NUMBER IS: `page_views` counts requests, so a script
+           looping this URL adds a view per request, and `image_views` counts fetches of a year-cached image, so a chat unfurl
+           and a person look the same. Both are honest about the thing they measure and neither is a person, and neither is a
+           join - a join from a card carries card:<id> in the referrer column. */
         if (req.method === 'GET') store.countShareView(card.id, isImg ? 'image' : 'page').catch(() => {});
         if (isImg) {
           res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': card.jpeg.length, 'Cache-Control': 'public, max-age=31536000, immutable' });
