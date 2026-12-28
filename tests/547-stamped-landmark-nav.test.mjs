@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { bodyOf } from './support/read-source.mjs';
 
 const map = readFileSync(fileURLToPath(new URL('../public/localmap.js', import.meta.url)), 'utf8');
 const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.url)), 'utf8');
@@ -18,6 +19,14 @@ assert.match(map, /const byName=!!\(nm&&String\(selected\.name\|\|''\)\.indexOf\
 assert.match(map, /const byRing=!!\(lb&&!selected\.vehicle&&!selected\.discovery&&!selected\.taxiArrival&&!selected\.pickup&&Math\.hypot\(selected\.x-lb\.x,selected\.z-lb\.z\)<=ring\+4\)/, /* #566 taxis and discoveries are spared */ 'with the base ring as the fallback');
 assert.match(map, /if\(byName\|\|byRing\)clear\(\);/, 'and it clears only when one of those matches');
 assert.match(app, /try \{ localMap\.clearStampedLandmark\(\); \} catch/, 'a successful stamp clears it');
-const at = app.indexOf("el.textContent = '+' + r.awarded + ' points");
-assert.ok(at > 0 && app.slice(at, at + 300).includes('clearStampedLandmark'), 'and it is cleared on the stamp response, not on arrival');
+/* THE WINDOW IS GONE (#1463). This read `app.slice(at, at + 300)` from the award line, which is a guess at how long the block is -
+   the exact failure tests/support/read-source.mjs was written about. A stamp that fails at the transport added two lines between
+   the award and the clear and the guess came up 40 characters short, so the test failed on a property that still held. The
+   property is the order inside the function: the clear is on the stamp response, after the award, and not in the catch. */
+const claim = bodyOf(app, 'async function claimStamp(');
+const awardAt = claim.search(/\.textContent = '\+' \+ r\.awarded \+ ' points/);
+const clearAt = claim.indexOf('clearStampedLandmark');
+const failAt = claim.indexOf('if (e && e.status)'); /* the failure branch, which is where a clear must NOT be: nothing was stamped */
+assert.ok(awardAt > 0, 'the award line is written on the stamp response');
+assert.ok(clearAt > awardAt && failAt > clearAt, 'and it is cleared on the stamp response, after the award and before the failure branch - not on arrival');
 console.log('547 stamped landmark: the nav bar stops pointing at a landmark already in the passport');
