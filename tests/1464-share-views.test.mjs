@@ -29,7 +29,13 @@ const imageAt = server.indexOf('image_views = image_views + 1');
 const pageAt = server.indexOf('page_views = page_views + 1');
 assert.ok(imageAt > methodAt && imageAt < nextMethodAt, 'an image fetch increments the image counter, inside countShareView');
 assert.ok(pageAt > methodAt && pageAt < nextMethodAt, 'a page open increments the page counter, inside countShareView');
-assert.ok(server.indexOf('/* a counter never breaks a card */', methodAt) > methodAt, 'and a failed increment is swallowed, never thrown at the request');
+/* #1464 the failure is counted, not just swallowed: a schema regression that dropped the column would zero both counters
+   forever, and a zero nobody can tell is broken reads as a real zero. Same shape as ipHashWrites. */
+assert.ok(server.indexOf('shareViewWrites.ok++', methodAt) > methodAt, 'a successful count is counted');
+assert.ok(server.indexOf('shareViewWrites.failed++', methodAt) > methodAt, 'and a failed one is counted too');
+assert.match(server, /const shareViewWrites = \{ ok: 0, failed: 0 \};/, 'the counters exist');
+assert.match(server, /ipHashWrites, shareViewWrites, joinRefusalWrites,/, 'and health carries them beside the join hash counters');
+assert.ok(!/throw/.test(server.slice(methodAt, nextMethodAt)), 'the method still never throws at the request');
 
 /* 3. THE ROUTE COUNTS, on a card that exists, on a GET, and tells the two events apart. */
 const routeAt = server.indexOf("parts[0] === 's' && parts.length === 2");
