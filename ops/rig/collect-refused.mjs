@@ -217,6 +217,10 @@ check(paused >= 1, 'the interception caught the collect (paused ' + paused + ', 
 check(hookErr.length === 0, 'every interception was answered rather than left hanging (err=' + JSON.stringify(hookErr) + ')');
 if (!passthrough) {
   check(refused >= 1, 'the collect was answered with ' + STATUS + ' (refused ' + refused + ')');
+  /* #1470a THE COUNT THAT MADE THE DELAY NECESSARY, as a check rather than a note: a restored gem the frame loop can collect again
+     immediately turns one refused collect into one per frame (45 in 12 s on the build that restored it at once). A fix that puts the
+     gem back without a hold goes red here, which is the whole point of measuring the attempts and not only the outcome. */
+  check(refused <= 8, 'attempts per refused collect stayed small: ' + refused + ' in the 12 s window (limit 8)');
   if (RESYNC_FAIL) check(resyncFailed >= 1, 'the resync that follows the refusal was failed at the transport (' + resyncFailed + ')');
   else check(resyncPassed >= 1, 'the resync that follows the refusal was let through (' + resyncPassed + ')');
 }
