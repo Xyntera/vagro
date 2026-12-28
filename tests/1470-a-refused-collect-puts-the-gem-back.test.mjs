@@ -58,31 +58,32 @@ test('a status the client has no branch for puts the gem back and says so', () =
   canary(unhandled.length, 100, 'the unhandled-status branch');
   assert.match(unhandled, /restorePickup\(p\);/, 'the gem goes back in the world');
   assert.match(unhandled, /refuse\('[^']*'/, 'and the player is told once, in words');
-  assert.match(unhandled, /state\._collectPaused = true;/, 'and the frame loop cannot re-collect it immediately (#1382/#1391)');
+  assert.match(unhandled, /state\._collectHoldUntil = Date\.now\(\) \+ COLLECT_RESTORE_MS;/, 'and the frame loop cannot re-collect it immediately (#1470a: the hold, not _collectPaused, which a successful request releases)');
   assert.ok(!/else if \(st !== 429\) state\.apiDown = true;/.test(app), 'the old silent one-liner is gone');
 });
 
-test('the gem comes back on a delay, so one refusal cannot become one per frame', () => {
-  /* #1470a MEASURED, AND THIS IS THE ASSERTION THAT KEEPS IT FROM COMING BACK. The pause above does not bound the retries: it is
-     released by any successful request (#1391) and on a 500 the resync that follows the refusal succeeds, so the gem restored on
-     the next frame is collected on the next frame. On the build that restored it immediately the probe counted 45 and then 54
-     refused collects in twelve seconds. A delay is what bounds it, and the count itself is asserted in the probe
-     (ops/rig/collect-refused.mjs, `attempts per refused collect stayed small`), because only a browser can count requests. */
+test('the gem comes back at once and the frame loop is held off it, so one refusal cannot become one per frame', () => {
+  /* #1470a MEASURED, AND THIS IS THE ASSERTION THAT KEEPS IT FROM COMING BACK. Restoring the gem with nothing holding the frame
+     loop meant the loop collected it again on the next frame: on the build that did that the probe counted 45, then 54, refused
+     collects in twelve seconds, against one before the fix. A delay alone did not fix it either - the gem was restored and eaten
+     inside the same frame, so it was never on screen at a 1 s sample. The hold is what does it, and it is the tree's own: the
+     collect guard already skips while `Date.now() < state._collectHoldUntil` (set after travel). The count itself is asserted in
+     the probe (ops/rig/collect-refused.mjs, `attempts per refused collect stayed small`), because only a browser can count
+     requests; this test holds the mechanism the count depends on. */
   const at = app.indexOf('else if (st !== 429) {');
   const end = app.indexOf('const okSync = await resyncPoints();', at);
   const unhandled = app.slice(at, end);
   canary(unhandled.length, 100, 'the unhandled-status branch');
-  const timerAt = unhandled.indexOf('setTimeout(');
-  const restoreAt = unhandled.indexOf('restorePickup(p)');
-  assert.ok(timerAt > 0, 'the restore is scheduled, not immediate');
-  assert.ok(restoreAt > timerAt, 'the first restore in this branch is inside the timer: timer at ' + timerAt + ', restore at ' + restoreAt);
+  assert.match(unhandled, /state\._collectHoldUntil = Date\.now\(\) \+ COLLECT_RESTORE_MS;/, 'the loop is held off the gem it just got back');
+  assert.match(unhandled, /restorePickup\(p\);/, 'and the gem is on screen immediately, not after a timer');
   const k = app.match(/const COLLECT_RESTORE_MS = (\d+);/);
-  assert.ok(k, 'the delay is a named constant, not a literal in the call');
+  assert.ok(k, 'the hold is a named constant, not a literal in the call');
   assert.ok(Number(k[1]) >= 2000, 'and it is long enough to bound the retries, not a token pause: ' + k[1] + ' ms');
-  /* the timer can outlive what it was restoring for: a different account, a different city, or a pickup list a later sync replaced */
-  assert.match(unhandled, /account !== state\.account/, 'the timer checks the account is still the same one');
-  assert.match(unhandled, /gen !== state\._cityGen/, 'and that the player is still in the city the gem belongs to');
-  assert.match(unhandled, /pickups\.indexOf\(p\) < 0/, 'and that the object is still in the world, so no invisible gem is made alive');
+  /* the mechanism only works because the loop honours it; a hold nobody reads is a number in a state object */
+  assert.match(app, /Date\.now\(\) < \(state\._collectHoldUntil \|\| 0\)/, 'the collect guard still consults the hold');
+  /* and it must not be `_collectPaused`: that is released by any successful request (#1391), which on a 500 is the resync that
+     follows this very refusal, so it bounds nothing on this path. */
+  assert.ok(!/state\._collectPaused = true;/.test(unhandled), 'the branch does not rely on the flag a successful request releases');
 });
 
 test('the sentence is the player\'s, not the operator\'s', () => {
