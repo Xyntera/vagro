@@ -47,7 +47,7 @@ import { str } from '../../safe-read.js';
 const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
 const TAG = 'fs' + Date.now().toString(36).slice(-5);
 const PORT = 9300 + Math.floor(Math.random() * 400);
-const SECONDS = Number(process.env.RIG_FS_SECONDS || 120);
+const SECONDS = Number(process.env.RIG_FS_SECONDS || 180); /* #1472c 180 s so the stop moment (last move + 30 s) is inside the window */
 const STEP = 5;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CHROME = '/usr/bin/google-chrome';
@@ -180,6 +180,9 @@ const surface = `JSON.stringify({
     }
     return out.slice(0, 10);
   })(),
+  cardSub: (() => { const s = document.getElementById('next-thing-sub'); return s ? (s.textContent || '').trim().slice(0, 60) : null; })(),
+  streak: (() => { const p = document.getElementById('streak-pill'); if (!p) return null; const cs = getComputedStyle(p);
+    return { text: (p.textContent || '').trim().slice(0, 40), hidden: !!p.hidden, display: cs.display, visibility: cs.visibility }; })(),
   nearPickup: (() => { const me = window.__lk.player; const ps = (window.__lk.pickups || []).filter(q => q.alive);
     let best = null; for (const q of ps) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (best === null || d < best) best = d; } return best === null ? null : +best.toFixed(1); })(),
 })`;
@@ -202,7 +205,9 @@ const snap = async (label) => {
   if (seen(j.hint)) visible.push('hint:"' + j.hint.text + '"');
   const cardUp = !!(j.card && !j.card.hidden && j.card.display !== 'none' && j.card.visibility !== 'hidden');
   const goLive = cardUp && j.cardGo && !j.cardGo.hidden && j.cardGo.display !== 'none' && !j.cardGo.disabled;
+  const streakUp = j.streak && !j.streak.hidden && j.streak.display !== 'none' && j.streak.visibility !== 'hidden' && j.streak.text;
   const row = { t: label, visible, instructions: j.instructions || [], controls: j.controls || [], goLive, nearPickup: j.nearPickup, toast: j.toast,
+    cardLine: j.card && j.card.text, cardSub: j.cardSub, streak: streakUp ? j.streak.text : null,
     points: j.points, collected: j.collected, moved: j.moved, x: j.x, z: j.z, body: j.body };
   rows.push(row);
   console.log('T' + label + ' ' + (visible.length ? visible.join(' | ') : '(none of the four named surfaces)')
@@ -225,6 +230,15 @@ await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'w', code: 'KeyW', windo
 let last = null;
 for (let s = 12; s <= SECONDS; s += STEP) { await sleep(STEP * 1000); last = await snap(s); }
 
+/* #1472c THE STOP MOMENT, and what would be LOST by not coming back. A player stops somewhere; the question this probe exists for is
+   what the screen offers at that moment that is worth keeping. Last movement + 30 s is the stop: before that they are still playing,
+   after it the session is over for any purpose a return decision cares about. */
+let lastMoveAt = null;
+for (let i = 1; i < rows.length; i++) {
+  const a = rows[i - 1], b = rows[i];
+  if (Math.abs(b.x - a.x) > 0.35 || Math.abs(b.z - a.z) > 0.35 || (!a.moved && b.moved)) lastMoveAt = b.t;
+}
+const stopRow = lastMoveAt == null ? null : (rows.find(r => r.t >= lastMoveAt + 30) || rows[rows.length - 1]);
 const visibleCount = rows.filter(r => r.visible.length).length;
 const firstVisible = rows.find(r => r.visible.length);
 const cardRows = rows.filter(r => r.visible.some(v => v.startsWith('card:')));
@@ -234,6 +248,17 @@ const firstAdvancing = rows.find(r => r.goLive || (r.nearPickup !== null && r.ne
 const quiet = rows.filter(r => !r.instructions.length).map(r => r.t);
 const firstInstruction = rows.find(r => r.instructions.length);
 const frames = fs.readdirSync(FRAME_DIR).filter(f => f.endsWith('.png')).length;
+console.log('AT THE STOP MOMENT ' + JSON.stringify(stopRow ? {
+  stopAt: stopRow.t, lastMoveAt,
+  cardLine: stopRow.cardLine || null, cardSub: stopRow.cardSub || null,
+  streak: stopRow.streak, points: stopRow.points, collected: stopRow.collected,
+  /* #1472c the count is READ from the card's own sub line, and null when the card is not up. The first version fell back to 0, which
+     said "no goals open" at a moment when the card had simply not appeared yet - a reading of the instrument reported as a fact about
+     the game, which is the mistake this probe has already made once. */
+  openGoals: (() => { if (!stopRow.cardLine) return null; const m = /([0-9]+) left today/.exec(stopRow.cardSub || ''); return m ? Number(m[1]) : null; })(),
+  cardUp: !!stopRow.cardLine,
+  namesTomorrow: /tomorrow/i.test((stopRow.cardLine || '') + ' ' + (stopRow.cardSub || '')),
+} : 'no stop moment inside the window'));
 console.log('SUMMARY ' + JSON.stringify({
   playerId, samples: rows.length, frames,
   withSomethingVisible: visibleCount,
