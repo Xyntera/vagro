@@ -322,6 +322,12 @@ async function initPostgres(databaseUrl) {
   /* #1433 WHAT THE SESSION WAS ACTUALLY GIVEN. A real returning session (jabbar, 22 days old, 3 min 27 s of walking, load 488 ms) left nothing to read about which goal it was offered or whether it was greeted, so every such report is a half-blind one. These four columns are the write the client now makes: the goal as offered, when it changed, when a goal was reached, and when the greeting drew. */
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS goal_offered text, ADD COLUMN IF NOT EXISTS goal_offered_at timestamptz, ADD COLUMN IF NOT EXISTS goal_changed_at timestamptz, ADD COLUMN IF NOT EXISTS goal_reached text, ADD COLUMN IF NOT EXISTS greeted_at timestamptz`);
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS last_screen text, ADD COLUMN IF NOT EXISTS last_ping_at timestamptz, ADD COLUMN IF NOT EXISTS ended_at timestamptz, ADD COLUMN IF NOT EXISTS previous_session_exists boolean not null default false`);
+  /* #1462s THE CARD'S OWN MARKS. The client has sent next_thing_seen / next_thing_tapped / next_thing_go_failed since #1462 and
+     the route accepted only offered/changed/reached/greeted, so every one of them answered 400 `unknown field` and the client
+     swallowed it: the card's measurement existed in the client, in the route and in the neighbourhood of these columns, and the
+     two vocabularies never met. Nothing about the card's fourth minute has ever been recorded. These are the columns those three
+     names write. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS next_thing_seen text, ADD COLUMN IF NOT EXISTS next_thing_seen_at timestamptz, ADD COLUMN IF NOT EXISTS next_thing_tapped text, ADD COLUMN IF NOT EXISTS next_thing_tapped_at timestamptz, ADD COLUMN IF NOT EXISTS next_thing_go_failed text, ADD COLUMN IF NOT EXISTS next_thing_go_failed_at timestamptz`);
   /* #598 one column, one write: did this account ever stamp a landmark. It is the cheapest fact that makes the whole existing
      population answerable, including every account that predates the session instrumentation. */
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS reached_stamp boolean not null default false`);
@@ -733,6 +739,11 @@ async function initPostgres(databaseUrl) {
     async markSessionGoal(playerId, sid, field, goal) {
       const sk = playerId + ':' + String(sid || '').slice(0, 24);
       const col = { offered: 'goal_offered', changed: 'goal_changed_at', reached: 'goal_reached', greeted: 'greeted_at' }[field];
+      /* #1462s the card's three marks, each its own column: `next_thing_tapped` means the button RAN (#1462e), so it cannot share
+         a column with the press that reached nothing. */
+      if ({ next_thing_seen: 1, next_thing_tapped: 1, next_thing_go_failed: 1 }[field]) {
+        return pool.query(`UPDATE funnel_sessions SET ${field}=$3, ${field}_at=COALESCE(${field}_at, now()) WHERE session_id=$1 AND player_id=$2`, [sk, playerId, String(goal || '').slice(0, 24)]);
+      }
       if (!col) return 'rejected';
       if (field === 'offered') return pool.query('UPDATE funnel_sessions SET goal_offered=$3, goal_offered_at=COALESCE(goal_offered_at, now()) WHERE session_id=$1 AND player_id=$2', [sk, playerId, String(goal || '').slice(0, 24)]);
       if (field === 'reached') return pool.query('UPDATE funnel_sessions SET goal_reached=$3 WHERE session_id=$1 AND player_id=$2', [sk, playerId, String(goal || '').slice(0, 24)]);
@@ -2096,7 +2107,7 @@ async function handleApi(req, res, url, parts) {
       if (!hit(sessionGoalRate, player.id, Date.now(), 60000, 30)) return send(res, 429, { error: 'too many session-goal writes' });
       const body = await readBody(req);
       const field = String(body.field || '');
-      if (!['offered', 'changed', 'reached', 'greeted'].includes(field)) return send(res, 400, { error: 'unknown field' });
+      if (!['offered', 'changed', 'reached', 'greeted', 'next_thing_seen', 'next_thing_tapped', 'next_thing_go_failed'].includes(field)) return send(res, 400, { error: 'unknown field' });
       /* #1434 AN ENUM, NOT A STRING. Slicing to 24 characters stored whatever a request claimed - `<svg onload=alert(1)>` fits
          in 22 - so the column could record a goal the game never offers. The five keys are the whole vocabulary. */
       const goal = body.goal == null ? null : String(body.goal);
