@@ -23,5 +23,12 @@ assert.ok(/\(cap - hi\) \+ ' numbered founder badges left\.'/.test(landing), 'ba
 assert.ok(!/\(cap - c\) \+ ' numbered founder badges left\.'/.test(landing), 'and no longer from the count');
 assert.ok(/founders-n'\)\.textContent = c \+ ' \/ ' \+ cap/.test(landing), 'the "so far" figure is still the count of people');
 
+/* #1471 THE SENTENCE, NOT ONLY THE CODE. Both comments in server.js described `highest` as the numbers still available, which is
+   the inverse of what it is: highest 416 means 416 taken, so 584 remain. The code and the page were right the whole time, so
+   nothing failed - which is exactly how a comment that reads backwards survives. This pins the direction of the sentence, because
+   the next reader's first act is to trust it. */
+assert.ok(!/highest[^.\n]{0,90}can still be taken/i.test(server), 'no comment describes highest as the numbers still available');
+assert.ok(/highest` is how many numbers are TAKEN/.test(server), 'the store comment says highest is the numbers taken');
+
 /* the per-player number is untouched: it is their own number, not a rank */
 assert.ok(/founder: fm\.get\(p\.id\) \|\| null/.test(server), 'the leaderboard still shows each player their own number');
