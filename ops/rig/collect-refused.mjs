@@ -1,0 +1,228 @@
+/* WHAT DOES THE PLAYER SEE WHEN A COLLECT IS REFUSED AND THE RESYNC THAT FOLLOWS CANNOT RUN?
+
+   Two things are measured together because they are one moment: the collect is refused by the server (a real status, a real
+   sentence), and the resync that is supposed to put the counter back on the server's number cannot reach the server either.
+   The collect path adds the pickup's points to the score BEFORE the POST (`setPoints(state.points + p.type.points)`), and the
+   only thing that takes them back is `await resyncPoints()` in the catch. If that resync fails, the question is what the
+   player is looking at: a number the server does not have, or the server's number.
+
+   WHAT IT MEASURES, on a marked rig account against production:
+     - the collect is refused with the status this run asks for (409 by default: a real refusal with a real sentence), and the
+       fulfil is recorded rather than assumed
+     - every resync during the window fails at the transport
+     - the score on screen at the end of the window against the server's own number
+     - whether anything on screen explains the refusal, and whether the pickup comes back
+     - whether anything corrects the score on its own once the network returns
+
+   IT ASSERTS, AND IT CAN FAIL. RIG_COLLECT_PATTERN set to a pattern that matches nothing is the red path: the collect is real,
+   it pays, and the same judge must find no defect. RIG_COLLECT_STATUS=429 runs the same judge on the rate-limit refusal.
+
+   Runs on a marked rig account and changes nothing a player sees. */
+
+import { spawn } from 'node:child_process';
+import { markHeaders } from './lib/mark.mjs';
+import { str } from '../../safe-read.js';
+
+const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
+const CITY = process.env.RIG_CITY || 'mumbai';
+const STATUS = Number(process.env.RIG_COLLECT_STATUS || 409); /* 0 = let everything through: the control run, where the same judge must find no defect */
+const TAG = 'cf' + Date.now().toString(36).slice(-5);
+const PORT = 9300 + Math.floor(Math.random() * 400);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const CHROME = '/usr/bin/google-chrome';
+
+const args = [
+  '--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--mute-audio',
+  '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader',
+  '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+  '--window-size=412,915', `--remote-debugging-port=${PORT}`, 'about:blank',
+];
+
+const chrome = spawn(CHROME, args, { stdio: ['ignore', 'ignore', 'ignore'] });
+process.on('exit', () => { try { chrome.kill('SIGKILL'); } catch {} });
+
+async function wsUrl() {
+  for (let i = 0; i < 60; i++) {
+    try { const r = await fetch(`http://127.0.0.1:${PORT}/json/version`); const j = await r.json(); if (j.webSocketDebuggerUrl) return j.webSocketDebuggerUrl; } catch {}
+    await sleep(250);
+  }
+  throw new Error('chrome did not open a debugging port');
+}
+
+const ws = new WebSocket(await wsUrl());
+await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+let seq = 0;
+const pending = new Map();
+const collectRequests = [];
+const resyncRequests = [];
+const exceptions = [];
+ws.onmessage = (m) => {
+  let msg; try { msg = JSON.parse(m.data); } catch { return; }
+  if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); return; }
+  if (msg.method === 'Network.requestWillBeSent') {
+    const u = msg.params.request.url.replace(BASE, '');
+    if (/\/collect$/.test(u)) collectRequests.push(msg.params.request.method + ' ' + u);
+    if (/\/api\/players\/[^/?]+$/.test(u) && msg.params.request.method === 'GET') resyncRequests.push(msg.params.request.method + ' ' + u);
+  }
+  if (msg.method === 'Runtime.exceptionThrown') exceptions.push(String((msg.params.exceptionDetails && msg.params.exceptionDetails.text) || '').slice(0, 140));
+};
+const send = (method, params = {}, sessionId) => new Promise((res, rej) => {
+  const id = ++seq;
+  pending.set(id, (msg) => (msg.error ? rej(new Error(method + ': ' + msg.error.message)) : res(msg.result)));
+  ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+});
+
+const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+const S = (m, p) => send(m, p, sessionId);
+
+const headers = markHeaders(TAG);
+await S('Network.enable');
+await S('Network.setExtraHTTPHeaders', { headers });
+await S('Page.enable');
+await S('Runtime.enable');
+await S('Log.enable');
+
+const evaluate = async (expression) => {
+  const r = await S('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  if (r.exceptionDetails) return 'THREW ' + String(r.exceptionDetails.text || '').slice(0, 140);
+  return r.result && r.result.value;
+};
+
+/* the two behaviours, both recorded: a refused collect is answered with the status and the sentence the server would send, and
+   every resync is failed at the transport. `refused` and `resyncFailed` are the proof this run did what it claims. */
+let paused = 0, refused = 0, resyncFailed = 0;
+const hookErr = [];
+let armed = true;
+const baseHandler = ws.onmessage;
+ws.onmessage = (m) => {
+  let msg; try { msg = JSON.parse(m.data); } catch { return baseHandler(m); }
+  if (msg.method === 'Fetch.requestPaused') {
+    paused++;
+    const url = msg.params.request.url;
+    const isCollect = /\/collect$/.test(url);
+    /* ONLY the collect and the player read are touched: a pattern wide enough to catch the ping would make the whole session
+       offline and the score comparison would be measuring the wrong failure */
+    const isPlayerRead = /\/api\/players\/[^/?]+$/.test(url) && msg.params.request.method === 'GET';
+    if (!armed || !(isCollect || isPlayerRead)) { send('Fetch.continueRequest', { requestId: msg.params.requestId }, sessionId).catch((e) => hookErr.push('continue ' + str(e, 'message').slice(0, 40))); return; }
+    if (isCollect && STATUS === 0) { send('Fetch.continueRequest', { requestId: msg.params.requestId }, sessionId).catch((e) => hookErr.push('continue ' + str(e, 'message').slice(0, 40))); return; }
+    if (isCollect) {
+      const body = Buffer.from(JSON.stringify({ error: STATUS === 429 ? 'collecting too fast' : 'someone got there first' })).toString('base64');
+      send('Fetch.fulfillRequest', { requestId: msg.params.requestId, responseCode: STATUS, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body }, sessionId)
+        .then(() => { refused++; }).catch((e) => hookErr.push('fulfil ' + str(e, 'message').slice(0, 40)));
+    } else {
+      send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }, sessionId)
+        .then(() => { resyncFailed++; }).catch((e) => hookErr.push('fail ' + str(e, 'message').slice(0, 40)));
+    }
+    return;
+  }
+  baseHandler(m);
+};
+
+const pattern = process.env.RIG_COLLECT_PATTERN || '*/api/players/*';
+const problems = [];
+const check = (ok, msg) => { if (!ok) problems.push(msg); console.log((ok ? 'CHECK ok   ' : 'CHECK FAIL ') + msg); };
+
+await S('Page.navigate', { url: BASE + '/play?capture' });
+await sleep(12000);
+const pressed = await evaluate(`(() => { const box = document.getElementById('ob-adult'); if (box) { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); }
+  const join = document.getElementById('ob-join'); if (!join) return 'no #ob-join'; const r = join.getBoundingClientRect();
+  return JSON.stringify({ x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }); })()`);
+if (pressed && pressed.startsWith('{')) {
+  const b = JSON.parse(pressed);
+  for (const type of ['mousePressed', 'mouseReleased']) { await S('Input.dispatchMouseEvent', { type, x: b.x, y: b.y, button: 'left', clickCount: 1 }); await sleep(120); }
+}
+let session = null;
+for (let i = 0; i < 45; i++) {
+  await sleep(1000);
+  const s = await evaluate(`JSON.stringify({ stage: window.__game && window.__game.state ? window.__game.state.stage : null,
+    id: window.__game && window.__game.state && window.__game.state.account ? window.__game.state.account.playerId : null, lk: !!window.__lk })`);
+  if (typeof s === 'string' && s.startsWith('{')) { const j = JSON.parse(s); if (j.stage === 'play' && j.id && j.lk) { session = j; break; } }
+}
+check(!!session, 'a joined session with a player id exists: ' + JSON.stringify(session));
+if (!session) { console.log('PROBE FAILED: no session'); process.exit(1); }
+const playerId = session.id;
+
+await evaluate(`window.__lk.loadCity(${JSON.stringify(CITY)})`);
+await sleep(11000);
+/* the score the server holds before anything is collected, so the comparison later is against a number, not an assumption */
+const before = await evaluate(`(async () => { const acc = window.__game.state.account;
+  try { const r = await fetch('/api/players/' + acc.playerId, { headers: { Authorization: 'Bearer ' + acc.token } }); const j = await r.json();
+    return JSON.stringify({ status: r.status, points: j && j.player ? j.player.points : null, screen: window.__game.state.points }); } catch (e) { return 'THREW ' + String(e && e.message).slice(0, 60); } })()`);
+console.log('BEFORE ' + before);
+
+await S('Fetch.enable', { patterns: [{ urlPattern: pattern, requestStage: 'Request' }] });
+
+/* stand on a real pickup: the collect fires from the game's own proximity code, not from a call to onCollect */
+const tele = await evaluate(`(() => { const me = window.__lk.player, ps = (window.__lk.pickups || []).filter(q => q.alive && q.slot !== null);
+  if (!ps.length) return 'no live pickups';
+  const near = ps.map(q => ({ q, d: Math.hypot(q.x - me.x, q.z - me.z) })).sort((a, b) => a.d - b.d)[0];
+  me.x = near.q.x; me.z = near.q.z;
+  return JSON.stringify({ pickup: { x: +near.q.x.toFixed(1), z: +near.q.z.toFixed(1), d: +near.d.toFixed(1), slot: near.q.slot, item: near.q.type && near.q.type.name, points: near.q.type && near.q.type.points }, city: window.__game.state.city }); })()`);
+console.log('TELEPORT ' + tele);
+
+const snaps = [];
+for (let i = 0; i < 12; i++) {
+  await sleep(1000);
+  const s = await evaluate(`(() => { const st = window.__game.state;
+    const panel = document.getElementById('collect-recovery');
+    return JSON.stringify({ t: ${i + 1}, screen: st.points, apiDown: !!st.apiDown, paused: !!st._collectPaused,
+      panel: panel ? { hidden: !!panel.hidden, text: (panel.innerText || '').replace(/\\s+/g, ' ').slice(0, 160) } : null,
+      toast: (document.querySelector('#toasts') || {}).innerText || '',
+      alive: (window.__lk.pickups || []).filter(q => q.alive).length }); })()`);
+  if (typeof s === 'string' && s.startsWith('{')) snaps.push(JSON.parse(s));
+}
+const last = snaps[snaps.length - 1] || {};
+const screenPoints = snaps.map((s) => s.screen);
+const toastText = snaps.map((s) => s.toast || '').join(' | ');
+const panelText = snaps.map((s) => (s.panel && !s.panel.hidden ? s.panel.text : '')).filter(Boolean).join(' | ');
+const told = /not saved|offline|too fast|try again|could not|couldn't|paused|someone got there first|refused|slow down/i.test(toastText + ' ' + panelText);
+
+/* the network comes back: does anything put the score on the server's number without a reload? */
+armed = false;
+const resyncBefore = resyncRequests.length;
+await sleep(10000);
+const after = await evaluate(`(async () => { const acc = window.__game.state.account;
+  try { const r = await fetch('/api/players/' + acc.playerId, { headers: { Authorization: 'Bearer ' + acc.token } }); const j = await r.json();
+    return JSON.stringify({ status: r.status, serverPoints: j && j.player ? j.player.points : null, screenPoints: window.__game.state.points }); } catch (e) { return 'THREW ' + String(e && e.message).slice(0, 60); } })()`);
+await S('Fetch.disable');
+
+console.log('SNAP-LAST ' + JSON.stringify(last));
+console.log('SCREEN POINTS OVER TIME ' + JSON.stringify(screenPoints));
+console.log('TOASTS ' + JSON.stringify(toastText.slice(0, 220)));
+console.log('PANEL ' + JSON.stringify(panelText.slice(0, 220)));
+console.log('COLLECT REQUESTS ' + JSON.stringify(collectRequests));
+console.log('RESYNCS ' + resyncRequests.length + ' (before lift ' + resyncBefore + ')');
+console.log('AFTER LIFT ' + after);
+console.log('EXCEPTIONS ' + JSON.stringify(exceptions.slice(0, 3)));
+
+const passthrough = STATUS === 0;
+check(paused >= 1, 'the interception caught the collect (paused ' + paused + ', pattern ' + pattern + ')');
+check(hookErr.length === 0, 'every interception was answered rather than left hanging (err=' + JSON.stringify(hookErr) + ')');
+if (!passthrough) {
+  check(refused >= 1, 'the collect was answered with ' + STATUS + ' (refused ' + refused + ')');
+  check(resyncFailed >= 1, 'the resync that follows the refusal was failed at the transport (' + resyncFailed + ')');
+}
+
+const a = (() => { try { return JSON.parse(after); } catch { return {}; } })();
+const peak = Math.max(...screenPoints.filter((n) => typeof n === 'number'), 0);
+const endScreen = typeof last.screen === 'number' ? last.screen : null;
+const serverPoints = a.serverPoints;
+const defect = [];
+const beforePoints = (() => { try { return JSON.parse(before).points; } catch { return null; } })();
+if (passthrough) {
+  /* the control: a real collect. The judge must find nothing wrong here, or it is measuring its own instrument. */
+  if (!(serverPoints > beforePoints)) defect.push('control run: the collect did not pay (' + beforePoints + ' -> ' + serverPoints + ')');
+} else {
+  if (serverPoints != null && endScreen != null && endScreen !== serverPoints) defect.push('the score on screen was ' + endScreen + ' while the server held ' + serverPoints + ' for the whole window');
+  if (!told) defect.push('nothing on screen explained the refusal (toasts and the recovery panel were empty of any sentence about it)');
+  if (serverPoints != null && typeof a.screenPoints === 'number' && a.screenPoints !== serverPoints) defect.push('and 10 s after the network came back the screen still read ' + a.screenPoints + ' against the server\'s ' + serverPoints + ' (no correction without a reload)');
+}
+
+console.log('RESULT ' + JSON.stringify({ playerId, city: CITY, status: STATUS, paused, refused, resyncFailed, peak, endScreen, serverPoints, told, afterLiftScreen: a.screenPoints }));
+if (problems.length) { console.log('PROBE FAILED ' + problems.length + ': ' + problems.join(' | ')); process.exit(1); }
+console.log(defect.length ? 'DEFECT CONFIRMED: ' + defect.join(' | ')
+  : passthrough ? 'NO DEFECT: control run, a real collect paid and the score is the server\'s'
+  : 'NO DEFECT: the player was told, and the score ended on the server\'s number');
+console.log('DONE tag=' + TAG + ' player=' + playerId);
+process.exit(0);
