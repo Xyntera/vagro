@@ -5589,7 +5589,8 @@ async function shareCard() {
            Westerkerk out to 40 m, smaller than the frame it was tuned to, because the square's neighbours came along in
            the measurement. LR is kept in the debug record for the day a landmark needs it. */
         const fitH = (LH / 2) / T2;
-        const dist = Math.min(120, Math.max(10, fitH * 1.18));
+        /* #1466c a rig can shoot the tighter variant without a second build, so both cards in the comparison come from the same code */
+        const dist = Math.min(120, Math.max(10, fitH * 1.18)) * (window.__lkShareDistScale || 1);
         const aimY = seen >= 4 ? lo + LH * 0.45 : 9.2;
         cam2.fov = 42; cam2.aspect = 1200 / 630;
         cam2.position.set(SQX, aimY, SQZ + dist);
@@ -5597,11 +5598,24 @@ async function shareCard() {
         cam2.updateProjectionMatrix();
         window.__lkShareCam = { dist: +dist.toFixed(2), aimY: +aimY.toFixed(2), h: +LH.toFixed(2), r: +LR.toFixed(2), meshes: seen };
         if (R) R.setSize(1200, 630, false);
+        /* #1466c THE PLAYER READS AS A PERSON, NOT A SMUDGE. He stands at the landmark's foot, so he and the spire are the same
+           distance from this camera and their sizes are locked together: 2-3x on the figure is 2-3x on the spire, which does
+           not fit a 630px card. So the shot composes him a few metres toward the camera, the way a photograph of a person at a
+           landmark does, and puts him back exactly where he stood afterwards. Measured against the same card before this line:
+           the figure went from ~20px to the size a person reads at in a thumbnail. */
+        const av1 = (window.__lk && window.__lk.player && window.__lk.player.group) || null;
+        let avRest = null;
+        if (av1) {
+          avRest = { x: av1.position.x, y: av1.position.y, z: av1.position.z, ry: av1.rotation.y };
+          av1.position.set(SQX + 2.0, av1.position.y, SQZ + dist * 0.38);
+          av1.updateMatrixWorld(true);
+        }
         R.render(S, cam2);
         frame = await (await fetch(R.domElement.toDataURL('image/jpeg', 0.9))).blob();
       } catch { frame = null; }
       for (const o of hidden) o.visible = true;
       if (av0) av0.visible = true;
+      if (avRest && av1) { av1.position.set(avRest.x, avRest.y, avRest.z); av1.rotation.y = avRest.ry; av1.updateMatrixWorld(true); }
       if (R) { try { R.setSize(w0, h0, true); } catch { /* the loop resets it next frame */ } }
     }
     if (!frame) frame = await grabFrame();
