@@ -1290,6 +1290,7 @@ function renderSettings() {
   document.querySelectorAll('#panel-settings [data-t]').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
   { const on = lowData(); const b = $('st-lowdata'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; b.classList.toggle('is-on', on); } }
   const hb = $('st-hints'); if (hb) { const on = prefGet('hints', 'off') === 'on'; hb.textContent = on ? 'On' : 'Off'; hb.setAttribute('aria-pressed', String(on)); hb.classList.toggle('is-on', on); }
+  const gb = $('st-pill'); if (gb) { const on = prefGet('goalpill', 'off') === 'on'; gb.textContent = on ? 'On' : 'Off'; gb.setAttribute('aria-pressed', String(on)); gb.classList.toggle('is-on', on); } /* #1465 */
   const s = $('st-sound'); s.textContent = state.muted ? 'Off' : 'On'; s.setAttribute('aria-pressed', String(!state.muted)); s.classList.toggle('is-on', !state.muted);
   { const v = prefGet('vol', VOL_DEFAULT); document.querySelectorAll('#panel-settings [data-vol]').forEach(b => { const on = b.dataset.vol === v; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }); } /* #198 */
 }
@@ -1571,6 +1572,12 @@ function _fgTickStart() {
 }
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
+  /* #1465 GLAQZ, 8:30am 28 Dec: "Remove the arrow mark shit visit another city etc all shit make it like a setting turn off
+     default shit". The pill that floats over the world - "Visit another city ›", and the mission steps it carries - is off by
+     default and lives in Settings. His standing taste is one line and no pop-up text over the world; this was the one overlay
+     that appeared unbidden and could not be turned off. Nothing is removed: the mission still runs, the map and the travel panel
+     still work, the pill still appears for anyone who switches it on. */
+  if (prefGet('goalpill', 'off') !== 'on') { if (!el.hidden) el.hidden = true; return; }
   /* #378 the second nudge: a player who has not moved for 25 s gets the pill's count turned into a direction. 25 s is chosen
      against the two beats already on screen - the walk card changes its line at 8 s (#366) - so the hint gets ~17 s alone
      before the instruction escalates, and both fit inside the 45 s hunt handover. Movement clears it on the next pass. */
@@ -7833,6 +7840,7 @@ function boot() {
   $('st-sound').onclick = () => { $('btn-mute').onclick(); prefSet('muted', state.muted ? '1' : '0'); renderSettings(); };
   $('st-lowdata').onclick = () => { prefSet('lowdata', lowData() ? '0' : '1'); sizeRenderer(); renderSettings(); };
   $('st-hints').onclick = () => { prefSet('hints', prefGet('hints', 'off') === 'on' ? 'off' : 'on'); renderSettings(); };
+  { const gb = $('st-pill'); if (gb) gb.onclick = () => { prefSet('goalpill', prefGet('goalpill', 'off') === 'on' ? 'off' : 'on'); renderSettings(); try { syncFirstGoal(); } catch (e) {} }; } /* #1465 the pill appears the moment it is switched on, without a reload */
   $('st-help').onclick = () => setPanel('help');
   fetch('/api/build').then(r => r.json()).then(d => { const e = $('st-build'); if (e) e.textContent = String(d.build || 'dev'); }).catch(() => { const e = $('st-build'); if (e) e.textContent = 'unknown'; }); /* QA: which commit is live */
   document.querySelectorAll('#panel-settings [data-q]').forEach(b => b.onclick = () => { prefSet('quality', b.dataset.q); sizeRenderer(); renderSettings(); });
