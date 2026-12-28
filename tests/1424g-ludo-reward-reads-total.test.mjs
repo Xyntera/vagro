@@ -18,6 +18,7 @@
    one, which is the safe direction but not the right one. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { bodyOf } from './support/read-source.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -38,12 +39,14 @@ test('the only additions to a client total are the two known ones, each with its
   const adds = [...app.matchAll(/state\.points\s*\+/g)];
   /* the message carries the evidence, so a red result shows what was added instead of inviting someone to change the 2 to a 3 */
   assert.equal(adds.length, 2, 'exactly two client-side additions to the total exist; found: ' + JSON.stringify(adds.map(m => app.slice(Math.max(0, m.index - 60), m.index + 80))));
-  const at = adds.map(m => m.index);
-  /* 1. the optimistic collect, corrected in the same function by the server's own number */
-  const collect = app.slice(at[0] - 400, at[0] + 2400);
+  /* THE FUNCTION, NOT A WINDOW AROUND THE ADD (#1463b). These two reads were `app.slice(at - 400, at + 2400)` and
+     `at + 200` - guessed lengths, the same shape tests/support/read-source.mjs was written about. The collect add gained a
+     comment and a credit record, the correction fell outside the 2400, and this failed on a property that still held. Read the
+     function that holds the add instead: bodyOf brace-matches it, so an honest edit inside it cannot move the target out. */
+  const collect = bodyOf(app, 'async function onCollect(');
   assert.match(collect, /setPoints\(r\.player\.points\)/, 'the collect add is corrected by the collect response');
   /* 2. the offline join fallback, which has no server to ask */
-  const join = app.slice(at[1] - 400, at[1] + 200);
+  const join = bodyOf(app, 'async function join(');
   assert.match(join, /state\.apiDown\s*=\s*true/, 'the join add is the local-only path where the api is down');
 });
 
