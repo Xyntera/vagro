@@ -5539,7 +5539,8 @@ async function shareCard() {
       const hidden = [];
       try {
         const cam2 = C.clone();
-        if (av0) av0.visible = false;
+        /* #1466 THE CHARACTER STAYS IN THE FRAME. This line hid the avatar so the card was a photograph of a building; the point of
+           a share is a photograph of a player standing in a place. The restore below still puts it back exactly as it was. */
         S.traverse(o => {
           if (!o.isMesh || !o.visible) return;
           const m = o.material;
@@ -7488,8 +7489,12 @@ function renderPassport() {
     }
     if (c.id === state.city && got[c.id]) {
       const row = document.createElement('div'); row.className = 'lk-share-row';
+      /* #1466 THE LABEL PROMISED A SHARE AND THE BUTTON RE-OPENED THE CARD. A control whose name says one thing and whose action
+         does another is the same class as a card claiming a passport the server had no row for: the player presses "Share this
+         card" expecting to share and gets the card back. It shares now - the row only exists for the city you are standing in,
+         so shareCard()'s own state.city is this row's city. */
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-btn lk-btn-ghost'; b.textContent = 'Share this card';
-      b.addEventListener('click', () => { reopenStampCard(); });
+      b.addEventListener('click', () => { try { setPanel('none'); } catch (e) {} shareCard(); });
       row.append(b); d.append(row);
     }
     li.appendChild(d); list.appendChild(li);
