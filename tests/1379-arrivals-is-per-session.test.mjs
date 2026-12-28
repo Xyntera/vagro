@@ -19,10 +19,16 @@ const stmt = server.slice(create, server.indexOf('`)', create));
 assert.match(stmt, /arrivals \(session_id text primary key/, 'arrivals is keyed on session_id');
 assert.ok(!/player_id text primary key/.test(stmt), 'and not on player_id');
 
-/* what the document says, in the same words as the schema */
-assert.ok(!/one row per player\*\*, the social record/.test(funnel), 'the document no longer calls arrivals one row per player');
-assert.match(funnel, /\*\*one row per session\*\*, keyed on `session_id`/, 'it says one row per session');
-assert.match(funnel, /#1379 corrects this line/, 'and it says the line was corrected, so a reader who remembers the old wording knows');
+/* what the document says, and now it has to say BOTH facts, because the first version of this test pinned only one of them.
+   #1379 was right that the schema keys on session_id and wrong to conclude that the table holds one row per session: the
+   join path writes the player id into that column (server.js:693, `VALUES ($1,$1,...)` with ON CONFLICT DO NOTHING), and on
+   28 Dec 2026 the table measured 983 rows, 979 players, 966 of them with session_id = player_id. A document that says
+   "one row per session" makes a reader divide by visits; a document that says "one row per player" hides why the column is
+   called session_id. It says both, and it names the write that makes them both true. */
+assert.match(funnel, /keyed on `session_id`/, 'it names the column the schema keys on');
+assert.match(funnel, /one row per player, written at the join/, 'and says what the column actually holds');
+assert.match(funnel, /recordArrival/, 'naming the write that fills session_id with the player id');
+assert.match(funnel, /counts players who joined, never visits/, 'and the consequence for anyone reading the number');
 assert.ok(!/It must never be keyed\s*per session/.test(funnel), 'and the instruction that contradicted the schema is gone');
 
 console.log('1379 arrivals: schema keys on session_id, and the document says so');
