@@ -600,6 +600,10 @@ async function initPostgres(databaseUrl) {
         if (!up.rows[0].test_marker && Number(points) > 0) {
           await c.query('INSERT INTO city_points (player_id, city, points) VALUES ($1,$2,$3) ON CONFLICT (player_id, city) DO UPDATE SET points = city_points.points + $3', [playerId, up.rows[0].city, Number(points)]);
         }
+        /* #1489 EVERYTHING THAT WAS PAID IS COUNTED, in the same transaction. The award above and this row commit together, so a
+           failure here rolls the payout back and the client gets an error it can retry - instead of the player being paid and the
+           pill staying dark, which is the failure the morning was spent removing, arriving from the other side. */
+        if (day) await c.query(`INSERT INTO kept_days (player_id, day, stamps) VALUES ($1,$2,1) ON CONFLICT (player_id, day) DO UPDATE SET stamps = kept_days.stamps + 1`, [playerId, day]);
         await c.query('COMMIT');
         return { first: true, total: Number(up.rows[0].points) };
       } catch (e) { try { await c.query('ROLLBACK'); } catch { /* best effort */ } throw e; } finally { c.release(); }
@@ -635,7 +639,7 @@ async function initPostgres(databaseUrl) {
     /* #241 the stamp row and the points move together or not at all. The old order inserted the row and paid afterwards, so
        a failed payout left a stamped city with no points, and the retry paid nothing because the row was already there -
        there is no DELETE for a stamp anywhere, so that loss was permanent. One transaction, both writes, same reward. */
-    async claimStampPaid(playerId, city, points) {
+    async claimStampPaid(playerId, city, points, day) { /* #1489 the day row is written in the SAME transaction as the award */
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
@@ -1343,6 +1347,7 @@ const joinViewMap = new Map(); /* #1424j per-address bucket for the pre-Play eve
 const JOIN_GLOBAL_MAX = Number(process.env.JOIN_GLOBAL_MAX) || 3000;
 const joinGlobalRate = new Map();
 const joinRefused = { bucket: 0, global: 0 };
+let dayWriteFailed = 0; /* #1489 a day row that did not land after a paid collect: counted, logged, and visible on /api/health */
 const joinShadow = { seen: 0 };
 const clientErrRate = new Map(), clientErrors = []; /* #21 */
 // ping write-amplification protection: every allowed ping is a store read + write, so bound them.
@@ -2188,10 +2193,10 @@ async function handleApi(req, res, url, parts) {
       if (!here) return send(res, 409, { error: 'Walk up to the landmark in ' + ((CITIES.find(c => c[0] === city) || [])[1] || city) + ' to stamp it.' });
       /* #241 one call: the row and the payout are the same transaction, so a failed payout can never leave a stamped city
          that paid nothing. A retry after a real failure now pays, because the row was rolled back with it. */
-      const claim = await store.claimStampPaid(player.id, city, STAMP_POINTS);
+      const claim = await store.claimStampPaid(player.id, city, STAMP_POINTS, dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000));
       let stampsEver = null; try { stampsEver = await store.stampsCount(player.id); } catch { /* the award never depends on a count */ }
       if (!claim.first) return send(res, 200, { ok: true, awarded: 0, stampsEver, points: claim.total == null ? (Number(player.points) || 0) : claim.total });
-      try { await store.bumpDay(player.id, dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), { stamps: 1 }); } catch { /* #1480 a stamp is a goal, and the day records the one the server paid for */ }
+      /* the day row was written inside the claim's transaction (#1489); nothing is written here */
       return send(res, 200, { ok: true, awarded: STAMP_POINTS, stampsEver, points: claim.total == null ? Number(player.points) + STAMP_POINTS : claim.total });
     }
     if (action === 'postcards-report') { /* #373 one tap from the card; two reports hide it */
@@ -2828,7 +2833,8 @@ async function handleApi(req, res, url, parts) {
       citySeenAt.set(player.id, { city: player.city || 'kerala', t: Date.now() });
       await store.putPlayer(player);
       /* #313 firstGot is built where the writes happen, never from the request body. */
-      return send(res, 200, { exploringTogether: await presence.count(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, streak: streakNow != null ? streakNow : (Number(player.streak) || 0), keptDay: keptDayNow, today: todayNow || dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), firstGot }); /* #1486 AND SO IS THE STREAK. It was sent only by the ping that changed it, so a client that did not make that ping - a second tab, or
+      return send(res, 200, { exploringTogether: await presence.count(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, streak: streakNow != null ? streakNow : (Number(player.streak) || 0), keptDay: keptDayNow != null ? keptDayNow : (player.lastDay || null), today: todayNow || dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), firstGot }); /* #1488 AND SO IS THE KEPT DAY. It rode only the reply that changed the streak, so a second tab - or a client that did not make that ping - held a stale `keptDay` and read the day as open while the server had it kept. Same shape as the streak below.
+         #1486 AND SO IS THE STREAK. It was sent only by the ping that changed it, so a client that did not make that ping - a second tab, or
          a session whose goal was earned by another request - never learned the number and never painted the pill. Both now ride every
          reply. #1481 the day is sent on EVERY ping, not only on the one that moved the streak: the client keys the day's goal counts to it, and a client that only heard the day when the number moved would file the new day's goals under yesterday */
     }
@@ -2996,7 +3002,12 @@ async function handleApi(req, res, url, parts) {
       await recordCollectTotals(store, player, cityId, value, weekKey(), m => console.log(m));
       /* #1480 the collect that finishes a goal is the one the SERVER paid for. The day's collect count is written here, from the
          award, so the fifth awarded collect is what keeps the day - not a count the client kept in localStorage. */
-      try { await store.bumpDay(player.id, dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), { collects: 1 }); } catch { /* a day count must never fail a collect */ }
+      /* #1489 A SWALLOWED WRITE IS THE SAME DEFECT AS A RULE THE CLIENT CAN ASSERT. The points are already paid at this line, so a
+         failure here cannot fail the request without lying about the payout - but it must not be invisible either. It is counted and
+         logged, and the remaining gap is named: the collect award and this row are still two statements, so a crash between them
+         leaves a paid collect with no day. Making them one transaction is the next change on this path. */
+      try { await store.bumpDay(player.id, dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), { collects: 1 }); }
+      catch (e) { dayWriteFailed++; console.log('[kept] collect day write failed: ' + (str(e, 'code') || 'no-code')); }
       return send(res, 200, Object.assign({ player: publicPlayer(player), gained: value }, slotInfo || {}));
     }
     if (req.method === 'POST' && action === 'badges' && parts[4] === 'attest') { /* short-lived signed permission to claim a badge with the verified wallet; no gas, no funds */
@@ -3326,7 +3337,7 @@ async function handleApi(req, res, url, parts) {
        constants that need nothing from the database - so a dashboard scraping `voice` or `legacyMode` during an outage got
        `undefined` for values that were sitting in memory. Only `unmarkedQaNamed` genuinely requires the database, so only it is
        absent on a failing body, and the note says exactly that. */
-    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, ...legacyCounter.report() };
+    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
     if (!db.ok) {
       return send(res, healthStatus(db), { ok: false, ...shared, unmarkedQaNamed: null, note: 'the database did not answer inside the budget; every field above is served from memory, and unmarkedQaNamed is the only one that needs the database, so it is null rather than guessed' });
     }
