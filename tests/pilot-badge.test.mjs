@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { localServer } from './support/local-server.mjs';
 
 test('pilot-badge', async t => {
-  const B = await localServer(t, { env: { TRAVEL_PRESENCE_MS: '0' } });
+  const B = await localServer(t, { env: { TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '6000' } });
   const H = { 'content-type': 'application/json' };
   const j = async (p, o) => { const r = await fetch(B + p, o); return { s: r.status, b: await r.json().catch(() => ({})) }; };
   const A = (t, b) => ({ method: 'POST', headers: Object.assign({ authorization: 'Bearer ' + t }, H), body: JSON.stringify(b || {}) });

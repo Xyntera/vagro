@@ -25,7 +25,7 @@ let PORT = 8951 + (process.pid % 9);
 
 async function boot(dataFile) {
   PORT += 1;
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: dataFile, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0' });
+  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: dataFile, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '6000' });
   delete env.DATABASE_URL;
   const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
   const B = 'http://127.0.0.1:' + PORT;
