@@ -8,14 +8,20 @@
 # at exit=124 with VERDICT=NO-LINE on a tree whose suite was 928 of 928 green. The suite got slower because it got honest, so the budget
 # is re-derived rather than treated as fixed - and the gate now prints `suite=<duration>s limit=<this number>s` on every run, so the next
 # increase is a visible decision and never a quiet absorption. Do not raise this again without a measurement in the same change.
+# #1510 THE LIMIT SAYS WHERE IT CAME FROM. `${SUITE_TIMEOUT:-360}` is an override path, and the one an operator reaches for under
+# pressure is the one nobody can see in the output. Every line that prints the limit prints `(default)` or `(env)` beside it, so an
+# override announces itself in the output it produces instead of being absorbed silently.
+SUITE_LIMIT_SRC=$([ -n "${SUITE_TIMEOUT:-}" ] && echo env || echo default)
 SUITE_TIMEOUT=${SUITE_TIMEOUT:-360}
 # #1424zh A BOX CONSTRAINT, measured on 2026-12-23: this box has 2 GB of memory, the suite takes ~95 s alone, and a headless
 # Chrome running alongside it (a rig, or any browser test) pushes the run past SUITE_TIMEOUT and the gate stops with exit=124.
 # That happened once and looked like a flake in a test that was fine. So: never run the gate and a rig at the same time, and treat
 # any suite timeout here as a contention question BEFORE a code question.
-# #482 SUITE_TIMEOUT is per invocation, not the gate's ceiling. There are two passes (the all-cities pass and the main suite), so
-# the worst case for the gate is 2 x SUITE_TIMEOUT = 360 s. A gate that blocks on failure may take that long; do not read the
-# number below as the bound on the whole gate.
+# #482 SUITE_TIMEOUT is per invocation, not the gate's ceiling. There are two timed passes (the all-cities pass and the main suite), so
+# the ceiling is 2 x SUITE_TIMEOUT - 720 s at the 360 s default, and it changes whenever that number does, which is why the sentence
+# computes it rather than stating a figure. #1510 both passes now print their own duration and limit, and one line prints the sum
+# labelled as the gate total: a duration measured on one pass is a duration of half the gate, and a budget decided from it is decided
+# on half the number.
 DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)  # #416 the gate calls its own copies, not whatever sits in the home directory
 # Gated deploy: nothing is pushed or deployed unless the EXACT commit passes the full suite.
 # 1) commit locally  2) export that commit to a clean dir and run all tests there
@@ -287,9 +293,11 @@ block(){ cd "$REPO"; echo "BLOCKED: $1. Not pushed, not deployed. Commit $SHA st
 # class of bug this whole night was about: a new test file that nobody adds to a list never runs, and nothing goes red to say
 # so. The redundant run costs about 13 s and cannot hide a test. If contention comes back, the next lever is
 # --test-concurrency on the main pass, not file lists.
+SLOW_T0=$(date +%s)
 cd "$G"; VAGRO_SLOW=1 timeout "$SUITE_TIMEOUT" env -u DATABASE_URL NODE_OPTIONS='--import ./tests/support/no-remote-db.mjs' node --test tests/475-welcome-trigger.test.mjs tests/side-streets.test.mjs > /tmp/slowsuite.txt 2>&1; SLOWRC=$?   # #482 the compute-heavy files run here, away from the wall-clock tests
+SLOW_SECS=$(( $(date +%s) - SLOW_T0 ))
 SLOWFAIL=$(grep -E "^# fail " /tmp/slowsuite.txt | tail -1 | awk '{print $3}')
-echo "slow pass (all cities) on $SHA: fail=${SLOWFAIL:-?} exit=$SLOWRC"
+echo "slow pass (all cities) on $SHA: fail=${SLOWFAIL:-?} exit=$SLOWRC slow=${SLOW_SECS}s limit=${SUITE_TIMEOUT}s (${SUITE_LIMIT_SRC})"
 if [ "$SLOWRC" != 0 ] || [ "${SLOWFAIL:-x}" != 0 ]; then
   tail -20 /tmp/slowsuite.txt
   block "the all-cities pass is not green (fail=${SLOWFAIL:-?} exit=$SLOWRC)"
@@ -309,7 +317,8 @@ cd "$G"; GATE_SHA="$SHA" timeout "$SUITE_TIMEOUT" env -u DATABASE_URL NODE_OPTIO
 SUITE_SECS=$(( $(date +%s) - SUITE_T0 ))
 SUITELINE=$(grep -E "^suite pass=" /tmp/suiteline.txt | tail -1)
 PASS=$(echo "$SUITELINE" | sed -E 's/.*pass=([0-9]+).*/\1/'); FAIL=$(echo "$SUITELINE" | sed -E 's/.*fail=([a-z0-9]+).*/\1/')
-echo "gate run on $SHA: ${SUITELINE:-suite pass=? fail=? skipped=? VERDICT=NO-LINE} suite=${SUITE_SECS}s limit=${SUITE_TIMEOUT}s exit=$RC"
+echo "gate run on $SHA: ${SUITELINE:-suite pass=? fail=? skipped=? VERDICT=NO-LINE} suite=${SUITE_SECS}s limit=${SUITE_TIMEOUT}s (${SUITE_LIMIT_SRC}) exit=$RC"
+echo "gate total: slow=${SLOW_SECS}s + suite=${SUITE_SECS}s = $(( SLOW_SECS + SUITE_SECS ))s across two passes, ceiling $(( 2 * SUITE_TIMEOUT ))s (2 x limit)"
 tail -20 /tmp/suiteline.txt | grep -v '^suite pass=' || true
 if [ "$RC" != 0 ] || [ "${FAIL:-x}" != 0 ] || [ "${PASS:-0}" -lt 1 ]; then
   FILES=$(grep -E "^not ok [0-9]+ - tests/" /tmp/lastsuite.txt | sed -E 's/^not ok [0-9]+ - //' | sort -u)
