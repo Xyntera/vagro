@@ -2748,11 +2748,14 @@ async function handleApi(req, res, url, parts) {
            teleport that the movement gate did not catch cannot buy 400 m in one step. Both are written from the point the server
            accepted, never from the client's own counter. */
         { const prevT = prevTrack; const day = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000);
-          const bump = {}; if (!prevT || prevT.city !== pcity) bump.cities = [pcity];
+          /* #1484 NO CITY IS WRITTEN FROM THE BODY. `pcity` is the ping's own `city` field, which the client sets, so recording it
+             would let two pings naming two cities keep the city goal without travelling. Only the distance survives, because it is
+             measured between two points the movement gate accepted. */
+          const bump = {};
           if (prevT && prevT.city === pcity) { const d = Math.hypot(+body.x - prevT.x, +body.z - prevT.z); if (d > 0 && d <= 250) bump.metres = d; }
           /* nothing new to record is no write at all: the ping already writes a position every step, and a second unconditional
              row write per ping is load for no fact. */
-          if (bump.cities || bump.metres) { try { await store.bumpDay(player.id, day, bump); } catch { /* a day count must never fail a ping */ } } }
+          if (bump.metres) { try { await store.bumpDay(player.id, day, bump); } catch { /* a day count must never fail a ping */ } } }
         /* #1424ze the two records of one fact are written here, after the accept, from the point that was accepted: the positions
            row the traveller distance is read from, and the city the stamp and the traveller check. A refused step writes neither. */
         try { await store.recordPosition(player.id, pcity, +body.x, +body.z); } catch { /* a position is never worth failing a ping */ }
@@ -2916,6 +2919,10 @@ async function handleApi(req, res, url, parts) {
       let value, slotInfo = null;
       if (body && body.slot !== undefined) {
         const now = Date.now();
+        /* #1483 THE LIMIT IS NOT A REFUSAL OF THE GOAL, IT IS A REFUSAL TO HEAR ABOUT IT - and this line returns before the award, so a
+           throttled collect keeps no day. That is a decision, not an accident: 6 a second and 90 a minute against slots that run at
+           16-35 s means a person walking cannot reach either number, and only a script can. If these numbers are ever raised or the
+           slot timer shortened, the gap between them and real play is the thing being traded - not just the rate. */
         if (!hit(collectRate, player.id + ':s', now, 1000, 6) || !hit(collectRate, player.id + ':m', now, 60000, 90)) return send(res, 429, { error: 'collecting too fast' });
         const cityId0 = CITIES.some(c => c[0] === body.city) ? body.city : (player.city || 'kerala');
         /* #291 the hub has no spots in spots.json, so spotsOf is empty there and every hub collect was refused with
