@@ -4,6 +4,26 @@ An inventory, not a plan. Written on 29 December 2026 after finding that the ser
 the vehicle was one instance of a general question, and the general question had never been asked. **Every row was read from
 `server.js` on this commit.**
 
+## THE RULE THAT SITS ABOVE THE THREE CLASSES
+
+**The server cannot prove a player was anywhere.** Position is entirely client-asserted, and the movement gate only bounds how fast
+it can change between two claims - it never checks that a claim is true. So every fact derived from position - `flew`, `visits`,
+travelled, reached - is derived from a JSON field, and no number of extra columns changes that. A column holding `y` in front of a
+client's `y` is the same word with a receipt attached.
+
+> **Position-derived facts are (b) by nature and can never become (c). They may gate cosmetics and nothing else. Nothing of value may
+> be gated on a position-derived fact, ever - no token, no allocation, no passport NFT, no launchpad claim - because the input is a
+> JSON field.**
+
+Two places in this tree already know it, and only one of them says so:
+
+- **the Pilot badge** (`facts.flew`, set at `server.js:2848` from the ping body, read by `BADGE_DEFS[5]`, attested on chain at
+  `POST /api/players/:id/badges/attest`). Soulbound in the contract, no market, nothing in the tree reads badges back - so today it is
+  an embarrassment rather than a loss, and this rule is what keeps it that way;
+- **the season checkpoint** (`server.js:3056`), whose comment already says the server cannot prove the player earned the number it
+  signs. Same shape, one file over, and nothing stopped it being repeated because the sentence lived in a code path rather than in a
+  rule.
+
 **Three classes, and the middle one is the reason this document exists:**
 
 - **(a) the client holds it** - the server has no record at all;
