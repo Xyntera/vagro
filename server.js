@@ -1120,7 +1120,7 @@ function initJson(file) {
     async recordJoinRefusal(reason, ip) { (data.joinRefusals = data.joinRefusals || []).push({ at: Date.now(), reason, ip: String(ip || '').slice(0, 40) }); if (data.joinRefusals.length > 5000) data.joinRefusals.shift(); },
     async recordJoinView() {}, /* #1424j the pre-Play event is a Postgres-only record; the json-file store is development only */
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
-    async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
+    async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz(id, off) { const p = data.players[id]; if (p) { p.tzOffset = Number(off) || 0; save(); } } /* #1496 the dev store records the offset, so a route test can see the day move */, /* #304 */
     async bumpDay(id, day, f) { const b = f || {}; const all = (data.keptDays || (data.keptDays = {})); const per = (all[id] || (all[id] = {})); const row = (per[day] || (per[day] = { collects: 0, stamps: 0, chats: 0, cities: [], metres: 0 })); /* #1480 */
       row.collects += Number(b.collects) || 0; row.stamps += Number(b.stamps) || 0; row.chats += Number(b.chats) || 0;
       row.metres += Number(b.metres) || 0; if (Array.isArray(b.cities)) for (const c of b.cities) if (!row.cities.includes(c)) row.cities.push(c); save(); },
@@ -1488,7 +1488,29 @@ function slotsFor(pid, city, now) {
    reset every player's history and a restart was the cheapest moment to teleport. The rule now lives in movement.js and the point in
    players.last_x/last_z/last_ts, written by store.acceptPosition; the Map below is only the live presence cache that other players'
    views read, and it is filled from the point the database accepted. */
-let legacyCollects = 0; const rejects = { near: 0, fast: 0, ping: 0, city: 0, wrongCity: 0 }; /* #1424zf wrongCity is the payout refusing a city the player was not recorded in; city is #242's 'posted city is not the player's', which is measurement only */ /* #242 city: a collect whose posted city is not the player's - measured, never rejected */
+let legacyCollects = 0; const rejects = { near: 0, fast: 0, ping: 0, city: 0, wrongCity: 0 };
+/* #1496 THE DAY IS BUILT FROM AN OFFSET THE CLIENT SENDS, and the reader showed that nothing stops it being moved: at 07:07Z an
+   offset of -720 or -480 makes today yesterday, so a streak day can be banked or repaired, and the +/-840 window spans 26 hours so
+   two dates are reachable at any instant. Rejecting the change would punish the honest traveller that #1477a exists for, so the
+   change is allowed and made VISIBLE instead: every change is counted, per player, with the size of the shift in hours, and the
+   last five are kept on the account. A retention number produced by a buyable day is not a retention number, and this is the
+   instrument that makes the buying visible in the data rather than only in the arithmetic. */
+const tzChanges = { total: 0, largestHours: 0, byPlayer: new Map() };
+function noteTzChange(player, from, to) {
+  try {
+    const hours = Math.abs(Number(to) - Number(from)) / 60;
+    if (!Number.isFinite(hours) || hours === 0) return;
+    tzChanges.total += 1;
+    tzChanges.largestHours = Math.max(tzChanges.largestHours, hours);
+    const rec = tzChanges.byPlayer.get(player.id) || { count: 0, largestHours: 0 };
+    rec.count += 1; rec.largestHours = Math.max(rec.largestHours, hours);
+    tzChanges.byPlayer.set(player.id, rec);
+    const log = Array.isArray(player.facts && player.facts.tzLog) ? player.facts.tzLog.slice(-4) : [];
+    log.push({ from: Number(from) || 0, to: Number(to) || 0, at: new Date().toISOString() });
+    player.facts = Object.assign({}, player.facts || {}, { tzLog: log });
+    store.setPlayerFact(player.id, 'tzLog', log).catch(() => { /* a log is never worth failing a request */ });
+  } catch { /* measurement only */ }
+} /* #1424zf wrongCity is the payout refusing a city the player was not recorded in; city is #242's 'posted city is not the player's', which is measurement only */ /* #242 city: a collect whose posted city is not the player's - measured, never rejected */
 let voiceDiagN = 0;
 const dmHits = new Map(), reportHits = new Map(), blockHits = new Map(), friendHits = new Map(), handleHits = new Map();
 const postcardHits = new Map(); /* #372 five postcards an hour per player */
@@ -1943,7 +1965,11 @@ async function handleApi(req, res, url, parts) {
       }
     }
     const referrer = referrerOf(req.headers, body, req.url); /* #446 'none' when nothing said where they came from, so absence is a fact and not a blank */
-    if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } } /* #375 */
+    if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840) { const before = Number(player.tzOffset) || 0; player.tzOffset = Math.round(+body.tz); /* #1496 THE FIRST SET IS NOT A CHANGE: a player who has never had an offset has no day to move, and counting the join would put a
+         change on every account and drown the signal. The join records that the offset is now known; every later difference is counted. */
+    if (player.tzOffset !== before && player.facts && player.facts.tzSet) noteTzChange(player, before, player.tzOffset);
+    try { player.facts = Object.assign({}, player.facts || {}, { tzSet: true }); store.setPlayerFact(player.id, 'tzSet', true).catch(() => {}); } catch { /* a marker is never worth failing a join */ }
+    try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } } /* #375 */
     try { await store.setJoinSuspect(player.id, joinIsMarked ? null : automationReason(req.headers, { ua, tz: player.tzOffset, name: player.name })); } catch { /* a label must never fail a join */ } /* #461 #598 */
     try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); await store.funnelInsert(player.id, SID_OF(req), player.city || null, (req.body && req.body.visit) || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
     /* #449 the header carries a name, not just a yes: x-vagro-test: qa-vesper marks the row qa-vesper at creation, so a
@@ -2705,7 +2731,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       }
       /* #369 the arrival row learns the city from the first ping and again only when it changes; the players column
          defaults to 'kerala', so "player.city is empty" is never true and cannot be the first-visit test. */
-      if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840 && Math.round(+body.tz) !== (Number(player.tzOffset) || 0)) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* a clock is never worth a failed ping */ } } /* #375 */
+      if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840 && Math.round(+body.tz) !== (Number(player.tzOffset) || 0)) { const before = Number(player.tzOffset) || 0; player.tzOffset = Math.round(+body.tz); if (player.facts && player.facts.tzSet) noteTzChange(player, before, player.tzOffset); try { await store.setTz(player.id, player.tzOffset); } catch { /* a clock is never worth a failed ping */ } } /* #375 */
       /* #1477 THE ONE PATH THAT MOVES THE STREAK. `body.kept` is the client saying a goal was finished in the player's own day -
          the day's goal counts live in localStorage and reach the server nowhere else, so this is the fact the rule needs and the
          only new wire field it adds. `keptDay` decides: no kept day, no change; a kept day after yesterday, one more; a gap, back
@@ -3369,7 +3395,12 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
        constants that need nothing from the database - so a dashboard scraping `voice` or `legacyMode` during an outage got
        `undefined` for values that were sitting in memory. Only `unmarkedQaNamed` genuinely requires the database, so only it is
        absent on a failing body, and the note says exactly that. */
-    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
+    /* #1496 THE COUNTERS FORGET ON DEPLOY, AND A ZERO FROM A PROCESS THAT STARTED A MINUTE AGO IS NOT A CLEAN RECORD. The reject
+       counters live in memory, so a deploy resets them: `rejects.ping: 0` at 12:51 and `: 1` at 12:39 were the same probe, and a
+       monitor reading the second number would have concluded there had been no refusals. Persisting them is the better fix and a
+       bigger one; this is the cheap half that makes the reading honest - the process says how long it has been counting, so a reader
+       can tell "zero refusals" from "zero refusals since 07:16". */
+    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, db, uptimeSeconds: Math.round(process.uptime()), startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(), tzChanges: { total: tzChanges.total, players: tzChanges.byPlayer.size, largestHours: tzChanges.largestHours }, /* #1496 the day is buyable, and this is how the buying shows up */ joinRefused, presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
     if (!db.ok) {
       return send(res, healthStatus(db), { ok: false, ...shared, unmarkedQaNamed: null, note: 'the database did not answer inside the budget; every field above is served from memory, and unmarkedQaNamed is the only one that needs the database, so it is null rather than guessed' });
     }
