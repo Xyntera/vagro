@@ -1101,9 +1101,22 @@ function highestDmId(list) {
   return m;
 }
 function initJson(file) {
-  let data;
-  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { data = null; }
-  if (!data || !data.players || !data.districts) data = { players: {}, districts: {} };
+  /* #1501 THE DEV STORE KEEPS WHAT IT WAS GIVEN, OR REFUSES LOUDLY. This used to read the file and then REPLACE the whole object
+     whenever `districts` was absent, so a fixture of `{players, voiceUsage}` was silently discarded and the server correctly read zero
+     from an empty store. That cost two runs hunting a bug in code that was fine, because a store that throws away your data without
+     saying so is indistinguishable from a store that never had it. Now: a file that is present but unreadable is a refusal, not a fresh
+     start (starting empty would overwrite it on the first save); a key that is present is kept; a key that is absent gets its default. */
+  let data = null, unreadable = null;
+  if (fs.existsSync(file)) {
+    try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (err) { unreadable = err; }
+    if (unreadable) throw new Error('store file ' + file + ' could not be parsed (' + str(unreadable, 'message') + '); refusing to start on an empty store that would overwrite it');
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('store file ' + file + ' does not hold an object; refusing to replace it with an empty store');
+  }
+  data = Object.assign({ players: {}, districts: {} }, data || {});
+  for (const key of ['players', 'districts']) {
+    if (data[key] === undefined) data[key] = {};
+    else if (!data[key] || typeof data[key] !== 'object' || Array.isArray(data[key])) throw new Error('store file ' + file + ' has a ' + key + ' key that is not an object: ' + JSON.stringify(data[key]));
+  }
   if (Array.isArray(data.dms) && data.dms.length) data.dmSeq = Math.max(data.dmSeq || 0, highestDmId(data.dms)); // id high-water is seeded at load, before any retention purge can remove the highest ids (legacy files have no dmSeq)
   const save = () => {
     const tmp = file + '.tmp';
