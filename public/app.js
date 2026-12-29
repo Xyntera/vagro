@@ -7237,14 +7237,52 @@ async function loadCityBody(id, gen, opts) {
   return revealFn();
 }
 const PLACE_LL = { elysiumhub: [0, 0] /* symbolic: the Hub is not a real place, pinned at 0,0 on the map */, kerala: [10.5, 76.3], mumbai: [19.08, 72.88], delhi: [28.61, 77.21], dubai: [25.2, 55.27], london: [51.51, -0.13], paris: [48.86, 2.35], newyork: [40.71, -74.01], tokyo: [35.68, 139.69], sydney: [-33.87, 151.21], rio: [-22.91, -43.17], cairo: [30.04, 31.24], capetown: [-33.92, 18.42], singapore: [1.35, 103.82], istanbul: [41.01, 28.98], rome: [41.9, 12.5], berlin: [52.52, 13.4], moscow: [55.75, 37.62], beijing: [39.9, 116.4], seoul: [37.57, 126.98], bangkok: [13.76, 100.5], hongkong: [22.32, 114.17], losangeles: [34.05, -118.24], mexicocity: [19.43, -99.13], buenosaires: [-34.6, -58.38], toronto: [43.65, -79.38], madrid: [40.4169, -3.7033], lisbon: [38.72528, -9.15], amsterdam: [52.37278, 4.89361], marrakesh: [31.63, -8.00889], lima: [-12.06, -77.0375], bogota: [4.711, -74.072], bogotadowntown: [4.59796, -74.07524], lagosisland: [6.4508, 3.3902], /* Update 123: district pin at the SOURCED Primatial Cathedral coordinate (MediaWiki API) - the real district position, explicit on the map */ /* pin coordinate sourced 29 Oct 2026: 4.7110 N, 74.0720 W (30yearweather.com/bogota; corroborated worldcitiesencyclopedia.com/city/bogota-colombia) */ auckland: [-36.8485, 174.7633], lagos: [6.455, 3.394], stockholm: [59.3294, 18.0687], kualalumpur: [3.14778, 101.69528], /* pin coordinate sourced 29 Oct 2026: 3.14778 N, 101.69528 E (en.wikipedia.org/wiki/Kuala_Lumpur; corroborated geodatos.net/en/coordinates/malaysia/kuala-lumpur 3.1412 N, 101.68653 E) */ /* pin coordinate sourced 29 Oct 2026: 59.32938 N, 18.06871 E (geonames.org/2673730/stockholm; corroborated en.wikipedia.org/wiki/Stockholm 59.32944 N, 18.06861 E) */ /* pin coordinate sourced 29 Oct 2026: 6.45407 N, 3.39467 E (geodatos.net/en/coordinates/nigeria/lagos; corroborated en.wikipedia.org/wiki/Lagos 6.45611 N, 3.39361 E; coordmap.com's 6.5244 N disagrees, not used) */ /* pin coordinate sourced 29 Oct 2026: 36.8485 S, 174.7633 E (longitude-latitude-maps.com/city/153_8,Auckland,Auckland,New+Zealand; corroborated en.wikipedia.org/wiki/Auckland 36.8492 S, 174.7653 E) */ nairobi: [-1.28639, 36.81722], jakarta: [-6.18, 106.83], athens: [37.98, 23.73] };
+/* #1510 ONE PLACE OWNS THE CITY WRITE. `POST /api/travel` issues a single-use token whose journey the server times from the distance
+   between the two cities; the ping carrying it is the only request that changes the city. This waits that long - showing the minutes
+   the server gave, not a number of our own - and retries the arrival ping if the clock between two machines disagreed. A refusal is
+   the server's sentence, shown as it wrote it. */
+async function beginJourney(to, name) {
+  const acc = (typeof state !== 'undefined' && state.account) || (typeof loadAccount === 'function' ? loadAccount() : null);
+  if (!acc || !acc.playerId || !acc.token) { refuse('Sign in to travel.'); return false; }
+  const say = (msg) => { const tr = $('travel-results'); if (tr && tr.offsetParent !== null) tr.textContent = msg; else refuse(msg); };
+  const post = async (path, body) => {
+    try {
+      const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + acc.token }, body: JSON.stringify(body) });
+      return { status: r.status, body: await r.json().catch(() => ({})) };
+    } catch { return { status: 0, body: {} }; }
+  };
+  const booked = await post('/api/travel', { playerId: acc.playerId, to });
+  if (!booked.body || !booked.body.token) { say((booked.body && booked.body.error) || 'You cannot travel there right now.'); return false; }
+  const token = booked.body.token;
+  const place = name || to;
+  let wait = Math.max(0, Number(booked.body.journeySeconds) || 0);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (wait > 0) { say('On your way to ' + place + ' · ' + Math.max(1, Math.ceil(wait / 60)) + ' min'); await new Promise((res) => setTimeout(res, wait * 1000 + 600)); }
+    const arrived = await post('/api/players/' + acc.playerId + '/ping', { tz: -new Date().getTimezoneOffset(), x: 0, z: 0, city: to, travel: token });
+    if (arrived.status === 0) { say('Could not reach ' + place + '. You are still where you were.'); return false; }
+    if (arrived.body && arrived.body.positionAccepted !== false) return true;
+    wait = Math.max(0, Number(arrived.body && arrived.body.stillTravelling) || 0);
+    if (!wait) { say('The journey could not be completed. You are still where you were.'); return false; }
+  }
+  say('The journey did not complete. You are still where you were.');
+  return false;
+}
+
 async function enterPlace(id, name) {
   /* #1369 #135 made this refused tap say why, but it said it only inside the travel panel. enterPlace is also called from an
      invite link and from a crossing, where that panel is not on screen, so the player tapped and nothing happened at all - the
      silent refusal the rest of tonight was about, hiding in the one place that writes a sentence instead of a toast. */
   if (state.journey && !state._journeyGo) { const tr = document.getElementById('travel-results'); if (tr) tr.textContent = 'A trip is in progress. Finish or cancel it first.'; if (!tr || tr.offsetParent === null) refuse('A trip is in progress. Finish or cancel it first.'); return false; } /* #135: a refused tap now says why instead of doing nothing */
   if (id !== state.city) {
-    const ok = await loadCity(id);
-    if (!ok || state.city !== id) { setPanel('none'); return false; }
+    /* #1510 THE CITY IS THE SERVER'S TO CHANGE, AND THIS PANEL USED TO CHANGE IT ALONE. Tapping a place switched the world locally
+       and told the server nothing; since the ping began refusing a city change without a token (#1508) that left the player frozen
+       server-side - every ping refused, `at` still naming the city they left, no distance, no goals, collects refused with
+       wrong-city - while the world looked fine. Reproduced on the live build at 19:00 on 29 Dec. The journey is the server's: ask
+       for a token, wait the wait it gives, send the ping that carries it, and only load the city when that ping was accepted. */
+    const ok = await beginJourney(id, name);
+    if (!ok) { setPanel('none'); return false; }
+    const okLoad = await loadCity(id);
+    if (!okLoad || state.city !== id) { setPanel('none'); return false; }
     chime([392, 523, 659], .35); /* #389 no "Welcome to X" toast: the brand bar and the card header already say where you are, and it was the third copy of the same fact */
   }
   try { localStorage.setItem('lk.lastCity', id); } catch {}
