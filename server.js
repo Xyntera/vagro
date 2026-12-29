@@ -558,6 +558,15 @@ async function initPostgres(databaseUrl) {
       await pool.query('UPDATE players SET ip_hash=$2 WHERE id=$1 AND ip_hash IS NULL', [id, hash]);
     },
     async setToken(id, hashed, expectedOld) { await pool.query('UPDATE players SET token=$2 WHERE id=$1 AND token=$3', [id, hashed, expectedOld]); },
+    /* #1512 THE TOKEN IS A LOOKUP KEY, SO THE BODY DOES NOT HAVE TO NAME ANYBODY. The perf route used to record the id the body
+       typed; resolving the owner from the bearer token means the row belongs to the request rather than to a claim inside it.
+       Both stored forms are tried because a row may be hashed or legacy plaintext (HASH_TOKENS upgrades one at a time). */
+    async playerByToken(header) {
+      const h = String(header || ''); if (!h.startsWith('Bearer ')) return null;
+      const given = h.slice(7); if (!given) return null;
+      const r = await pool.query('SELECT id FROM players WHERE token = ANY($1)', [[hashToken(given), given]]);
+      return r.rows[0] ? { id: r.rows[0].id } : null;
+    },
     /* #430 a real player must not find a rig account by name: a friend request to one is a conversation with nobody.
        Marked accounts can still find each other, which is how two rigs are paired. */
     async findByName(name, includeMarked) { const r = await pool.query('SELECT id, name, handle FROM players WHERE lower(name)=lower($1) AND (test_marker IS NULL OR $2::boolean) LIMIT 3', [name, !!includeMarked]); return r.rows; }, /* #195 friends: exact name lookup */
@@ -1344,7 +1353,7 @@ function initJson(file) {
       const p = data.players[id];
       if (p && !p.ipHash) { p.ipHash = hash; save(); }
     },
-    async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } },
+    async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } }, async playerByToken(header) { const h = String(header || ''); if (!h.startsWith('Bearer ')) return null; const given = h.slice(7); if (!given) return null; for (const id of Object.keys(data.players || {})) { const p = data.players[id]; if (p && (p.token === given || p.token === 'h:' + require('crypto').createHash('sha256').update(given).digest('hex'))) return { id }; } return null; }, /* #1512 the same answer the Postgres store gives, from the rows this store holds */
     async findByName(name) { const n = String(name).toLowerCase(); return Object.values(data.players).filter(p => String(p.name).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name, handle: p.handle || null })); },
     async findByHandle(handle) { const n = String(handle).toLowerCase(); return Object.values(data.players).filter(p => p.handle && String(p.handle).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name, handle: p.handle })); },
     async setHandle(id, handle) { const p = data.players[id]; if (p) { p.handle = handle || null; save(); } },
@@ -2194,9 +2203,10 @@ async function handleApi(req, res, url, parts) {
        was the one place that recorded whose row it was without asking. A report with a valid token is attributed to the player that
        token belongs to; a report without one is stored with no player rather than the id it typed, because a field that names
        someone is evidence about them and an unverified name is not evidence. */
-    const who = String((body && body.playerId) || '');
+    /* #1512 THE BODY NO LONGER DECIDES WHO THE ROW BELONGS TO. It may name anybody; the token is resolved to the row it was issued
+       for and that player owns the report. A report with no valid token is stored with no player rather than the name it typed. */
     let authedId = null;
-    if (who) { try { const p = await store.getPlayer(who); if (p && checkToken(p.token, req.headers.authorization)) authedId = p.id; } catch { /* an unattributable row still measures a device */ } }
+    try { const owner = await store.playerByToken(req.headers.authorization); authedId = owner ? owner.id : null; } catch { /* an unattributable row still measures a device */ }
     const rowIn = { sessionId, playerId: authedId, why: body.why, frames, medianMs, p95Ms, worstMs,
       device: body.device, conn: body.conn, dpr: num(body.dpr, 0, 8), w: num(body.w, 0, 20000), h: num(body.h, 0, 20000), sha: body.sha };
     rowIn.testMarker = perfMarkerFor(rowIn);
