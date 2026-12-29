@@ -3907,6 +3907,7 @@ async function onCollect(p) {
     return;
   }
   const collectSeq=state._collectSeq=(state._collectSeq||0)+1;
+  const prePoints = state.points; /* #1476 what the counter read before this collect touched it, kept so the resync can be asked whether the server paid for it */
   const cty = state.city, gen = state._cityGen, sync = pickupSetId; // pinned: response handlers must not touch a city the player has since left
   p.alive = false; p.popT = 0; p.label.el.style.display = 'none'; // pop-out below replaces the old instant vanish; label still hides at once
   fireSparkles(p.x, worldData.groundY() + 1.25, p.z); sfxPickup(); /* #1326 the sparkles have a sound */ /* #1396 NOT covered by the optimistic-credit fix (#1393): bumpGoal writes the day's count to localStorage and it rides the next ping, and no resync reverses it. So a collect that the server never took still counts once against a five-item goal, and that is permanent for the day. Left as it is on purpose - the count is the player's own progress and the server's number for it is the ping, which is not a thing to rewrite from the client - but it is the one optimistic write on this path that #1393 does not reach. */ if (bumpGoal('collect')) state._goalDone = 1; /* #371 goal_done is this session's fifth pickup, not today's total: a player who finished the goal in an earlier session must not read as done here */ state._collected = (state._collected || 0) + 1;
@@ -4000,7 +4001,13 @@ async function onCollect(p) {
          the status branch uses (#1470a), and it is what the frame loop actually reads. */
       state._collectHoldUntil = Date.now() + COLLECT_RESTORE_MS;
       state.apiDown = true;
-      refuse('Not saved - you are offline. Try again when you are back.', 'collect', true);
+      /* #1476 NOTHING IS SAID HERE, BECAUSE NOTHING IS KNOWN HERE. A reply that never came back means the request went out and the
+         answer did not: that is not "not saved" and it is not "saved". The server may have paid for this collect - measured on
+         production with the reply dropped at the transport, the resync that followed returned the server's higher total - so the
+         old sentence asserted a loss that had not happened. The words wait for the resync below, which is the only thing on this
+         path that carries the outcome: silent when the server paid, "did not go through" when it did not, and "could not confirm"
+         only when that read failed too. The gem is back either way, so a retry is safe whichever it turns out to be. */
+      state._collectUnconfirmed = { seq: collectSeq, before: prePoints, points: pending ? null : (p.type && p.type.points) || 0 };
     }
     else if (st !== 429) {
       /* #1470 A STATUS THE CLIENT HAS NO SENTENCE FOR IS STILL A REFUSAL. 410, 429 and 409 are handled above; anything else - a 400
@@ -4029,6 +4036,23 @@ async function onCollect(p) {
       if (!okSync && account === state.account && c && c.seq === collectSeq && !(collectSeq < (state._collectApplied || 0))) {
         setPoints(Math.max(0, state.points - c.points));
         state._collectCredit = null;
+      } }
+    /* #1476 THE WORDS COME AFTER THE EVIDENCE. `resyncPoints()` above has now answered or failed, and this is the only place on the
+       no-status path where the client learns what happened to the collect it could not confirm:
+         - the read succeeded and the server's total includes this collect -> say nothing; the score is already right and the
+           player has nothing to do;
+         - the read succeeded and the total does not include it -> the collect really did not go through, and that sentence is true;
+         - the read failed -> the outcome is genuinely unknown, and "could not confirm" is the only sentence that is true of both.
+       `points` is null for a slot-less collect, where the client never added a number of its own and any increase at all is the
+       server's own award. */
+    { const u = state._collectUnconfirmed;
+      if (u && u.seq === collectSeq) {
+        state._collectUnconfirmed = null;
+        if (!okSync) refuse('Could not confirm that one. Try again in a moment.', 'collect', true);
+        else {
+          const paid = u.points == null ? state.points > u.before : state.points >= u.before + u.points;
+          if (!paid) refuse('Not saved - that one did not go through. Try again in a moment.', 'collect', true);
+        }
       } }
   }
 }
