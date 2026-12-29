@@ -21,6 +21,24 @@ test('the founder number is the lowest free one, not max + 1', () => {
     'and the max + 1 statement that walked past a vacated number is gone');
 });
 
+/* #1510 THE DEV STORE ALLOCATED THE OLD WAY, AND EVERY ROUTE TEST RUNS ON IT. The pin above bites on one spelling of the SQL, so the
+   dev store's `Math.max(...) + 1` sat beside it and the suite proved an allocation production no longer runs. Both stores are asserted
+   now, by what they do rather than by how the statement is spelled: each one scans for a free number, and neither walks past a hole. */
+test('the dev store allocates the lowest free number too, so a route test proves the allocation production runs', () => {
+  assert.ok(!/Math\.max\(m, q\.founderNo/.test(server),
+    'no max + 1 allocation is left in the dev store: ' + (server.match(/Math\.max\([^)]*founderNo[^)]*\)/g) || []).join(', '));
+  assert.ok(/const used = new Set\(Object\.values\(data\.players\)\.map\(q => q\.founderNo\)\.filter\(Boolean\)\); let n = 1; while \(used\.has\(n\)\) n\+\+;/.test(server),
+    'the dev store takes the lowest number no player holds');
+  assert.ok(!/coalesce\(max\(founder_no\),0\) \+ 1/i.test(server), 'and no spelling of max + 1 survives anywhere in the file');
+});
+
+test('the count a player reads excludes marked accounts in both stores', () => {
+  assert.ok(/SELECT count\(\*\)::int AS n FROM players WHERE founder_no IS NOT NULL AND test_marker IS NULL/.test(server),
+    'production counts unmarked holders');
+  assert.ok(/filter\(p => p\.founderNo && !p\.testMarker\)/.test(server),
+    'and so does the dev store, or `claimed` differs locally for any rig row');
+});
+
 test('the cap refuses when every number is taken', () => {
   assert.ok(/if \(!n \|\| n > 1000\) \{ await c\.query\('COMMIT'\); return null; \}/.test(server),
     'no free number means no number, and the join still succeeds without one');

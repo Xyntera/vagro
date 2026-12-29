@@ -57,10 +57,14 @@ function metres(p) {
 test('249 credits 249, 251 credits 250 rather than nothing, and the day is kept by walking', async () => {
   const { B, cleanup } = await boot();
   try {
-    /* #1510 THE GATE MAKES THE CAP REACHABLE ONLY AFTER A GAP, and the gap is the gate's arithmetic, not a convenience: the fastest
-       vehicle in the table is 24 m/s and a step is bounded by `24 x min(60, gap) + 12`, so a step over 250 m needs a gap of at least
-       10 s (and the largest step the gate will ever accept, at a 60 s gap, is 1452 m). Sleeping here is the price of driving a step the
-       server would actually accept; the alternative is a 900 m jump it refuses, which is what this file used to assert. */
+    /* #1510 THE GATE MAKES THE CAP REACHABLE ONLY AFTER A GAP, AND ONLY AT A VEHICLE'S SPEED. The step bound is
+       `speed x min(60, gap) + 12`. At the supercar's 24 m/s - the fastest class in movement.js - 251 m needs (251 - 12) / 24 = 9.958 s,
+       so 10.6 s is that plus 0.64 s of margin for the clock between two requests; the largest step the gate will ever accept, at a 60 s
+       gap, is 24 x 60 + 12 = 1452 m. AT THE WALKING DEFAULT OF 5 m/s the same gap allows 65 m and both steps below would be refused,
+       which is why every ping here names `veh: 'supercar'` - the pair is driven at the only speed at which a step can sit either side of
+       the 250 m cap. What that leaves untested: the walking default's own allowance is `tests/1494`'s and the SQL's, not this file's.
+       Sleeping is the price of driving a step the server would actually accept; the alternative is a 900 m jump it refuses, which is
+       what this file used to assert. */
     const gap = 10600;
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const p = await join(B);

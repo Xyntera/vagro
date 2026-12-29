@@ -593,8 +593,10 @@ async function initPostgres(databaseUrl) {
       /* #1494 THE 60 s CAP IS A RECONNECT ALLOWANCE, and its size depends on the speed it is multiplied by: at the old 24 m/s default
          one silent minute bought 1,452 m; at walking it buys 312 m. The number beside the constant is the one that matters. */
       const dtCap = 60;
-      /* #1507 THE PING CANNOT CHANGE THE CITY, AND THE ANCHOR RESET IS WHY. This used to accept a city change at ANY distance for a
-         ping (`OR (NOT $8::boolean AND last_city IS DISTINCT FROM $4)`) and reset last_x/last_z with it. One request from Kerala -
+      /* #1507 THE PING CANNOT CHANGE THE CITY, AND THE ANCHOR RESET IS WHY. The statement used to carry a second branch in its WHERE
+         that accepted a city change at any distance and reset last_x/last_z with it. THAT BRANCH IS NOT IN THIS FILE ANY MORE and the
+         statement below has seven parameters and no eighth - a reader looking for it will not find it, and should not quote this
+         paragraph as the live rule. It was removed because one request from Kerala -
          `{city:'tokyo', x:0, z:0}` - put the player at Tokyo's origin with a fresh movement anchor, so the next ping could be
          anywhere there and the gate had nothing to compare against: the whole distance bound, the walking default and the 250 m cap
          were bypassed by a field, and the `travelled` and `city` funnel steps were paid for it. A FIELD THAT SILENTLY CHANGES A
@@ -602,10 +604,15 @@ async function initPostgres(databaseUrl) {
          is exactly why the change itself must be EARNED rather than free.
          THE `OR (...)` BRANCH IS DELETED BECAUSE IT IS NOW DEAD, NOT BECAUSE IT WAS WRONG WHEN IT WAS WRITTEN: the ping route refuses
          a city change before it gets here (#1507), and the collect passes `sameCityOnly=true`, so no caller can reach it.
-         TEMPORARY REGRESSION, RECORDED ON PURPOSE: there is now NO route that changes a player's city. The travel token the comment
-         above names as the intended item does not exist, so until it does a player who travels keeps their old city and cannot claim
-         the new one. That is a deliberate trade - a free teleport that defeats the gate against a missing journey - and it is
-         temporary, not a settled rule. See ops/STATE-MAP.md. */
+         THE ROUTE THAT CHANGES A CITY EXISTS AND IS `POST /api/travel` (#1508): it issues a single-use, account-bound token, and the
+         ping consumes it before `moveCity` writes the city and resets the anchor. An earlier version of this comment said there was no
+         such route, which was true for about an hour and then read as a description of the file - a comment claiming a feature does
+         not exist is the one a future reader deletes working code on the strength of.
+         WHAT IS STILL WRONG, RECORDED HERE BECAUSE THIS IS WHERE THE WORD APPEARS: the token is RATE-LIMITED, NOT EARNED. Its cost is
+         `citySeenBefore(from, now - TRAVEL_PRESENCE_MS)` (60 s in the city) plus four tokens an hour - a throughput limit on an abuse,
+         not a cost - so a client that stands still for a minute can hop, reset its anchor for free and bank up to 250 route metres on
+         the journey ping. "Earned" is the word this comment used to use and it was not true; see the queue for the journey that makes
+         it true (a token that changes the city only once distance/speed has elapsed, crediting the metres actually walked). */
       const sameCity = !!(opts && opts.sameCityOnly);
       const r = await pool.query(`UPDATE players SET last_x=$2, last_z=$3, last_ts=now(), last_city=$4
         WHERE id=$1 AND (last_ts IS NULL OR last_x IS NULL
@@ -1286,8 +1293,12 @@ function initJson(file) {
     async setPlayerFact(id, key, val) { const p = data.players[id]; if (p) { p.facts = Object.assign({}, p.facts || {}, { [key]: val }); save(); } },
     async setWallet(id, address, verified) { const p = data.players[id]; if (p) { p.wallet = address; p.walletVerified = !!verified; save(); } },
     async founderRows() { return Object.values(data.players).filter(p => p.founderNo).sort((x, y) => x.founderNo - y.founderNo).map(p => ({ id: p.id, no: p.founderNo })); },
-    async issueFounderNo(id) { const p = data.players[id]; if (!p || p.founderNo) return null; const n = Object.values(data.players).reduce((m, q) => Math.max(m, q.founderNo || 0), 0) + 1; if (n > 1000) return null; p.founderNo = n; save(); return n; },
-    async founderIssued() { return Object.values(data.players).filter(p => p.founderNo).length; },
+    /* #1510 THE DEV STORE ALLOCATES AND COUNTS THE WAY PRODUCTION DOES, because a divergence here is invisible to every route test:
+       production takes the lowest free number (#1495) and the dev store took max+1, so the suite proved an allocation production no
+       longer runs - and `founderIssued` counted marked rows that production excludes, so `claimed` differed locally for any rig row.
+       Both are the same statement now, and the divergence list on the boot banner does not have to carry them. */
+    async issueFounderNo(id) { const p = data.players[id]; if (!p || p.founderNo) return null; const used = new Set(Object.values(data.players).map(q => q.founderNo).filter(Boolean)); let n = 1; while (used.has(n)) n++; if (n > 1000) return null; p.founderNo = n; save(); return n; },
+    async founderIssued() { return Object.values(data.players).filter(p => p.founderNo && !p.testMarker).length; },
     async founderHighest() { return Object.values(data.players).reduce((m, p) => Math.max(m, p.founderNo || 0), 0); }, /* #1495 every row holding a number, marked or not - the capacity answer */ async founderHeld() { return Object.values(data.players).filter((p) => p.founderNo).length; },
     async playerCount() { return Object.keys(data.players).length; },
     async awardDrop(day, pid, reward) {
@@ -2161,7 +2172,10 @@ async function handleApi(req, res, url, parts) {
       const claimed = Number(body.tz);
       const usable = Number.isFinite(claimed) && Math.abs(claimed) <= 840;
       player.tzOffset = usable ? Math.round(claimed) : DEFAULT_TZ_OFFSET;
-      try { player.facts = Object.assign({}, player.facts || {}, { tzSet: true, tzSource: usable ? 'body' : 'default-city' }); store.setPlayerFact(player.id, 'tzSet', true).catch(() => {}); } catch { /* a marker is never worth failing a join */ }
+      /* #1510 THE RECORD SAYS WHERE THE OFFSET CAME FROM, NOT ONLY THAT ONE WAS SET. `tzSource` was computed and kept in memory but never
+         persisted, so after the request the record said "an offset was set" and not whether it was the account's own or the default
+         city's - which is the difference between "this player is in Kerala" and "we assumed Kerala", and it is read during an incident. */
+      try { player.facts = Object.assign({}, player.facts || {}, { tzSet: true, tzSource: usable ? 'body' : 'default-city' }); store.setPlayerFact(player.id, 'tzSet', true).catch(() => {}); store.setPlayerFact(player.id, 'tzSource', usable ? 'body' : 'default-city').catch(() => {}); } catch { /* a marker is never worth failing a join */ }
       try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } }
     /* #1505 THE SUSPECT SIGNAL MARKS, IT DOES NOT ONLY LABEL. On 29 Dec a curl join with the rig key and no test header was a person to
        `markerFor` and `ua:curl` to `automationReason` on the SAME REQUEST, and nothing reconciled them: it took founder number 64 and sat
@@ -3018,7 +3032,9 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
            recorded in `acceptPosition`. */
         const knownCity = CITIES.some(c => c[0] === body.city);
         const storedCity = player.city || 'kerala';
-        /* #1508 THE ONLY WAY A PING CHANGES THE CITY IS A TOKEN THE SERVER ISSUED. Every condition is in the consume's WHERE - player,
+        /* #1508 THE ONLY WAY A PING CHANGES THE CITY IS A TOKEN THE SERVER ISSUED - and a token is cheap to ask for, which is the hole
+           #1510 records: the cost is a 60 s presence and four an hour, not a journey.
+           Every condition is in the consume's WHERE - player,
            from, to, unused, unexpired - so a token cannot be spent twice, redirected or shared, and a token whose `from` no longer
            matches the stored city matches no row. The city write and the anchor reset happen here and nowhere else; the rest of the
            ping then runs as it always does, so a journey credits its distance and pays its funnel steps exactly like a step does. */

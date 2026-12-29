@@ -42,10 +42,17 @@ test('a ping that claims a different offset leaves the stored offset and the day
     const same = await ping(330);
     assert.equal(same.today, dayOf(Date.now() + 330 * 60000), 'the day comes from the offset the account joined with: ' + same.today);
 
-    /* 17.5 hours backwards: the shift the reader used to bank a day with. It must change nothing at all. */
-    const moved = await ping(-720);
-    assert.equal(moved.today, dayOf(Date.now() + 330 * 60000), 'the reply still reports the join offset\'s day, not the claimed one: ' + moved.today);
-    assert.notEqual(moved.today, dayOf(Date.now() - 720 * 60000), 'and the claimed day is not reachable');
+    /* #1510 THE OFFSET IS DERIVED FROM THE CLOCK, NOT TYPED. This used a fixed -720 and asserted its day differed from the stored one -
+       true for most of the day and false between 12:00 and 24:00 UTC, where -720 lands on the same calendar day and the assertion went
+       red at 17:41 IST on 29 Dec. A test whose premise holds for part of the day is a test that reports on the clock. The offset is now
+       the first candidate whose day provably differs from the stored one, and that it differs is asserted before the ping is sent. */
+    const stored = dayOf(Date.now() + 330 * 60000);
+    const claimed = [-720, -660, -600, 720, 780, 840].find((off) => dayOf(Date.now() + off * 60000) !== stored);
+    assert.ok(claimed !== undefined, 'an offset exists whose day differs from the stored day at this hour');
+    assert.notEqual(dayOf(Date.now() + claimed * 60000), stored, 'the claimed day is a different day before the ping is sent');
+    const moved = await ping(claimed);
+    assert.equal(moved.today, stored, 'the reply still reports the join offset\'s day, not the claimed one: ' + moved.today);
+    assert.notEqual(moved.today, dayOf(Date.now() + claimed * 60000), 'and the claimed day is not reachable');
 
     const saved = JSON.parse(fs.readFileSync(DATA, 'utf8'));
     const row = saved.players[b.player.id] || {};
