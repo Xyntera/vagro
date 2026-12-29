@@ -3915,7 +3915,17 @@ async function main() {
      that no longer exists is the same defect as a counter that cannot fire. What is still true, and worth saying, is that the mirror is
      a mirror: the SQL is authoritative and the numbers it uses come from the same table, but a green dev run is evidence about the
      route, not about the database. */
-  if (!process.env.DATABASE_URL) console.log('\n' + '!'.repeat(78) + '\nmovement gate: MIRRORED on this server, not enforced by the database.\nThe JSON dev store runs a copy of the rule so a route test can drive a refusal; tests/db/accept-position-spec.mjs drives the SQL.\nA green run here is evidence about the route, never about the rule in production.\n' + '!'.repeat(78));
+  /* #1510 A GREEN RUN HAS TO SAY WHAT IT WAS GREEN AGAINST. Every known difference between this server and production is named here, at
+     boot, in one block: a dev store that behaves differently from production is a test double that can make a test pass for the wrong
+     reason, and announcing the divergence is the cheapest fix there is. A difference that is not on this list is a difference nobody
+     knows about, which is the state this block exists to end. */
+  if (!process.env.DATABASE_URL) console.log('\n' + '!'.repeat(78) + '\nTHIS SERVER IS NOT PRODUCTION. Known differences, all of them:\n'
+    + '  - movement gate: MIRRORED in the JSON dev store, NOT enforced by the database. A route test can drive a refusal here;\n'
+    + '    tests/db/accept-position-spec.test.mjs drives the SQL. The mirror is the stricter direction, and it is still not the rule.\n'
+    + '  - state: a JSON file (' + DATA_FILE + '), one process. The SQL rule\'s concurrency - two pings racing on the same row - is not exercised.\n'
+    + '  - travel: TRAVEL_PRESENCE_MS and TRAVEL_TTL_SECONDS below their production floors are allowed here and logged as such.\n'
+    + '  - store methods the dev store does not implement throw instead of answering, so no route can pass on a plausible constant.\n'
+    + 'A green run on this server is evidence about a route, never about the rule in production.\n' + '!'.repeat(78));
   });
 }
 
