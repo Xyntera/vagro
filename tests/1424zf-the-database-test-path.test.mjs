@@ -16,10 +16,12 @@ assert.match(wf, /node --test tests\/db/, 'the workflow runs the database tests 
 assert.match(wf, /if \[ "\$skipped" != "0" \]; then echo "REFUSING/, 'and fails the job when they skip instead of passing quietly');
 assert.match(wf, /timeout-minutes: 15/, 'with room to boot a server, not the ten minutes that were sized for file reads');
 
-/* the dev store still accepts (development has to work) but says so at boot */
-assert.match(server, /reason: 'no-database'/, 'the stub names why it accepts everything');
-assert.match(server, /movement gate: NOT ENFORCED on this server/, 'and the server says it out loud at boot when there is no database');
-assert.match(server, /'!'\.repeat\(78\)/, 'loudly enough that it is not a log line nobody reads');
+/* #1510 THE DEV STORE RUNS THE MOVEMENT GATE, so the old pins here - "the stub names why it accepts everything" and the boot banner
+   saying the gate is not enforced - described a stub that no longer exists. What matters now is the opposite: the dev store implements
+   the gate, and the file that drives it against a real database still exists. */
+assert.match(server, /async acceptPosition\(id, city, x, z, maxSpeed, opts\) \{/, 'the dev store implements acceptPosition rather than accepting everything');
+assert.match(server, /'wrong-city' : 'city-change'/, 'and it refuses a city change, which is the teleport the ping now earns');
+assert.ok(!/movement gate: NOT ENFORCED on this server/.test(server), 'and the boot no longer claims the gate is not enforced, because it is');
 /* #1424zg the step now counts the files it is about to run and refuses when fewer ran: a step that ran nothing must not look like
    a step that passed, which is how the first version of it was red for the wrong reason. */
 assert.match(wf, /want=\$\(echo "\$files" \| wc -l\)/, 'the step counts the files it will run');

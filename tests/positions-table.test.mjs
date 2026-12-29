@@ -66,10 +66,13 @@ test('a ping records the position in the dev store, and the store keeps the last
     assert.equal(pts[0].x, 12.5, 'and the coordinates it carried');
     assert.equal(pts[0].z, -7.25, 'both of them');
 
-    for (let i = 0; i < 60; i++) await ping(i, i);
+    /* #1510 THE DEV STORE RUNS THE MOVEMENT GATE NOW, so these steps have to be steps: half a metre each, from where the last accepted
+       point is. The old loop jumped from (12.5,-7.25) to (0,0) and every later point was then refused, which left one row and made the
+       cap untestable. */
+    for (let i = 1; i <= 60; i++) await ping(12.5 + i * 0.5, -7.25 + i * 0.5);
     const capped = ((JSON.parse(readFileSync(DATA, 'utf8')).positions || {})[id] || []);
     assert.equal(capped.length, 50, 'the store keeps the last 50 points, not an unbounded list: ' + capped.length);
-    assert.equal(capped[capped.length - 1].x, 59, 'and it is the newest 50 that survive');
+    assert.equal(capped[capped.length - 1].x, 42.5, 'and it is the newest 50 that survive');
     assert.ok(!capped.some((p) => p.x === 12.5), 'the oldest point was evicted, so the cap is a ring and not a cut');
   } finally { cleanup(); }
 });
