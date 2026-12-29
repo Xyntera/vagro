@@ -4030,8 +4030,12 @@ async function onCollect(p) {
     /* #1463b when that read cannot run, the credit this refusal never earned must not stay on the counter. A pessimistic number
        the player sees corrected is better than an optimistic one nothing will ever fix. Two guards, both facts the code already
        has: the read really failed (okSync false), and no later collect has already applied a newer server number since this one
-       started (a newer apply means the number on screen is the server's and subtracting would corrupt it). The offline branch
-       is deliberately not covered - it sets apiDown, and the ping ack reverses that credit by re-reading the server. */
+       started (a newer apply means the number on screen is the server's and subtracting would corrupt it). #1463b SAID THE OFFLINE
+       BRANCH WAS "DELIBERATELY NOT COVERED"; IT IS COVERED, AND THAT IS RIGHT. The condition below has no branch test, so it runs
+       there too, and the frame says so: with the reply dropped and every resync failing, the counter went 15 -> 20 -> 15 - the
+       optimistic credit added, then taken back here - while the gem was back in 12 of 12 samples. A player who was in fact paid
+       sees the number go back up when the ping ack re-reads the server, so the cost of being wrong is a number that corrects
+       itself rather than a phantom credit nothing reverses. Written from that measurement, not from the intent. */
     { const c = state._collectCredit;
       if (!okSync && account === state.account && c && c.seq === collectSeq && !(collectSeq < (state._collectApplied || 0))) {
         setPoints(Math.max(0, state.points - c.points));
