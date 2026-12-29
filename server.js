@@ -551,6 +551,8 @@ async function initPostgres(databaseUrl) {
     async acceptPosition(id, city, x, z, maxSpeed, opts) {
       const nx = Number(x), nz = Number(z);
       if (!Number.isFinite(nx) || !Number.isFinite(nz)) return { ok: false, reason: 'no-position', at: null };
+      /* #1494 THE 60 s CAP IS A RECONNECT ALLOWANCE, and its size depends on the speed it is multiplied by: at the old 24 m/s default
+         one silent minute bought 1,452 m; at walking it buys 312 m. The number beside the constant is the one that matters. */
       const dtCap = 60;
       /* #1424zf THE PING RECORDS, THE PAYOUT CHECKS. A city change is accepted here at any distance, because the ping's job is to
          record where the player says they are. A gate here refused exactly the request that carries every arrival, and a player who
