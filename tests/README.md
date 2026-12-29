@@ -52,6 +52,24 @@ store that silently drops the write fails on the guard rather than passing on an
 
 **The commit says the red was re-run with that guard** - which mutation, which assertion fired, in the message, not only in the PR.
 
+## A test asserts what the system should DO, never what it currently DOES (29 Dec 2026)
+
+`tests/1424ze` required `speedFor('nonsense') === 24` and `speedFor(null) === 24`. Those numbers were read off the implementation, not
+off a requirement, and they were **written down as things that must be true**. The default they defended was the hole: a missing
+vehicle was judged at the supercar class, so a script with no vehicle field at all could buy the 400 m route goal in about seventeen
+seconds. **An absent test leaves a behaviour undefended; a pinned test defends it** - anyone who found the default and thought it
+wrong would have gone red and concluded they were wrong. The suite was not blind to the hole, it was holding it open.
+
+> **When a test's expected value was read off the implementation rather than off the requirement, it is a photograph of the bug.**
+
+**The practical test: if you cannot say why this number is right in a sentence that does not mention the code, the number is not a
+requirement.** `speedFor('supercar') === 24` survives that sentence - a supercar is faster than a bicycle. `speedFor(null) === 24`
+does not: there is no reason a player who has not said what they are riding should be judged at the fastest class in the game.
+
+This is the same family as the two rules above it. A pin that names something the test does not own, a red check that does not assert
+its own mutation, and a value copied from the code: all three are tests that report success while measuring nothing, and all three
+have cost a day.
+
 ## Two other conventions that cost us time
 
 - **A check that supplies the shape it is testing cannot fail on the shape being absent.** A stub that returns the object you expect
