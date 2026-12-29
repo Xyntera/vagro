@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
-export async function localServer(t) {
-  return (await localServerDetailed(t)).base;
+export async function localServer(t, opts = {}) {
+  return (await localServerDetailed(t, opts)).base;
 }
 
 /* #1469 the same server, plus the two things a test of a FAILED server-side write needs: a preload to fail one store write, and
@@ -15,6 +15,10 @@ export async function localServer(t) {
 export async function localServerDetailed(t, opts = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'vagro-api-'));
   const env = { PORT: '0', DATA_FILE: join(dir, 'world.json') };
+  /* #1487 A TEST THAT NEEDS A FEATURE SWITCH ASKS FOR IT. The legacy collect now defaults to off (the safe default: losing the env
+     var must close the path, not open it), so the tests that collect through the slot-less shape pass the mode they were written
+     against instead of depending on a default that has changed under them. */
+  if (opts.env) Object.assign(env, opts.env);
   if (opts.preload) env.NODE_OPTIONS = '--import ' + opts.preload;
   const child = spawn(process.execPath, ['server.js'], {
     cwd: new URL('../../', import.meta.url),

@@ -6,7 +6,7 @@ import { localServer } from './support/local-server.mjs';
 // as { you: { rank, points } }; inside the top 10, bad ids and cities with
 // no points this week get no `you` field.
 test('weekly board returns your rank only when outside the top 10', async t => {
-  const base = await localServer(t);
+  const base = await localServer(t, { env: { LEGACY_COLLECT: 'full' } }); /* the points in this test are the item values (banana = 100), so it runs the mode it was written against */
   const json = { 'content-type': 'application/json' };
   const { player, token } = await fetch(base + '/api/join', { method: 'POST', headers: json,
     body: JSON.stringify({ name: 'Weekly', adult: true, district: 'none' }) }).then(r => r.json());
