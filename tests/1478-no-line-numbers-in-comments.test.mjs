@@ -6,13 +6,18 @@
    them was edited to become false - that is the defect: a citation drifts while the sentence around it stays confident.
 
    The rule is not "never cite", it is "cite something that cannot move": a function name, an element id, a named route. This test
-   holds the four shipped source files to it, so the next citation has to be an anchor rather than a coordinate. */
+   holds the five shipped source files to it, so the next citation has to be an anchor rather than a coordinate. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const files = ['../public/app.js', '../server.js', '../public/index.html', '../public/style.css', '../streak.js'];
-const CITE = /\b(?:app|server|index|streak)\.(?:js|html|css):\d+/g;
+/* #1490 THE PATTERN WAS TOO NARROW TO CATCH THE FILE IT WAS WRITTEN FOR. It named four stems, so `style.css:1576` was invisible - and
+   `public/app.js` carried three of those (the chip standing down, twice, and the [tabindex] ring). It now matches any `<file>.<ext>:<digits>`,
+   `line NNN` and `#LNNN`. WHAT IT STILL CANNOT SEE, said here so a green run is not read as coverage: a citation with no number at all,
+   or a right-looking anchor that points at the wrong function, passes by construction. This test catches the coordinate; only a reader
+   catches the wrong name. */
+const CITE = /\b[A-Za-z0-9_.-]+\.(?:js|mjs|cjs|html|css|json|md|sh|py):\d+|\bline\s+\d{2,}\b|#L\d{2,}/g;
 
 test('no source comment cites another file by line number', () => {
   const found = [];

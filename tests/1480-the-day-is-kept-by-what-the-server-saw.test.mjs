@@ -48,8 +48,11 @@ test('the server thresholds are the client goals', async () => {
   const client = fs.readFileSync(new URL('../public/next-thing.js', import.meta.url), 'utf8');
   const from = client.indexOf('export const GOALS = [') + 'export const GOALS = '.length;
   const goals = JSON.parse(client.slice(from, client.indexOf('];', from) + 1).replace(/'/g, '"'));
-  const byKey = Object.fromEntries(goals.map(([k, , n]) => [k, n]));
-  assert.deepEqual(GOAL_DAY, byKey, 'the server keeps the same five thresholds the game offers');
+  /* CITY IS EXCLUDED ON PURPOSE: #972 took it out of the rule because it came from the client's own string, so a mirror that carried
+     it would pin a threshold nothing reads. And this comparison can only ever say the two lists agree, never that the rule is right -
+     `tests/1490` is the part that drives the numbers through the routes. */
+  const byKey = Object.fromEntries(goals.filter(([k]) => k !== 'city').map(([k, , n]) => [k, n]));
+  assert.deepEqual(GOAL_DAY, byKey, 'the server keeps the same thresholds the game offers, for the four goals it counts');
 });
 
 test('a ping claiming kept:1 does not keep a day the server did not award', async () => {

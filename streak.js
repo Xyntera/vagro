@@ -49,7 +49,10 @@ function keptDay(prevStreak, prevDay, today, keptToday) {
    The five thresholds are the five goals in `public/next-thing.js` (collect 5, stamp 1, chat 1, city 2, route 400 m). They are
    repeated here rather than imported because the server does not load browser modules; a test reads the client's array and fails
    if the two lists disagree, so the copy cannot drift silently. */
-const GOAL_DAY = { collect: 5, stamp: 1, chat: 1, city: 2, route: 400 };
+/* #1487 CITY IS NOT IN THIS TABLE, because the rule does not count it (#972: the city came from the client's own string). A mirror that
+   carries a threshold the rule ignores pins a value nothing reads, which is how a comparison test can stay green while the rule is
+   wrong. What is left is the four the rule actually applies. */
+const GOAL_DAY = { collect: 5, stamp: 1, chat: 1, route: 400 };
 function goalDayKept(c) {
   const n = (k) => Number(c && c[k]) || 0;
   /* #1484 THE CITY GOAL IS NOT COUNTED HERE, ON PURPOSE, AND THAT IS A HOLE WE CHOSE OVER A LIE. It was counted from
