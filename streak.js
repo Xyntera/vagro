@@ -52,8 +52,14 @@ function keptDay(prevStreak, prevDay, today, keptToday) {
 const GOAL_DAY = { collect: 5, stamp: 1, chat: 1, city: 2, route: 400 };
 function goalDayKept(c) {
   const n = (k) => Number(c && c[k]) || 0;
-  const cities = Array.isArray(c && c.cities) ? c.cities.length : 0;
+  /* #1484 THE CITY GOAL IS NOT COUNTED HERE, ON PURPOSE, AND THAT IS A HOLE WE CHOSE OVER A LIE. It was counted from
+     `kept_days.cities`, and that array was written from the ping's `city` field - the client's word. Two pings naming two cities
+     kept the day without going anywhere (measured on a rig account: `{kerala, elysiumhub}` from two pings, no travel). That is the
+     exact defect #970 removed one level up, so the goal comes out until the city can be derived from an ACCEPTED POSITION. The
+     accepted step carries x and z, not a city id; deriving one means a point-in-city test against the city polygons, which the
+     server does not have. When it does, add the city back here and write it from the accepted point, not from the body.
+     The other four goals still keep a day, so the cost is one of five. */
   return n('collects') >= GOAL_DAY.collect || n('stamps') >= GOAL_DAY.stamp || n('chats') >= GOAL_DAY.chat ||
-    cities >= GOAL_DAY.city || n('metres') >= GOAL_DAY.route;
+    n('metres') >= GOAL_DAY.route;
 }
 module.exports = { visitStreak, keptDay, dayOf, dayBefore, GOAL_DAY, goalDayKept };
