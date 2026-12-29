@@ -35,6 +35,23 @@ the alternation `(200|healthStatus\\(db\\))`.
 pin" had the alternation quietly dropped, and the rule only appeared to work because of the edit. Read fixtures with
 `git show <sha>:<path>`, never by typing them again.
 
+## A red check asserts its own mutation first (29 Dec 2026)
+
+A test that goes red proves something only when the edit that was supposed to break it actually applied. Twice on 29 December an
+edit did not land - a comment claiming a fix sat next to code that did not do it - and both times the "red" was read as evidence of
+coverage. So:
+
+> **Every red check asserts its own mutation first, and the assertion is on the effect rather than the text.**
+
+The guard is the first assertion in the file and it names the write: *did the thing I broke actually happen?* `collect: 1` is not
+applied until a test that expects five collects to keep the day actually fails. A pin on a string is not the effect; a test that
+reads the store, the row or the reply after the mutation is.
+
+`tests/positions-table.test.mjs` is the shape: it asserts the data file changed at all before it asserts what is in it, so a dev
+store that silently drops the write fails on the guard rather than passing on an untouched file.
+
+**The commit says the red was re-run with that guard** - which mutation, which assertion fired, in the message, not only in the PR.
+
 ## Two other conventions that cost us time
 
 - **A check that supplies the shape it is testing cannot fail on the shape being absent.** A stub that returns the object you expect
