@@ -11,6 +11,6 @@ assert.ok(app.includes("text.textContent='Nearby players are not updating. Their
   'the offline banner says that what the player does now may not be saved');
 assert.ok(app.includes("const retry=document.createElement('button');retry.type='button';retry.textContent='Retry connection';"),
   'and keeps the one action it offers');
-assert.ok(app.includes("worldConnection.hidden=!stale||state.stage!=='play'||!!state.transit||!!state._protoPrague;"),
+assert.ok(app.includes("worldConnection.hidden=!stale||state.stage!=='play'||!!state.transit;"),
   'the banner is still driven by the failed world poll, not by a new flag');
 console.log('offline banner says it may not be saved: ok');
