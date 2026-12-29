@@ -1,0 +1,85 @@
+/* #1493 THE STAMP'S CITY WINDOW WAS A THRESHOLD NOTHING DROVE, ON EITHER SIDE OF ITS BOUNDARY.
+
+   `STAMP_CITY_WINDOW_MS = 30 * 60 * 1000` decides whether a stamp is allowed when the player's stored city is not the one being
+   stamped: the server asks the store whether it recorded a position in that city since `now - 30 min`. Three things made it
+   invisible to the suite - the constant, the fact that the dev store used to answer `true` for every city (#1491), and the
+   `player.city === city` short-circuit, which is the branch every test drove.
+
+   This drives the far branch, both sides of the boundary, with no test-only knob and no waiting: the position is recorded by a
+   real ping, then aged in the store's own file, then the server is restarted on that file. 29 minutes old must be allowed, 31
+   minutes old must be refused. Bracketing both sides is what pins the constant - one side alone would pass with a 60-minute
+   window as happily as a 30-minute one.
+
+   Not covered: the check fails OPEN on a store error (`catch(() => true)`), by design - a stamp must never be lost to a
+   measurement - so a broken store lets every stamp through, and this file does not drive that. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const J = { 'content-type': 'application/json' };
+let PORT = 8951 + (process.pid % 9);
+
+async function boot(dataFile) {
+  PORT += 1;
+  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: dataFile, PGSSL: 'false' });
+  delete env.DATABASE_URL;
+  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
+  const B = 'http://127.0.0.1:' + PORT;
+  let up = false;
+  for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
+  if (!up) { try { srv.kill(); } catch {} throw new Error('server did not start'); }
+  const stop = () => new Promise((res) => { srv.once('exit', res); try { srv.kill(); } catch { res(); } });
+  return { B, stop };
+}
+const ping = (B, p, city, x) => fetch(B + '/api/players/' + p.id + '/ping', { method: 'POST', headers: p.auth, body: JSON.stringify({ tz: 330, city, x, z: 0 }) }).then((r) => r.json());
+const stamp = (B, p, city) => fetch(B + '/api/players/' + p.id + '/stamp', { method: 'POST', headers: p.auth, body: JSON.stringify({ city }) });
+
+/* one run of the scenario, with the recorded position aged by `minutes` */
+async function agedStamp(minutes) {
+  const DATA = '/tmp/lk-1493-' + process.pid + '-' + minutes + '.json';
+  const cleanup = () => { try { fs.rmSync(DATA, { force: true }); } catch {} };
+  const first = await boot(DATA);
+  let p, other;
+  try {
+    const cities = (await fetch(first.B + '/api/cities').then((r) => r.json())).cities.map((c) => c.id);
+    const b = await fetch(first.B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'W' + Math.random().toString(36).slice(2, 7), district: 'none', adult: true, tz: 330 }) }).then((r) => r.json());
+    p = { id: b.player.id, auth: Object.assign({ authorization: 'Bearer ' + b.token }, J) };
+    other = cities.find((c) => c !== b.player.city);
+    assert.ok(other, 'the server offers a second city');
+    /* the arrival record the stamp will be judged against, written by a real ping in the other city */
+    await ping(first.B, p, other, 10);
+    assert.equal(JSON.parse(fs.readFileSync(DATA, 'utf8')).positions[p.id][0].city, other, 'the ping recorded a position in ' + other);
+  } finally { await first.stop(); }
+
+  /* age it in the store's own file, then come back up on the same file */
+  const saved = JSON.parse(fs.readFileSync(DATA, 'utf8'));
+  for (const row of saved.positions[p.id]) row.at = Date.now() - minutes * 60 * 1000;
+  fs.writeFileSync(DATA, JSON.stringify(saved));
+
+  const second = await boot(DATA);
+  try {
+    const cities = (await fetch(second.B + '/api/cities').then((r) => r.json())).cities.map((c) => c.id);
+    const here = cities.find((c) => c !== other);
+    /* move the player's own city away from the one being stamped, so the `player.city === city` short-circuit cannot answer it */
+    await ping(second.B, p, here, 20);
+    const live = JSON.parse(fs.readFileSync(DATA, 'utf8'));
+    assert.equal(live.players[p.id].city, here, 'the player is in ' + here + ', not in the city being stamped');
+    return await stamp(second.B, p, other);
+  } finally { await second.stop(); cleanup(); }
+}
+
+test('a position recorded 29 minutes ago still allows the stamp', async () => {
+  const r = await agedStamp(29);
+  assert.equal(r.status, 200, '29 minutes is inside the window');
+  const body = await r.json();
+  assert.equal(body.awarded, 120, 'and it pays: ' + JSON.stringify(body));
+});
+
+test('a position recorded 31 minutes ago refuses it', async () => {
+  const r = await agedStamp(31);
+  assert.equal(r.status, 409, '31 minutes is outside the window, so the stamp is refused rather than paid for a city they left');
+});
