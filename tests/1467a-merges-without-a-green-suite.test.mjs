@@ -32,12 +32,17 @@ const out = join(dir, 'merge-audit.json');
 execFileSync(process.execPath, [join(root, 'ops/deploy/merge-audit.mjs'), out, 'HEAD'], { cwd: repo, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME } });
 const audit = JSON.parse(readFileSync(out, 'utf8'));
 assert.equal(typeof audit.count, 'number', 'the count is a number, never absent: ' + JSON.stringify(audit).slice(0, 200));
-assert.ok(audit.count >= 1, 'the merges made without CI are in this history: ' + audit.count);
+/* #1504 THE COUNT IS NOW THE UNGATED ONES, NOT EVERY MERGE WITH THE MARKER. Actions is billing-blocked, so every merge carries
+   `CI-absent: true`; counting the marker counted the billing failure. A merge is unproven only when it carries the marker AND no
+   `GATE GREEN for <sha>` line. So the assertion moves from "at least one" to the two facts that make the number true: the locally
+   gated merges are counted separately and there are some, and every merge the count DOES list lacks a gate line. */
+assert.ok(audit.locallyGated >= 1, 'the locally gated merges are counted separately: ' + JSON.stringify({ count: audit.count, locallyGated: audit.locallyGated }));
 
-/* every merge it lists actually carries the marker - checked against the commit, not taken from the audit */
+/* every merge it lists carries the marker AND no gate line - checked against the commit, not taken from the audit */
 for (const m of audit.merges) {
   const body = execFileSync('git', ['-C', repo, 'log', '-1', '--format=%B', m.sha], { encoding: 'utf8' });
   assert.match(body, /CI-absent:\s*true/, 'the listed merge carries the marker in its own body: ' + m.sha);
+  assert.ok(!/GATE GREEN for [0-9a-f]{7,40}/.test(body), 'and no gate line, or it was locally gated and must not be listed: ' + m.sha);
 }
 assert.equal(audit.merges.length, audit.count, 'the list and the count are the same set');
 
@@ -55,9 +60,15 @@ assert.equal(audit.merges.length, audit.count, 'the list and the count are the s
    NOT the build's own sha: that made the file differ in every commit, and the bundle check refuses a shipped file a fresh build
    of the same commit cannot reproduce - a field that identifies the build cannot live in the build. */
 {
-  assert.equal(typeof audit.newestUnprovenSha, 'string', 'the payload names the newest merge it counted: ' + JSON.stringify(Object.keys(audit)));
-  assert.match(audit.newestUnprovenSha, /^[0-9a-f]{40}$/, 'a full sha, not a branch name: ' + audit.newestUnprovenSha);
-  assert.equal(audit.newestUnprovenSha, audit.merges[0].sha, 'and it is the newest entry in the list');
+  /* #1504 AND AN EMPTY LIST IS A REAL ANSWER: with every merge locally gated the count is 0 and there is no newest entry, so null is
+     the honest value rather than a name. The assertion follows the count instead of assuming one. */
+  if (audit.count === 0) {
+    assert.equal(audit.newestUnprovenSha, null, 'no unproven merge, so nothing is named');
+  } else {
+    assert.equal(typeof audit.newestUnprovenSha, 'string', 'the payload names the newest merge it counted: ' + JSON.stringify(Object.keys(audit)));
+    assert.match(audit.newestUnprovenSha, /^[0-9a-f]{40}$/, 'a full sha, not a branch name: ' + audit.newestUnprovenSha);
+    assert.equal(audit.newestUnprovenSha, audit.merges[0].sha, 'and it is the newest entry in the list');
+  }
   assert.equal(audit.rev, undefined, 'the build sha is not in the file: it would make the bundle non-deterministic');
 }
 

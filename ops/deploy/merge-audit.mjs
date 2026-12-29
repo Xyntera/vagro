@@ -30,11 +30,18 @@ try {
 }
 
 const merges = [];
+let locallyGated = 0;
 for (const rec of log.split('\x1e')) {
   const t = rec.trim();
   if (!t) continue;
   const [sha, at, subject, body = ''] = t.split('\x1f');
   if (!/CI-absent:\s*true/.test(body)) continue;
+  /* #1504 THE MARKER ALONE COUNTED THE BILLING FAILURE, NOT THE RISK. Since Actions is billing-blocked EVERY merge carries
+     `CI-absent: true`, gated or not, so the counter read 78 at 12:39 and 105 at 14:19 while every one of those merges had a green
+     local gate on its exact head - and a reader seeing 105 concludes 105 unproven merges shipped. The merge body already carries the
+     gate line, so the distinction is in the same fact: a merge without a green suite is one that carries the marker AND NO
+     `GATE GREEN for <sha>` line. Zero now means what the name says - every merge without GitHub CI was locally gated. */
+  if (/GATE GREEN for [0-9a-f]{7,40}/.test(body)) { locallyGated++; continue; }
   merges.push({ sha, at, subject: String(subject || '').slice(0, 120) });
 }
 merges.sort((a, b) => String(b.at).localeCompare(String(a.at)));
@@ -49,7 +56,8 @@ const payload = {
   oldestUnprovenAt: merges.length ? merges[merges.length - 1].at : null,
   newestUnprovenAt: merges.length ? merges[0].at : null,
   merges,
-  note: 'derived from merge commits whose body carries CI-absent: true; zero means no merge shipped without a green suite',
+  locallyGated,
+  note: 'derived from merge commits whose body carries CI-absent: true AND no "GATE GREEN for <sha>" line. Actions is billing-blocked, so the marker alone counts the billing failure rather than the risk; zero here means every merge without GitHub CI was locally gated, and locallyGated is how many were',
 };
 writeFileSync(out, JSON.stringify(payload) + '\n');
 console.log(`merge audit: ${payload.count} merge(s) without a green suite`);
