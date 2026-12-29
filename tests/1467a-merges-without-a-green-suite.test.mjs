@@ -42,9 +42,17 @@ assert.ok(audit.locallyGated >= 1, 'the locally gated merges are counted separat
 for (const m of audit.merges) {
   const body = execFileSync('git', ['-C', repo, 'log', '-1', '--format=%B', m.sha], { encoding: 'utf8' });
   assert.match(body, /CI-absent:\s*true/, 'the listed merge carries the marker in its own body: ' + m.sha);
-  assert.ok(!/GATE GREEN for [0-9a-f]{7,40}/.test(body), 'and no gate line, or it was locally gated and must not be listed: ' + m.sha);
+  /* #1516 A TYPED GATE LINE IS NOT PROOF. A merge is provable only when the artifact suite.sh wrote for that exact sha exists and
+     passes; a line without one is unproven, and the entry says which of the two reasons applies. */
+  const line = body.match(/GATE GREEN for ([0-9a-f]{7,40})/);
+  if (line) {
+    assert.equal(m.why, 'typed-line-without-an-artifact', 'a listed merge that carries a gate line must say the artifact is what is missing: ' + m.sha);
+    assert.equal(m.claimed, line[1], 'and the entry names the sha the body claimed: ' + m.sha);
+  } else assert.equal(m.why, 'no-gate-line', 'a listed merge with no line says so: ' + m.sha);
 }
 assert.equal(audit.merges.length, audit.count, 'the list and the count are the same set');
+assert.equal(audit.unproven, audit.count, 'unproven is the name of what the list counts');
+assert.equal(typeof audit.provable, 'number', 'and provable is beside it, so a reader can tell debt from an unchecked history');
 
 /* the reader: an object on every path, and the unmeasurable path says so */
 {

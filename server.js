@@ -417,6 +417,9 @@ async function initPostgres(databaseUrl) {
      the aggregates exclude it. Same rule as the founder accounts: strong evidence marks, and the marked count is reported beside the
      numbers so it is visible that rows exist and were excluded. */
   await pool.query(`ALTER TABLE client_perf ADD COLUMN IF NOT EXISTS test_marker text`);
+  /* #1518 frames kept and frames seen are two numbers: the sampler keeps only gaps under 2000 ms so the median is not dominated by
+     one backgrounded-tab gap, which means `frames` undercounts what the session saw. Both are stored, so the row can say it. */
+  await pool.query(`ALTER TABLE client_perf ADD COLUMN IF NOT EXISTS sampled int`);
   /* #1424ze THE POINT THE SERVER KEPT. The speed gate lived in a Map, so a deploy or a restart reset every player's history and a
      restart was the cheapest moment to teleport. One row per player, written by the same statement that accepts a step, so the
      model survives the process that runs it. */
@@ -564,8 +567,14 @@ async function initPostgres(databaseUrl) {
     async playerByToken(header) {
       const h = String(header || ''); if (!h.startsWith('Bearer ')) return null;
       const given = h.slice(7); if (!given) return null;
-      const r = await pool.query('SELECT id FROM players WHERE token = ANY($1)', [[hashToken(given), given]]);
-      return r.rows[0] ? { id: r.rows[0].id } : null;
+      /* #1518 THE STORED HASH IS NOT A BEARER. Looking the candidate up with `token = ANY([hashToken(given), given])` meant a row
+         holding `h:<sha256>` matched when the client sent `h:<sha256>` itself - so a leak of that column would have been an
+         authentication leak rather than a hash leak, and the second password was the first one's digest. The row is found by the
+         candidate, then VERIFIED with checkToken, which hashes what was given and compares with safeEq: a hashed value presented as
+         a token hashes to something else and fails. */
+      const r = await pool.query('SELECT id, token FROM players WHERE token = ANY($1)', [[hashToken(given), given]]);
+      const row = r.rows[0];
+      return row && checkToken(row.token, header) ? { id: row.id } : null;
     },
     /* #430 a real player must not find a rig account by name: a friend request to one is a conversation with nobody.
        Marked accounts can still find each other, which is how two rigs are paired. */
@@ -961,9 +970,9 @@ async function initPostgres(databaseUrl) {
     },
     /* #1510 one row per session: a second report for the same session is a duplicate, not a second measurement */
     async recordClientPerf(r) {
-      const q = await pool.query(`INSERT INTO client_perf (session_id, player_id, why, frames, median_ms, p95_ms, worst_ms, device, conn, dpr, w, h, sha, test_marker)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (session_id) DO NOTHING RETURNING session_id`,
-        [String(r.sessionId).slice(0, 64), r.playerId || null, String(r.why || '').slice(0, 16), r.frames | 0, r.medianMs, r.p95Ms, r.worstMs, String(r.device || '').slice(0, 200), String(r.conn || '').slice(0, 24), r.dpr || null, r.w | 0, r.h | 0, String(r.sha || '').slice(0, 40) || null, r.testMarker || null]);
+      const q = await pool.query(`INSERT INTO client_perf (session_id, player_id, why, frames, median_ms, p95_ms, worst_ms, device, conn, dpr, w, h, sha, test_marker, sampled)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT (session_id) DO NOTHING RETURNING session_id`,
+        [String(r.sessionId).slice(0, 64), r.playerId || null, String(r.why || '').slice(0, 16), r.frames | 0, r.medianMs, r.p95Ms, r.worstMs, String(r.device || '').slice(0, 200), String(r.conn || '').slice(0, 24), r.dpr || null, r.w | 0, r.h | 0, String(r.sha || '').slice(0, 40) || null, r.testMarker || null, r.sampled == null ? null : (r.sampled | 0)]);
       return q.rowCount > 0;
     },
     /* #1510 the number to watch: the median of the medians over the last seven days, and the worst session's median. Aggregate only. */
@@ -1301,7 +1310,7 @@ function initJson(file) {
        show up in a dev run - and a dev run therefore proves nothing about signatures. Harmless while these do nothing; worth knowing
        before trusting a green dev session. */
     async setArrivalInfo() {}, async recordArrival() {}, async rigSplit() { return []; }, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince(id, city, since) { const arr = ((data.positions || {})[id] || []); return arr.some(p => p.city === city && p.at >= since); } /* #1491 */, async citySeenBefore(id, city, cutoff) { const arr = ((data.positions || {})[id] || []); return arr.some(p => p.city === city && p.at <= cutoff); } /* #1508 */, /* #1508 the journey, mirrored so a route test drives the real path */ async travelTokenIssue(id, from, to, token, ttl, journeySeconds) { const all = (data.travelTokens || (data.travelTokens = [])); const now = Date.now(); for (let i = all.length - 1; i >= 0; i--) if (all[i].expires < now - 3600000) all.splice(i, 1); for (const t of all) if (t.player === id && !t.used && t.expires <= now) t.used = now; /* #1508 an expired token stops blocking */ if (all.some(t => t.player === id && !t.used)) return false; all.push({ token, player: id, from, to, issued: now, used: null, expires: now + Number(ttl) * 1000, arrives: now + Number(journeySeconds || 0) * 1000 }); save(); return true; }, async travelTokenCount(id, since) { return (data.travelTokens || []).filter(t => t.player === id && t.issued >= since).length; }, async travelTokenUse(id, token, from, to) { const t = (data.travelTokens || []).find(x => x.token === token && x.player === id && x.from === from && x.to === to && !x.used && x.expires > Date.now() && (x.arrives || 0) <= Date.now()); if (!t) return false; t.used = Date.now(); save(); return true; }, async travelTokenWait(id, token, from, to) { const t = (data.travelTokens || []).find(x => x.token === token && x.player === id && x.from === from && x.to === to && !x.used && x.expires > Date.now()); if (!t || !t.arrives) return 0; return Math.max(0, Math.ceil((t.arrives - Date.now()) / 1000)); }, /* #1510 the client's own frame times, one row per session, mirrored so a route test drives the real path */
-    async recordClientPerf(r) { const all = (data.clientPerf || (data.clientPerf = [])); if (all.some(x => x.session === r.sessionId)) return false; all.push({ session: r.sessionId, player: r.playerId || null, why: r.why || '', frames: r.frames | 0, median: r.medianMs, p95: r.p95Ms, worst: r.worstMs, device: r.device || '', conn: r.conn || '', dpr: r.dpr || null, w: r.w | 0, h: r.h | 0, sha: r.sha || null, marker: r.testMarker || null, at: Date.now() }); if (all.length > 500) all.splice(0, all.length - 500); save(); return true; },
+    async recordClientPerf(r) { const all = (data.clientPerf || (data.clientPerf = [])); if (all.some(x => x.session === r.sessionId)) return false; all.push({ session: r.sessionId, player: r.playerId || null, why: r.why || '', frames: r.frames | 0, sampled: r.sampled == null ? null : (r.sampled | 0), median: r.medianMs, p95: r.p95Ms, worst: r.worstMs, device: r.device || '', conn: r.conn || '', dpr: r.dpr || null, w: r.w | 0, h: r.h | 0, sha: r.sha || null, marker: r.testMarker || null, at: Date.now() }); if (all.length > 500) all.splice(0, all.length - 500); save(); return true; },
     async clientPerfSummary() { const all = (data.clientPerf || []); const real = all.filter(x => !x.marker); const med = real.map(x => x.median).sort((a, b) => a - b); const q = p => med.length ? med[Math.min(med.length - 1, Math.floor(p * med.length))] : null; return { sessions: real.length, marked: all.length - real.length, p50OfMedians: q(0.5), p95OfMedians: q(0.95), worstSingleFrame: real.reduce((m, x) => Math.max(m, x.worst || 0), 0) || null, lastAt: all.length ? new Date(all[all.length - 1].at).toISOString() : null }; }, async moveCity(id, city, x, z) { const p = data.players[id]; if (!p) return; p.city = city; data.lastPos = data.lastPos || {}; data.lastPos[id] = { x: Number(x) || 0, z: Number(z) || 0, city, ts: Date.now() }; save(); } /* #1491 answered from the positions the dev store recorded, not a constant */, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition(id, city, x, z) { const all = (data.positions || (data.positions = {})); const arr = (all[id] || (all[id] = [])); arr.push({ city, x, z, at: Date.now() }); if (arr.length > 50) arr.splice(0, arr.length - 50); save(); }, /* #1491 the dev store keeps positions instead of dropping them */ /* #1510 THE DEV STORE RUNS THE MOVEMENT GATE INSTEAD OF SAYING YES TO EVERY POINT. `{ok:true}` meant no route test could see a step the
        real gate refuses, so the two most important rows of the state map - `pos.veh` and `facts.flew` - could only be pinned by a source
        check, and a client naming a supercar it does not own was never refused in a test. The SQL at store.acceptPosition is
@@ -1353,7 +1362,7 @@ function initJson(file) {
       const p = data.players[id];
       if (p && !p.ipHash) { p.ipHash = hash; save(); }
     },
-    async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } }, async playerByToken(header) { const h = String(header || ''); if (!h.startsWith('Bearer ')) return null; const given = h.slice(7); if (!given) return null; for (const id of Object.keys(data.players || {})) { const p = data.players[id]; if (p && (p.token === given || p.token === 'h:' + require('crypto').createHash('sha256').update(given).digest('hex'))) return { id }; } return null; }, /* #1512 the same answer the Postgres store gives, from the rows this store holds */
+    async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } }, async playerByToken(header) { const h = String(header || ''); if (!h.startsWith('Bearer ')) return null; const given = h.slice(7); if (!given) return null; for (const id of Object.keys(data.players || {})) { const p = data.players[id]; if (p && checkToken(p.token, header)) return { id }; } return null; }, /* #1512 the same answer the Postgres store gives, from the rows this store holds - and #1518 the same verification: checkToken hashes what was given, so a stored hash presented as a token fails */
     async findByName(name) { const n = String(name).toLowerCase(); return Object.values(data.players).filter(p => String(p.name).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name, handle: p.handle || null })); },
     async findByHandle(handle) { const n = String(handle).toLowerCase(); return Object.values(data.players).filter(p => p.handle && String(p.handle).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name, handle: p.handle })); },
     async setHandle(id, handle) { const p = data.players[id]; if (p) { p.handle = handle || null; save(); } },
@@ -2196,6 +2205,8 @@ async function handleApi(req, res, url, parts) {
     const medianMs = num(body.medianMs, 1, 5000);
     const p95Ms = num(body.p95Ms, 1, 5000);
     const worstMs = num(body.worstMs, 1, 60000);
+    /* #1518 frames kept and frames seen: `frames` is the count of gaps under 2000 ms, `sampled` is every frame the loop saw */
+    const sampled = num(body.sampled, 0, 100000);
     if (frames == null || medianMs == null || p95Ms == null || worstMs == null) return send(res, 400, { error: 'no numbers' });
     if (p95Ms < medianMs || worstMs < p95Ms) return send(res, 400, { error: 'impossible distribution' });
     /* #1512 THE ROW BELONGS TO THE PLAYER THE TOKEN PROVES, NOT THE ONE THE BODY NAMES. Every route that acts on a player already
@@ -2207,7 +2218,7 @@ async function handleApi(req, res, url, parts) {
        for and that player owns the report. A report with no valid token is stored with no player rather than the name it typed. */
     let authedId = null;
     try { const owner = await store.playerByToken(req.headers.authorization); authedId = owner ? owner.id : null; } catch { /* an unattributable row still measures a device */ }
-    const rowIn = { sessionId, playerId: authedId, why: body.why, frames, medianMs, p95Ms, worstMs,
+    const rowIn = { sessionId, playerId: authedId, why: body.why, frames, sampled, medianMs, p95Ms, worstMs,
       device: body.device, conn: body.conn, dpr: num(body.dpr, 0, 8), w: num(body.w, 0, 20000), h: num(body.h, 0, 20000), sha: body.sha };
     rowIn.testMarker = perfMarkerFor(rowIn);
     /* #1510 THE SHA IS THE SERVER'S, NOT THE CLIENT'S. The first four rows in production carry an empty sha: the page reads a global

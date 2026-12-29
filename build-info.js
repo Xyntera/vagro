@@ -56,6 +56,11 @@ function readMergeAudit(dir = __dirname) {
     const a = JSON.parse(readFileSync(join(dir, 'public/dist/merge-audit.json'), 'utf8'));
     return {
       count: typeof a.count === 'number' ? a.count : null,
+      /* #1516 the headline is the debt, and it is a separate name from the total: `unproven` is merges whose proof is missing,
+         `provable` is how many could be checked by their artifact at all. A reader that sees only `count` cannot tell an unchecked
+         history from a proven one. */
+      unproven: typeof a.unproven === 'number' ? a.unproven : null,
+      provable: typeof a.provable === 'number' ? a.provable : null,
       newestUnprovenSha: a.newestUnprovenSha || null, /* #1462g the newest merge the count includes, so the number is readable alone */
       oldestUnprovenAt: a.oldestUnprovenAt || null,
       newestUnprovenAt: a.newestUnprovenAt || null,
@@ -69,7 +74,7 @@ function readMergeAudit(dir = __dirname) {
       note: a.note || null,
     };
   } catch (e) {
-    return { count: null, newestUnprovenSha: null, oldestUnprovenAt: null, newestUnprovenAt: null, merges: [], note: `merge-audit.json could not be read (${str(e, 'code') || 'no-code'}), so merges without a green suite were NOT measured here` };
+    return { count: null, unproven: null, provable: null, newestUnprovenSha: null, oldestUnprovenAt: null, newestUnprovenAt: null, merges: [], note: `merge-audit.json could not be read (${str(e, 'code') || 'no-code'}), so merges without a green suite were NOT measured here` };
   }
 }
 
