@@ -19,6 +19,17 @@ test('the server day wins over a device clock that disagrees', () => {
   assert.equal(goalDayFrom('2026-12-29', new Date(2027, 0, 1, 0, 10, 0)), '2026-12-29');
 });
 
+test('a single-digit month and day are written one way on both paths', () => {
+  /* #1487 THE CASE THIS FILE WAS MISSING, and it is the value that broke: 5 January. The earlier cases used 29 December and
+     1 January - dates where padded and unpadded are the same string, or where the device branch is never reached - so putting the
+     unpadded branch back left the file green. A test for a single-digit-date bug that never uses a single-digit date is the same
+     failure as a mirror that compares two copies of one list. */
+  const device = new Date(2027, 0, 5, 8, 0, 0);
+  assert.equal(goalDayFrom(undefined, device), '2027-01-05', 'the device day is zero-padded like the server day');
+  assert.equal(goalDayFrom(undefined, device), goalDayFrom('2027-01-05', device), 'and both paths produce the SAME STRING, which is the property that was broken');
+  assert.equal(goalDayFrom('2027-1-5'), '2027-01-05', 'an unpadded server day is normalised rather than compared as it arrives');
+});
+
 test('the device date is used only until the server has answered', () => {
   const device = new Date(2026, 11, 29, 8, 0, 0);
   assert.equal(goalDayFrom(undefined, device), '2026-12-29', 'no answer yet: the first frames still need a day');

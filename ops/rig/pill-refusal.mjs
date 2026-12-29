@@ -57,7 +57,11 @@ if (!who) { console.log('FAIL no account: the join did not complete'); process.e
 /* 1. a goal the server pays for: one accepted stamp. A stamp is also the client's own unlock for the pill - `showVisit` only shows it
    once `firstCollected()` or `_fgStamp` is true - so the rig does what the client's stamp handler does with `bumpGoal('stamp')` after
    the server accepted it. Without that the pill stays hidden and there is no state to read, which is what the first two probes hit. */
-const stamp = await call('/stamp', { city: 'kerala' });
+/* THE CITY THE PAGE ACTUALLY SPAWNED IN. The stamp route refuses a city the player is not recorded in ("Walk up to the landmark in
+   Kerala to stamp it"), and the spawn city is not always kerala - the first version hard-coded kerala and read as a failed award. */
+const spawnCity = await ev(`(() => { try { return window.__lk.state.city; } catch (e) { return null; } })()`);
+add('the page knows its city', typeof spawnCity === 'string' && spawnCity.length > 0, 'city=' + spawnCity);
+const stamp = await call('/stamp', { city: spawnCity });
 add('the stamp was accepted', stamp.status === 200, 'status=' + stamp.status + ' body=' + JSON.stringify(stamp.body));
 await ev(`(() => { try { window.__lk.bumpGoal('stamp', null, 1, { quiet: true }); return 'bumped'; } catch (e) { return 'err ' + e.message; } })()`);
 const p1 = (await ping()).body;
