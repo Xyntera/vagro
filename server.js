@@ -2822,7 +2822,7 @@ async function handleApi(req, res, url, parts) {
       citySeenAt.set(player.id, { city: player.city || 'kerala', t: Date.now() });
       await store.putPlayer(player);
       /* #313 firstGot is built where the writes happen, never from the request body. */
-      return send(res, 200, { exploringTogether: await presence.count(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, streak: streakNow, keptDay: keptDayNow, today: todayNow, firstGot });
+      return send(res, 200, { exploringTogether: await presence.count(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, streak: streakNow, keptDay: keptDayNow, today: todayNow || dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), firstGot }); /* #1481 the day is sent on EVERY ping, not only on the one that moved the streak: the client keys the day's goal counts to it, and a client that only heard the day when the number moved would file the new day's goals under yesterday */
     }
     if (action === 'events') {
       const now = Date.now(), eid = parts[4] || '', sub = parts[5] || '';

@@ -117,7 +117,9 @@ test('the kept day comes from the server, not from this browser alone', () => {
   assert.match(server, /keptDay: player\.lastDay \|\| null/, 'the join sends the day the server counts');
   assert.match(server, /streak: streakNow, keptDay: keptDayNow,/, 'and the ping that changes the streak sends it in the same reply');
   assert.match(server, /keptDay: player\.lastDay \|\| null, today \}/, 'the join also sends the server\'s own answer to "which day is it for this player"');
-  assert.match(server, /streak: streakNow, keptDay: keptDayNow, today: todayNow,/, 'and so does the ping that changes the streak');
+  /* #1481 THE PING SENDS THE DAY ON EVERY REPLY, not only on the one that moves the number: the day's goal counts are keyed to it,
+     so a client that only heard the day when the streak changed would file the new day's goals under yesterday. */
+  assert.match(server, /streak: streakNow, keptDay: keptDayNow, today: todayNow \|\| dayOf\(/, 'and the ping sends the server day on every reply, not only when the number moves');
   assert.match(app, /const k = state\._keptDay, t = state\._todayDay;/, 'the pill compares two values the SERVER sent, so a device whose clock disagrees cannot read open on a kept day');
   assert.ok(!/localDayIso/.test(app), 'and the browser date is no longer part of the decision');
   /* #1479 THIS ASSERTION PINNED THE DEFECT. It required `goalKeptToday()` to be the FIRST line of `keptTodayNow`, and that order is
