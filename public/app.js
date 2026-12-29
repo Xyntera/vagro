@@ -1325,10 +1325,29 @@ function goalKeptToday() { try { const s = goalState(); const n = s && s.n ? s.n
    whose timezone disagreed with the stored offset could be a day out and read open on a day that was kept - the same wrong answer as
    the device split, by a different route. `today` is the server's own answer for this player. The local counts are an OPTIMISTIC
    ADD only: they can light the pill the moment a goal lands, and they can never put it out. */
+/* #1479 THE SERVER'S RECORD DECIDES, AND THE LOCAL COUNT IS A BORROWED LIGHT WITH A SHORT FUSE.
+   #1477e had it the other way round: `goalKeptToday()` returned true first, before any server value was consulted, so a collect the
+   server REFUSED still read as a kept day for the rest of the day - the pill showed kept on a tap that was never awarded, and the
+   same local count rode the next ping up as `kept: 1`, so the server kept the day too. The mechanic we shipped this morning says a
+   day costs a goal; that defect let a refused tap pay for it.
+   Now: `last_day === today` from the server is the only thing that can say a day is kept. The local count may light the pill
+   optimistically between the tap and the award - that is the frame the mechanic exists for - but only inside a bounded window, and a
+   refusal clears it immediately (see refuseCollectCredit below) rather than letting it age out with the day. */
+const KEPT_OPTIMISTIC_MS = 20000;
+let _keptOptimisticAt = 0;
 function keptTodayNow() {
-  if (goalKeptToday()) return true;
   const k = state._keptDay, t = state._todayDay;
-  return typeof k === 'string' && typeof t === 'string' && !!k && k === t;
+  const known = typeof k === 'string' && typeof t === 'string' && !!k && !!t;
+  if (known && k === t) return true;                                  /* the server says the day is kept */
+  const fresh = _keptOptimisticAt && Date.now() - _keptOptimisticAt < KEPT_OPTIMISTIC_MS;
+  return !!(fresh && goalKeptToday());                                /* a borrowed light, bounded, never the answer */
+}
+/* A REFUSED COLLECT PUTS THE DAY BACK. Called from the collect's own failure path for any status: the local count this collect
+   moved is restored to what it was before the tap, the optimistic light goes out, and the pill repaints from the server's answer. */
+function refuseCollectCredit() {
+  _keptOptimisticAt = 0;
+  try { if (state._goalsBeforeCollect) { localStorage.setItem('vagro.goals', state._goalsBeforeCollect); state._goalsBeforeCollect = null; _goalsFast = null; } } catch (e) { /* a restore that fails must not fail the frame */ }
+  try { const sp = $('streak-pill'); if (sp && !sp.hidden) sp.classList.toggle('lk-pill-open', !keptTodayNow()); } catch (e) { /* paint only */ }
 }
 function goalStateFast() { const t = Date.now(); if (!_goalsFast || t - _goalsFastT > 500) { _goalsFast = goalState(); _goalsFastT = t; } return _goalsFast; }
 function bumpGoal(key, city, amt, opts) {
@@ -1337,7 +1356,7 @@ function bumpGoal(key, city, amt, opts) {
     if (!goalOffered(g)) return false; /* #1338 not in the set the player was given, so it cannot move the day */
     const before = s.n[key] || 0; if (before >= g[2]) return false;
     if (key === 'city') { if (!city || s.cities.includes(city)) return; s.cities.push(city); s.n.city = s.cities.length; } else s.n[key] = Math.min(g[2], before + (amt || 1));
-    localStorage.setItem('vagro.goals', JSON.stringify(s)); _goalsFast = null;
+    localStorage.setItem('vagro.goals', JSON.stringify(s)); _goalsFast = null; _keptOptimisticAt = Date.now(); /* #1479 the borrowed light, see keptTodayNow */
     state._goalProgressAt = Date.now(); /* #1462j the idle clock: progress resets it, so the card waits for a player who has stopped */
     logSessionGoal('reached', key); /* #1433 a goal that moved, on the session row */
     if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) { prefSet('fgoal', '1'); state._fgNext = true; } }
@@ -3938,7 +3957,7 @@ async function onCollect(p) {
   const prePoints = state.points; /* #1476 what the counter read before this collect touched it, kept so the resync can be asked whether the server paid for it */
   const cty = state.city, gen = state._cityGen, sync = pickupSetId; // pinned: response handlers must not touch a city the player has since left
   p.alive = false; p.popT = 0; p.label.el.style.display = 'none'; // pop-out below replaces the old instant vanish; label still hides at once
-  fireSparkles(p.x, worldData.groundY() + 1.25, p.z); sfxPickup(); /* #1326 the sparkles have a sound */ /* #1396 NOT covered by the optimistic-credit fix (#1393): bumpGoal writes the day's count to localStorage and it rides the next ping, and no resync reverses it. So a collect that the server never took still counts once against a five-item goal, and that is permanent for the day. Left as it is on purpose - the count is the player's own progress and the server's number for it is the ping, which is not a thing to rewrite from the client - but it is the one optimistic write on this path that #1393 does not reach. */ if (bumpGoal('collect')) { state._goalDone = 1;
+  fireSparkles(p.x, worldData.groundY() + 1.25, p.z); sfxPickup(); /* #1326 the sparkles have a sound */ /* #1396 NOT covered by the optimistic-credit fix (#1393): bumpGoal writes the day's count to localStorage and it rides the next ping, and no resync reverses it. So a collect that the server never took still counts once against a five-item goal, and that is permanent for the day. Left as it is on purpose - the count is the player's own progress and the server's number for it is the ping, which is not a thing to rewrite from the client - but it is the one optimistic write on this path that #1393 does not reach. */ try { state._goalsBeforeCollect = JSON.stringify(goalState()); } catch (e) { /* the reversal below is best effort */ } if (bumpGoal('collect')) { state._goalDone = 1;
         /* #1477f THE PILL LIGHTS FROM THE COLLECT, NOT A PING LATER. The goal that keeps the day is the one being collected right now,
            and waiting for the next ping reply to change the number meant a player could be looking at an unlit pill at the exact
            moment the mechanic exists for. `keptTodayNow` reads the day's own counts, which `bumpGoal` has just written, so this is the
@@ -3999,6 +4018,9 @@ async function onCollect(p) {
   } catch (e) {
     if(account!==state.account)return;
     const st = e && e.status;
+    /* #1479 a refused collect does not keep the day: the local count is put back and the optimistic light goes out before any
+       branch below decides what to tell the player. */
+    if (st) refuseCollectCredit();
     if(gen!==state._cityGen){await resyncPoints();return;} //287 stale failures cannot remove/sync pickups in a later visit
     if (st === 410) { if(gen!==state._cityGen){await resyncPoints();return;} if(!state._collectRecovery)await recoverCollecting(); return; }
     if(p.slot!==null&&st===429)pauseCollectingRate();
