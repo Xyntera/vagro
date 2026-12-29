@@ -11,9 +11,18 @@
 
    PURE, so a test can drive it with a device clock that disagrees instead of grepping for an identifier. */
 const DAY_RE = /^\d{4}-\d{1,2}-\d{1,2}$/;
+/* #1487 ONE REPRESENTATION, PADDED, BECAUSE THE STRINGS ARE COMPARED. The device branch used to return `2026-1-5` while the server sends
+   ISO `2026-01-05`: the same date, never equal as strings. So on any day before the 10th of a month, counts made before the first
+   server answer were filed under `2026-1-5` and discarded the moment `2026-01-05` arrived - the first goal of the day, lost, and
+   invisible until 1 January, which is the worst possible date for it. Both sides now produce the same zero-padded shape, and the
+   comparison is between two dates written one way. */
+const pad = (n) => (n < 10 ? '0' + n : String(n));
 
 export function goalDayFrom(serverDay, now) {
-  if (typeof serverDay === 'string' && DAY_RE.test(serverDay)) return serverDay;
+  if (typeof serverDay === 'string' && DAY_RE.test(serverDay)) {
+    const m = serverDay.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    return m[1] + '-' + pad(Number(m[2])) + '-' + pad(Number(m[3]));   /* the server already sends ISO; this makes any other spelling match it */
+  }
   const d = now instanceof Date ? now : new Date();
-  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
