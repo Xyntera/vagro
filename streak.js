@@ -37,10 +37,13 @@ function keptDay(prevStreak, prevDay, today, keptToday) {
      punishing exactly the person we are trying to win back for crossing a line. `>=` rather than `===`: leave the number where it
      is, write nothing, and let the next real day resolve it. This is pre-existing in `visitStreak` above, and it is fixed here rather
      than there because this file now owns the arithmetic the streak is made of. */
-  /* #1503 THIS BRANCH IS NOW A SAFETY NET, NOT A LIVE CASE. Since the offset is recorded once at join and never changes, the player's
-     day can no longer walk backwards, so `prevDay > today` is unreachable in normal play - it would take a server clock jump or a
-     hand-repaired row. It stays because "unreachable" is a claim about today's code, and a streak reset on a stored day from the future
-     is the expensive way to learn that it stopped being true. Do not read its presence as evidence that the boundary can still move. */
+  /* #1510 IT IS LIVE FOR THE TRANSITION POPULATION, AND THAT IS THE REASON TO KEEP IT - NOT TRAVEL. The old justification was that a
+     player could move between timezones and the day could walk backwards; the offset is now recorded once at join and never changes,
+     so that route is closed. But a `last_day` written BEFORE the offset was frozen can sit ahead of `today` under the offset the
+     account now holds: every player who joined before #1493 has exactly one such row, and for them the first day after the freeze is a
+     window where the stored day is in the future. Holding the streak rather than resetting it is right for that window. Delete this
+     branch only when no `last_day` predates the freeze, and say so with the query that proves it rather than with the word
+     "unreachable". */
   if (prevDay >= today) return { streak: Math.max(1, prev), changed: prev < 1 }; // already counted, or the clock moved back
   if (prevDay === dayBefore(today)) return { streak: prev + 1, changed: true };   // yesterday counted and today does: it grows
   return { streak: 1, changed: true };                                     // a gap: the streak starts again at one

@@ -144,3 +144,18 @@ than fixed:
 - **`tests/1424zh`'s guarded-reader rule** is a parse, not a type system: it reads the source for direct property access on an
   error-shaped name. It caught a real one on 23 Dec (`build-info.js` read `e.code` inside the path that reports a missing
   manifest), and it would not catch an access through an alias.
+
+## The gate's time budget is a number, and no test can tell a measured raise from an unmeasured one (29 Dec 2026)
+
+`SUITE_TIMEOUT` in `ops/deploy/deploy-pr.sh` moved from 180 s to 360 s on 29 Dec, and the honest limit belongs here rather than in
+a comment that reads like a guard: **no test can distinguish a raise that was measured from one that was not.** `tests/469` asserts
+the number, that both timed passes run through it, that each prints its own duration and limit, that one line prints the gate total,
+and that the limit says `(default)` or `(env)`. A raise with the literal in `469` edited to match is green, and so is a raise made
+because a run was slow rather than because the suite grew.
+
+What makes a raise reviewable is the output, not the assertion: every gate run prints `slow=Ns limit=Ns (default)`,
+`suite=Ns limit=Ns (default)` and `gate total: slow=Ns + suite=Ns = Ns`, so the next increase is visible in the line it produces.
+180 s was calibrated on 2026-12-14 against a suite whose route tests teleported the player; once the dev store ran the movement gate
+those tests had to walk and the suite took about 215 s, which blocked a 928/928 green tree at `exit=124 VERDICT=NO-LINE`. That is the
+kind of raise this section exists to keep legible: a budget re-derived because the suite got slower for a good reason, never a timeout
+raised because it was hit.
