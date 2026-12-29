@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { localServer } from './support/local-server.mjs';
 
 test('airborne and repeated pings leave the daily drop available exactly once', async t => {
-  const base = await localServer(t, { env: { TRAVEL_PRESENCE_MS: '0' } });
+  const base = await localServer(t, { env: { TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '6000' } });
   const json = { 'content-type': 'application/json' };
   const { player, token } = await fetch(base + '/api/join', { method: 'POST', headers: json,
     body: JSON.stringify({ name: 'Explorer', adult: true, district: 'none' }) }).then(r => r.json());
