@@ -33,6 +33,9 @@ assert.match(src, /sweepState\.runs\+\+; sweepState\.lastOkAt = new Date\(\)\.to
 assert.match(src, /const sweepState = \{ runs: 0, failures: 0, lastOkAt: null, lastError: null \};/, 'sweepState carries all four fields from boot');
 
 /* and it is on /api/health, which is the only readable surface this app has */
-assert.match(src, /db_tls: tlsMode\(process\.env\),[^}]*dbSweep: sweepState,/, '/api/health carries the sweep outcome'); /* #1441 not the exact text: another field between them is not a regression, and a pin on ordering breaks on a legitimate change */
+/* #1519 the surface reads the sweep through durablePath now: the process counter is still the attempt side, and the store row is the
+   last success that survives a restart. The property is unchanged - /api/health carries the sweep outcome - so the assertion follows
+   the writer rather than the name. */
+assert.match(src, /db_tls: tlsMode\(process\.env\),[^}]*dbSweep: await durablePath\('sweep', sweepState\),/, '/api/health carries the sweep outcome'); /* #1441 not the exact text: another field between them is not a regression, and a pin on ordering breaks on a legitimate change */
 
 console.log('a failing sweep is visible: ok');
