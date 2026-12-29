@@ -26,6 +26,12 @@ function keyMatches(provided, expected) {
   try { return crypto.timingSafeEqual(a, b); } catch (_) { return false; }
 }
 
+/* #1505 WHICH SIGNAL IS AUTHORITATIVE FOR A CALLER WITH NO KEY: THE STRONG AUTOMATION SIGNAL.
+   `markerFor` answers "did this caller prove it is a test?", and without the key the answer is no. `automationReason` answers a
+   different question - "does this request look like a script?" - and on 29 Dec it said `ua:curl` about a join `markerFor` had called a
+   person, and the row took a founder number. The join now marks on a strong automation signal (`ua:*`, `name:auto`) as well as on the
+   key, so the two agree in one direction: a script-shaped caller is a test account, whether it proved it or was recognised. Weak
+   signals (`tz:zero`) only label, because they can trip an honest player and marking on them would cost a real person their number. */
 function markerFor(headerValue, userAgent, providedKey, expectedKey) {
   const header = String(headerValue == null ? '' : headerValue).trim();
   const keyed = keyMatches(providedKey, expectedKey);
