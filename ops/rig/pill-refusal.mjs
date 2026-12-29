@@ -54,11 +54,14 @@ await sleep(1500);
 const who = await ev(`(() => { const a = window.__lk && window.__lk.state && window.__lk.state.account; return a ? { id: a.playerId } : null; })()`);
 if (!who) { console.log('FAIL no account: the join did not complete'); process.exit(1); }
 
-/* 1. a goal the server pays for: one accepted chat message */
-const chat = await call('/chat', { room: 'global', body: 'hello from the pill rig' });
-add('the chat was accepted', chat.status === 200 || chat.status === 201, 'status=' + chat.status);
+/* 1. a goal the server pays for: one accepted stamp. A stamp is also the client's own unlock for the pill - `showVisit` only shows it
+   once `firstCollected()` or `_fgStamp` is true - so the rig does what the client's stamp handler does with `bumpGoal('stamp')` after
+   the server accepted it. Without that the pill stays hidden and there is no state to read, which is what the first two probes hit. */
+const stamp = await call('/stamp', { city: 'kerala' });
+add('the stamp was accepted', stamp.status === 200, 'status=' + stamp.status + ' body=' + JSON.stringify(stamp.body));
+await ev(`(() => { try { window.__lk.bumpGoal('stamp', null, 1, { quiet: true }); return 'bumped'; } catch (e) { return 'err ' + e.message; } })()`);
 const p1 = (await ping()).body;
-add('the server kept the day the room accepted a message in', p1.keptDay && p1.keptDay === p1.today, 'keptDay=' + p1.keptDay + ' today=' + p1.today);
+add('the server kept the day the stamp was paid in', p1.keptDay && p1.keptDay === p1.today, 'keptDay=' + p1.keptDay + ' today=' + p1.today);
 add('and the streak moved to one', Number(p1.streak) === 1, 'streak=' + p1.streak);
 const cp1 = await clientPing();
 await sleep(1200);
@@ -71,11 +74,19 @@ add('and it reads kept: the dot is lit', keptPill && keptPill.open === false && 
 const day = p1.today;
 const yday = new Date(Date.parse(day + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
 execFileSync('bash', ['-lc', `psql "$(cat /tmp/.dburl)" -q -c "UPDATE players SET streak=1, last_day='${yday}' WHERE id='${who.id}'; DELETE FROM kept_days WHERE player_id='${who.id}';"`], { encoding: 'utf8' });
+/* THE CLIENT'S OWN MEMORY OF THE LAST KEPT DAY, put back to yesterday: a returning player on a new day holds yesterday's date there
+   and today's from the server, which is the state in which the pill must read OPEN. The server only sends `keptDay` when the streak
+   changes, so a fixture that moves the row alone cannot move the client's copy - and the client's copy is what the pill reads. */
+await ev(`(() => { try { window.__lk.state._keptDay = '${yday}'; return 'set'; } catch (e) { return 'err'; } })()`);
 const p2 = (await ping()).body;
 add('after the fixture the server answers today with yesterday as the last kept day', p2.today === day && !p2.keptDay, 'today=' + p2.today + ' keptDay=' + p2.keptDay);
 const cp2 = await clientPing();
-await sleep(1200);
+/* #1487 THE WINDOW HAS TO EXPIRE. The client's own `bumpGoal('stamp')` lit the pill optimistically for twenty seconds, which is the
+   behaviour being kept - so the OPEN reading is taken after that window closes, which is also the check that the expiry repaint
+   actually runs with no traffic. */
+await sleep(21500);
 const openPill = await pill();
+add('the optimistic window expires on its own and puts the light out', openPill && openPill.open === true, JSON.stringify(openPill));
 add('the client itself heard the new day and put the pill out', cp2.today === day && cp2.kept === yday, JSON.stringify(cp2));
 add('the pill reads OPEN before the refusal: the dot is dark', openPill && openPill.open === true, JSON.stringify(openPill));
 
