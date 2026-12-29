@@ -49,7 +49,7 @@ const { pruneNote } = require(join(root, 'health-notes.js'));
 /* the wiring: the sentence is in the body both statuses are built from */
 {
   const server = readFileSync(join(root, 'server.js'), 'utf8');
-  assert.match(server, /dbPrune: pruneState, dbPruneNote: pruneNote\(pruneState\),/, 'the note sits beside the number');
+  assert.match(server, /dbPrune: await durablePath\('prune', pruneState\), dbPruneNote: pruneNote\(pruneState\),/, 'the note sits beside the number'); /* #1519 the number comes through durablePath now */
   const failing = server.slice(server.indexOf('if (!db.ok) {'), server.indexOf('if (!db.ok) {') + 400);
   assert.match(failing, /\.\.\.shared/, 'and the 503 body carries it too');
 }
