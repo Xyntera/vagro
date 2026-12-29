@@ -50,7 +50,7 @@ test('the words come after the resync, and each one is the sentence its case ear
   assert.ok(sync > 0, 'the resync is still the thing that answers');
   const u = collect.indexOf('state._collectUnconfirmed;', sync);
   assert.ok(u > sync, 'the unconfirmed outcome is resolved AFTER the resync, not before it');
-  const block = collect.slice(u, u + 900);
+  const block = bodyOf(app, '{ const u = state._collectUnconfirmed;');
   canary(block.length, 300, 'the resolution block');
   assert.match(block, /if \(!okSync\) refuse\('Could not confirm that one\. Try again in a moment\.', 'collect', true\)/, 'a failed read says the outcome is unknown, and nothing stronger');
   assert.match(block, /const paid = u\.points == null \? state\.points > u\.before : state\.points >= u\.before \+ u\.points;/, 'whether the server paid is read from the server total against what the counter held before the collect');

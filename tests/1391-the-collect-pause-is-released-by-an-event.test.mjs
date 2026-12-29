@@ -42,7 +42,12 @@ assert.ok(!/Date\.now\(\) \+ 3000/.test(code), 'no three-second hold is left any
    refusal, so the anchor is the line the player sees rather than a nearby assignment. */
 const said = code.lastIndexOf("'Not saved - you are offline. Try again when you are back.'"); /* the failure branch's copy: the guard says it too, earlier */
 assert.ok(said > 0, 'the collect failure says its sentence');
-const failure = code.slice(said - 800, said);
+/* #1476 the anchor was `said` - the index of the offline sentence - and the sentence moved out of the failure branch into the guard
+   that never sends, so an 800-character window before it pointed at the top of onCollect instead of at the failure. Find the branch
+   by its own marker and stop at the resync, which is what the claim is about. */
+const failAt = code.indexOf('else if (!st) {');
+assert.ok(failAt > 0, 'the no-status failure branch is still there');
+const failure = code.slice(failAt, code.indexOf('await resyncPoints()', failAt));
 assert.match(failure, /state\._collectPaused = true;/, 'a failed collect pauses the loop');
 assert.ok(failure.indexOf('_collectPaused = true') < failure.indexOf('state.apiDown = true'), 'the pause is set with the failure, before the resync');
 
