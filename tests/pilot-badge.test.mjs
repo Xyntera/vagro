@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { localServer } from './support/local-server.mjs';
 
 test('pilot-badge', async t => {
-  const B = await localServer(t);
+  const B = await localServer(t, { env: { TRAVEL_PRESENCE_MS: '0' } });
   const H = { 'content-type': 'application/json' };
   const j = async (p, o) => { const r = await fetch(B + p, o); return { s: r.status, b: await r.json().catch(() => ({})) }; };
   const A = (t, b) => ({ method: 'POST', headers: Object.assign({ authorization: 'Bearer ' + t }, H), body: JSON.stringify(b || {}) });
@@ -14,6 +14,14 @@ test('pilot-badge', async t => {
   const pilot = info.badges.find(b => b.name === 'Pilot');
   assert.ok(pilot && pilot.id === 5, 'Pilot badge listed in /api/badges/info');
 
+  /* #1508 THE PING CANNOT CHANGE THE CITY, so the flight badge is earned where the player actually is: a journey to athens first, and
+     the ping that carries its token is the one that arrives. The badge itself is still awarded from the ping body's `veh`/`y`, which
+     is the claim this file has always driven. */
+  /* the attribution the issue condition asks for: an accepted position in the city being left */
+  await j('/api/players/' + p.player.id + '/ping', A(p.token, { x: 0, z: 0, dir: 0, city: p.player.city }));
+  const journey = (await j('/api/travel', A(p.token, { playerId: p.player.id, to: 'athens' }))).b;
+  assert.ok(journey.token, 'a journey to athens is issued: ' + JSON.stringify(journey));
+  await j('/api/players/' + p.player.id + '/ping', A(p.token, { x: 0, z: 0, dir: 0, city: 'athens', travel: journey.token }));
   const ping = (veh, y) => j('/api/players/' + p.player.id + '/ping', A(p.token, { x: 0, z: 0, dir: 0, city: 'athens', veh, y }));
   await ping('car', 20); // cars at any height do not count
   let me = (await j('/api/players/' + p.player.id, { headers: { authorization: 'Bearer ' + p.token } })).b;

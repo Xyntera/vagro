@@ -95,6 +95,14 @@ const DISTRICTS = ['Argentina', 'Australia', 'Brazil', 'Canada', 'China', 'Colom
 /* #1503 the default city is CITIES[0] - kerala - and its offset is the fallback for a join that sends no usable `tz`. A number here
    rather than a city-to-offset table on purpose: the table was ruled out because the client can already name any offset once at join,
    and a table that pretends to derive the day from a city would be a second, weaker copy of that decision. */
+/* #1508 THE TRAVEL ROUTE: a city change is an act the server ISSUED, not a field on a ping. The requirement is ATTRIBUTION, NOT
+   DIFFICULTY - travel is meant to be the ordinary thing a player does, so the condition is the weakest one that cannot be produced
+   from a request alone: an accepted position in the city being left, `TRAVEL_PRESENCE_MS` old, which the movement gate wrote from a
+   point it accepted. What bounds the funnel and `travelled` inflation is the HOURLY CAP, not the presence condition - four is enough
+   for a session of exploring (main's own estimate was about one hop an hour) and far below the dozens a farmer wants. Both numbers are
+   starting values to be measured, not settled ones. */
+const TRAVEL_TTL_SECONDS = Number.isFinite(Number(process.env.TRAVEL_TTL_SECONDS)) ? Number(process.env.TRAVEL_TTL_SECONDS) : 900, TRAVEL_PER_HOUR = 4; /* the TTL is a knob for tests only */
+const TRAVEL_PRESENCE_MS = Number.isFinite(Number(process.env.TRAVEL_PRESENCE_MS)) ? Number(process.env.TRAVEL_PRESENCE_MS) : 60000; /* a knob for tests only: production keeps the minute */
 const DEFAULT_TZ_OFFSET = 330;
 const CITIES = [
   ['kerala', 'Kerala', '', 'India'], ['mumbai', 'Mumbai', 'मुंबई', 'India'], ['delhi', 'Delhi', 'दिल्ली', 'India'],
@@ -351,6 +359,11 @@ async function initPostgres(databaseUrl) {
      the first stamp that no row could fill, because players.pos keeps one coordinate and pings were never stored. This is the
      cheapest evidence the game can keep: one row per player per five seconds while they are online, pruned with the funnel. */
   await pool.query(`CREATE TABLE IF NOT EXISTS positions (player_id text not null, ts timestamptz not null default now(), city text, x real, z real)`);
+  /* #1508 one row per journey. `used_at IS NULL` is the outstanding token, and the partial unique index makes "one journey booked at a
+     time" a database fact rather than a check somebody remembered - the same move as the partial index on founder_no. Rows are pruned
+     by the issue path (an hour past expiry), because a table that only grows is the sweep problem we already have once. */
+  await pool.query(`CREATE TABLE IF NOT EXISTS travel_tokens (token text PRIMARY KEY, player_id text NOT NULL, from_city text NOT NULL, to_city text NOT NULL, issued_at timestamptz NOT NULL DEFAULT now(), used_at timestamptz, expires_at timestamptz NOT NULL)`);
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS travel_tokens_one_open ON travel_tokens (player_id) WHERE used_at IS NULL`);
   /* #1424ze THE POINT THE SERVER KEPT. The speed gate lived in a Map, so a deploy or a restart reset every player's history and a
      restart was the cheapest moment to teleport. One row per player, written by the same statement that accepts a step, so the
      model survives the process that runs it. */
@@ -853,6 +866,35 @@ async function initPostgres(databaseUrl) {
     /* #1413 the server's own record of where a player has been: the arrivals row the ping writes when the city changes. Read
        only as a second request the client has to have made - it is still the client's word, because the city in that row came
        from a ping body. */
+    /* #1508 the journey: issue, count for the cap, and consume. Consuming is one UPDATE with every condition in its WHERE, so a
+       token cannot be spent twice by two requests racing - the second one matches no row. */
+    async travelTokenIssue(id, from, to, token, ttlSeconds) {
+      await pool.query(`DELETE FROM travel_tokens WHERE expires_at < now() - interval '1 hour'`);
+      /* AN EXPIRED TOKEN MUST STOP BLOCKING: the partial unique index is on `used_at IS NULL`, so an unused token that has expired
+         would hold the slot forever and a player who booked a journey and closed the tab could never book another. Retiring it here
+         is what keeps "one outstanding" meaning "one that can still be spent". */
+      await pool.query(`UPDATE travel_tokens SET used_at = now() WHERE player_id=$1 AND used_at IS NULL AND expires_at <= now()`, [id]);
+      const r = await pool.query(`INSERT INTO travel_tokens (token, player_id, from_city, to_city, expires_at) VALUES ($1,$2,$3,$4, now() + ($5::text || ' seconds')::interval) ON CONFLICT DO NOTHING RETURNING token`, [token, id, from, to, String(ttlSeconds)]);
+      return r.rowCount > 0;
+    },
+    async travelTokenCount(id, sinceMs) {
+      const r = await pool.query('SELECT count(*)::int AS n FROM travel_tokens WHERE player_id=$1 AND issued_at >= to_timestamp($2/1000.0)', [id, Number(sinceMs) || 0]);
+      return (r.rows[0] && r.rows[0].n) || 0;
+    },
+    async travelTokenUse(id, token, from, to) {
+      const r = await pool.query(`UPDATE travel_tokens SET used_at = now() WHERE token=$1 AND player_id=$2 AND from_city=$3 AND to_city=$4 AND used_at IS NULL AND expires_at > now() RETURNING token`, [token, id, from, to]);
+      return r.rowCount > 0;
+    },
+    /* the city change itself, with the anchor reset that is the whole reason it has to be earned: coordinates are per city */
+    async moveCity(id, city, x, z) {
+      await pool.query('UPDATE players SET city=$2, last_x=$3, last_z=$4, last_ts=now(), last_city=$2 WHERE id=$1', [id, city, Number(x) || 0, Number(z) || 0]);
+    },
+    /* #1508 ATTRIBUTION, NOT DIFFICULTY: a position in this city recorded at or before `cutoff`, i.e. the player has actually BEEN here
+       for that long. `citySeenSince` answers the opposite question (seen within the window) and is what the stamp asks. */
+    async citySeenBefore(playerId, city, cutoffMs) {
+      const r = await pool.query('SELECT 1 FROM positions WHERE player_id=$1 AND city=$2 AND ts <= to_timestamp($3/1000.0) LIMIT 1', [playerId, city, Number(cutoffMs) || 0]);
+      return r.rowCount > 0;
+    },
     async citySeenSince(playerId, city, sinceMs) {
       const r = await pool.query('SELECT 1 FROM arrivals WHERE session_id=$1 AND city=$2 AND updated_at > to_timestamp($3/1000.0) LIMIT 1', [playerId, city, Math.floor(Number(sinceMs) || 0)]);
       return r.rowCount > 0;
@@ -1160,7 +1202,7 @@ function initJson(file) {
     /* #1446 EVERY METHOD HERE IS DECLARED WITH NO PARAMETERS, so a signature drift between this store and the postgres one cannot
        show up in a dev run - and a dev run therefore proves nothing about signatures. Harmless while these do nothing; worth knowing
        before trusting a green dev session. */
-    async setArrivalInfo() {}, async recordArrival() {}, async rigSplit() { return []; }, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince(id, city, since) { const arr = ((data.positions || {})[id] || []); return arr.some(p => p.city === city && p.at >= since); } /* #1491 answered from the positions the dev store recorded, not a constant */, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition(id, city, x, z) { const all = (data.positions || (data.positions = {})); const arr = (all[id] || (all[id] = [])); arr.push({ city, x, z, at: Date.now() }); if (arr.length > 50) arr.splice(0, arr.length - 50); save(); }, /* #1491 the dev store keeps positions instead of dropping them */ async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async countShareView() { /* #1464 the dev store has no share cards to count */ }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount(id) { const all = data.stamps || {}; return (all[id] || []).length; } /* #1491 the dev store counts what it recorded, instead of a constant a test cannot tell from a real answer */, async stampedCities() { return []; }, /* #1489 THE DEV STORE PAYS A STAMP THE SAME WAY THE DATABASE DOES, because a route test has to be able to drive the mechanic
+    async setArrivalInfo() {}, async recordArrival() {}, async rigSplit() { return []; }, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince(id, city, since) { const arr = ((data.positions || {})[id] || []); return arr.some(p => p.city === city && p.at >= since); } /* #1491 */, async citySeenBefore(id, city, cutoff) { const arr = ((data.positions || {})[id] || []); return arr.some(p => p.city === city && p.at <= cutoff); } /* #1508 */, /* #1508 the journey, mirrored so a route test drives the real path */ async travelTokenIssue(id, from, to, token, ttl) { const all = (data.travelTokens || (data.travelTokens = [])); const now = Date.now(); for (let i = all.length - 1; i >= 0; i--) if (all[i].expires < now - 3600000) all.splice(i, 1); for (const t of all) if (t.player === id && !t.used && t.expires <= now) t.used = now; /* #1508 an expired token stops blocking */ if (all.some(t => t.player === id && !t.used)) return false; all.push({ token, player: id, from, to, issued: now, used: null, expires: now + Number(ttl) * 1000 }); save(); return true; }, async travelTokenCount(id, since) { return (data.travelTokens || []).filter(t => t.player === id && t.issued >= since).length; }, async travelTokenUse(id, token, from, to) { const t = (data.travelTokens || []).find(x => x.token === token && x.player === id && x.from === from && x.to === to && !x.used && x.expires > Date.now()); if (!t) return false; t.used = Date.now(); save(); return true; }, async moveCity(id, city, x, z) { const p = data.players[id]; if (!p) return; p.city = city; data.lastPos = data.lastPos || {}; data.lastPos[id] = { x: Number(x) || 0, z: Number(z) || 0, city, ts: Date.now() }; save(); } /* #1491 answered from the positions the dev store recorded, not a constant */, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition(id, city, x, z) { const all = (data.positions || (data.positions = {})); const arr = (all[id] || (all[id] = [])); arr.push({ city, x, z, at: Date.now() }); if (arr.length > 50) arr.splice(0, arr.length - 50); save(); }, /* #1491 the dev store keeps positions instead of dropping them */ async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async countShareView() { /* #1464 the dev store has no share cards to count */ }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount(id) { const all = data.stamps || {}; return (all[id] || []).length; } /* #1491 the dev store counts what it recorded, instead of a constant a test cannot tell from a real answer */, async stampedCities() { return []; }, /* #1489 THE DEV STORE PAYS A STAMP THE SAME WAY THE DATABASE DOES, because a route test has to be able to drive the mechanic
        without a database. Before this it always answered first:false, so no test could ever see a stamp award - which is how a day
        row that landed in the wrong transaction survived a green suite. */
     async claimStampPaid(id, city, points, day) { const p = data.players[id]; if (!p) return { first: false, total: null };
@@ -1969,6 +2011,30 @@ async function handleApi(req, res, url, parts) {
     const vMarked = markerFor(req.headers['x-vagro-test'], vUa, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest;
     store.recordJoinView(vUa, req.headers.referer || '', vMarked, clientIp(req), url.searchParams.get('v')).catch(() => {});
     return send(res, 200, { ok: true });
+  }
+
+  /* #1508 POST /api/travel { to } -> a single-use token bound to (player, from, to). The refusal reasons are separate because they
+     send a player to different places: an unknown city is a bug in the client, "already there" is a no-op, "stay a minute" is the
+     attribution condition, and "a journey is already booked" means one is outstanding. */
+  if (req.method === 'POST' && url.pathname === '/api/travel') {
+    const body = await readBody(req);
+    /* the same authentication the other player routes use: the id in the body, the token in the header, compared in constant time */
+    const who = String((body && body.playerId) || '');
+    const me0 = who ? await store.getPlayer(who) : null;
+    if (!me0 || !checkToken(me0.token, req.headers.authorization)) return send(res, 401, { error: 'sign in to your explorer first' });
+    const player = me0;
+    const to = String((body && body.to) || '');
+    const from = player.city || 'kerala';
+    if (!CITIES.some((c) => c[0] === to)) return send(res, 400, { error: 'unknown city' });
+    if (to === from) return send(res, 409, { error: 'you are already there' });
+    const present = await store.citySeenBefore(player.id, from, Date.now() - TRAVEL_PRESENCE_MS).catch(() => false);
+    if (!present) return send(res, 409, { error: 'stay a minute where you are before you leave' });
+    const issued = await store.travelTokenCount(player.id, Date.now() - 3600000).catch(() => 0);
+    if (issued >= TRAVEL_PER_HOUR) return send(res, 429, { error: 'too many journeys this hour' });
+    const token = 'tr_' + crypto.randomBytes(12).toString('hex');
+    const ok = await store.travelTokenIssue(player.id, from, to, token, TRAVEL_TTL_SECONDS).catch(() => false);
+    if (!ok) return send(res, 409, { error: 'a journey is already booked' });
+    return send(res, 200, { token, from, to, expiresAt: new Date(Date.now() + TRAVEL_TTL_SECONDS * 1000).toISOString() });
   }
 
   if (req.method === 'POST' && url.pathname === '/api/join') {
@@ -2903,15 +2969,25 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
            recorded in `acceptPosition`. */
         const knownCity = CITIES.some(c => c[0] === body.city);
         const storedCity = player.city || 'kerala';
+        /* #1508 THE ONLY WAY A PING CHANGES THE CITY IS A TOKEN THE SERVER ISSUED. Every condition is in the consume's WHERE - player,
+           from, to, unused, unexpired - so a token cannot be spent twice, redirected or shared, and a token whose `from` no longer
+           matches the stored city matches no row. The city write and the anchor reset happen here and nowhere else; the rest of the
+           ping then runs as it always does, so a journey credits its distance and pays its funnel steps exactly like a step does. */
         if (knownCity && body.city !== storedCity) {
-          rejects.city++;
-          const t = tracks.get(player.id);
-          return send(res, 200, Object.assign({ exploringTogether: await presence.count(), positionAccepted: false, at: t ? { x: t.x, z: t.z, city: storedCity } : null }, streakReply(player)));
+          const spent = body.travel ? await store.travelTokenUse(player.id, String(body.travel), storedCity, body.city).catch(() => false) : false;
+          if (!spent) {
+            rejects.city++;
+            const t = tracks.get(player.id);
+            return send(res, 200, Object.assign({ exploringTogether: await presence.count(), positionAccepted: false, at: t ? { x: t.x, z: t.z, city: storedCity } : null }, streakReply(player)));
+          }
+          try { await store.moveCity(player.id, body.city, +body.x, +body.z); } catch { /* the city write is the journey; a failure leaves the player where they were */ }
+          player.city = body.city;
+        } else {
+          /* #1424ze the gate now reads and writes a point the database keeps, so a restart is not a reset, and a refusal says where
+             the server believes the player is - otherwise the client keeps sending the same rejected point forever. */
+          const step = await store.acceptPosition(player.id, pcity, +body.x, +body.z, speedFor(body.veh));
+          if (!step.ok) { rejects.ping++; return send(res, 200, Object.assign({ exploringTogether: await presence.count(), positionAccepted: false, at: step.at || null }, streakReply(player))); }
         }
-        /* #1424ze the gate now reads and writes a point the database keeps, so a restart is not a reset, and a refusal says where
-           the server believes the player is - otherwise the client keeps sending the same rejected point forever. */
-        const step = await store.acceptPosition(player.id, pcity, +body.x, +body.z, speedFor(body.veh));
-        if (!step.ok) { rejects.ping++; return send(res, 200, Object.assign({ exploringTogether: await presence.count(), positionAccepted: false, at: step.at || null }, streakReply(player))); }
         const prevTrack = tracks.get(player.id); /* #1480 the point BEFORE this one, for the route goal's distance */
         tracks.set(player.id, { x: +body.x, z: +body.z, t: Date.now(), city: pcity }); /* the presence cache follows the point the database accepted */
         /* #1480 THE TWO GOALS THE SERVER CAN SEE FROM MOVEMENT. The city goal counts the cities the server accepted a point in;
