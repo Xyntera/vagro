@@ -46,5 +46,5 @@ assert.match(serverCode, /WHERE id=\$1 AND NOT \(progress \? \$2\) RETURNING id/
 assert.match(serverCode, /return r\.rowCount > 0;/, 'and the answer is the write, not a re-read');
 assert.match(serverCode, /async markProgressFirst\(id, key\) \{ const p = data\.players\[id\]/, 'the development store answers the same question');
 assert.match(serverCode, /if \(body && body\.founderCue\) \{ founderCueAsked = true; try \{ founderCueFirst = await store\.markProgressFirst\(player\.id, 'founderCue'\); \}/, 'the ping calls it on the authenticated request, and records that the ask was processed');
-assert.match(serverCode, /founderCueFirst: founderCueAsked \? !!founderCueFirst : undefined, firstGot/, 'and the answer rides the response');
+assert.match(serverCode, /founderCueFirst: founderCueAsked \? !!founderCueFirst : undefined, streak: streakNow, firstGot/, 'and the answer rides the response');
 console.log('founder cue: ok');

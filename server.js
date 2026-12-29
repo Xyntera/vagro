@@ -74,7 +74,7 @@ const { recordCollectTotals } = require('./collect-totals');
 const { createLegacyCounter } = require('./legacy-collects'); /* #243 who is using the legacy collect path, bounded, counts only */ /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
 const Ludo = require('./ludo');
 const Echo = require('./echo');
-const { visitStreak, dayOf } = require('./streak');
+const { visitStreak, keptDay, dayOf } = require('./streak');
 const Freeze = require('./freeze');
 const Events = require('./events');
 const Safety = require('./safety');
@@ -2019,7 +2019,12 @@ async function handleApi(req, res, url, parts) {
          a traveller can be met once before 05:30 UTC and again after it, so the same traveller can pay twice inside one local
          day. Known, bounded to one extra payout per traveller per local day, and accepted rather than fixed. */
       const today = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), v = visitStreak(player.streak, player.lastDay, today);
-      if (v.changed && authed) { player.streak = v.streak; player.lastDay = today; try { await store.setStreak(player.id, v.streak, today); } catch { /* a streak write must never fail a session */ } }
+      /* #1477 A VISIT DOES NOT COUNT A DAY ANY MORE, AND NOTHING IS WRITTEN HERE. The advance moved to the ping, where the client
+         reports that a goal was finished in the player's own day and `keptDay` (streak.js) decides - the one path that can move
+         the number. A join used to grow it by one for opening the app, which is exactly why the only number in the game that can go
+         down was free to keep. `v` is kept for `returned` alone: the greeting still asks whether they were here on an earlier day,
+         and that answer does not depend on the streak's rule. */
+      void v.changed; /* the old write is gone on purpose: re-adding it is what this line makes visible in a diff */
       /* #310 a returning player's login is a page load too, and this is the only place that writes it: behind the token
          check, so nobody can mint funnel rows against someone else's id. arrivals is untouched. */
       if (authed) { try { await store.funnelInsert(player.id, SID_OF(req), player.city || null); } catch { /* measurement must never fail a login */ } }
@@ -2627,6 +2632,7 @@ async function handleApi(req, res, url, parts) {
         if (why && !proved) await store.setJoinSuspect(player.id, why); } catch { /* a label must never fail a ping */ }
       const firstGot = []; /* #313 filled below, at the writes themselves, and echoed to the client */
       let founderCueFirst = false, founderCueAsked = false; /* #493 declared out here: the response below is outside the block that sets it */
+      let streakNow; /* #1477 set only when this ping changed the streak, so the pill hears about it in the same reply */
       player.lastSeen = Date.now();
       store.touchSession(player.id, sid).catch(() => {}); /* #598 the session's end is its last ping */
       // While another tab owns this account's live vehicle claim, it also owns
@@ -2639,6 +2645,15 @@ async function handleApi(req, res, url, parts) {
       /* #369 the arrival row learns the city from the first ping and again only when it changes; the players column
          defaults to 'kerala', so "player.city is empty" is never true and cannot be the first-visit test. */
       if (Number.isFinite(+body.tz) && Math.abs(+body.tz) <= 840 && Math.round(+body.tz) !== (Number(player.tzOffset) || 0)) { player.tzOffset = Math.round(+body.tz); try { await store.setTz(player.id, player.tzOffset); } catch { /* a clock is never worth a failed ping */ } } /* #375 */
+      /* #1477 THE ONE PATH THAT MOVES THE STREAK. `body.kept` is the client saying a goal was finished in the player's own day -
+         the day's goal counts live in localStorage and reach the server nowhere else, so this is the fact the rule needs and the
+         only new wire field it adds. `keptDay` decides: no kept day, no change; a kept day after yesterday, one more; a gap, back
+         to one. The day is the player's own, built from tzOffset exactly as the join builds it (#375). */
+      if (body && Number(body.kept) === 1) {
+        const keptToday = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000);
+        const k = keptDay(player.streak, player.lastDay, keptToday, true);
+        if (k.changed) { player.streak = k.streak; player.lastDay = keptToday; streakNow = k.streak; try { await store.setStreak(player.id, k.streak, keptToday); } catch { /* a streak write must never fail a ping */ } }
+      }
       /* #1424ze THE CITY IS WRITTEN AFTER THE STEP IS ACCEPTED, not here. It used to be set from body.city about forty lines before
          the position gate, and a refused ping returned without undoing it - so a refused request still moved the player's city, and
          the city-level payouts (the stamp, the traveller) could not be gated by the movement model at all. The write now sits beside
@@ -2763,7 +2778,7 @@ async function handleApi(req, res, url, parts) {
       citySeenAt.set(player.id, { city: player.city || 'kerala', t: Date.now() });
       await store.putPlayer(player);
       /* #313 firstGot is built where the writes happen, never from the request body. */
-      return send(res, 200, { exploringTogether: await presence.count(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, firstGot });
+      return send(res, 200, { exploringTogether: await presence.count(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, streak: streakNow, firstGot });
     }
     if (action === 'events') {
       const now = Date.now(), eid = parts[4] || '', sub = parts[5] || '';
