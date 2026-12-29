@@ -14,6 +14,18 @@ import { readFileSync } from 'node:fs';
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const map = readFileSync(new URL('../ops/STATE-MAP.md', import.meta.url), 'utf8');
 
+test('the map carries the rule that sits above the classes', () => {
+  assert.ok(map.includes('The server cannot prove a player was anywhere'), 'the rule is stated in the map');
+  assert.ok(/never become \(c\)/.test(map), 'and says a position-derived fact can never become checked');
+  assert.ok(/Nothing of value may\s*>?\s*be gated on a position-derived fact/.test(map) || map.includes('Nothing of value may'), 'and says nothing of value may gate on one');
+});
+
+test('the map names the badge definitions correctly and says flew will never be checked', () => {
+  assert.ok(map.includes('BADGE_DEFS[4]'), 'the Pilot definition is index 4, not 5');
+  assert.ok(!map.includes('BADGE_DEFS[5]'), 'and the document does not name the undefined one');
+  assert.ok(/flew will never be \(c\)/.test(map) || map.includes('never be (c)'), 'the end state is written down');
+});
+
 test('the map keeps its three classes and names the rows in the middle one', () => {
   for (const row of ['(a) the client holds it', '(b) the server holds it, the client asserts it, nothing checks it', '(c) the server holds it and checks it']) {
     assert.ok(map.includes(row), 'the map still defines ' + row);
