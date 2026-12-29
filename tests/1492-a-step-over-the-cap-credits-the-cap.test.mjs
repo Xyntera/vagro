@@ -30,7 +30,7 @@ const DATA = '/tmp/lk-1492-' + process.pid + '.json';
 const J = { 'content-type': 'application/json' };
 
 async function boot() {
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0' });
+  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '6000' });
   delete env.DATABASE_URL;
   const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
   const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
@@ -99,7 +99,7 @@ test('249 credits 249, 251 credits 250 rather than nothing, and the day is kept 
   } finally { cleanup(); }
 });
 
-test('the first step into a new city credits its distance', async () => {
+test('an arrival credits nothing, and the first step after it credits its distance', async () => {
   const { B, cleanup } = await boot();
   try {
     const cities = (await fetch(B + '/api/cities').then((r) => r.json())).cities.map((c) => c.id);
@@ -110,7 +110,14 @@ test('the first step into a new city credits its distance', async () => {
     /* #1508 the city change is a journey the server issues; the ping carrying the token is the step into the new city */
     const t = await fetch(B + '/api/travel', { method: 'POST', headers: p.auth, body: JSON.stringify({ playerId: p.id, to: other }) }).then((r) => r.json());
     assert.ok(t.token, 'a journey to ' + other + ' is issued: ' + JSON.stringify(t));
+    /* #1510 AN ARRIVAL IS NOT A STEP. The anchor resets because coordinates are per city, so the distance between the old city's point
+       and the new one measures nothing - and crediting it was how two hops kept a day without walking. This used to assert the arrival
+       credited 100 m; it now asserts the opposite, and that the first real step in the new city still counts. */
     await ping(B, p, { x: 100, z: 0, city: other, travel: t.token });
-    assert.equal(metres(p), 100, 'the step into ' + other + ' credits its 100 m rather than breaking the chain');
+    assert.equal(metres(p), 0, 'the arrival credits no route metres: ' + metres(p));
+    /* the arrival itself set the anchor at x=100 in the new city, so the next two pings are ordinary 10 m steps */
+    await ping(B, p, { x: 110, z: 0, city: other });
+    await ping(B, p, { x: 120, z: 0, city: other });
+    assert.equal(metres(p), 20, 'and the steps after it credit their own distance: ' + metres(p));
   } finally { cleanup(); }
 });

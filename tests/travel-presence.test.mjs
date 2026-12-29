@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { localServer } from './support/local-server.mjs';
 
 test('travel-presence', async t => {
-  const B = await localServer(t, { env: { TRAVEL_PRESENCE_MS: '0' } });
+  const B = await localServer(t, { env: { TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '6000' } });
   let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
   const H = { 'content-type': 'application/json' };
   const j = async (p, o) => { const r = await fetch(B + p, o); return { s: r.status, b: await r.json().catch(() => ({})) }; };

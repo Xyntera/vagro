@@ -5172,8 +5172,37 @@ function autoQuality(t) { /* auto quality: if 3 straight 2s windows run under 30
   aqSlow = fps < 30 ? aqSlow + 1 : 0;
   if (aqSlow >= 3) { aqSlow = 0; const cur = renderer.getPixelRatio(); if (cur > 1.01) { state._autoCap = Math.max(1, +(cur - .25).toFixed(2)); sizeRenderer(); } else if (!state._autoSaver && t - (state._aqT0 = state._aqT0 || t) > 20000) { state._autoSaver = true; sizeRenderer(); try { pushToast('Smoother mode on. Pick High in Settings to turn it off.', 'quality', true); } catch { /* toast is cosmetic */ } } } /* #180 step 2: render scale already at 1 and still under 30 fps, so the sun shadow pass goes off (blob shadow instead). Once per session, only on the Auto setting; picking High or Saver in Settings overrides it. */
 }
+/* #1510 THE GAME REPORTS ITS OWN FRAME TIME, because every measurement made from outside it measured the harness: the browser used to
+   measure it delivers requestAnimationFrame at 25 Hz on a blank page, and the game "measured" at exactly that. So the numbers come
+   from the page's own loop, aggregated, once per session: median, p95, worst, the device string, the connection type and the bundle
+   sha, to our own server. No per-frame upload, no third party, and the player is never asked what their phone does. */
+const PERF_SESSION = Math.random().toString(36).slice(2, 10);
+const PERF = { gaps: [], last: 0, sent: false };
+function perfSample(t) {
+  if (PERF.last) { const d = t - PERF.last; if (d > 0 && d < 2000) { PERF.gaps.push(d); if (PERF.gaps.length > 900) PERF.gaps.shift(); } }
+  PERF.last = t;
+  if (!PERF.sent && PERF.gaps.length >= 600) perfReport('frames');
+}
+function perfReport(why) {
+  if (PERF.sent || PERF.gaps.length < 60) return;
+  PERF.sent = true;
+  try {
+    const s = PERF.gaps.slice().sort((a, b) => a - b), q = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
+    const body = { sessionId: PERF_SESSION, why, frames: s.length,
+      medianMs: Math.round(q(0.5) * 10) / 10, p95Ms: Math.round(q(0.95) * 10) / 10, worstMs: Math.round(s[s.length - 1] * 10) / 10,
+      device: String(navigator.userAgent || '').slice(0, 180), conn: (navigator.connection && navigator.connection.effectiveType) || null,
+      dpr: window.devicePixelRatio || 1, w: innerWidth, h: innerHeight, sha: (window.__vagroBuildSha || null),
+      playerId: (state.player && state.player.id) || null };
+    const url = '/api/perf';
+    if (why === 'hide' && navigator.sendBeacon) { navigator.sendBeacon(url, new Blob([JSON.stringify(body)], { type: 'application/json' })); return; }
+    fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => {});
+  } catch (e) { /* a measurement is never worth a frame */ }
+}
+addEventListener('pagehide', () => perfReport('hide'));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') perfReport('hidden'); });
 function perfTick(t) {
   autoQuality(t);
+  perfSample(t);
   if (!perfEl) return;
   perfAcc += t - (perfLast || t); perfLast = t; perfN++;
   if (perfAcc >= 500) { const fps = Math.round(perfN / perfAcc * 1000), ri = renderer.info.render;

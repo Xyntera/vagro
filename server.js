@@ -109,6 +109,16 @@ const DISTRICTS = ['Argentina', 'Australia', 'Brazil', 'Canada', 'China', 'Colom
 const TRAVEL_TTL_SECONDS = Number.isFinite(Number(process.env.TRAVEL_TTL_SECONDS)) ? Number(process.env.TRAVEL_TTL_SECONDS) : 900;
 const TRAVEL_PRESENCE_MS = Number.isFinite(Number(process.env.TRAVEL_PRESENCE_MS)) ? Number(process.env.TRAVEL_PRESENCE_MS) : 60000;
 const TRAVEL_BOUNDS = { presence: [30000, 600000], ttl: [60, 3600] };
+/* #1510 THE TOKEN MUST COST SOMETHING A CLIENT CANNOT PRODUCE BY ASKING. It was rate-limited: 60 s in the city and four an hour, so a
+   client that stood still for a minute could hop, reset its movement anchor for free, and bank the journey ping's metres without
+   walking. A rate limit is throughput on an abuse, not a cost, so the token now STARTS A JOURNEY: the city changes only once the
+   journey's time has actually elapsed, and the journey's length scales with the distance between the two cities. Time is the one
+   resource a client cannot compress, and it is the only one that makes "earned" true.
+   `TRAVEL_JOURNEY_SCALE` exists so a test can compress a six-minute journey to six seconds. IT IS NOT A PRODUCTION KNOB: its bounds
+   are [1,1], so a production server refuses to start with any other value, and outside production a compressed value is logged as
+   "not evidence about the rule" like the other two travel knobs. */
+const TRAVEL_JOURNEY_SCALE = Number.isFinite(Number(process.env.TRAVEL_JOURNEY_SCALE)) ? Number(process.env.TRAVEL_JOURNEY_SCALE) : 1;
+const TRAVEL_JOURNEY_BOUNDS = [1, 1];
 {
   const prod = process.env.NODE_ENV === 'production';
   const check = (name, value, [lo, hi]) => {
@@ -122,6 +132,7 @@ const TRAVEL_BOUNDS = { presence: [30000, 600000], ttl: [60, 3600] };
   };
   check('TRAVEL_PRESENCE_MS', TRAVEL_PRESENCE_MS, TRAVEL_BOUNDS.presence);
   check('TRAVEL_TTL_SECONDS', TRAVEL_TTL_SECONDS, TRAVEL_BOUNDS.ttl);
+  check('TRAVEL_JOURNEY_SCALE', TRAVEL_JOURNEY_SCALE, TRAVEL_JOURNEY_BOUNDS);
 }
 const TRAVEL_PER_HOUR = 4;
 const DEFAULT_TZ_OFFSET = 330;
@@ -166,6 +177,15 @@ function kmBetween(a, b) { const A = CITY_LATLON[a], B = CITY_LATLON[b]; if (!A 
   const R = 6371, toR = (d) => d * Math.PI / 180, dLat = toR(B[0] - A[0]), dLon = toR(B[1] - A[1]);
   const x = Math.sin(dLat / 2) ** 2 + Math.cos(toR(A[0])) * Math.cos(toR(B[0])) * Math.sin(dLon / 2) ** 2;
   return Math.round(2 * R * Math.asin(Math.sqrt(x))); }
+/* #1510 THE JOURNEY'S LENGTH: 60 s floor plus 4 s per sqrt(km), so it grows with distance and never with anything the client sends.
+   Kerala -> Mumbai (1,050 km) is about 190 s; Kerala -> Tokyo (6,700 km) about 388 s; a pair with no distance on file is 300 s rather
+   than free. Capped below the token's own expiry, because a journey that outlasts its token is a journey nobody can finish. */
+function journeySeconds(from, to, ttlSeconds) {
+  const km = kmBetween(from, to);
+  const base = Math.max(30, km == null ? 300 : 60 + 4 * Math.sqrt(km));
+  const scaled = Math.max(0, Math.round(base / TRAVEL_JOURNEY_SCALE)); /* 0 only reachable with a test's compressed scale: production's is 1 */
+  return Math.min(scaled, Math.max(0, Number(ttlSeconds) - 30));
+}
 const CITY_GOAL = 500; // shared goal: points collected together in a city
 const EMOTES = ['wave', 'laugh', 'dance', 'party', 'heart', 'clap', 'bow', 'bhangra', 'disco', 'robot', 'spin', 'moonwalk', 'garba', 'kathak', 'salsa', 'breakdance', 'ballet', 'hula', 'twist', 'shuffle', 'jump', 'sit'];
 const EMOTE_MS = { dance: 8000, party: 8000, bhangra: 8000, disco: 8000, robot: 8000, spin: 8000, moonwalk: 8000, garba: 8000, kathak: 8000, salsa: 8000, breakdance: 8000, ballet: 8000, hula: 8000, twist: 8000, shuffle: 8000, jump: 3500, sit: 600000 }; // how long others see a move; short gestures stay 4 s
@@ -385,6 +405,12 @@ async function initPostgres(databaseUrl) {
      by the issue path (an hour past expiry), because a table that only grows is the sweep problem we already have once. */
   await pool.query(`CREATE TABLE IF NOT EXISTS travel_tokens (token text PRIMARY KEY, player_id text NOT NULL, from_city text NOT NULL, to_city text NOT NULL, issued_at timestamptz NOT NULL DEFAULT now(), used_at timestamptz, expires_at timestamptz NOT NULL)`);
   await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS travel_tokens_one_open ON travel_tokens (player_id) WHERE used_at IS NULL`);
+  /* #1510 the journey's arrival time: the token cannot be spent before it, which is what makes the cost time rather than a rate limit */
+  await pool.query(`ALTER TABLE travel_tokens ADD COLUMN IF NOT EXISTS arrives_at timestamptz`);
+  /* #1510 WHAT A REAL PHONE ACTUALLY RAN AT. Every frame-time measurement made from outside the game was measuring the harness - the
+     browser this was measured in delivers requestAnimationFrame at 25 Hz on a blank page, which is exactly what the game "measured" at.
+     So the game reports its own numbers, once per session, aggregated: no per-frame upload, no third party, one row per session. */
+  await pool.query(`CREATE TABLE IF NOT EXISTS client_perf (session_id text PRIMARY KEY, player_id text, why text, frames int NOT NULL, median_ms real NOT NULL, p95_ms real NOT NULL, worst_ms real NOT NULL, device text, conn text, dpr real, w int, h int, sha text, at timestamptz NOT NULL DEFAULT now())`);
   /* #1424ze THE POINT THE SERVER KEPT. The speed gate lived in a Map, so a deploy or a restart reset every player's history and a
      restart was the cheapest moment to teleport. One row per player, written by the same statement that accepts a step, so the
      model survives the process that runs it. */
@@ -896,13 +922,13 @@ async function initPostgres(databaseUrl) {
        from a ping body. */
     /* #1508 the journey: issue, count for the cap, and consume. Consuming is one UPDATE with every condition in its WHERE, so a
        token cannot be spent twice by two requests racing - the second one matches no row. */
-    async travelTokenIssue(id, from, to, token, ttlSeconds) {
+    async travelTokenIssue(id, from, to, token, ttlSeconds, journeySeconds) {
       await pool.query(`DELETE FROM travel_tokens WHERE expires_at < now() - interval '1 hour'`);
       /* AN EXPIRED TOKEN MUST STOP BLOCKING: the partial unique index is on `used_at IS NULL`, so an unused token that has expired
          would hold the slot forever and a player who booked a journey and closed the tab could never book another. Retiring it here
          is what keeps "one outstanding" meaning "one that can still be spent". */
       await pool.query(`UPDATE travel_tokens SET used_at = now() WHERE player_id=$1 AND used_at IS NULL AND expires_at <= now()`, [id]);
-      const r = await pool.query(`INSERT INTO travel_tokens (token, player_id, from_city, to_city, expires_at) VALUES ($1,$2,$3,$4, now() + ($5::text || ' seconds')::interval) ON CONFLICT DO NOTHING RETURNING token`, [token, id, from, to, String(ttlSeconds)]);
+      const r = await pool.query(`INSERT INTO travel_tokens (token, player_id, from_city, to_city, expires_at, arrives_at) VALUES ($1,$2,$3,$4, now() + ($5::text || ' seconds')::interval, now() + ($6::text || ' seconds')::interval) ON CONFLICT DO NOTHING RETURNING token, arrives_at`, [token, id, from, to, String(ttlSeconds), String(journeySeconds || 0)]);
       return r.rowCount > 0;
     },
     async travelTokenCount(id, sinceMs) {
@@ -915,8 +941,31 @@ async function initPostgres(databaseUrl) {
        ADDED, DRIVE THIS CHECK IN THE SAME CHANGE - a check that is enforced and never driven survives a refactor that breaks it, and the
        refactor is invisible. */
     async travelTokenUse(id, token, from, to) {
-      const r = await pool.query(`UPDATE travel_tokens SET used_at = now() WHERE token=$1 AND player_id=$2 AND from_city=$3 AND to_city=$4 AND used_at IS NULL AND expires_at > now() RETURNING token`, [token, id, from, to]);
+      const r = await pool.query(`UPDATE travel_tokens SET used_at = now() WHERE token=$1 AND player_id=$2 AND from_city=$3 AND to_city=$4 AND used_at IS NULL AND expires_at > now() AND arrives_at <= now() RETURNING token`, [token, id, from, to]);
       return r.rowCount > 0;
+    },
+    /* #1510 one row per session: a second report for the same session is a duplicate, not a second measurement */
+    async recordClientPerf(r) {
+      const q = await pool.query(`INSERT INTO client_perf (session_id, player_id, why, frames, median_ms, p95_ms, worst_ms, device, conn, dpr, w, h, sha)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (session_id) DO NOTHING RETURNING session_id`,
+        [String(r.sessionId).slice(0, 64), r.playerId || null, String(r.why || '').slice(0, 16), r.frames | 0, r.medianMs, r.p95Ms, r.worstMs, String(r.device || '').slice(0, 200), String(r.conn || '').slice(0, 24), r.dpr || null, r.w | 0, r.h | 0, String(r.sha || '').slice(0, 40) || null]);
+      return q.rowCount > 0;
+    },
+    /* #1510 the number to watch: the median of the medians over the last seven days, and the worst session's median. Aggregate only. */
+    async clientPerfSummary() {
+      const q = await pool.query(`SELECT count(*)::int AS sessions,
+        percentile_cont(0.5) WITHIN GROUP (ORDER BY median_ms)::real AS p50_of_medians,
+        percentile_cont(0.95) WITHIN GROUP (ORDER BY median_ms)::real AS p95_of_medians,
+        max(worst_ms)::real AS worst_single_frame, max(at) AS last_at
+        FROM client_perf WHERE at > now() - interval '7 days'`);
+      const r = q.rows[0] || {};
+      return { sessions: r.sessions || 0, p50OfMedians: r.p50_of_medians, p95OfMedians: r.p95_of_medians, worstSingleFrame: r.worst_single_frame, lastAt: r.last_at || null };
+    },
+    /* #1510 "you are still on your way" is a different fact from "no such token", and the player needs the first one: a refusal that
+       says only "no" leaves them sending the same ping forever. Returns seconds remaining, 0 when there is nothing outstanding. */
+    async travelTokenWait(id, token, from, to) {
+      const r = await pool.query(`SELECT GREATEST(0, CEIL(EXTRACT(EPOCH FROM (arrives_at - now()))))::int AS s FROM travel_tokens WHERE token=$1 AND player_id=$2 AND from_city=$3 AND to_city=$4 AND used_at IS NULL AND expires_at > now()`, [token, id, from, to]);
+      return r.rows[0] ? Number(r.rows[0].s) || 0 : 0;
     },
     /* the city change itself, with the anchor reset that is the whole reason it has to be earned: coordinates are per city */
     async moveCity(id, city, x, z) {
@@ -1235,7 +1284,9 @@ function initJson(file) {
     /* #1446 EVERY METHOD HERE IS DECLARED WITH NO PARAMETERS, so a signature drift between this store and the postgres one cannot
        show up in a dev run - and a dev run therefore proves nothing about signatures. Harmless while these do nothing; worth knowing
        before trusting a green dev session. */
-    async setArrivalInfo() {}, async recordArrival() {}, async rigSplit() { return []; }, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince(id, city, since) { const arr = ((data.positions || {})[id] || []); return arr.some(p => p.city === city && p.at >= since); } /* #1491 */, async citySeenBefore(id, city, cutoff) { const arr = ((data.positions || {})[id] || []); return arr.some(p => p.city === city && p.at <= cutoff); } /* #1508 */, /* #1508 the journey, mirrored so a route test drives the real path */ async travelTokenIssue(id, from, to, token, ttl) { const all = (data.travelTokens || (data.travelTokens = [])); const now = Date.now(); for (let i = all.length - 1; i >= 0; i--) if (all[i].expires < now - 3600000) all.splice(i, 1); for (const t of all) if (t.player === id && !t.used && t.expires <= now) t.used = now; /* #1508 an expired token stops blocking */ if (all.some(t => t.player === id && !t.used)) return false; all.push({ token, player: id, from, to, issued: now, used: null, expires: now + Number(ttl) * 1000 }); save(); return true; }, async travelTokenCount(id, since) { return (data.travelTokens || []).filter(t => t.player === id && t.issued >= since).length; }, async travelTokenUse(id, token, from, to) { const t = (data.travelTokens || []).find(x => x.token === token && x.player === id && x.from === from && x.to === to && !x.used && x.expires > Date.now()); if (!t) return false; t.used = Date.now(); save(); return true; }, async moveCity(id, city, x, z) { const p = data.players[id]; if (!p) return; p.city = city; data.lastPos = data.lastPos || {}; data.lastPos[id] = { x: Number(x) || 0, z: Number(z) || 0, city, ts: Date.now() }; save(); } /* #1491 answered from the positions the dev store recorded, not a constant */, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition(id, city, x, z) { const all = (data.positions || (data.positions = {})); const arr = (all[id] || (all[id] = [])); arr.push({ city, x, z, at: Date.now() }); if (arr.length > 50) arr.splice(0, arr.length - 50); save(); }, /* #1491 the dev store keeps positions instead of dropping them */ /* #1510 THE DEV STORE RUNS THE MOVEMENT GATE INSTEAD OF SAYING YES TO EVERY POINT. `{ok:true}` meant no route test could see a step the
+    async setArrivalInfo() {}, async recordArrival() {}, async rigSplit() { return []; }, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince(id, city, since) { const arr = ((data.positions || {})[id] || []); return arr.some(p => p.city === city && p.at >= since); } /* #1491 */, async citySeenBefore(id, city, cutoff) { const arr = ((data.positions || {})[id] || []); return arr.some(p => p.city === city && p.at <= cutoff); } /* #1508 */, /* #1508 the journey, mirrored so a route test drives the real path */ async travelTokenIssue(id, from, to, token, ttl, journeySeconds) { const all = (data.travelTokens || (data.travelTokens = [])); const now = Date.now(); for (let i = all.length - 1; i >= 0; i--) if (all[i].expires < now - 3600000) all.splice(i, 1); for (const t of all) if (t.player === id && !t.used && t.expires <= now) t.used = now; /* #1508 an expired token stops blocking */ if (all.some(t => t.player === id && !t.used)) return false; all.push({ token, player: id, from, to, issued: now, used: null, expires: now + Number(ttl) * 1000, arrives: now + Number(journeySeconds || 0) * 1000 }); save(); return true; }, async travelTokenCount(id, since) { return (data.travelTokens || []).filter(t => t.player === id && t.issued >= since).length; }, async travelTokenUse(id, token, from, to) { const t = (data.travelTokens || []).find(x => x.token === token && x.player === id && x.from === from && x.to === to && !x.used && x.expires > Date.now() && (x.arrives || 0) <= Date.now()); if (!t) return false; t.used = Date.now(); save(); return true; }, async travelTokenWait(id, token, from, to) { const t = (data.travelTokens || []).find(x => x.token === token && x.player === id && x.from === from && x.to === to && !x.used && x.expires > Date.now()); if (!t || !t.arrives) return 0; return Math.max(0, Math.ceil((t.arrives - Date.now()) / 1000)); }, /* #1510 the client's own frame times, one row per session, mirrored so a route test drives the real path */
+    async recordClientPerf(r) { const all = (data.clientPerf || (data.clientPerf = [])); if (all.some(x => x.session === r.sessionId)) return false; all.push({ session: r.sessionId, player: r.playerId || null, why: r.why || '', frames: r.frames | 0, median: r.medianMs, p95: r.p95Ms, worst: r.worstMs, device: r.device || '', conn: r.conn || '', dpr: r.dpr || null, w: r.w | 0, h: r.h | 0, sha: r.sha || null, at: Date.now() }); if (all.length > 500) all.splice(0, all.length - 500); save(); return true; },
+    async clientPerfSummary() { const all = (data.clientPerf || []); const med = all.map(x => x.median).sort((a, b) => a - b); const q = p => med.length ? med[Math.min(med.length - 1, Math.floor(p * med.length))] : null; return { sessions: all.length, p50OfMedians: q(0.5), p95OfMedians: q(0.95), worstSingleFrame: all.reduce((m, x) => Math.max(m, x.worst || 0), 0) || null, lastAt: all.length ? new Date(all[all.length - 1].at).toISOString() : null }; }, async moveCity(id, city, x, z) { const p = data.players[id]; if (!p) return; p.city = city; data.lastPos = data.lastPos || {}; data.lastPos[id] = { x: Number(x) || 0, z: Number(z) || 0, city, ts: Date.now() }; save(); } /* #1491 answered from the positions the dev store recorded, not a constant */, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition(id, city, x, z) { const all = (data.positions || (data.positions = {})); const arr = (all[id] || (all[id] = [])); arr.push({ city, x, z, at: Date.now() }); if (arr.length > 50) arr.splice(0, arr.length - 50); save(); }, /* #1491 the dev store keeps positions instead of dropping them */ /* #1510 THE DEV STORE RUNS THE MOVEMENT GATE INSTEAD OF SAYING YES TO EVERY POINT. `{ok:true}` meant no route test could see a step the
        real gate refuses, so the two most important rows of the state map - `pos.veh` and `facts.flew` - could only be pinned by a source
        check, and a client naming a supercar it does not own was never refused in a test. The SQL at store.acceptPosition is
        authoritative and is driven against a real database by tests/db/accept-position-spec.mjs; this mirror exists so a route test can
@@ -1492,6 +1543,8 @@ const collectRate = new Map(), joinRate = new Map();
    the whole app, not a policy: it exists so a scripted wave cannot create a million rows, and it logs loudly when it
    trips, because refusing a crowd silently is worse than refusing it. All of this is in-process on purpose: it is per
    dyno and it resets on deploy, which is a hole for an abuser and a kindness for a launch wave. */
+const perfMap = new Map();
+const perfCache = { at: 0, v: null };
 const joinBucketMap = new Map();
 const JOIN_BURST = Number(process.env.JOIN_BURST) || 20, JOIN_PER_HOUR = Number(process.env.JOIN_PER_HOUR) || 120;
 /* #503 a SHADOW limit at ten joins a minute per IP: it logs and never refuses. Twelve unmarked joins arrived from a Node
@@ -2092,9 +2145,34 @@ async function handleApi(req, res, url, parts) {
     const issued = await store.travelTokenCount(player.id, Date.now() - 3600000).catch(() => 0);
     if (issued >= TRAVEL_PER_HOUR) return send(res, 429, { error: 'too many journeys this hour' });
     const token = 'tr_' + crypto.randomBytes(12).toString('hex');
-    const ok = await store.travelTokenIssue(player.id, from, to, token, TRAVEL_TTL_SECONDS).catch(() => false);
+    /* #1510 the journey's length is decided here, from the distance between the two cities, and the token cannot be spent before it */
+    const secs = journeySeconds(from, to, TRAVEL_TTL_SECONDS);
+    const ok = await store.travelTokenIssue(player.id, from, to, token, TRAVEL_TTL_SECONDS, secs).catch(() => false);
     if (!ok) return send(res, 409, { error: 'a journey is already booked' });
-    return send(res, 200, { token, from, to, expiresAt: new Date(Date.now() + TRAVEL_TTL_SECONDS * 1000).toISOString() });
+    return send(res, 200, { token, from, to, journeySeconds: secs, arrivesAt: new Date(Date.now() + secs * 1000).toISOString(), expiresAt: new Date(Date.now() + TRAVEL_TTL_SECONDS * 1000).toISOString() });
+  }
+
+  /* #1510 POST /api/perf - the game's own frame time, once per session. It carries no player data beyond the id it is already signed
+     in with, it is aggregated before it leaves the page, and the numbers are bounded here rather than trusted: a client that sends
+     nonsense gets a 400, and a session that reports twice is one row. The alternative to this route was asking the player what his
+     phone does, which is how a week was spent measuring a harness. */
+  if (req.method === 'POST' && url.pathname === '/api/perf') {
+    if (!bucket(perfMap, clientIp(req), Date.now(), 60, 600)) return send(res, 429, { error: 'too many' });
+    const body = await readBody(req);
+    const num = (v, lo, hi) => (Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi ? Number(v) : null);
+    const sessionId = String((body && body.sessionId) || '');
+    if (!/^[A-Za-z0-9_-]{4,64}$/.test(sessionId)) return send(res, 400, { error: 'no session' });
+    const frames = num(body.frames, 10, 100000);
+    const medianMs = num(body.medianMs, 1, 5000);
+    const p95Ms = num(body.p95Ms, 1, 5000);
+    const worstMs = num(body.worstMs, 1, 60000);
+    if (frames == null || medianMs == null || p95Ms == null || worstMs == null) return send(res, 400, { error: 'no numbers' });
+    if (p95Ms < medianMs || worstMs < p95Ms) return send(res, 400, { error: 'impossible distribution' });
+    const who = String((body && body.playerId) || '');
+    const okRow = await store.recordClientPerf({ sessionId, playerId: who || null, why: body.why, frames, medianMs, p95Ms, worstMs,
+      device: body.device, conn: body.conn, dpr: num(body.dpr, 0, 8), w: num(body.w, 0, 20000), h: num(body.h, 0, 20000), sha: body.sha }).catch(() => false);
+    if (okRow) perfCache.at = 0; /* a new row must be visible on the next health read, not up to a minute later */
+    return send(res, okRow ? 200 : 409, { ok: !!okRow });
   }
 
   if (req.method === 'POST' && url.pathname === '/api/join') {
@@ -3042,11 +3120,18 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
           const spent = body.travel ? await store.travelTokenUse(player.id, String(body.travel), storedCity, body.city).catch(() => false) : false;
           if (!spent) {
             rejects.city++;
+            /* #1510 a token that exists but has not arrived is "still on your way", not "no journey": the two send a player to
+               different places, and a refusal that says only "no" leaves them sending the same ping forever. */
+            const wait = body.travel ? await store.travelTokenWait(player.id, String(body.travel), storedCity, body.city).catch(() => 0) : 0;
             const t = tracks.get(player.id);
-            return send(res, 200, Object.assign({ exploringTogether: await presence.count(), positionAccepted: false, at: t ? { x: t.x, z: t.z, city: storedCity } : null }, streakReply(player)));
+            return send(res, 200, Object.assign({ exploringTogether: await presence.count(), positionAccepted: false, stillTravelling: wait > 0 ? wait : undefined, at: t ? { x: t.x, z: t.z, city: storedCity } : null }, streakReply(player)));
           }
           try { await store.moveCity(player.id, body.city, +body.x, +body.z); } catch { /* the city write is the journey; a failure leaves the player where they were */ }
           player.city = body.city;
+          /* #1510 THE ARRIVAL IS NOT A STEP. The anchor resets because coordinates are per city, so the distance from the old city's
+             point to the new one measures nothing - and crediting it is exactly how two hops kept a day without walking. The track is
+             dropped so the route goal sees no previous point and credits zero; the player's first real step in the new city counts. */
+          tracks.delete(player.id);
         } else {
           /* #1424ze the gate now reads and writes a point the database keeps, so a restart is not a reset, and a refusal says where
              the server believes the player is - otherwise the client keeps sending the same rejected point forever. */
@@ -3662,7 +3747,10 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
        monitor reading the second number would have concluded there had been no refusals. Persisting them is the better fix and a
        bigger one; this is the cheap half that makes the reading honest - the process says how long it has been counting, so a reader
        can tell "zero refusals" from "zero refusals since 07:16". */
-    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, db, uptimeSeconds: Math.round(process.uptime()), startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(), presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, voiceUsage: { month: lkUsage.month, seconds: Math.round(lkSeconds()), source: lkUsage.source, readAt: lkUsage.readAt }, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
+    /* #1510 asked once per health read: the aggregate is a seven-day query, and a health route that is read every few seconds must not
+       pay for it more than once per cache window */
+    const clientPerfState = await (async () => { const nowMs = Date.now(); if (perfCache.at && nowMs - perfCache.at < 60000) return perfCache.v; const v = await store.clientPerfSummary().catch(() => null); perfCache.at = nowMs; perfCache.v = v; return v; })();
+    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, db, uptimeSeconds: Math.round(process.uptime()), startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(), presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, voiceUsage: { month: lkUsage.month, seconds: Math.round(lkSeconds()), source: lkUsage.source, readAt: lkUsage.readAt }, /* #1510 the only number about a real phone that exists: the median of the sessions' medians over seven days */ clientPerf: clientPerfState, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
     if (!db.ok) {
       return send(res, healthStatus(db), { ok: false, ...shared, unmarkedQaNamed: null, note: 'the database did not answer inside the budget; every field above is served from memory, and unmarkedQaNamed is the only one that needs the database, so it is null rather than guessed' });
     }

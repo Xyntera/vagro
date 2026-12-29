@@ -27,7 +27,7 @@ const DATA = '/tmp/lk-1505-' + process.pid + '.json';
 const J = { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1', 'accept-language': 'en-IN' };
 
 const boot = async (port) => {
-  const env = Object.assign({}, process.env, { PORT: String(port), DATA_FILE: DATA, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0', TRAVEL_TTL_SECONDS: '2' });
+  const env = Object.assign({}, process.env, { PORT: String(port), DATA_FILE: DATA, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '6000', TRAVEL_TTL_SECONDS: '2' });
   delete env.DATABASE_URL;
   const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
   srv.on('exit', (c) => { if (c) console.log('[boot] server on ' + port + ' exited ' + c); });
