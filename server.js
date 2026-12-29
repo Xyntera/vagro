@@ -404,6 +404,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`CREATE TABLE IF NOT EXISTS city_weekly (week text not null, city text not null, points bigint not null default 0, PRIMARY KEY (week, city))`); /* #74 weekly city board: resets by week key, history kept */
   await pool.query(`CREATE TABLE IF NOT EXISTS ludo_games (id text primary key, data jsonb not null, updated_at bigint not null)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS voice_reports (id serial primary key, reporter text not null, target text not null, room text not null, reason text not null, at bigint not null)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS voice_usage (month text primary key, est_seconds double precision not null default 0, billed_seconds double precision, updated_at timestamptz default now())`); /* #1498 the month's minutes, so a deploy cannot reset the cap */
   if (SOCIAL) { // default OFF: no social DDL on boot unless SOCIAL=1 (schema change is an unapproved user choice)
     await pool.query(`CREATE TABLE IF NOT EXISTS blocks (blocker text not null, blocked text not null, at timestamptz not null default now(), primary key (blocker, blocked))`);
     await pool.query(`CREATE TABLE IF NOT EXISTS dm_messages (id bigserial primary key, sender text not null, recipient text not null, body text not null, at timestamptz not null default now(), read_at timestamptz)`);
@@ -1076,6 +1077,8 @@ async function initPostgres(databaseUrl) {
     async unreadDmCounts(a) { const r = await pool.query('SELECT sender, count(*)::int AS n FROM dm_messages WHERE recipient=$1 AND read_at IS NULL AND at >= $2 GROUP BY sender', [a, new Date(dmCutoff()).toISOString()]); return r.rows; },
     async addSocialReport(r) { await pool.query('INSERT INTO reports (reporter, target, category, reason) VALUES ($1,$2,$3,$4)', [r.reporter, r.target, r.category, r.reason]); },
     async addReport(r) { await pool.query('INSERT INTO voice_reports (reporter, target, room, reason, at) VALUES ($1,$2,$3,$4,$5)', [r.reporter, r.target, r.room, r.reason, r.at]); },
+    async voiceUsageGet(month) { const r = await pool.query('SELECT est_seconds FROM voice_usage WHERE month=$1', [String(month)]); return r.rows[0] ? Number(r.rows[0].est_seconds) || 0 : 0; },
+    async voiceUsageAdd(month, seconds) { const n = Number(seconds); if (!Number.isFinite(n) || n <= 0) return; await pool.query('INSERT INTO voice_usage (month, est_seconds) VALUES ($1,$2) ON CONFLICT (month) DO UPDATE SET est_seconds = voice_usage.est_seconds + EXCLUDED.est_seconds, updated_at = now()', [String(month), n]); },
     async saveGame(g) { await pool.query('INSERT INTO ludo_games (id, data, updated_at) VALUES ($1,$2,$3) ON CONFLICT (id) DO UPDATE SET data=$2, updated_at=$3', [g.id, JSON.stringify(g), Date.now()]); },
     async deleteGame(id) { await pool.query('DELETE FROM ludo_games WHERE id=$1', [id]); },
     async loadGames() { const r = await pool.query('SELECT data FROM ludo_games WHERE updated_at > $1', [Date.now() - 60 * 60000]); return r.rows.map(x => x.data); },
@@ -1259,6 +1262,9 @@ function initJson(file) {
     async unreadDmCounts(a) { const n = {}; for (const m of data.dms || []) if (m.recipient === a && !m.readAt && new Date(m.at).getTime() >= dmCutoff()) n[m.sender] = (n[m.sender] || 0) + 1; return Object.entries(n).map(([sender, n2]) => ({ sender, n: n2 })); },
     async addSocialReport(r) { data.socialReports = data.socialReports || []; data.socialReports.push({ ...r, at: new Date().toISOString() }); save(); },
     async addReport(r) { data.reports = data.reports || []; data.reports.push(r); save(); },
+    /* #1498 the dev store keeps the month's minutes too, so a route test can see a restart keep the cap */
+    async voiceUsageGet(month) { return Number((data.voiceUsage || {})[String(month)]) || 0; },
+    async voiceUsageAdd(month, seconds) { const k = String(month), n = Number(seconds); if (!Number.isFinite(n) || n <= 0) return; data.voiceUsage = Object.assign({}, data.voiceUsage || {}, { [k]: (Number((data.voiceUsage || {})[k]) || 0) + n }); save(); },
     async saveGame() {}, async deleteGame() {}, async loadGames() { return []; },
     // stage shows stay in-memory on the dev store: no showStore flag, so the API reports durable: false
     async saveShow() {}, async saveSignup() {}, async removeSignup() {}, async syncSignups() {}, async deleteShows() {}, async purgeShows() { return 0; }, async loadShows() { return []; },
@@ -1531,12 +1537,22 @@ const taxiReqs = new Map(), taxiRate = new Map();
 const TAXI_OPEN_MS = 180000, TAXI_LIVE_MS = 600000;
 /* LiveKit free-plan guard: estimated participant-minutes this month (members in a voice room x elapsed time). Over the cap, new tokens are refused until next month, so the 5,000 free minutes can't drain quietly. In memory: a dyno restart resets it, so the cap sits well under the plan. */
 const LK_MINUTE_CAP = Math.max(100, Number(process.env.LIVEKIT_MINUTE_CAP) || 3500);
+/* #1498 THE CAP USED TO LIVE IN MEMORY AND A DEPLOY LIFTED IT. `lkUsage.seconds` was module state, so every release set the month's
+   usage to zero and the 3500-minute cap could be reset by shipping - and this repo ships a dozen times a day. The month's usage is now
+   a row: read once at boot (below, in the listen callback), incremented where the minutes are counted, and the figure `lkOverCap`
+   enforces. `billed_seconds` is there for the provider's own number when it reports one, because our figure is an estimate (members x
+   elapsed, capped at 20 s per 10 s tick) and a cap enforced only against our own arithmetic is a cap on our arithmetic. */
 const lkUsage = { month: '', seconds: 0, last: 0 };
 function lkUsageTick(now) {
   if (VOICE_TRANSPORT !== 'livekit') return;
   const month = new Date(now).toISOString().slice(0, 7);
   if (lkUsage.month !== month) { lkUsage.month = month; lkUsage.seconds = 0; }
-  if (lkUsage.last) { let n = 0; for (const m of voiceRooms.values()) n += m.size; lkUsage.seconds += Math.min(20, (now - lkUsage.last) / 1000) * n; }
+  if (lkUsage.last) {
+    let n = 0; for (const m of voiceRooms.values()) n += m.size;
+    const add = Math.min(20, (now - lkUsage.last) / 1000) * n;
+    lkUsage.seconds += add;
+    if (add > 0) store.voiceUsageAdd(month, add).catch(() => { /* a failed persist must not stop the local count */ });
+  }
   lkUsage.last = now;
 }
 setInterval(() => lkUsageTick(Date.now()), 10000).unref(); /* count even when nobody polls */
@@ -3668,6 +3684,10 @@ async function main() {
   });
   server.listen(PORT, () => {
     console.log(`Vagro (independent recreation) on http://localhost:${server.address().port} - storage: ${store.kind}`);
+    /* #1498 the month's minutes are read AT BOOT, not on the first tick: the cap that spends money must be in force from the first
+       request a deploy serves. A missing row is a fresh month, not a fresh zero. */
+    { const m0 = new Date().toISOString().slice(0, 7); lkUsage.month = m0;
+      try { store.voiceUsageGet(m0).then((s0) => { const n0 = Number(s0) || 0; if (n0 > lkUsage.seconds) lkUsage.seconds = n0; }).catch(() => { /* the cap must never stop the server */ }); } catch { /* same */ } }
   /* #1424zf the dev store accepts every position claim, because there is no SQL to run. Saying so at boot is the difference between
      an honest limitation and a footgun: a person who reads this line knows the movement gate is not in force here, and nobody can
      mistake a green dev run for evidence about the rule. */
