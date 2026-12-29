@@ -30,7 +30,10 @@ assert.ok(!/walkTip\(\)/.test(nudge), 'so it does not fall back to the action-on
 
 /* the name is on exactly one of the two lines: the chip prints the action and the distance, the card prints the name */
 assert.ok(!code.includes("'Stamp \u00b7 ' + nmPlace"), 'the chip no longer names the place');
-assert.ok(code.includes("'Stamp \u00b7 ' + metres(dist)"), 'the chip prints what to do and how far');
+/* #1510 the chip no longer prints on a phone at all, so the property this line protected - "the name is on exactly one of the two
+   lines" - now holds with the mission line as the one that prints. The chip keeps the name on a desktop and in the share state. */
+assert.ok(!code.includes("'Stamp \u00b7 ' + metres(dist)"), 'the phone chip no longer prints the stamp instruction');
+assert.ok(code.includes("if (phoneInstr) { const lh0 = $('landmark-hint'); if (lh0) lh0.hidden = true; }"), 'it is hidden on a phone instead');
 const esc = bodyOf(code, 'function moveHintEscalation(');
 assert.match(esc, /'Walk to ' \+ name \+ '\.'/, 'the card names the goal it sends the player to, by its own name (#1424u)');
 assert.ok(!/drag/i.test(esc), 'and does not repeat the pad instruction, which is the base sentence\'s job (#1424m)');

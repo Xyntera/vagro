@@ -44,7 +44,11 @@ for (const n of landmarks) {
 /* the short name is derived once, and it is the card's line that prints it now: #1424k gave the chip the distance and the
    card the goal, so a long name can only ever reach the card, which wraps */
 assert.ok(app.includes('const nmPlace = landmarkPlaceName(nmShort);'), 'the short name is derived once');
-assert.ok(app.includes("'Stamp · ' + metres(dist)"), 'the chip prints what to do and how far, with the unit glued to the number (#604)');
+/* #1510 THE PHONE CHIP IS GONE, AT HIS ASK, so the string it used to print is gone with it. What #604 was protecting - the unit
+   glued to the number - is still true of the lines that DO print (the desktop name line and the mission line), and the phone path
+   now hides the element instead of writing a string nobody reads. */
+assert.ok(!app.includes("'Stamp · ' + metres(dist)"), 'the phone instruction string is gone with the chip');
+assert.ok(/if \(phoneInstr\) \{ const lh0 = \$\('landmark-hint'\); if \(lh0\) lh0\.hidden = true; \}/.test(app), 'and on a phone the chip is hidden rather than written');
 assert.ok(!app.includes("'Stamp · ' + nmPlace"), 'and no longer prints the place name, which the card owns');
 assert.ok(app.includes('state._lmName = nmPlace;'), 'and the walk card gets that same short name');
 assert.ok(!app.includes("'Stamp · ' + nmShort + ' · '"), 'the long name is never what a chip line says');
