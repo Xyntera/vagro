@@ -3579,11 +3579,17 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
     const counts = await store.activeCityCounts(now - PRESENCE_TTL_MS);
     // Use the caller's already-stored same-city position. No coordinates in URLs
     // or added location storage, and callers cannot choose another player's origin.
+    /* #1520 THE WORLD READ ASKS WHO IS ASKING, AND THE GUARD ON /api/near NOW MEANS SOMETHING. This returned up to 60 players with
+       unrounded positions to anyone who asked: a bearer was checked only when `near` was present, and only to decide the ordering
+       origin, so the wider read handed out exactly what `/api/near` had just been made to protect - one call instead of one per id.
+       Every legitimate caller already sends the bearer, because the client's `api()` adds it to every request, so this costs
+       nothing and closes the actual exposure. */
     let origin = null, me0 = null;
     const nearId = url.searchParams.get('near');
-    if (nearId) { const me = me0 = await store.getPlayer(nearId);
-      if (me && checkToken(me.token, req.headers.authorization) && (me.city || 'kerala') === city && me.pos && Number.isFinite(me.pos.x) && Number.isFinite(me.pos.z)) origin = { x: me.pos.x, z: me.pos.z };
-    }
+    const me = nearId ? await store.getPlayer(nearId) : null;
+    if (!me || !checkToken(me.token, req.headers.authorization)) return send(res, 401, { error: 'sign in to your explorer first' }, { 'Cache-Control': 'no-store' });
+    me0 = me;
+    if ((me.city || 'kerala') === city && me.pos && Number.isFinite(me.pos.x) && Number.isFinite(me.pos.z)) origin = { x: me.pos.x, z: me.pos.z };
     const viewerIsTest = !!(nearId && origin && me0 && me0.testMarker); /* #428 */
     const here = (await store.activePlayersInCity(now - PRESENCE_TTL_MS, city, 60, origin, viewerIsTest)).filter(p => p.pos && isFinite(+p.pos.x));
     const players = here.map(p => {
