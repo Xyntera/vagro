@@ -34,7 +34,9 @@ test('a session reports its frame times once, and health carries the aggregate',
     const before = (await fetch(B + '/api/health').then((r) => r.json())).clientPerf;
     assert.equal(before.sessions, 0, 'no sessions reported yet: ' + JSON.stringify(before));
 
-    const row = { sessionId: 'sess-' + Math.random().toString(36).slice(2, 9), why: 'frames', frames: 600, medianMs: 16.7, p95Ms: 33.4, worstMs: 120.2, device: 'test-device', conn: '4g', dpr: 3, w: 390, h: 844, sha: 'abc123' };
+
+
+    const row = { sessionId: 'sess-' + Math.random().toString(36).slice(2, 9), why: 'frames', frames: 600, medianMs: 16.7, p95Ms: 33.4, worstMs: 120.2, device: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1', conn: '4g', dpr: 3, w: 390, h: 844, sha: 'abc123' };
     const first = await fetch(B + '/api/perf', { method: 'POST', headers: J, body: JSON.stringify(row) });
     assert.equal(first.status, 200, 'a report is stored: ' + first.status);
 
@@ -50,6 +52,16 @@ test('a session reports its frame times once, and health carries the aggregate',
     const stored = JSON.parse(fs.readFileSync(DATA, 'utf8')).clientPerf;
     assert.equal(stored.length, 1, 'exactly one row was written: ' + stored.length);
     assert.equal(stored[0].median, 16.7, 'and it is the number that was sent: ' + stored[0].median);
+
+    /* #1510 A ROW THAT CANNOT BE PRODUCED BY A PLAYER IS NOT A PLAYER NUMBER. The first two rows in production were a headless browser
+       at 1600x813 with dpr 1, and every agent that measures the live build will produce rows of exactly that kind. They are marked and
+       excluded, and the marked count is reported so it is visible that rows exist rather than that they never happened. */
+    const deskRow = Object.assign({}, row, { sessionId: 'desk-' + Math.random().toString(36).slice(2, 9), device: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36', dpr: 1, w: 1600, h: 813 });
+    assert.equal((await fetch(B + '/api/perf', { method: 'POST', headers: J, body: JSON.stringify(deskRow) })).status, 200, 'a desktop row is stored, not refused');
+    const markedSummary = (await fetch(B + '/api/health').then((r) => r.json())).clientPerf;
+    assert.equal(markedSummary.sessions, 1, 'and it does not count as a session - the phone row is still the only one: ' + JSON.stringify(markedSummary));
+    assert.equal(markedSummary.marked, 1, 'but it is visible as a marked row: ' + JSON.stringify(markedSummary));
+    assert.equal(markedSummary.p50OfMedians, 16.7, 'and it does not move the median: ' + JSON.stringify(markedSummary));
 
     /* the aggregate is cached, and a write clears the cache: a new row has to be visible on the next read rather than up to a
        minute later, which is the difference between a number that is watched and one that is remembered */
