@@ -86,6 +86,19 @@ test('the gem comes back at once and the frame loop is held off it, so one refus
   assert.ok(!/state\._collectPaused = true;/.test(unhandled), 'the branch does not rely on the flag a successful request releases');
 });
 
+test('the offline branch holds the loop too, because its pause is released by the next successful request', () => {
+  /* #1473 MEASURED: a collect whose REPLY is dropped reached the server, so the resync that follows succeeds, a successful request
+     releases _collectPaused (#1391), and the restored gem is collected again on the next frame - 86 attempts in twelve seconds on a
+     route that was answering fine. The pause was never the thing holding the loop on this path; the hold is. */
+  const at = app.indexOf('else if (!st) {');
+  canary(at, 0, 'the offline branch');
+  const end = app.indexOf('else if (st !== 429)', at);
+  canary(end, at, 'the end of the offline branch');
+  const branch = app.slice(at, end);
+  assert.match(branch, /state\._collectPaused = true;/, 'the pause is still set (it covers the genuinely offline case)');
+  assert.match(branch, /state\._collectHoldUntil = Date\.now\(\) \+ COLLECT_RESTORE_MS;/, 'and so is the hold the frame loop reads');
+});
+
 test('the sentence is the player\'s, not the operator\'s', () => {
   const m = app.match(/refuse\('(Not saved - that one did not go through[^']*)'/);
   assert.ok(m, 'the refusal sentence exists');
