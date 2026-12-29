@@ -5398,10 +5398,14 @@ function loop(t) {
     state._cityReveal = 0;
   }
   /* #521 two deltas: physics keeps its 0.05 clamp so a hitch cannot teleport the player, but the CAMERA must not inherit it.
-     At 10 fps the clamped 0.05 halves the follow's convergence rate and at 5 fps quarters it, so the camera falls behind
-     exactly when the phone is struggling - measured in a moving plane: gap 18.4 for the flyster against an intended 11.5,
-     27.8 for the plane against 18.6, on a rig running 10-15 fps. The camera gets the real frame time, bounded only at a
-     quarter second so a tab returning from the background does not snap. */
+     #1510 THE CAMERA NO LONGER GETS A SECOND CLOCK. It used the raw frame time, bounded at a quarter second, while the player was
+     stepped on a value capped at 0.05 s: on a phone that hitches to 80-120 ms the camera advanced two to three times further per
+     frame than the player did and then re-converged, and the relative motion between them is what a player calls shaking. The rig
+     measurement behind that choice was real - at 10-15 fps a fully smoothed camera falls behind (gap 18.4 for the flyster against
+     an intended 11.5, 27.8 for the plane against 18.6) - and the way to keep it is the SNAP already three lines below in
+     updateCamera: the target is clamped to within 3 m of the avatar, so a camera that falls behind is placed rather than eased.
+     Two things that must move together cannot advance on different clocks; a camera that snaps once looks like a hard cut, a camera
+     that eases on another clock looks like a shake. */
   const dtRaw = Math.min(.25, (t - lastT) / 1000 || .016), dt = Math.min(.05, dtRaw); lastT = t;
   if(state._cityBusy||state.graphicsDown||renderer.getContext().isContextLost())return;
   perfTick(t);
@@ -5425,7 +5429,7 @@ function loop(t) {
       player.x = sp[0]; player.z = sp[1]; if (player.group) player.group.position.set(sp[0], worldData.groundY(sp[0], sp[1]), sp[1]);
       cam.target.set(sp[0], worldData.groundY(sp[0], sp[1]) + 1.55, sp[1]); } catch (e) { /* the card still works without it */ }
   }
-  updateCamera(dtRaw);
+  updateCamera(dt); /* #1510 ONE CLOCK. See the note beside dt above: the camera used the raw frame time while the player used a value capped at 0.05 s, so on a hitching phone the two advanced by different amounts every frame and the relative motion between them is what a player describes as shaking. */
     updateBalls(dt); // 118v
     updateWaves(dt); // 118x
     updateBoatWake(dt); // #16
