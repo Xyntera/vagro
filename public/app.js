@@ -314,6 +314,7 @@ async function recoverStaleSession() {
       state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
       state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */ /* #304 lifetime stamps, from the login payload */
       saveAccount();
+      adoptServerCity(r.player.city); /* #1510 same rule on the recovery path: the reply is the authority */
       setPoints(r.player.points);
       if (state.panel === 'board') renderBoard();
       if (state.panel === 'passport') { renderPassport(); takeReadReceipts(); }
@@ -6526,6 +6527,8 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
     state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district, look: r.player.look };
     state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */
     saveAccount();
+    /* #1510 the join reply names the city the server has; a stored one that disagrees is stale, not a place the player is in */
+    if (adoptServerCity(r.player.city)) { try { await loadCity(state.city, { silent: true }); } catch { /* the next ping still carries the server's city */ } }
     setPoints(r.player.points);
     window.LW_PLAYER_NAME = r.player.name; if (window.LWX Layer && window.LWX Layer.sessionStamp) window.LWX Layer.sessionStamp(state.city);
     try { resyncPoints(); } catch { /* #377 seed the streak pill on the very first session: nothing called showVisit until a later resync, so a day-one player never saw "1 day streak" */ }
@@ -6967,6 +6970,19 @@ function cityLoadPaint(force) {
 /* phase two: the landing city is built behind the card. The build stops before the tail, and the tap runs the tail, so a
    player reading the card is not waiting and the tap only reveals what is already there. */
 let _prebuild = null;
+/* #1510 THE SERVER OWNS THE CITY; localStorage IS ONLY A HINT ABOUT WHICH WORLD TO BUILD FIRST. It used to be the claim: the client
+   read `lk.lastCity` and rendered that city, so a client that had travelled by any path the server did not take stayed wrong for ever -
+   the HUD said Amsterdam while the server still held Mumbai and every ping came back refused with `at.city: mumbai`. A cache of a
+   value the server owns is the same bug as writing it, with a delay. The join reply is the authority, so it is adopted on every join
+   (the ordinary one and the recovery one) and a stored value that disagrees is overwritten rather than rendered. */
+function adoptServerCity(city) {
+  const id = city && CITY_DEFS[city] ? city : null;
+  if (!id) return false;
+  const changed = state.city !== id;
+  state.city = id;
+  try { localStorage.setItem('lk.lastCity', id); } catch {}
+  return changed;
+}
 function landingCity() {
   try { const last = localStorage.getItem('lk.lastCity'); if (last && last !== 'kerala' && CITY_DEFS[last]) return last; } catch (e) { /* no saved city: the Hub */ }
   return 'elysiumhub';
