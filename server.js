@@ -74,7 +74,7 @@ const { recordCollectTotals } = require('./collect-totals');
 const { createLegacyCounter } = require('./legacy-collects'); /* #243 who is using the legacy collect path, bounded, counts only */ /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
 const Ludo = require('./ludo');
 const Echo = require('./echo');
-const { visitStreak, keptDay, dayOf } = require('./streak');
+const { visitStreak, keptDay, dayOf, goalDayKept } = require('./streak');
 const Freeze = require('./freeze');
 const Events = require('./events');
 const Safety = require('./safety');
@@ -247,6 +247,9 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS facts jsonb not null default '{}'`); // server-verified facts for badge rules (Pilot badge, Dec 4)
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS wallet text`); // Dec 4 chain pass: wallet link + verification must survive reloads; putPlayer never wrote them before
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS test_marker text`);
+  /* #1480 what the server actually awarded, per player per day: the record the streak rule reads. Nothing here is the client's
+     word - every column is written from a route that paid or accepted something. */
+  await pool.query(`CREATE TABLE IF NOT EXISTS kept_days (player_id text NOT NULL, day text NOT NULL, collects integer NOT NULL DEFAULT 0, stamps integer NOT NULL DEFAULT 0, chats integer NOT NULL DEFAULT 0, cities text[] NOT NULL DEFAULT '{}', metres double precision NOT NULL DEFAULT 0, at timestamptz DEFAULT now(), PRIMARY KEY (player_id, day))`);
   /* #1459 the network a player joined from, as a salted hash: enough to answer "are these joins one person", not enough to hold an
      address. Written once, at join, and never overwritten - see setJoinIpHash. */
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS ip_hash text`);
@@ -504,6 +507,17 @@ async function initPostgres(databaseUrl) {
     },
     async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2, founder_no = CASE WHEN $2::text IS NULL THEN founder_no ELSE NULL END WHERE id=$1', [id, marker || null]); },
     async setStreak(id, streak, day) { await pool.query('UPDATE players SET streak=$2, last_day=$3 WHERE id=$1', [id, streak, day]); },
+    /* #1480 one row per player per day, incremented only by a route that awarded something. `bumpDay` takes the fields to add,
+       so a caller cannot write a day the server did not see: there is no setter for the boolean, only counters. */
+    async bumpDay(id, day, f) {
+      const b = f || {};
+      await pool.query(`INSERT INTO kept_days (player_id, day, collects, stamps, chats, cities, metres) VALUES ($1,$2,$3,$4,$5,$6,$7)
+        ON CONFLICT (player_id, day) DO UPDATE SET
+          collects = kept_days.collects + $3, stamps = kept_days.stamps + $4, chats = kept_days.chats + $5,
+          cities = ARRAY(SELECT DISTINCT unnest(kept_days.cities || $6::text[])), metres = kept_days.metres + $7`,
+        [id, day, Number(b.collects) || 0, Number(b.stamps) || 0, Number(b.chats) || 0, Array.isArray(b.cities) ? b.cities : [], Number(b.metres) || 0]);
+    },
+    async dayRow(id, day) { const r = await pool.query('SELECT collects, stamps, chats, cities, metres FROM kept_days WHERE player_id=$1 AND day=$2', [id, day]); return r.rows[0] || null; },
     async setTz(id, off) { await pool.query('UPDATE players SET tz_offset=$2 WHERE id=$1 AND tz_offset<>$2', [id, Number(off) || 0]); }, /* #375 one write, only when it changes */ /* #304 the one write path for the streak columns */ /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
     /* #312 the one write path for the funnel column: first touch only, so at most one write per step per player, ever */
     async markProgress(id, step) { await pool.query("UPDATE players SET progress = progress || jsonb_build_object($2::text, $3::bigint) WHERE id=$1 AND NOT (progress ? $2)", [id, step, Date.now()]); },
@@ -1097,6 +1111,10 @@ function initJson(file) {
     async recordJoinView() {}, /* #1424j the pre-Play event is a Postgres-only record; the json-file store is development only */
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz() {}, /* #304 */
+    async bumpDay(id, day, f) { const b = f || {}; const all = (data.keptDays || (data.keptDays = {})); const per = (all[id] || (all[id] = {})); const row = (per[day] || (per[day] = { collects: 0, stamps: 0, chats: 0, cities: [], metres: 0 })); /* #1480 */
+      row.collects += Number(b.collects) || 0; row.stamps += Number(b.stamps) || 0; row.chats += Number(b.chats) || 0;
+      row.metres += Number(b.metres) || 0; if (Array.isArray(b.cities)) for (const c of b.cities) if (!row.cities.includes(c)) row.cities.push(c); save(); },
+    async dayRow(id, day) { const all = data.keptDays || {}; const per = all[id] || {}; return per[day] || null; },
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
@@ -2170,6 +2188,7 @@ async function handleApi(req, res, url, parts) {
       const claim = await store.claimStampPaid(player.id, city, STAMP_POINTS);
       let stampsEver = null; try { stampsEver = await store.stampsCount(player.id); } catch { /* the award never depends on a count */ }
       if (!claim.first) return send(res, 200, { ok: true, awarded: 0, stampsEver, points: claim.total == null ? (Number(player.points) || 0) : claim.total });
+      try { await store.bumpDay(player.id, dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), { stamps: 1 }); } catch { /* #1480 a stamp is a goal, and the day records the one the server paid for */ }
       return send(res, 200, { ok: true, awarded: STAMP_POINTS, stampsEver, points: claim.total == null ? Number(player.points) + STAMP_POINTS : claim.total });
     }
     if (action === 'postcards-report') { /* #373 one tap from the card; two reports hide it */
@@ -2336,6 +2355,7 @@ async function handleApi(req, res, url, parts) {
            senders, so two rigs can test a conversation with each other and nobody else ever reads one. */
         const m = { id: ++chatSeq, at: new Date(now).toISOString(), sender: player.id, name: player.name, body: text, marked: !!player.testMarker };
         const r = chatRoom(room); r.msgs.push(m); if (r.msgs.length > CHAT_KEEP) r.msgs.splice(0, r.msgs.length - CHAT_KEEP);
+        try { await store.bumpDay(player.id, dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), { chats: 1 }); } catch { /* #1480 saying hello is a goal; the day counts the one the room accepted */ }
         /* #1375 the arrival mark is written where the fact is known - the message was accepted - not at the top of the
            route. It used to run before the rate-limit check and before any validation, so a 429, an empty body, an unknown
            room or a safety rejection all told the arrivals record that this player had chatted. That column is what the
@@ -2657,9 +2677,14 @@ async function handleApi(req, res, url, parts) {
          the day's goal counts live in localStorage and reach the server nowhere else, so this is the fact the rule needs and the
          only new wire field it adds. `keptDay` decides: no kept day, no change; a kept day after yesterday, one more; a gap, back
          to one. The day is the player's own, built from tzOffset exactly as the join builds it (#375). */
-      if (body && Number(body.kept) === 1) {
+      /* #1480 THE CLIENT NO LONGER GETS TO SAY THE DAY WAS KEPT. `body.kept` was the local count asserted upward, so a collect the
+         server refused still kept the day here as well as on the pill. The day is now read from `kept_days`, which only the routes
+         that paid or accepted something write. The field is still accepted and ignored, so an old tab does not error - it simply
+         cannot buy a day it did not earn. */
+      {
         const keptToday = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000);
-        const k = keptDay(player.streak, player.lastDay, keptToday, true);
+        let dayRow = null; try { dayRow = await store.dayRow(player.id, keptToday); } catch { /* a read failure is not a kept day */ }
+        const k = keptDay(player.streak, player.lastDay, keptToday, goalDayKept(dayRow));
         if (k.changed) { player.streak = k.streak; player.lastDay = keptToday; streakNow = k.streak; keptDayNow = keptToday; todayNow = keptToday; try { await store.setStreak(player.id, k.streak, keptToday); } catch { /* a streak write must never fail a ping */ } }
       }
       /* #1424ze THE CITY IS WRITTEN AFTER THE STEP IS ACCEPTED, not here. It used to be set from body.city about forty lines before
@@ -2716,7 +2741,18 @@ async function handleApi(req, res, url, parts) {
            the server believes the player is - otherwise the client keeps sending the same rejected point forever. */
         const step = await store.acceptPosition(player.id, pcity, +body.x, +body.z, speedFor(body.veh));
         if (!step.ok) { rejects.ping++; return send(res, 200, { exploringTogether: await presence.count(), positionAccepted: false, at: step.at || null }); }
+        const prevTrack = tracks.get(player.id); /* #1480 the point BEFORE this one, for the route goal's distance */
         tracks.set(player.id, { x: +body.x, z: +body.z, t: Date.now(), city: pcity }); /* the presence cache follows the point the database accepted */
+        /* #1480 THE TWO GOALS THE SERVER CAN SEE FROM MOVEMENT. The city goal counts the cities the server accepted a point in;
+           the route goal counts the distance between accepted points, and only when the gap is plausible for one ping, so a
+           teleport that the movement gate did not catch cannot buy 400 m in one step. Both are written from the point the server
+           accepted, never from the client's own counter. */
+        { const prevT = prevTrack; const day = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000);
+          const bump = {}; if (!prevT || prevT.city !== pcity) bump.cities = [pcity];
+          if (prevT && prevT.city === pcity) { const d = Math.hypot(+body.x - prevT.x, +body.z - prevT.z); if (d > 0 && d <= 250) bump.metres = d; }
+          /* nothing new to record is no write at all: the ping already writes a position every step, and a second unconditional
+             row write per ping is load for no fact. */
+          if (bump.cities || bump.metres) { try { await store.bumpDay(player.id, day, bump); } catch { /* a day count must never fail a ping */ } } }
         /* #1424ze the two records of one fact are written here, after the accept, from the point that was accepted: the positions
            row the traveller distance is read from, and the city the stamp and the traveller check. A refused step writes neither. */
         try { await store.recordPosition(player.id, pcity, +body.x, +body.z); } catch { /* a position is never worth failing a ping */ }
@@ -2930,6 +2966,9 @@ async function handleApi(req, res, url, parts) {
       /* #240 the points are already paid at this line: a failed total must not turn that into a 500. recordCollectTotals
          runs each write on its own and logs what failed, which is the behaviour the funnel and arrival writes already had. */
       await recordCollectTotals(store, player, cityId, value, weekKey(), m => console.log(m));
+      /* #1480 the collect that finishes a goal is the one the SERVER paid for. The day's collect count is written here, from the
+         award, so the fifth awarded collect is what keeps the day - not a count the client kept in localStorage. */
+      try { await store.bumpDay(player.id, dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), { collects: 1 }); } catch { /* a day count must never fail a collect */ }
       return send(res, 200, Object.assign({ player: publicPlayer(player), gained: value }, slotInfo || {}));
     }
     if (req.method === 'POST' && action === 'badges' && parts[4] === 'attest') { /* short-lived signed permission to claim a badge with the verified wallet; no gas, no funds */

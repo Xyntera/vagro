@@ -41,4 +41,19 @@ function keptDay(prevStreak, prevDay, today, keptToday) {
   if (prevDay === dayBefore(today)) return { streak: prev + 1, changed: true };   // yesterday counted and today does: it grows
   return { streak: 1, changed: true };                                     // a gap: the streak starts again at one
 }
-module.exports = { visitStreak, keptDay, dayOf, dayBefore };
+/* #1480 THE DAY IS KEPT BY A GOAL THE SERVER SAW, NOT BY THE CLIENT SAYING SO.
+   `keptDay` above answers the arithmetic once you tell it whether today counts. It was told by the client (`body.kept`), which
+   meant a REFUSED collect - the local count written before the award - could keep the day both on the pill and on the server. The
+   server now records what it actually awarded, one row per player per day, and this function is the only thing that reads it.
+
+   The five thresholds are the five goals in `public/next-thing.js` (collect 5, stamp 1, chat 1, city 2, route 400 m). They are
+   repeated here rather than imported because the server does not load browser modules; a test reads the client's array and fails
+   if the two lists disagree, so the copy cannot drift silently. */
+const GOAL_DAY = { collect: 5, stamp: 1, chat: 1, city: 2, route: 400 };
+function goalDayKept(c) {
+  const n = (k) => Number(c && c[k]) || 0;
+  const cities = Array.isArray(c && c.cities) ? c.cities.length : 0;
+  return n('collects') >= GOAL_DAY.collect || n('stamps') >= GOAL_DAY.stamp || n('chats') >= GOAL_DAY.chat ||
+    cities >= GOAL_DAY.city || n('metres') >= GOAL_DAY.route;
+}
+module.exports = { visitStreak, keptDay, dayOf, dayBefore, GOAL_DAY, goalDayKept };
