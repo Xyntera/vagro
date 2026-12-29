@@ -19,7 +19,9 @@ const at = '2020-01-01T00:00:00.000Z';
   out.write(']}');
   await new Promise((resolve, reject) => { out.end(); out.on('finish', resolve); out.on('error', reject); });
 }
-const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, SOCIAL: '1', VOICE_ENABLED: '1', SOCIAL_PAIR_VOICE: '1', PGSSL: 'false' });
+/* #1487 THE LEGACY COLLECT IS OFF BY DEFAULT NOW, so a test that collects through the slot-less shape has to ask for it. This test
+   pins the integer cap on points, not the switch, so it turns the legacy path on for itself - in 'full', the mode whose item values its arithmetic was written against - rather than depending on a default. */
+const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, SOCIAL: '1', VOICE_ENABLED: '1', SOCIAL_PAIR_VOICE: '1', PGSSL: 'false', LEGACY_COLLECT: 'full' });
 delete env.DATABASE_URL; delete env.TRUST_PROXY;
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
 const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
