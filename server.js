@@ -559,23 +559,25 @@ async function initPostgres(databaseUrl) {
       /* #1494 THE 60 s CAP IS A RECONNECT ALLOWANCE, and its size depends on the speed it is multiplied by: at the old 24 m/s default
          one silent minute bought 1,452 m; at walking it buys 312 m. The number beside the constant is the one that matters. */
       const dtCap = 60;
-      /* #1424zf THE PING RECORDS, THE PAYOUT CHECKS. A city change is accepted here at any distance, because the ping's job is to
-         record where the player says they are. A gate here refused exactly the request that carries every arrival, and a player who
-         had genuinely travelled was snapped back to the city they left.
-         THE ORDER IS THE OTHER WAY ROUND FROM WHAT AN EARLIER VERSION OF THIS COMMENT SAID: the client sets state.city FIRST and
-         pings AFTER (app.js loadCity, then the ping). That is why a gate on the city here sees a change on the arrival ping - the
-         change is real and already happened. The city bound lives on the paying paths instead: the collect requires the last
-         accepted point to be in the city being paid in, and a server-issued travel token is the item that turns that match into a
-         journey. See ops/MOVEMENT-MODEL.md. */
-      /* $8 is "a payout is asking": the last accepted point has to be in the city being paid in. A ping passes false and records
-         whatever city it is told. */
+      /* #1507 THE PING CANNOT CHANGE THE CITY, AND THE ANCHOR RESET IS WHY. This used to accept a city change at ANY distance for a
+         ping (`OR (NOT $8::boolean AND last_city IS DISTINCT FROM $4)`) and reset last_x/last_z with it. One request from Kerala -
+         `{city:'tokyo', x:0, z:0}` - put the player at Tokyo's origin with a fresh movement anchor, so the next ping could be
+         anywhere there and the gate had nothing to compare against: the whole distance bound, the walking default and the 250 m cap
+         were bypassed by a field, and the `travelled` and `city` funnel steps were paid for it. A FIELD THAT SILENTLY CHANGES A
+         GATE'S PRECONDITION DOES NOT BELONG ON THE HOT PATH. The anchor reset is necessary because coordinates are per city - which
+         is exactly why the change itself must be EARNED rather than free.
+         THE `OR (...)` BRANCH IS DELETED BECAUSE IT IS NOW DEAD, NOT BECAUSE IT WAS WRONG WHEN IT WAS WRITTEN: the ping route refuses
+         a city change before it gets here (#1507), and the collect passes `sameCityOnly=true`, so no caller can reach it.
+         TEMPORARY REGRESSION, RECORDED ON PURPOSE: there is now NO route that changes a player's city. The travel token the comment
+         above names as the intended item does not exist, so until it does a player who travels keeps their old city and cannot claim
+         the new one. That is a deliberate trade - a free teleport that defeats the gate against a missing journey - and it is
+         temporary, not a settled rule. See ops/STATE-MAP.md. */
       const sameCity = !!(opts && opts.sameCityOnly);
       const r = await pool.query(`UPDATE players SET last_x=$2, last_z=$3, last_ts=now(), last_city=$4
         WHERE id=$1 AND (last_ts IS NULL OR last_x IS NULL
-          OR (NOT $8::boolean AND last_city IS DISTINCT FROM $4)
           OR (last_city IS NOT DISTINCT FROM $4 AND sqrt((last_x-$2::real)^2 + (last_z-$3::real)^2) <= $5 * LEAST($6, GREATEST(0, EXTRACT(EPOCH FROM (now()-last_ts)))) + $7))
         RETURNING last_x, last_z, last_city, last_ts`,
-        [id, nx, nz, city || null, Number.isFinite(maxSpeed) ? maxSpeed : 24, dtCap, 12, sameCity]);
+        [id, nx, nz, city || null, Number.isFinite(maxSpeed) ? maxSpeed : 24, dtCap, 12]);
       if (r.rowCount > 0) return { ok: true, reason: 'ok', at: { x: nx, z: nz, city: city || null, ts: r.rows[0].last_ts } };
       const p = await pool.query('SELECT last_x, last_z, last_city, last_ts FROM players WHERE id=$1', [id]);
       const row = p.rows[0] || {};
@@ -2891,6 +2893,21 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       let dropGot = 0;
       if (body && typeof body === 'object' && isFinite(+body.x) && isFinite(+body.z)) {
         const pcity = CITIES.some(c => c[0] === body.city) ? body.city : (player.city || 'kerala');
+        /* #1507 THE PING REFUSES A CITY CHANGE, BEFORE THE GATE SEES IT. A body naming a city other than the stored one used to be
+           accepted at any distance and reset the movement anchor with it, which is a teleport: one request from Kerala to
+           `{city:'tokyo', x:0, z:0}` and the next ping could be anywhere in Tokyo, with the `travelled` and `city` funnel steps paid
+           for it. It is refused the same way an impossible distance is - `positionAccepted:false` and the point the server believes -
+           so the client's existing refusal handling puts the player back where the server has them, and it is counted separately
+           because "you tried to change city" and "you moved too fast" send a reader to different places.
+           A city change moves to its own route when one exists; there is no such route yet, which is the temporary regression
+           recorded in `acceptPosition`. */
+        const knownCity = CITIES.some(c => c[0] === body.city);
+        const storedCity = player.city || 'kerala';
+        if (knownCity && body.city !== storedCity) {
+          rejects.city++;
+          const t = tracks.get(player.id);
+          return send(res, 200, Object.assign({ exploringTogether: await presence.count(), positionAccepted: false, at: t ? { x: t.x, z: t.z, city: storedCity } : null }, streakReply(player)));
+        }
         /* #1424ze the gate now reads and writes a point the database keeps, so a restart is not a reset, and a refusal says where
            the server believes the player is - otherwise the client keeps sending the same rejected point forever. */
         const step = await store.acceptPosition(player.id, pcity, +body.x, +body.z, speedFor(body.veh));
