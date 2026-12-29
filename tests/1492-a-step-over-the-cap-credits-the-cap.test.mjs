@@ -7,14 +7,16 @@
    developer types, not what a phone on a train sends.
 
    The property, in main's words: a player who genuinely moves accumulates distance, and no single step can credit more than 250 m.
-   Driven in both directions here - 249 credits 249, 251 credits 250, 900 credits 250 - and then far enough past 400 m that the day
-   is kept by capped steps alone.
+   Driven in both directions here - 249 credits 249, 251 credits 250 - and then far enough past 400 m that the day is kept.
+   #1510 THE 900 m CASE IS GONE AND ITS ABSENCE IS THE POINT: the movement gate bounds a step by `speed x min(60s, gap) + 12`, so a
+   900 m jump is refused before any credit is computed, and a test that asserted 250 for it was asserting a scenario no player can reach.
+   The cap is still reachable, by a 251 m step after a 10 s gap, and that is what is driven here.
 
    Also here: the same-city condition on that line. It credited nothing for the first step into a new city, and its only reason -
    bounding a city-to-city jump - is the cap's job. The last test drives a step across a boundary and expects it to count.
 
-   Not covered: the gate's speed check (`speedFor(body.veh)`) is the dev store's `{ok: true}` in this file, so a step this server
-   would refuse for speed is accepted here. That bound is `tests/db/accept-position.test.mjs`'s, against a real database. */
+   #1510 the gate is no longer a stub in this file: the dev store runs a mirror of the rule, so the steps below are ones the server
+   accepts and the gaps are chosen to pass it. The real rule is still driven against a database in `tests/db/accept-position.test.mjs`. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -52,30 +54,44 @@ function metres(p) {
   return days.length ? Number(perDay[days[0]].metres) || 0 : 0;
 }
 
-test('249 credits 249, 251 credits 250, and 900 credits 250 rather than nothing', async () => {
+test('249 credits 249, 251 credits 250 rather than nothing, and the day is kept by walking', async () => {
   const { B, cleanup } = await boot();
   try {
+    /* #1510 THE GATE MAKES THE CAP REACHABLE ONLY AFTER A GAP, and the gap is the gate's arithmetic, not a convenience: the fastest
+       vehicle in the table is 24 m/s and a step is bounded by `24 x min(60, gap) + 12`, so a step over 250 m needs a gap of at least
+       10 s (and the largest step the gate will ever accept, at a 60 s gap, is 1452 m). Sleeping here is the price of driving a step the
+       server would actually accept; the alternative is a 900 m jump it refuses, which is what this file used to assert. */
+    const gap = 10600;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const p = await join(B);
-    await ping(B, p, { x: 0, z: 0 }); /* no previous point, so the first ping credits nothing by design */
-    await ping(B, p, { x: 249, z: 0 });
+    await ping(B, p, { x: 0, z: 0, veh: 'supercar' }); /* no previous point, so the first ping credits nothing by design */
+    await sleep(gap);
+    const r249 = await ping(B, p, { x: 249, z: 0, veh: 'supercar' });
     /* the mutation first: the step wrote a day row at all, so a zero below would mean zero credited and not a store that dropped it. */
     const saved = JSON.parse(fs.readFileSync(DATA, 'utf8'));
     assert.ok((saved.keptDays || {})[p.id], 'the step wrote a day row for this player at all');
+    assert.notEqual(r249.positionAccepted, false, 'the gate accepts a 249 m step after a 10 s gap');
     assert.equal(metres(p), 249, 'a 249 m step credits 249');
 
-    await ping(B, p, { x: 500, z: 0 }); /* 251 m */
+    await sleep(gap);
+    await ping(B, p, { x: 500, z: 0, veh: 'supercar' }); /* 251 m */
     assert.equal(metres(p), 499, 'a 251 m step credits the cap, 250, not zero');
 
+    /* and the cap keeps the day reachable by walking: small accepted steps carry the total past 400 m */
     const q = await join(B);
-    await ping(B, q, { x: 0, z: 0 });
-    await ping(B, q, { x: 900, z: 0 }); /* 900 m, far past the cap */
-    assert.equal(metres(q), 250, 'a 900 m step credits 250, not zero');
-
-    /* and the cap keeps the day reachable: two more capped steps pass 400 m and the day is kept */
-    await ping(B, q, { x: 1300, z: 0 });
-    const kept = await ping(B, q, { x: 1700, z: 0 });
-    assert.equal(metres(q), 750, 'three capped steps past the first: 250 + 250 + 250');
-    assert.equal(kept.keptDay, kept.today, 'and the day is kept by capped steps alone: keptDay=' + kept.keptDay + ' today=' + kept.today);
+    let at = 0;
+    await ping(B, q, { x: 0, z: 0, veh: 'supercar' });
+    await sleep(gap);
+    await ping(B, q, { x: 251, z: 0, veh: 'supercar' });
+    assert.equal(metres(q), 250, 'a 251 m step credits 250, not zero');
+    at = 251;
+    let kept;
+    while (at < 500) {
+      at += 10;
+      kept = await ping(B, q, { x: at, z: 0, veh: 'supercar' });
+    }
+    assert.equal(metres(q), 250 + (at - 251), 'the walked steps credit their distance on top of the capped one');
+    assert.equal(kept.keptDay, kept.today, 'and the day is kept: keptDay=' + kept.keptDay + ' today=' + kept.today);
   } finally { cleanup(); }
 });
 
