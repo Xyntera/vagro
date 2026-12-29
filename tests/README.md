@@ -52,6 +52,38 @@ store that silently drops the write fails on the guard rather than passing on an
 
 **The commit says the red was re-run with that guard** - which mutation, which assertion fired, in the message, not only in the PR.
 
+## A rule change needs a sweep for tests that asserted the old rule (29 Dec 2026)
+
+Changing a rule changes what the tests around it mean, and the tests that break are not the ones you edited - they are the ones whose
+subject changed somewhere else. On 29 December, making a script-shaped join a test account turned two tests into defenders of the old
+rule in one gate: `tests/founder-test-players` asserted a headless user agent is an ordinary player who takes the next number, and
+`tests/1485` recorded `marked: false` for a join carrying Node's default `undici` agent. Both were correct when written.
+
+> **A rule change needs a sweep for tests that asserted the old rule, not just for code that implemented it - and a hand-run of the
+> relevant test cannot find them, because the ones that break are the ones whose shape changed somewhere else. Only the full suite
+> finds those.**
+
+The builder had run the founder test by hand and it passed; it failed in the gate, on a rule change made in another file. So the
+sweep is the gate, not the grep, and a green hand-run is not evidence about the class.
+
+## The one shape behind most of a day's bugs (29 Dec 2026)
+
+Nearly every defect closed on 29 December was one thing:
+
+> **A claim produced by something other than the thing it describes.**
+
+The specificity assertion that computed its own inputs; the `GOAL_DAY` mirror comparing two copies of one list; a vacuous third
+assertion; the dev store's `claimStampPaid` returning `first: false` so no route test could ever see a stamp; two dates that agreed
+only because the fixture padded them; a red check whose mutation silently did not apply; `tests/1424ze` pinning the supercar default as
+a requirement; a 40 m probe that could not separate two defaults; `mergesWithoutGreenSuite` counting the billing failure instead of the
+risk; `tzChanges`, which could never fire; and three tests defending rules that had changed.
+
+Three fixes, and they are what this file is for:
+
+> **Assert the effect, not the spelling** - supply a client value and observe what the server stored.
+> **Read the bytes, not the summary** - the summary layer is where every one of these lived.
+> **A number that cannot fail is not evidence** - check the instrument could have said no before you believe it said yes.
+
 ## A test asserts what the system should DO, never what it currently DOES (29 Dec 2026)
 
 `tests/1424ze` required `speedFor('nonsense') === 24` and `speedFor(null) === 24`. Those numbers were read off the implementation, not
