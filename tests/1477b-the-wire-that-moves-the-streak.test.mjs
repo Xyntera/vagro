@@ -31,18 +31,27 @@ test('a join does not advance the streak, and says so where the old write was', 
   assert.match(block, /void v\.changed;/, 'and the removal is visible rather than silent, so a re-added write shows up in a diff');
 });
 
-test('exactly one place writes the streak, and it is the ping', () => {
-  /* THE PROPERTY, NOT A SPELLING. Re-adding the old join write verbatim turned the test above red, but the same write in different
-     words (`const s = v.streak; player.streak = s; ...`) left every test green - a string match only ever notices the line it was
-     written against. A count of the pattern states the property the design rests on: there is ONE writer, and the block above is it.
-     Same shape as the two guards that worked tonight: no comment may describe `highest` as remaining, and the offline sentence may
-     occur exactly once inside the guard that never sends. */
-  const writes = server.match(/player\.streak\s*=/g) || [];
-  assert.equal(writes.length, 1, 'one assignment to the streak in the whole server, found ' + writes.length);
-  const at = server.indexOf('player.streak =');
-  assert.ok(at > 0, 'and it is found by the same pattern the count uses');
-  const around = server.slice(Math.max(0, at - 400), at + 200);
-  assert.match(around, /if \(body && Number\(body\.kept\) === 1\)/, 'and it sits inside the ping\'s kept-day block, which is the only path that may move the number');
+test('one column write, and no path that rewrites the streak wholesale', () => {
+  /* THE PROPERTY IS ABOUT A COLUMN, NOT ABOUT AN ASSIGNMENT. Counting `player.streak =` catches a second dot-assignment and nothing
+     else: `player["streak"] = 999`, `Object.assign(player, { streak: 999 })`, a destructured `setStreak`, and - the one that would
+     reach production - adding `streak=$12` to `putPlayer`'s ON CONFLICT clause, which would make all seven putPlayer calls write the
+     streak. No count of assignments can see a column. These three assertions can.
+     SCOPE, stated so nobody reads it as covering both stores: this is the SQL store. The JSON store's putPlayer writes
+     `data.players[p.id] = { ...p, ... }` and saves the whole record, so the streak has no dedicated writer there at all and persists
+     on those same seven paths; that is a property of the fallback store, not something these assertions reach. */
+  const columnWrites = server.match(/streak=\$\d/g) || [];
+  assert.equal(columnWrites.length, 1, 'exactly one SQL statement writes the streak column, found ' + columnWrites.length);
+  const at = server.indexOf('streak=$2');
+  assert.ok(at > 0, 'and it is the one found by that pattern');
+  assert.match(server.slice(Math.max(0, at - 60), at + 40), /UPDATE players SET streak=\$2, last_day=\$3 WHERE id=\$1/, 'it is setStreak, which is the single write path the streak is allowed');
+  /* bounded to ONE string literal: `[^`]*` ran past the end of the ludo upsert and matched a `streak=` forty lines later, which
+     reported a conflict clause that does not exist. Excluding both quote kinds keeps the match inside the statement it is about. */
+  const conflict = server.match(/DO UPDATE SET[^`'"]*streak\s*=/g) || [];
+  assert.equal(conflict.length, 0, 'no upsert may rewrite the streak: putPlayer runs on seven paths and every one of them would write it');
+  const inserts = server.match(/INSERT INTO players \([^)]*streak[^)]*\)/g) || [];
+  assert.equal(inserts.length, 1, 'the only other mention is the INSERT column list, which seeds a new row and cannot move an existing number');
+  const dotWrites = server.match(/player\.streak\s*=/g) || [];
+  assert.equal(dotWrites.length, 1, 'and the in-memory assignment is still the single one in the ping block (a second spelling is not caught here, which is why the column count above is the guard)');
 });
 
 test('the ping is the one path that moves it, and the reply carries the number', () => {
@@ -64,14 +73,32 @@ test('the client sends the fact, and the pill states the rule it now follows', (
   assert.ok(!/Come back tomorrow to keep it/.test(app), 'and the old sentence, which described a cost that did not exist, is gone');
 });
 
-test('the open state can actually apply, because the pill fill is set with !important', () => {
-  /* The first capture showed two identical frames: `.lk-pill-open` had no `!important`, and the pill's fill is set with `!important`
-     further down the sheet, so the rule never applied and the state existed only in the source. A visual state that cannot apply is
-     the same class of defect as a comment that names the wrong element, and only pixels caught it. */
-  const open = css.slice(css.indexOf('.lk-pill-open {'), css.indexOf('}', css.indexOf('.lk-pill-open {')));
-  canary(open.length, 60, 'the .lk-pill-open rule');
-  assert.match(open, /background:[^;]*!important/, 'the fill overrides the pill rule that would otherwise win');
-  assert.match(open, /border-color:[^;]*!important/, 'and so does the border');
-  const late = css.lastIndexOf('.lk-pill,');
-  assert.ok(late > css.indexOf('.lk-pill-open {') || /!important/.test(open), 'either it wins by !important or it sits after the rule that sets the fill');
+test('the state rule out-specifies the pill rule that sets the fill', () => {
+  /* THE FIRST CUT OF THIS SHIPPED AS A NO-OP. `.lk-hud .lk-pill` sets the fill with `!important` at specificity 0,2,0, and the pill
+     lives inside `<header class="lk-hud">`, so a state written as `.lk-pill-open` (0,1,0) lost however important it was: the open
+     state changed the border and the text colour and never the fill, and a frame judged the result as if it had. `!important` is not
+     the lever here - specificity is - so this test computes specificity from the source, which is a thing a node test can do, and
+     leaves computed style to the live page. */
+  const spec = (sel) => {
+    const ids = (sel.match(/#/g) || []).length;
+    const cls = (sel.match(/\.[a-z0-9_-]+/gi) || []).length;
+    const els = (sel.replace(/::?[a-z-]+/gi, '').match(/(^|[\s>+~])[a-z][a-z0-9-]*/gi) || []).length;
+    return ids * 100 + cls * 10 + els;
+  };
+  const base = '.lk-hud .lk-pill';
+  assert.match(css, /\.lk-hud \.lk-pill[^{]*\{[^}]*background:\s*#0e1016\s*!important/, 'the rule the state has to beat is still there and still important');
+  const accent = '#streak-pill::before';
+  const open = '#streak-pill.lk-pill-open::before';
+  assert.ok(spec(accent) > spec(base), 'the accent must beat it: ' + spec(accent) + ' vs ' + spec(base));
+  assert.ok(spec(open) > spec(accent), 'and the state must beat the accent: ' + spec(open) + ' vs ' + spec(accent));
+  assert.match(css, /#streak-pill\.lk-pill-open::before \{ background: transparent; box-shadow: none; \}/, 'the open state is the accent turned off, not a lighter pill');
+});
+
+test('the kept day comes from the server, not from this browser alone', () => {
+  /* localStorage is one device's memory: a player who kept today on their phone rendered open on their laptop while the number read
+     kept, which is the retention signal failing the player who came back. */
+  assert.match(server, /keptDay: player\.lastDay \|\| null/, 'the join sends the day the server counts');
+  assert.match(server, /streak: streakNow, keptDay: keptDayNow,/, 'and the ping that changes the streak sends it in the same reply');
+  assert.match(app, /if \(typeof k === 'string' && k\) return k === localDayIso\(\);/, 'the pill prefers the server\'s day when it has one');
+  assert.match(app, /if \(v && typeof v\.keptDay === 'string'\) state\._keptDay = v\.keptDay;/, 'and records it where showVisit already runs');
 });

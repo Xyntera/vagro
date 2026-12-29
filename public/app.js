@@ -1317,6 +1317,12 @@ let _goalsFast = null, _goalsFastT = 0; /* #354 missionStep() runs every frame a
 /* #1477 DID A GOAL GET FINISHED IN THE PLAYER'S OWN DAY. The day's goal counts live in localStorage keyed by the local day
    (`goalState`), so this is the client's own answer to the question the streak rule asks, and it is the only thing the ping adds. */
 function goalKeptToday() { try { const s = goalState(); const n = s && s.n ? s.n : {}; return Object.keys(n).some(k => (n[k] || 0) > 0); } catch { return false; } }
+/* #1477d WHICH DAY THE SERVER COUNTS. `goalKeptToday` reads localStorage, which is one device's memory of one browser: a player who
+   kept today on their phone opened the game on a laptop and saw the pill hollow while the number read kept, which is the retention
+   signal failing exactly the player who came back. The server holds `last_day` - the last day that counted, in the player's own day -
+   so it is sent with the join and with the ping that changes the streak, and it decides when it is known. */
+function localDayIso() { const d = new Date(), p2 = (n) => (n < 10 ? '0' + n : '' + n); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+function keptTodayNow() { const k = state._keptDay; if (typeof k === 'string' && k) return k === localDayIso(); return goalKeptToday(); }
 function goalStateFast() { const t = Date.now(); if (!_goalsFast || t - _goalsFastT > 500) { _goalsFast = goalState(); _goalsFastT = t; } return _goalsFast; }
 function bumpGoal(key, city, amt, opts) {
   try {
@@ -3786,7 +3792,7 @@ async function ping() {
        on a join, so the pill was written once per page load and nothing else had to know. `showVisit` stays the one writer of the
        pill: it owns the day count, the cue and the hidden state, and a second writer is how a pill ends up showing a number the
        game does not hold. */
-    if (state.account === account && pr && Number.isFinite(Number(pr.streak)) && Number(pr.streak) !== (state._streakN || 0)) { try { showVisit({ streak: Number(pr.streak) }); } catch (e) {} }
+    if (state.account === account && pr && Number.isFinite(Number(pr.streak)) && Number(pr.streak) !== (state._streakN || 0)) { try { showVisit({ streak: Number(pr.streak), keptDay: pr.keptDay }); } catch (e) {} }
     if (state.account === account && pr && pr.dropClaimed) { pushToast('Daily drop found! +' + pr.dropClaimed + ' points', 'drop', true); sfxDrop(); resyncPoints(); dropRefresh(); }
     if (state.account !== account) return;
     /* #1424ze THE SNAP. A refused step used to return here, which left the client resending the same point forever, skipping the
@@ -3879,7 +3885,7 @@ function showVisit(v) {
         /* #1477b the pill says with its own shape what the sentence cannot say without nagging: a day counts when a goal is finished
            in it, so while today is still open the pill is hollow and the number reads as held rather than earned. `showVisit` is the
            one writer of this pill, so the state is set here and nowhere else. */
-        try { pill.classList.toggle('lk-pill-open', !goalKeptToday()); } catch (e) {} /* #1477 THE RULE CHANGED, SO THE SENTENCE DID. A streak used to count a day you opened the game; it now counts a day you
+        try { if (v && typeof v.keptDay === 'string') state._keptDay = v.keptDay; pill.classList.toggle('lk-pill-open', !keptTodayNow()); } catch (e) {} /* #1477 THE RULE CHANGED, SO THE SENTENCE DID. A streak used to count a day you opened the game; it now counts a day you
          finished a goal in, and a player whose number stops growing on a visit deserves the reason where the number is. The pill's
          own title is that place: no new element, no new line on the screen. */
       pill.title = n === 1 ? 'Day one of a streak. A day counts when you finish a goal in it.' : n + ' days in a row. A day counts when you finish a goal in it.'; pill.hidden = false; if (n >= 2 && !state._streakCue) { state._streakCue = 1; sfxStreak(); } /* #506 the cue rides the pill becoming visible, so it cannot fire for a streak the player cannot see */ } else pill.hidden = true; }
