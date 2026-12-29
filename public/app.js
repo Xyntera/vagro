@@ -4007,6 +4007,11 @@ async function onCollect(p) {
          old sentence asserted a loss that had not happened. The words wait for the resync below, which is the only thing on this
          path that carries the outcome: silent when the server paid, "did not go through" when it did not, and "could not confirm"
          only when that read failed too. The gem is back either way, so a retry is safe whichever it turns out to be. */
+      /* #1476a WHY THIS IS NOT CLEARED BY THE NEXT SUCCESSFUL COLLECT. It is resolved by its own seq, so a collect that succeeds
+         later leaves a stale entry behind - and a stale entry cannot misfire, because `collectSeq` only ever increases and the
+         resolution block tests `u.seq === collectSeq` before it reads anything else. Clearing it on success would put a second
+         place in charge of a marker one place already owns, and a marker cleared by a path that did not set it is how a stale
+         outcome gets read as a fresh one. If seq handling ever changes, the test in the resolution block is the thing to keep. */
       state._collectUnconfirmed = { seq: collectSeq, before: prePoints, points: pending ? null : (p.type && p.type.points) || 0 };
     }
     else if (st !== 429) {
