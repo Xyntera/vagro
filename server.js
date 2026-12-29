@@ -115,6 +115,8 @@ const TRAVEL_BOUNDS = { presence: [30000, 600000], ttl: [60, 3600] };
     if (Number.isFinite(value) && value >= lo && value <= hi) return;
     /* exit(1) rather than throw: the process has an uncaughtException handler that logs and exits ZERO, and a dyno that exits zero is a
        dyno Heroku does not restart - the app would be down and nothing would say so. A refusal has to be a failure, not a clean stop. */
+    /* NON-ZERO ON PURPOSE: THE SUPERVISOR READS THE EXIT CODE, NOT THE LOG. A clean exit is a dyno Heroku does not restart, so a
+       refusal that reported success would leave the app down with nothing saying so - worse than no refusal at all. */
     if (prod) { console.error('refusing to start: ' + name + '=' + value + ' is outside ' + lo + '..' + hi + ', and this is the value the travel rule rests on'); process.exit(1); }
     console.log('[travel] ' + name + '=' + value + ' is outside the production bounds ' + lo + '..' + hi + ' - this server\'s travel is NOT evidence about the rule');
   };
@@ -900,6 +902,11 @@ async function initPostgres(databaseUrl) {
       const r = await pool.query('SELECT count(*)::int AS n FROM travel_tokens WHERE player_id=$1 AND issued_at >= to_timestamp($2/1000.0)', [id, Number(sinceMs) || 0]);
       return (r.rows[0] && r.rows[0].n) || 0;
     },
+    /* #1508 EVERY CONDITION IS IN THE WHERE, so a token cannot be spent twice, redirected, shared, or used after the stored city has
+       moved. THE `from_city` TERM IS ENFORCED BUT NOT DRIVEN: nothing in the API can move the stored city without a token today, so the
+       state it guards needs a repair, a rollback or a future route. IF ANY PATH THAT MOVES THE STORED CITY WITHOUT A TOKEN IS EVER
+       ADDED, DRIVE THIS CHECK IN THE SAME CHANGE - a check that is enforced and never driven survives a refactor that breaks it, and the
+       refactor is invisible. */
     async travelTokenUse(id, token, from, to) {
       const r = await pool.query(`UPDATE travel_tokens SET used_at = now() WHERE token=$1 AND player_id=$2 AND from_city=$3 AND to_city=$4 AND used_at IS NULL AND expires_at > now() RETURNING token`, [token, id, from, to]);
       return r.rowCount > 0;
