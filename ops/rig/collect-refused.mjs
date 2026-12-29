@@ -29,6 +29,14 @@ const STATUS = Number(process.env.RIG_COLLECT_STATUS || 409); /* 0 = let everyth
 /* #1470 the resync that follows a refusal is a SEPARATE thing to fail. RIG_RESYNC_FAIL=0 lets it through, which is the run that
    measures the refusal on its own: the score corrects itself and the question left is whether the player was told and whether the
    gem came back. Left at 1, every resync fails, which is the #1393 run this file was built for. */
+/* #1474a THE HOLD IS SPELLED OUT HERE ON PURPOSE, AND IT MUST STAY SPELLED OUT. `COLLECT_RESTORE_MS_LABEL` (3000, below) and the
+   `2900` tolerance in the gap check are copies of `COLLECT_RESTORE_MS` and of nothing else in public/app.js. They are duplicated
+   deliberately and must NEVER be imported from app.js: a check that reads its threshold from the code it is judging measures its own
+   arithmetic and cannot go red, which turns a guard into decoration. Changing the hold in app.js means changing both numbers here in
+   the same commit. The one direction that fails quietly: raising the hold above 3000 leaves this file's ceiling too high, so the count
+   check goes loose instead of red - the gap check still catches a hold that stops holding, but nothing catches a hold that got longer
+   than this file believes. If you raise it, raise these.
+*/
 const RESYNC_FAIL = process.env.RIG_RESYNC_FAIL !== '0';
 /* #1473 A COLLECT THAT PAYS AND LOSES ITS ANSWER (#924). The two modes above fail the REQUEST, so the server never writes. This one
    fails the RESPONSE: the request reaches the server, the payout is written, and the reply is dropped on the way back. That is the
@@ -126,8 +134,16 @@ ws.onmessage = (m) => {
            resyncs were landing perfectly reported CHECK FAIL "the resync that follows the refusal was let through (0)" - a
            failure of the instrument read as a failure of the product. Same pattern as the branch below, so the two agree. */
         const isPlayerReadR = /\/api\/players\/[^/?]+$/.test(url) && msg.params.request.method === 'GET';
-        send('Fetch.continueRequest', { requestId: msg.params.requestId }, sessionId)
-          .then(() => { if (isPlayerReadR) resyncPassed++; }).catch((e) => hookErr.push('continue-response ' + str(e, 'message').slice(0, 40)));
+        /* #1475 RIG_RESYNC_FAIL HAS TO REACH THIS BRANCH TOO. The case nobody had measured is a dropped reply followed by a FAILED
+           resync - the only case where the client genuinely does not know the outcome - and this branch used to continue every
+           non-collect request, so RIG_RESYNC_FAIL=1 was silently ignored in response mode and that case could not be produced. */
+        if (isPlayerReadR && RESYNC_FAIL) {
+          send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }, sessionId)
+            .then(() => { resyncFailed++; }).catch((e) => hookErr.push('fail-resync-response ' + str(e, 'message').slice(0, 40)));
+        } else {
+          send('Fetch.continueRequest', { requestId: msg.params.requestId }, sessionId)
+            .then(() => { if (isPlayerReadR) resyncPassed++; }).catch((e) => hookErr.push('continue-response ' + str(e, 'message').slice(0, 40)));
+        }
       }
       return;
     }
