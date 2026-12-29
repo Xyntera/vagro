@@ -1,0 +1,63 @@
+# What the server holds, and what the client supplies
+
+An inventory, not a plan. Written on 29 December 2026 after finding that the server has no record of which vehicles a player owns -
+the vehicle was one instance of a general question, and the general question had never been asked. **Every row was read from
+`server.js` on this commit.**
+
+**Three classes, and the middle one is the reason this document exists:**
+
+- **(a) the client holds it** - the server has no record at all;
+- **(b) the server holds it, the client asserts it, nothing checks it** - it looks authoritative to the next feature that reads it,
+  and it is not;
+- **(c) the server holds it and checks it.**
+
+> A record that looks authoritative and is not is worse than no record.
+
+The launchpad is parked and needs the owner's word. This is why the map is worth writing before it: anything a launchpad can touch
+has to be (c), because once something can be bought or minted, "the client says so" stops being a cheat and becomes a loss.
+
+| State | Holds it | Client can assert it | Checked | What the server would need, and when |
+| --- | --- | --- | --- | --- |
+| Points | server | no | **yes** - awarded only by routes: join 15, collect `ITEMS[item]`, stamp 120, traveller, drop | nothing |
+| Stamps / passport | server | the city name | **yes** - must be a known city and the player must be recorded there inside the window | nothing |
+| Streak days (`kept_days`) | server | no | **yes** - written from accepted goals only | nothing |
+| Collects | server | the slot id | **yes** - server-issued nonce, cooldown, and the pickup radius | nothing |
+| Chat goal | server | the words | **yes** - a row the server accepted | nothing |
+| Route metres | server | the coordinates | **yes** - bounded by the movement gate since #982 | nothing |
+| City | server | the city id | **partly** - known-id check; a change is accepted at any distance by design, the city bound lives on the paying paths | nothing for the ping |
+| Landmark visits (`facts.visits`) | server | the coordinates | **yes** - counted from accepted points | nothing |
+| Which vehicle you are riding (`pos.veh`) | server | **yes, the body** | **no** | the vehicle, from an owned list, at the moment it is mounted |
+| Pilot badge (`facts.flew`) | server | **yes, the body** | **no** | server-side evidence of flight, at the moment of the flight |
+| The player's day (`tz`) | server | **yes, the body** | **no** | a stored offset bound at join, changed only by an authenticated route |
+| Vehicles owned | **nobody** | - | - | the acquisition path in the client, which has not been located; the server would learn it when a vehicle is acquired |
+| Items / gems | **no such state** | - | - | nothing to own: `ITEMS` is a price table and a collect pays points immediately |
+| Currency | server | no | **yes** - points only, no coins, no gems, no in-game wallet | nothing |
+| Chain wallet | server | the address | **yes** - signature-verified before it is stored | nothing; this is the model the rest would follow |
+| Badges (2, 3, 4) | server | no | **yes** - computed from points | nothing |
+| Season score | server | no | **yes** - points-based | nothing |
+| Look / cosmetics | server | **yes, the body** | **no**, and cosmetic only | nothing |
+| Postcards, chat lines, friends, handles | server | the words by definition | **yes** - rate limits, ownership checks, handle rules | nothing |
+
+## The (b) rows, called out - this is the list that will silently become load-bearing
+
+1. **`facts.flew` - the Pilot badge, and it does not stop at a badge.** One ping with `veh: 'plane'` (or `heli`) and `y: 10` sets a
+   permanent fact, with no ownership behind it and nothing checking it. `BADGE_DEFS[5]` reads that fact, and the badge path is
+   attested on chain (`badgeAttestor`), so a single request is the input to a mintable artifact. Nothing else in the game reads it
+   today - the client shows a toast from its own state at `public/app.js:4399`, not from the fact.
+2. **`pos.veh` - the speed class the movement gate enforces.** Written from the ping body and read by `speedFor(body.veh)` at the
+   ping and the collect. Since #982 a missing or unknown vehicle is walking, which bounds the damage, but a client that names a
+   supercar it does not own is still judged at 24 m/s.
+3. **`tz` - the day boundary.** Not spendable, and it is the one (b) row that moves a *day*: the streak the retention work reads is
+   cut by an offset the client sends.
+
+## The (a) row
+
+**Vehicles owned.** There is no purchase route, no garage and no `facts` key. `player.pos.veh` records what a client says it is riding
+right now; nothing anywhere records what it may ride. Building that starts with the client's acquisition path, because that is the
+moment the fact is born.
+
+## What this is not
+
+Not a proposal to change all of it. Fourteen of the nineteen rows are already checked by the server, three are (b) and one is (a).
+Each has a named moment at which the server could learn the fact. The point of writing it down is that "is this server-authoritative"
+should not have to be re-derived per feature - and that the (b) list is short enough to close.
