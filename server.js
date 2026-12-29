@@ -2427,6 +2427,19 @@ async function handleApi(req, res, url, parts) {
    that advances the streak. So a ping could keep the day, write it, and tell the client nothing: a rig pinging {x:0,z:0} trips the
    movement gate and reads "streak 0, keptDay undefined" while the day was kept. Every ping reply now carries the same three fields,
    including the refusals, and so does the player read. */
+/* #1521 THE DAILY GOALS ARE THE SERVER'S, AND `goal_done` IS COMPUTED FROM ITS OWN COUNTERS. The set was defined in the client
+   (`GOALS` in public/next-thing.js) and filtered by `goalsOffered()`, which decides a goal is not offered when nobody else is online -
+   so two players on the same day could be set different tasks, and a player who finished the four they were shown never closed the
+   day. `goal_done` was then whatever the client said it was (`body.goalDone`), which is a client declaring its own success metric.
+   THE SET IS FIXED AND ROTATES BY DAY INDEX, the same for everyone, so the season and the leaderboard compare players who were asked
+   the same thing. The counts come from `kept_days`, which the collect, stamp and chat routes already write. */
+const DAILY_GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]];
+function goalRows(row) {
+  const r = row || {};
+  const n = { collect: Number(r.collects) || 0, stamp: Number(r.stamps) || 0, chat: Number(r.chats) || 0, city: Array.isArray(r.cities) ? r.cities.length : 0, route: Number(r.metres) || 0 };
+  const rows = DAILY_GOALS.map(([key, label, need]) => ({ key, label, need, n: Math.min(n[key], need), done: n[key] >= need }));
+  return { rows, done: rows.every((g) => g.done) };
+}
 const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: player.lastDay || null, today: dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000) });
   if (req.method === 'POST' && parts[3] === 'ping' && !hit(pingIpRate, clientIp(req), Date.now(), PING_RL_WIN, PING_RL_IP)) return send(res, 429, { error: 'too many requests from this network' }); /* #1490 NOT here: this limiter runs before the token is resolved, so there is no player to describe - and the reply must stay identical in shape for a valid and an unknown id, which is the property tests/ping-rate pins. */
     const player = await store.getPlayer(parts[2]);
@@ -3125,6 +3138,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       /* #312 funnel: first touch only, at most five writes per player for life, nothing sent to the client.
          city2 is not derived here: the first ping reports the city the player spawned in, so a server-side diff
          marked every join as a city change. The client reports it when it actually arrives somewhere else. */
+      let goalsNow = null; /* #1521 the day's goals, read from kept_days in the block below and carried in the reply */
       try {
         if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st).then(() => { progressWrites.ok++; }).catch((err) => { progressWrites.failed++; console.log('[progress] ' + st + ' mark not written: ' + (str(err, 'code') || 'no-code')); }); /* #1380 chat is not mapped here: the chat route writes it, and only when it accepted the message. */ if (st === 'stamp') mark('stamped'); else if (st === 'pickup') mark('collected', Number(player.points) - JOIN_BONUS); }
         /* #298 the client sends each first-touch once, already in ms from its session start. #313 these three are awaited and
@@ -3162,7 +3176,14 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
         /* #1424ze the positions row is written beside the accept, from the accepted point, not here from the request. */
         if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved').then(() => { progressWrites.ok++; }).catch((err) => { progressWrites.failed++; console.log('[progress] moved mark not written: ' + (str(err, 'code') || 'no-code')); }); mark('moved'); } /* #368 same signal, second record: the per-arrival row */
         if (body && body.collected !== undefined) mark('collected', Number(body.collected) || 0); /* #369 the client counts its own pickups; the points column is not that count */
-        if (body && Number(body.goalDone) === 1) mark('goal_done'); /* #371 */
+        /* #1521 `goal_done` IS THE SERVER'S ANSWER NOW. It used to be `body.goalDone`, the client's own claim that it had finished the
+           day - a client declaring its own success metric, on the field the whole retention question is read from. The counts come
+           from kept_days, which the collect, stamp and chat routes write, against the set defined above. */
+        try {
+          const gDay = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000);
+          goalsNow = Object.assign({ day: gDay }, goalRows(await store.dayRow(player.id, gDay)));
+          if (goalsNow.done) mark('goal_done');
+        } catch { /* a goal read never fails a ping */ }
         if (body && body.screen !== undefined) mark('last_screen', body.screen);
       } catch { /* measurement must never fail a ping */ }
       let dropGot = 0;
@@ -3297,7 +3318,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       citySeenAt.set(player.id, { city: player.city || 'kerala', t: Date.now() });
       await store.putPlayer(player);
       /* #313 firstGot is built where the writes happen, never from the request body. */
-      return send(res, 200, { exploringTogether: await presence.count(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, streak: streakNow != null ? streakNow : (Number(player.streak) || 0), keptDay: keptDayNow != null ? keptDayNow : (player.lastDay || null), today: todayNow || dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), firstGot }); /* #1488 AND SO IS THE KEPT DAY. It rode only the reply that changed the streak, so a second tab - or a client that did not make that ping - held a stale `keptDay` and read the day as open while the server had it kept. Same shape as the streak below.
+      return send(res, 200, { exploringTogether: await presence.count(), goals: goalsNow || undefined, pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, streak: streakNow != null ? streakNow : (Number(player.streak) || 0), keptDay: keptDayNow != null ? keptDayNow : (player.lastDay || null), today: todayNow || dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), firstGot }); /* #1488 AND SO IS THE KEPT DAY. It rode only the reply that changed the streak, so a second tab - or a client that did not make that ping - held a stale `keptDay` and read the day as open while the server had it kept. Same shape as the streak below.
          #1486 AND SO IS THE STREAK. It was sent only by the ping that changed it, so a client that did not make that ping - a second tab, or
          a session whose goal was earned by another request - never learned the number and never painted the pill. Both now ride every
          reply. #1481 the day is sent on EVERY ping, not only on the one that moved the streak: the client keys the day's goal counts to it, and a client that only heard the day when the number moved would file the new day's goals under yesterday */
