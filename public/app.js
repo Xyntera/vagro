@@ -3993,6 +3993,12 @@ async function onCollect(p) {
          the hold is one number for the whole city, so a long one stops the player collecting any gem anywhere for its
          duration, and the guard above already handles the standing-on-it case. #1384 */
       state._collectPaused = true; /* #1391 released by the online event or any successful request, never by a clock */
+      /* #1473 AND THE HOLD, BECAUSE THE PAUSE ABOVE DOES NOT HOLD ON THIS PATH. A collect whose REPLY was dropped reached the
+         server, so the resync that follows SUCCEEDS - and a successful request releases _collectPaused (#1391) - so the restored gem
+         was collected again on the next frame. Measured on production with the response dropped at the transport: 86 collect attempts
+         in twelve seconds against a route answering fine, bounded only by the server's own limiter. The hold is the same mechanism
+         the status branch uses (#1470a), and it is what the frame loop actually reads. */
+      state._collectHoldUntil = Date.now() + COLLECT_RESTORE_MS;
       state.apiDown = true;
       refuse('Not saved - you are offline. Try again when you are back.', 'collect', true);
     }
