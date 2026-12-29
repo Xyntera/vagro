@@ -3850,7 +3850,7 @@ function pauseCollectingRate(){
    player's feet, and `_collectPaused` is released by any successful request (#1391) - on a 500 the resync that follows the refusal
    SUCCEEDS, so the pause is gone before the next frame. Restoring the gem with nothing holding the loop meant one refused collect
    per frame: measured on the deployed build with the collect answered 500, 45 then 54 attempts in twelve seconds, against one
-   before the fix. `_collectHoldUntil` is the hold the loop already honours (set after travel, public/app.js:5456), so the number
+   before the fix. `_collectHoldUntil` is the hold the loop already honours (set after travel, and read by the collect guard in the frame loop's pickup pass), so the number
    lives here and a test can hold it. */
 const COLLECT_RESTORE_MS = 3000;
 function restorePickup(p) { p.alive = true; p.popT = undefined; p.model.visible = true; p.model.scale.set(.25, .25, .25); p.growT = 0; if (p.label && p.label.el) p.label.el.style.display = 'block'; }
@@ -4158,7 +4158,7 @@ function bindInput() {
        this note, not as calls.)
 
        HOW THE FIRST CENSUS GOT IT WRONG, because the same trap is waiting:
-       - localmap.js is imported with an ABSOLUTE specifier (from '/localmap.js', app.js:33), so a grep for relative imports
+       - localmap.js is imported with an ABSOLUTE specifier (from '/localmap.js', the import near the top of this file), so a grep for relative imports
          misses it, and a grep of app.js alone finds three of four;
        - modules loaded as raw files (/drive-practice.js, /elysium.js and the rest) never appear in a dist search at all, so a
          bundle census alone under-counts the tree;
