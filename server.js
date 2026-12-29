@@ -2020,7 +2020,7 @@ async function handleApi(req, res, url, parts) {
    movement gate and reads "streak 0, keptDay undefined" while the day was kept. Every ping reply now carries the same three fields,
    including the refusals, and so does the player read. */
 const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: player.lastDay || null, today: dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000) });
-  if (req.method === 'POST' && parts[3] === 'ping' && !hit(pingIpRate, clientIp(req), Date.now(), PING_RL_WIN, PING_RL_IP)) return send(res, 429, Object.assign({ error: 'too many requests from this network' }, streakReply(player)));
+  if (req.method === 'POST' && parts[3] === 'ping' && !hit(pingIpRate, clientIp(req), Date.now(), PING_RL_WIN, PING_RL_IP)) return send(res, 429, { error: 'too many requests from this network' }); /* #1490 NOT here: this limiter runs before the token is resolved, so there is no player to describe - and the reply must stay identical in shape for a valid and an unknown id, which is the property tests/ping-rate pins. */
     const player = await store.getPlayer(parts[2]);
     if (!player) return send(res, 404, { error: 'player not found' });
     const action = parts[3] || '';
