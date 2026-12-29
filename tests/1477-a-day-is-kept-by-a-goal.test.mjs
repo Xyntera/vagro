@@ -30,6 +30,14 @@ test('a kept day counted twice does not grow twice', () => {
   assert.deepEqual(keptDay(0, T, T, true), { streak: 1, changed: true }, 'and a row with no number yet is set to one, not to zero');
 });
 
+test('a stored day ahead of today is not a gap: travelling west does not cost a streak', () => {
+  /* #1477a the edge the rule had to adopt: `last_day` later than the player's current day, which is what a westward flight or a date
+     line does. The gap branch would reset it to one, and the person it punishes is the one we are trying to win back. */
+  assert.deepEqual(keptDay(6, '2026-12-30', T, true), { streak: 6, changed: false }, 'a day ahead of today leaves the number alone');
+  assert.deepEqual(keptDay(6, '2026-12-30', T, false), { streak: 6, changed: false }, 'and so does a visit, so nothing is written either way');
+  assert.deepEqual(keptDay(1, '2027-01-02', T, true), { streak: 1, changed: false }, 'the boundary case is the same rule, not a special one');
+});
+
 test('a gap starts again at one, not at zero', () => {
   assert.deepEqual(keptDay(9, '2026-12-20', T, true), { streak: 1, changed: true }, 'nine days broken is one day kept');
   assert.deepEqual(keptDay(9, null, T, true), { streak: 1, changed: true }, 'and a row with no day at all is day one');

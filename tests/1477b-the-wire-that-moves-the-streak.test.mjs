@@ -20,7 +20,11 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 test('a join does not advance the streak, and says so where the old write was', () => {
   const at = server.indexOf('const today = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), v = visitStreak(');
   assert.ok(at > 0, 'the join still builds the player\'s own day and still asks visitStreak for `returned`');
-  const block = server.slice(at, at + 1400);
+  /* bounded by the next statement, not by a guessed length: #1400 exists because three tests tonight read a window and two of them
+     false-passed on a block that had been cut before its target. */
+  const end = server.indexOf('store.funnelInsert', at);
+  assert.ok(end > at, 'the next statement in the join handler is found, so the slice below is the block and not a window');
+  const block = server.slice(at, end);
   canary(block.length, 600, 'the join block around the streak');
   assert.ok(!/setStreak\(player\.id, v\.streak/.test(block), 'the visit no longer writes the number');
   assert.match(block, /void v\.changed;/, 'and the removal is visible rather than silent, so a re-added write shows up in a diff');
