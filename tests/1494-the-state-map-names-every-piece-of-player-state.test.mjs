@@ -20,10 +20,27 @@ test('the map carries the rule that sits above the classes', () => {
   assert.ok(/Nothing of value may\s*>?\s*be gated on a position-derived fact/.test(map) || map.includes('Nothing of value may'), 'and says nothing of value may gate on one');
 });
 
-test('the map names the badge definitions correctly and says flew will never be checked', () => {
-  assert.ok(map.includes('BADGE_DEFS[4]'), 'the Pilot definition is index 4, not 5');
-  assert.ok(!map.includes('BADGE_DEFS[5]'), 'and the document does not name the undefined one');
-  assert.ok(/flew will never be \(c\)/.test(map) || map.includes('never be (c)'), 'the end state is written down');
+test('every BADGE_DEFS[n] the map names resolves, and the prose beside it is that badge', () => {
+  /* THE READER'S DESIGN, and it is better than a string search: a "does not contain BADGE_DEFS[5]" test dies to a rewrap and would
+     not notice a re-index. This extracts every index the document names, parses the array out of server.js BY POSITION, and checks
+     that each index resolves and that the prose names the same badge. It fails on the old spelling, on a re-index, and on a rename.
+     POSITION, not badge id: `BADGE_DEFS[4]` is the fifth entry, which is the badge whose id is 5 - the two numbers differ, and
+     conflating them is what made the first version of this document wrong. */
+  const block = server.slice(server.indexOf('const BADGE_DEFS = ['), server.indexOf('];', server.indexOf('const BADGE_DEFS = [')));
+  const names = [...block.matchAll(/\{ id: (\d+), name: '([^']+)'/g)].map((m) => ({ id: m[1], name: m[2] }));
+  assert.ok(names.length >= 5, 'the badge definitions were parsed by position: ' + JSON.stringify(names));
+
+  const cited = [...new Set([...map.matchAll(/BADGE_DEFS\[(\d+)\]/g)].map((m) => m[1]))];
+  assert.ok(cited.length > 0, 'the map cites at least one definition');
+  for (const n of cited) {
+    assert.ok(names[Number(n)], 'BADGE_DEFS[' + n + '] resolves in server.js, so the document is not naming an undefined entry');
+  }
+  /* the prose: the map calls the Pilot badge by name beside the index it cites, and that index must BE Pilot */
+  const flat = map.replace(/\n\s+/g, ' ');
+  const m = flat.match(/the Pilot badge[\s\S]{0,240}?BADGE_DEFS\[(\d+)\]/i);
+  assert.ok(m, 'the map names the Pilot badge beside the definition it cites');
+  assert.equal(names[Number(m[1])].name, 'Pilot', 'and the index it cites is the entry whose name is Pilot, which is ' + JSON.stringify(names[Number(m[1])]));
+  assert.ok(map.includes('never be (c)'), 'the flew end state is written down');
 });
 
 test('the map keeps its three classes and names the rows in the middle one', () => {
