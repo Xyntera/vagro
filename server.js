@@ -2781,7 +2781,14 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
              would let two pings naming two cities keep the city goal without travelling. Only the distance survives, because it is
              measured between two points the movement gate accepted. */
           const bump = {};
-          if (prevT && prevT.city === pcity) { const d = Math.hypot(+body.x - prevT.x, +body.z - prevT.z); if (d > 0 && d <= 250) bump.metres = d; }
+          /* #1492 THE CAP IS A CAP, NOT A CLIFF. This credited a step only when it was under 250 m, so a step of 251 m - a fast
+             connection, a bike, a tab resumed after a few minutes away - credited NOTHING: not 250, not the excess. The player who
+             moved most could keep no day, and the pill stayed dark while they did the thing. A step now credits the cap, so the
+             anti-cheat bound is unchanged and moving always earns something.
+             The same-city condition went with it: it broke the chain at every city boundary - the first step into a new city
+             credited nothing - and its one reason was bounding a city-to-city jump, which the cap already bounds. It was also
+             left over from when the city goal read this row; that goal left in #972 and the condition's reason left with it. */
+          if (prevT) { const d = Math.hypot(+body.x - prevT.x, +body.z - prevT.z); if (d > 0) bump.metres = Math.min(d, 250); }
           /* nothing new to record is no write at all: the ping already writes a position every step, and a second unconditional
              row write per ping is load for no fact. */
           if (bump.metres) { try { await store.bumpDay(player.id, day, bump); } catch (e) { dayWriteFailed++; console.log('[kept] route day write failed: ' + (str(e, 'code') || 'no-code')); } } /* #1490 counted like the collect and the chat */ }
