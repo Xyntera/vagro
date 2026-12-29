@@ -1349,6 +1349,12 @@ function keptTodayNow() {
 }
 /* A REFUSED COLLECT PUTS THE DAY BACK. Called from the collect's own failure path for any status: the local count this collect
    moved is restored to what it was before the tap, the optimistic light goes out, and the pill repaints from the server's answer. */
+/* #1487 THE PAINTED CLASS MUST NOT OUTLIVE THE PREDICATE. The class is written when a goal lands and again when a reply arrives, so
+   with pings flowing it is right within a second. A backgrounded tab with no network has neither: the light would stay lit past the
+   twenty seconds that justify it, which is the one case left where the pill promises something the server has not confirmed. Two
+   repaints fix it without a timer per frame: one when the window becomes visible again, and one when the optimistic window expires. */
+function repaintPillFromPredicate() { try { const sp = $('streak-pill'); if (sp && !sp.hidden) sp.classList.toggle('lk-pill-open', !keptTodayNow()); } catch (e) { /* paint only */ } }
+try { document.addEventListener('visibilitychange', () => { if (!document.hidden) repaintPillFromPredicate(); }); } catch (e) { /* a listener is never worth a frame */ }
 function refuseCollectCredit() {
   _keptOptimisticAt = 0;
   try { if (state._goalsBeforeCollect) { localStorage.setItem('vagro.goals', state._goalsBeforeCollect); state._goalsBeforeCollect = null; _goalsFast = null; } } catch (e) { /* a restore that fails must not fail the frame */ }
@@ -1372,7 +1378,7 @@ function bumpGoal(key, city, amt, opts) {
        still answers instantly where it can, and never promises what the server will refuse.
        THE TRADE ON THE ROUTE GOAL, stated so nobody reads "a player can lose a day" without the size of it: the route goal is one of
        five, the other four do not depend on movement at all, and a player who finishes all five still keeps the day on any of them. */
-    if (key === 'collect' || key === 'stamp' || key === 'chat') _keptOptimisticAt = Date.now();
+    if (key === 'collect' || key === 'stamp' || key === 'chat') { _keptOptimisticAt = Date.now(); setTimeout(repaintPillFromPredicate, KEPT_OPTIMISTIC_MS + 50); /* #1487 the light goes out on its own even if no ping ever arrives */ }
     state._goalProgressAt = Date.now(); /* #1462j the idle clock: progress resets it, so the card waits for a player who has stopped */
     logSessionGoal('reached', key); /* #1433 a goal that moved, on the session row */
     if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) { prefSet('fgoal', '1'); state._fgNext = true; } }

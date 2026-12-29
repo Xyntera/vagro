@@ -1367,7 +1367,7 @@ const clientIp = req => clientIpFrom(req.socket.remoteAddress, req.headers['x-fo
 const ITEM_WEIGHTS = [['flower', .42], ['mango', .3], ['jackfruit', .16], ['umbrella', .09], ['banana', .03]];
 const pickupSlots = new Map(); // playerId -> { city, slots: [{ id, item, spot, jx, jz, ready }] }
 const legacyCounter = createLegacyCounter(); /* #243 bounded per-player legacy collect counts, counts only */
-const SLOT_COUNT = 40, LEGACY_MODE = process.env.LEGACY_COLLECT || 'full'; // full = existing behaviour (default until a communicated transition). flat: old clients still score but only LEGACY_FLAT points, whatever item they claim; off: 410; full: old behaviour (never default)
+const SLOT_COUNT = 40, LEGACY_MODE = process.env.LEGACY_COLLECT || 'off'; // full = existing behaviour (default until a communicated transition). flat: old clients still score but only LEGACY_FLAT points, whatever item they claim; off: 410; full: old behaviour (never default)
 const LEGACY_FLAT = 5
 function rollItem() { let r = Math.random(), t = ITEM_WEIGHTS.reduce((a, b) => a + b[1], 0); r *= t; for (const [n, w] of ITEM_WEIGHTS) { r -= w; if (r <= 0) return n; } return 'flower'; }
 // Tokens at rest: "h:<sha256>" (hashed) or the legacy plaintext. Verification accepts both; HASH_TOKENS=1 makes new joins
@@ -2961,13 +2961,17 @@ async function handleApi(req, res, url, parts) {
       // Count authenticated legacy attempts even when off rejects them, so cutover monitoring cannot hide old tabs.
       legacyCollects++; const legacyN = legacyCounter.record(player.id); if (legacyCollects % 20 === 1) console.log('legacy-collect count=' + legacyCollects + ' by one account ' + legacyN);
       if (LEGACY_MODE === 'off') {
-        /* #1485 THE ANSWER AND THE BEHAVIOUR SAY THE SAME THING. The current client answers a 410 with `recoverCollecting()`, which shows
+        /* #1486 THE CODE DEFAULT IS THE SAFE ONE: a deploy that loses the env var used to restore slot-less collects, which pay and count with no
+           nonce - a retried legacy collect double-pays and double-counts. Losing the variable now closes the path instead of opening it.
+           #1485 THE ANSWER AND THE BEHAVIOUR SAY THE SAME THING. The current client answers a 410 with `recoverCollecting()`, which shows
            a panel and resyncs points without reloading - so a body that said only "please reload the game" told the player to do
            something the app then did not do. The sentence now promises what both paths deliver: the current client shows its panel
            and ignores the text, an old client reads it and reloads, and both are told the same true thing - their login and points
            stay. Written once, in the one place the 410 is sent. */
         const legacyMsg = 'Your game is out of date. Reload to get the current version - your login and saved points stay here.';
-        /* AND IT IS COUNTED IN THE DATABASE, not in a counter that a deploy resets. The question this answers is whether a real person
+        /* AND IT IS COUNTED IN THE DATABASE WHEN THE INSERT SUCCEEDS, not in a counter that a deploy resets. The write is best-effort: a
+           failed insert is swallowed below, because a count must never fail a refusal - so the honest claim is "a row when the write
+           lands", not "every hit is a row". The question this answers is whether a real person
            is stuck on an old client, so each hit is a row with the account and whether it is marked; the per-day unmarked count is
            the number worth reading. A count that vanishes on the next dyno restart cannot answer it. */
         try { await store.recordLegacy410(player.id, !!player.testMarker); } catch { /* a count never fails a refusal */ }
