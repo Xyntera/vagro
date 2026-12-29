@@ -2192,6 +2192,10 @@ async function handleApi(req, res, url, parts) {
     const rowIn = { sessionId, playerId: who || null, why: body.why, frames, medianMs, p95Ms, worstMs,
       device: body.device, conn: body.conn, dpr: num(body.dpr, 0, 8), w: num(body.w, 0, 20000), h: num(body.h, 0, 20000), sha: body.sha };
     rowIn.testMarker = perfMarkerFor(rowIn);
+    /* #1510 THE SHA IS THE SERVER'S, NOT THE CLIENT'S. The first four rows in production carry an empty sha: the page reads a global
+       (`__vagroBuildSha`) that nothing ever sets, so the column was null by construction - a field that looks like provenance and can
+       never hold any. The server knows which build it is running, and a client cannot lie about it. */
+    rowIn.sha = (BUILD_INFO && BUILD_INFO.builtFrom) || null;
     const okRow = await store.recordClientPerf(rowIn).catch(() => false);
     if (okRow) perfCache.at = 0; /* a new row must be visible on the next health read, not up to a minute later */
     return send(res, okRow ? 200 : 409, { ok: !!okRow });
