@@ -410,6 +410,10 @@ async function initPostgres(databaseUrl) {
   /* #1510 WHAT A REAL PHONE ACTUALLY RAN AT. Every frame-time measurement made from outside the game was measuring the harness - the
      browser this was measured in delivers requestAnimationFrame at 25 Hz on a blank page, which is exactly what the game "measured" at.
      So the game reports its own numbers, once per session, aggregated: no per-frame upload, no third party, one row per session. */
+  /* #1519 THE LAST SUCCESS OF A SCHEDULED PATH OUTLIVES THE PROCESS. dbBackup/dbPrune/dbSweep were boot-memory counters, so a deploy
+     between two backups reset the surface to "runs: 1" and a reader would conclude the sweep runs once per deploy rather than once a
+     day. The last ok run is written here and read back on boot, with the process counter still reported beside it. */
+  await pool.query(`CREATE TABLE IF NOT EXISTS ops_last_success (name text PRIMARY KEY, ok_at timestamptz NOT NULL, bytes bigint, at timestamptz NOT NULL DEFAULT now())`);
   await pool.query(`CREATE TABLE IF NOT EXISTS client_perf (session_id text PRIMARY KEY, player_id text, why text, frames int NOT NULL, median_ms real NOT NULL, p95_ms real NOT NULL, worst_ms real NOT NULL, device text, conn text, dpr real, w int, h int, sha text, at timestamptz NOT NULL DEFAULT now())`);
   /* #1510 A ROW THAT CANNOT BE PRODUCED BY A PLAYER IS NOT A PLAYER NUMBER, and the field should not require the reader to know that.
      Every agent that measures the live build produces rows of this kind - the first two rows in production were a headless browser at
@@ -564,6 +568,15 @@ async function initPostgres(databaseUrl) {
     /* #1512 THE TOKEN IS A LOOKUP KEY, SO THE BODY DOES NOT HAVE TO NAME ANYBODY. The perf route used to record the id the body
        typed; resolving the owner from the bearer token means the row belongs to the request rather than to a claim inside it.
        Both stored forms are tried because a row may be hashed or legacy plaintext (HASH_TOKENS upgrades one at a time). */
+    async recordLastSuccess(name, okAt, bytes) {
+      await pool.query('INSERT INTO ops_last_success (name, ok_at, bytes) VALUES ($1,$2,$3) ON CONFLICT (name) DO UPDATE SET ok_at=EXCLUDED.ok_at, bytes=EXCLUDED.bytes, at=now()',
+        [String(name).slice(0, 24), okAt, bytes == null ? null : Math.round(Number(bytes))]);
+    },
+    async lastSuccess(name) {
+      const r = await pool.query('SELECT ok_at, bytes FROM ops_last_success WHERE name=$1', [String(name).slice(0, 24)]);
+      const row = r.rows[0];
+      return row ? { okAt: new Date(row.ok_at).toISOString(), bytes: row.bytes == null ? null : Number(row.bytes) } : null;
+    },
     async playerByToken(header) {
       const h = String(header || ''); if (!h.startsWith('Bearer ')) return null;
       const given = h.slice(7); if (!given) return null;
@@ -1362,7 +1375,7 @@ function initJson(file) {
       const p = data.players[id];
       if (p && !p.ipHash) { p.ipHash = hash; save(); }
     },
-    async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } }, async playerByToken(header) { const h = String(header || ''); if (!h.startsWith('Bearer ')) return null; const given = h.slice(7); if (!given) return null; for (const id of Object.keys(data.players || {})) { const p = data.players[id]; if (p && checkToken(p.token, header)) return { id }; } return null; }, /* #1512 the same answer the Postgres store gives, from the rows this store holds - and #1518 the same verification: checkToken hashes what was given, so a stored hash presented as a token fails */
+    async setToken(id, hashed, expectedOld) { const p = data.players[id]; if (p && p.token === expectedOld) { p.token = hashed; save(); } }, async recordLastSuccess(name, okAt, bytes) { const all = (data.lastSuccess || (data.lastSuccess = {})); all[name] = { okAt, bytes: bytes == null ? null : Math.round(Number(bytes)) }; save(); }, async lastSuccess(name) { return ((data.lastSuccess || {})[name]) || null; }, /* #1519 the dev store keeps it in the same file it keeps everything else, so a restart in a test reads it back */ async playerByToken(header) { const h = String(header || ''); if (!h.startsWith('Bearer ')) return null; const given = h.slice(7); if (!given) return null; for (const id of Object.keys(data.players || {})) { const p = data.players[id]; if (p && checkToken(p.token, header)) return { id }; } return null; }, /* #1512 the same answer the Postgres store gives, from the rows this store holds - and #1518 the same verification: checkToken hashes what was given, so a stored hash presented as a token fails */
     async findByName(name) { const n = String(name).toLowerCase(); return Object.values(data.players).filter(p => String(p.name).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name, handle: p.handle || null })); },
     async findByHandle(handle) { const n = String(handle).toLowerCase(); return Object.values(data.players).filter(p => p.handle && String(p.handle).toLowerCase() === n).slice(0, 3).map(p => ({ id: p.id, name: p.name, handle: p.handle })); },
     async setHandle(id, handle) { const p = data.players[id]; if (p) { p.handle = handle || null; save(); } },
@@ -3804,6 +3817,20 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       });
     } catch { return send(res, 200, { since: PEOPLE_SINCE, peopleSince: null, peopleBeforeCutoff: null, peopleBeforeCutoffIsAFloor: null, peopleBeforeEvidence: null, unknownOlder: null, markedRigs: null, rowsExcludedAsRig: null, note: 'counts unavailable: the database did not answer, so every count here is null rather than zero' }); } /* #1454 every key the healthy body carries, as null: the third time this file has had a field that exists on one branch and not the other */
   }
+/* #1519 LAST SUCCESS, LAST ATTEMPT, AND WHICH ONE YOU ARE LOOKING AT. The process counters are the attempt side and they reset with
+   the process; the store row is the success side and it does not. `source` names which one answered and `readAt` moves on every read,
+   so a stale reading is distinguishable from a fresh one - the same shape as the voice cap's sentinel, at a much smaller scale. */
+async function durablePath(name, mem) {
+  const out = Object.assign({}, mem);
+  let stored = null;
+  try { stored = await store.lastSuccess(name); } catch { /* an unreadable store leaves the process answer, and says so */ }
+  const memOk = mem.lastOkAt || null;
+  const useStore = !!stored && (!memOk || Date.parse(stored.okAt) > Date.parse(memOk));
+  if (useStore) { out.lastOkAt = stored.okAt; if (stored.bytes != null) out.bytes = stored.bytes; }
+  out.source = useStore ? 'store' : (memOk ? 'process' : 'none');
+  out.readAt = new Date().toISOString();
+  return out;
+}
   if (req.method === 'GET' && url.pathname === '/api/health') {
     legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
     /* #1449 AN ENDPOINT THAT SAYS WHETHER THE APP IS ALIVE MUST NOT BE THE ONE THAT HANGS. One bounded `SELECT 1` decides the status
@@ -3823,7 +3850,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
     /* #1510 asked once per health read: the aggregate is a seven-day query, and a health route that is read every few seconds must not
        pay for it more than once per cache window */
     const clientPerfState = await (async () => { const nowMs = Date.now(); if (perfCache.at && nowMs - perfCache.at < 60000) return perfCache.v; const v = await store.clientPerfSummary().catch(() => null); perfCache.at = nowMs; perfCache.v = v; return v; })();
-    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, db, uptimeSeconds: Math.round(process.uptime()), startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(), presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, voiceUsage: { month: lkUsage.month, seconds: Math.round(lkSeconds()), source: lkUsage.source, readAt: lkUsage.readAt }, /* #1510 the only number about a real phone that exists: the median of the sessions' medians over seven days */ clientPerf: clientPerfState, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
+    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, db, uptimeSeconds: Math.round(process.uptime()), startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(), presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: await durablePath('prune', pruneState), dbPruneNote: pruneNote(pruneState), dbBackup: await durablePath('backup', backupState), ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: await durablePath('sweep', sweepState), /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, voiceUsage: { month: lkUsage.month, seconds: Math.round(lkSeconds()), source: lkUsage.source, readAt: lkUsage.readAt }, /* #1510 the only number about a real phone that exists: the median of the sessions' medians over seven days */ clientPerf: clientPerfState, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
     if (!db.ok) {
       return send(res, healthStatus(db), { ok: false, ...shared, unmarkedQaNamed: null, note: 'the database did not answer inside the budget; every field above is served from memory, and unmarkedQaNamed is the only one that needs the database, so it is null rather than guessed' });
     }
@@ -3884,7 +3911,7 @@ async function funnelSweep() {
       await c.query(`UPDATE funnel_sessions SET ended_at = COALESCE(last_ping_at, started_at) WHERE ended_at IS NULL AND COALESCE(last_ping_at, started_at) < now() - interval '30 minutes'`);
     }
     await c.query('COMMIT');
-    sweepState.runs++; sweepState.lastOkAt = new Date().toISOString();
+    sweepState.runs++; sweepState.lastOkAt = new Date().toISOString(); try { await store.recordLastSuccess('sweep', sweepState.lastOkAt, null); } catch { /* as above */ }
   } catch (err) { sweepState.failures++; sweepState.lastError = dbErrorCode(err); console.error('funnel sweep failed (retention and unended sessions wait for the next hour):', str(err, 'code') || 'no-code', describe(err)); try { if (c) await c.query('ROLLBACK'); } catch { /* the release in finally is what matters */ } }
   finally { if (c) { try { c.release(); } catch { /* already released */ } } }
 }
@@ -3964,9 +3991,9 @@ async function main() {
            rows, so a failed snapshot does not stop the sweep - it stops the deleting. Without this, the day someone sets PRUNE=1 a
            broken dump would delete rows while the health field showed `failures: 1` beside rows already gone. Loud, not destructive. */
         let snapOk = false;
-        try { const s = await snapshotOnce({ query: store.pruneQuery }); backupState.runs++; backupState.lastOkAt = new Date().toISOString(); backupState.bytes = s.bytes; snapOk = true; }
+        try { const s = await snapshotOnce({ query: store.pruneQuery }); backupState.runs++; backupState.lastOkAt = new Date().toISOString(); backupState.bytes = s.bytes; snapOk = true; try { await store.recordLastSuccess('backup', backupState.lastOkAt, backupState.bytes); } catch { /* the process counter still says it, and the next run tries again */ } }
         catch (e) { backupState.failures++; backupState.lastError = dbErrorCode(e); console.error('snapshot failed, so this sweep counts and deletes nothing:', str(e, 'code') || 'no-code', describe(e).slice(0, 140)); }
-        try { await pruneOnce({ query: store.pruneQuery, dryRun: dryRun || !snapOk }); pruneState.runs++; pruneState.lastOkAt = new Date().toISOString(); pruneState.degraded = !snapOk; } /* #1443 degraded says in the place an operator is looking that this run counted without a copy, instead of asking them to correlate dbPrune with dbBackup at 3am */ /* #1440 not `pool`: that name lives inside initPostgres and does not exist out here */
+        try { await pruneOnce({ query: store.pruneQuery, dryRun: dryRun || !snapOk }); pruneState.runs++; pruneState.lastOkAt = new Date().toISOString(); pruneState.degraded = !snapOk; try { await store.recordLastSuccess('prune', pruneState.lastOkAt, null); } catch { /* as above */ } } /* #1443 degraded says in the place an operator is looking that this run counted without a copy, instead of asking them to correlate dbPrune with dbBackup at 3am */ /* #1440 not `pool`: that name lives inside initPostgres and does not exist out here */
         catch (e) { pruneState.failures++; pruneState.lastError = dbErrorCode(e); console.error('prune failed:', str(e, 'code') || 'no-code', describe(e).slice(0, 140)); }
       };
       setTimeout(prune, 120 * 1000).unref();
