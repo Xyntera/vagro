@@ -49,7 +49,8 @@ await sleep(900);
 await ping(8961, A.id, A.token, { x: 12.5, z: -7.5, dir: 1, moving: true, city: 'kerala', veh: 'bicycle' });
 const me = await (await fetch(`http://localhost:8961/api/players/${A.id}`, { headers: { authorization: 'Bearer ' + A.token } })).json();
 // 7. presence path intact: world shows the player with persisted pos/veh
-const w = await (await fetch(`http://localhost:8961/api/world?city=kerala`)).json();
+/* #1520 the world read asks who is asking: the caller's own token, which the client sends on every request anyway */
+const w = await (await fetch(`http://localhost:8961/api/world?city=kerala&near=${A.id}`, { headers: { authorization: 'Bearer ' + A.token } })).json();
 const wrow = (w.players || []).find(p => p.id === A.id);
 T('city persisted after limiter', me.player.city === 'kerala', me.player.city);
 T('world lists pinged player with pos/veh', !!wrow && Math.abs((wrow.pos && wrow.pos.x) - 12.5) < 0.01 && wrow.pos.veh === 'bicycle', JSON.stringify(wrow || null));
