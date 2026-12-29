@@ -3620,6 +3620,13 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
   }
   if (req.method === 'GET' && url.pathname === '/api/drop') { const d = dropOfDay(); return send(res, 200, { drop: d, claimed: await store.dropClaimCount(d.day), now: Date.now() }); }
   if (req.method === 'GET' && url.pathname === '/api/near') { /* #76 where an inviter is right now (city and spot), only if seen in the last 5 minutes; nothing else about them */
+    /* #1514 THIS ROUTE RETURNS SOMEBODY ELSE'S POSITION, so it asks who is asking. The bearer proves a signed-in player, which
+       stops anonymous scraping of ids; it does NOT prove a relationship, because the friends list is kept on the device and the
+       server has no friendship to check. The precision is unchanged tonight on purpose - see the queue: the position is rounded to
+       0.1 world units and refreshed only within five minutes of that player's activity, which is accurate enough to walk up to
+       somebody. Whether a friend may see that is a product decision, not a header. */
+    const asker = await store.playerByToken(req.headers.authorization).catch(() => null);
+    if (!asker) return send(res, 401, { error: 'sign in to your explorer first' }, { 'Cache-Control': 'no-store' });
     const p = await store.getPlayer(String(url.searchParams.get('id') || '')), ok = p && p.pos && Date.now() - (Date.parse(p.lastSeen) || +p.lastSeen || 0) < 300000 && CITIES.some(c => c[0] === p.city) && Number.isFinite(+p.pos.x) && Number.isFinite(+p.pos.z);
     return send(res, 200, ok ? { city: p.city, x: Math.round(p.pos.x * 10) / 10, z: Math.round(p.pos.z * 10) / 10 } : {}, { 'Cache-Control': 'no-store' });
   }
@@ -3636,7 +3643,18 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
     MEET_INVITES.delete(code);
     return send(res, 200, { name: String(p.name || 'A friend'), city: p.city, x: Math.round(p.pos.x * 10) / 10, z: Math.round(p.pos.z * 10) / 10 }, { 'Cache-Control': 'no-store' });
   }
-  if (req.method === 'GET' && url.pathname === '/api/visits') { const p = await store.getPlayer(String(url.searchParams.get('id') || '')); return send(res, 200, { visits: (p && p.facts && p.facts.visits) || {} }); } /* #75 counts per city only */
+  /* #1514 A VISIT HISTORY IS ONE PLAYER'S OWN DATA, SO IT ASKS WHO IS ASKING. This route took any id and returned that player's
+     per-city visit counts to anyone who named them; the bearer was not read. The rule applied here is the one that separates the
+     public reads from the private ones: leaderboards and the founder number stay open because their openness is the point, and a
+     player's own record requires that player's token. The client already sends it - `api()` adds the bearer to every call - so the
+     only thing this changes is who can read somebody else's history. */
+  if (req.method === 'GET' && url.pathname === '/api/visits') {
+    const want = String(url.searchParams.get('id') || '');
+    const owner = await store.playerByToken(req.headers.authorization).catch(() => null);
+    if (!owner || owner.id !== want) return send(res, 401, { error: 'sign in to your explorer first' }, { 'Cache-Control': 'no-store' });
+    const p = await store.getPlayer(want);
+    return send(res, 200, { visits: (p && p.facts && p.facts.visits) || {} });
+  } /* #75 counts per city only */
   if (req.method === 'GET' && url.pathname === '/api/founder') { const n = (await founderMap()).get(String(url.searchParams.get('id') || '')) || null; return send(res, 200, { founder: n, cap: FOUNDER_CAP }); }
   if (url.pathname.startsWith('/api/privy/')) { /* Privy email sign-in: init (send code) / verify (link or recover) */
     if (!PRIVY_ON) return send(res, 503, { error: 'email sign-in is not configured' });
