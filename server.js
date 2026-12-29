@@ -1585,10 +1585,15 @@ function lkUsageLoad(attempt = 0) {
     /* the store's figure replaces whatever was held, including the sentinel: a count read as a floor would keep a healed cap in force */
     lkUsage.seconds = Number(s0) || 0;
     lkUsage.source = 'store';
+    /* #1502 THE PATH NOBODY CAN WATCH FROM A DEPLOY IS STILL WATCHABLE FROM OUTSIDE: if this timestamp stops advancing while the process
+       is up, the store read is failing and voice is at-cap. That is the one moment anyone would want to observe the fail-closed window,
+       and it is the only handle a reader who cannot deploy this build has on the class. */
     lkUsage.readAt = new Date().toISOString();
   }).catch((err) => {
     lkUsage.seconds = LK_MINUTE_CAP * 60;
     lkUsage.source = 'unknown';
+    /* #1502 and here the timestamp DOES advance while the figure is the cap, which is how the two states are told apart: `unknown` plus a
+       moving `readAt` is a read that is being retried and failing, not a read that was never attempted. */
     lkUsage.readAt = new Date().toISOString();
     console.log('voice cap: the month\'s usage could not be read (' + str(err, 'message') + ') - refusing voice at the ' + LK_MINUTE_CAP + '-minute cap until the store answers');
     const wait = LK_RETRY_MS[Math.min(attempt, LK_RETRY_MS.length - 1)];
