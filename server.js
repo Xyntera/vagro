@@ -2053,7 +2053,7 @@ async function handleApi(req, res, url, parts) {
       /* #1477d THE DAY THE SERVER COUNTS, SENT WITH THE STREAK. The pill's open state was derived from localStorage alone, so a player
          who kept today on their phone rendered open on their laptop while the number read kept - the retention signal failing exactly
          the player who came back. `lastDay` is the server's own record of the last day that counted, in the player's own day. */
-      return send(res, 200, { player: pub, visit: { streak: player.streak, returned: v.returned, keptDay: player.lastDay || null }, welcome, returnedBefore });
+      return send(res, 200, { player: pub, visit: { streak: Number(player.streak) || 0, returned: v.returned, keptDay: player.lastDay || null }, welcome, returnedBefore });
     }
     const authRes = checkToken(player.token, req.headers.authorization);
     if (!authRes) return send(res, 401, { error: 'missing or invalid bearer token' });

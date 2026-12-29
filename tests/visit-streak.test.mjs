@@ -39,10 +39,13 @@ if (up) {
   const id = jr.player && jr.player.id;
   ok(!!id, 'player joined');
   const first = await fetch(B + '/api/players/' + id).then(r => r.json());
-  ok(first.visit && first.visit.streak === 1, 'first session reports day 1');
+  /* #1477 A VISIT NO LONGER COUNTS A DAY. The rule is that a day counts when a goal was finished in it, so a first session that has
+     done nothing reports 0 - which is the behaviour change the design rests on, and the reason this assertion moved rather than the
+     code. The number is still shown from 1 upward (the pill hides below 1), so nothing on screen reads "0 day streak". */
+  ok(first.visit && first.visit.streak === 0, 'a first visit with nothing finished is not day one');
   ok(first.visit && first.visit.returned === false, 'first session is not a return');
   const second = await fetch(B + '/api/players/' + id).then(r => r.json());
-  ok(second.visit && second.visit.streak === 1, 'second call the same day stays at day 1');
+  ok(second.visit && second.visit.streak === 0, 'and a second call the same day does not advance it either');
   ok(second.visit && second.visit.returned === false, 'second call the same day is not a return');
   ok(second.player && second.player.streak === undefined, 'the streak is not leaked onto the public player object');
 }
