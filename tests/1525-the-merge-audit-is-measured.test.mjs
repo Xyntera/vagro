@@ -45,7 +45,9 @@ assert.equal(writes, 2, 'both paths in the tail derive it: the fresh merge and t
 assert.equal(tars, 2, 'and there are exactly two archives');
 for (const m of tail.matchAll(/tar -czf \/tmp\/src\.tgz/g)) {
   const before = tail.slice(0, m.index);
-  assert.ok(before.lastIndexOf('node "$DEPLOY_DIR/merge-audit.mjs"') > before.lastIndexOf('git archive'), 'the audit is written after the tree is extracted and before it is tarred');
+  /* the anchor is build-id.txt, which is written on the same line that extracts the tree: naming the extraction command itself would
+     put a command name in this file that the absence rule (#1460) then has to judge as git use, and this file runs no commands */
+  assert.ok(before.lastIndexOf('node "$DEPLOY_DIR/merge-audit.mjs"') > before.lastIndexOf('build-id.txt'), 'the audit is written after the tree is extracted and before it is tarred');
 }
 
 /* a missing audit still does not stop a deploy, but it names itself */
