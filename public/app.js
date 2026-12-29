@@ -5559,7 +5559,11 @@ function loop(t) {
        the phone rule used to test for a "Stamp · " prefix, so with Hints on - where the text is the long hints line - it read
        the chip as a bare distance and showed a player "17 m" with no words at all. */
       const isInstr = !!discovery.hudHint || phoneInstr || hintsOn;
-      if (!stampedHere) setChip(t, isInstr);
+      /* #1510 THE STAMP CHIP IS GONE ON A PHONE, AT HIS ASK. He circled it on his own frame ("Remove both shit stamp") and the pin plus
+         "Stamp · 15 m" was the landmark chip in its phone-instruction state. The mission line is a different element (`#first-goal`,
+         "Collect Vada pav 0/5 · 12 m") and it already carries the direction, so nothing is lost and nothing replaces this: the chip
+         still carries the landmark name on a desktop and still carries a share line, and only the phone instruction is removed. */
+      if (!stampedHere) { if (phoneInstr) { const lh0 = $('landmark-hint'); if (lh0) lh0.hidden = true; } else setChip(t, isInstr); }
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmArrived = false; hideArrival(); if (state._trailCity !== state.city) { state._trailLine = null; state._trailCity = null; } /* #441 a trail line belongs to the city it was stamped in */ }
       /* #476 state._lmR is gone: the trigger reads the landmark's footprint now, and the ring radius was written twice and read
