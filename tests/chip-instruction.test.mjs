@@ -15,7 +15,9 @@ assert.ok(app.includes("const phoneInstr = phoneHud && !state._remember;"), 'on 
 /* #1424k the phone line lost the place name: "Stamp - 9 m" is the action and the distance, and the card names the goal. */
 assert.ok(app.includes("const t = discovery.hudHint || (hintsOn ? hintsLine : plainLine);"), 'and the text is built only in the branch that renders it');
 assert.ok(app.includes("const setChip = (t, instr) => { if (!lht) return; if (lht.textContent !== t) lht.textContent = t; const f = instr ? '1' : ''; if (lht.dataset.instr !== f) lht.dataset.instr = f; };"), 'one writer sets the text and the flag together, so no branch can leave a stale flag');
-for (const call of ["setChip('Prague (proto)", "' · schematic crossing, just you out here'; setChip(t, true);", "setChip(d == null ? (STEP_FULL[stepNow] || 'Next')", "+ ' ★ · Share this card', true); }"]) {
+/* #1515 the Prague preview branch is gone, so its call is not one of the branches any more. The property is unchanged: every
+   branch that sets chip text goes through setChip with its instruction flag. */
+for (const call of ["' · schematic crossing, just you out here'; setChip(t, true);", "setChip(d == null ? (STEP_FULL[stepNow] || 'Next')", "+ ' ★ · Share this card', true); }"]) {
   assert.ok(app.includes(call), 'every branch goes through it: ' + call.slice(0, 30));
 }
 assert.ok(app.includes("+ ' ★ · Share this card', true); }"), 'the share line is an instruction as well, and now only when no mission step has a target (#324)');
