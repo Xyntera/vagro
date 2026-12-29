@@ -3857,7 +3857,16 @@ async function ping() {
          answers with the point it still believes - which belongs to the city the player just left. Snapping to it put a player who
          arrived in Tokyo at their last accepted spot in Kerala, up to 220 units away, sometimes in water, and the next ping then
          accepted that wrong place as the stored one. Skipping this one snapshot is the old behaviour and it is the harmless one. */
-      if (at && at.city && state.city && at.city !== state.city) return;
+      if (at && at.city && state.city && at.city !== state.city) {
+        /* #1510 UNLESS NO JOURNEY IS IN FLIGHT, AND THEN THE CLIENT IS THE ONE THAT IS WRONG. The skip above exists because the arrival
+           ping lands before state.city has moved, so the server's point belongs to the city being left. But a disagreement that
+           persists is not an arrival: it is a client holding a city the server never accepted - the state every player who travelled
+           before #1007 was left in, where the world renders and every ping is refused for ever. Adopting the server's city and loading
+           it is the repair, and the arrival case is excluded by the flag beginJourney sets around its own ping. */
+        if (state._journeyPing) return;
+        if (CITY_DEFS[at.city]) { adoptServerCity(at.city); try { loadCity(at.city, { silent: true }); } catch { /* the next ping still carries the server's city */ } }
+        return;
+      }
       if (at && Number.isFinite(at.x) && Number.isFinite(at.z) && player && g === state._cityGen) { player.x = at.x; player.z = at.z; try { state._positionSnaps = (state._positionSnaps || 0) + 1; } catch (e) {} }
       else return;
     }
@@ -7274,7 +7283,8 @@ async function beginJourney(to, name) {
   let wait = Math.max(0, Number(booked.body.journeySeconds) || 0);
   for (let attempt = 0; attempt < 3; attempt++) {
     if (wait > 0) { say('On your way to ' + place + ' · ' + Math.max(1, Math.ceil(wait / 60)) + ' min'); await new Promise((res) => setTimeout(res, wait * 1000 + 600)); }
-    const arrived = await post('/api/players/' + acc.playerId + '/ping', { tz: -new Date().getTimezoneOffset(), x: 0, z: 0, city: to, travel: token });
+    state._journeyPing = true;
+    const arrived = await post('/api/players/' + acc.playerId + '/ping', { tz: -new Date().getTimezoneOffset(), x: 0, z: 0, city: to, travel: token }).finally(() => { state._journeyPing = false; });
     if (arrived.status === 0) { say('Could not reach ' + place + '. You are still where you were.'); return false; }
     if (arrived.body && arrived.body.positionAccepted !== false) return true;
     wait = Math.max(0, Number(arrived.body && arrived.body.stillTravelling) || 0);
