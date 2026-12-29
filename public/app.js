@@ -1321,8 +1321,15 @@ function goalKeptToday() { try { const s = goalState(); const n = s && s.n ? s.n
    kept today on their phone opened the game on a laptop and saw the pill hollow while the number read kept, which is the retention
    signal failing exactly the player who came back. The server holds `last_day` - the last day that counted, in the player's own day -
    so it is sent with the join and with the ping that changes the streak, and it decides when it is known. */
-function localDayIso() { const d = new Date(), p2 = (n) => (n < 10 ? '0' + n : '' + n); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
-function keptTodayNow() { const k = state._keptDay; if (typeof k === 'string' && k) return k === localDayIso(); return goalKeptToday(); }
+/* #1477e BOTH SIDES OF THE COMPARISON COME FROM THE SERVER. `last_day` was being compared against the browser's date, so a device
+   whose timezone disagreed with the stored offset could be a day out and read open on a day that was kept - the same wrong answer as
+   the device split, by a different route. `today` is the server's own answer for this player. The local counts are an OPTIMISTIC
+   ADD only: they can light the pill the moment a goal lands, and they can never put it out. */
+function keptTodayNow() {
+  if (goalKeptToday()) return true;
+  const k = state._keptDay, t = state._todayDay;
+  return typeof k === 'string' && typeof t === 'string' && !!k && k === t;
+}
 function goalStateFast() { const t = Date.now(); if (!_goalsFast || t - _goalsFastT > 500) { _goalsFast = goalState(); _goalsFastT = t; } return _goalsFast; }
 function bumpGoal(key, city, amt, opts) {
   try {
@@ -3792,7 +3799,7 @@ async function ping() {
        on a join, so the pill was written once per page load and nothing else had to know. `showVisit` stays the one writer of the
        pill: it owns the day count, the cue and the hidden state, and a second writer is how a pill ends up showing a number the
        game does not hold. */
-    if (state.account === account && pr && Number.isFinite(Number(pr.streak)) && Number(pr.streak) !== (state._streakN || 0)) { try { showVisit({ streak: Number(pr.streak), keptDay: pr.keptDay }); } catch (e) {} }
+    if (state.account === account && pr && Number.isFinite(Number(pr.streak)) && Number(pr.streak) !== (state._streakN || 0)) { try { showVisit({ streak: Number(pr.streak), keptDay: pr.keptDay, today: pr.today }); } catch (e) {} }
     if (state.account === account && pr && pr.dropClaimed) { pushToast('Daily drop found! +' + pr.dropClaimed + ' points', 'drop', true); sfxDrop(); resyncPoints(); dropRefresh(); }
     if (state.account !== account) return;
     /* #1424ze THE SNAP. A refused step used to return here, which left the client resending the same point forever, skipping the
@@ -3885,7 +3892,7 @@ function showVisit(v) {
         /* #1477b the pill says with its own shape what the sentence cannot say without nagging: a day counts when a goal is finished
            in it, so while today is still open the pill is hollow and the number reads as held rather than earned. `showVisit` is the
            one writer of this pill, so the state is set here and nowhere else. */
-        try { if (v && typeof v.keptDay === 'string') state._keptDay = v.keptDay; pill.classList.toggle('lk-pill-open', !keptTodayNow()); } catch (e) {} /* #1477 THE RULE CHANGED, SO THE SENTENCE DID. A streak used to count a day you opened the game; it now counts a day you
+        try { if (v && typeof v.keptDay === 'string') state._keptDay = v.keptDay; if (v && typeof v.today === 'string') state._todayDay = v.today; pill.classList.toggle('lk-pill-open', !keptTodayNow()); } catch (e) {} /* #1477 THE RULE CHANGED, SO THE SENTENCE DID. A streak used to count a day you opened the game; it now counts a day you
          finished a goal in, and a player whose number stops growing on a visit deserves the reason where the number is. The pill's
          own title is that place: no new element, no new line on the screen. */
       pill.title = n === 1 ? 'Day one of a streak. A day counts when you finish a goal in it.' : n + ' days in a row. A day counts when you finish a goal in it.'; pill.hidden = false; if (n >= 2 && !state._streakCue) { state._streakCue = 1; sfxStreak(); } /* #506 the cue rides the pill becoming visible, so it cannot fire for a streak the player cannot see */ } else pill.hidden = true; }
@@ -3931,7 +3938,12 @@ async function onCollect(p) {
   const prePoints = state.points; /* #1476 what the counter read before this collect touched it, kept so the resync can be asked whether the server paid for it */
   const cty = state.city, gen = state._cityGen, sync = pickupSetId; // pinned: response handlers must not touch a city the player has since left
   p.alive = false; p.popT = 0; p.label.el.style.display = 'none'; // pop-out below replaces the old instant vanish; label still hides at once
-  fireSparkles(p.x, worldData.groundY() + 1.25, p.z); sfxPickup(); /* #1326 the sparkles have a sound */ /* #1396 NOT covered by the optimistic-credit fix (#1393): bumpGoal writes the day's count to localStorage and it rides the next ping, and no resync reverses it. So a collect that the server never took still counts once against a five-item goal, and that is permanent for the day. Left as it is on purpose - the count is the player's own progress and the server's number for it is the ping, which is not a thing to rewrite from the client - but it is the one optimistic write on this path that #1393 does not reach. */ if (bumpGoal('collect')) state._goalDone = 1; /* #371 goal_done is this session's fifth pickup, not today's total: a player who finished the goal in an earlier session must not read as done here */ state._collected = (state._collected || 0) + 1;
+  fireSparkles(p.x, worldData.groundY() + 1.25, p.z); sfxPickup(); /* #1326 the sparkles have a sound */ /* #1396 NOT covered by the optimistic-credit fix (#1393): bumpGoal writes the day's count to localStorage and it rides the next ping, and no resync reverses it. So a collect that the server never took still counts once against a five-item goal, and that is permanent for the day. Left as it is on purpose - the count is the player's own progress and the server's number for it is the ping, which is not a thing to rewrite from the client - but it is the one optimistic write on this path that #1393 does not reach. */ if (bumpGoal('collect')) { state._goalDone = 1;
+        /* #1477f THE PILL LIGHTS FROM THE COLLECT, NOT A PING LATER. The goal that keeps the day is the one being collected right now,
+           and waiting for the next ping reply to change the number meant a player could be looking at an unlit pill at the exact
+           moment the mechanic exists for. `keptTodayNow` reads the day's own counts, which `bumpGoal` has just written, so this is the
+           same answer the ping will confirm a second later - and the ping can still correct it. */
+        try { const sp = $('streak-pill'); if (sp && !sp.hidden) sp.classList.toggle('lk-pill-open', !keptTodayNow()); } catch (e) {} } /* #371 goal_done is this session's fifth pickup, not today's total: a player who finished the goal in an earlier session must not read as done here */ state._collected = (state._collected || 0) + 1;
       /* #297 the first collect is the handover point: the walk hint has been followed, so it retires and the pill takes
          over; the city goal and the streak were held back on the first screen and come back with it. */
       if (state._collected === 1) {

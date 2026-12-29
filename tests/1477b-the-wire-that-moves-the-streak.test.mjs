@@ -50,6 +50,11 @@ test('one column write, and no path that rewrites the streak wholesale', () => {
   assert.equal(conflict.length, 0, 'no upsert may rewrite the streak: putPlayer runs on seven paths and every one of them would write it');
   const inserts = server.match(/INSERT INTO players \([^)]*streak[^)]*\)/g) || [];
   assert.equal(inserts.length, 1, 'the only other mention is the INSERT column list, which seeds a new row and cannot move an existing number');
+  /* AND THE CALL-SITE COUNT, because a second caller of the single writer leaves every column assertion green:
+     `await store.setStreak(player.id, 999, '2026-01-01')`. The column guard says "one statement"; this says "one caller"; together
+     they say what the design means. */
+  const calls = server.match(/store\.setStreak\(/g) || [];
+  assert.equal(calls.length, 1, 'exactly one caller of the single writer, found ' + calls.length);
   const dotWrites = server.match(/player\.streak\s*=/g) || [];
   assert.equal(dotWrites.length, 1, 'and the in-memory assignment is still the single one in the ping block (a second spelling is not caught here, which is why the column count above is the guard)');
 });
@@ -87,8 +92,14 @@ test('the state rule out-specifies the pill rule that sets the fill', () => {
   };
   const base = '.lk-hud .lk-pill';
   assert.match(css, /\.lk-hud \.lk-pill[^{]*\{[^}]*background:\s*#0e1016\s*!important/, 'the rule the state has to beat is still there and still important');
-  const accent = '#streak-pill::before';
-  const open = '#streak-pill.lk-pill-open::before';
+  /* THE SELECTORS ARE READ OUT OF THE SHEET, not written here. A test that names the two selectors itself is a description of
+     intent: it passes on any CSS at all, because it compares two strings the test just wrote. Parsing them means the assertion moves
+     when the sheet moves, which is the only way it can go red on a demotion. */
+  const openSel = (css.match(/^([#.][^{]*?)\{[^}]*background: transparent; box-shadow: none; \}/m) || [])[1];
+  assert.ok(openSel, 'the open state is a rule in the sheet, and it is the one that turns the accent off');
+  const accentSel = openSel.replace(/\.lk-pill-open/, '');
+  assert.notEqual(accentSel, openSel, 'and it is written as a modifier on the accent selector, so the two are comparable');
+  const accent = accentSel.trim(), open = openSel.trim();
   assert.ok(spec(accent) > spec(base), 'the accent must beat it: ' + spec(accent) + ' vs ' + spec(base));
   assert.ok(spec(open) > spec(accent), 'and the state must beat the accent: ' + spec(open) + ' vs ' + spec(accent));
   assert.match(css, /#streak-pill\.lk-pill-open::before \{ background: transparent; box-shadow: none; \}/, 'the open state is the accent turned off, not a lighter pill');
@@ -99,6 +110,10 @@ test('the kept day comes from the server, not from this browser alone', () => {
      kept, which is the retention signal failing the player who came back. */
   assert.match(server, /keptDay: player\.lastDay \|\| null/, 'the join sends the day the server counts');
   assert.match(server, /streak: streakNow, keptDay: keptDayNow,/, 'and the ping that changes the streak sends it in the same reply');
-  assert.match(app, /if \(typeof k === 'string' && k\) return k === localDayIso\(\);/, 'the pill prefers the server\'s day when it has one');
-  assert.match(app, /if \(v && typeof v\.keptDay === 'string'\) state\._keptDay = v\.keptDay;/, 'and records it where showVisit already runs');
+  assert.match(server, /keptDay: player\.lastDay \|\| null, today \}/, 'the join also sends the server\'s own answer to "which day is it for this player"');
+  assert.match(server, /streak: streakNow, keptDay: keptDayNow, today: todayNow,/, 'and so does the ping that changes the streak');
+  assert.match(app, /const k = state\._keptDay, t = state\._todayDay;/, 'the pill compares two values the SERVER sent, so a device whose clock disagrees cannot read open on a kept day');
+  assert.ok(!/localDayIso/.test(app), 'and the browser date is no longer part of the decision');
+  assert.match(app, /function keptTodayNow\(\) \{\n  if \(goalKeptToday\(\)\) return true;/, 'the local counts are an optimistic ADD: they can light the pill, never put it out');
+  assert.match(app, /sp\.classList\.toggle\('lk-pill-open', !keptTodayNow\(\)\)/, 'and the collect lights it at once rather than waiting for a ping');
 });
