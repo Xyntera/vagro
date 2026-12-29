@@ -1263,7 +1263,15 @@ function initJson(file) {
     async addSocialReport(r) { data.socialReports = data.socialReports || []; data.socialReports.push({ ...r, at: new Date().toISOString() }); save(); },
     async addReport(r) { data.reports = data.reports || []; data.reports.push(r); save(); },
     /* #1498 the dev store keeps the month's minutes too, so a route test can see a restart keep the cap */
-    async voiceUsageGet(month) { return Number((data.voiceUsage || {})[String(month)]) || 0; },
+    /* #1500 a value that is present but not a number is a READ FAILURE, not a zero: the dev store's job is to be the store, and a store
+       that answers 0 for a corrupt row is the same lie as a missing file answered with an empty one. */
+    async voiceUsageGet(month) {
+      const v = (data.voiceUsage || {})[String(month)];
+      if (v === undefined || v === null) return 0;
+      const n = Number(v);
+      if (!Number.isFinite(n)) throw new Error('voiceUsage[' + String(month) + '] is not a number: ' + JSON.stringify(v));
+      return n;
+    },
     async voiceUsageAdd(month, seconds) { const k = String(month), n = Number(seconds); if (!Number.isFinite(n) || n <= 0) return; data.voiceUsage = Object.assign({}, data.voiceUsage || {}, { [k]: (Number((data.voiceUsage || {})[k]) || 0) + n }); save(); },
     async saveGame() {}, async deleteGame() {}, async loadGames() { return []; },
     // stage shows stay in-memory on the dev store: no showStore flag, so the API reports durable: false
@@ -1542,21 +1550,56 @@ const LK_MINUTE_CAP = Math.max(100, Number(process.env.LIVEKIT_MINUTE_CAP) || 35
    a row: read once at boot (below, in the listen callback), incremented where the minutes are counted, and the figure `lkOverCap`
    enforces. `billed_seconds` is there for the provider's own number when it reports one, because our figure is an estimate (members x
    elapsed, capped at 20 s per 10 s tick) and a cap enforced only against our own arithmetic is a cap on our arithmetic. */
-const lkUsage = { month: '', seconds: 0, last: 0 };
+const lkUsage = { month: '', seconds: 0, last: 0, accrued: 0, source: 'memory', readAt: null };
+/* #1500 AN UNKNOWN SPEND IS TREATED AS THE MAXIMUM, NOT THE MINIMUM. #1498 made the month's usage a row so a deploy could not lift the
+   cap, and then left the read fail-OPEN: `voiceUsageGet(...).catch(() => {})` left `lkUsage.seconds` at 0, and `lkOverCap` enforced
+   against 0 for the life of the process. A database blip at boot lifted the cap exactly the way a deploy used to, silently - the same
+   room with a different door. So a read that fails sets the figure to the CAP ITSELF and voice is refused until the store answers, with
+   a backoff retry so it heals without a restart. Being wrong in that direction costs a player voice during a database blip; being wrong
+   in the other direction spends money nobody counted. There is no previous month's figure to carry forward either - on a cold boot there
+   is none, and inventing one would be guessing at the number that decides whether money is spent.
+   `source` says where the figure came from, because a zero nobody can tell is broken is how the last one survived: 'store' is the row,
+   'memory' is a fresh month nothing has persisted yet, 'unknown' is the cap standing in for a read that failed. The cap is written in two
+   places on purpose - the figure itself and the read that hands it out - because a state that says "unknown" must never answer with a
+   number, whichever of the two paths a future edit reaches first. */
+const LK_RETRY_MS = [1000, 2000, 5000, 15000, 60000, 300000];
+function lkUsageLoad(attempt = 0) {
+  const month = new Date().toISOString().slice(0, 7);
+  lkUsage.month = month;
+  let p;
+  try { p = Promise.resolve(store.voiceUsageGet(month)); } catch (err) { p = Promise.reject(err); }
+  p.then((s0) => {
+    /* the store's figure replaces whatever was held, including the sentinel: a count read as a floor would keep a healed cap in force */
+    lkUsage.seconds = Number(s0) || 0;
+    lkUsage.source = 'store';
+    lkUsage.readAt = new Date().toISOString();
+  }).catch((err) => {
+    lkUsage.seconds = LK_MINUTE_CAP * 60;
+    lkUsage.source = 'unknown';
+    lkUsage.readAt = new Date().toISOString();
+    console.log('voice cap: the month\'s usage could not be read (' + str(err, 'message') + ') - refusing voice at the ' + LK_MINUTE_CAP + '-minute cap until the store answers');
+    const wait = LK_RETRY_MS[Math.min(attempt, LK_RETRY_MS.length - 1)];
+    setTimeout(() => lkUsageLoad(attempt + 1), wait).unref();
+  });
+}
 function lkUsageTick(now) {
   if (VOICE_TRANSPORT !== 'livekit') return;
   const month = new Date(now).toISOString().slice(0, 7);
-  if (lkUsage.month !== month) { lkUsage.month = month; lkUsage.seconds = 0; }
+  if (lkUsage.month !== month) { lkUsage.month = month; lkUsage.seconds = 0; lkUsage.accrued = 0; lkUsageLoad(); }
   if (lkUsage.last) {
     let n = 0; for (const m of voiceRooms.values()) n += m.size;
     const add = Math.min(20, (now - lkUsage.last) / 1000) * n;
-    lkUsage.seconds += add;
+    lkUsage.accrued += add;
+    /* #1500 THE DURABLE NUMBER IS A FLOOR, NOT A COUNT: this persist is fire-and-forget, so a database outage drops those seconds for
+       good while memory keeps them, and the next boot resets memory to the store. The store therefore under-reports, which for a cap is
+       the safe direction. Read it as a count and the cap gets trusted more than it should. */
     if (add > 0) store.voiceUsageAdd(month, add).catch(() => { /* a failed persist must not stop the local count */ });
   }
   lkUsage.last = now;
 }
 setInterval(() => lkUsageTick(Date.now()), 10000).unref(); /* count even when nobody polls */
-const lkMinutes = () => Math.round(lkUsage.seconds / 60);
+const lkSeconds = () => (lkUsage.source === 'unknown' ? LK_MINUTE_CAP * 60 : lkUsage.seconds + lkUsage.accrued);
+const lkMinutes = () => Math.round(lkSeconds() / 60);
 const lkOverCap = () => lkMinutes() >= LK_MINUTE_CAP;
 function voiceSweep(now) {
   lkUsageTick(now);
@@ -3431,7 +3474,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
        monitor reading the second number would have concluded there had been no refusals. Persisting them is the better fix and a
        bigger one; this is the cheap half that makes the reading honest - the process says how long it has been counting, so a reader
        can tell "zero refusals" from "zero refusals since 07:16". */
-    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, db, uptimeSeconds: Math.round(process.uptime()), startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(), tzChanges: { total: tzChanges.total, players: tzChanges.byPlayer.size, largestHours: tzChanges.largestHours }, /* #1496 the day is buyable, and this is how the buying shows up */ presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
+    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, db, uptimeSeconds: Math.round(process.uptime()), startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(), tzChanges: { total: tzChanges.total, players: tzChanges.byPlayer.size, largestHours: tzChanges.largestHours }, /* #1496 the day is buyable, and this is how the buying shows up */ presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: pruneState, dbPruneNote: pruneNote(pruneState), dbBackup: backupState, ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: sweepState, /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, voiceUsage: { month: lkUsage.month, seconds: Math.round(lkSeconds()), source: lkUsage.source, readAt: lkUsage.readAt }, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
     if (!db.ok) {
       return send(res, healthStatus(db), { ok: false, ...shared, unmarkedQaNamed: null, note: 'the database did not answer inside the budget; every field above is served from memory, and unmarkedQaNamed is the only one that needs the database, so it is null rather than guessed' });
     }
@@ -3692,8 +3735,7 @@ async function main() {
     console.log(`Vagro (independent recreation) on http://localhost:${server.address().port} - storage: ${store.kind}`);
     /* #1498 the month's minutes are read AT BOOT, not on the first tick: the cap that spends money must be in force from the first
        request a deploy serves. A missing row is a fresh month, not a fresh zero. */
-    { const m0 = new Date().toISOString().slice(0, 7); lkUsage.month = m0;
-      try { store.voiceUsageGet(m0).then((s0) => { const n0 = Number(s0) || 0; if (n0 > lkUsage.seconds) lkUsage.seconds = n0; }).catch(() => { /* the cap must never stop the server */ }); } catch { /* same */ } }
+    lkUsageLoad();
   /* #1424zf the dev store accepts every position claim, because there is no SQL to run. Saying so at boot is the difference between
      an honest limitation and a footgun: a person who reads this line knows the movement gate is not in force here, and nobody can
      mistake a green dev run for evidence about the rule. */
