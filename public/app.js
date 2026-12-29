@@ -1899,26 +1899,21 @@ function armShareSlot(now) {
     return true;
   } catch (e) { return false; }
 }
-/* #1324 a goal that needs someone else there is only offered when someone else is there. "Say hello in chat 0/1" sat in the
-   slot for a player alone in a city - nearly every session in a world this quiet - and the words ask for something the player
-   cannot do in the way they read. Chat is offered from two explorers upward (state._online counts the city, the reader
-   included, and is 1 before the first world poll); when it is skipped the day's rotation hands the slot to "Visit 2 cities" or
-   "Travel 400 m on a vehicle", both of which one player can finish alone. */
-function goalOffered(g) {
-  try {
-    if (g[0] === 'chat') return (state._online || 1) >= 2;
-    /* #1426 A STAMP NEEDS A SPIRE. Two of the forty cities - bogotadowntown and lagosisland - are label-only districts: they have a
-       cathedral in the world but no entry in LANDMARK_NAMES, so nothing there can be stamped (LABEL_ONLY_LANDMARKS, #394), and
-       missionStep already refuses to point at one (#184). The daily line did not: it could ask for a stamp in a district that has
-       none, and the day could never close. Same property as #1338, one goal further - the offered set, the completable set and the
-       counted set are one set. While the city data is still loading the map is empty and this returns true, so the set does not flip
-       at boot. */
-    if (g[0] === 'stamp') {
-      if (!state.city || !LANDMARK_NAMES || !Object.keys(LANDMARK_NAMES).length) return true;
-      return state.city === 'elysiumhub' || !!LANDMARK_NAMES[state.city];
-    }
-    return true;
-  } catch (e) { return g[0] !== 'chat'; }
+/* #1524 THE SET IS THE SERVER'S, AND NOTHING HERE SUBTRACTS A GOAL IT COUNTS. #1324 stopped offering "Say hello in chat" when
+   the player was alone and #1426 stopped offering the stamp in the two label-only districts, so the client's set was smaller than
+   the set `goalRows()` counts on the server (#1521) - and the all-done check and goalsLeft() both read the client's set. A solo
+   player who finished the four they were shown was told "All of today's goals done. See you tomorrow." while the server still had
+   the day open, so the streak was never kept and the panel disagreed with the rows it was drawn from. The panel has drawn the
+   server's five rows since #1522; the set behind it now agrees with them.
+   A goal is not hidden because company is missing. The chat line a solo player sends is stored and the next player reads it, which
+   is what the server counts, so the row is true; what the panel says instead of hiding it is one sentence, from goalAloneNote().
+   The stamp half goes the same way: the server accepts a stamp in any city the player is standing in, so the goal is reachable in
+   a label-only district - it was the client's guidance that was missing, not the goal. */
+function goalOffered() { return true; }
+/* #1524 what the panel says instead of hiding the social row: the truth about the city, once, on the line under the rows. */
+function goalAloneNote() {
+  try { return (state._online || 1) >= 2 ? '' : ' Nobody else is in this city right now; a chat you send is still kept for the next player.'; }
+  catch (e) { return ''; }
 }
 /* #1338 the property #1324 was half of: the goals a player can see, the goals they can complete, and the goals the day
    counts are one set, and it is computed here and nowhere else. The offer filter alone left goalsLeft() and the all-done
@@ -2136,7 +2131,7 @@ function renderGoals() {
     }
     const sub = $('goals-sub');
     if (sub) sub.textContent = (srv.rows.length === 1 ? 'One goal today' : (GOAL_COUNT_WORDS[srv.rows.length] || String(srv.rows.length)) + ' goals today')
-      + '. Counted on the server for ' + srv.day + '. No points are paid for these, they are for fun.';
+      + '. Counted on the server for ' + srv.day + '. No points are paid for these, they are for fun.' + goalAloneNote();
     return;
   }
   const s = goalState(); ul.replaceChildren();
@@ -2183,7 +2178,7 @@ function renderGoals() {
       /* #1408 "to do" is dropped with the count fixed: the rows include ones already done, so the number is the list, not the
          work left. The count and the list are now the same variable. */
       sub.textContent = (drawn === 1 ? 'One goal today' : (GOAL_COUNT_WORDS[drawn] || String(drawn)) + ' goals today')
-        + '. Progress is kept on this device and resets at midnight. No points are paid for these, they are for fun.'; } }
+        + '. Progress is kept on this device and resets at midnight. No points are paid for these, they are for fun.' + goalAloneNote(); } }
 }
 /* Jason J-4: the Menu is taller than a phone screen, so a real fade marks the cut row and disappears at the end of the sheet. */
 function menuFadeSync() {

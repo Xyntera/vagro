@@ -1,21 +1,18 @@
-/* #1426 a daily goal is only offered where it can be finished.
+/* #1426 removed the stamp from the offered set in the two label-only districts (bogotadowntown, lagosisland), because
+   `missionStep()` refuses to point at a spire there (#184) and the day could then ask for something the city cannot show.
 
-   The gap this closes: `goalOffered()` tested exactly one precondition - chat needs two players - and returned true for
-   everything else. Two cities, `bogotadowntown` and `lagosisland`, have no landmark (`LANDMARK_NAMES` covers 38 of the 40
-   cities in `CITY_DEFS`), and `missionStep()` already refuses to point at a stamp there (#184, a label-only district has no spire
-   to chase). So the mission pill was right while the daily line could still say "Stamp a landmark" in a place that has none, and
-   the day could never close.
+   #1524 SUPERSEDED THE HIDING, NOT THE REACHABILITY. The set is the server's now (#1521), and the server's stamp route accepts
+   a stamp in any known city the player is standing in - it checks the city and a 30-minute arrival window, never a landmark -
+   so the goal is reachable in a label-only district; what was missing was the client's guidance to the spire, which #184 fixes
+   on the pill. Subtracting the goal here made the client's set smaller than the set the server counts, which is what #1524 is
+   about: the day closed on the client and stayed open on the server.
 
-   The property is #1338's, one goal further: the offered set, the completable set and the counted set are one set. Fails on the
-   build before the fix, which is the point of it.
-
-   READ THIS BEFORE CHASING A RED: the test pins the whole offered set on purpose, so it also fails when another goal's rule
-   changes - a red here does not always mean the stamp rule broke. The property is worth that price, but the first thing to check
-   is which assertion failed: the stamp one, or the pin on the rest of the set. */
+   READ THIS BEFORE CHASING A RED: the test pins the whole set on purpose, so it also fails when another goal's rule changes. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]];
 
 /* the two functions as shipped, run against a world we control */
@@ -28,19 +25,18 @@ function offeredIn(city, online, landmarks) {
 }
 
 const LM = { mumbai: 'Gateway of India (Mumbai)', delhi: 'India Gate (New Delhi)' };
+const FIVE = ['collect', 'stamp', 'chat', 'city', 'route'];
 
-/* a city with a landmark: the stamp is offered, as before */
-assert.ok(offeredIn('mumbai', 1, LM).includes('stamp'), 'a city with a landmark offers the stamp');
+/* the server is where the stamp is judged, and it does not ask for a landmark */
+const stampRoute = server.slice(server.indexOf("if (action === 'stamp')"), server.indexOf("if (action === 'stamp')") + 3000);
+assert.ok(/CITIES\.some\(c => c\[0\] === city\)/.test(stampRoute), 'the stamp route checks the city is real');
+assert.ok(/citySeenSince/.test(stampRoute), 'and that the player is there');
+assert.ok(!/LANDMARK_NAMES/.test(stampRoute), 'and never whether the city has a landmark: a stamp in a label-only district is accepted');
 
-/* a label-only district: no spire exists, so the day cannot ask for one */
-assert.ok(!offeredIn('lagosisland', 1, LM).includes('stamp'), 'a district with no landmark does not offer the stamp');
-assert.ok(!offeredIn('bogotadowntown', 1, LM).includes('stamp'), 'and neither does the other one');
+/* so the goal stays in the set everywhere, and the client does not subtract it */
+for (const city of ['mumbai', 'elysiumhub', 'lagosisland', 'bogotadowntown']) {
+  assert.deepEqual(offeredIn(city, 1, LM), FIVE, 'the whole set is offered in ' + city + ', alone');
+}
+assert.deepEqual(offeredIn('lagosisland', 2, LM), FIVE, 'and with company, unchanged');
 
-/* the hub is special: it has a spire and is not in LANDMARK_NAMES */
-assert.ok(offeredIn('elysiumhub', 1, LM).includes('stamp'), 'the hub keeps its stamp goal');
-
-/* and nothing else about the set moves */
-assert.deepEqual(offeredIn('lagosisland', 1, LM), ['collect', 'chat'].filter(x => x !== 'chat').concat(['city', 'route']), 'the rest of the set is unchanged in a district');
-assert.deepEqual(offeredIn('mumbai', 2, LM), ['collect', 'stamp', 'chat', 'city', 'route'], 'and unchanged in a city with company');
-
-console.log('1426 stamp reachability: the offered set only asks for a stamp where a landmark exists');
+console.log('1426 stamp reachability: the set keeps the stamp everywhere; the server is what judges a stamp, and it does not ask for a spire');

@@ -1,12 +1,12 @@
-/* #1324 the daily line offered "Say hello in chat 0/1" to a player alone in a city. It is a social goal with no one to hear
-   it, in a world where the presence pill itself hides below two explorers (#367), so the line asked for something the words
-   could not deliver and it held the slot that the daily line and the share invite compete for.
+/* #1324 hid "Say hello in chat" from a player alone in a city, because the words asked for something no one would hear.
 
-   The property this pins: a goal that needs someone else is offered only when someone else is there, and the two places that
-   choose the day's goal both consult it - the held goal and the rotation. Everything else stays offered, so a solo player
-   always has a goal they can finish alone.
+   #1524 SUPERSEDED THAT RULE, and this file now pins the new one rather than deleting the history: the set belongs to the
+   server (#1521 counts all five from kept_days), so the client cannot subtract a goal the server counts. Hiding the chat row
+   made the client's all-done check close a day the server still had open, which is the streak not being kept. What the panel
+   does instead of hiding the row is say, once, that nobody else is here right now (goalAloneNote).
 
-   It fails on 1323: there is no goalOffered and both pickers take any unfinished goal. */
+   What is kept from #1324: the two pickers still consult goalOffered, so there is one place that answers "is this goal in the
+   day's set" - it now answers yes for every goal. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
@@ -17,25 +17,23 @@ assert.ok(at > 0, 'goalOffered exists');
 const body = app.slice(at, app.indexOf('\n}', at) + 2);
 const offered = (g, online) => new Function('state', body + '\nreturn goalOffered;')({ _online: online })(g);
 
-/* the social goal: only with company */
-assert.equal(offered(['chat', 'Say hello in chat', 1], 1), false, 'alone: chat is not offered');
-assert.equal(offered(['chat', 'Say hello in chat', 1], undefined), false, 'and before the first world poll the count is 1, so still alone');
-assert.equal(offered(['chat', 'Say hello in chat', 1], 0), false, 'a zero count is not company either');
-assert.equal(offered(['chat', 'Say hello in chat', 1], 2), true, 'two explorers: offered');
-assert.equal(offered(['chat', 'Say hello in chat', 1], 7), true, 'and with a crowd');
+const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]];
 
-/* everything else is a solo goal and stays offered */
-for (const g of [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]]) {
-  assert.equal(offered(g, 1), true, g[0] + ' is offered alone');
-  assert.equal(offered(g, undefined), true, g[0] + ' is offered before the first poll');
+/* every goal, alone or with company: the set is the server's and the client does not filter it */
+for (const online of [undefined, 0, 1, 2, 7]) {
+  for (const g of GOALS) assert.equal(offered(g, online), true, g[0] + ' stays in the set at online=' + online);
 }
 
-/* a state that throws does not take the line away: the failure direction is the solo goals, not a blank slot */
-assert.equal(new Function('state', body + '\nreturn goalOffered;')(null)(['collect', 'Collect 5 items', 5]), true, 'no state still offers a solo goal');
-assert.equal(new Function('state', body + '\nreturn goalOffered;')(null)(['chat', 'Say hello in chat', 1]), false, 'and never the social one');
+/* a state that throws does not take a goal away */
+assert.equal(new Function('state', body + '\nreturn goalOffered;')(null)(['chat', 'Say hello in chat', 1]), true, 'no state still offers every goal');
 
-/* both pickers consult it: the held goal can be released, and the rotation cannot land on chat alone */
+/* both pickers still consult it: one place answers the question */
 assert.ok(/if \(held && \(s\.n\[held\[0\]\] \|\| 0\) < held\[2\] && goalOffered\(held\)\) pick = held;/.test(app),
-  'the held goal is dropped when it stops being offered');
+  'the held goal is read against the set');
 assert.ok(/for \(const g of order\) if \(\(s\.n\[g\[0\]\] \|\| 0\) < g\[2\] && goalOffered\(g\)\) \{ pick = g; break; \}/.test(app),
-  'the rotation skips a goal that needs company');
+  'and so is the rotation');
+
+/* the replacement for the hidden row: one sentence, where the rows are */
+assert.ok(/function goalAloneNote\(\)/.test(app), 'the panel has a line for a quiet city');
+assert.ok(/Nobody else is in this city right now; a chat you send is still kept for the next player\./.test(app),
+  'and it says what is true rather than hiding the goal');
