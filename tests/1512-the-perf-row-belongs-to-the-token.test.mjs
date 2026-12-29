@@ -31,8 +31,9 @@ test('#1512 the server attributes a perf row only to a player the token proves',
   const nextRoute = server.indexOf("\n  if (req.method === ", i);
   assert.ok(nextRoute > i, 'the route after the perf route was not found, so the route cannot be bounded');
   const route = server.slice(i, nextRoute);
-  assert.match(route, /checkToken\(p\.token, req\.headers\.authorization\)/, 'the route must verify the bearer token against the named player');
+  assert.match(route, /store\.playerByToken\(req\.headers\.authorization\)/, 'the route must resolve the owner from the bearer token');
+  assert.ok(!/body\.playerId/.test(route), 'the body id must not be consulted at all');
   assert.match(route, /playerId: authedId/, 'the row must carry the verified id, not the body id');
-  assert.ok(route.indexOf('checkToken') < route.indexOf('playerId: authedId'), 'the check must come before the attribution');
+  assert.ok(route.indexOf('playerByToken') < route.indexOf('playerId: authedId'), 'the lookup must come before the attribution');
   assert.ok(!/playerId: who \|\| null/.test(route), 'the body id must never reach the row on its own');
 });
