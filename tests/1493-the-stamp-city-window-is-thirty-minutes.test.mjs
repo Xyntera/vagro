@@ -25,7 +25,7 @@ let PORT = 8951 + (process.pid % 9);
 
 async function boot(dataFile) {
   PORT += 1;
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: dataFile, PGSSL: 'false' });
+  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: dataFile, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0' });
   delete env.DATABASE_URL;
   const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
   const B = 'http://127.0.0.1:' + PORT;
@@ -50,9 +50,13 @@ async function agedStamp(minutes) {
     p = { id: b.player.id, auth: Object.assign({ authorization: 'Bearer ' + b.token }, J) };
     other = cities.find((c) => c !== b.player.city);
     assert.ok(other, 'the server offers a second city');
-    /* the arrival record the stamp will be judged against, written by a real ping in the other city */
-    await ping(first.B, p, other, 10);
-    assert.equal(JSON.parse(fs.readFileSync(DATA, 'utf8')).positions[p.id][0].city, other, 'the ping recorded a position in ' + other);
+    /* the arrival record the stamp will be judged against, written by a real arrival in the other city - #1508 the ping cannot change
+       the city, so the arrival is a journey: a ping where the player is, a token, then the ping that carries it */
+    await ping(first.B, p, b.player.city, 0);
+    const to1 = await fetch(first.B + '/api/travel', { method: 'POST', headers: p.auth, body: JSON.stringify({ playerId: p.id, to: other }) }).then((r) => r.json());
+    assert.ok(to1.token, 'a journey to ' + other + ' is issued: ' + JSON.stringify(to1));
+    await fetch(first.B + '/api/players/' + p.id + '/ping', { method: 'POST', headers: p.auth, body: JSON.stringify({ tz: 330, city: other, x: 10, z: 0, travel: to1.token }) });
+    { const rows = JSON.parse(fs.readFileSync(DATA, 'utf8')).positions[p.id]; assert.equal(rows[rows.length - 1].city, other, 'the arrival recorded a position in ' + other); }
   } finally { await first.stop(); }
 
   /* age it in the store's own file, then come back up on the same file */
@@ -64,8 +68,13 @@ async function agedStamp(minutes) {
   try {
     const cities = (await fetch(second.B + '/api/cities').then((r) => r.json())).cities.map((c) => c.id);
     const here = cities.find((c) => c !== other);
-    /* move the player's own city away from the one being stamped, so the `player.city === city` short-circuit cannot answer it */
-    await ping(second.B, p, here, 20);
+    /* move the player's own city away from the one being stamped, so the `player.city === city` short-circuit cannot answer it - again
+       a journey, with a ping in the city being left for the presence the issue condition asks for */
+    /* no fresh ping in `other` here: the presence the issue condition reads is the ARRIVAL row, which is the row this test has just
+       aged - a new ping would write a recent position in `other` and quietly answer the question the test is asking */
+    const to2 = await fetch(second.B + '/api/travel', { method: 'POST', headers: p.auth, body: JSON.stringify({ playerId: p.id, to: here }) }).then((r) => r.json());
+    assert.ok(to2.token, 'a journey to ' + here + ' is issued: ' + JSON.stringify(to2));
+    await fetch(second.B + '/api/players/' + p.id + '/ping', { method: 'POST', headers: p.auth, body: JSON.stringify({ tz: 330, city: here, x: 20, z: 0, travel: to2.token }) });
     const live = JSON.parse(fs.readFileSync(DATA, 'utf8'));
     assert.equal(live.players[p.id].city, here, 'the player is in ' + here + ', not in the city being stamped');
     return await stamp(second.B, p, other);

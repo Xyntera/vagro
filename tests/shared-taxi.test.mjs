@@ -28,7 +28,8 @@ const mkj = B => async (p, o) => { const r = await fetch(B + p, o); return { s: 
 const A = (t, b) => ({ method: 'POST', headers: Object.assign({ authorization: 'Bearer ' + t }, H), body: JSON.stringify(b || {}) });
 const G = t => ({ headers: { authorization: 'Bearer ' + t } });
 const join = (j, n) => j('/api/join', { method: 'POST', headers: H, body: JSON.stringify({ name: n, district: 'none', adult: true }) }).then(r => r.b);
-const ping = (j, p, veh, x) => j('/api/players/' + p.player.id + '/ping', A(p.token, { x, z: 0, dir: 0, moving: false, veh, city: 'paris' }));
+/* #1507 a ping cannot change the city, so every ping here names the city the account already has */
+const ping = (j, p, veh, x) => j('/api/players/' + p.player.id + '/ping', A(p.token, { x, z: 0, dir: 0, moving: false, veh, city: p.player.city }));
 {
   const j = mkj(off.B), a = await join(j, 'RiderOff');
   let r = await j('/api/players/' + a.player.id + '/taxi', G(a.token)); ok(r.s === 200 && r.b.on === false && r.b.open.length === 0, 'off: GET answers on:false, no 404 ' + r.s + JSON.stringify(r.b));
@@ -37,7 +38,7 @@ const ping = (j, p, veh, x) => j('/api/players/' + p.player.id + '/ping', A(p.to
 {
   const j = mkj(on.B), rider = await join(j, 'RiderOn'), drv = await join(j, 'DriverOn'), far = await join(j, 'FarCar');
   const u = p => '/api/players/' + p.player.id + '/taxi';
-  await j('/api/players/' + rider.player.id + '/ping', A(rider.token, { x: 10, z: 0, dir: 0, moving: false, veh: null, city: 'paris' }));
+  await j('/api/players/' + rider.player.id + '/ping', A(rider.token, { x: 10, z: 0, dir: 0, moving: false, veh: null, city: rider.player.city }));
   await ping(j, drv, 'taxi', 30); await ping(j, far, 'car', 20);
   let r = await j(u(rider), A(rider.token, { op: 'request' })); ok(r.s === 200, 'request ok ' + r.s + JSON.stringify(r.b));
   r = await j(u(drv), G(drv.token)); ok(r.s === 200 && r.b.open.length === 1 && r.b.open[0].rider === rider.player.id, 'driver sees request ' + JSON.stringify(r.b));
@@ -62,7 +63,7 @@ const ping = (j, p, veh, x) => j('/api/players/' + p.player.id + '/ping', A(p.to
   const u = p => '/api/players/' + p.player.id + '/taxi';
   const setClock = ms => fs.writeFileSync(CLOCK_FILE, String(ms));
   const reping = async () => {
-    await j('/api/players/' + rider.player.id + '/ping', A(rider.token, { x: 10, z: 0, dir: 0, moving: false, veh: null, city: 'paris' }));
+    await j('/api/players/' + rider.player.id + '/ping', A(rider.token, { x: 10, z: 0, dir: 0, moving: false, veh: null, city: rider.player.city }));
     await ping(j, drv, 'taxi', 30);
   };
   const openOf = async () => (await j(u(drv), G(drv.token))).b.open;

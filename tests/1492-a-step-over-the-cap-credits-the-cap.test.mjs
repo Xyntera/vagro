@@ -28,7 +28,7 @@ const DATA = '/tmp/lk-1492-' + process.pid + '.json';
 const J = { 'content-type': 'application/json' };
 
 async function boot() {
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' });
+  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0' });
   delete env.DATABASE_URL;
   const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
   const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
@@ -87,7 +87,10 @@ test('the first step into a new city credits its distance', async () => {
     const other = cities.find((c) => c !== p.city);
     assert.ok(other, 'the server offers a second city to cross into');
     await ping(B, p, { x: 0, z: 0 });
-    await ping(B, p, Object.assign({ x: 100, z: 0 }, { city: other }));
+    /* #1508 the city change is a journey the server issues; the ping carrying the token is the step into the new city */
+    const t = await fetch(B + '/api/travel', { method: 'POST', headers: p.auth, body: JSON.stringify({ playerId: p.id, to: other }) }).then((r) => r.json());
+    assert.ok(t.token, 'a journey to ' + other + ' is issued: ' + JSON.stringify(t));
+    await ping(B, p, { x: 100, z: 0, city: other, travel: t.token });
     assert.equal(metres(p), 100, 'the step into ' + other + ' credits its 100 m rather than breaking the chain');
   } finally { cleanup(); }
 });

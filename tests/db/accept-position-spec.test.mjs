@@ -129,19 +129,28 @@ test('acceptPosition: the specification', { skip, timeout: 300000 }, async () =>
       const c = await p.ping({ x: 2000, z: 0 });
       assert.equal(c.body.positionAccepted, false, '5. two minutes of silence does not buy 2000 units: the allowance stops growing at sixty seconds'); }
 
-    /* 6. THE ARRIVAL CASE: a different city two seconds after the last accepted point is ACCEPTED */
+    /* 6. A DIFFERENT CITY TWO SECONDS AFTER THE LAST ACCEPTED POINT IS REFUSED (#1507).
+       These two blocks used to assert the opposite, and they were the tests that would have kept the teleport alive: a ping naming
+       another city was accepted at any distance AND reset the movement anchor with it, so one request from Kerala to Tokyo's origin
+       defeated the whole gate. The route refuses before it reaches here, and the SQL no longer has the branch that accepted it - so
+       what is driven now is the refusal, including that the stored point and city do not move. */
     { const p = await fresh(); await p.ping({ x: 0, z: 0 }); await sleep(2000);
+      const before = await p.row();
       const r = await p.ping({ x: 5, z: 5, city: 'mumbai' });
-      assert.notEqual(r.body.positionAccepted, false, '6. THE ARRIVAL PING IS ACCEPTED - this is the test that would have caught tonight');
+      assert.equal(r.body.positionAccepted, false, '6. a ping naming another city is refused');
+      assert.equal(r.body.at && r.body.at.city, before.last_city, '6. and the refusal names the city the server believes');
       const row = await p.row();
-      assert.equal(row.last_city, 'mumbai', '6. and the new city is stored'); }
+      assert.equal(row.last_city, before.last_city, '6. the stored city did not move'); }
 
-    /* 7. a city change over a large distance is accepted, and the stored point is the new one */
+    /* 7. AND THE ANCHOR DOES NOT RESET: the refused point is not where the next step is measured from */
     { const p = await fresh(); await p.ping({ x: 0, z: 0 }); await sleep(1200);
+      const before = await p.row();
       const r = await p.ping({ x: 90, z: -60, city: 'delhi' });
-      assert.notEqual(r.body.positionAccepted, false, '7. a city change is not a teleport');
+      assert.equal(r.body.positionAccepted, false, '7. a city change over a distance is refused, not accepted as a teleport');
       const row = await p.row();
-      assert.equal(Number(row.last_x), 90); assert.equal(Number(row.last_z), -60); assert.equal(row.last_city, 'delhi', '7. the stored point and city are the new ones'); }
+      assert.equal(Number(row.last_x), Number(before.last_x), '7. the stored x is still the last accepted point, so the anchor did not reset');
+      assert.equal(Number(row.last_z), Number(before.last_z), '7. nor z');
+      assert.equal(row.last_city, before.last_city, '7. nor the city'); }
 
     /* 8. the vehicle class reaches the statement: 30 units in a second refused for a bicycle, accepted for a supercar */
     { const p = await fresh(); await p.ping({ x: 0, z: 0 }); await sleep(1000);
