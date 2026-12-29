@@ -114,6 +114,13 @@ test('the kept day comes from the server, not from this browser alone', () => {
   assert.match(server, /streak: streakNow, keptDay: keptDayNow, today: todayNow,/, 'and so does the ping that changes the streak');
   assert.match(app, /const k = state\._keptDay, t = state\._todayDay;/, 'the pill compares two values the SERVER sent, so a device whose clock disagrees cannot read open on a kept day');
   assert.ok(!/localDayIso/.test(app), 'and the browser date is no longer part of the decision');
-  assert.match(app, /function keptTodayNow\(\) \{\n  if \(goalKeptToday\(\)\) return true;/, 'the local counts are an optimistic ADD: they can light the pill, never put it out');
+  /* #1479 THIS ASSERTION PINNED THE DEFECT. It required `goalKeptToday()` to be the FIRST line of `keptTodayNow`, and that order is
+     what let a REFUSED collect keep the day: the local count returned true before any server value was read, so the pill showed kept
+     on a tap that was never awarded, and the same count rode the next ping up as `kept: 1`. The property is the other way round: the
+     server's record decides, and the local count may only light the pill inside a bounded window that a refusal closes. */
+  assert.match(app, /if \(known && k === t\) return true;/, 'the server\'s record of a kept day is the answer');
+  assert.match(app, /const fresh = _keptOptimisticAt && Date\.now\(\) - _keptOptimisticAt < KEPT_OPTIMISTIC_MS;/, 'the local count may light the pill only inside a bounded window');
+  assert.ok(!/function keptTodayNow\(\) \{\n  if \(goalKeptToday\(\)\) return true;/.test(app), 'and never as the answer on its own - that order is what let a refused collect keep the day');
+  assert.match(app, /if \(st\) refuseCollectCredit\(\);/, 'a refused collect puts the day back rather than letting the credit age out');
   assert.match(app, /sp\.classList\.toggle\('lk-pill-open', !keptTodayNow\(\)\)/, 'and the collect lights it at once rather than waiting for a ping');
 });
