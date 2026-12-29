@@ -22,7 +22,9 @@ const netAt = body.indexOf('else if (!st) {');
 assert.ok(netAt > 0, 'the no-answer branch exists');
 
 /* the branch puts the pickup back the way a respawn does, not by half */
-const net = body.slice(netAt, body.indexOf('await resyncPoints()', netAt));
+/* #1476 the slice has to stop at the NEXT branch, not at the resync: the status branch that follows this one legitimately has a
+   refusal of its own ("did not go through"), and reading to the resync pulled it into this branch's evidence. */
+const net = body.slice(netAt, body.indexOf('else if (st !== 429) {', netAt));
 /* #1470 the restore is one function now, because a second branch needed it: a status the client has no sentence for (400, 404,
    500) also leaves the item in the world, and a copy of these five lines in that branch is how one of them ends up half done. The
    property this test has always asserted is unchanged - the pickup comes back the way a respawn does, not by half - so the
@@ -36,7 +38,13 @@ assert.match(restore, /p\.model\.scale\.set\(\.25, \.25, \.25\)/, 'and it grows 
 assert.match(restore, /p\.growT = 0/, 'through the same grow-in a respawn uses');
 assert.match(restore, /p\.label\.el\.style\.display = 'block'/, 'and its label comes back');
 assert.match(net, /state\.apiDown = true/, 'the session is marked as offline');
-assert.match(net, /refuse\('Not saved - you are offline\./, 'and the player is told once, as a refusal');
+/* #1476 THE SENTENCE LEFT THIS BRANCH, and the reason is that it was not always true here. A reply that never came back means the
+   request went out and the answer did not; measured on production with the reply dropped at the transport, the resync returned the
+   server's HIGHER total, so the server had paid for a collect this branch was calling "Not saved". The branch still restores the gem
+   and holds the loop - which is what this test is for - and it now leaves the outcome unanswered for the resync below it. The words
+   live there, and tests/1476 pins which sentence each case earns. */
+assert.match(net, /state\._collectUnconfirmed = \{ seq: collectSeq/, 'the outcome is left unanswered, for the resync to answer');
+assert.doesNotMatch(net, /refuse\(/, 'and nothing is said here, because nothing here knows whether it saved');
 
 /* #1382b the rig found what the code could not: a restored gem under the player's feet is collected again on the next frame,
    so the counter ran 15 -> 440 in under three seconds and the goal completed off collects that never happened. The guard has
