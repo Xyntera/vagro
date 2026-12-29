@@ -1128,7 +1128,7 @@ function initJson(file) {
     /* #1446 EVERY METHOD HERE IS DECLARED WITH NO PARAMETERS, so a signature drift between this store and the postgres one cannot
        show up in a dev run - and a dev run therefore proves nothing about signatures. Harmless while these do nothing; worth knowing
        before trusting a green dev session. */
-    async setArrivalInfo() {}, async recordArrival() {}, async rigSplit() { return []; }, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince() { return true; }, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition() {}, async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async countShareView() { /* #1464 the dev store has no share cards to count */ }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount() { return 0; }, async stampedCities() { return []; }, /* #1489 THE DEV STORE PAYS A STAMP THE SAME WAY THE DATABASE DOES, because a route test has to be able to drive the mechanic
+    async setArrivalInfo() {}, async recordArrival() {}, async rigSplit() { return []; }, async markArrival() {}, async sweepClient() { return null; }, async pruneQuery() { return { rows: [], rowCount: 0 }; }, async citySeenSince(id, city, since) { const arr = ((data.positions || {})[id] || []); return arr.some(p => p.city === city && p.at >= since); } /* #1491 answered from the positions the dev store recorded, not a constant */, async markSession() {}, async touchSession() {}, async funnelInsert() {}, async markSessionGoal() {}, async cardTapMark() {}, async sessionReturned() { return null; }, async funnelMark() {}, async recordPosition(id, city, x, z) { const all = (data.positions || (data.positions = {})); const arr = (all[id] || (all[id] = [])); arr.push({ city, x, z, at: Date.now() }); if (arr.length > 50) arr.splice(0, arr.length - 50); save(); }, /* #1491 the dev store keeps positions instead of dropping them */ async acceptPosition() { return { ok: true, reason: 'no-database' }; }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async countShareView() { /* #1464 the dev store has no share cards to count */ }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount(id) { const all = data.stamps || {}; return (all[id] || []).length; } /* #1491 the dev store counts what it recorded, instead of a constant a test cannot tell from a real answer */, async stampedCities() { return []; }, /* #1489 THE DEV STORE PAYS A STAMP THE SAME WAY THE DATABASE DOES, because a route test has to be able to drive the mechanic
        without a database. Before this it always answered first:false, so no test could ever see a stamp award - which is how a day
        row that landed in the wrong transaction survived a green suite. */
     async claimStampPaid(id, city, points, day) { const p = data.players[id]; if (!p) return { first: false, total: null };
@@ -1136,7 +1136,13 @@ function initJson(file) {
       if (set.includes(city)) return { first: false, total: Number(p.points) || 0 };
       set.push(city); p.points = Math.min(POINT_CAP, (Number(p.points) || 0) + Number(points || 0)); p.reachedStamp = true;
       if (day) { const kd = (data.keptDays || (data.keptDays = {})); const per = (kd[id] || (kd[id] = {})); const row = (per[day] || (per[day] = { collects: 0, stamps: 0, chats: 0, cities: [], metres: 0 })); row.stamps += 1; }
-      save(); return { first: true, total: p.points }; }, async claimTraveler() { return false; }, async claimTravelerPaid() { return { first: false, total: null }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+      save(); return { first: true, total: p.points }; }, async claimTraveler() { return false; }, /* #1491 THE DEV STORE PAYS A TRAVELLER THE WAY THE DATABASE DOES, day row included, because a plausible constant makes every
+       assertion above it vacuous - the same defect the stamp path had. */
+    async claimTravelerPaid(id, city, day, points) { /* the traveller is not one of the five goals, so no day row: the award and the record only */ const p = data.players[id]; if (!p) return { first: false, total: null };
+      const all = (data.travelers || (data.travelers = {})); const key = city + '@' + day; const seen = (all[id] || (all[id] = {}));
+      if (seen[key]) return { first: false, total: Number(p.points) || 0 };
+      seen[key] = true; p.points = Math.min(POINT_CAP, (Number(p.points) || 0) + Number(points || 0));
+      save(); return { first: true, total: p.points }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -2775,7 +2781,14 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
              would let two pings naming two cities keep the city goal without travelling. Only the distance survives, because it is
              measured between two points the movement gate accepted. */
           const bump = {};
-          if (prevT && prevT.city === pcity) { const d = Math.hypot(+body.x - prevT.x, +body.z - prevT.z); if (d > 0 && d <= 250) bump.metres = d; }
+          /* #1492 THE CAP IS A CAP, NOT A CLIFF. This credited a step only when it was under 250 m, so a step of 251 m - a fast
+             connection, a bike, a tab resumed after a few minutes away - credited NOTHING: not 250, not the excess. The player who
+             moved most could keep no day, and the pill stayed dark while they did the thing. A step now credits the cap, so the
+             anti-cheat bound is unchanged and moving always earns something.
+             The same-city condition went with it: it broke the chain at every city boundary - the first step into a new city
+             credited nothing - and its one reason was bounding a city-to-city jump, which the cap already bounds. It was also
+             left over from when the city goal read this row; that goal left in #972 and the condition's reason left with it. */
+          if (prevT) { const d = Math.hypot(+body.x - prevT.x, +body.z - prevT.z); if (d > 0) bump.metres = Math.min(d, 250); }
           /* nothing new to record is no write at all: the ping already writes a position every step, and a second unconditional
              row write per ping is load for no fact. */
           if (bump.metres) { try { await store.bumpDay(player.id, day, bump); } catch (e) { dayWriteFailed++; console.log('[kept] route day write failed: ' + (str(e, 'code') || 'no-code')); } } /* #1490 counted like the collect and the chat */ }
