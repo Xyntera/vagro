@@ -26,7 +26,8 @@ test('outfit', async t => {
   r = await j('/api/players/' + id + '/look', { method: 'PATCH', headers: H, body: '{"outfit":3}' }); ok(r.s === 401, 'no token 401');
   r = await join(); ok(JSON.stringify(r.b.player.look) === JSON.stringify({ preset: 0, skin: 3, hair: 0, hairColor: 0 }), 'join without look = old default');
   r = await join({ preset: 99, skin: -5, junk: 'x'.repeat(5000) }); ok(JSON.stringify(r.b.player.look) === JSON.stringify({ preset: 0, skin: 3, hair: 0, hairColor: 0 }), 'join with invalid look falls back to defaults: ' + JSON.stringify(r.b.player.look));
-  r = await j('/api/world?city=kerala'); ok(r.s === 200, 'world ok');
+  /* #1520 the world read requires the caller's own token now: it returns other players' positions */
+  r = await j('/api/world?city=kerala&near=' + id, { headers: { authorization: 'Bearer ' + tok } }); ok(r.s === 200, 'world ok');
   // mixed old/new clients: an old client PATCHes only its 4 fields; it must not erase the new outfit
   await patch({ outfit: 6, outfitVar: 1 });
   r = await patch({ preset: 2, skin: 1, hair: 4, hairColor: 2 }); L2 = r.b.player.look;
@@ -34,6 +35,6 @@ test('outfit', async t => {
   r = await patch({ outfit: 0, outfitVar: 0 }); ok(r.b.player.look.outfit === 0 && r.b.player.look.hair === 4, 'new client can set Everyday (outfit 0) again');
   r = await j('/api/players/' + id + '/look', { method: 'PATCH', headers: Object.assign({ authorization: 'Bearer ' + tok }, H), body: JSON.stringify({ preset: 1 }) }); ok(r.b.player.look.preset === 1, 'single-field patch ok');
   await j('/api/players/' + id + '/ping', { method: 'POST', headers: Object.assign({ authorization: 'Bearer ' + tok }, H), body: JSON.stringify({ x: 1, z: 1, dir: 0, city: 'kerala' }) });
-  const w2 = await j('/api/world?city=kerala'); const me = w2.b.players.find(p => p.id === id); ok(me && me.look.preset === 1 && me.look.outfit === 0, 'world view shows persisted look');
+  const w2 = await j('/api/world?city=kerala&near=' + id, { headers: { authorization: 'Bearer ' + tok } }); const me = w2.b.players.find(p => p.id === id); ok(me && me.look.preset === 1 && me.look.outfit === 0, 'world view shows persisted look');
   console.log('pass', pass, 'fail', fail); assert.equal(fail, 0);
 });
