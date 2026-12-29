@@ -32,7 +32,12 @@ function visitStreak(prevStreak, prevDay, today) {
 function keptDay(prevStreak, prevDay, today, keptToday) {
   const prev = Number(prevStreak) || 0;
   if (!keptToday) return { streak: prev, changed: false };                 // nothing finished today, so today does not count yet
-  if (prevDay === today) return { streak: Math.max(1, prev), changed: prev < 1 }; // already counted today
+  /* #1477a A STORED DAY AHEAD OF TODAY IS NOT A GAP. A player who travels west, or crosses a date line, can have a `last_day` that is
+     later than the day their clock now reports - and the gap branch below would read that as a broken streak and reset it to one,
+     punishing exactly the person we are trying to win back for crossing a line. `>=` rather than `===`: leave the number where it
+     is, write nothing, and let the next real day resolve it. This is pre-existing in `visitStreak` above, and it is fixed here rather
+     than there because this file now owns the arithmetic the streak is made of. */
+  if (prevDay >= today) return { streak: Math.max(1, prev), changed: prev < 1 }; // already counted, or the clock moved back
   if (prevDay === dayBefore(today)) return { streak: prev + 1, changed: true };   // yesterday counted and today does: it grows
   return { streak: 1, changed: true };                                     // a gap: the streak starts again at one
 }
