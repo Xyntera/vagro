@@ -13,17 +13,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
-const dir = new URL('../ops/rig/', import.meta.url);
-const files = readdirSync(dir).filter((f) => f.endsWith('.mjs'));
+/* THE SWEEP IS ALL OF `ops/`, NOT THE FOLDER THE RIGS HAPPEN TO LIVE IN TODAY. Scoping it to `ops/rig/` would have made the guard
+   true for the eight rigs someone named and silent for the ninth written somewhere else, which is the same shape of fix as the bug:
+   it stops at the edge of the evidence. A driver is a file that opens a devtools WebSocket, wherever it sits. */
+const root = new URL('../ops/', import.meta.url);
+const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+  const u = new URL(e.name + (e.isDirectory() ? '/' : ''), d);
+  if (e.isDirectory()) return walk(u);
+  return /\.(mjs|js|sh)$/.test(e.name) ? [{ name: new URL(e.name, d).pathname.split('/ops/').pop(), src: readFileSync(u, 'utf8') }] : [];
+});
+const files = walk(root);
 
 test('every rig that drives a page sends the marking headers', () => {
   const drivers = [];
-  for (const f of files) {
-    const src = readFileSync(new URL(f, dir), 'utf8');
+  for (const { name, src } of files) {
     if (!/new WebSocket\(/.test(src)) continue;          // not a CDP driver: it cannot open a page
-    drivers.push({ f, marks: /markHeaders\(/.test(src) || /markTarget\(/.test(src) });
+    drivers.push({ f: name, marks: /markHeaders\(/.test(src) || /markTarget\(/.test(src) });
   }
-  assert.ok(drivers.length >= 3, 'the sweep found the rigs it is meant to check, found ' + drivers.length);
+  assert.ok(drivers.length >= 3, 'the sweep found the drivers it is meant to check, found ' + drivers.length);
   const unmarked = drivers.filter((d) => !d.marks).map((d) => d.f);
   assert.deepEqual(unmarked, [], 'a rig that joins without a marker puts its accounts in the real population: ' + unmarked.join(', '));
 });
