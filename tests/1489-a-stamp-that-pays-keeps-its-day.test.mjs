@@ -38,6 +38,9 @@ test('a stamp that pays keeps the day it was paid in', async () => {
     const joined = await fetch(B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'Stamp' + Math.random().toString(36).slice(2, 6), district: 'none', adult: true, tz: 330 }) }).then((r) => r.json());
     const id = joined.player.id, city = joined.player.city;
     const auth = Object.assign({ authorization: 'Bearer ' + joined.token }, J);
+    /* the player has to be in the city to stamp it, and now the dev store answers that question from the positions it recorded
+       rather than from a constant `true` - so the test pings first, which is what a player does. */
+    await fetch(B + '/api/players/' + id + '/ping', { method: 'POST', headers: auth, body: JSON.stringify({ tz: 330, x: 0, z: 0, city }) }).then((r) => r.json());
     const stamp = await fetch(B + '/api/players/' + id + '/stamp', { method: 'POST', headers: auth, body: JSON.stringify({ city }) }).then((r) => r.json());
     assert.equal(stamp.awarded, 120, 'the stamp paid: ' + JSON.stringify(stamp));
 
