@@ -3875,7 +3875,11 @@ function showVisit(v) {
          a second session resumed, and the streak pill - the only thing on that screen that says they were here before - waited for
          their first pickup. It now shows from the first frame for a player who has stamped before this session (_fgStamp), which is
          the same flag the phone chip already reads for exactly this case. No new words: the pill and its sentence already exist. */
-      if (n >= 1 && (firstCollected() || state._fgStamp)) { pill.textContent = n + ' day streak'; /* #1477 THE RULE CHANGED, SO THE SENTENCE DID. A streak used to count a day you opened the game; it now counts a day you
+      if (n >= 1 && (firstCollected() || state._fgStamp)) { pill.textContent = n + ' day streak';
+        /* #1477b the pill says with its own shape what the sentence cannot say without nagging: a day counts when a goal is finished
+           in it, so while today is still open the pill is hollow and the number reads as held rather than earned. `showVisit` is the
+           one writer of this pill, so the state is set here and nowhere else. */
+        try { pill.classList.toggle('lk-pill-open', !goalKeptToday()); } catch (e) {} /* #1477 THE RULE CHANGED, SO THE SENTENCE DID. A streak used to count a day you opened the game; it now counts a day you
          finished a goal in, and a player whose number stops growing on a visit deserves the reason where the number is. The pill's
          own title is that place: no new element, no new line on the screen. */
       pill.title = n === 1 ? 'Day one of a streak. A day counts when you finish a goal in it.' : n + ' days in a row. A day counts when you finish a goal in it.'; pill.hidden = false; if (n >= 2 && !state._streakCue) { state._streakCue = 1; sfxStreak(); } /* #506 the cue rides the pill becoming visible, so it cannot fire for a streak the player cannot see */ } else pill.hidden = true; }
