@@ -9,6 +9,7 @@
 #   2. It refuses on the DESTINATION, before git is invoked, so a typo cannot depend on a hook being installed and executable.
 set -eu
 ref="${1:-}"; [ -n "$ref" ] || { echo "usage: ops/deploy/push.sh <branch> [git push args...]" >&2; exit 2; }
+shift # the branch is the refspec, so it must not also arrive through "$@"
 case "$ref" in
   main|refs/heads/main|refs/heads/main:*|*:refs/heads/main|*:main)
     echo "push.sh: refusing to push to main. Land it on a branch, run the gate, then merge (ops/deploy/merge-pr.sh)." >&2
