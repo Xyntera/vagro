@@ -41,7 +41,7 @@ const RESYNC_FAIL = process.env.RIG_RESYNC_FAIL !== '0';
 /* #1473 A COLLECT THAT PAYS AND LOSES ITS ANSWER (#924). The two modes above fail the REQUEST, so the server never writes. This one
    fails the RESPONSE: the request reaches the server, the payout is written, and the reply is dropped on the way back. That is the
    only way to produce the case the client cannot tell apart from being offline - and the case where "Not saved" may be a lie. */
-const FAIL_MODE = process.env.RIG_COLLECT_FAIL || 'request';
+const FAIL_MODE = process.env.RIG_COLLECT_FAIL || 'request'; /* 'request' (a status, request stage) | 'response' (server paid, reply lost) | 'drop' (server never saw it, no status) */
 const TAG = 'cf' + Date.now().toString(36).slice(-5);
 const PORT = 9300 + Math.floor(Math.random() * 400);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -152,7 +152,14 @@ ws.onmessage = (m) => {
     const isPlayerRead = /\/api\/players\/[^/?]+$/.test(url) && msg.params.request.method === 'GET';
     if (!armed || !(isCollect || isPlayerRead)) { send('Fetch.continueRequest', { requestId: msg.params.requestId }, sessionId).catch((e) => hookErr.push('continue ' + str(e, 'message').slice(0, 40))); return; }
     if (isCollect && STATUS === 0) { send('Fetch.continueRequest', { requestId: msg.params.requestId }, sessionId).catch((e) => hookErr.push('continue ' + str(e, 'message').slice(0, 40))); return; }
-    if (isCollect) {
+    if (isCollect && FAIL_MODE === 'drop') {
+      /* #1476b THE OTHER HALF OF "COULD NOT CONFIRM": A COLLECT THE SERVER NEVER SAW. In response mode the server answers and the
+         reply is lost, so the server PAID and the client cannot tell. This mode fails the request at the transport, so the server
+         never paid and the client still has no status - which is the only shape that reaches the "did not go through" sentence with
+         a resync that succeeds. Same client branch, opposite truth, and until this existed only the paid side had a frame. */
+      send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }, sessionId)
+        .then(() => { refused++; attemptTimes.push(Date.now() - T0); }).catch((e) => hookErr.push('fail-drop ' + str(e, 'message').slice(0, 40)));
+    } else if (isCollect) {
       const body = Buffer.from(JSON.stringify({ error: STATUS === 429 ? 'collecting too fast' : 'someone got there first' })).toString('base64');
       send('Fetch.fulfillRequest', { requestId: msg.params.requestId, responseCode: STATUS, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body }, sessionId)
         .then(() => { refused++; attemptTimes.push(Date.now() - T0); }).catch((e) => hookErr.push('fulfil ' + str(e, 'message').slice(0, 40)));
@@ -275,7 +282,12 @@ const passthrough = STATUS === 0 && FAIL_MODE !== 'response';
 check(paused >= 1, 'the interception caught the collect (paused ' + paused + ', pattern ' + pattern + ')');
 check(hookErr.length === 0, 'every interception was answered rather than left hanging (err=' + JSON.stringify(hookErr) + ')');
 if (!passthrough) {
-  check(refused >= 1, FAIL_MODE === 'response' ? 'the collect\'s RESPONSE was dropped after the server answered (dropped ' + refused + ')' : 'the collect was answered with ' + STATUS + ' (refused ' + refused + ')');
+  /* #1476b THE LABEL SAYS WHAT HAPPENED, NOT WHAT THE DEFAULT MODE DOES. In 'drop' the collect was failed at the transport and the
+     server never saw it; the old line printed "the collect was answered with 409", which is the request-stage sentence and was false
+     of the run it was printed on. */
+  check(refused >= 1, FAIL_MODE === 'response' ? 'the collect\'s RESPONSE was dropped after the server answered (dropped ' + refused + ')'
+    : FAIL_MODE === 'drop' ? 'the collect was failed at the transport, so the server never saw it (dropped ' + refused + ')'
+    : 'the collect was answered with ' + STATUS + ' (refused ' + refused + ')');
   /* #1470a THE COUNT THAT MADE THE DELAY NECESSARY, as a check rather than a note: a restored gem the frame loop can collect again
      immediately turns one refused collect into one per frame (45 in 12 s on the build that restored it at once). A fix that puts the
      gem back without a hold goes red here, which is the whole point of measuring the attempts and not only the outcome. */
