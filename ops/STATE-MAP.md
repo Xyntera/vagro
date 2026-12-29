@@ -57,7 +57,7 @@ has to be (c), because once something can be bought or minted, "the client says 
 | Landmark visits (`facts.visits`) | server | the coordinates | **yes** - counted from accepted points | nothing |
 | Which vehicle you are riding (`pos.veh`) | server | **yes, the body** | **no** | the vehicle, from an owned list, at the moment it is mounted |
 | Pilot badge (`facts.flew`) | server | **yes, the body** | **no** | server-side evidence of flight, at the moment of the flight |
-| The player's day (`tz`) | server | **yes, the body** | **no** | a stored offset bound at join, changed only by an authenticated route |
+| The player's day (`tz`) | server | **yes, the body, ONCE** | **no** | recorded at join and never changed since #1503; a ping that claims a different offset is ignored, so the boundary cannot move |
 | Vehicles owned | **nobody** | - | - | the acquisition path in the client, which has not been located; the server would learn it when a vehicle is acquired |
 | Items / gems | **no such state** | - | - | nothing to own: `ITEMS` is a price table and a collect pays points immediately |
 | Currency | server | no | **yes** - points only, no coins, no gems, no in-game wallet | nothing |
@@ -76,8 +76,11 @@ has to be (c), because once something can be bought or minted, "the client says 
 2. **`pos.veh` - the speed class the movement gate enforces.** Written from the ping body and read by `speedFor(body.veh)` at the
    ping and the collect. Since #982 a missing or unknown vehicle is walking, which bounds the damage, but a client that names a
    supercar it does not own is still judged at 24 m/s.
-3. **`tz` - the day boundary.** Not spendable, and it is the one (b) row that moves a *day*: the streak the retention work reads is
-   cut by an offset the client sends.
+3. **`tz` - the day boundary.** Not spendable. It used to be the one (b) row that moves a *day*: the client sent an offset on every
+   ping and the streak the retention work reads was cut by it, so two days could be banked 61 seconds apart and a skipped one repaired.
+   Since #1503 the offset is recorded once at join and never changes: with a fixed offset `dayOf(t + o)` steps exactly 24 hours apart,
+   so at most one streak day is reachable per 24 real hours whatever offset the client picked. What the client still chooses is WHERE
+   the boundary falls, once, and that is a choice every daily reset in the industry offers.
 
 ## The (a) row
 
