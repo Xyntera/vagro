@@ -52,6 +52,10 @@ test('a session reports its frame times once, and health carries the aggregate',
     const stored = JSON.parse(fs.readFileSync(DATA, 'utf8')).clientPerf;
     assert.equal(stored.length, 1, 'exactly one row was written: ' + stored.length);
     assert.equal(stored[0].median, 16.7, 'and it is the number that was sent: ' + stored[0].median);
+    /* #1510 the sha comes from the server's own build, not from a client global that nothing sets */
+    const running = (await fetch(B + '/api/health').then((r) => r.json())).build.builtFrom;
+    assert.ok(running, 'the server names its own build: ' + running);
+    assert.equal(stored[0].sha, running, 'and the row carries that sha, not the one the client claimed (abc123): ' + stored[0].sha);
 
     /* #1510 A ROW THAT CANNOT BE PRODUCED BY A PLAYER IS NOT A PLAYER NUMBER. The first two rows in production were a headless browser
        at 1600x813 with dpr 1, and every agent that measures the live build will produce rows of exactly that kind. They are marked and
