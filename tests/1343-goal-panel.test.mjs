@@ -12,7 +12,10 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
 const at = app.indexOf('function renderGoals(');
 assert.ok(at > 0, 'the panel still renders');
-const body = app.slice(at, app.indexOf('\n}', at) + 2);
+/* #1522 the panel has two branches now (the server rows, and the client list before the first reply), so the body runs to the
+   next top-level function rather than to the first closing brace. */
+const _nextFn = app.indexOf('\nfunction ', at + 10);
+const body = app.slice(at, _nextFn > at ? _nextFn : app.length);
 
 assert.ok(/goalsOffered\(\)/.test(body), 'the panel reads the offered set');
 assert.ok(/offeredKeys\.has\(k\)/.test(body), 'per row');

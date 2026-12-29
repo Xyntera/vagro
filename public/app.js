@@ -2120,7 +2120,26 @@ setInterval(() => {
 }, 1000);
 setInterval(() => { try { const fg = $('first-goal'); if (fg) syncFirstGoal(); } catch (e) {} }, 700); /* #1424zh the !fg.hidden guard meant a pill that stood down for the collect step could never come back: the mission moved on and the pill stayed hidden. Visibility is syncFirstGoal's to decide, so ask it every tick. */ /* #281 the pill only repainted when the landmark distance changed, so a stale count (a spawn showing 191 m instead of 9 m) could sit there indefinitely */
 function renderGoals() {
-  const s = goalState(), ul = $('goal-list'); ul.replaceChildren();
+  const ul = $('goal-list');
+  /* #1522 ONE SOURCE: the rows the server counted, when it has answered. The client's own list is the fallback only for the window
+     before the first ping reply, when there is nothing to be inconsistent with yet. */
+  const srv = state._serverGoals;
+  if (srv && Array.isArray(srv.rows) && srv.rows.length) {
+    ul.replaceChildren();
+    const feat = (state._dailyKey && srv.rows.some(r => r.key === state._dailyKey)) ? state._dailyKey : null;
+    for (const g of srv.rows) {
+      const li = document.createElement('li'); li.className = 'gl-item' + (g.done ? ' is-done' : '') + (g.key === feat ? ' is-today' : '');
+      const t = document.createElement('span'); t.textContent = g.label;
+      const c = document.createElement('b'); c.textContent = g.done ? 'Done' : g.n + '/' + g.need;
+      const bar = document.createElement('i'); bar.style.setProperty('--p', Math.round((g.done ? g.need : g.n) / g.need * 100) + '%');
+      li.append(t, c, bar); ul.append(li);
+    }
+    const sub = $('goals-sub');
+    if (sub) sub.textContent = (srv.rows.length === 1 ? 'One goal today' : (GOAL_COUNT_WORDS[srv.rows.length] || String(srv.rows.length)) + ' goals today')
+      + '. Counted on the server for ' + srv.day + '. No points are paid for these, they are for fun.';
+    return;
+  }
+  const s = goalState(); ul.replaceChildren();
   /* #1343 the panel is the third surface of the same set. #1338 made bumpGoal refuse a goal that is not offered, so a row the
      panel still drew for chat sat there permanently at 0/1 with nothing saying why - the exact thing #1324 set out to stop, on
      a different screen. Every goal stays listed, because it is a real goal, but a goal that needs company says so instead of
@@ -3853,6 +3872,14 @@ async function ping() {
        device or a rejoin all stay silent. */
     /* #495 presence means answered, so one reply ends the ask whatever the answer was; only a true answer plays the cue. Clearing
        on truth alone meant a dropped response retried a question that can never succeed again, for the life of the page. */
+    /* #1522 THE PANEL DRAWS WHAT THE SERVER COUNTED. #1521 made `goal_done` the server's answer from `kept_days` against a fixed set;
+       the panel still drew the client's own list, so a player could be shown a goal the server was not counting - the two-surface
+       divergence moved rather than removed. The rows arrive with every ping, so the panel has one source and it is the same one the
+       funnel row is written from. */
+    if (state.account === account && pr && pr.goals && Array.isArray(pr.goals.rows)) {
+      state._serverGoals = pr.goals;
+      try { if (state.panel === 'goals') renderGoals(); } catch (e) { /* a panel is never worth a frame */ }
+    }
     if (state.account === account && pr && 'founderCueFirst' in pr) { state._founderCuePending = false; if (pr.founderCueFirst) sfxFounder(); }
     /* #1477 THE STREAK CAN NOW CHANGE MID-SESSION, so the reply that changed it says so. Before this rule the number only ever moved
        on a join, so the pill was written once per page load and nothing else had to know. `showVisit` stays the one writer of the
