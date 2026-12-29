@@ -600,10 +600,6 @@ async function initPostgres(databaseUrl) {
         if (!up.rows[0].test_marker && Number(points) > 0) {
           await c.query('INSERT INTO city_points (player_id, city, points) VALUES ($1,$2,$3) ON CONFLICT (player_id, city) DO UPDATE SET points = city_points.points + $3', [playerId, up.rows[0].city, Number(points)]);
         }
-        /* #1489 EVERYTHING THAT WAS PAID IS COUNTED, in the same transaction. The award above and this row commit together, so a
-           failure here rolls the payout back and the client gets an error it can retry - instead of the player being paid and the
-           pill staying dark, which is the failure the morning was spent removing, arriving from the other side. */
-        if (day) await c.query(`INSERT INTO kept_days (player_id, day, stamps) VALUES ($1,$2,1) ON CONFLICT (player_id, day) DO UPDATE SET stamps = kept_days.stamps + 1`, [playerId, day]);
         await c.query('COMMIT');
         return { first: true, total: Number(up.rows[0].points) };
       } catch (e) { try { await c.query('ROLLBACK'); } catch { /* best effort */ } throw e; } finally { c.release(); }
@@ -654,6 +650,10 @@ async function initPostgres(databaseUrl) {
         if (!up.rows[0].test_marker && Number(points) > 0) {
           await c.query('INSERT INTO city_points (player_id, city, points) VALUES ($1,$2,$3) ON CONFLICT (player_id, city) DO UPDATE SET points = city_points.points + $3', [playerId, up.rows[0].city, Number(points)]);
         }
+        /* #1489 EVERYTHING THAT WAS PAID IS COUNTED, in the same transaction. The award above and this row commit together, so a
+           failure here rolls the payout back and the client gets an error it can retry - instead of the player being paid and the
+           pill staying dark, which is the failure the morning was spent removing, arriving from the other side. */
+        if (day) await c.query(`INSERT INTO kept_days (player_id, day, stamps) VALUES ($1,$2,1) ON CONFLICT (player_id, day) DO UPDATE SET stamps = kept_days.stamps + 1`, [playerId, day]);
         await c.query('COMMIT');
         return { first: true, total: Number(up.rows[0].points) };
       } catch (e) { try { await c.query('ROLLBACK'); } catch { /* best effort; the throw below is the truth */ } throw e; } finally { c.release(); }
