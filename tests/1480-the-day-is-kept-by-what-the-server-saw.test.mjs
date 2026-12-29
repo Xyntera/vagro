@@ -48,8 +48,11 @@ test('the server thresholds are the client goals', async () => {
   const client = fs.readFileSync(new URL('../public/next-thing.js', import.meta.url), 'utf8');
   const from = client.indexOf('export const GOALS = [') + 'export const GOALS = '.length;
   const goals = JSON.parse(client.slice(from, client.indexOf('];', from) + 1).replace(/'/g, '"'));
-  const byKey = Object.fromEntries(goals.map(([k, , n]) => [k, n]));
-  assert.deepEqual(GOAL_DAY, byKey, 'the server keeps the same five thresholds the game offers');
+  /* CITY IS EXCLUDED ON PURPOSE: #972 took it out of the rule because it came from the client's own string, so a mirror that carried
+     it would pin a threshold nothing reads. And this comparison can only ever say the two lists agree, never that the rule is right -
+     `tests/1490` is the part that drives the numbers through the routes. */
+  const byKey = Object.fromEntries(goals.filter(([k]) => k !== 'city').map(([k, , n]) => [k, n]));
+  assert.deepEqual(GOAL_DAY, byKey, 'the server keeps the same thresholds the game offers, for the four goals it counts');
 });
 
 test('a ping claiming kept:1 does not keep a day the server did not award', async () => {
@@ -62,6 +65,24 @@ test('a ping claiming kept:1 does not keep a day the server did not award', asyn
 
     const again = await ping(B, p, { kept: 1, x: 0, z: 0, city: 'kerala' });
     assert.equal(Number(again.streak) || 0, 0, 'asking twice is not evidence either');
+  } finally { cleanup(); }
+});
+
+test('the player read carries the streak, the kept day and the day', async () => {
+  /* #1490 A RESUMED SESSION THAT ONLY EVER GETS A REJECTED PING MUST STILL LEARN THE NUMBER. The first version of this fix was a dead
+     variable in the JOIN handler - whose reply already carried `visit.streak` - so the read was unchanged and a comment said it was
+     fixed. This drives the read itself. */
+  const { B, cleanup } = await boot();
+  try {
+    const p = await join(B);
+    const read = await fetch(B + '/api/players/' + p.id, { headers: p.auth }).then((r) => r.json());
+    /* THE READ CARRIES THEM UNDER `visit`, and it always has since #961 - the gap was the ping refusals, not this read. Asserting the
+       shape it actually has, rather than a shape I expected, is the difference between this test and the comment that was wrong. */
+    const v = read.visit || {};
+    assert.equal(typeof v.today, 'string', 'the read names the server day: ' + JSON.stringify(v));
+    assert.ok('keptDay' in v, 'and the kept day');
+    assert.ok('streak' in v, 'and the streak');
+    assert.equal(Number(v.streak), 0, 'a new account reads zero, not undefined');
   } finally { cleanup(); }
 });
 
