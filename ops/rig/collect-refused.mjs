@@ -319,6 +319,16 @@ if (passthrough) {
   if (!(serverPoints > beforePoints)) defect.push('control run: the collect did not pay (' + beforePoints + ' -> ' + serverPoints + ')');
 } else {
   const serverAtWindowEnd = w.serverPoints == null ? null : w.serverPoints;
+  /* #1476c THE MODE'S OWN NAME, ASSERTED RATHER THAN DESCRIBED. `drop` is only worth anything because the server never acts, and
+     that rests on one character in `requestStage: FAIL_MODE === 'response' ? 'Response' : 'Request'`. If it regressed to 'Response'
+     the run would look identical to the client - no status, gem restored, the same sentence - while the server had PAID, and the
+     judge would only notice sideways, as a score mismatch with the wrong reason attached. The server total is the proof, so assert
+     it: unchanged from BEFORE is the only reading that makes "the server never saw it" true. */
+  if (FAIL_MODE === 'drop') {
+    const unchanged = serverAtWindowEnd != null && beforePoints != null && serverAtWindowEnd === beforePoints;
+    check(unchanged, 'the server never saw the collect: its total is unchanged at ' + beforePoints + ' (window end ' + serverAtWindowEnd + ')');
+    if (!unchanged) defect.push('drop mode should fail the request before the server acts, but the server total moved ' + beforePoints + ' -> ' + serverAtWindowEnd + ': the reply was withheld after a payment, not the request stopped');
+  }
   if (serverAtWindowEnd != null && endScreen != null && endScreen !== serverAtWindowEnd) defect.push('the score on screen was ' + endScreen + ' while the server held ' + serverAtWindowEnd + ' at the end of the window');
   if (!told) defect.push('nothing on screen explained the refusal (toasts, the recovery panel and the net banner were empty of any sentence about it)');
   if (!RESYNC_FAIL && !gemBack) defect.push('the gem was never put back: the slot is still live on the server and this client removed it from the world for the session (slot ' + pickupSlot + ')');
