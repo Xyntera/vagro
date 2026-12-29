@@ -2,7 +2,13 @@
 # #469 the suite's time budget, in one place. Its job is to catch a hung test, not to enforce a performance budget: on
 # 2026-12-14 the suite reached 85 s against a 105 s budget and one gate run was killed at the limit, which costs a whole deploy
 # cycle and teaches nothing. A slow machine is not a hung test, so the number is generous and it lives here rather than inline.
-SUITE_TIMEOUT=${SUITE_TIMEOUT:-180}
+# #1510 RAISED FROM 180 TO 360, AS A MEASURED DECISION RATHER THAN A RETRY. 180 was calibrated on 2026-12-14 against a suite whose route
+# tests teleported the player to the position they were asserting, so they cost milliseconds. Once the dev store ran a mirror of the
+# movement gate those tests had to walk to their positions at walking speed, and the same suite now takes about 215 s: the gate blocked
+# at exit=124 with VERDICT=NO-LINE on a tree whose suite was 928 of 928 green. The suite got slower because it got honest, so the budget
+# is re-derived rather than treated as fixed - and the gate now prints `suite=<duration>s limit=<this number>s` on every run, so the next
+# increase is a visible decision and never a quiet absorption. Do not raise this again without a measurement in the same change.
+SUITE_TIMEOUT=${SUITE_TIMEOUT:-360}
 # #1424zh A BOX CONSTRAINT, measured on 2026-12-23: this box has 2 GB of memory, the suite takes ~95 s alone, and a headless
 # Chrome running alongside it (a rig, or any browser test) pushes the run past SUITE_TIMEOUT and the gate stops with exit=124.
 # That happened once and looked like a flake in a test that was fine. So: never run the gate and a rig at the same time, and treat
@@ -292,10 +298,18 @@ fi
 # database test was skipping, and the number was read as covering it. The suite now runs through ops/deploy/suite.sh, which prints a
 # single line carrying pass, fail AND skipped, and marks itself INCOMPLETE when anything skipped - which the gate allows (there is no
 # database here) but the line says so, so a report that quotes it cannot leave the skips out.
+# #1510 THE VERDICT CARRIES ITS DURATION AND ITS LIMIT. SUITE_TIMEOUT was 180 s, set when the route tests could teleport the player to
+# wherever they were asserting; once the dev store ran the movement gate the tests had to walk, and the same suite took about 215 s and
+# the gate blocked on its own clock rather than on the code. Raising a timeout every time it is hit turns the gate into a number that
+# follows the suite upward and catches nothing, including the hang it exists to catch - so the duration and the limit are printed beside
+# the verdict, and a future increase is visible as a decision in the output rather than absorbed as a fix. If this reads 215 s today and
+# 300 s in a fortnight, someone has to say why.
+SUITE_T0=$(date +%s)
 cd "$G"; GATE_SHA="$SHA" timeout "$SUITE_TIMEOUT" env -u DATABASE_URL NODE_OPTIONS='--import ./tests/support/no-remote-db.mjs' GATE_SHA="$SHA" bash ops/deploy/suite.sh --allow-skips --out /tmp/lastsuite.txt > /tmp/suiteline.txt 2>&1; RC=$?
+SUITE_SECS=$(( $(date +%s) - SUITE_T0 ))
 SUITELINE=$(grep -E "^suite pass=" /tmp/suiteline.txt | tail -1)
 PASS=$(echo "$SUITELINE" | sed -E 's/.*pass=([0-9]+).*/\1/'); FAIL=$(echo "$SUITELINE" | sed -E 's/.*fail=([a-z0-9]+).*/\1/')
-echo "gate run on $SHA: ${SUITELINE:-suite pass=? fail=? skipped=? VERDICT=NO-LINE} exit=$RC"
+echo "gate run on $SHA: ${SUITELINE:-suite pass=? fail=? skipped=? VERDICT=NO-LINE} suite=${SUITE_SECS}s limit=${SUITE_TIMEOUT}s exit=$RC"
 tail -20 /tmp/suiteline.txt | grep -v '^suite pass=' || true
 if [ "$RC" != 0 ] || [ "${FAIL:-x}" != 0 ] || [ "${PASS:-0}" -lt 1 ]; then
   FILES=$(grep -E "^not ok [0-9]+ - tests/" /tmp/lastsuite.txt | sed -E 's/^not ok [0-9]+ - //' | sort -u)
