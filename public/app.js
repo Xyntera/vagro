@@ -2748,7 +2748,11 @@ async function friendsRender(force) {
   const f = friendsGet(), ids = Object.keys(f);
   box.hidden = !ids.length; if (!ids.length) { box.replaceChildren(); return; }
   if (!force && Date.now() - _friendsT < 15000 && box.childElementCount) return; _friendsT = Date.now();
-  const head = document.createElement('p'); head.className = 'lk-sub'; head.textContent = 'Friends';
+  /* #1523 THE WORD "FRIEND" MEANS THE SERVER RELATIONSHIP NOW, so this list cannot also be called Friends: it is a set of rows saved
+     on this device, some of them from before the star sent requests, and none of them an agreement by the person listed. It says what
+     it is, and it says that it is not the other thing. */
+  const head = document.createElement('p'); head.className = 'lk-sub'; head.textContent = 'Starred';
+  const note = document.createElement('p'); note.className = 'lk-sub'; note.textContent = 'Saved on this device. This is not a friend request, and the person listed was not told.';
   const ul = document.createElement('ul'); ul.className = 'lk-voice-list';
   const rows = await Promise.all(ids.slice(0, 30).map(async id => { let r = null; try { r = await boundedRead('/near?id=' + encodeURIComponent(id)); } catch {} return [id, r && r.city ? r : null]; }));
   rows.sort((x, y) => (y[1] ? 1 : 0) - (x[1] ? 1 : 0));
@@ -2762,7 +2766,7 @@ async function friendsRender(force) {
     const rdb = document.createElement('button'); rdb.className = 'lk-mini'; rdb.textContent = 'Ride'; rdb.setAttribute('aria-label', 'Ride along with ' + f[id]); rdb.hidden = !(remotes.get(id)?.veh); rdb.onclick = () => rideStart(id, f[id]);
     li.append(dot, nm, wb, rdb, rm); ul.appendChild(li);
   }
-  box.replaceChildren(head, ul);
+  box.replaceChildren(head, note, ul);
 }
 /* Friend invite (session only, Option A): a code made on the server lives 10 minutes in memory. Peek shows only the inviter's name; Accept moves you next to them and uses the code up. Nothing is stored on either side. */
 let _inviteLink = '';
@@ -8856,8 +8860,23 @@ function voiceRender() {
       vb.onclick = () => { const cur = voiceVol(m.id), nx = cur === 1 ? .65 : cur === .65 ? .35 : 1; if (nx === 1) V.vol.delete(String(m.id)); else V.vol.set(String(m.id), nx); try { localStorage.setItem('lk.voice.vol', JSON.stringify(Object.fromEntries(V.vol))); } catch {} if (p && p.audio) p.audio.volume = nx; const la = V.lkAudio.get(m.id); if (la) la.el.volume = nx; voiceRender(); };
       const rb = document.createElement('button'); rb.className = 'lk-mini'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report ' + m.name);
       rb.onclick = async () => { const why = prompt('What happened? (short note, saved for the site owner)'); if (why === null) return; try { await vApi('/report', { target: m.id, reason: why }); V.blocked.add(m.id); if (p && p.audio) p.audio.muted = true; const lar = V.lkAudio.get(m.id); if (lar) lar.el.muted = true; const n = V.pan.get(m.id); if (n) n.g.gain.value = 0; pushToast('Reported and muted ' + m.name); voiceRender(); } catch (e) { refuse(refusalText(e, 'Could not send report'), 'voice', true); } /* #1392 vApi is api() with a prefix, so it throws with the route's words: the seventh site #1386's list of names could not see */ };
+      /* #1523 THE STAR ASKS, AND THE OTHER PLAYER LEARNS. It used to write a private row into `lk.friends` and tell nobody: a player who
+         tapped "Friend" reasonably believed the other person had agreed to something, and the other person never heard about it. It now
+         sends a real request through the route that already exists (#195), and its label is the server's answer - requested, or friends
+         once the other player accepts. NOTHING IS AUTO-ACCEPTED: the accept is the other player's act, and a request the server cannot
+         deliver is a refusal shown to the sender, not a row saved locally. Existing `lk.friends` rows are NOT replayed as requests -
+         nobody is told today that they were added months ago by a tap they never saw; the panel below draws them as what they are. */
       const fb = document.createElement('button'); fb.className = 'lk-mini'; const isF = !!friendsGet()[m.id]; fb.textContent = isF ? '\u2605 Friend' : '\u2606 Friend'; fb.setAttribute('aria-label', (isF ? 'Remove friend ' : 'Add friend ') + m.name);
-      fb.onclick = () => { const o = friendsGet(); if (o[m.id]) delete o[m.id]; else o[m.id] = String(m.name || 'Player').slice(0, 24); friendsSet(o); fb.textContent = o[m.id] ? '\u2605 Friend' : '\u2606 Friend'; friendsRender(true); };
+      fb.onclick = async () => {
+        if (!state.account || !state.account.playerId) { refuse('Join the game first.', 'friend', true); return; }
+        fb.disabled = true;
+        try {
+          const r = await api('/players/' + state.account.playerId + '/friend-request', { method: 'POST', body: JSON.stringify({ name: String(m.name || '').slice(0, 24), handle: m.handle || undefined }) });
+          if (r && (r.status === 'friends' || r.status === 'already friends')) { fb.textContent = '\u2605 Friend'; lkAnnounce('You and ' + (m.name || 'they') + ' are friends', 'friend'); }
+          else if (r && r.status === 'requested') { fb.textContent = 'Requested'; lkAnnounce('Request sent to ' + (m.name || 'them'), 'friend'); }
+          else { fb.disabled = false; refuse('Could not send that request. Try again.', 'friend', true); }
+        } catch (e) { fb.disabled = false; refuse(refusalText(e, 'Could not send that request'), 'friend', true); }
+      };
       li.appendChild(mb); li.appendChild(vb); li.appendChild(fb); li.appendChild(rb);
       if (SOCIAL_ON) { const dmb = document.createElement('button'); dmb.className = 'lk-mini'; dmb.textContent = 'Message'; dmb.setAttribute('aria-label', 'Message ' + m.name); dmb.onclick = () => { DM.mode='thread';DM.peer = { id: m.id, name: m.name }; if (state.panel === 'dm') state.panel = 'none'; setPanel('dm'); }; li.appendChild(dmb); }
     }
