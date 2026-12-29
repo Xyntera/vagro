@@ -42,7 +42,9 @@ assert.ok(standDown > flagInit, 'and after the flag it reads is initialised');
 /* #601 the chip named the landmark by its own name (nmPlace) rather than its full description (nmShort). #1424k took the
    name out of the chip and gave it to the card, so what this pins now is the property it always had - the phone chip carries
    words, not a bare distance - with the unit riding with the number (#604). */
-assert.ok(app.includes("'Stamp · ' + metres(dist)"), 'the phone chip says what to do and how far, and the unit rides with the number (#604)');
+/* #1510 the chip no longer prints on a phone: the mission line (#first-goal) is the instruction there, and it names what to do */
+assert.ok(!app.includes("'Stamp · ' + metres(dist)"), 'the phone chip no longer prints the stamp instruction');
+assert.ok(app.includes("if (phoneInstr) { const lh0 = $('landmark-hint'); if (lh0) lh0.hidden = true; }"), 'it is hidden instead');
 assert.ok(app.includes('state._lmName = nmPlace;'), 'and the name it used to print is still computed, for the card');
 /* the phone chip renders attr(data-d), so the instruction has to survive that path too */
 assert.ok(app.includes("(lht.dataset.instr === '1' ? txt : v)"), 'the compact phone chip renders the words when the text is the instruction');

@@ -5554,16 +5554,20 @@ function loop(t) {
       const plainLine = nmPlace + ' · ' + metres(dist) + ((state._passport && state._passport[state.city]) ? (state._starLegend ? ' · ★ stamped' : ' · ★') : '');
       /* #318 on a phone the chip IS the instruction, so it wins over the verbose Hints line: that line is a legend, and a
          legend rendered in a 306px chip is a wall of text that runs into the icon rail. */
-      const t = discovery.hudHint || (phoneInstr ? 'Stamp · ' + metres(dist) : (hintsOn ? hintsLine : plainLine));
+      /* #1510 the phone-instruction text is not computed any more: on a phone the chip is hidden below, so a string built for it would
+         be a value nobody reads. The two remaining cases are the ones that still render. */
       /* #318 whether the chip is carrying an INSTRUCTION is decided here, where the text is chosen, and recorded on the element:
        the phone rule used to test for a "Stamp · " prefix, so with Hints on - where the text is the long hints line - it read
        the chip as a bare distance and showed a player "17 m" with no words at all. */
-      const isInstr = !!discovery.hudHint || phoneInstr || hintsOn;
       /* #1510 THE STAMP CHIP IS GONE ON A PHONE, AT HIS ASK. He circled it on his own frame ("Remove both shit stamp") and the pin plus
          "Stamp · 15 m" was the landmark chip in its phone-instruction state. The mission line is a different element (`#first-goal`,
          "Collect Vada pav 0/5 · 12 m") and it already carries the direction, so nothing is lost and nothing replaces this: the chip
-         still carries the landmark name on a desktop and still carries a share line, and only the phone instruction is removed. */
-      if (!stampedHere) { if (phoneInstr) { const lh0 = $('landmark-hint'); if (lh0) lh0.hidden = true; } else setChip(t, isInstr); }
+         still carries the landmark name on a desktop and still carries a share line, and only the phone instruction is removed.
+         The text is built inside the branch that renders it, so the hidden state computes nothing. */
+      if (!stampedHere) {
+        if (phoneInstr) { const lh0 = $('landmark-hint'); if (lh0) lh0.hidden = true; }
+        else { const t = discovery.hudHint || (hintsOn ? hintsLine : plainLine); setChip(t, !!discovery.hudHint || hintsOn); }
+      }
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmArrived = false; hideArrival(); if (state._trailCity !== state.city) { state._trailLine = null; state._trailCity = null; } /* #441 a trail line belongs to the city it was stamped in */ }
       /* #476 state._lmR is gone: the trigger reads the landmark's footprint now, and the ring radius was written twice and read
