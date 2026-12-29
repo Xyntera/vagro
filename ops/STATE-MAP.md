@@ -76,7 +76,13 @@ has to be (c), because once something can be bought or minted, "the client says 
 2. **`pos.veh` - the speed class the movement gate enforces.** Written from the ping body and read by `speedFor(body.veh)` at the
    ping and the collect. Since #982 a missing or unknown vehicle is walking, which bounds the damage, but a client that names a
    supercar it does not own is still judged at 24 m/s.
-3. **`tz` - the day boundary.** Not spendable. It used to be the one (b) row that moves a *day*: the client sent an offset on every
+3. **The city a player is in - REFUSED ON THE PING SINCE #1507, AND THAT IS A TEMPORARY REGRESSION.** A ping naming a city other than
+   the stored one used to be accepted at any distance and reset the movement anchor with it: one request from Kerala to
+   `{city:'tokyo', x:0, z:0}` defeated the whole movement gate and paid the `travelled` and `city` funnel steps. The ping now refuses
+   it. **There is no route that changes a city today** - the travel token this map names as the intended item does not exist - so a
+   player who travels keeps their old city until that route is built. Recorded here so it is found as a known trade rather than
+   discovered by someone who cannot leave Kerala.
+4. **`tz` - the day boundary.** Not spendable. It used to be the one (b) row that moves a *day*: the client sent an offset on every
    ping and the streak the retention work reads was cut by it, so two days could be banked 61 seconds apart and a skipped one repaired.
    Since #1503 the offset is recorded once at join and never changes: with a fixed offset `dayOf(t + o)` steps exactly 24 hours apart,
    so at most one streak day is reachable per 24 real hours whatever offset the client picked. What the client still chooses is WHERE
