@@ -16,6 +16,10 @@
    The sentence that remains for the offline guard is the one that is true there and only there: when `navigator.onLine` is false no
    request is made at all, so nothing was saved. That is why this test counts it rather than deleting it.
 
+   WHY THIS IS CORRECT AND NOT MERELY DIFFERENT: the client now says nothing until the resync answers, so every sentence it does say
+   is one it can support. The one place "not saved" survives is the guard where no request is made at all, and this file counts it
+   there rather than trusting that nobody will add it back to a branch that did send.
+
    MEASURED ON PRODUCTION BEFORE THIS FIX, dropped reply plus a failed resync (`RIG_COLLECT_FAIL=response`, resync failing by
    default): the player was told "Not saved - you are offline", the score went 15 -> 20 -> 15 (the optimistic credit added and then
    taken back by the #1463b subtraction, which DOES run on this branch), and the gem was back in 12 of 12 samples. So the gem and the
