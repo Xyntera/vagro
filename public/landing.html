@@ -511,12 +511,17 @@ import { trailBadge } from '/trail-art.js';
       document.getElementById('season-top').innerHTML = (d.top || []).map(function (p) {
         return '<div class="lbrow r' + p.rank + '"><span class="rk">' + p.rank + '</span><span class="nm">' + esc(p.name) + (p.founder ? '<span class="fd">#' + p.founder + '</span>' : '') + '</span><span class="pt">' + p.points + '</span></div>';
       }).join('') || '<div class="small">No scores yet. Be the first.</div>';
-      /* #398 two questions, two figures: claimed is how many people hold a number, highest is how many numbers are taken.
-         Badges left comes from highest, because numbers are issued as max+1 - the count said 595 left when 580 remained. */
-      var c = d.founders.claimed, cap = d.founders.cap, hi = Math.min(cap, d.founders.highest || c); var sf = document.getElementById('st-f'); if (sf) sf.textContent = c;
+      /* #1495 BADGES LEFT COMES FROM THE SERVER, AND THE #398 REASONING IS NOW INVERTED. #398 read it from `highest` because
+         numbers were then issued as max+1, so the count over-promised while numbers were missing from the run. Lowest-free made the
+         run have holes by design, so `highest` over-states what is taken and the page said 576 left when 864 were free. The server
+         sends `left` = cap - held, where held is every row holding a number; this reads it, and falls back to the old reading only
+         for a server that predates the field. */
+      var c = d.founders.claimed, cap = d.founders.cap, hi = Math.min(cap, d.founders.highest || c);
+      var left = typeof d.founders.left === 'number' ? d.founders.left : (cap - hi);
+      var sf = document.getElementById('st-f'); if (sf) sf.textContent = c;
       document.getElementById('founders-n').textContent = c + ' / ' + cap;
       document.getElementById('founders-bar').style.width = Math.max(2, Math.round(c * 100 / cap)) + '%';
-      document.getElementById('season-founders').textContent = (cap - hi) + ' numbered founder badges left.';
+      document.getElementById('season-founders').textContent = left + ' numbered founder badges left.';
       var hrs = Math.max(1, Math.round((d.drop.endsAt - Date.now()) / 3600000));
       document.getElementById('drop-city').textContent = d.drop.cityName;
       document.getElementById('season-drop').textContent = d.drop.cityName + ': +' + d.drop.reward + ' points, once per explorer. ' + d.drop.claimed + ' found it so far. Changes in about ' + hrs + 'h.';
