@@ -891,8 +891,14 @@ async function initPostgres(databaseUrl) {
       } catch (e) { try { await c.query('ROLLBACK'); } catch {} return null; }
       finally { c.release(); }
     },
+    /* #1495 THE COUNT THAT DECIDES "LEFT" IS THE UNFILTERED ONE, and the inversion is the point. #398 chose `highest` for badges
+       left because numbers were then issued as max+1: the count over-promised while numbers were missing from the run. Lowest-free
+       makes the run have holes BY DESIGN - a vacated number is reusable - so the count of rows holding a number is now exactly how
+       many numbers are unavailable, and `highest` over-states it by every hole. Both are kept, because they answer different
+       questions: `held` is capacity, `claimed` is people. */
+    async founderHeld() { const r = await pool.query('SELECT count(*)::int AS n FROM players WHERE founder_no IS NOT NULL'); return r.rows[0] ? r.rows[0].n : 0; },
     async founderIssued() { const r = await pool.query('SELECT count(*)::int AS n FROM players WHERE founder_no IS NOT NULL AND test_marker IS NULL'); /* #1462au the counter a player reads excludes marked accounts: 14 rig/QA rows held a number on 28 Dec */ return r.rows[0].n; },
-    async founderHighest() { const r = await pool.query('SELECT coalesce(max(founder_no),0)::int AS n FROM players WHERE founder_no IS NOT NULL'); /* #1462au NOT filtered, on purpose: `highest` is how many numbers are TAKEN - the highest number issued - and badges LEFT is the cap minus this, never this itself. (The sentence here said the inverse until 28 Dec; the code was right and the comment was not, and a reader who trusted it would render 416 as remaining when 584 remain.) Numbers are issued as max+1 over EVERY row that holds one, so a marked account holding 430 consumed that number whether or not it is a person: filtering it made the board say 416 while the next join would be issued 431. */ return r.rows[0].n; },
+    async founderHighest() { const r = await pool.query('SELECT coalesce(max(founder_no),0)::int AS n FROM players WHERE founder_no IS NOT NULL'); /* #1462au NOT filtered, on purpose: `highest` is the highest number issued, kept as a high-water mark and NOT as the answer to \"how many are left\" - since #1495 the run has holes by design and the count of rows holding a number is the capacity answer. badges LEFT is the cap minus this, never this itself. (The sentence here said the inverse until 28 Dec; the code was right and the comment was not, and a reader who trusted it would render 416 as remaining when 584 remain.) Numbers are issued as max+1 over EVERY row that holds one, so a marked account holding 430 consumed that number whether or not it is a person: filtering it made the board say 416 while the next join would be issued 431. */ return r.rows[0].n; },
     async playerCount() { const r = await pool.query('SELECT count(*)::int AS n FROM players'); return r.rows[0].n; },
     /* #437 the only honest population number: people since the marker became trustworthy, and everything older as a
        separate unknown bucket that is never summed into it. */
@@ -1169,7 +1175,7 @@ function initJson(file) {
     async founderRows() { return Object.values(data.players).filter(p => p.founderNo).sort((x, y) => x.founderNo - y.founderNo).map(p => ({ id: p.id, no: p.founderNo })); },
     async issueFounderNo(id) { const p = data.players[id]; if (!p || p.founderNo) return null; const n = Object.values(data.players).reduce((m, q) => Math.max(m, q.founderNo || 0), 0) + 1; if (n > 1000) return null; p.founderNo = n; save(); return n; },
     async founderIssued() { return Object.values(data.players).filter(p => p.founderNo).length; },
-    async founderHighest() { return Object.values(data.players).reduce((m, p) => Math.max(m, p.founderNo || 0), 0); },
+    async founderHighest() { return Object.values(data.players).reduce((m, p) => Math.max(m, p.founderNo || 0), 0); }, /* #1495 every row holding a number, marked or not - the capacity answer */ async founderHeld() { return Object.values(data.players).filter((p) => p.founderNo).length; },
     async playerCount() { return Object.keys(data.players).length; },
     async awardDrop(day, pid, reward) {
       const player = data.players[pid];
@@ -3216,14 +3222,17 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
   if (req.method === 'GET' && url.pathname === '/api/season') { // public: names + points only
     const fm = await founderMap(); const top = await store.seasonTop(10);
     const d = dropOfDay();
+    /* #1495 `left` IS SENT RATHER THAN DERIVED BY THE PAGE. It was `cap - highest`, justified by "numbers are issued as max+1", and
+       lowest-free made that premise false: on 29 Dec the page said 576 left when 864 were free. `held` is every row holding a number
+       (a marked row's number is still unavailable, because the allocation anti-joins against it), `claimed` is the people, and `left`
+       is the capacity answer the page needs. */
+    const held = Math.min(FOUNDER_CAP, await store.founderHeld());
     return send(res, 200, {
       season: 'Season 1', ...seasonTime(), top: top.map((p, i) => ({ rank: i + 1, name: p.name, points: Number(p.points), founder: fm.get(p.id) || null })),
-      /* #398 claimed and highest answer different questions: claimed is how many people hold a number (a count of rows),
-         highest is how many numbers are TAKEN (the max issued, because numbers are issued as max+1), so badges left is
-         cap - highest and not highest. Driving "badges left" from the count over-promised by however many numbers are
-         missing from the run; driving it from highest is what public/landing.html does, and the two readings are inverses -
-         the comment here said the inverse until 28 Dec and the code never agreed with it. */
-      founders: { claimed: Math.min(FOUNDER_CAP, await store.founderIssued()), highest: Math.min(FOUNDER_CAP, await store.founderHighest()), cap: FOUNDER_CAP }, /* #248 the counter is the numbers actually out, and a test player never gets one */
+      /* #1495 the premise of #398 was deleted by lowest-free, so the reading inverts: `highest` counted numbers taken while the run
+         had no holes; now it has holes by design and the COUNT of rows holding a number is the truth. `held` is capacity, `claimed`
+         is people, `left` is cap - held, and the page renders `left` rather than deriving it. */
+      founders: { claimed: Math.min(FOUNDER_CAP, await store.founderIssued()), held, left: Math.max(0, FOUNDER_CAP - held), highest: Math.min(FOUNDER_CAP, await store.founderHighest()), cap: FOUNDER_CAP },
       drop: { cityName: d.cityName, reward: d.reward, endsAt: d.endsAt, claimed: await store.dropClaimCount(d.day) },
     });
   }
