@@ -1,0 +1,75 @@
+/* #1521 `goal_done` was `body.goalDone`: the client's own claim that it had finished the day, on the field the retention question is
+   read from. The set was defined in the client too, and filtered by whether other players were online - so two players on the same
+   day could be set different tasks, and one who finished the four they were shown never closed the day.
+   The set is the server's now, fixed and the same for everyone, and the counts come from kept_days, which the collect, stamp and
+   chat routes already write. This drives it through the ping. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const TZ = 330;
+const day = (ts) => new Date(ts).toISOString().slice(0, 10);
+
+async function boot(port, dataFile) {
+  const env = Object.assign({}, process.env, { PORT: String(port), DATA_FILE: dataFile, PGSSL: 'false' });
+  delete env.DATABASE_URL;
+  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
+  const B = 'http://127.0.0.1:' + port;
+  let up = false;
+  for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
+  assert.ok(up, 'the dev-store server started');
+  return { srv, B };
+}
+
+test('#1521 the day is closed by the server counters, not by the client', async () => {
+  const PORT = 9131 + (process.pid % 20);
+  const DATA = '/tmp/lk-1521-' + process.pid + '.json';
+  const cleanup = () => { try { fs.rmSync(DATA, { force: true }); } catch {} };
+  try {
+    let srv, B, id, token;
+    ({ srv, B } = await boot(PORT, DATA));
+    try {
+      const J = { 'content-type': 'application/json' };
+      const b = await fetch(B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'G' + Math.random().toString(36).slice(2, 8), district: 'none', adult: true, tz: TZ }) }).then((r) => r.json());
+      id = b.player.id; token = b.token;
+    } finally { try { srv.kill(); } catch {} await new Promise((r) => setTimeout(r, 200)); }
+
+    const ping = async () => {
+      const r = await fetch(B + '/api/players/' + id + '/ping', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ tz: TZ, x: 0, z: 0, city: 'kerala' }) });
+      return r.json();
+    };
+    const today = day(Date.now() + TZ * 60000);
+    const seed = (row) => { const d = JSON.parse(fs.readFileSync(DATA, 'utf8')); d.keptDays = d.keptDays || {}; d.keptDays[id] = d.keptDays[id] || {}; d.keptDays[id][today] = row; fs.writeFileSync(DATA, JSON.stringify(d)); };
+
+    /* a partial day: three of five collected, no stamp, no chat, one city, 120 m */
+    seed({ collects: 3, stamps: 0, chats: 0, cities: ['kerala'], metres: 120 });
+    ({ srv, B } = await boot(PORT, DATA));
+    let reply = await ping();
+    assert.ok(reply.goals && Array.isArray(reply.goals.rows), 'the ping carries the day\'s goals: ' + JSON.stringify(reply.goals));
+    assert.equal(reply.goals.done, false, 'a partial day is not done');
+    const collect = reply.goals.rows.find((g) => g.key === 'collect');
+    assert.equal(collect.n, 3, 'the count comes from kept_days: ' + JSON.stringify(collect));
+    assert.equal(collect.need, 5, 'and the need is the server\'s definition');
+    assert.equal(reply.goals.day, today, 'the day is the player\'s own');
+    try { srv.kill(); } catch {} await new Promise((r) => setTimeout(r, 200));
+
+    /* a finished day: the same player, the counters the collect/stamp/chat routes would have written */
+    seed({ collects: 5, stamps: 1, chats: 1, cities: ['kerala', 'mumbai'], metres: 400 });
+    ({ srv, B } = await boot(PORT, DATA));
+    reply = await ping();
+    assert.equal(reply.goals.done, true, 'the server closes the day from its own counters: ' + JSON.stringify(reply.goals.rows));
+    try { srv.kill(); } catch {}
+  } finally { cleanup(); }
+});
+
+test('#1521 the client no longer claims it', async () => {
+  /* comments are stripped first: the fix's own comment names `body.goalDone` to explain what it replaced */
+  const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  assert.ok(!/body\.goalDone/.test(src), 'the ping must not read the client\'s claim that it finished the day');
+  const app = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  assert.ok(!/goalDone:/.test(app), 'and the client must not send it');
+});
