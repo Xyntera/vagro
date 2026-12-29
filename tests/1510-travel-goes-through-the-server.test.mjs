@@ -32,3 +32,24 @@ assert.match(fn, /travel: token/, 'and the ping that changes the city carries th
 assert.match(fn, /journeySeconds/, 'the wait shown is the one the server gave, not one of our own');
 assert.match(fn, /stillTravelling/, 'and a refusal that is still travelling is retried rather than reported as a failure');
 assert.ok(!/state\.city = /.test(fn), 'nothing in the journey writes the city itself: the ping does that, on the server');
+
+/* #1510 THE REPAIR HALF: A CLIENT THAT WAS ALREADY DIVERGED HAS TO COME BACK. The fix above stops new divergence; it does not help a
+   player who travelled before it shipped, and they are the case that matters - the HUD said Amsterdam while the server held Mumbai, and
+   the next ping was refused. The join reply is the authority, and a stored `lk.lastCity` that disagrees with it is stale. */
+const adoptAt = app.indexOf('function adoptServerCity(');
+assert.ok(adoptAt > 0, 'adoptServerCity exists');
+const adopt = app.slice(adoptAt, app.indexOf('\n}', adoptAt));
+assert.match(adopt, /state\.city = id/, 'it writes the city');
+assert.match(adopt, /localStorage\.setItem\('lk\.lastCity', id\)/, 'and it overwrites the stored hint rather than leaving a value that disagrees');
+assert.ok(!/getItem\('lk\.lastCity'\)/.test(adopt), 'it never reads the stored value to decide where the player is');
+
+const joins = app.split('\n').filter((l) => l.includes("await api('/join'"));
+assert.equal(joins.length, 2, 'there are two join paths - the ordinary one and the recovery one - and both are checked: ' + joins.length);
+const adoptCalls = app.split('\n').filter((l) => l.includes('adoptServerCity(') && !/^function adoptServerCity/.test(l));
+assert.equal(adoptCalls.length, 2, 'both joins adopt the city the server reports: ' + adoptCalls.length);
+
+/* the hint is still allowed to choose which world to BUILD first - that is a prebuild, not a claim about where the player is */
+const landingAt = app.indexOf('function landingCity(');
+const landing = app.slice(landingAt, app.indexOf('\n}', landingAt));
+assert.match(landing, /lk\.lastCity/, 'the hint is still used to pick the world to build');
+assert.ok(!/state\.city = /.test(landing), 'and it does not write the city itself');
