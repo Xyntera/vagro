@@ -30,6 +30,10 @@ const STATUS = Number(process.env.RIG_COLLECT_STATUS || 409); /* 0 = let everyth
    measures the refusal on its own: the score corrects itself and the question left is whether the player was told and whether the
    gem came back. Left at 1, every resync fails, which is the #1393 run this file was built for. */
 const RESYNC_FAIL = process.env.RIG_RESYNC_FAIL !== '0';
+/* #1473 A COLLECT THAT PAYS AND LOSES ITS ANSWER (#924). The two modes above fail the REQUEST, so the server never writes. This one
+   fails the RESPONSE: the request reaches the server, the payout is written, and the reply is dropped on the way back. That is the
+   only way to produce the case the client cannot tell apart from being offline - and the case where "Not saved" may be a lie. */
+const FAIL_MODE = process.env.RIG_COLLECT_FAIL || 'request';
 const TAG = 'cf' + Date.now().toString(36).slice(-5);
 const PORT = 9300 + Math.floor(Math.random() * 400);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -105,6 +109,16 @@ ws.onmessage = (m) => {
     paused++;
     const url = msg.params.request.url;
     const isCollect = /\/collect$/.test(url);
+    if (FAIL_MODE === 'response') {
+      /* every pause here is the collect's RESPONSE: the server has already answered, and the reply is what gets dropped */
+      if (isCollect) {
+        send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }, sessionId)
+          .then(() => { refused++; }).catch((e) => hookErr.push('fail-response ' + str(e, 'message').slice(0, 40)));
+      } else {
+        send('Fetch.continueRequest', { requestId: msg.params.requestId }, sessionId).catch(() => {});
+      }
+      return;
+    }
     /* ONLY the collect and the player read are touched: a pattern wide enough to catch the ping would make the whole session
        offline and the score comparison would be measuring the wrong failure */
     const isPlayerRead = /\/api\/players\/[^/?]+$/.test(url) && msg.params.request.method === 'GET';
@@ -158,7 +172,7 @@ const before = await evaluate(`(async () => { const acc = window.__game.state.ac
     return JSON.stringify({ status: r.status, points: j && j.player ? j.player.points : null, screen: window.__game.state.points }); } catch (e) { return 'THREW ' + String(e && e.message).slice(0, 60); } })()`);
 console.log('BEFORE ' + before);
 
-await S('Fetch.enable', { patterns: [{ urlPattern: pattern, requestStage: 'Request' }] });
+await S('Fetch.enable', { patterns: [{ urlPattern: pattern, requestStage: FAIL_MODE === 'response' ? 'Response' : 'Request' }] });
 
 /* stand on a real pickup: the collect fires from the game's own proximity code, not from a call to onCollect */
 const tele = await evaluate(`(() => { const me = window.__lk.player, ps = (window.__lk.pickups || []).filter(q => q.alive && q.slot !== null);
@@ -220,11 +234,11 @@ console.log('RESYNCS ' + resyncRequests.length + ' (before lift ' + resyncBefore
 console.log('AFTER LIFT ' + after);
 console.log('EXCEPTIONS ' + JSON.stringify(exceptions.slice(0, 3)));
 
-const passthrough = STATUS === 0;
+const passthrough = STATUS === 0 && FAIL_MODE !== 'response';
 check(paused >= 1, 'the interception caught the collect (paused ' + paused + ', pattern ' + pattern + ')');
 check(hookErr.length === 0, 'every interception was answered rather than left hanging (err=' + JSON.stringify(hookErr) + ')');
 if (!passthrough) {
-  check(refused >= 1, 'the collect was answered with ' + STATUS + ' (refused ' + refused + ')');
+  check(refused >= 1, FAIL_MODE === 'response' ? 'the collect\'s RESPONSE was dropped after the server answered (dropped ' + refused + ')' : 'the collect was answered with ' + STATUS + ' (refused ' + refused + ')');
   /* #1470a THE COUNT THAT MADE THE DELAY NECESSARY, as a check rather than a note: a restored gem the frame loop can collect again
      immediately turns one refused collect into one per frame (45 in 12 s on the build that restored it at once). A fix that puts the
      gem back without a hold goes red here, which is the whole point of measuring the attempts and not only the outcome. */
