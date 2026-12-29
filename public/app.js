@@ -8,6 +8,7 @@ import { setCitySize } from '/cities.js'; /* #357 measurement hook: lets dev/cit
 import { createClipRecorder, pickClipMime } from '/cliprec.js';
 import { clearVehicleExit } from '/vehicle-exit.js';
 import { GOALS, nextThing } from '/next-thing.js'; /* #1462 what the game offers when the day's goals are done */
+import { goalDayFrom } from '/server-day.js'; /* #1481 which day the day's goals belong to, from the server when it has said */
 /* #1464 the card must not name a goal the player cannot finish tonight, so it asks the same predicate the day's set uses */
 function nextThingNow() {
   const s = goalState();
@@ -1297,7 +1298,11 @@ function renderSettings() {
 const GOAL_COUNT_WORDS = { 1: 'One', 2: 'Two', 3: 'Three', 4: 'Four', 5: 'Five' }; /* #1405 the panel's header counts the offered set in words */
 /* #1462 the goal list and the "what next" line live in /next-thing.js, so the line can be tested without a browser and the test drives
    the same list the game does. #33 daily route challenge: distance on any ride, bike, car, boat or aircraft */
-function goalDay() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+/* #1481 THE DAY IS THE SERVER'S. `new Date()` here keyed the day's goal counts to the device's own date while the streak and the
+   pill used the server's, so a phone a day out wrote its counts under a day the server does not call today and the two answers
+   described different days. The server's `today` is the answer once it has arrived; the device's date is only the first-frames
+   fallback. See /server-day.js for the function and its test. */
+function goalDay() { return goalDayFrom(state._todayDay); }
 function goalState() { try { const s = JSON.parse(localStorage.getItem('vagro.goals') || '{}'); if (s.day === goalDay()) return s; } catch { /* fresh day */ } return { day: goalDay(), n: {}, cities: [] }; }
 /* #1433 WHAT THIS SESSION WAS GIVEN, written once per event per page load. A real returning session left nothing to read about
    which goal it was offered or whether the greeting drew, so the report could only say what did NOT happen. One POST per event,
@@ -1356,7 +1361,18 @@ function bumpGoal(key, city, amt, opts) {
     if (!goalOffered(g)) return false; /* #1338 not in the set the player was given, so it cannot move the day */
     const before = s.n[key] || 0; if (before >= g[2]) return false;
     if (key === 'city') { if (!city || s.cities.includes(city)) return; s.cities.push(city); s.n.city = s.cities.length; } else s.n[key] = Math.min(g[2], before + (amt || 1));
-    localStorage.setItem('vagro.goals', JSON.stringify(s)); _goalsFast = null; _keptOptimisticAt = Date.now(); /* #1479 the borrowed light, see keptTodayNow */
+    localStorage.setItem('vagro.goals', JSON.stringify(s)); _goalsFast = null;
+    /* #1482 THE BORROWED LIGHT ONLY COMES FROM GOALS THE SERVER WILL CERTAINLY COUNT. #1479 lit the pill for twenty seconds from
+       any local goal progress, and the server is now the only witness (#1480) - so a route goal finished across a connection gap
+       (the server only counts distance between accepted steps within 250 m) or a city goal whose arrival the server had not accepted
+       yet would light the pill and then put it out twenty seconds later. A reward that appears and is withdrawn reads as a bug or a
+       cheat, and it lands on the player on the worst connection. So the light is only set by the three goals whose local count IS
+       the server's count: collect, stamp and chat are written from the server's own answer, so the fifth collect that lights the
+       pill is a collect the server paid for. Route and city light on the next ping instead, which is a second later - the mechanic
+       still answers instantly where it can, and never promises what the server will refuse.
+       THE TRADE ON THE ROUTE GOAL, stated so nobody reads "a player can lose a day" without the size of it: the route goal is one of
+       five, the other four do not depend on movement at all, and a player who finishes all five still keeps the day on any of them. */
+    if (key === 'collect' || key === 'stamp' || key === 'chat') _keptOptimisticAt = Date.now();
     state._goalProgressAt = Date.now(); /* #1462j the idle clock: progress resets it, so the card waits for a player who has stopped */
     logSessionGoal('reached', key); /* #1433 a goal that moved, on the session row */
     if (key === 'stamp') { state._fgStamp = (s.n.stamp || 0) >= 1; if (state._fgStamp) { prefSet('fgoal', '1'); state._fgNext = true; } }
@@ -3818,6 +3834,10 @@ async function ping() {
        on a join, so the pill was written once per page load and nothing else had to know. `showVisit` stays the one writer of the
        pill: it owns the day count, the cue and the hidden state, and a second writer is how a pill ends up showing a number the
        game does not hold. */
+    /* #1481 THE DAY ARRIVES WITH EVERY PING, and it is stored even when the number did not move: the day's goal counts are keyed to
+       it, so a client that only heard the day on the ping that changed the streak would file the new day's goals under the old one.
+       The pill is repainted here for the same reason - a new day makes yesterday's kept day not today's. */
+    if (state.account === account && pr && typeof pr.today === 'string') { state._todayDay = pr.today; if (typeof pr.keptDay === 'string') state._keptDay = pr.keptDay; try { const sp = $('streak-pill'); if (sp && !sp.hidden) sp.classList.toggle('lk-pill-open', !keptTodayNow()); } catch (e) { /* paint only */ } }
     if (state.account === account && pr && Number.isFinite(Number(pr.streak)) && Number(pr.streak) !== (state._streakN || 0)) { try { showVisit({ streak: Number(pr.streak), keptDay: pr.keptDay, today: pr.today }); } catch (e) {} }
     if (state.account === account && pr && pr.dropClaimed) { pushToast('Daily drop found! +' + pr.dropClaimed + ' points', 'drop', true); sfxDrop(); resyncPoints(); dropRefresh(); }
     if (state.account !== account) return;
