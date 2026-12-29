@@ -21,6 +21,12 @@ assert.equal(suspectReason({ 'user-agent': 'Mozilla/5.0 (Linux; Android 10; K) C
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 assert.match(server, /ALTER TABLE players ADD COLUMN IF NOT EXISTS join_suspect text/, 'the column exists');
 /* #598 the join now asks a wider question than the UA alone: the same call, with the timezone and the generated name in hand */
-assert.match(server, /store\.setJoinSuspect\(player\.id, joinIsMarked \? null : automationReason\(req\.headers, \{ ua, tz: player\.tzOffset, name: player\.name \}\)\)/, 'and is written from the join path, only for unmarked joins');
+assert.match(server, /suspect = joinIsMarked \? null : automationReason\(req\.headers, \{ ua, tz: player\.tzOffset, name: player\.name \}\)/, 'and is computed from the join path, only for unmarked joins');
+assert.match(server, /await store\.setJoinSuspect\(player\.id, suspect\)/, 'and written from there');
+/* #1505 THE SUSPECT FLAG MARKS BUT DOES NOT EXEMPT. A strong automation signal makes the join a test account, which is what stops it
+   taking a founder number; the rate-limit exemption still comes from the key alone, so an unrecognised script is marked rather than
+   let through faster. The two answers are now reconciled in the direction that costs an abuser rather than the ledger. */
+assert.match(server, /const strongSuspect = .*ua:\|name:auto/, 'only the strong reasons count as a signal, not tz:zero');
+assert.match(server, /const isTestJoin = isTest \|\| strongSuspect;/, 'a strong suspect marks the join');
 assert.match(server, /const joinIsMarked = markerFor\(/, 'the keyed marker still decides the exemption');
 assert.ok(!/isTest = .*join_suspect/.test(server), 'and the suspect flag never grants the exemption');
