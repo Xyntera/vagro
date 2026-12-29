@@ -29,7 +29,13 @@ function keyMatches(provided, expected) {
 function markerFor(headerValue, userAgent, providedKey, expectedKey) {
   const header = String(headerValue == null ? '' : headerValue).trim();
   const keyed = keyMatches(providedKey, expectedKey);
-  const isTest = keyed && (header !== '' || AUTOMATION_UA.test(String(userAgent || '')));
+  /* #1504 THE KEY ALONE IS PROOF, AND REQUIRING A SECOND HEADER COST A FOUNDER NUMBER. This used to need the key AND either a test
+     header or an automation user agent, so a probe that sent only the key joined as a PERSON: on 29 Dec a curl join with the key and
+     no `x-vagro-test` took founder number 64 - a recovered slot - and counted as a claimed founder in the number the user reads.
+     The key lives in the server's environment and never in the browser, so possessing it is already the proof #396 asked for; the
+     second header was a caller's memory, and a caller's memory is not an enforcement point. The marker still names itself: a header
+     matching MARKER_RE is kept as the label, anything else is plain `rig`. */
+  const isTest = keyed;
   const marker = MARKER_RE.test(header) && header.length <= 32 ? header : 'rig';
   return { isTest, marker, keyed };
 }

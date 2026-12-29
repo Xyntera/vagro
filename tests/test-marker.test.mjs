@@ -48,11 +48,15 @@ test('a server with no key set exempts nobody, so a forgotten key fails closed',
   assert.equal(markerFor('1', 'Mozilla/5.0', 'anything', '').isTest, false);
 });
 
-test('the automation user agent only marks a keyed request', () => {
+test('the rig key alone marks a request, whatever the user agent or the header', () => {
   assert.equal(markerFor('', 'Mozilla/5.0 HeadlessChrome/120', KEY, KEY).isTest, true);
   assert.equal(markerFor('', 'puppeteer', KEY, KEY).isTest, true);
   assert.equal(markerFor('', 'puppeteer', undefined, KEY).isTest, false, 'the abuser default tooling must not exempt itself');
-  assert.equal(markerFor('', 'Mozilla/5.0 (Macintosh) Safari/605', KEY, KEY).isTest, false);
+  /* #1504 AND A KEYED REQUEST IS A TEST EVEN WITH AN ORDINARY USER AGENT AND NO TEST HEADER. Requiring a second header made the
+     marking a caller's memory rather than an enforcement point, and on 29 Dec a curl join that sent only the key took founder
+     number 64 and counted as a claimed founder. The key is server-side and never in the browser, so possessing it is the proof. */
+  assert.equal(markerFor('', 'Mozilla/5.0 (Macintosh) Safari/605', KEY, KEY).isTest, true, 'the key is the proof, not the header');
+  assert.deepEqual(markerFor('', 'curl/8.5.0', KEY, KEY), { isTest: true, marker: 'rig', keyed: true }, 'and a keyed curl is labelled rig');
 });
 
 test('a real browser with no header is not a test account', () => {

@@ -63,6 +63,9 @@ function readMergeAudit(dir = __dirname) {
          the exact defect the count's companion field was added to prevent, five merges away. The file is written by our own gate and
          is small; a reader that needs a page can ask for one. */
       merges: Array.isArray(a.merges) ? a.merges : [],
+      /* #1504 how many merges carried a green local gate, so the zero above is readable as "all of them were gated" rather than as
+         "nothing was measured" */
+      locallyGated: typeof a.locallyGated === 'number' ? a.locallyGated : null,
       note: a.note || null,
     };
   } catch (e) {
