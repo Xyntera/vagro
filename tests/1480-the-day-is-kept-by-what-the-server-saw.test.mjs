@@ -58,7 +58,7 @@ test('a ping claiming kept:1 does not keep a day the server did not award', asyn
     const p = await join(B);
     const first = await ping(B, p, { kept: 1, x: 0, z: 0, city: 'kerala' });
     assert.equal(Number(first.streak) || 0, 0, 'a new player has no streak yet, and a claim with no award behind it does not make one');
-    assert.equal(first.keptDay, undefined, 'and the reply carries no kept day, because the server wrote none');
+    assert.ok(first.keptDay !== first.today, 'and the reply does not name today as a kept day, because the server wrote none: keptDay=' + first.keptDay);
 
     const again = await ping(B, p, { kept: 1, x: 0, z: 0, city: 'kerala' });
     assert.equal(Number(again.streak) || 0, 0, 'asking twice is not evidence either');

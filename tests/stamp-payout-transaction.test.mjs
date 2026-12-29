@@ -28,7 +28,7 @@ test('the stamp handler asks for the transaction, not a claim followed by a payo
   /* #1413 this read the block by a guessed 1400 characters and broke when an honest guard was added above the payout - the
      third time a fixed window has done that. The function is read now. */
   const block = bodyOf(src, "if (action === 'stamp')");
-  assert.match(block, /store\.claimStampPaid\(player\.id, city, STAMP_POINTS\)/, 'one call does both writes');
+  assert.match(block, /store\.claimStampPaid\(player\.id, city, STAMP_POINTS, dayOf\(/, 'one call does both writes - the payout and, since #1489, the day row');
   assert.doesNotMatch(block, /store\.claimStamp\(/, 'the old claim must not be called on its own any more');
   assert.doesNotMatch(block, /store\.addPoints\(/, 'the payout must not be a second, separate write');
 });

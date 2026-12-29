@@ -115,11 +115,11 @@ test('the kept day comes from the server, not from this browser alone', () => {
   /* localStorage is one device's memory: a player who kept today on their phone rendered open on their laptop while the number read
      kept, which is the retention signal failing the player who came back. */
   assert.match(server, /keptDay: player\.lastDay \|\| null/, 'the join sends the day the server counts');
-  assert.match(server, /streak: streakNow != null \? streakNow : \(Number\(player\.streak\) \|\| 0\), keptDay: keptDayNow,/, 'the reply carries the streak on every ping (#1486), not only the one that moved it');
+  assert.match(server, /streak: streakNow != null \? streakNow : \(Number\(player\.streak\) \|\| 0\), keptDay: keptDayNow != null \? keptDayNow :/, 'the reply carries the streak and the kept day on every ping (#1486, #1488), not only the one that moved it');
   assert.match(server, /keptDay: player\.lastDay \|\| null, today \}/, 'the join also sends the server\'s own answer to "which day is it for this player"');
   /* #1481 THE PING SENDS THE DAY ON EVERY REPLY, not only on the one that moves the number: the day's goal counts are keyed to it,
      so a client that only heard the day when the streak changed would file the new day's goals under yesterday. */
-  assert.match(server, /keptDay: keptDayNow, today: todayNow \|\| dayOf\(/, 'and the ping sends the server day on every reply, not only when the number moves');
+  assert.match(server, /keptDay: keptDayNow != null \? keptDayNow : \(player\.lastDay \|\| null\), today: todayNow \|\| dayOf\(/, 'and the ping sends the kept day and the server day on every reply, not only when the number moves');
   assert.match(app, /const k = state\._keptDay, t = state\._todayDay;/, 'the pill compares two values the SERVER sent, so a device whose clock disagrees cannot read open on a kept day');
   assert.ok(!/localDayIso/.test(app), 'and the browser date is no longer part of the decision');
   /* #1479 THIS ASSERTION PINNED THE DEFECT. It required `goalKeptToday()` to be the FIRST line of `keptTodayNow`, and that order is
