@@ -65,7 +65,7 @@ const stamp = await call('/stamp', { city: spawnCity });
 add('the stamp was accepted', stamp.status === 200, 'status=' + stamp.status + ' body=' + JSON.stringify(stamp.body));
 await ev(`(() => { try { window.__lk.bumpGoal('stamp', null, 1, { quiet: true }); return 'bumped'; } catch (e) { return 'err ' + e.message; } })()`);
 const p1 = (await ping()).body;
-add('the server kept the day the stamp was paid in', p1.keptDay && p1.keptDay === p1.today, 'keptDay=' + p1.keptDay + ' today=' + p1.today);
+add('the server kept the day the stamp was paid in', p1.keptDay === p1.today, 'keptDay=' + p1.keptDay + ' today=' + p1.today);
 add('and the streak moved to one', Number(p1.streak) === 1, 'streak=' + p1.streak);
 const cp1 = await clientPing();
 await sleep(1200);
@@ -83,7 +83,9 @@ execFileSync('bash', ['-lc', `psql "$(cat /tmp/.dburl)" -q -c "UPDATE players SE
    changes, so a fixture that moves the row alone cannot move the client's copy - and the client's copy is what the pill reads. */
 await ev(`(() => { try { window.__lk.state._keptDay = '${yday}'; return 'set'; } catch (e) { return 'err'; } })()`);
 const p2 = (await ping()).body;
-add('after the fixture the server answers today with yesterday as the last kept day', p2.today === day && !p2.keptDay, 'today=' + p2.today + ' keptDay=' + p2.keptDay);
+/* #1489 `keptDay` is always sent now, so "no day kept" is `keptDay !== today` - the row exists for yesterday, which is what a player
+   who kept yesterday should see, and null was only ever a stand-in for "no row". */
+add('after the fixture the server answers today with yesterday as the last kept day', p2.today === day && p2.keptDay === yday, 'today=' + p2.today + ' keptDay=' + p2.keptDay);
 const cp2 = await clientPing();
 /* #1487 THE WINDOW HAS TO EXPIRE. The client's own `bumpGoal('stamp')` lit the pill optimistically for twenty seconds, which is the
    behaviour being kept - so the OPEN reading is taken after that window closes, which is also the check that the expiry repaint
@@ -102,7 +104,7 @@ await sleep(1500);
 const afterPill = await pill();
 add('THE PILL IS STILL OPEN AFTER THE REFUSAL: a refused collect does not light it', afterPill && afterPill.open === true, JSON.stringify(afterPill));
 const p3 = (await ping()).body;
-add('and the server still holds no kept day', !p3.keptDay, 'keptDay=' + p3.keptDay);
+add('and the server still holds no kept day', p3.keptDay !== p3.today, 'keptDay=' + p3.keptDay + ' today=' + p3.today);
 let rows = '';
 try { rows = execFileSync('bash', ['-lc', `psql "$(cat /tmp/.dburl)" -t -A -c "SELECT count(*) FROM kept_days WHERE player_id='${who.id}'"`], { encoding: 'utf8' }).trim(); } catch { rows = 'err'; }
 add('and kept_days holds no row for the refused day', rows === '0', 'rows=' + rows);
