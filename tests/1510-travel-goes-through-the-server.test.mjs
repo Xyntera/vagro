@@ -61,7 +61,10 @@ assert.ok(!/state\.city = /.test(landing), 'and it does not write the city itsel
    beginJourney sets around its own ping, and any other disagreement adopts the server's city. */
 const refuseAt = app.indexOf("if (pr && pr.positionAccepted === false)");
 assert.ok(refuseAt > 0, 'the refusal handler exists');
-const refuse = app.slice(refuseAt, refuseAt + 2400);
+/* #1400 read a function, not a window: the block ends at the next statement that closes it, not at a guessed length */
+const refuseEnd = app.indexOf('if (g === state._cityGen && c === state.city)', refuseAt);
+assert.ok(refuseEnd > refuseAt, 'the refusal block ends where the next one begins');
+const refuse = app.slice(refuseAt, refuseEnd);
 assert.match(refuse, /if \(state\._journeyPing\) return;/, 'the arrival ping is still excluded from the repair');
 assert.match(refuse, /adoptServerCity\(at\.city\)/, 'and every other disagreement adopts the city the server reports');
 const journeyFn = app.slice(app.indexOf('async function beginJourney('), app.indexOf('\n}', app.indexOf('async function beginJourney(')));
