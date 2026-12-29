@@ -1833,7 +1833,8 @@ async function handleApi(req, res, url, parts) {
 
   if (req.method === 'POST' && url.pathname === '/api/join') {
     const joinUa = String(req.headers['user-agent'] || '');
-    const joinIsMarked = markerFor(req.headers['x-vagro-test'], joinUa, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest; /* #396 a rig or QA account is never refused, but only when it proves it is one with the server's own key - a header the client can set for itself is not proof */
+    const joinIsMarked = markerFor(req.headers['x-vagro-test'], joinUa, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest;
+/* #396 a rig or QA account is never refused, but only when it proves it is one with the server's own key - a header the client can set for itself is not proof */
     if (!joinIsMarked) {
       if (!hit(joinGlobalRate, '*all', Date.now(), 3600000, JOIN_GLOBAL_MAX)) {
         joinRefused.global++;
