@@ -14,14 +14,16 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
-/* 1. the camera gets the real frame time; physics keeps its clamp */
-assert.match(app, /const dtRaw = Math\.min\(\.25, \(t - lastT\) \/ 1000 \|\| \.016\), dt = Math\.min\(\.05, dtRaw\);/, 'two deltas, one clamped for physics and one bounded for the camera');
-assert.match(app, /updateCamera\(dtRaw\);/, 'and the camera is updated with the unclamped one');
-/* the only remaining updateCamera(dt) is the function's own parameter and the rig's step() hook, which takes the delta it is
-   handed; the frame loop must not pass the clamped one */
-const calls = app.split('\n').filter(l => /updateCamera\(dt\)/.test(l) && !/^function updateCamera/.test(l));
-assert.equal(calls.length, 1, 'one caller still passes a dt, and it is the rig hook: ' + calls.map(l => l.slice(0, 40)).join(' | '));
-assert.ok(calls[0].includes('__lk'), 'and that caller is __lk.step, not the frame loop');
+/* 1. #1510 THE CAMERA AND THE PLAYER RUN ON ONE CLOCK. This used to assert the opposite - the camera on the raw frame time, bounded
+   at 0.25 s, while the player was stepped on a value capped at 0.05 s. The rig measurement behind that was real (at 10-15 fps a
+   fully smoothed camera falls behind), but two things that must move together cannot advance on different clocks: on a phone that
+   hitches to 80-120 ms the camera advanced two to three times further per frame than the player and then re-converged, and that
+   relative motion is what a player describes as shaking. The rig case is kept by the SNAP in point 2 below, not by a second clock. */
+assert.match(app, /const dtRaw = Math\.min\(\.25, \(t - lastT\) \/ 1000 \|\| \.016\), dt = Math\.min\(\.05, dtRaw\);/, 'two deltas still exist, one for the physics step and one for the things drawn from it');
+assert.match(app, /updateCamera\(dt\);/, 'and the camera is updated with the same dt the player was stepped with');
+assert.ok(!/updateCamera\(dtRaw\)/.test(app), 'and not with the raw frame time');
+const loopLine = app.split('\n').find(l => /^\s*updateCamera\(dt\)/.test(l));
+assert.ok(loopLine && !/dtRaw/.test(loopLine), 'the frame loop passes the clamped delta: ' + (loopLine || 'not found').slice(0, 80));
 
 /* 2. the target can never sit further from the avatar than the margin */
 assert.match(app, /const _dx = cam\.target\.x - player\.x, _dy = cam\.target\.y - ay, _dz = cam\.target\.z - player\.z, _d = Math\.hypot\(_dx, _dy, _dz\);/, 'the lag is measured every frame');
