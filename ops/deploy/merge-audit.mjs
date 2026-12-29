@@ -13,7 +13,22 @@
 
    usage: node ops/deploy/merge-audit.mjs <out.json>   (run inside the repository, at build time) */
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+
+/* #1516 A TYPED LINE IS NOT A PROOF, AND THIS FILE USED TO ACCEPT ONE. `GATE GREEN for <sha>` is text a person or a script can put
+   in a merge body; the proof is the artifact suite.sh wrote for that exact sha, which merge-pr.sh already refuses to merge without.
+   So a merge is PROVABLE only when its gate artifact exists and names the same sha with pass>0; everything else is UNPROVEN, and
+   unproven is the headline number because it is the one that can be wrong in the direction that matters.
+   ARTIFACTS LIVE IN /tmp BY DEFAULT AND DO NOT SURVIVE, so most of the history is unprovable rather than proven - that is the
+   honest answer for an old merge, and `provable` beside it says how much of the count could be checked at all. */
+const ART_DIR = process.env.GATE_ARTIFACT_DIR || '/tmp';
+function artifactProves(sha) {
+  if (!/^[0-9a-f]{7,40}$/.test(sha)) return false;
+  const f = path.join(ART_DIR, 'gate-' + sha + '.json');
+  if (!existsSync(f)) return false;
+  try { const a = JSON.parse(readFileSync(f, 'utf8')); return Number(a.pass) > 0 && Number(a.fail || 0) === 0; } catch { return false; }
+}
 
 const out = process.argv[2];
 const rev = process.argv[3] || 'HEAD'; /* the deployed sha, so the count is the history of what shipped, not of a branch */
@@ -41,8 +56,10 @@ for (const rec of log.split('\x1e')) {
      local gate on its exact head - and a reader seeing 105 concludes 105 unproven merges shipped. The merge body already carries the
      gate line, so the distinction is in the same fact: a merge without a green suite is one that carries the marker AND NO
      `GATE GREEN for <sha>` line. Zero now means what the name says - every merge without GitHub CI was locally gated. */
-  if (/GATE GREEN for [0-9a-f]{7,40}/.test(body)) { locallyGated++; continue; }
-  merges.push({ sha, at, subject: String(subject || '').slice(0, 120) });
+  const line = body.match(/GATE GREEN for ([0-9a-f]{7,40})/);
+  if (line && artifactProves(line[1])) { locallyGated++; continue; }
+  /* the line is there but nothing proves it, or there is no line at all: both are unproven, and the entry says which */
+  merges.push({ sha, at, subject: String(subject || '').slice(0, 120), claimed: line ? line[1] : null, why: line ? 'typed-line-without-an-artifact' : 'no-gate-line' });
 }
 merges.sort((a, b) => String(b.at).localeCompare(String(a.at)));
 /* #1462g THE NUMBER SAYS WHAT IT COUNTS TO. "count 8" could be 8-as-merged-history or 8-as-a-head-that-predates the newest
@@ -52,12 +69,14 @@ merges.sort((a, b) => String(b.at).localeCompare(String(a.at)));
    that a fresh build of the same commit cannot reproduce. A field that identifies the build cannot live in the build. */
 const payload = {
   newestUnprovenSha: merges.length ? merges[0].sha : null,
-  count: merges.length,
+  unproven: merges.length,
+  provable: locallyGated,
+  count: merges.length, /* kept so a reader of the old shape still sees a number, but `unproven` is the name of what it counts */
   oldestUnprovenAt: merges.length ? merges[merges.length - 1].at : null,
   newestUnprovenAt: merges.length ? merges[0].at : null,
   merges,
   locallyGated,
-  note: 'derived from merge commits whose body carries CI-absent: true AND no "GATE GREEN for <sha>" line. Actions is billing-blocked, so the marker alone counts the billing failure rather than the risk; zero here means every merge without GitHub CI was locally gated, and locallyGated is how many were',
+  note: 'unproven = merges whose body carries CI-absent: true and whose gate artifact (gate-<sha>.json in GATE_ARTIFACT_DIR, /tmp by default) does not exist or does not name the same sha with pass>0. provable = merges that could be checked by their artifact. Artifacts do not survive, so old merges are unprovable rather than proven - that is the debt, not a pass',
 };
 writeFileSync(out, JSON.stringify(payload) + '\n');
-console.log(`merge audit: ${payload.count} merge(s) without a green suite`);
+console.log(`merge audit: ${payload.unproven} unproven, ${payload.provable} provable by artifact`);

@@ -12,7 +12,7 @@ const appRaw = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'
 const app = appRaw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 /* the function is bounded by the next top-level function, not by a guessed length: #1400 bans a fixed window, and a window that is
    right today silently starts reading the function below it the day this one grows. */
-const body = (name) => { const i = app.indexOf('async function ' + name + '('); assert.ok(i > 0, name + ' not found'); const rest = app.slice(i + 10); const m = rest.search(/\n(async )?function /); return m > 0 ? app.slice(i, i + 10 + m) : app.slice(i, i + 2500); };
+const body = (name) => { const i = app.indexOf('async function ' + name + '('); assert.ok(i > 0, name + ' not found'); const rest = app.slice(i + 10); const m = rest.search(/\n(async )?function /); return m > 0 ? app.slice(i, i + 10 + m) : app.slice(i); }; /* to the end of the file, not a guessed length */
 
 test('#1517 accepting an invite books a journey and follows the server', () => {
   const t = body('inviteTeleport');

@@ -2824,7 +2824,7 @@ async function inviteFallback() {
          the inviter's city with no journey - a free city change, which is exactly what the travel gate exists to stop, and the
          next ping was refused for it. The sentence below was always true and is the whole promise of an expired link; the move
          was a second, false one. If they want that city, Travel books it like any other trip. */
-      pushToast('Their invite has expired. They were last in ' + ((CITY_DEFS[city] || {}).name || city) + '.', 'invite', true);
+      refuse('Their invite has expired. They were last in ' + ((CITY_DEFS[city] || {}).name || city) + '.', 'invite', true);
       return;
     }
   } catch { /* a failed lookup falls through to the hub, never to an error */ }
