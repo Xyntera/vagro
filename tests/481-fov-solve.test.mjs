@@ -15,8 +15,11 @@ import { fileURLToPath } from 'node:url';
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
 /* 1. one place decides the field of view */
-assert.match(app, /function baseFov\(\) \{ return \(state\._protoPrague && !fpMode && innerWidth < 640\) \? 72 : 55; \}/,
-  'baseFov is the one place the aimed field of view is decided');
+/* #1512 THE PREVIEW BRANCH IS GONE. It was the only thing that made the aimed field of view depend on a flag, and the flag was
+   assigned once, to false. baseFov is now one constant, so this asserts the removal rather than a branch nothing could enter. */
+assert.match(app, /function baseFov\(\) \{ return 55; \}/,
+  'baseFov is the one place the aimed field of view is decided, and it is one number');
+assert.ok(!/_protoPrague/.test(app), 'the preview flag is gone, not merely unset');
 assert.match(app, /const fovT = baseFov\(\) \*/, 'the per-frame ease reads it');
 assert.match(app, /cam\.dist = restingDistance\(baseFov\(\)\)/, 'and so does the spawn solve');
 assert.match(app, /window\.__camRest = restingDistanceInfo\(baseFov\(\)\)/, 'and the report describes the same field of view');
@@ -50,9 +53,9 @@ assert.equal(w.spawnProbe.fov, 55, 'the probe reports the field of view its solv
      the desktop field of view, and if baseFov's desktop branch ever moves the probe would clear an arm for a field of view the
      camera no longer uses. The literal is extracted from baseFov and compared with the probe's constant, so neither can drift
      silently while both stay 55. */
-  const baseFov = app.match(/function baseFov\(\) \{ return \(state\._protoPrague && !fpMode && innerWidth < 640\) \? (\d+) : (\d+); \}/);
+  const baseFov = app.match(/function baseFov\(\) \{ return (\d+); \}/);
   assert.ok(baseFov, 'baseFov still decides the aimed field of view in one expression');
-  const desktop = Number(baseFov[2]);
+  const desktop = Number(baseFov[1]);
   const probe = Number(cities.match(/const PROBE_FOV = (\d+);/)[1]);
   assert.equal(probe, desktop, 'the probe solves at the desktop field of view the camera actually aims at, got ' + probe + ' against ' + desktop);
 }
