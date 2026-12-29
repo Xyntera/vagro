@@ -100,6 +100,12 @@ const evaluate = async (expression) => {
 /* the two behaviours, both recorded: a refused collect is answered with the status and the sentence the server would send, and
    every resync is failed at the transport. `refused` and `resyncFailed` are the proof this run did what it claims. */
 let paused = 0, refused = 0, resyncFailed = 0, resyncPassed = 0;
+/* #1474 WHEN EACH ATTEMPT HAPPENED, because the window's length is a claim like any other. The sampling loop below waits 1000 ms
+   per sample AND makes a CDP round trip per sample, so "12 samples" is not 12 s of wall clock - it is 12 s plus twelve round trips.
+   The hold arithmetic (COLLECT_RESTORE_MS 3000 over a 12 s window gives 5) was compared against a count taken over a window nobody
+   had measured, and read as two attempts getting past the hold. Record the offsets and measure the window instead. */
+const attemptTimes = [];
+let T0 = 0;
 const hookErr = [];
 let armed = true;
 const baseHandler = ws.onmessage;
@@ -113,7 +119,7 @@ ws.onmessage = (m) => {
       /* every pause here is the collect's RESPONSE: the server has already answered, and the reply is what gets dropped */
       if (isCollect) {
         send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }, sessionId)
-          .then(() => { refused++; }).catch((e) => hookErr.push('fail-response ' + str(e, 'message').slice(0, 40)));
+          .then(() => { refused++; attemptTimes.push(Date.now() - T0); }).catch((e) => hookErr.push('fail-response ' + str(e, 'message').slice(0, 40)));
       } else {
         /* #1473a THE RESYNC STILL PASSES IN THIS MODE, SO THE COUNTER HAS TO SEE IT. The request-stage branch below counts a
            player read as resyncPassed; this branch continued every non-collect request without counting it, so a run where the
@@ -133,7 +139,7 @@ ws.onmessage = (m) => {
     if (isCollect) {
       const body = Buffer.from(JSON.stringify({ error: STATUS === 429 ? 'collecting too fast' : 'someone got there first' })).toString('base64');
       send('Fetch.fulfillRequest', { requestId: msg.params.requestId, responseCode: STATUS, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body }, sessionId)
-        .then(() => { refused++; }).catch((e) => hookErr.push('fulfil ' + str(e, 'message').slice(0, 40)));
+        .then(() => { refused++; attemptTimes.push(Date.now() - T0); }).catch((e) => hookErr.push('fulfil ' + str(e, 'message').slice(0, 40)));
     } else if (RESYNC_FAIL) {
       send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }, sessionId)
         .then(() => { resyncFailed++; }).catch((e) => hookErr.push('fail ' + str(e, 'message').slice(0, 40)));
@@ -178,6 +184,7 @@ const before = await evaluate(`(async () => { const acc = window.__game.state.ac
     return JSON.stringify({ status: r.status, points: j && j.player ? j.player.points : null, screen: window.__game.state.points }); } catch (e) { return 'THREW ' + String(e && e.message).slice(0, 60); } })()`);
 console.log('BEFORE ' + before);
 
+T0 = Date.now();
 await S('Fetch.enable', { patterns: [{ urlPattern: pattern, requestStage: FAIL_MODE === 'response' ? 'Response' : 'Request' }] });
 
 /* stand on a real pickup: the collect fires from the game's own proximity code, not from a call to onCollect */
@@ -236,6 +243,14 @@ console.log('PANEL ' + JSON.stringify(panelText.slice(0, 220)));
 console.log('BANNER ' + JSON.stringify(bannerText.slice(0, 160)));
 console.log('GEM BACK ' + JSON.stringify({ slot: pickupSlot, back: snaps.map((s) => s.back) }));
 console.log('COLLECT REQUESTS ' + JSON.stringify(collectRequests));
+{ const COLLECT_RESTORE_MS_LABEL = 3000; /* mirrors COLLECT_RESTORE_MS in public/app.js - the hold this file is measuring */
+  const win = Date.now() - T0;
+  const gaps = attemptTimes.map((t, i) => i ? t - attemptTimes[i - 1] : t);
+  console.log('ATTEMPT TIMES ms=' + JSON.stringify(attemptTimes));
+  console.log('ATTEMPT GAPS ms=' + JSON.stringify(gaps));
+  console.log('WINDOW MS ' + win + ' (samples 12, so the label \'12 s\' was the sample count, not the clock)');
+  const ceil = Math.floor(win / COLLECT_RESTORE_MS_LABEL) + 1;
+  console.log('HOLD CEILING ' + ceil + ' = floor(' + win + ' / ' + COLLECT_RESTORE_MS_LABEL + ') + 1'); }
 console.log('RESYNCS ' + resyncRequests.length + ' (before lift ' + resyncBefore + ')');
 console.log('AFTER LIFT ' + after);
 console.log('EXCEPTIONS ' + JSON.stringify(exceptions.slice(0, 3)));
@@ -248,7 +263,18 @@ if (!passthrough) {
   /* #1470a THE COUNT THAT MADE THE DELAY NECESSARY, as a check rather than a note: a restored gem the frame loop can collect again
      immediately turns one refused collect into one per frame (45 in 12 s on the build that restored it at once). A fix that puts the
      gem back without a hold goes red here, which is the whole point of measuring the attempts and not only the outcome. */
-  check(refused <= 8, 'attempts per refused collect stayed small: ' + refused + ' in the 12 s window (limit 8)');
+  /* #1474 THE COUNT IS CHECKED AGAINST A MEASURED WINDOW, AND THE HOLD IS CHECKED AS A MECHANISM. This line said "in the 12 s
+     window" because the loop takes 12 samples; the clock says the loop is 22.2 s (each sample sleeps 1000 ms and then makes a CDP
+     round trip), so 7 attempts read against a ceiling of 5 computed for 12 s looked like two attempts getting past a 3000 ms hold.
+     They were not: the measured gaps are 3076-3463 ms, so nothing got past it, and 7 is inside floor(22199/3000)+1 = 8. The count
+     is now judged against the window the run actually had, and the gap check pins the mechanism itself, so a hold that stops
+     holding goes red on the next run instead of leaving a count that is merely close to a limit nobody can explain. */
+  { const win = T0 ? Date.now() - T0 : 0;
+    const gaps = attemptTimes.map((t, i) => i ? t - attemptTimes[i - 1] : t);
+    const minGap = gaps.length > 1 ? Math.min.apply(null, gaps.slice(1)) : null;
+    check(attemptTimes.length <= Math.floor(win / 3000) + 1, 'attempts per refused collect stayed within what the hold allows: ' + attemptTimes.length + ' in ' + win + ' ms measured (ceiling ' + (Math.floor(win / 3000) + 1) + ' for a 3000 ms hold)');
+    if (attemptTimes.length > 1) check(minGap >= 2900, 'no attempt got past the hold: smallest gap ' + minGap + ' ms against a 3000 ms hold');
+  }
   if (RESYNC_FAIL) check(resyncFailed >= 1, 'the resync that follows the refusal was failed at the transport (' + resyncFailed + ')');
   else check(resyncPassed >= 1, 'the resync that follows the refusal was let through (' + resyncPassed + ')');
 }
