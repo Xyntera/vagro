@@ -4,6 +4,35 @@ An inventory, not a plan. Written on 29 December 2026 after finding that the ser
 the vehicle was one instance of a general question, and the general question had never been asked. **Every row was read from
 `server.js` on this commit.**
 
+## THE RULE THAT SITS ABOVE THE THREE CLASSES
+
+**The server cannot prove a player was anywhere.** Position is entirely client-asserted, and the movement gate only bounds how fast
+it can change between two claims - it never checks that a claim is true. So every fact derived from position - `flew`, `visits`,
+travelled, reached - is derived from a JSON field, and no number of extra columns changes that. A column holding `y` in front of a
+client's `y` is the same word with a receipt attached.
+
+> **Position-derived facts are (b) by nature and can never become (c). They may gate cosmetics and nothing else. Nothing of value may
+> be gated on a position-derived fact, ever - no token, no allocation, no passport NFT, no launchpad claim - because the input is a
+> JSON field.**
+
+Two places in this tree already know it, and only one of them says so:
+
+- **badges 2, 3 and 4** (Wayfarer 100 points, Voyager 500, Legend 1000). They are gated on points, and points are server-awarded -
+  but the largest single award is the route goal, which is measured from client positions. **So they are position-derived at one
+  remove, and the checkpoint comment at `server.js:3056` says so about the same number: the server cannot prove the player earned
+  it.** They are cosmetics and they may stay cosmetics; the rule is what stops them becoming anything else;
+- **the Pilot badge** (`facts.flew`, set at `server.js:2848` from the ping body, read by `BADGE_DEFS[4]` - the array is
+  `[Season 1 Founder, Wayfarer, Voyager, Legend, Pilot]`, so the Pilot definition is index 4 and an earlier version of this document
+  said 5, which is `undefined` - attested on chain at `POST /api/players/:id/badges/attest`). Soulbound in the contract, no market,
+  nothing in the tree reads badges back, so today it is an embarrassment rather than a loss, and this rule is what keeps it that way.
+
+**`flew` will never be (c), and that is the end state, not a backlog item.** Every altitude the server has came from a body, so there
+is no check to add that is not the same word with a receipt. The Pilot badge is a cosmetic claim, it stays one, and any future feature
+that reads a badge is reading a claim the server cannot check. Do not try to close `flew` and call it progress;
+- **the season checkpoint** (`server.js:3056`), whose comment already says the server cannot prove the player earned the number it
+  signs. Same shape, one file over, and nothing stopped it being repeated because the sentence lived in a code path rather than in a
+  rule.
+
 **Three classes, and the middle one is the reason this document exists:**
 
 - **(a) the client holds it** - the server has no record at all;
@@ -35,13 +64,13 @@ has to be (c), because once something can be bought or minted, "the client says 
 | Chain wallet | server | the address | **yes** - signature-verified before it is stored | nothing; this is the model the rest would follow |
 | Badges (2, 3, 4) | server | no | **yes** - computed from points | nothing |
 | Season score | server | no | **yes** - points-based | nothing |
-| Look / cosmetics | server | **yes, the body** | **no**, and cosmetic only | nothing |
+| Look / cosmetics | server | **yes, the body** | **partly** - `cleanLook` bounds every key to `LOOK_MAX` and drops unknown keys, which is a known shape with any value, the same bound the City row calls partly | nothing |
 | Postcards, chat lines, friends, handles | server | the words by definition | **yes** - rate limits, ownership checks, handle rules | nothing |
 
 ## The (b) rows, called out - this is the list that will silently become load-bearing
 
 1. **`facts.flew` - the Pilot badge, and it does not stop at a badge.** One ping with `veh: 'plane'` (or `heli`) and `y: 10` sets a
-   permanent fact, with no ownership behind it and nothing checking it. `BADGE_DEFS[5]` reads that fact, and the badge path is
+   permanent fact, with no ownership behind it and nothing checking it. `BADGE_DEFS[4]` reads that fact, and the badge path is
    attested on chain (`badgeAttestor`), so a single request is the input to a mintable artifact. Nothing else in the game reads it
    today - the client shows a toast from its own state at `public/app.js:4399`, not from the fact.
 2. **`pos.veh` - the speed class the movement gate enforces.** Written from the ping body and read by `speedFor(body.veh)` at the
@@ -58,6 +87,9 @@ moment the fact is born.
 
 ## What this is not
 
-Not a proposal to change all of it. Fourteen of the nineteen rows are already checked by the server, three are (b) and one is (a).
+Not a proposal to change all of it. **Of the nineteen rows: twelve are checked by the server (c), two are partly checked (the city, whose
+id is validated and whose changes are deliberately unbounded on the ping, and the look, whose shape is bounded and whose values are
+not), three are (b), one is (a), and one is no state at all (items - a collect pays points immediately and there is nothing to own).**
+Twelve plus two plus three plus one plus one is nineteen, and the reader should not have to do that sum.
 Each has a named moment at which the server could learn the fact. The point of writing it down is that "is this server-authoritative"
 should not have to be re-derived per feature - and that the (b) list is short enough to close.

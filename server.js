@@ -873,16 +873,18 @@ async function initPostgres(databaseUrl) {
       try {
         await c.query('BEGIN');
         await c.query("SELECT pg_advisory_xact_lock(hashtext('vagro-founder-no'))");
-        /* #1462av THE NUMBERS IN THE MIDDLE ARE LOST, ON PURPOSE, AND HERE IS WHY. A number is issued as max+1 over every row
-           that holds one, so a number given to an account that was later marked and cleared is free but unreachable: on 28 Dec
-           128 people held a number and the next join was issued 431, so 302 numbers were spent on accounts that no longer hold
-           one. "Lowest free number" would recover them and needs a uniqueness constraint plus a retry on the JOIN path - the one
-           path in this game that must never fail - so it is not being done for a cap that bites at about 698 real players. If
-           this game ever passes 400 real players, do it properly: a partial unique index on (founder_no) already exists, so the
-           retry is the only missing piece. */
-        const r = await c.query('SELECT coalesce(max(founder_no),0) + 1 AS n FROM players WHERE founder_no IS NOT NULL');
-        const n = Number(r.rows[0].n);
-        if (n > 1000) { await c.query('COMMIT'); return null; }
+        /* #1495 THE LOWEST FREE NUMBER, SO A VACATED ONE IS RECOVERED RATHER THAN LOST. A number is issued to every join, and an
+           account marked AFTER it joined has its number cleared (`setTestMarker`), so with `max+1` the sequence walked past it and
+           the promise - "the first 1000 explorers" - broke early: on 29 Dec 424 numbers had been issued, 136 rows held one and 128
+           of those were real, so 288 numbers were spent on accounts that no longer hold one and the cap would have bitten at about
+           712 real players.
+           The race is the one this statement already had: two concurrent joins under the advisory lock are serialised, and if the
+           lock is ever dropped the partial unique index on founder_no (381) rejects the loser, whose join simply gets no number -
+           exactly the resolution `max+1` had. MEASURED on the production database on 29 Dec: 0.415 ms execution, 9 shared buffers,
+           one index search for the anti-join over generate_series(1,1000). It is not a cost the join path can notice. */
+        const r = await c.query('SELECT g AS n FROM generate_series(1,1000) g WHERE NOT EXISTS (SELECT 1 FROM players p WHERE p.founder_no = g) ORDER BY g LIMIT 1');
+        const n = r.rows[0] ? Number(r.rows[0].n) : 0;
+        if (!n || n > 1000) { await c.query('COMMIT'); return null; }
         await c.query('UPDATE players SET founder_no=$2 WHERE id=$1 AND founder_no IS NULL', [id, n]);
         await c.query('COMMIT');
         return n;
