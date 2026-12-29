@@ -2759,7 +2759,18 @@ async function inviteOpen() {
   catch (e) { inviteSet('invite-code', '-'); inviteSet('invite-msg', inviteErr(e, 'Could not make a code. Tap Invite to retry.')); }
 }
 async function inviteTeleport(r) {
-  if (r.city !== state.city) { const ok = await loadCity(r.city); if (!ok || state.city !== r.city) return false; }
+  /* #1517 AN INVITE IS A JOURNEY, NOT A TELEPORT. This switched the city with `loadCity` and no server call, which is the same
+     defect #1007 fixed on the travel panel: the client moved, the server did not, and the next ping was refused - so accepting an
+     invite put the player in their friend's city for a moment and then had them pulled back, with the world moving under them.
+     The promise of an invite is "come and find me", and the honest way to keep it is the same trip everybody else takes: book it,
+     wait the journey, arrive. `beginJourney` is that path, so an invite costs the wait a trip costs and cannot outrun the gate. */
+  if (r.city !== state.city) {
+    const arrived = await beginJourney(r.city, (CITY_DEFS[r.city] || {}).name || r.city);
+    if (!arrived) return false;
+    /* the server has accepted the arrival, so the client follows it - the same two lines the travel panel uses, in the same order */
+    const loaded = await loadCity(r.city);
+    if (!loaded || state.city !== r.city) return false;
+  }
   if (!player) return false;
   player.x = r.x + 2.5; player.z = r.z + 2; cam.target.set(player.x, 1.6, player.z);
   /* #1373 you arrive for a reason, so look at the reason. #1370 wrote that for the join link's own copy of this placement
@@ -2809,9 +2820,12 @@ async function inviteFallback() {
        so it says "last in <city>" rather than implying a fixed past spot. And a link that still reports where someone is
        months after they stopped playing is a window nobody asked for, so anyone not seen for 30 days is unresolved. */
     if (city && CITY_DEFS[city] && p.player.recent !== false) {
-      const lastIn = 'Their invite has expired. They were last in ' + ((CITY_DEFS[city] || {}).name || city) + '.';
-      if (city !== state.city) { const ok = await loadCity(city); if (ok) { pushToast(lastIn, 'invite', true); return; } }
-      else { pushToast(lastIn, 'invite', true); return; }
+      /* #1517 AN EXPIRED LINK TELLS YOU WHERE THEY WERE; IT DOES NOT MOVE YOU THERE. This called `loadCity` and put the viewer in
+         the inviter's city with no journey - a free city change, which is exactly what the travel gate exists to stop, and the
+         next ping was refused for it. The sentence below was always true and is the whole promise of an expired link; the move
+         was a second, false one. If they want that city, Travel books it like any other trip. */
+      refuse('Their invite has expired. They were last in ' + ((CITY_DEFS[city] || {}).name || city) + '.', 'invite', true);
+      return;
     }
   } catch { /* a failed lookup falls through to the hub, never to an error */ }
   refuse('That invite has expired. You are in the hub.', 'invite', true);
@@ -5175,9 +5189,19 @@ function autoQuality(t) { /* auto quality: if 3 straight 2s windows run under 30
    from the page's own loop, aggregated, once per session: median, p95, worst, the device string, the connection type and the bundle
    sha, to our own server. No per-frame upload, no third party, and the player is never asked what their phone does. */
 const PERF_SESSION = Math.random().toString(36).slice(2, 10);
-const PERF = { gaps: [], last: 0, sent: false };
+const PERF = { gaps: [], last: 0, sent: false, worst: 0, seen: 0 };
 function perfSample(t) {
-  if (PERF.last) { const d = t - PERF.last; if (d > 0 && d < 2000) { PERF.gaps.push(d); if (PERF.gaps.length > 900) PERF.gaps.shift(); } }
+  if (PERF.last) {
+    const d = t - PERF.last;
+    /* #1518 THE WORST FRAME WAS STRUCTURALLY UNABLE TO BE REPORTED. The sampler keeps only gaps under 2000 ms, and `worstMs` was the
+       largest of the KEPT ones - so a tab that froze for five seconds reported a worst of two, and the one number whose purpose is
+       the hitch a player complains about could never show it. A measurement that cannot say the thing you are asking about is worse
+       than none, because it answers.
+       THE TWO NUMBERS COME FROM TWO POPULATIONS ON PURPOSE: median and p95 are over the kept gaps, because one backgrounded-tab gap
+       would otherwise dominate them; `worstMs` is the largest gap of any length, because that is the freeze. `frames` counts the
+       gaps kept, `sampled` counts the frames seen, so a session that dropped every long gap says so rather than looking short. */
+    if (d > 0) { PERF.seen++; if (d > PERF.worst) PERF.worst = d; if (d < 2000) { PERF.gaps.push(d); if (PERF.gaps.length > 900) PERF.gaps.shift(); } }
+  }
   PERF.last = t;
   if (!PERF.sent && PERF.gaps.length >= 600) perfReport('frames');
 }
@@ -5186,8 +5210,11 @@ function perfReport(why) {
   PERF.sent = true;
   try {
     const s = PERF.gaps.slice().sort((a, b) => a - b), q = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))];
-    const body = { sessionId: PERF_SESSION, why, frames: s.length,
-      medianMs: Math.round(q(0.5) * 10) / 10, p95Ms: Math.round(q(0.95) * 10) / 10, worstMs: Math.round(s[s.length - 1] * 10) / 10,
+    /* #1518 the p95 index is deliberately conservative: floor(p*n) clamped to the last element rounds the percentile upward, which
+       is the safe direction for a frame budget. It is not an off-by-one - making it optimistic is the change a later reader will
+       be tempted to make. */
+    const body = { sessionId: PERF_SESSION, why, frames: s.length, sampled: PERF.seen, worstMs: Math.round((PERF.worst || s[s.length - 1]) * 10) / 10,
+      medianMs: Math.round(q(0.5) * 10) / 10, p95Ms: Math.round(q(0.95) * 10) / 10,
       device: String(navigator.userAgent || '').slice(0, 180), conn: (navigator.connection && navigator.connection.effectiveType) || null,
       dpr: window.devicePixelRatio || 1, w: innerWidth, h: innerHeight, /* #1512 no client sha: `__vagroBuildSha` is assigned nowhere and the server writes the row's sha from its own BUILD_INFO.builtFrom */
       /* #1512 THE ID WAS NULL BY CONSTRUCTION, AND NOW THE SERVER CHECKS IT. This read `state.player.id`, and `state.player` is a
