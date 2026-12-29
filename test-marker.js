@@ -34,4 +34,4 @@ function markerFor(headerValue, userAgent, providedKey, expectedKey) {
   return { isTest, marker, keyed };
 }
 
-module.exports = { markerFor, MARKER_RE };
+module.exports = { markerFor, MARKER_RE, AUTOMATION_UA };

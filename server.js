@@ -1321,7 +1321,7 @@ const joinShadowMap = new Map();
 const joinViewMap = new Map(); /* #1424j per-address bucket for the pre-Play event: 20 in a burst, 120 an hour */
 const JOIN_GLOBAL_MAX = Number(process.env.JOIN_GLOBAL_MAX) || 3000;
 const joinGlobalRate = new Map();
-const joinRefused = { bucket: 0, global: 0 };
+const joinRefused = { bucket: 0, global: 0, automation: 0 };
 const joinShadow = { seen: 0 };
 const clientErrRate = new Map(), clientErrors = []; /* #21 */
 // ping write-amplification protection: every allowed ping is a store read + write, so bound them.
@@ -1653,7 +1653,7 @@ function send(res, status, body, headers) {
 }
 
 const { readBody } = require('./read-body');
-const { markerFor } = require('./test-marker');
+const { markerFor, AUTOMATION_UA } = require('./test-marker');
 const { speedFor } = require('./movement'); /* #1424ze the vehicle's speed class, so a walk and a supercar are not the same claim */
 
 const MIME = { '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.webp': 'image/webp', '.woff2': 'font/woff2' };
@@ -1833,7 +1833,20 @@ async function handleApi(req, res, url, parts) {
 
   if (req.method === 'POST' && url.pathname === '/api/join') {
     const joinUa = String(req.headers['user-agent'] || '');
-    const joinIsMarked = markerFor(req.headers['x-vagro-test'], joinUa, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest; /* #396 a rig or QA account is never refused, but only when it proves it is one with the server's own key - a header the client can set for itself is not proof */
+    const joinIsMarked = markerFor(req.headers['x-vagro-test'], joinUa, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest;
+    /* #1479 THE OMISSION IS REFUSED AT THE WIRE, NOT CAUGHT IN A FILE. Every static check we have for "this driver marks itself" is
+       a check on a spelling: a driver can import the marking library and never wire it into the request, or build the devtools
+       connection in a way the sweep does not recognise. This is the one place that cannot be spelled around - the join itself.
+       A browser whose user agent says it is driven by a script (headless Chrome, puppeteer, playwright) and that carries no valid
+       rig key does not get a player row at all: it is refused here, before the row is created, so there is nothing to clean up and
+       nothing for the returning-watch to find later. A rig that marks itself is unaffected; so is every phone, because no phone
+       browser sends those strings. This is not a filter in the data - it is a door that does not open. */
+    if (!joinIsMarked && AUTOMATION_UA.test(joinUa)) {
+      joinRefused.automation++;
+      store.recordJoinRefusal('unmarked-automation', clientIp(req)).catch(() => { /* a count never fails a refusal */ });
+      console.warn('[JOIN_REFUSED] reason=unmarked-automation refused_total=' + joinRefused.automation);
+      return send(res, 403, { error: 'this browser is driven by a script; a rig joins with its marking key' });
+    } /* #396 a rig or QA account is never refused, but only when it proves it is one with the server's own key - a header the client can set for itself is not proof */
     if (!joinIsMarked) {
       if (!hit(joinGlobalRate, '*all', Date.now(), 3600000, JOIN_GLOBAL_MAX)) {
         joinRefused.global++;
