@@ -5,12 +5,17 @@
    is never a rejection nobody can explain. THAT IS ALL IT IS. The rule that decides whether a step is allowed lives in SQL, inside
    store.acceptPosition, and is executed against a real database by tests/db/accept-position-spec.test.mjs - see the paragraph below
    this table for why, and for what it costs to keep it there. */
-const DEFAULT_MAX_SPEED = 24;   /* units per second, the supercar class - unchanged from MAX_SPEED in server.js */
+/* #1494 THE DEFAULT IS THE SLOWEST CLASS, NOT THE FASTEST. It used to be 24 - the supercar - for any missing or unknown vehicle, and
+   the client sends `veh: player.vkind || null`, so a player on foot, or a script with no vehicle field at all, was judged at 24 m/s:
+   240 m of "walking" cost 9.5 s and the 400 m route goal cost about seventeen seconds and a JSON field. A gate that takes its own
+   input from the caller is not a gate. Walking is the conservative default because it costs an honest player nothing and takes the
+   cheap cheat away; the vehicle a player is actually riding still travels at its own class. */
+const DEFAULT_MAX_SPEED = 5;
 const SPEEDS = { walk: 5, bicycle: 9, scooter: 12, bike: 18, taxi: 15, car: 15, suv: 14, pickup: 13, van: 12, roadster: 20, supercar: 24, boat: 16 };
 
 function speedFor(veh) {
   const s = SPEEDS[String(veh || '').toLowerCase()];
-  return Number.isFinite(s) ? s : DEFAULT_MAX_SPEED;
+  return Number.isFinite(s) ? s : DEFAULT_MAX_SPEED; /* unknown and absent both mean walking */
 }
 
 /* #1424ze WHAT IS NOT HERE, AND WHY. The step rule lives in SQL, inside store.acceptPosition, because one statement is what makes

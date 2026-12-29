@@ -17,8 +17,11 @@ const T0 = 1_000_000;
 
 /* --- the speed classes: the one piece of the rule that is JS --- */
 assert.equal(speedFor('walk') < speedFor('car'), true, 'the speed classes are ordered');
-assert.equal(speedFor('nonsense'), 24, 'an unknown vehicle gets the most permissive class rather than a rejection nobody can explain');
-assert.equal(speedFor(null), 24, 'and so does a ping with no vehicle at all');
+/* #1494 THE PERMISSIVE DEFAULT WAS THE HOLE. This pin used to require 24 for an unknown vehicle - the supercar class - and the client
+   sends `veh: player.vkind || null`, so anyone on foot, and any script that simply omitted the field, was judged at 24 m/s. An unknown
+   vehicle is now walking: the honest player is not slowed down by it and the cheap cheat is gone. */
+assert.equal(speedFor('nonsense'), 5, 'an unknown vehicle is treated as walking, not as a supercar');
+assert.equal(speedFor(null), 5, 'and so does a ping with no vehicle at all - which is what the client sends on foot');
 
 /* --- the wiring: the routes ask the database, not the request --- */
 assert.match(server, /ALTER TABLE players ADD COLUMN IF NOT EXISTS last_x real/, 'the point has a home in the database');
