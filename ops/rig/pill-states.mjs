@@ -10,6 +10,10 @@
 
    Run: node ops/rig/pill-states.mjs   (writes /tmp/pill-*.png) */
 import { spawn } from 'node:child_process';
+/* #1477g THE MARK, because this rig joined production unmarked and put eight accounts into the real population. lib/mark.mjs says
+   it in its own header: a CDP driver is a rig, and a page driven over the protocol sends no headers unless it is told to. This one
+   navigated and joined with none, so its rows carried no `test_marker` and the returning-watch counted them as players. */
+import { markHeaders } from './lib/mark.mjs';
 const BASE = process.env.RIG_BASE || 'https://www.vagro.xyz';
 const PORT = 9300 + Math.floor(Math.random() * 400);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -26,6 +30,9 @@ const send = (method, params = {}, sessionId) => new Promise((res, rej) => { con
 const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
 const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
 const S = (m, p) => send(m, p, sessionId);
+const TAG = 'ps' + Date.now().toString(36).slice(-5);
+await S('Network.enable');
+await S('Network.setExtraHTTPHeaders', { headers: markHeaders(TAG) });
 await S('Page.enable'); await S('Runtime.enable');
 await S('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 2, mobile: true });
 await S('Page.navigate', { url: BASE + '/play?capture' });
