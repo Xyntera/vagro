@@ -249,6 +249,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS test_marker text`);
   /* #1480 what the server actually awarded, per player per day: the record the streak rule reads. Nothing here is the client's
      word - every column is written from a route that paid or accepted something. */
+  await pool.query(`CREATE TABLE IF NOT EXISTS legacy_410s (player_id text NOT NULL, at timestamptz NOT NULL DEFAULT now(), marked boolean NOT NULL DEFAULT false)`); /* #1485 one row per 410: who, when, and whether the account is a rig */
   await pool.query(`CREATE TABLE IF NOT EXISTS kept_days (player_id text NOT NULL, day text NOT NULL, collects integer NOT NULL DEFAULT 0, stamps integer NOT NULL DEFAULT 0, chats integer NOT NULL DEFAULT 0, cities text[] NOT NULL DEFAULT '{}', metres double precision NOT NULL DEFAULT 0, at timestamptz DEFAULT now(), PRIMARY KEY (player_id, day))`);
   /* #1459 the network a player joined from, as a salted hash: enough to answer "are these joins one person", not enough to hold an
      address. Written once, at join, and never overwritten - see setJoinIpHash. */
@@ -518,6 +519,7 @@ async function initPostgres(databaseUrl) {
         [id, day, Number(b.collects) || 0, Number(b.stamps) || 0, Number(b.chats) || 0, Array.isArray(b.cities) ? b.cities : [], Number(b.metres) || 0]);
     },
     async dayRow(id, day) { const r = await pool.query('SELECT collects, stamps, chats, cities, metres FROM kept_days WHERE player_id=$1 AND day=$2', [id, day]); return r.rows[0] || null; },
+    async recordLegacy410(id, marked) { await pool.query('INSERT INTO legacy_410s (player_id, marked) VALUES ($1,$2)', [id, !!marked]); },
     async setTz(id, off) { await pool.query('UPDATE players SET tz_offset=$2 WHERE id=$1 AND tz_offset<>$2', [id, Number(off) || 0]); }, /* #375 one write, only when it changes */ /* #304 the one write path for the streak columns */ /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
     /* #312 the one write path for the funnel column: first touch only, so at most one write per step per player, ever */
     async markProgress(id, step) { await pool.query("UPDATE players SET progress = progress || jsonb_build_object($2::text, $3::bigint) WHERE id=$1 AND NOT (progress ? $2)", [id, step, Date.now()]); },
@@ -1115,6 +1117,7 @@ function initJson(file) {
       row.collects += Number(b.collects) || 0; row.stamps += Number(b.stamps) || 0; row.chats += Number(b.chats) || 0;
       row.metres += Number(b.metres) || 0; if (Array.isArray(b.cities)) for (const c of b.cities) if (!row.cities.includes(c)) row.cities.push(c); save(); },
     async dayRow(id, day) { const all = data.keptDays || {}; const per = all[id] || {}; return per[day] || null; },
+    async recordLegacy410(id, marked) { const all = (data.legacy410s || (data.legacy410s = [])); all.push({ player_id: id, at: new Date().toISOString(), marked: !!marked }); save(); },
     async markProgress(id, step) { const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(step in p.progress)) { p.progress[step] = Date.now(); save(); } } }, /* #312 funnel, first touch only */
     async markProgressFirst(id, key) { const p = data.players[id]; if (!p) return false; p.progress = Object.assign({}, p.progress || {}); if (key in p.progress) return false; p.progress[key] = Date.now(); save(); return true; }, /* #493 the development store answers the same question the same way */
     async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || n < 0) return; /* #486 the same refusal as the Postgres store */ const p = data.players[id]; if (p) { p.progress = Object.assign({}, p.progress || {}); if (!(key in p.progress)) { p.progress[key] = n; save(); } } }, /* #343 the client's clock, same guard */
@@ -2955,7 +2958,19 @@ async function handleApi(req, res, url, parts) {
       } else {
       // Count authenticated legacy attempts even when off rejects them, so cutover monitoring cannot hide old tabs.
       legacyCollects++; const legacyN = legacyCounter.record(player.id); if (legacyCollects % 20 === 1) console.log('legacy-collect count=' + legacyCollects + ' by one account ' + legacyN);
-      if (LEGACY_MODE === 'off') return send(res, 410, { error: 'please reload the game' });
+      if (LEGACY_MODE === 'off') {
+        /* #1485 THE ANSWER AND THE BEHAVIOUR SAY THE SAME THING. The current client answers a 410 with `recoverCollecting()`, which shows
+           a panel and resyncs points without reloading - so a body that said only "please reload the game" told the player to do
+           something the app then did not do. The sentence now promises what both paths deliver: the current client shows its panel
+           and ignores the text, an old client reads it and reloads, and both are told the same true thing - their login and points
+           stay. Written once, in the one place the 410 is sent. */
+        const legacyMsg = 'Your game is out of date. Reload to get the current version - your login and saved points stay here.';
+        /* AND IT IS COUNTED IN THE DATABASE, not in a counter that a deploy resets. The question this answers is whether a real person
+           is stuck on an old client, so each hit is a row with the account and whether it is marked; the per-day unmarked count is
+           the number worth reading. A count that vanishes on the next dyno restart cannot answer it. */
+        try { await store.recordLegacy410(player.id, !!player.testMarker); } catch { /* a count never fails a refusal */ }
+        return send(res, 410, { error: legacyMsg });
+      }
       if (!ITEMS[String(body.item || '')]) return send(res, 400, { error: 'unknown item', items: Object.keys(ITEMS) });
       value = LEGACY_MODE === 'full' ? ITEMS[String(body.item)] : LEGACY_FLAT; // old clients cannot choose the value any more
       // full preserves historical scoring behaviour without a 429. The v20 silent-error claim was a later comment, not recovered source.
