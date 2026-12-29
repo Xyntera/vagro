@@ -95,7 +95,11 @@ if [ "$ALREADY" = "true" ] && [ -n "$ASHA" ]; then
   manifest_check "$SHA"
   H="${HEROKU_API_TOKEN:-$(cat "${HEROKU_TOKEN_FILE:-$HOME/.vault/heroku-api-token-little-kerala-glaqz-a00d76/password}" 2>/dev/null)}"
 [ -n "$H" ] || fail "no Heroku token in HEROKU_API_TOKEN (or HEROKU_TOKEN_FILE)"; A=c52e760e-4426-42a2-9efb-780f670dafe5
-  BG=/tmp/bid-$$; rm -rf "$BG"; mkdir -p "$BG"; git archive "$SHA" | tar -x -C "$BG" 2>/dev/null; echo "${SHA:0:7}" > "$BG/build-id.txt"; tar -czf /tmp/src.tgz -C "$BG" .; rm -rf "$BG"
+  BG=/tmp/bid-$$; rm -rf "$BG"; mkdir -p "$BG"; git archive "$SHA" | tar -x -C "$BG" 2>/dev/null; echo "${SHA:0:7}" > "$BG/build-id.txt"
+  # #1525 the resume path is a deploy path too, and it was shipping the build-time audit as well: same call, same path.
+  mkdir -p "$BG/public/dist"
+  node "$DEPLOY_DIR/merge-audit.mjs" "$BG/public/dist/merge-audit.json" "$SHA" || echo "merge-audit: not written (deploy continues; health will say it was not measured)"
+  tar -czf /tmp/src.tgz -C "$BG" .; rm -rf "$BG"
   R=$(curl -s -X POST https://api.heroku.com/apps/$A/sources -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3")
   PUT=$(echo "$R"|jq -r .source_blob.put_url); GET=$(echo "$R"|jq -r .source_blob.get_url)
   curl -s -o /dev/null -X PUT -H "Content-Type:" --data-binary @/tmp/src.tgz "$PUT"
@@ -147,7 +151,10 @@ case "$CS" in
   *) fail "the GitHub suite did not pass: $CS";;
 esac
 TSHA=$SHA  # #1424o the sha the suite ran on, kept before $SHA is reassigned to the merge
-MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" -d '{"merge_method":"squash"}' | jq -r '.merged, .sha' | tr '\n' ' ')
+# #1525 SQUASH IS BANNED IN THIS REPOSITORY, and this line was the one place that still asked for it. The rule is a merge commit
+# (merge-pr.sh has always sent "merge"), because a squash replaces the commits the gate ran on with one new commit, so the tree the
+# suite passed is not any commit that exists afterwards. tree-assert compares trees, which is why a squash passed it unnoticed.
+MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" -d '{"merge_method":"merge"}' | jq -r '.merged, .sha' | tr '\n' ' ')
 MERGED=$(echo "$MG" | awk '{print $1}'); MSHA=$(echo "$MG" | awk '{print $2}')
 [ "$MERGED" = "true" ] && [ -n "$MSHA" ] || fail "merging PR #$PR failed, so nothing was deployed"
 echo "PR #$PR merged as $MSHA"
@@ -163,7 +170,13 @@ curl -s -X DELETE -H "$AH" "$API/git/refs/heads/$BR" >/dev/null 2>&1
 SHA=$MSHA
 H="${HEROKU_API_TOKEN:-$(cat "${HEROKU_TOKEN_FILE:-$HOME/.vault/heroku-api-token-little-kerala-glaqz-a00d76/password}" 2>/dev/null)}"
 [ -n "$H" ] || fail "no Heroku token in HEROKU_API_TOKEN (or HEROKU_TOKEN_FILE)"; A=c52e760e-4426-42a2-9efb-780f670dafe5
-BG=/tmp/bid-$$; rm -rf "$BG"; mkdir -p "$BG"; git archive "$SHA" | tar -x -C "$BG"; echo "${SHA:0:7}" > "$BG/build-id.txt"; tar -czf /tmp/src.tgz -C "$BG" .; rm -rf "$BG"
+BG=/tmp/bid-$$; rm -rf "$BG"; mkdir -p "$BG"; git archive "$SHA" | tar -x -C "$BG"; echo "${SHA:0:7}" > "$BG/build-id.txt"
+# #1525 THE MERGE AUDIT IS DERIVED HERE TOO. deploy-sha.sh derives it at deploy time (#1467) and this path - the one a normal merge
+# and deploy actually takes - did not, so the shipped bundle carried the number the BUILD saw, which is a number that lags the merges
+# that landed after the branch was cut. Same call, same path build-info.js reads, and a failure names itself without stopping a deploy.
+mkdir -p "$BG/public/dist"
+node "$DEPLOY_DIR/merge-audit.mjs" "$BG/public/dist/merge-audit.json" "$SHA" || echo "merge-audit: not written (deploy continues; health will say it was not measured)"
+tar -czf /tmp/src.tgz -C "$BG" .; rm -rf "$BG"
 R=$(curl -s -X POST https://api.heroku.com/apps/$A/sources -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3")
 PUT=$(echo "$R"|jq -r .source_blob.put_url); GET=$(echo "$R"|jq -r .source_blob.get_url)
 curl -s -o /dev/null -w "put %{http_code}\n" -X PUT -H "Content-Type:" --data-binary @/tmp/src.tgz "$PUT"
