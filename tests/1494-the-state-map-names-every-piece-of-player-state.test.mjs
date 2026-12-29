@@ -14,8 +14,11 @@ import { readFileSync } from 'node:fs';
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const map = readFileSync(new URL('../ops/STATE-MAP.md', import.meta.url), 'utf8');
 
-test('the map names the rows that are not the server side', () => {
-  for (const row of ['Vehicles owned', 'Which vehicle you are riding', 'Pilot badge', 'The player']) {
+test('the map keeps its three classes and names the rows in the middle one', () => {
+  for (const row of ['(a) the client holds it', '(b) the server holds it, the client asserts it, nothing checks it', '(c) the server holds it and checks it']) {
+    assert.ok(map.includes(row), 'the map still defines ' + row);
+  }
+  for (const row of ['Vehicles owned', 'pos.veh', 'facts.flew', 'tz']) {
     assert.ok(map.includes(row), 'the map still names ' + row);
   }
 });
