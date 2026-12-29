@@ -32,6 +32,12 @@ function keyMatches(provided, expected) {
    person, and the row took a founder number. The join now marks on a strong automation signal (`ua:*`, `name:auto`) as well as on the
    key, so the two agree in one direction: a script-shaped caller is a test account, whether it proved it or was recognised. Weak
    signals (`tz:zero`) only label, because they can trip an honest player and marking on them would cost a real person their number. */
+/* #1505 THE ASYMMETRY IS THE DESIGN, NOT A COMPROMISE. Two different costs, so two different bars: a wrong MARK costs a player their
+   founder number, which is cheap to avoid and expensive to take back; a wrong EXEMPTION costs throughput to an abuser, which is the
+   thing the limit exists to prevent. So marking happens on a strong signal (a non-browser user agent, a script-shaped name) or on the
+   key, while the rate-limit exemption needs the key alone. A future reader will want to simplify this into one bar; that is the change
+   to refuse, because it either hands the exemption to anyone who sets a header or takes a number from an honest player.
+   `markerFor` answers "did this caller prove it is a test?"; the join also marks on `automationReason`'s strong reasons. */
 function markerFor(headerValue, userAgent, providedKey, expectedKey) {
   const header = String(headerValue == null ? '' : headerValue).trim();
   const keyed = keyMatches(providedKey, expectedKey);
