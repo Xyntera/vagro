@@ -87,6 +87,7 @@ import { readFileSync as _read } from 'node:fs';
 const _app = _read(new URL('../public/app.js', import.meta.url), 'utf8');
 const _fov = _app.match(/function baseFov\(\) \{ return ([^;]+); \}/);
 assert.ok(_fov, 'baseFov is one line and readable');
-assert.match(_fov[1], /\? 72 : 55$/, 'baseFov still resolves to 55 for play and 72 only on the narrow-phone preview branch');
-assert.match(_fov[1], /^\s*\(state\._protoPrague && !fpMode && innerWidth < 640\)/, 'and the 72 branch is still gated on the preview flag');
+/* #1512 the narrow-phone preview branch was the only thing that moved this number, and the flag behind it was assigned once, to
+   false. The removal is asserted, not the branch. */
+assert.match(_fov[1], /^\s*55\s*$/, 'baseFov resolves to 55 for play, and there is no second branch to disagree with it');
 assert.match(_app, /cam\.dist = restingDistance\(baseFov\(\)\)/, 'the play camera distance is solved from it, so baseFov is the field of view that matters');
