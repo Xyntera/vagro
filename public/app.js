@@ -1314,6 +1314,9 @@ function logSessionGoal(field, goal) {
   } catch (e) { /* never let telemetry throw into the frame */ }
 }
 let _goalsFast = null, _goalsFastT = 0; /* #354 missionStep() runs every frame and now needs the collect count, so read the goals once per half second instead of once per frame */
+/* #1477 DID A GOAL GET FINISHED IN THE PLAYER'S OWN DAY. The day's goal counts live in localStorage keyed by the local day
+   (`goalState`), so this is the client's own answer to the question the streak rule asks, and it is the only thing the ping adds. */
+function goalKeptToday() { try { const s = goalState(); const n = s && s.n ? s.n : {}; return Object.keys(n).some(k => (n[k] || 0) > 0); } catch { return false; } }
 function goalStateFast() { const t = Date.now(); if (!_goalsFast || t - _goalsFastT > 500) { _goalsFast = goalState(); _goalsFastT = t; } return _goalsFast; }
 function bumpGoal(key, city, amt, opts) {
   try {
@@ -3768,8 +3771,8 @@ async function ping() {
     const pr = await api('/players/' + state.account.playerId + '/ping', {
       method: 'POST',signal:abort.signal,
       body: JSON.stringify((state.transit || state._protoPrague) // 150/170: the broadcast stays the frozen departure snapshot - the origin avatar stands at the gate; transit/preview coords/altitude/vehicle never reach the origin room
-        ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }
-        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
+        ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset(), kept: goalKeptToday() ? 1 : 0 }
+        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset(), kept: goalKeptToday() ? 1 : 0 }), // 118v / #312 funnel steps ride the existing ping
     });
     /* #492 the drop is handled BEFORE the early return: a ping whose position was rejected still awards the drop server-side in
        the same request, so returning first meant the points arrived on the next resync with nothing announcing them - no toast
@@ -3779,6 +3782,11 @@ async function ping() {
     /* #495 presence means answered, so one reply ends the ask whatever the answer was; only a true answer plays the cue. Clearing
        on truth alone meant a dropped response retried a question that can never succeed again, for the life of the page. */
     if (state.account === account && pr && 'founderCueFirst' in pr) { state._founderCuePending = false; if (pr.founderCueFirst) sfxFounder(); }
+    /* #1477 THE STREAK CAN NOW CHANGE MID-SESSION, so the reply that changed it says so. Before this rule the number only ever moved
+       on a join, so the pill was written once per page load and nothing else had to know. `showVisit` stays the one writer of the
+       pill: it owns the day count, the cue and the hidden state, and a second writer is how a pill ends up showing a number the
+       game does not hold. */
+    if (state.account === account && pr && Number.isFinite(Number(pr.streak)) && Number(pr.streak) !== (state._streakN || 0)) { try { showVisit({ streak: Number(pr.streak) }); } catch (e) {} }
     if (state.account === account && pr && pr.dropClaimed) { pushToast('Daily drop found! +' + pr.dropClaimed + ' points', 'drop', true); sfxDrop(); resyncPoints(); dropRefresh(); }
     if (state.account !== account) return;
     /* #1424ze THE SNAP. A refused step used to return here, which left the client resending the same point forever, skipping the
@@ -3867,7 +3875,10 @@ function showVisit(v) {
          a second session resumed, and the streak pill - the only thing on that screen that says they were here before - waited for
          their first pickup. It now shows from the first frame for a player who has stamped before this session (_fgStamp), which is
          the same flag the phone chip already reads for exactly this case. No new words: the pill and its sentence already exist. */
-      if (n >= 1 && (firstCollected() || state._fgStamp)) { pill.textContent = n + ' day streak'; pill.title = n === 1 ? 'Day one of a streak. Come back tomorrow to keep it.' : n + ' days in a row. Come back tomorrow to keep it.'; pill.hidden = false; if (n >= 2 && !state._streakCue) { state._streakCue = 1; sfxStreak(); } /* #506 the cue rides the pill becoming visible, so it cannot fire for a streak the player cannot see */ } else pill.hidden = true; }
+      if (n >= 1 && (firstCollected() || state._fgStamp)) { pill.textContent = n + ' day streak'; /* #1477 THE RULE CHANGED, SO THE SENTENCE DID. A streak used to count a day you opened the game; it now counts a day you
+         finished a goal in, and a player whose number stops growing on a visit deserves the reason where the number is. The pill's
+         own title is that place: no new element, no new line on the screen. */
+      pill.title = n === 1 ? 'Day one of a streak. A day counts when you finish a goal in it.' : n + ' days in a row. A day counts when you finish a goal in it.'; pill.hidden = false; if (n >= 2 && !state._streakCue) { state._streakCue = 1; sfxStreak(); } /* #506 the cue rides the pill becoming visible, so it cannot fire for a streak the player cannot see */ } else pill.hidden = true; }
     /* #304 (main, 8:25am): no return line for now. The pill already says the streak and the goal pill already
        says what is next, so a line repeating both is noise. It comes back only when the game can say something
        true that is not already on screen - someone else stamped here, a goal reset, a new item. */
