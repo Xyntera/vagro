@@ -72,6 +72,7 @@ const EXEMPT = {
   'tests/487-gate-bundle.test.mjs': 'drives the gate functions in the repository the suite runs in',
   'tests/collect-city-mismatch.test.mjs': 'reads a committed file at a sha; it asserts the sha resolves and fails if it does not',
   'tests/tree-assert.test.mjs': 'drives tree-assert.sh with real shas and asserts both directions',
+  'ops/deploy/push.sh': 'the developer push entry point: it refuses a main destination before git is invoked, and with no repository it dies at git rev-parse --show-toplevel with a non-zero exit rather than passing. It is never run by the app, the gate or a route - only by the builder',
   'tests/1460a-a-check-blocks-when-the-repository-is-absent.test.mjs': 'this file: it is the rule',
 };
 
