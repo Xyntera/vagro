@@ -3825,8 +3825,13 @@ async function ping() {
   try {
     const pr = await api('/players/' + state.account.playerId + '/ping', {
       method: 'POST',signal:abort.signal,
-      body: JSON.stringify((state.transit || state._protoPrague) // 150/170: the broadcast stays the frozen departure snapshot - the origin avatar stands at the gate; transit/preview coords/altitude/vehicle never reach the origin room
-        ? { x: +(state.transit ? state.transit.snap : state._protoSnap).x.toFixed(1), z: +(state.transit ? state.transit.snap : state._protoSnap).z.toFixed(1), dir: +(state.transit ? state.transit.snap : state._protoSnap).dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }
+      /* #1512 THE PING NO LONGER READS A PROPERTY NOTHING ASSIGNS. `state._protoSnap` is set nowhere in this file; the branch that
+         read it was gated on `state.transit || state._protoPrague`, and `_protoPrague` is assigned once, to false, so the branch
+         could not run - a dead branch guarded by a constant, in the one request the whole game depends on. Flip that flag and the
+         ping throws on `.x` inside its own catch: the session would never ping and would never say so. The broadcast during a
+         journey stays the frozen departure snapshot (#150/170), which is what `state.transit` alone already means. */
+      body: JSON.stringify(state.transit
+        ? { x: +state.transit.snap.x.toFixed(1), z: +state.transit.snap.z.toFixed(1), dir: +state.transit.snap.dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }
         : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, goalDone: state._goalDone ? 1 : 0, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
     });
     /* #492 the drop is handled BEFORE the early return: a ping whose position was rejected still awards the drop server-side in
@@ -5201,7 +5206,7 @@ function perfReport(why) {
     const body = { sessionId: PERF_SESSION, why, frames: s.length,
       medianMs: Math.round(q(0.5) * 10) / 10, p95Ms: Math.round(q(0.95) * 10) / 10, worstMs: Math.round(s[s.length - 1] * 10) / 10,
       device: String(navigator.userAgent || '').slice(0, 180), conn: (navigator.connection && navigator.connection.effectiveType) || null,
-      dpr: window.devicePixelRatio || 1, w: innerWidth, h: innerHeight, sha: (window.__vagroBuildSha || null),
+      dpr: window.devicePixelRatio || 1, w: innerWidth, h: innerHeight, /* #1512 no client sha: `__vagroBuildSha` is assigned nowhere and the server writes the row's sha from its own BUILD_INFO.builtFrom */
       /* #1512 THE ID WAS NULL BY CONSTRUCTION, AND NOW THE SERVER CHECKS IT. This read `state.player.id`, and `state.player` is a
          property nothing in this file ever sets - one reference, on this line, the same shape as the build sha that read a global
          nothing wrote. The id the client holds is `state.account.playerId`, set at join and used by every other write. The server
