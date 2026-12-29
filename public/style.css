@@ -1944,7 +1944,7 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
    Both states are now the same solid pill at the same weight; a kept day carries the game's orange dot and an open day does not.
 
    THE SELECTORS ARE THE POINT. `.lk-hud .lk-pill` sets the fill at specificity 0,2,0 with !important, and it sits inside
-   `<header class="lk-hud">` (index.html:61-65) - so a state written as `.lk-pill-open` at 0,1,0 loses however important it is, and the
+   the `<header class="lk-hud">` element - so a state written as `.lk-pill-open` at 0,1,0 loses however important it is, and the
    first cut of this shipped as a border-and-colour change that never touched the fill. `#streak-pill` is 1,0,0 and cannot lose to
    it. The dot's space is reserved in BOTH states so the pill never changes width and the header never shifts. */
 #streak-pill::before {

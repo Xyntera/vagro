@@ -35,14 +35,14 @@ const joined = await evaluate(`(() => { const box = document.getElementById('ob-
   const join = document.getElementById('ob-join'); if (!join) return 'no join'; join.click(); return 'clicked'; })()`);
 for (let i = 0; i < 30; i++) { await sleep(1000); const st = await evaluate(`(window.__game && window.__game.state && window.__game.state.stage) || null`); if (st === 'play') break; }
 await sleep(1500);
-/* the proposed rule, injected: it is not deployed when this runs */
-await evaluate(`(() => { const s = document.createElement('style');
-  s.textContent = '#streak-pill::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px;background:#ff8a2a;box-shadow:0 0 6px rgba(255,138,42,0.55)}#streak-pill.lk-pill-open::before{background:transparent;box-shadow:none}';display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px;background:#ff8a2a;box-shadow:0 0 6px rgba(255,138,42,0.55)}#streak-pill.lk-pill-open::before{background:transparent;box-shadow:none}';
-  document.head.appendChild(s); return 'style'; })()`);
+/* NOTHING IS INJECTED ANY MORE. The rule is deployed, so this reads and captures the live page: a state that only exists once a
+   stylesheet is injected is the defect this rig was written after, and the acceptance is a computed value from the served page. */
 const show = await evaluate(`(() => { const p = document.getElementById('streak-pill'); if (!p) return 'no pill';
   p.hidden = false; p.textContent = '3 day streak'; p.classList.remove('lk-pill-open');
   return JSON.stringify(p.getBoundingClientRect()); })()`);
 console.log('PILL ' + show);
+console.log('KEPT ' + await evaluate(`(() => { const p = document.getElementById('streak-pill'); const cs = getComputedStyle(p); const b = getComputedStyle(p, '::before');
+  return JSON.stringify({ bg: cs.backgroundColor, color: cs.color, border: cs.borderTopColor, dot: b.backgroundColor, dotW: b.width, cls: p.className }); })()`));
 console.log('SHEET ' + await evaluate(`(() => { const ss = [...document.styleSheets].pop(); try { return JSON.stringify({ n: ss.cssRules.length, last: ss.cssRules[ss.cssRules.length-1] && ss.cssRules[ss.cssRules.length-1].cssText }); } catch (e) { return 'THREW ' + e.message; } })()`));
 console.log('BEFORE ' + await evaluate(`(() => { const p = document.getElementById('streak-pill'); const cs = getComputedStyle(p, '::before');
   return JSON.stringify({ content: cs.content, width: cs.width, height: cs.height, bg: cs.backgroundColor, display: cs.display, tag: p.tagName, cls: p.className, parent: p.parentElement && p.parentElement.className }); })()`));
@@ -55,6 +55,8 @@ const headerClip = { x: 0, y: 0, width: 412, height: Math.min(915, rect.y + rect
 await shot('kept-pill', pillClip); await shot('kept-header', headerClip);
 await evaluate(`document.getElementById('streak-pill').classList.add('lk-pill-open')`);
 await sleep(300);
+console.log('OPEN ' + await evaluate(`(() => { const p = document.getElementById('streak-pill'); const cs = getComputedStyle(p); const b = getComputedStyle(p, '::before');
+  return JSON.stringify({ bg: cs.backgroundColor, color: cs.color, border: cs.borderTopColor, dot: b.backgroundColor, dotW: b.width, cls: p.className }); })()`));
 await shot('open-pill', pillClip); await shot('open-header', headerClip);
 console.log('DONE');
 process.exit(0);
