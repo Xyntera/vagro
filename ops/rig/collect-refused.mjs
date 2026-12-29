@@ -115,7 +115,13 @@ ws.onmessage = (m) => {
         send('Fetch.failRequest', { requestId: msg.params.requestId, errorReason: 'Failed' }, sessionId)
           .then(() => { refused++; }).catch((e) => hookErr.push('fail-response ' + str(e, 'message').slice(0, 40)));
       } else {
-        send('Fetch.continueRequest', { requestId: msg.params.requestId }, sessionId).catch(() => {});
+        /* #1473a THE RESYNC STILL PASSES IN THIS MODE, SO THE COUNTER HAS TO SEE IT. The request-stage branch below counts a
+           player read as resyncPassed; this branch continued every non-collect request without counting it, so a run where the
+           resyncs were landing perfectly reported CHECK FAIL "the resync that follows the refusal was let through (0)" - a
+           failure of the instrument read as a failure of the product. Same pattern as the branch below, so the two agree. */
+        const isPlayerReadR = /\/api\/players\/[^/?]+$/.test(url) && msg.params.request.method === 'GET';
+        send('Fetch.continueRequest', { requestId: msg.params.requestId }, sessionId)
+          .then(() => { if (isPlayerReadR) resyncPassed++; }).catch((e) => hookErr.push('continue-response ' + str(e, 'message').slice(0, 40)));
       }
       return;
     }
