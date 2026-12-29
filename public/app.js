@@ -1845,7 +1845,7 @@ function collectCountText(have, need) {
 /* #1321 the share line gets the slot for six seconds, once per city per session, in the one lull where it is true and
    nothing else is asking: the player has stamped this city and the traveler step has been given up (missionStep() null).
    It was measured on the live build that the invite had never rendered at all - in that state the daily line is up, and
-   style.css:1576 stands the chip's text down whenever #daily-line is not [hidden], while syncDailyLine always carries one
+   the `.lk-chip` rule that stands the chip's text down whenever #daily-line is not [hidden] does it from CSS, while syncDailyLine always carries one
    unfinished goal (#256). So the line was written and never seen. This is the smallest thing that gives it the slot:
    one flag syncDailyLine reads, no second element, no scheduler, no toast. The daily line is only stood down while the
    slot is live and it recomputes its own goal afterwards, so nothing in it is reset. */
@@ -1869,7 +1869,7 @@ function markShareSeen(city) {
 /* #1322 the refusal list is closed against the ELEMENT, not against the cases we happened to find: the last entry asks
    whether #landmark-hint-text is actually holding the share line, so any other writer of that chip - the discovery hint,
    the hints line, the plain line, a writer added next month - refuses by construction. The goal pill is named because it
-   stands the chip down from CSS (style.css:1575) without touching its text, so the element check cannot see it. */
+   stands the chip down from CSS (the `.lk-chip` rule that hides it while #daily-line is not [hidden]) without touching its text, so the element check cannot see it. */
 function shareRefusals() {
   const fg = $('first-goal'), t = $('landmark-hint-text'), mh = moveHintEl();
   return [
@@ -9014,7 +9014,7 @@ function ludoRender() {
   /* #1424j the play disc, and the thing the keyboard focus ring lights up. The disc's edge already sits at the play area's own
      radius, so brightening that edge is the whole indication: no second circle to size, nothing to cross, and it cannot clip the
      base quadrants because the edge is inside them by construction. CSS strokes it on #ludo-board:focus-visible; the rectangle
-     the global [tabindex] ring drew around the square box (#90, style.css:2181) is stood down for the board. */
+     the global [tabindex] focus-ring rule drew around the square box (#90) is stood down for the board. */
   el('circle', { cx: 150, cy: 150, r: 128, fill: '#0f3a32', stroke: 'rgba(255,255,255,.2)', class: 'ludo-disc' });
   for (let i = 0; i < 52; i++) {
     const a = (i / 52) * Math.PI * 2 - Math.PI / 2, safe = LUDO_SAFE.includes(i);

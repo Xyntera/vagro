@@ -2090,7 +2090,6 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
          the leaderboard publishes player ids, so an anonymous caller could walk it and collect them. Only the authenticated
          response carries wallet and walletVerified; the client already sends its bearer token on this call. */
       const pub = Object.assign(publicPlayer(player), { stampsEver, stamped });
-      const streakNow2 = streakReply(player); /* #1490 the player read carries the streak too: a resumed session that only ever gets a rejected ping still learns the number */
       if (!authed) { delete pub.wallet; delete pub.walletVerified; delete pub.stamped; } /* #350 the stamped cities are game data, not personal, but the leaderboard publishes player ids: an anonymous caller could read which cities any player has stamped. Same shape as the wallet leak above, smaller. */
       /* #1477d THE DAY THE SERVER COUNTS, SENT WITH THE STREAK. The pill's open state was derived from localStorage alone, so a player
          who kept today on their phone rendered open on their laptop while the number read kept - the retention signal failing exactly
@@ -2378,7 +2377,8 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
            senders, so two rigs can test a conversation with each other and nobody else ever reads one. */
         const m = { id: ++chatSeq, at: new Date(now).toISOString(), sender: player.id, name: player.name, body: text, marked: !!player.testMarker };
         const r = chatRoom(room); r.msgs.push(m); if (r.msgs.length > CHAT_KEEP) r.msgs.splice(0, r.msgs.length - CHAT_KEEP);
-        try { await store.bumpDay(player.id, dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), { chats: 1 }); } catch { /* #1480 saying hello is a goal; the day counts the one the room accepted */ }
+        try { await store.bumpDay(player.id, dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), { chats: 1 }); }
+        catch (e) { dayWriteFailed++; console.log('[kept] chat day write failed: ' + (str(e, 'code') || 'no-code')); } /* #1490 chat is a goal of 1: a swallowed failure here loses the day silently, which is what the collect was fixed for */
         /* #1375 the arrival mark is written where the fact is known - the message was accepted - not at the top of the
            route. It used to run before the rate-limit check and before any validation, so a 429, an empty body, an unknown
            room or a safety rejection all told the arrivals record that this player had chatted. That column is what the
@@ -2778,7 +2778,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
           if (prevT && prevT.city === pcity) { const d = Math.hypot(+body.x - prevT.x, +body.z - prevT.z); if (d > 0 && d <= 250) bump.metres = d; }
           /* nothing new to record is no write at all: the ping already writes a position every step, and a second unconditional
              row write per ping is load for no fact. */
-          if (bump.metres) { try { await store.bumpDay(player.id, day, bump); } catch { /* a day count must never fail a ping */ } } }
+          if (bump.metres) { try { await store.bumpDay(player.id, day, bump); } catch (e) { dayWriteFailed++; console.log('[kept] route day write failed: ' + (str(e, 'code') || 'no-code')); } } /* #1490 counted like the collect and the chat */ }
         /* #1424ze the two records of one fact are written here, after the accept, from the point that was accepted: the positions
            row the traveller distance is read from, and the city the stamp and the traveller check. A refused step writes neither. */
         try { await store.recordPosition(player.id, pcity, +body.x, +body.z); } catch { /* a position is never worth failing a ping */ }
@@ -3065,7 +3065,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       player.lastSeen = Date.now();
       await store.putPlayer(player);
       await store.setWallet(player.id, player.wallet, false);
-      return send(res, 200, { player: Object.assign(publicPlayer(player), { stampsEver: await store.stampsCount(player.id).catch(() => 0) }) });
+      return send(res, 200, Object.assign({ player: Object.assign(publicPlayer(player), { stampsEver: await store.stampsCount(player.id).catch(() => 0) }) }, streakReply(player))); /* #1490 THE READ CARRIES THE STREAK, on the read itself: a resumed session that only ever gets a rejected ping learns the number here. An earlier version of this fix was a dead variable in the JOIN handler - a comment asserting a fix next to code that did not do it. */
     }
 
     if (req.method === 'POST' && action === 'wallet' && parts[4] === 'verify') { /* verified wallet sign-in: personal_sign proof, no gas, no on-chain write */
@@ -3082,7 +3082,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       player.lastSeen = Date.now();
       await store.putPlayer(player);
       await store.setWallet(player.id, address, true);
-      return send(res, 200, { player: Object.assign(publicPlayer(player), { stampsEver: await store.stampsCount(player.id).catch(() => 0) }) });
+      return send(res, 200, Object.assign({ player: Object.assign(publicPlayer(player), { stampsEver: await store.stampsCount(player.id).catch(() => 0) }) }, streakReply(player))); /* #1490 THE READ CARRIES THE STREAK, on the read itself: a resumed session that only ever gets a rejected ping learns the number here. An earlier version of this fix was a dead variable in the JOIN handler - a comment asserting a fix next to code that did not do it. */
     }
 
     if (req.method === 'PATCH' && action === 'look') {
@@ -3090,7 +3090,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       player.look = cleanLook(body, player.look);
       player.lastSeen = Date.now();
       await store.putPlayer(player);
-      return send(res, 200, { player: Object.assign(publicPlayer(player), { stampsEver: await store.stampsCount(player.id).catch(() => 0) }) });
+      return send(res, 200, Object.assign({ player: Object.assign(publicPlayer(player), { stampsEver: await store.stampsCount(player.id).catch(() => 0) }) }, streakReply(player))); /* #1490 THE READ CARRIES THE STREAK, on the read itself: a resumed session that only ever gets a rejected ping learns the number here. An earlier version of this fix was a dead variable in the JOIN handler - a comment asserting a fix next to code that did not do it. */
     }
     return send(res, 404, { error: 'unknown player action' });
   }
@@ -3250,7 +3250,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
         const rawToken = crypto.randomBytes(24).toString('hex');
         const newStored = HASH_TOKENS ? hashToken(rawToken) : rawToken;
         await store.setToken(pl.id, newStored, pl.token); pl.token = newStored;
-        return send(res, 200, { player: Object.assign(publicPlayer(pl), { stampsEver: await store.stampsCount(pl.id).catch(() => 0) }), token: rawToken, email });
+        return send(res, 200, Object.assign({ player: Object.assign(publicPlayer(pl), { stampsEver: await store.stampsCount(pl.id).catch(() => 0) }), token: rawToken, email }, streakReply(pl))); /* #1490 the email login is a resumed session too */
       }
       const m = /^Bearer (.+)$/.exec(String(req.headers.authorization || ''));
       const pid = String(body.playerId || '');
