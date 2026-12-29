@@ -101,8 +101,27 @@ const DISTRICTS = ['Argentina', 'Australia', 'Brazil', 'Canada', 'China', 'Colom
    point it accepted. What bounds the funnel and `travelled` inflation is the HOURLY CAP, not the presence condition - four is enough
    for a session of exploring (main's own estimate was about one hop an hour) and far below the dozens a farmer wants. Both numbers are
    starting values to be measured, not settled ones. */
-const TRAVEL_TTL_SECONDS = Number.isFinite(Number(process.env.TRAVEL_TTL_SECONDS)) ? Number(process.env.TRAVEL_TTL_SECONDS) : 900, TRAVEL_PER_HOUR = 4; /* the TTL is a knob for tests only */
-const TRAVEL_PRESENCE_MS = Number.isFinite(Number(process.env.TRAVEL_PRESENCE_MS)) ? Number(process.env.TRAVEL_PRESENCE_MS) : 60000; /* a knob for tests only: production keeps the minute */
+/* #1509 THE TWO KNOBS ARE THE SECURITY PARAMETERS, SO THEY ARE BOUNDED AND A BAD ONE STOPS THE SERVER. `TRAVEL_PRESENCE_MS=0` makes
+   travel free again - the exact teleport the journey exists to close - and every test would stay green, because the tests set the value
+   themselves. A TTL of zero expires each token on issue; a year makes one valid forever. So: production refuses to start on a value
+   outside the bounds and NAMES the variable, because a clamped value is a zero nobody can tell is wrong one layer out. Outside
+   production a weaker value is allowed and logged as what it is - a server whose travel is not evidence about the rule. */
+const TRAVEL_TTL_SECONDS = Number.isFinite(Number(process.env.TRAVEL_TTL_SECONDS)) ? Number(process.env.TRAVEL_TTL_SECONDS) : 900;
+const TRAVEL_PRESENCE_MS = Number.isFinite(Number(process.env.TRAVEL_PRESENCE_MS)) ? Number(process.env.TRAVEL_PRESENCE_MS) : 60000;
+const TRAVEL_BOUNDS = { presence: [30000, 600000], ttl: [60, 3600] };
+{
+  const prod = process.env.NODE_ENV === 'production';
+  const check = (name, value, [lo, hi]) => {
+    if (Number.isFinite(value) && value >= lo && value <= hi) return;
+    /* exit(1) rather than throw: the process has an uncaughtException handler that logs and exits ZERO, and a dyno that exits zero is a
+       dyno Heroku does not restart - the app would be down and nothing would say so. A refusal has to be a failure, not a clean stop. */
+    if (prod) { console.error('refusing to start: ' + name + '=' + value + ' is outside ' + lo + '..' + hi + ', and this is the value the travel rule rests on'); process.exit(1); }
+    console.log('[travel] ' + name + '=' + value + ' is outside the production bounds ' + lo + '..' + hi + ' - this server\'s travel is NOT evidence about the rule');
+  };
+  check('TRAVEL_PRESENCE_MS', TRAVEL_PRESENCE_MS, TRAVEL_BOUNDS.presence);
+  check('TRAVEL_TTL_SECONDS', TRAVEL_TTL_SECONDS, TRAVEL_BOUNDS.ttl);
+}
+const TRAVEL_PER_HOUR = 4;
 const DEFAULT_TZ_OFFSET = 330;
 const CITIES = [
   ['kerala', 'Kerala', '', 'India'], ['mumbai', 'Mumbai', 'मुंबई', 'India'], ['delhi', 'Delhi', 'दिल्ली', 'India'],
