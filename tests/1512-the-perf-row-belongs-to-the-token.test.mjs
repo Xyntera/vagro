@@ -24,9 +24,13 @@ test('#1512 the client sends the id it actually holds, with the token that prove
 });
 
 test('#1512 the server attributes a perf row only to a player the token proves', () => {
+  /* the route is bounded by the NEXT route, not by a guessed length: #1400 bans a fixed window, and a window that is right today
+     silently starts reading the route below it the day this one grows. */
   const i = server.indexOf("url.pathname === '/api/perf'");
   assert.ok(i > 0, 'perf route not found');
-  const route = server.slice(i, i + 4000);
+  const nextRoute = server.indexOf("\n  if (req.method === ", i);
+  assert.ok(nextRoute > i, 'the route after the perf route was not found, so the route cannot be bounded');
+  const route = server.slice(i, nextRoute);
   assert.match(route, /checkToken\(p\.token, req\.headers\.authorization\)/, 'the route must verify the bearer token against the named player');
   assert.match(route, /playerId: authedId/, 'the row must carry the verified id, not the body id');
   assert.ok(route.indexOf('checkToken') < route.indexOf('playerId: authedId'), 'the check must come before the attribution');
