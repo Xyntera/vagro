@@ -46,10 +46,24 @@ assert.ok(!/getItem\('lk\.lastCity'\)/.test(adopt), 'it never reads the stored v
 const joins = app.split('\n').filter((l) => l.includes("await api('/join'"));
 assert.equal(joins.length, 2, 'there are two join paths - the ordinary one and the recovery one - and both are checked: ' + joins.length);
 const adoptCalls = app.split('\n').filter((l) => l.includes('adoptServerCity(') && !/^function adoptServerCity/.test(l));
-assert.equal(adoptCalls.length, 2, 'both joins adopt the city the server reports: ' + adoptCalls.length);
+/* three call sites now: the ordinary join, the recovery join, and the refusal handler that repairs a client the server disagrees with */
+assert.equal(adoptCalls.length, 3, 'both joins and the ping refusal adopt the city the server reports: ' + adoptCalls.length);
 
 /* the hint is still allowed to choose which world to BUILD first - that is a prebuild, not a claim about where the player is */
 const landingAt = app.indexOf('function landingCity(');
 const landing = app.slice(landingAt, app.indexOf('\n}', landingAt));
 assert.match(landing, /lk\.lastCity/, 'the hint is still used to pick the world to build');
 assert.ok(!/state\.city = /.test(landing), 'and it does not write the city itself');
+
+/* #1510 AND THE PING'S OWN ANSWER REPAIRS IT. A refusal that names a different city is the server saying where the player actually is.
+   The client used to skip that case unconditionally, which was right for an arrival ping (the server's point belongs to the city being
+   left) and wrong for everything else - it left a diverged client diverged for ever. The arrival case is now excluded by the flag
+   beginJourney sets around its own ping, and any other disagreement adopts the server's city. */
+const refuseAt = app.indexOf("if (pr && pr.positionAccepted === false)");
+assert.ok(refuseAt > 0, 'the refusal handler exists');
+const refuse = app.slice(refuseAt, refuseAt + 2400);
+assert.match(refuse, /if \(state\._journeyPing\) return;/, 'the arrival ping is still excluded from the repair');
+assert.match(refuse, /adoptServerCity\(at\.city\)/, 'and every other disagreement adopts the city the server reports');
+const journeyFn = app.slice(app.indexOf('async function beginJourney('), app.indexOf('\n}', app.indexOf('async function beginJourney(')));
+assert.match(journeyFn, /state\._journeyPing = true/, 'beginJourney marks its own ping');
+assert.match(journeyFn, /_journeyPing = false/, 'and clears the mark');
