@@ -2046,15 +2046,26 @@ async function handleApi(req, res, url, parts) {
       player.tzOffset = usable ? Math.round(claimed) : DEFAULT_TZ_OFFSET;
       try { player.facts = Object.assign({}, player.facts || {}, { tzSet: true, tzSource: usable ? 'body' : 'default-city' }); store.setPlayerFact(player.id, 'tzSet', true).catch(() => {}); } catch { /* a marker is never worth failing a join */ }
       try { await store.setTz(player.id, player.tzOffset); } catch { /* never fail a join for a clock */ } }
-    try { await store.setJoinSuspect(player.id, joinIsMarked ? null : automationReason(req.headers, { ua, tz: player.tzOffset, name: player.name })); } catch { /* a label must never fail a join */ } /* #461 #598 */
+    /* #1505 THE SUSPECT SIGNAL MARKS, IT DOES NOT ONLY LABEL. On 29 Dec a curl join with the rig key and no test header was a person to
+       `markerFor` and `ua:curl` to `automationReason` on the SAME REQUEST, and nothing reconciled them: it took founder number 64 and sat
+       in the public founder list for half an hour. Two instruments, one observation, opposite conclusions - so one direction is chosen
+       here: a STRONG automation signal marks the join as a test account, which is also what stops it taking a founder number.
+       Strong means the user agent (`ua:*`) or a script-shaped name (`name:auto`). The weak signals (`tz:zero`, which an honest UTC
+       player with a hardened browser can trip) still only label, because marking on those would cost a real player their number to
+       catch nobody. A keyed request is already a test and keeps its own marker. */
+    let suspect = null;
+    try { suspect = joinIsMarked ? null : automationReason(req.headers, { ua, tz: player.tzOffset, name: player.name }); await store.setJoinSuspect(player.id, suspect); } catch { /* a label must never fail a join */ } /* #461 #598 */
+    const strongSuspect = !!(suspect && /(^|\+)(ua:|name:auto)/.test(suspect));
     try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); await store.funnelInsert(player.id, SID_OF(req), player.city || null, (req.body && req.body.visit) || null); /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
     /* #449 the header carries a name, not just a yes: x-vagro-test: qa-vesper marks the row qa-vesper at creation, so a
        collaborator's QA account is labelled without a later UPDATE. The bare 1 still means rig, and anything that does not
        match the pattern is stored as rig rather than echoed into the column. markerFor holds that rule and is tested. */
     const { isTest, marker: testMarker } = markerFor(req.headers['x-vagro-test'], ua, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY);
-    const isTestJoin = isTest;
+    /* #1505 the suspect signal is the second way in, so a probe without the key cannot take a founder number by forgetting a header */
+    const isTestJoin = isTest || strongSuspect;
+    const joinMarker = isTest ? testMarker : 'rig';
     if (isTestJoin) {
-      try { await store.setTestMarker(player.id, testMarker); } catch { /* a marker failure must never fail a join */ }
+      try { await store.setTestMarker(player.id, joinMarker); } catch { /* a marker failure must never fail a join */ }
     }
     /* #248 a test player never takes a Founder number: the 1000 slots are for players who are actually here */
     if (!isTestJoin) { try { const no = await store.issueFounderNo(player.id); if (no) founderCache.at = 0; } catch { /* a number is never worth failing a join for */ } }

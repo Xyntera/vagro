@@ -31,7 +31,9 @@ async function boot(extraEnv) {
 }
 
 const J = { 'content-type': 'application/json' };
-const join = async (B) => { const r = await fetch(B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'L' + Math.random().toString(36).slice(2, 7), district: 'none', adult: true }) }); const b = await r.json(); return { id: b.player.id, auth: Object.assign({ authorization: 'Bearer ' + b.token }, J) }; };
+/* #1505 A JOIN THAT MEANS TO BE A PERSON HAS TO LOOK LIKE ONE: Node's fetch sends `undici`, a strong automation signal, so a join with
+   no user agent is now a test account and `marked` comes back true. The default in a test should be the ordinary case. */
+const join = async (B) => { const r = await fetch(B + '/api/join', { method: 'POST', headers: Object.assign({ 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1', 'accept-language': 'en-IN' }, J), body: JSON.stringify({ name: 'L' + Math.random().toString(36).slice(2, 7), district: 'none', adult: true }) }); const b = await r.json(); return { id: b.player.id, auth: Object.assign({ authorization: 'Bearer ' + b.token }, J) }; };
 
 test('with legacy off, the 410 tells the truth and leaves a row', async () => {
   const { B, cleanup } = await boot({ LEGACY_COLLECT: 'off' });
