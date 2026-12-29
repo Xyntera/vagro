@@ -1100,7 +1100,7 @@ function setPanel(p, quiet) {
   (state.panel==='voice'?$('voice-feedback'):state.panel==='echo'?$('echo-feedback'):toastHome).appendChild($('toasts'));
   $('toasts').classList.toggle('is-panel', state.panel !== 'none'); // panels own the screen: decorative toasts hide behind them, must-see feedback (errors, refusals, confirmations) still shows
   $('panel-explore').hidden = state.panel !== 'explore';
-  $('explore-discovery').hidden=!discovery.available;$('explore-discovery').textContent=state._protoPrague?'Open bridge discovery walk':state.city==='cairo'?'Open Cairo discovery walk':state.city==='london'?'Open London discovery walk':state.city==='paris'?'Open Paris discovery walk':state.city==='tokyo'?'Open Tokyo discovery walk':'Open Sydney discovery walk';
+  $('explore-discovery').hidden=!discovery.available;$('explore-discovery').textContent=state.city==='cairo'?'Open Cairo discovery walk':state.city==='london'?'Open London discovery walk':state.city==='paris'?'Open Paris discovery walk':state.city==='tokyo'?'Open Tokyo discovery walk':'Open Sydney discovery walk';
   $('panel-discovery').hidden=state.panel!=='discovery';
   if(state.panel==='passport')fillPassportWho();
   if(state.panel==='explore'){drawExploreMap($('explore-map-preview'),worldData,player);outing.render();footballVisit.render();}
@@ -2621,7 +2621,6 @@ function slotSpot(sl) { return { x: sl.x, z: sl.z }; } // exact server-owned coo
 // server decides what each pickup is worth; the client only places them. Falls back to local pickups if the server is unreachable.
 let pickupSyncId = 0, pickupSetId = 0; //296 pending request ordering is separate from the last applied slot set
 async function syncPickups() {
-  if (state._protoPrague) { state._pickupsReady = true; return; } /* Update 168a: preview world has no spots - never pull the host city's slots over it */
   if (!state.account || !state.account.token) { state._pickupsReady = true; return; }
   const mine = ++pickupSyncId, city = state.city, gen = state._cityGen, account=state.account;
   try {
@@ -2874,7 +2873,7 @@ async function meetJoin() {
    a few metres out, and the first stamp lands within seconds of the world loading instead of 35 seconds of holding forward. */
 /* #481 the field of view the camera aims at, in one place: the spawn solve and the per-frame ease both read it, so the distance
    the player spawns at and the fov they end up looking through cannot be solved for different numbers. */
-function baseFov() { return (state._protoPrague && !fpMode && innerWidth < 640) ? 72 : 55; }
+function baseFov() { return 55; }
 function firstRunSpawn(x, z) {
   try {
     if (state.city !== 'elysiumhub') return [x, z];
@@ -3695,18 +3694,17 @@ function worldConnectionStatus(stale){
  worldSnapshotStale=stale;
  for(const R of remotes.values()){R.tag.el.innerHTML=R.base+(stale?' <span>· last known</span>':R.emote?' <span class="lk-emote">· '+EMO[R.emote]+'</span>':'');}
  if(!worldConnection){worldConnection=document.createElement('aside');worldConnection.id='world-connection';worldConnection.setAttribute('role','status');const text=document.createElement('span');text.textContent='Nearby players are not updating. Their positions may be old. Shared beach balls are paused. What you do now may not be saved. You can keep exploring.'; /* #330 the banner told the player about everyone else and never about their own move: a dead connection that looks alive is the one thing they cannot diagnose, and this is the sentence that says it */const retry=document.createElement('button');retry.type='button';retry.textContent='Retry connection';retry.onclick=async()=>{retry.disabled=true;try{await ping();await pollWorld();}finally{retry.disabled=false;}};worldConnection.append(text,retry);document.body.append(worldConnection);}
- worldConnection.hidden=!stale||state.stage!=='play'||!!state.transit||!!state._protoPrague;
+ worldConnection.hidden=!stale||state.stage!=='play'||!!state.transit;
 }
 let worldPollSeq=0,worldPollApplied=0; //303 older overlapping responses cannot rewind a newer applied snapshot
 async function pollWorld() {
   if (state._cityBusy) return;
   if (!state.account || state.apiDown) return;
   if (state.transit) return; // 150: no origin-room remotes rendered in the transit scene, no cross-mutation
-  if (state._protoPrague) return; // 170: preview is LOCAL-ONLY (Main 6:30): no host-room remotes, presence, goal or ball state leaks into the preview, and the preview never repaints from the host room
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),10000);
   const _ps=++worldPollSeq, _pg = state._cityGen, _pc = state.city; // 150f: lifecycle pin - see guard after the await
   try {
-    const _t0 = Date.now(); const r = await api('/world?city=' + state.city + '&near=' + encodeURIComponent(state.account.playerId),{signal:abort.signal}); if (state.transit || state._protoPrague || _pg !== state._cityGen || _pc !== state.city) { window.__lkStalePoll = (window.__lkStalePoll || 0) + 1; return; } // 150e+f/170: a poll from an earlier scene/mode (pre-transit, pre-abort, pre-arrival, pre-travel, pre-preview) must never repaint the current one - no origin remotes, no stale presence count
+    const _t0 = Date.now(); const r = await api('/world?city=' + state.city + '&near=' + encodeURIComponent(state.account.playerId),{signal:abort.signal}); if (state.transit || _pg !== state._cityGen || _pc !== state.city) { window.__lkStalePoll = (window.__lkStalePoll || 0) + 1; return; } // 150e+f/170: a poll from an earlier scene/mode (pre-transit, pre-abort, pre-arrival, pre-travel, pre-preview) must never repaint the current one - no origin remotes, no stale presence count
     if(_ps<worldPollApplied)return;worldPollApplied=_ps;const recoveringBalls=worldSnapshotStale;worldConnectionStatus(false);{const nb=document.getElementById('net-banner');if(nb&&!nb.hidden)nb.hidden=true;} /* #11 a successful snapshot proves we are online: clear an offline banner whose online event never fired */ // only successful snapshots advance applied order; a newer failed request does not discard useful recovery
     if (r.now) syncBeat(r.now, _t0, Date.now());
     const seen = new Set();
@@ -3811,7 +3809,7 @@ async function pollWorld() {
         : (r.goal.rounds > 0 ? ('round ' + (r.goal.rounds + 1)) : 'no score yet'); $('goal-bar').style.width = Math.min(100, r.goal.points / r.goal.target * 100) + '%'; if (state._round !== undefined && r.goal.rounds > state._round && state._roundCity === state.city) { pushToast('City goal reached! ' + ((CITY_DEFS[state.city] || {}).name || 'Kerala') + ' collected 500 points together', null, true); chime([523, 659, 784, 1047], .5); } state._round = r.goal.rounds; state._roundCity = state.city; }
     if(recoveringBalls)for(const b of balls){b.owner=null;b.vx=b.vz=0;delete b.tx;delete b.tz;delete b.tvx;delete b.tvz;}
     if (Array.isArray(r.bb) && r.city === state.city) adoptBalls(r.bb,recoveringBalls); // 118v
-  } catch {if(_pg===state._cityGen&&_pc===state.city&&_ps>=worldPollApplied&&!state.transit&&!state._protoPrague)worldConnectionStatus(true);} finally {clearTimeout(timeout);}
+  } catch {if(_pg===state._cityGen&&_pc===state.city&&_ps>=worldPollApplied&&!state.transit)worldConnectionStatus(true);} finally {clearTimeout(timeout);}
 }
 const TAB_ID = Math.random().toString(36).slice(2, 12);
 let parkPingSeq556=0,parkPingApplied556=0;
@@ -3826,7 +3824,7 @@ async function ping() {
     const pr = await api('/players/' + state.account.playerId + '/ping', {
       method: 'POST',signal:abort.signal,
       /* #1512 THE PING NO LONGER READS A PROPERTY NOTHING ASSIGNS. `state._protoSnap` is set nowhere in this file; the branch that
-         read it was gated on `state.transit || state._protoPrague`, and `_protoPrague` is assigned once, to false, so the branch
+         read it was gated on a flag that was assigned once, to false, so the branch
          could not run - a dead branch guarded by a constant, in the one request the whole game depends on. Flip that flag and the
          ping throws on `.x` inside its own catch: the session would never ping and would never say so. The broadcast during a
          journey stays the frozen departure snapshot (#150/170), which is what `state.transit` alone already means. */
@@ -4503,7 +4501,7 @@ function updatePlayer(dt) {
   // district detection
   const idx = state.transit ? -2 : districtAt(player.x, player.z); // Update 83: 2D partition lookup (east rectangles + coastal bands); 150: transit coords are not in any city district
   if (state.city !== 'kerala') {
-    if (state.districtIdx !== -2 || state.transit) { state.districtIdx = -2; const cityName = (CITY_DEFS[state.city] || {}).name || state.city; $('dt-en').textContent = state.transit ? ((state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label) : (state._protoPrague ? 'Prague (proto)' : cityName); $('dt-ml').textContent = state._protoPrague ? 'local preview · progress frozen' : ''; /* #398 the corner label is only worth a slot when it says something the brand bar does not: a crossing, or a district name. In a world city it only repeated the city, so it goes. */ syncDistrictTag(); } // 150: crossing label replaces the city tag mid-transit
+    if (state.districtIdx !== -2 || state.transit) { state.districtIdx = -2; const cityName = (CITY_DEFS[state.city] || {}).name || state.city; $('dt-en').textContent = state.transit ? ((state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label) : cityName; $('dt-ml').textContent = ''; /* #398 the corner label is only worth a slot when it says something the brand bar does not: a crossing, or a district name. In a world city it only repeated the city, so it goes. */ syncDistrictTag(); } // 150: crossing label replaces the city tag mid-transit
   } else if (idx >= 0 && idx < DISTRICTS.length && idx !== state.districtIdx) {
     state.districtIdx = idx;
     const d = DISTRICTS[idx];
@@ -4717,7 +4715,7 @@ function updateCamera(dt) {
   {let correction=0;
    if(cam._stageClearWorld!==worldData){cam._stageClearWorld=worldData;cam._stageClearAngle=0;}
    const chip=$('stage-chip');
-   if(!fpMode&&!vk&&state.city!=='kerala'&&!state._protoPrague&&state.stage==='play'&&!state.transit&&!state.journey&&onStage(player.x,player.z)&&!worldInputOwned()&&chip?.classList.contains('stage-controls')){
+   if(!fpMode&&!vk&&state.city!=='kerala'&&state.stage==='play'&&!state.transit&&!state.journey&&onStage(player.x,player.z)&&!worldInputOwned()&&chip?.classList.contains('stage-controls')){
     if(!stageFrameRect){const r=chip.getBoundingClientRect();stageFrameRect={left:r.left,right:r.right,top:r.top,height:r.height};}
     camera.updateMatrixWorld();
     const r=stageFrameRect,base=player.group.position,half=.65;
@@ -4734,7 +4732,7 @@ function updateCamera(dt) {
     }
    }
    cam._stageClearAngle=(cam._stageClearAngle||0)+(correction-(cam._stageClearAngle||0))*Math.min(1,dt*6);
-   if(!fpMode&&!vk&&state.city!=='kerala'&&!state._protoPrague&&cam._stageClearAngle>1e-5)camera.rotateX(-cam._stageClearAngle);
+   if(!fpMode&&!vk&&state.city!=='kerala'&&cam._stageClearAngle>1e-5)camera.rotateX(-cam._stageClearAngle);
   }
   //640 Fit the body between the HUD and portrait observation sheet. The collision-safe
   // position and manual yaw, pitch and distance stay intact; only this rendered view widens.
@@ -4756,21 +4754,6 @@ function updateCamera(dt) {
    if(Math.abs(cam._observationZoom-1)<1e-5)cam._observationZoom=1;
    if(cam._observationAngle<1e-5)cam._observationAngle=0;
    if(!fpMode&&!vk){if(camera.zoom!==cam._observationZoom){camera.zoom=cam._observationZoom;camera.updateProjectionMatrix();}if(cam._observationAngle)camera.rotateX(-cam._observationAngle);}
-  }
-  { //247 local-preview narrow on-foot shoulder. Centered fallback is the original camera, not a new pull-in.
-    const enabled=state._protoPrague&&!fpMode&&!vk&&innerWidth<640;
-    cam._sideAmount=enabled?Math.min(1.3,(cam._sideAmount||0)+dt*3):0;
-    if(!cam._sideOffset)cam._sideOffset=new Vector3();
-    if(cam._sideAmount){
-      const base=shoulderBase.copy(camera.position),side=shoulderSide.set(-Math.cos(cam.yaw)*cam._sideAmount,0,Math.sin(cam.yaw)*cam._sideAmount),candidate=shoulderCandidate.copy(base).add(side);
-      const mid=shoulderMid;mid.x=(cam.target.x+candidate.x)/2;mid.z=(cam.target.z+candidate.z)/2;
-      const radius=Math.hypot(candidate.x-cam.target.x,candidate.z-cam.target.z)/2+1.6;
-      const scan=()=>worldData.colliderScan?worldData.colliderScan(()=>mid,radius):(worldData.colliders||[]);
-      let clear=cameraLineClear(cam.target,candidate,scan())&&cameraLineClear(base,candidate,scan());
-      for(let i=1;clear&&i<=16;i++){const t=i/16,x=cam.target.x+(candidate.x-cam.target.x)*t,z=cam.target.z+(candidate.z-cam.target.z)*t,y=cam.target.y+(candidate.y-cam.target.y)*t;if(worldData.groundY&&(y<worldData.groundY(x,z)+.35||base.y<worldData.groundY(base.x+side.x*t,base.z+side.z*t)+.35))clear=false;}
-      if(clear){camera.position.copy(candidate);cam._sideOffset.copy(side);const oc=cam._occ||0,ahead=oc*1.2;camera.lookAt(cam.target.x+Math.sin(cam.yaw)*ahead+side.x*.5,cam.target.y+1.1-oc,cam.target.z+Math.cos(cam.yaw)*ahead+side.z*.5);}
-      else cam._sideAmount=0;
-    }
   }
   //478 check the rendered world too: merged buildings can outlive their old occluder proxies.
   /* #530 the check only ever ran while riding (vk). On foot - which is every player's first seconds in a city, and most of
@@ -5109,20 +5092,20 @@ let liveShowSeq=0,liveShowPending=false;
 async function pollLiveShow() {
   if(liveShowPending)return;
   const seq=++liveShowSeq,city=state.city,gen=state._cityGen;
-  if (state.stage !== 'play' || state.transit || state._protoPrague) { liveShow = null; return; }
+  if (state.stage !== 'play' || state.transit) { liveShow = null; return; }
   liveShowPending=true;
-  try { const d = await boundedRead('/events?city=' + encodeURIComponent(city || 'kerala')); if(seq!==liveShowSeq||city!==state.city||gen!==state._cityGen||state.transit||state._protoPrague)return;liveShow = d.stage ? (d.events.find(e => e.status === 'live') || null) : null; } catch { if(seq===liveShowSeq&&city===state.city&&gen===state._cityGen)liveShow = null; }finally{liveShowPending=false;}
+  try { const d = await boundedRead('/events?city=' + encodeURIComponent(city || 'kerala')); if(seq!==liveShowSeq||city!==state.city||gen!==state._cityGen||state.transit)return;liveShow = d.stage ? (d.events.find(e => e.status === 'live') || null) : null; } catch { if(seq===liveShowSeq&&city===state.city&&gen===state._cityGen)liveShow = null; }finally{liveShowPending=false;}
 }
 
-let drivePractice=null,drivePracticeLoad=null;function drivePracticeTick(dt){if(!drivePractice){if(!drivePracticeLoad)drivePracticeLoad=loadChunk(import('/drive-practice.js')).then(m=>{drivePractice=m.createDrivePractice({onMap:()=>setPanel('localmap'),getWorld:()=>worldData,getPlayer:()=>player,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!state._protoPrague,blocked:taxiBlockedAt,segmentClear:taxiClearLine,scene:()=>scene});}).catch(()=>{drivePracticeLoad=null;});return;}drivePractice.tick(dt);
+let drivePractice=null,drivePracticeLoad=null;function drivePracticeTick(dt){if(!drivePractice){if(!drivePracticeLoad)drivePracticeLoad=loadChunk(import('/drive-practice.js')).then(m=>{drivePractice=m.createDrivePractice({onMap:()=>setPanel('localmap'),getWorld:()=>worldData,getPlayer:()=>player,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi,blocked:taxiBlockedAt,segmentClear:taxiClearLine,scene:()=>scene});}).catch(()=>{drivePracticeLoad=null;});return;}drivePractice.tick(dt);
  /* #83 best time: when a practice run finishes, keep the fastest run on this device (no points, no server) */
  {const sn=drivePractice.snapshot;if(sn.done&&!state._dpDone){state._dpDone=true;const t=Math.round(sn.elapsed*10)/10;let best=0;try{best=+localStorage.getItem('lk.dp.best.'+sn.kind)||0;}catch{}if(t>0){const nb=!best||t<best;if(nb)try{localStorage.setItem('lk.dp.best.'+sn.kind,String(t));}catch{}pushToast('Run time '+t+' s'+(nb?' - new best!':' (best '+best+' s)'),'dprace');}}else if(!sn.done)state._dpDone=false;}
 }
 const clothingAction=document.createElement('button');clothingAction.id='btn-venue-look';clothingAction.type='button';clothingAction.className='lk-ridebtn';clothingAction.textContent='Try styles';clothingAction.hidden=true;clothingAction.setAttribute('aria-label','Try free clothing at the Style Pavilion');$('ride-bar').append(clothingAction);
-function nearClothingVenue(){const q=worldData?.clothingVenue;return q&&player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!state._protoPrague&&!player.vkind&&(player.alt||0)<.3&&Math.hypot(player.x-q.x,player.z-q.z)<5;}
+function nearClothingVenue(){const q=worldData?.clothingVenue;return q&&player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!player.vkind&&(player.alt||0)<.3&&Math.hypot(player.x-q.x,player.z-q.z)<5;}
 clothingAction.onclick=()=>{if(nearClothingVenue()&&!worldInputOwned()){setPanel('look');outing.record('fitting');safeSfx(sfxFitting);}}; /* #520 */
 function clothingVenueTick(){const h=!nearClothingVenue()||worldInputOwned();if(clothingAction.hidden!==h)clothingAction.hidden=h;} /* #204: only write when it changes */
-let football=null,footballLoad=null;function footballTick(dt){if(!football){if(!footballLoad)footballLoad=loadChunk(import('/football.js')).then(m=>{football=m.createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey&&!state._protoPrague,scene:()=>scene,onGoal:field=>{footballVisit.recordGoal(field);goalBurstAtEnd(field);chime([523,659,784,1047],.35);},onKick:()=>sfxThud(),onCelebrate:(field,sg)=>goalBurstEnd(field,sg),onMessage:t=>pushToast(t,'football')});}).catch(()=>{footballLoad=null;});return;}football.tick(dt);}
+let football=null,footballLoad=null;function footballTick(dt){if(!football){if(!footballLoad)footballLoad=loadChunk(import('/football.js')).then(m=>{football=m.createFootball({getWorld:()=>worldData,getPlayer:()=>player,getCity:()=>state.city,isPlaying:()=>state.stage==='play'&&!state.transit&&!state.journey,scene:()=>scene,onGoal:field=>{footballVisit.recordGoal(field);goalBurstAtEnd(field);chime([523,659,784,1047],.35);},onKick:()=>sfxThud(),onCelebrate:(field,sg)=>goalBurstEnd(field,sg),onMessage:t=>pushToast(t,'football')});}).catch(()=>{footballLoad=null;});return;}football.tick(dt);}
 
 /* ---------- main loop ---------- */
 let lastT = 0,discoveryCollectionView=false;
@@ -5135,7 +5118,7 @@ const discovery=createDiscovery({onLook:target=>{
  const available=()=>cam._clueView===token&&worldData===w&&player===p&&cam.fp&&!player.vkind&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&Math.hypot(player.x-anchor.x,player.z-anchor.z)<.15;
  pushToast('Clue view. Drag to adjust. Back to question restores your previous view.','camera');
  return {available,restore:()=>{if(!available())return false;state._resetInput?.();if(cam.fp!==prior.fp)toggleFP();cam.yaw=prior.yaw;cam.pitch=prior.pitch;cam._clueView=null;return true;}};
-},onInspect:()=>state._resetInput?.(),getViewYaw:()=>cam.yaw,getPlayer:()=>player,getWorld:()=>worldData,getCity:()=>state._protoPrague?'prague':state.city,onMap:()=>setPanel('localmap'),onReveal:(seen,finished,trail)=>{
+},onInspect:()=>state._resetInput?.(),getViewYaw:()=>cam.yaw,getPlayer:()=>player,getWorld:()=>worldData,getCity:()=>state.city,onMap:()=>setPanel('localmap'),onReveal:(seen,finished,trail)=>{
  if(seen.length)outing.record('story');
  localMap.clearCompletedDiscovery();
  discoveryCollectionView=false;appendDiscoveryCollection(false);
@@ -5152,7 +5135,7 @@ function appendDiscoveryCollection(archive){
  const h=document.createElement('h3'),note=document.createElement('p');h.textContent=total===15?'World collection complete · 15 / 15':'World collection · '+total+' / 15 fragments';note.textContent=complete+' / 5 city walks complete. Fictional game observations. This page session only; refresh clears all. No points or stamps.';box.append(h,note);
  if(!archive){box.replaceChildren();const open=document.createElement('button');open.className='lk-btn';open.type='button';open.textContent='Read world collection · '+total+' / 15';open.onclick=openDiscoveryCollection;box.append(open);return;}
  // Resume only the city already loaded. Choosing a walk never travels or resets earlier finds.
- const here=entries.find(item=>item.city===(state._protoPrague?'prague':state.city));
+ const here=entries.find(item=>item.city===state.city);
  if(here&&!here.finished&&discovery.available){const city=here.city,w=worldData,walk=document.createElement('button'),ready=()=>state.stage==='play'&&state.city===city&&worldData===w&&!state.transit&&!state.journey&&!state.taxi&&player&&!player.vkind&&(player.alt||0)<.3&&!w.inPool?.(player.x,player.z)&&!w.inWater?.(player.x,player.z);
   walk.type='button';walk.className='lk-btn collection-walk';walk.id='collection-walk-'+city;walk.textContent=(here.seen.length?'Continue ':'Start ')+here.name+' walk · show bearing';walk.disabled=!ready();walk.onclick=()=>{if(state.panel!=='discovery'||!discoveryCollectionView||!ready()||!discovery.available)return;if(discovery.start()){const next=discovery.mapStops.find(q=>q.current);if(next)localMap.chooseTarget(city,next);setPanel('none');}};box.append(walk);
   if(walk.disabled){const help=document.createElement('p');help.textContent='Finish your ride and step onto dry ground to start this walk.';box.append(help);}
@@ -5164,8 +5147,8 @@ function appendDiscoveryCollection(archive){
 }
 function openDiscoveryCollection(){discoveryCollectionView=true;$('discovery-trail-name').textContent='WORLD DISCOVERY COLLECTION';$('discovery-summary').textContent='Five existing city walks, one collection. Pause and return between cities without losing finds on this page.';$('discovery-stories').replaceChildren();appendDiscoveryCollection(true);$('discovery-continue').textContent='Back to the world';if(state.panel!=='discovery')setPanel('discovery');$('panel-discovery').scrollTop=0;}
 const collectionButton=document.createElement('button');collectionButton.className='lk-btn';collectionButton.id='explore-collection';collectionButton.textContent='World discovery collection';collectionButton.onclick=openDiscoveryCollection;$('explore-discovery').after(collectionButton);
-const localMap = createLocalMap({getVehicles:()=>parked.filter(p=>player?.pk!==p&&!parkedBusy(p)) /* #524 same rule as nearestParked: these vehicles are local, so a stale snapshot is not a reason to hide them */.map(p=>({x:p.bx,z:p.bz,name:(p.leftHere?'Parked here: ':'Free vehicle bay: ')+VEH[p.kind].label.replace(/ \(.*$/,''),vehicle:true,leftHere:!!p.leftHere,vehicleId:p.id,r:4.6})),getTaxiCab:()=>{const t=state.taxi;return t?.car&&['arrive','wait'].includes(t.phase)?{x:t.car.position.x,z:t.car.position.z,heading:t.car.rotation.y,waiting:t.phase==='wait'}:null;},getTaxiDestination:()=>['drive','stopped'].includes(state.taxi?.phase)&&state.taxi.drop?{target:state.taxi.target,drop:state.taxi.drop,name:state.taxi.target.taxiLabel||state.taxi.target.name,stopped:state.taxi.phase==='stopped'}:null,getPractice:()=>drivePractice?.snapshot, getTaxiRoute:()=>['drive','stopped'].includes(state.taxi?.phase)&&state.taxi.route?.length?[[player.x,player.z],...state.taxi.route.map(q=>[q[0],q[1]])]:null, getTaxiPickup:()=>state.taxi&&['arrive','wait'].includes(state.taxi.phase)?state.taxi.bay:null, getDiscovery:()=>discovery.mapStops,  getLandmarkName: () => state._protoPrague ? null : LANDMARK_NAMES[state.city], getWorld: () => worldData, getPlayer: () => player, getCityName: () => state._protoPrague ? 'Prague (proto)' : state.city === 'kerala' ? 'Kerala' : (CITY_DEFS[state.city] || {}).name || 'City', onChoose: () => setPanel('none'),onTaxi:target=>{if(state.journey||state.transit||state.taxi||!player||(player.alt||0)>.3||player.vkind==='boat'||worldData.inPool?.(player.x,player.z)){refuse('Step onto dry ground and finish your current ride first.','taxi');return;}const stop=taxiPlaces().find(p=>p.x===target.x&&p.z===target.z);if(!stop)return;startTaxi(stop);if(state.taxi)setPanel('none');}, readMapZoom:()=>prefGet('mapzoom',''), writeMapZoom:v=>prefSet('mapzoom',v) });
-const outing=createOuting({canHandoff:()=>!worldInputOwned()&&!DANCES.includes(myEmote),getCity:()=>state._protoPrague?'prague':state.city,getWorld:()=>worldData,isReady:()=>!!player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!player.vkind&&(player.alt||0)<.3&&!worldData?.inPool?.(player.x,player.z)&&!worldData?.inWater?.(player.x,player.z),onNavigate:q=>q?localMap.chooseTarget(state.city,q):localMap.chooseStage(state.city),onDiscovery:()=>{if(discovery.start())setPanel('none');},onMessage:t=>{if(state.panel==='none')pushToast(t,'outing',true);},hasStory:()=>discovery.collection.some(q=>q.city==='sydney'&&q.seen.length>0)});
+const localMap = createLocalMap({getVehicles:()=>parked.filter(p=>player?.pk!==p&&!parkedBusy(p)) /* #524 same rule as nearestParked: these vehicles are local, so a stale snapshot is not a reason to hide them */.map(p=>({x:p.bx,z:p.bz,name:(p.leftHere?'Parked here: ':'Free vehicle bay: ')+VEH[p.kind].label.replace(/ \(.*$/,''),vehicle:true,leftHere:!!p.leftHere,vehicleId:p.id,r:4.6})),getTaxiCab:()=>{const t=state.taxi;return t?.car&&['arrive','wait'].includes(t.phase)?{x:t.car.position.x,z:t.car.position.z,heading:t.car.rotation.y,waiting:t.phase==='wait'}:null;},getTaxiDestination:()=>['drive','stopped'].includes(state.taxi?.phase)&&state.taxi.drop?{target:state.taxi.target,drop:state.taxi.drop,name:state.taxi.target.taxiLabel||state.taxi.target.name,stopped:state.taxi.phase==='stopped'}:null,getPractice:()=>drivePractice?.snapshot, getTaxiRoute:()=>['drive','stopped'].includes(state.taxi?.phase)&&state.taxi.route?.length?[[player.x,player.z],...state.taxi.route.map(q=>[q[0],q[1]])]:null, getTaxiPickup:()=>state.taxi&&['arrive','wait'].includes(state.taxi.phase)?state.taxi.bay:null, getDiscovery:()=>discovery.mapStops,  getLandmarkName: () => LANDMARK_NAMES[state.city], getWorld: () => worldData, getPlayer: () => player, getCityName: () => state.city === 'kerala' ? 'Kerala' : (CITY_DEFS[state.city] || {}).name || 'City', onChoose: () => setPanel('none'),onTaxi:target=>{if(state.journey||state.transit||state.taxi||!player||(player.alt||0)>.3||player.vkind==='boat'||worldData.inPool?.(player.x,player.z)){refuse('Step onto dry ground and finish your current ride first.','taxi');return;}const stop=taxiPlaces().find(p=>p.x===target.x&&p.z===target.z);if(!stop)return;startTaxi(stop);if(state.taxi)setPanel('none');}, readMapZoom:()=>prefGet('mapzoom',''), writeMapZoom:v=>prefSet('mapzoom',v) });
+const outing=createOuting({canHandoff:()=>!worldInputOwned()&&!DANCES.includes(myEmote),getCity:()=>state.city,getWorld:()=>worldData,isReady:()=>!!player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!player.vkind&&(player.alt||0)<.3&&!worldData?.inPool?.(player.x,player.z)&&!worldData?.inWater?.(player.x,player.z),onNavigate:q=>q?localMap.chooseTarget(state.city,q):localMap.chooseStage(state.city),onDiscovery:()=>{if(discovery.start())setPanel('none');},onMessage:t=>{if(state.panel==='none')pushToast(t,'outing',true);},hasStory:()=>discovery.collection.some(q=>q.city==='sydney'&&q.seen.length>0)});
 const footballVisit=createFootballVisit({getPractice:f=>({near:!!f&&!!football?.canStart(f),active:!!football?.isPractice(f)}),onPractice:f=>{if(!football?.canStart(f))return;if(football.isPractice(f)||football.startPractice(f))setPanel('none');},getCity:()=>state.city,getWorld:()=>worldData,getPlayer:()=>player,isReady:()=>!!player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!player.vkind&&(player.alt||0)<.3&&!worldData?.inPool?.(player.x,player.z)&&!worldData?.inWater?.(player.x,player.z),onNavigate:q=>localMap.chooseTarget(state.city,q)});
 let localMapLast = 0;
 /* 151b: perf qualification overlay - open any city with ?perf=1 and it shows live fps + renderer load,
@@ -5500,13 +5483,13 @@ function loop(t) {
   }
   if (t - (state._mmT || 0) > 120) { state._mmT = t; try { updateMissionMarker(); } catch (e) { /* a marker must never break a frame */ } } /* #328 */
   if (!state._idleArmed && !state._mvSeen) { const _tc = document.getElementById('thumb-cue'); if (_tc && !_tc.hidden) armIdleNudge(); } /* #366 the clock starts on the first frame the player can actually see the pad and move, so the pulse lands 8 s into their session and not 8 s into the page's */
-  { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = (state.transit || state._protoPrague) ? null : LANDMARK_NAMES[state.city];
+  { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = state.transit ? null : LANDMARK_NAMES[state.city];
     /* #320 one writer for the chip's text and its instruction flag: two of the five branches used to leave the flag from
        whatever the previous screen wrote, so a stale '1' rendered the legend where a crossing line belonged and a stale ''
        reduced the crossing line to a bare "40 m". The transit and proto lines are the only text saying where the player is
        going, so they always render their words. */
     const setChip = (t, instr) => { if (!lht) return; if (lht.textContent !== t) lht.textContent = t; const f = instr ? '1' : ''; if (lht.dataset.instr !== f) lht.dataset.instr = f; };
-    if (lh) { if (state._protoPrague && player && state.stage === 'play') { lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true; setChip('Prague (proto) · local dev preview · schematic geography · no stamps or points in preview', true); } else if (state.transit && player) { /* Update 168a: proto branch first - nm null above keeps the stamp/arrival branch unreachable in preview */ lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; setChip(t, true); } else if (!nm && !state.transit && !state._protoPrague && LABEL_ONLY_LANDMARKS[state.city] && player && state.stage === 'play') { /* Lagos Island: the built landmark gets its name pill only. Not in LANDMARK_NAMES on purpose: no meet link, no stamp or passport star, no trail entry. */ lh.hidden = false; lh.classList.remove('is-share'); { const fgl = $('first-goal'); if (fgl) fgl.hidden = true; } /* #184 no stamp here, so no stale 'Stamp the ...' goal pill */ if (mb) mb.hidden = true; setChip(LABEL_ONLY_LANDMARKS[state.city] + ' · ' + Math.round(Math.hypot(player.x, player.z + 26)) + ' m', false); } else if (nm && player && state.stage === 'play') { /* #371 in a city the chip was a bare "36 m" whenever the pill was not carrying the same distance: a number with no subject, and the second distance on screen when it was. The pill always names its subject, so in cities the chip retires; the label-only districts keep theirs, because there it is the only thing that names the place. */ /* #423 once the landmark is stamped the line comes back as the way to its card: the name and the star, no second
+    if (lh) { if (state.transit && player) { lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true; const bc = worldData.transit && worldData.transit.beacon; const d = bc ? Math.max(0, Math.round(Math.hypot(player.x - bc.x, player.z - bc.z) - bc.r)) : 0; const t = (state.transit.kind === 'air' ? 'Flight to ' : 'Crossing to ') + state.transit.label + ' · ' + d + ' m to the beacon' + ' · schematic crossing, just you out here'; setChip(t, true); } else if (!nm && !state.transit && !LABEL_ONLY_LANDMARKS[state.city] && player && state.stage === 'play') { /* Lagos Island: the built landmark gets its name pill only. Not in LANDMARK_NAMES on purpose: no meet link, no stamp or passport star, no trail entry. */ lh.hidden = false; lh.classList.remove('is-share'); { const fgl = $('first-goal'); if (fgl) fgl.hidden = true; } /* #184 no stamp here, so no stale 'Stamp the ...' goal pill */ if (mb) mb.hidden = true; setChip(LABEL_ONLY_LANDMARKS[state.city] + ' · ' + Math.round(Math.hypot(player.x, player.z + 26)) + ' m', false); } else if (nm && player && state.stage === 'play') { /* #371 in a city the chip was a bare "36 m" whenever the pill was not carrying the same distance: a number with no subject, and the second distance on screen when it was. The pill always names its subject, so in cities the chip retires; the label-only districts keep theirs, because there it is the only thing that names the place. */ /* #423 once the landmark is stamped the line comes back as the way to its card: the name and the star, no second
          distance, and a tap that re-opens the same card after its eight seconds are gone. */
       const stampedHere = !!(state._passport && state._passport[state.city]);
       const phoneHud = window.matchMedia('(max-width: 520px)').matches; /* #302 the same breakpoint style.css uses to hide the pill */
@@ -6010,7 +5993,7 @@ async function myLineHere(city) {
 }
 function reopenStampCard() {
   const el = $('landmark-arrival');
-  if (state.transit || state._protoPrague) return; /* a crossing is not a city: no stamp card belongs over it */
+  if (state.transit) return; /* a crossing is not a city: no stamp card belongs over it */
   const nm = LANDMARK_NAMES[state.city];
   if (!el || !nm || !(state._passport && state._passport[state.city])) return;
   if (state.panel && state.panel !== 'none') { try { setPanel('none'); } catch { /* the card can still open over it */ } }
@@ -7134,7 +7117,6 @@ async function loadCityBody(id, gen, opts) {
   if(player && player.vkind)setVehicle(player,null,0); //272 release old vehicle before its world/park bays are torn down
   //249 a world load positions the camera afresh: no old shoulder offset belongs to the new world.
   cam._sideAmount=0;if(cam._sideOffset)cam._sideOffset.set(0,0,0);
-  state._protoPrague = false; /* 168a: the preview flag dies with the world it described - traveling onward restores normal city behavior */
   { const gl = document.querySelector('.lk-goal'); if (gl && firstCollected()) gl.style.display = ''; /* #297 the boot restore must not bring the city goal back before the first collect */ const hs = document.querySelector('.lk-hints span'); if (hs && state._protoHints) { hs.textContent = state._protoHints; state._protoHints = null; } } /* 175: restore host HUD texts the preview replaced */
   if (state._protoPres) { const pn = $('presence-num'); if (pn) { pn.textContent = state._protoPres.n; const dim = pn.parentElement && pn.parentElement.querySelector('.lk-pill-dim'); if (dim && state._protoPres.d) dim.textContent = state._protoPres.d; } state._protoPres = null; } // 170: restore the real presence pill
   if (!silent) showCityLoad('Opening ' + (CITY_DEFS[id] ? CITY_DEFS[id].name : 'this place'), 0.04);
@@ -8036,7 +8018,7 @@ function boot() {
   $('explore-world').onclick = () => $('btn-travel').click();
   $('explore-map').onclick = () => setPanel('localmap');
   $('explore-map-inline').onclick = () => setPanel('localmap');
-  $('discovery-continue').onclick=()=>{if(!discoveryCollectionView&&discovery.start()){const next=discovery.mapStops.find(q=>q.current);if(next)localMap.chooseTarget(state._protoPrague?'prague':state.city,next);}setPanel('none');};
+  $('discovery-continue').onclick=()=>{if(!discoveryCollectionView&&discovery.start()){const next=discovery.mapStops.find(q=>q.current);if(next)localMap.chooseTarget(state.city,next);}setPanel('none');};
   $('explore-discovery').onclick=()=>{if(discovery.start())setPanel('none');};
   $('explore-close').onclick = () => setPanel('none');
   $('map-marker').onclick = () => setPanel('localmap');
@@ -8489,7 +8471,6 @@ function voiceWatchCapture(stream,session){
 }
 async function voiceJoin(listenOnly) {
   if(state._positionSuppressed){pushToast('Another tab is driving this account. Park there before joining voice here.');return;}
-  if (state._protoPrague) { pushToast('Voice is off in this local preview.'); return; } // 172 (Main 6:42): voice stays out of the host room while the preview lives
   if (!state.account || !state.account.token) { refuse('Join the game first'); return; }
   if (!window.RTCPeerConnection) { refuse('This browser does not support voice chat.'); return; }
   if (!listenOnly && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { refuse('Microphone is not available here. You can join listen-only.'); return; }
