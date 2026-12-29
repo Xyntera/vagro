@@ -2173,7 +2173,8 @@ async function handleApi(req, res, url, parts) {
   };
 
   /* #1510 POST /api/perf - the game's own frame time, once per session. It carries no player data beyond the id it is already signed
-     in with, it is aggregated before it leaves the page, and the numbers are bounded here rather than trusted: a client that sends
+     in with (#1512: and that id is only used to find the row the bearer token is then checked against), it is aggregated before it
+     leaves the page, and the numbers are bounded here rather than trusted: a client that sends
      nonsense gets a 400, and a session that reports twice is one row. The alternative to this route was asking the player what his
      phone does, which is how a week was spent measuring a harness. */
   if (req.method === 'POST' && url.pathname === '/api/perf') {
@@ -2188,8 +2189,15 @@ async function handleApi(req, res, url, parts) {
     const worstMs = num(body.worstMs, 1, 60000);
     if (frames == null || medianMs == null || p95Ms == null || worstMs == null) return send(res, 400, { error: 'no numbers' });
     if (p95Ms < medianMs || worstMs < p95Ms) return send(res, 400, { error: 'impossible distribution' });
+    /* #1512 THE ROW BELONGS TO THE PLAYER THE TOKEN PROVES, NOT THE ONE THE BODY NAMES. Every route that acts on a player already
+       verifies `Authorization: Bearer` against that player's row (`checkToken`, and the ping refuses without it at 2461); this route
+       was the one place that recorded whose row it was without asking. A report with a valid token is attributed to the player that
+       token belongs to; a report without one is stored with no player rather than the id it typed, because a field that names
+       someone is evidence about them and an unverified name is not evidence. */
     const who = String((body && body.playerId) || '');
-    const rowIn = { sessionId, playerId: who || null, why: body.why, frames, medianMs, p95Ms, worstMs,
+    let authedId = null;
+    if (who) { try { const p = await store.getPlayer(who); if (p && checkToken(p.token, req.headers.authorization)) authedId = p.id; } catch { /* an unattributable row still measures a device */ } }
+    const rowIn = { sessionId, playerId: authedId, why: body.why, frames, medianMs, p95Ms, worstMs,
       device: body.device, conn: body.conn, dpr: num(body.dpr, 0, 8), w: num(body.w, 0, 20000), h: num(body.h, 0, 20000), sha: body.sha };
     rowIn.testMarker = perfMarkerFor(rowIn);
     /* #1510 THE SHA IS THE SERVER'S, NOT THE CLIENT'S. The first four rows in production carry an empty sha: the page reads a global

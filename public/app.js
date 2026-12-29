@@ -5202,10 +5202,19 @@ function perfReport(why) {
       medianMs: Math.round(q(0.5) * 10) / 10, p95Ms: Math.round(q(0.95) * 10) / 10, worstMs: Math.round(s[s.length - 1] * 10) / 10,
       device: String(navigator.userAgent || '').slice(0, 180), conn: (navigator.connection && navigator.connection.effectiveType) || null,
       dpr: window.devicePixelRatio || 1, w: innerWidth, h: innerHeight, sha: (window.__vagroBuildSha || null),
-      playerId: (state.player && state.player.id) || null };
+      /* #1512 THE ID WAS NULL BY CONSTRUCTION, AND NOW THE SERVER CHECKS IT. This read `state.player.id`, and `state.player` is a
+         property nothing in this file ever sets - one reference, on this line, the same shape as the build sha that read a global
+         nothing wrote. The id the client holds is `state.account.playerId`, set at join and used by every other write. The server
+         no longer trusts either: it resolves this id and verifies the bearer token against that player's row before the row is
+         attributed, so a report that arrives without a valid token is recorded with no player rather than the one it names. */
+      playerId: (state.account && state.account.playerId) || null };
     const url = '/api/perf';
-    if (why === 'hide' && navigator.sendBeacon) { navigator.sendBeacon(url, new Blob([JSON.stringify(body)], { type: 'application/json' })); return; }
-    fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(() => {});
+    /* #1512 keepalive fetch REPLACES sendBeacon because a beacon cannot carry a header, and the header is the whole point: an
+       unauthenticated report is a row nobody can attribute. keepalive is what makes the request survive the pagehide it is sent on,
+       which is why the beacon was used here. */
+    const headers = { 'content-type': 'application/json' };
+    if (state.account && state.account.token) headers.authorization = 'Bearer ' + state.account.token;
+    fetch(url, { method: 'POST', headers, body: JSON.stringify(body), keepalive: true }).catch(() => {});
   } catch (e) { /* a measurement is never worth a frame */ }
 }
 addEventListener('pagehide', () => perfReport('hide'));
