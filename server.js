@@ -2050,7 +2050,10 @@ async function handleApi(req, res, url, parts) {
          response carries wallet and walletVerified; the client already sends its bearer token on this call. */
       const pub = Object.assign(publicPlayer(player), { stampsEver, stamped });
       if (!authed) { delete pub.wallet; delete pub.walletVerified; delete pub.stamped; } /* #350 the stamped cities are game data, not personal, but the leaderboard publishes player ids: an anonymous caller could read which cities any player has stamped. Same shape as the wallet leak above, smaller. */
-      return send(res, 200, { player: pub, visit: { streak: v.streak, returned: v.returned }, welcome, returnedBefore });
+      /* #1477d THE DAY THE SERVER COUNTS, SENT WITH THE STREAK. The pill's open state was derived from localStorage alone, so a player
+         who kept today on their phone rendered open on their laptop while the number read kept - the retention signal failing exactly
+         the player who came back. `lastDay` is the server's own record of the last day that counted, in the player's own day. */
+      return send(res, 200, { player: pub, visit: { streak: Number(player.streak) || 0, returned: v.returned, keptDay: player.lastDay || null }, welcome, returnedBefore });
     }
     const authRes = checkToken(player.token, req.headers.authorization);
     if (!authRes) return send(res, 401, { error: 'missing or invalid bearer token' });
@@ -2632,7 +2635,7 @@ async function handleApi(req, res, url, parts) {
         if (why && !proved) await store.setJoinSuspect(player.id, why); } catch { /* a label must never fail a ping */ }
       const firstGot = []; /* #313 filled below, at the writes themselves, and echoed to the client */
       let founderCueFirst = false, founderCueAsked = false; /* #493 declared out here: the response below is outside the block that sets it */
-      let streakNow; /* #1477 set only when this ping changed the streak, so the pill hears about it in the same reply */
+      let streakNow, keptDayNow; /* #1477 set only when this ping changed the streak, so the pill hears about it in the same reply */
       player.lastSeen = Date.now();
       store.touchSession(player.id, sid).catch(() => {}); /* #598 the session's end is its last ping */
       // While another tab owns this account's live vehicle claim, it also owns
@@ -2652,7 +2655,7 @@ async function handleApi(req, res, url, parts) {
       if (body && Number(body.kept) === 1) {
         const keptToday = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000);
         const k = keptDay(player.streak, player.lastDay, keptToday, true);
-        if (k.changed) { player.streak = k.streak; player.lastDay = keptToday; streakNow = k.streak; try { await store.setStreak(player.id, k.streak, keptToday); } catch { /* a streak write must never fail a ping */ } }
+        if (k.changed) { player.streak = k.streak; player.lastDay = keptToday; streakNow = k.streak; keptDayNow = keptToday; try { await store.setStreak(player.id, k.streak, keptToday); } catch { /* a streak write must never fail a ping */ } }
       }
       /* #1424ze THE CITY IS WRITTEN AFTER THE STEP IS ACCEPTED, not here. It used to be set from body.city about forty lines before
          the position gate, and a refused ping returned without undoing it - so a refused request still moved the player's city, and
@@ -2778,7 +2781,7 @@ async function handleApi(req, res, url, parts) {
       citySeenAt.set(player.id, { city: player.city || 'kerala', t: Date.now() });
       await store.putPlayer(player);
       /* #313 firstGot is built where the writes happen, never from the request body. */
-      return send(res, 200, { exploringTogether: await presence.count(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, streak: streakNow, firstGot });
+      return send(res, 200, { exploringTogether: await presence.count(), pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, streak: streakNow, keptDay: keptDayNow, firstGot });
     }
     if (action === 'events') {
       const now = Date.now(), eid = parts[4] || '', sub = parts[5] || '';

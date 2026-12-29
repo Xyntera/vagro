@@ -37,12 +37,15 @@ for (let i = 0; i < 30; i++) { await sleep(1000); const st = await evaluate(`(wi
 await sleep(1500);
 /* the proposed rule, injected: it is not deployed when this runs */
 await evaluate(`(() => { const s = document.createElement('style');
-  s.textContent = '.lk-pill-open{background:rgba(10,14,18,0.18)!important;border-color:rgba(240,232,207,0.34)!important;color:#d3e6f0}.lk-pill-open:hover{background:rgba(8,38,45,0.45)!important}';
+  s.textContent = '#streak-pill::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px;background:#ff8a2a;box-shadow:0 0 6px rgba(255,138,42,0.55)}#streak-pill.lk-pill-open::before{background:transparent;box-shadow:none}';display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px;background:#ff8a2a;box-shadow:0 0 6px rgba(255,138,42,0.55)}#streak-pill.lk-pill-open::before{background:transparent;box-shadow:none}';
   document.head.appendChild(s); return 'style'; })()`);
 const show = await evaluate(`(() => { const p = document.getElementById('streak-pill'); if (!p) return 'no pill';
   p.hidden = false; p.textContent = '3 day streak'; p.classList.remove('lk-pill-open');
   return JSON.stringify(p.getBoundingClientRect()); })()`);
 console.log('PILL ' + show);
+console.log('SHEET ' + await evaluate(`(() => { const ss = [...document.styleSheets].pop(); try { return JSON.stringify({ n: ss.cssRules.length, last: ss.cssRules[ss.cssRules.length-1] && ss.cssRules[ss.cssRules.length-1].cssText }); } catch (e) { return 'THREW ' + e.message; } })()`));
+console.log('BEFORE ' + await evaluate(`(() => { const p = document.getElementById('streak-pill'); const cs = getComputedStyle(p, '::before');
+  return JSON.stringify({ content: cs.content, width: cs.width, height: cs.height, bg: cs.backgroundColor, display: cs.display, tag: p.tagName, cls: p.className, parent: p.parentElement && p.parentElement.className }); })()`));
 const rect = JSON.parse(show);
 const shot = async (name, clip) => { const r = await S('Page.captureScreenshot', { format: 'png', ...(clip ? { clip } : {}) });
   const fs = await import('node:fs'); fs.writeFileSync('/tmp/pill-' + name + '.png', Buffer.from(r.data, 'base64')); console.log('WROTE /tmp/pill-' + name + '.png'); };
