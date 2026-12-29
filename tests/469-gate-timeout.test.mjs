@@ -12,7 +12,12 @@ const pr = readFileSync(new URL('../ops/deploy/deploy-pr.sh', import.meta.url), 
 
 const decl = pr.match(/^SUITE_TIMEOUT=\$\{SUITE_TIMEOUT:-(\d+)\}$/m);
 assert.ok(decl, 'the budget is declared once, at the top, and can be overridden from the environment');
-assert.equal(decl[1], '180', 'and it is 180 s: ' + decl[1]);
+/* #1510 180 WAS A NUMBER FITTED TO A SUITE THAT COULD TELEPORT. Once the dev store ran the movement gate the route tests had to walk,
+   the suite took ~215 s, and the gate blocked a 928/928 green tree at exit=124. The budget is 360 now, and the assertion below is what
+   stops it drifting quietly: every gate run prints its duration beside its limit. */
+assert.equal(decl[1], '360', 'and it is 360 s: ' + decl[1]);
+const prints = pr.match(/suite=\$\{SUITE_SECS\}s limit=\$\{SUITE_TIMEOUT\}s/);
+assert.ok(prints, 'the gate run line carries the suite duration and the limit, so raising the budget is a visible decision');
 
 /* #482 there are two passes now - the all-cities pass and the default suite - and both must go through the same budget, so the
    assertion is that no invocation bypasses the variable rather than that there is only one. */
