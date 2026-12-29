@@ -44,12 +44,14 @@ T('normal cadence 5x400ms all 200', cad.every(c => c === 200), cad.join(','));
 
 // 6. ping still persists pos/city (regression on actual behavior)
 await sleep(900);
-await ping(8961, A.id, A.token, { x: 12.5, z: -7.5, dir: 1, moving: true, city: 'mumbai', veh: 'bicycle' });
+/* #1507 THE PING CANNOT CHANGE THE CITY, so this pings in the city the account already has. The old body named 'mumbai' and the
+   assertion below read the stored city back as 'mumbai' - which was the teleport working, asserted as a feature. */
+await ping(8961, A.id, A.token, { x: 12.5, z: -7.5, dir: 1, moving: true, city: 'kerala', veh: 'bicycle' });
 const me = await (await fetch(`http://localhost:8961/api/players/${A.id}`, { headers: { authorization: 'Bearer ' + A.token } })).json();
 // 7. presence path intact: world shows the player with persisted pos/veh
-const w = await (await fetch(`http://localhost:8961/api/world?city=mumbai`)).json();
+const w = await (await fetch(`http://localhost:8961/api/world?city=kerala`)).json();
 const wrow = (w.players || []).find(p => p.id === A.id);
-T('city persisted after limiter', me.player.city === 'mumbai', me.player.city);
+T('city persisted after limiter', me.player.city === 'kerala', me.player.city);
 T('world lists pinged player with pos/veh', !!wrow && Math.abs((wrow.pos && wrow.pos.x) - 12.5) < 0.01 && wrow.pos.veh === 'bicycle', JSON.stringify(wrow || null));
 s1.kill();
 
