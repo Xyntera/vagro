@@ -2014,7 +2014,13 @@ async function handleApi(req, res, url, parts) {
   }
 
   if (parts[1] === 'players' && parts[2]) {
-    if (req.method === 'POST' && parts[3] === 'ping' && !hit(pingIpRate, clientIp(req), Date.now(), PING_RL_WIN, PING_RL_IP)) return send(res, 429, { error: 'too many requests from this network' });
+  /* #1490 A VALUE THE CLIENT NEEDS CANNOT RIDE ONLY ON THE REPLIES THAT SUCCEED. Three ping replies returned none of the streak fields -
+   the per-network 429, the vehicle-claim `positionSuppressed`, and `positionAccepted: false` - and that last one sits AFTER the block
+   that advances the streak. So a ping could keep the day, write it, and tell the client nothing: a rig pinging {x:0,z:0} trips the
+   movement gate and reads "streak 0, keptDay undefined" while the day was kept. Every ping reply now carries the same three fields,
+   including the refusals, and so does the player read. */
+const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: player.lastDay || null, today: dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000) });
+  if (req.method === 'POST' && parts[3] === 'ping' && !hit(pingIpRate, clientIp(req), Date.now(), PING_RL_WIN, PING_RL_IP)) return send(res, 429, Object.assign({ error: 'too many requests from this network' }, streakReply(player)));
     const player = await store.getPlayer(parts[2]);
     if (!player) return send(res, 404, { error: 'player not found' });
     const action = parts[3] || '';
@@ -2076,6 +2082,7 @@ async function handleApi(req, res, url, parts) {
          the leaderboard publishes player ids, so an anonymous caller could walk it and collect them. Only the authenticated
          response carries wallet and walletVerified; the client already sends its bearer token on this call. */
       const pub = Object.assign(publicPlayer(player), { stampsEver, stamped });
+      const streakNow2 = streakReply(player); /* #1490 the player read carries the streak too: a resumed session that only ever gets a rejected ping still learns the number */
       if (!authed) { delete pub.wallet; delete pub.walletVerified; delete pub.stamped; } /* #350 the stamped cities are game data, not personal, but the leaderboard publishes player ids: an anonymous caller could read which cities any player has stamped. Same shape as the wallet leak above, smaller. */
       /* #1477d THE DAY THE SERVER COUNTS, SENT WITH THE STREAK. The pill's open state was derived from localStorage alone, so a player
          who kept today on their phone rendered open on their laptop while the number read kept - the retention signal failing exactly
@@ -2676,7 +2683,7 @@ async function handleApi(req, res, url, parts) {
       const pingTab580 = typeof body?.tab === 'string' && /^[a-z0-9]{4,16}$/.test(body.tab) ? body.tab : 'x';
       if ([...pvClaims.values()].some(c => c.pid === player.id && c.tab !== pingTab580 && player.lastSeen - c.t <= PV_CLAIM_TTL_MS)) {
         await store.putPlayer(player);
-        return send(res, 200, { exploringTogether: await presence.count(), pvDenied: !!body?.pv, positionSuppressed: true });
+        return send(res, 200, Object.assign({ exploringTogether: await presence.count(), pvDenied: !!body?.pv, positionSuppressed: true }, streakReply(player)));
       }
       /* #369 the arrival row learns the city from the first ping and again only when it changes; the players column
          defaults to 'kerala', so "player.city is empty" is never true and cannot be the first-visit test. */
@@ -2748,7 +2755,7 @@ async function handleApi(req, res, url, parts) {
         /* #1424ze the gate now reads and writes a point the database keeps, so a restart is not a reset, and a refusal says where
            the server believes the player is - otherwise the client keeps sending the same rejected point forever. */
         const step = await store.acceptPosition(player.id, pcity, +body.x, +body.z, speedFor(body.veh));
-        if (!step.ok) { rejects.ping++; return send(res, 200, { exploringTogether: await presence.count(), positionAccepted: false, at: step.at || null }); }
+        if (!step.ok) { rejects.ping++; return send(res, 200, Object.assign({ exploringTogether: await presence.count(), positionAccepted: false, at: step.at || null }, streakReply(player))); }
         const prevTrack = tracks.get(player.id); /* #1480 the point BEFORE this one, for the route goal's distance */
         tracks.set(player.id, { x: +body.x, z: +body.z, t: Date.now(), city: pcity }); /* the presence cache follows the point the database accepted */
         /* #1480 THE TWO GOALS THE SERVER CAN SEE FROM MOVEMENT. The city goal counts the cities the server accepted a point in;
