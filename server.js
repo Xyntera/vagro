@@ -3244,6 +3244,12 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
        is the capacity answer the page needs. */
     const held = Math.min(FOUNDER_CAP, await store.founderHeld());
     return send(res, 200, {
+      /* #1499 A READ THAT CARRIES A NUMBER MUST NAME THE BUILD THAT PRODUCED IT. The reader's /api/season fetch at 07:40:01Z returned
+         the old shape and the same URL eighteen seconds later returned the new one: a read taken seconds after a deploy can be served by
+         the previous build, which is exactly when somebody claims a number is confirmed from outside. /api/health names its build;
+         this payload did not, so the reading was ambiguous. `build.note` says builtFrom is one commit behind the dist commit, so a match
+         is sufficient and a mismatch means "not proven live", never "not live". */
+      build: { builtFrom: (BUILD_INFO && BUILD_INFO.builtFrom) || null, builtAt: (BUILD_INFO && BUILD_INFO.builtAt) || null },
       season: 'Season 1', ...seasonTime(), top: top.map((p, i) => ({ rank: i + 1, name: p.name, points: Number(p.points), founder: fm.get(p.id) || null })),
       /* #1495 the premise of #398 was deleted by lowest-free, so the reading inverts: `highest` counted numbers taken while the run
          had no holes; now it has holes by design and the COUNT of rows holding a number is the truth. `held` is capacity, `claimed`
