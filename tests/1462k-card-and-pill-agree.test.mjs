@@ -19,11 +19,11 @@ import { bodyOf } from './support/read-source.mjs';
 
 const app = readFileSync(fileURLToPath(new URL('../public/app.js', import.meta.url)), 'utf8');
 const offered = () => true;
-const fresh = { collect: 0, stamp: 0, chat: 0, city: 0, route: 0 };
+const fresh = { collect: 0, stamp: 0, chat: 0, route: 0 }; /* #1526 the city goal left the set */
 
 test('the card takes the pill\'s goal when it still has work left', () => {
-  const card = nextThing(GOALS, fresh, { offered, prefer: 'city' });
-  assert.equal(card.key, 'city', 'the pill says the city goal, so the card does too: ' + card.line);
+  const card = nextThing(GOALS, fresh, { offered, prefer: 'route' });
+  assert.equal(card.key, 'route', 'the pill says the route goal, so the card does too: ' + card.line);
 });
 
 test('without a preference the closest-to-done goal still decides', () => {
@@ -32,8 +32,8 @@ test('without a preference the closest-to-done goal still decides', () => {
 });
 
 test('a preference with no work left does not force a finished goal', () => {
-  const card = nextThing(GOALS, { ...fresh, city: 2 }, { offered, prefer: 'city' });
-  assert.notEqual(card.key, 'city', 'a completed goal cannot be the next thing');
+  const card = nextThing(GOALS, { ...fresh, route: 400 }, { offered, prefer: 'route' });
+  assert.notEqual(card.key, 'route', 'a completed goal cannot be the next thing');
 });
 
 test('the app passes the pill\'s step as the preference', () => {
@@ -83,7 +83,7 @@ test('the distance travels with the instruction, because the pill that showed it
   assert.match(card.sub, /left today/, 'and the count follows it: ' + card.sub);
   assert.equal(card.line, 'Next: ' + GOALS.find((g) => g[0] === 'stamp')[1], 'the title stays one clean instruction: ' + card.line);
   const near = nextThing(GOALS, fresh, { offered, prefer: 'stamp', dist: 1 });
-  assert.equal(near.sub, '5 left today', 'a metre or less is not worth a number: ' + near.sub);
+  assert.equal(near.sub, '4 left today', 'a metre or less is not worth a number: ' + near.sub);
   const fn = bodyOf(app, 'function nextThingNow()');
   assert.match(fn, /landmarkMetres\(player\.x, player\.z\)/, 'the app measures the same distance the pill showed');
   assert.match(fn, /dist\b/, 'and passes it to the chooser');

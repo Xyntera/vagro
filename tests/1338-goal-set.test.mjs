@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]];
+const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['route', 'Travel 400 m on a vehicle', 400]]; /* #1526 the city goal left the set */
 
 function offeredWith(online) {
   const a = app.slice(app.indexOf('function goalOffered('));
@@ -20,7 +20,7 @@ function offeredWith(online) {
 
 /* the same five, alone and with company: company is not a filter on the set any more */
 const alone = offeredWith(1).map(g => g[0]);
-assert.deepEqual(alone, ['collect', 'stamp', 'chat', 'city', 'route'], 'a solo player is offered all five');
+assert.deepEqual(alone, ['collect', 'stamp', 'chat', 'route'], 'a solo player is offered every goal in the set');
 const withCompany = offeredWith(2).map(g => g[0]);
 assert.deepEqual(withCompany, alone, 'and company changes nothing about the set');
 

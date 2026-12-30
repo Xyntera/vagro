@@ -101,7 +101,7 @@ test('the route goal opens the ride list instead of toggling it shut', () => {
 
 test('every goal the card can name has a destination, read from the real list', () => {
   const keys = GOALS.map((g) => g[0]);
-  assert.ok(keys.length >= 5, 'the goal list is imported, not scraped');
+  assert.ok(keys.length >= 4, 'the goal list is imported, not scraped (#1526: the set is four)');
   const go = harness({ key: keys[0] });
   assert.ok(go.goEl, 'the card wired a button for the first goal');
   for (const k of keys) {
