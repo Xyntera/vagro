@@ -22,7 +22,8 @@ test('#1523 the star sends a request and shows the server\'s answer', () => {
 test('#1523 nothing auto-accepts, and the old rows are not replayed', () => {
   const starAt = app.indexOf('fb.onclick = async () =>');
   /* #1532 the row no longer appends the secondary controls to the li, so the read ends where the row now ends */
-  const starEnd = app.indexOf('li.append(fb, more, extra);', starAt);
+  /* #1541 mute holds the open slot now and the star is behind the disclosure, so the row is built by this call */
+  const starEnd = app.indexOf('li.append(mb, more, extra);', starAt);
   assert.ok(starEnd > starAt, 'the star handler still ends where this test expects it');
   const star = app.slice(starAt, starEnd);
   assert.ok(!/friend-accept/.test(star), 'the star never accepts on anyone else behalf');

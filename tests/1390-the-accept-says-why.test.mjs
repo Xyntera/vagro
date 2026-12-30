@@ -29,7 +29,9 @@ for (; i < code.length; i++) {
 const accept = code.slice(open, i + 1);
 
 assert.match(accept, /catch \(e\) \{/, 'the accept catches the error it was given');
-assert.match(accept, /refuse\(refusalText\(e, 'That ride is gone\.'\), 'taxi', true\)/, 'a 4xx says the server words, and it is a refusal so the note follows');
+/* #1540 a refusal answers a tap, so the helper no longer takes a decoration flag; the property this line guards - the route's own
+   words, through refuse() so the note follows - is unchanged. */
+assert.match(accept, /refuse\(refusalText\(e, 'That ride is gone\.'\), 'taxi'\)/, 'a 4xx says the server words, and it is a refusal so the note follows');
 assert.ok(!/pushToast\('That ride is gone\.'/.test(code), 'the bare pushToast is gone');
 
 /* the answers it will now show are the route's own, and there is more than one */

@@ -32,6 +32,6 @@ assert.match(section, /steps down across that date is the fix/, 'and how to read
 
 /* and the client claim in the document is true of the code */
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-assert.match(app, /if \(e\.status >= 400 && e\.status < 500\) refuse\(msg, 'chat', true\); else chatStatus\(msg, true\);/, 'the chat box still answers a refusal as a refusal (#1376)');
+assert.match(app, /if \(e\.status >= 400 && e\.status < 500\) refuse\(msg, 'chat'\); else chatStatus\(msg, true\);/, 'the chat box still answers a refusal as a refusal (#1376)');
 
 console.log('1377 chat break: named in the schema and in ops/FUNNEL.md');

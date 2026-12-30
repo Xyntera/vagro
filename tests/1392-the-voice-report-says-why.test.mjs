@@ -26,7 +26,7 @@ const at = code.indexOf("vApi('/report'");
 assert.ok(at > 0, 'the voice report calls the wrapper');
 const listener = bodyAt(code, code.indexOf('{', code.indexOf('async', code.lastIndexOf('onclick', at))), 'the report listener');
 assert.match(listener, /catch \(e\) \{/, 'the report catches the error it was given');
-assert.match(listener, /refuse\(refusalText\(e, 'Could not send report'\), 'voice', true\)/, 'a 4xx says the server words, and it is a refusal so the note follows');
+assert.match(listener, /refuse\(refusalText\(e, 'Could not send report'\), 'voice'\)/, 'a 4xx says the server words, and it is a refusal so the note follows');
 assert.ok(!/catch \{ refuse\('Could not send report'\); \}/.test(code), 'the bare catch is gone');
 
 /* and the sweep, by wrapper rather than by name - and it fails when it finds nothing.

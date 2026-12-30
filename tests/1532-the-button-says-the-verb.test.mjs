@@ -28,8 +28,11 @@ assert.match(app, /if \(st === 'friend'\) b\.textContent = '\\u2605 Friend'/, 'a
 /* 3. the row: name on one line, action at the right, secondary controls behind one disclosure */
 assert.match(app, /const more = document\.createElement\('button'\); more\.type = 'button'; more\.className = 'lk-mini lk-vm-more'/, 'the disclosure exists');
 assert.match(app, /more\.setAttribute\('aria-expanded', 'false'\)/, 'and says whether it is open');
-assert.match(app, /extra\.append\(mb, vb, rb\)/, 'the secondary controls live inside it');
-assert.match(app, /li\.append\(fb, more, extra\)/, 'and the row is action, disclosure, panel - in that order');
+assert.match(app, /extra\.append\(vb, rb\)/, 'the secondary controls live inside it');
+/* #1541 mute is the control a player reaches for in a hurry, so it holds the open slot and the star moved behind the disclosure.
+   The property this line guards - one visible control, then the disclosure, then the panel - is unchanged. */
+assert.match(app, /li\.append\(mb, more, extra\)/, 'and the row is mute, disclosure, panel - in that order');
+assert.match(app, /extra\.append\(fb\)/, 'with the star inside the disclosure, after the message button');
 assert.ok(!/li\.appendChild\(mb\); li\.appendChild\(vb\); li\.appendChild\(fb\)/.test(app), 'the flat five-control row is gone');
 assert.match(css, /\.lk-voice-list li\.lk-vm\{display:grid;grid-template-columns:auto minmax\(0,1fr\) auto auto/, 'the row is a grid with the name taking the slack');
 assert.match(css, /\.lk-vm-name\{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\}/, 'the name cannot wrap to a second line');
