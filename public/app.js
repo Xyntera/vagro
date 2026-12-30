@@ -9742,7 +9742,13 @@ async function loadLaunchpad() {
   nm.addEventListener('input', preview); sy.addEventListener('input', preview); kind.addEventListener('change', preview); preview(); /* live token art as you type */
   function art() { return new Promise(res => { const c = document.createElement('canvas'); c.width = c.height = 512; drawArt(c); c.toBlob(res, 'image/png'); }); }
   f.onsubmit = async e => {
-    e.preventDefault(); if (!ack.checked) return; go.disabled = true; msg.textContent = 'Starting...';
+    e.preventDefault(); if (!ack.checked) return;
+    /* #1536 THE LAUNCH PATH FAILS CLOSED OFF ELYSIUM. montra-launch.js holds `CHAIN_ID = 99901` and talks to X Layer's API, and the
+       launchpad is X Layer-only, so on any other chain this form must not reach the module at all. A gate rather than a repin: the
+       number in that module is right for the chain it belongs to, and the panel and towers are already decided to come out, at which
+       point this gate goes with them. Without it the empty feed hides a live path that would launch against the wrong chain. */
+    if (CHAIN.key !== 'elysium') { msg.textContent = 'The launchpad is X Layer only.'; return; }
+    go.disabled = true; msg.textContent = 'Starting...';
     try {
       const m = await loadChunk(import('/montra-launch.js'));
       const r = await m.launchToken({ name: nm.value, symbol: sy.value, description: ds.value, imageBlob: await art() }, t => { msg.textContent = t; });

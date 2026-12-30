@@ -50,6 +50,17 @@ function active() {
   if (!PROFILES[k]) throw new Error('VAGRO_CHAIN=' + JSON.stringify(String(raw)) + ' is not a chain this build knows; use one of: ' + Object.keys(PROFILES).join(', ') + ' (or leave it unset for elysium)');
   return PROFILES[k];
 }
+/* #1537 A BAD NAME MUST FAIL THE BOOT, NOT CYCLE THE DYNO. server.js installs an uncaughtException handler that logs and exits ZERO,
+   and badge-attest.js calls active() at module scope, so a throw from here is caught, logged, and the process still ends with a clean
+   exit code - Heroku reads that as a normal stop, and a typo in VAGRO_CHAIN looks like a healthy restart with the app down. So the
+   value is validated when this module LOADS, before anything can catch it, and exits 1. active() keeps throwing for a caller that
+   wants to handle it; this is the boot path only. */
+if (typeof process !== 'undefined' && process.env && String(process.env.VAGRO_CHAIN || '').trim()
+  && !PROFILES[String(process.env.VAGRO_CHAIN).trim().toLowerCase()]) {
+  console.error('VAGRO_CHAIN=' + JSON.stringify(String(process.env.VAGRO_CHAIN)) + ' is not a chain this build knows; use one of: '
+    + Object.keys(PROFILES).join(', ') + ' (or leave it unset for elysium)');
+  process.exit(1);
+}
 function byKey(k) { return PROFILES[k] || null; }
 function all() { return Object.values(PROFILES); }
 
