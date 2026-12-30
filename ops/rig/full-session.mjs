@@ -104,13 +104,19 @@ for (let i = 0; i < 60; i++) { if (await evaluate('!!(window.__lk && window.__lk
 const t0 = Date.now();
 
 const snap = () => evaluate(`(() => {
-  const me = window.__lk.player, ps = (window.__lk.pickups || []).filter(q => q.alive);
+  const st = window.__lk.state, me = window.__lk.player, ps = (window.__lk.pickups || []).filter(q => q.alive);
   let best = null, bd = null;
   for (const q of ps) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (bd === null || d < bd) { bd = d; best = q; } }
   let collect = 0; try { const g = JSON.parse(localStorage.getItem('vagro.goals') || '{}'); collect = (g.n && g.n.collect) || 0; } catch {}
   const pill = document.getElementById('first-goal'), card = document.getElementById('next-thing');
   const vis = (el) => { if (!el) return null; const cs = getComputedStyle(el); return { text: (el.innerText || '').trim().slice(0, 60), shown: !el.hidden && cs.display !== 'none' }; };
-  return JSON.stringify({ x: +me.x.toFixed(2), z: +me.z.toFixed(2), alive: ps.length, collect,
+  /* THE COLLECT GATE'S OWN CONDITIONS, read rather than guessed. The proximity test is dx*dx+dz*dz < 4.6 (a 2.1 m radius) and it is
+     skipped when any of these holds: a recovery, a pause, the pickups not yet ready, the ping ack from a different city generation,
+     or a hold. A rig that stands on a pickup and reports "not collected" without naming which of the five was true has not measured
+     the game, it has measured its own ignorance. */
+  const gate = { recovery: !!st._collectRecovery, paused: !!st._collectPaused, ready: !!st._pickupsReady,
+    pingGen: st._pingAckGen, cityGen: st._cityGen, held: Date.now() < (st._collectHoldUntil || 0), online: navigator.onLine };
+  return JSON.stringify({ gate, x: +me.x.toFixed(2), z: +me.z.toFixed(2), alive: ps.length, collect,
     near: best ? { x: +best.x.toFixed(2), z: +best.z.toFixed(2), d: +bd.toFixed(2) } : null, pill: vis(pill), card: vis(card) });
 })()`).then(JSON.parse);
 
