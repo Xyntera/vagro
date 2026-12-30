@@ -114,7 +114,7 @@ let up = false;
 for (let i = 0; i < 200 && !up; i++) { await sleep(100); up = await fetch(BASE + '/api/health').then((r) => r.ok).catch(() => false); }
 if (!up) { console.error('stub-render: the local server did not start'); process.exit(2); }
 
-const chrome = spawn(CHROME, ['--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--enable-unsafe-swiftshader',
+const chrome = spawn(CHROME, ['--headless=new', '--no-sandbox', `--user-data-dir=/tmp/rig-chrome-${TAG || 'sr'}`, '--disable-dev-shm-usage', '--mute-audio', '--enable-unsafe-swiftshader',
   '--use-gl=angle', '--use-angle=swiftshader', '--hide-scrollbars', '--remote-debugging-port=' + DPORT, 'about:blank'], { stdio: 'ignore' });
 process.on('exit', () => { try { chrome.kill('SIGKILL'); } catch {} });
 

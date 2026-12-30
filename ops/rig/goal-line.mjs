@@ -34,7 +34,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CHROME = '/usr/bin/google-chrome';
 
 const args = [
-  '--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--mute-audio',
+  '--headless=new', '--no-sandbox', `--user-data-dir=/tmp/rig-chrome-${TAG || 'sr'}`, '--disable-dev-shm-usage', '--mute-audio',
   '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
   '--window-size=412,915', `--remote-debugging-port=${PORT}`, 'about:blank',
