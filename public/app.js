@@ -1698,7 +1698,11 @@ function syncFirstGoal(dist) {
      default and lives in Settings. His standing taste is one line and no pop-up text over the world; this was the one overlay
      that appeared unbidden and could not be turned off. Nothing is removed: the mission still runs, the map and the travel panel
      still work, the pill still appears for anyone who switches it on. */
-  if (prefGet('goalpill', 'off') !== 'on') { if (!el.hidden) el.hidden = true; return; }
+  /* #1568 AND IT CARRIES NO TEXT WHILE IT IS OFF. The pill is off by default (#1465, his instruction), and this return used to
+     leave whatever sentence it last held in the DOM - measured on the harness: "Stamp the spire" sitting in a hidden element long
+     after the player had stamped. Nothing shows it today, so this is not a bug a player meets; it is a stale string that the next
+     path to show the pill would show. Clearing it costs one assignment. */
+  if (prefGet('goalpill', 'off') !== 'on') { if (!el.hidden) el.hidden = true; if (el.textContent) el.textContent = ''; return; }
   /* #378 the second nudge: a player who has not moved for 25 s gets the pill's count turned into a direction. 25 s is chosen
      against the two beats already on screen - the walk card changes its line at 8 s (#366) - so the hint gets ~17 s alone
      before the instruction escalates, and both fit inside the 45 s hunt handover. Movement clears it on the next pass. */

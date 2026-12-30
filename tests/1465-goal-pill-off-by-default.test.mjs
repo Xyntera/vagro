@@ -27,7 +27,13 @@ assert.ok(guardAt < firstShow, 'and the guard comes before anything can show it'
 assert.ok(guardAt < sync.indexOf('el.hidden'), 'the guard is what hides it');
 /* no positional slice: the whole body, matched exactly. A guessed window here is the thing #1400 refuses, and it refused this
    file's first version - the ratchet caught a window written by the person who had just repaired two of them. */
-assert.match(sync, /if \(prefGet\('goalpill', 'off'\) !== 'on'\) \{ if \(!el\.hidden\) el\.hidden = true; return; \}/, 'off means hidden and done: nothing else in the function runs');
+assert.match(sync, /if \(prefGet\('goalpill', 'off'\) !== 'on'\) \{ if \(!el\.hidden\) el\.hidden = true; if \(el\.textContent\) el\.textContent = ''; return; \}/, 'off means hidden and empty and done: nothing else in the function runs');
+
+/* #1568 AND IT HOLDS NO TEXT WHILE IT IS OFF. Off by default means the return above runs on every tick of a normal session, and
+   it used to leave the last sentence it wrote sitting in a hidden element - measured on the harness as "Stamp the spire" still
+   in the DOM long after the stamp. Nobody sees a hidden pill, so this is not a defect a player meets; it is a stale string that
+   the next path to show the pill would show. The assertion is on the clear, not on the hide: hidden was already covered. */
+assert.match(sync, /if \(el\.textContent\) el\.textContent = ''/, 'the off branch clears the text it is hiding');
 
 /* the default is off, in the read as well as in the guard's comparison */
 assert.match(sync, /prefGet\('goalpill', 'off'\)/, 'an unset preference reads as off');
