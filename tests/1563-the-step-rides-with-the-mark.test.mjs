@@ -10,6 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { bodyOf } from './support/read-source.mjs';
 
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
@@ -20,8 +21,9 @@ test('the session row can hold the step at each mark', () => {
 });
 
 test('the client writes the step from inside touch(), where the mark is written', () => {
-  const at = app.indexOf('function touch(key) {');
-  const body = app.slice(at, at + 900);
+  /* #1400 read the function, not a guessed window around it: the helper walks the braces, so a longer body cannot hide the line
+     and a shorter one cannot pass on a prefix. */
+  const body = bodyOf(app, 'function touch(key) {');
   assert.match(body, /logSessionGoal\('step_' \+ key, missionStep\(\) \|\| 'none'\)/,
     'the step is the pill\'s own answer, and null means the pill handed the screen to the daily goals');
 });
