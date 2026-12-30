@@ -69,7 +69,10 @@ test('the controls the paragraph describes still exist', () => {
   /* a canary for the whole file: if the panel or the friends renderer moves, this test says so instead of passing on strings
      that no longer describe anything */
   assert.ok(html.includes('id="btn-chat"'), 'the Chat button is still in the menu');
-  assert.ok(html.includes('id="friends-box"'), 'the friends box is still in the panel');
+  /* #1530 the device list moved out of the voice panel and into the people sheet, so the canary follows it: the paragraph still
+     describes a real second list, it just lives in the sheet now */
+  assert.ok(/fr-starred/.test(app), 'the device list still has a home, in the people sheet');
+  assert.ok(!/id="friends-box"/.test(html), 'and the old box in the voice panel is gone with it');
   assert.ok(/localStorage\.setItem\('lk\.friends'/.test(app), 'and a friend is still written to this device only');
   assert.ok(/api\('\/players\/' \+ id \+ '\/friends'\)/.test(app), 'and the sheet reads the server list, so the paragraph is describing a real list');
 });

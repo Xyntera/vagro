@@ -23,8 +23,10 @@ test('#1523 nothing auto-accepts, and the old rows are not replayed', () => {
   const starAt = app.indexOf('fb.onclick = async () =>');
   const star = app.slice(starAt, app.indexOf('li.appendChild(mb)', starAt));
   assert.ok(!/friend-accept/.test(star), 'the star never accepts on anyone else behalf');
-  const render = app.slice(app.indexOf('async function friendsRender'), app.indexOf('\nfunction ', app.indexOf('async function friendsRender') + 10));
+  /* #1530 the device list moved from the voice panel into the people sheet; the property is the same one, asserted where the code is */
+  const render = app.slice(app.indexOf('async function starredRows'), app.indexOf('\nfunction ', app.indexOf('async function starredRows') + 10));
   assert.ok(!/friend-request/.test(render), 'drawing the saved rows must not turn them into requests');
-  assert.match(render, /textContent = 'Starred'/, 'the device list is not called Friends any more');
-  assert.match(render, /not a friend request, and the person listed was not told/, 'and it says so where the rows are');
+  const sheet = app.slice(app.indexOf('async function openFriends'), app.indexOf('\nfunction ', app.indexOf('async function openFriends') + 10));
+  assert.match(sheet, /textContent = 'Starred'/, 'the device list is not called Friends any more');
+  assert.match(sheet, /not a friend request, and the person listed was not told/, 'and it says so where the rows are');
 });
