@@ -3195,7 +3195,11 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
          marked every join as a city change. The client reports it when it actually arrives somewhere else. */
       let goalsNow = null; /* #1521 the day's goals, read from kept_days in the block below and carried in the reply */
       try {
-        if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st).then(() => { progressWrites.ok++; }).catch((err) => { progressWrites.failed++; console.log('[progress] ' + st + ' mark not written: ' + (str(err, 'code') || 'no-code')); }); /* #1380 chat is not mapped here: the chat route writes it, and only when it accepted the message. */ if (st === 'stamp') mark('stamped'); else if (st === 'pickup') mark('collected', Number(player.points) - JOIN_BONUS); }
+        if (body && Array.isArray(body.steps)) for (const st of body.steps.slice(0, 4)) if (FUNNEL_STEPS.has(st)) { store.markProgress(player.id, st).then(() => { progressWrites.ok++; }).catch((err) => { progressWrites.failed++; console.log('[progress] ' + st + ' mark not written: ' + (str(err, 'code') || 'no-code')); }); /* #1380 chat is not mapped here: the chat route writes it, and only when it accepted the message. */ if (st === 'stamp') mark('stamped'); /* #1562 THE PICKUP STEP NO LONGER WRITES `collected`. It wrote `player.points - JOIN_BONUS`
+              into a column whose other writer (line below, #369) writes the client's own pickup COUNT, and the store keeps the
+              larger of the two with GREATEST - so a session with 1,235 points and a handful of pickups recorded 1,235, and a
+              session whose step landed before the points were credited recorded 0 while `first_collect_ms` was present. Two
+              quantities in one column is not a count of anything: `collected` is now only ever the client's count. */ }
         /* #298 the client sends each first-touch once, already in ms from its session start. #313 these three are awaited and
            only echoed when the write RESOLVED: echoing what the body carried would tell the client to stop sending a key the
            server failed to store, and that session's number would be gone with no retry. Three awaits on the one ping per
