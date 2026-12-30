@@ -76,7 +76,7 @@ const PING_ROLL_A = PING_DONE;
 const PING_ROLL_B = Object.assign({}, PING_EMPTY, { goals: Object.assign({}, PING_EMPTY.goals, { day: '2026-12-31' }), today: '2026-12-31', streak: 3, keptDay: '2026-12-30' });
 
 /* one fixture per run: the surfaces below each want a different reply, and a run boots one page */
-let ACTIVE = PING, ROLL_STAGE = null; /* null = a fixed fixture; 0 = the day before the turn, 1 = the day after */
+let ACTIVE = PING, ROLL_STAGE = null, REFUSE_CHAT = false; /* null = a fixed fixture; 0 = the day before the turn, 1 = the day after */
 
 const FRIEND_ANSWERS = {
   Nadia: { code: 200, body: { ok: true, status: 'requested', name: 'Nadia' } },
@@ -143,6 +143,12 @@ async function onPaused(p) {
     pings++;
     const answer = ROLL_STAGE === 0 ? PING_ROLL_A : (ROLL_STAGE === 1 ? PING_ROLL_B : ACTIVE);
     return S('Fetch.fulfillRequest', body(answer));
+  }
+  /* #1540 THE ONE REFUSAL NOBODY COULD SEE. The chat send's 4xx branch drew a DECORATIVE toast, and decorative toasts are hidden while
+     any panel is open - and chat is only sent from the chat panel. This answers the send with a 429 so the refusal can be looked at,
+     which is the only way to tell a rule that holds from a rule that is written down. */
+  if (REFUSE_CHAT && /\/chat(\?|$)/.test(url) && p.request.method === 'POST') {
+    return S('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 429, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify({ error: 'Too fast. Give it a moment.' })).toString('base64') });
   }
   if (/\/friend-request$/.test(url)) {
     let who = '';
@@ -259,6 +265,24 @@ if (!SURFACES.length || SURFACES.includes('starred')) {
   const sheet = await evaluate('(document.getElementById("friends-sheet")||{}).innerText || ""');
   if (!/Starred/.test(sheet)) { console.error('stub-render: the Starred section did not render in the people sheet: ' + JSON.stringify(sheet)); process.exit(3); }
   results.push({ surface: 'starred', file: await shoot('starred'), text: sheet.slice(0, 400) });
+}
+
+/* #1540 THE FRAME THE RULE NEEDED: the chat panel open, a send answered 429, and the refusal read off the rendered page rather than
+   off the source. The harness fails if the toast is absent, display:none, or has no height - the three ways it was hidden before. */
+if (SURFACES.includes('chatrefuse')) {
+  REFUSE_CHAT = true;
+  await evaluate('document.getElementById("btn-chat")?.click()');
+  await sleep(900);
+  const open = await evaluate('!document.getElementById("panel-chat")?.hidden');
+  await evaluate('(() => { const i = document.getElementById("chat-input"); i.value = "hello there"; i.dispatchEvent(new Event("input", { bubbles: true })); return i.value; })()');
+  await evaluate('document.getElementById("chat-send")?.click()');
+  await sleep(1500);
+  const toasts = await evaluate('[...document.querySelectorAll("#toasts .lk-toast")].map(t => ({ text: (t.textContent || "").slice(0, 80), deco: t.classList.contains("lk-deco"), display: getComputedStyle(t).display, opacity: getComputedStyle(t).opacity, h: Math.round(t.getBoundingClientRect().height), w: Math.round(t.getBoundingClientRect().width) }))');
+  const status = await evaluate('document.getElementById("chat-status")?.textContent || ""');
+  results.push({ surface: 'chatrefuse', file: await shoot('chatrefuse'), panelOpen: open, toasts, status: status.slice(0, 120) });
+  const seen = toasts.filter((t) => t.display !== 'none' && t.h >= 4 && t.opacity !== '0');
+  if (!open) { console.error('stub-render: the chat panel did not open, so the refusal was never answered from inside it'); process.exit(3); }
+  if (!seen.length) { console.error('stub-render: the refusal was drawn and hidden - toasts=' + JSON.stringify(toasts)); process.exit(4); }
 }
 
 if (SURFACES.includes('star')) {
