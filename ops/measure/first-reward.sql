@@ -6,23 +6,30 @@
    which beat owns that time. Every column is a mark the client already writes on its own session row (server.js
    funnel_sessions), so this reads the game rather than instrumenting it.
 
-   POPULATION. `load_tap_source` separates a real tap from a synthetic one, and the rig city and the Explorer scripts are
-   excluded by name: a rig that plays the game is not a player, and a median over rigs measures the rig. Rows without both
-   marks are left out, because a beat that was never recorded is not a zero.
+   POPULATION, AND THE TWO RULES THAT MAKE IT ONE (corrected 30 Dec, second read):
+     1. A SESSION IS REAL WHEN ITS PLAYER IS NOT MARKED. `players.test_marker` is the flag the rigs write on their own
+        accounts, and it is the only thing that separates a machine from a person. The first version of this file excluded
+        `city = 'elysiumhub'` instead, which is a CITY and not a rig: elysiumhub is the spawn point, it has its own stamp flow
+        (server.js:156, SPAWN_AT at 1667, and "Stamp the spire" instead of "Stamp the landmark" in app.js), so that clause
+        removed every first-timer who spawned there - the exact session this file exists to measure - while leaving every rig
+        that ran in mumbai. Measured after the fix: of 502 sessions, 9 belong to unmarked players. The 28 the city clause
+        reported were rigs.
+     2. A TAP SOURCE IS REAL WHEN IT SAYS SO. `load_tap_source = 'input'` with the NULLs dropped, not coalesced to 'input':
+        a row that never recorded its source has not recorded a real tap either, which is the same rule the marks below use.
+   The Explorer scripts are still excluded by name because they are unmarked by accident rather than by the marker.
 
    THE BEATS. `first_move_ms` is session start -> first input. `first_collect_ms - first_move_ms` is first input -> first
    collect, which is the part the game controls. `first_collect_ms` is the whole felt wait.
 
-   Measured 30 Dec 2026, 28 real sessions: median first move 6 s (p90 21 s), median first collect 13 s (p90 30 s), 25 of 28
-   inside 30 s. The one 793 s session that started this question was a player who did not move for 505 s - the time was not
-   in the game. Read the distribution, not a single row. */
+   AN EMPTY RESULT IS THE TRUTH ABOUT THE SAMPLE, NOT A ZERO. The third query reads a beat that only exists since #1549;
+   it returns nothing until a real session runs on the new build, and that is the answer rather than a prompt for a proxy. */
 
 WITH real AS (
   SELECT * FROM funnel_sessions
   WHERE first_collect_ms IS NOT NULL AND first_move_ms IS NOT NULL
-    AND coalesce(load_tap_source, 'input') = 'input'
+    AND load_tap_source = 'input'
     AND player_id NOT ILIKE 'p_explorer%'
-    AND city IS DISTINCT FROM 'elysiumhub'
+    AND player_id IN (SELECT id FROM players WHERE test_marker IS NULL)
 )
 SELECT count(*) AS sessions,
   round(percentile_cont(0.5) WITHIN GROUP (ORDER BY first_move_ms) / 1000.0) AS med_move_s,
@@ -42,8 +49,9 @@ SELECT started_at::date AS day, player_id,
   collected
 FROM funnel_sessions
 WHERE first_collect_ms IS NOT NULL AND first_move_ms IS NOT NULL
-  AND coalesce(load_tap_source, 'input') = 'input'
-  AND player_id NOT ILIKE 'p_explorer%' AND city IS DISTINCT FROM 'elysiumhub'
+  AND load_tap_source = 'input'
+  AND player_id NOT ILIKE 'p_explorer%'
+  AND player_id IN (SELECT id FROM players WHERE test_marker IS NULL)
 ORDER BY first_collect_ms DESC LIMIT 15;
 
 /* THE BEAT THAT ONLY EXISTS SINCE #1549: session start -> the goal line drawn. It was unreadable before, because the offer
@@ -52,5 +60,6 @@ ORDER BY first_collect_ms DESC LIMIT 15;
 SELECT count(*) AS sessions_with_an_offer,
   round(percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM (goal_offered_at - started_at)))) AS med_start_to_goal_s
 FROM funnel_sessions
-WHERE goal_offered_at IS NOT NULL AND coalesce(load_tap_source, 'input') = 'input'
-  AND player_id NOT ILIKE 'p_explorer%' AND city IS DISTINCT FROM 'elysiumhub';
+WHERE goal_offered_at IS NOT NULL AND load_tap_source = 'input'
+  AND player_id NOT ILIKE 'p_explorer%'
+  AND player_id IN (SELECT id FROM players WHERE test_marker IS NULL);
