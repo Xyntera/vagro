@@ -2728,9 +2728,9 @@ function stChip(text, btns) {
 }
 async function stDone() { ST.req = false; ST.drvId = null; ST.drvName = null; stChip(null); try { await stApi({ op: 'cancel' }); } catch {} }
 async function stCall() {
-  if (!state.account) { refuse('Join first to call a driver.', 'taxi', true); return; }
-  if (!(await stProbe())) { refuse('Player taxis are not switched on yet.', 'taxi', true); return; }
-  try { await stApi({ op: 'request' }); } catch (e) { refuse(refusalText(e, 'Could not call a driver. Move a little and try again.'), 'taxi', true); return; }
+  if (!state.account) { refuse('Join first to call a driver.', 'taxi'); return; }
+  if (!(await stProbe())) { refuse('Player taxis are not switched on yet.', 'taxi'); return; }
+  try { await stApi({ op: 'request' }); } catch (e) { refuse(refusalText(e, 'Could not call a driver. Move a little and try again.'), 'taxi'); return; }
   ST.req = true; closeRideSheets(); pushToast('Calling a driver. Wait where you are.', 'taxi', true); stTick();
 }
 async function stTick() {
@@ -2743,11 +2743,11 @@ async function stTick() {
     const d = await stApi();
     if (ST.req) {
       if (state._ride && state._ride === ST.drvId) { stChip(null); /* already riding: only the riding chip shows, not 'is coming' */ if (!d.mine) { ST.req = false; ST.drvId = null; rideStop(); pushToast('Ride finished.', 'taxi', true); } /* driver tapped Done: end the ride for the rider too */ }
-      else if (!d.mine) { ST.req = false; ST.drvId = null; stChip(null); refuse('No driver came. Try again.', 'taxi', true); }
+      else if (!d.mine) { ST.req = false; ST.drvId = null; stChip(null); refuse('No driver came. Try again.', 'taxi'); }
       else if (d.mine.driver) { ST.drvId = d.mine.driver; ST.drvName = d.mine.driverName || 'Driver'; stChip(ST.drvName + ' is coming', [['Get in', () => { stChip(null); rideStart(ST.drvId, ST.drvName); }], ['Cancel', stDone]]); }
       else stChip('Waiting for a driver', [['Cancel', stDone]]);
     } else if (drv && d.assigned) { ST.last = d.assigned.rider; stChip('Pick up ' + d.assigned.name, [['Done', async () => { ST.last = null; stChip(null); try { await stApi({ op: 'done' }); } catch {} }]]); }
-    else if (drv && d.open && d.open.length) { const o = d.open[0]; stChip(o.name + ' wants a ride · ' + o.m + ' m', [['Accept', async () => { try { await stApi({ op: 'accept', rider: o.rider }); ST.last = o.rider; } catch (e) { /* #1390 the route has three different answers here - the request is gone, you are not driving a taxi in this city, finish your current pickup first - and all three arrived as "That ride is gone". It was also a bare pushToast, so no refusal note: a driver whose accept was refused heard nothing at all. */ refuse(refusalText(e, 'That ride is gone.'), 'taxi', true); } stTick(); }]]); }
+    else if (drv && d.open && d.open.length) { const o = d.open[0]; stChip(o.name + ' wants a ride · ' + o.m + ' m', [['Accept', async () => { try { await stApi({ op: 'accept', rider: o.rider }); ST.last = o.rider; } catch (e) { /* #1390 the route has three different answers here - the request is gone, you are not driving a taxi in this city, finish your current pickup first - and all three arrived as "That ride is gone". It was also a bare pushToast, so no refusal note: a driver whose accept was refused heard nothing at all. */ refuse(refusalText(e, 'That ride is gone.'), 'taxi'); } stTick(); }]]); }
     else { if (!d.assigned) ST.last = null; stChip(null); }
   } catch {} finally { ST.busy = false; }
 }
@@ -2759,9 +2759,9 @@ function rideStop() {
 }
 function rideStart(id, name) {
   const rr = remotes.get(id);
-  if (!rr || !rr.veh || FLYK.has(rr.vkind) || rr.vkind === 'boat') { refuse('They are not in a car right now.', 'ride', true); return; }
-  if (player.vkind) { refuse('Park your own vehicle first.', 'ride', true); return; }
-  if (Math.hypot(rr.group.position.x - player.x, rr.group.position.z - player.z) > 14) { refuse('Walk closer to their car first.', 'ride', true); return; }
+  if (!rr || !rr.veh || FLYK.has(rr.vkind) || rr.vkind === 'boat') { refuse('They are not in a car right now.', 'ride'); return; }
+  if (player.vkind) { refuse('Park your own vehicle first.', 'ride'); return; }
+  if (Math.hypot(rr.group.position.x - player.x, rr.group.position.z - player.z) > 14) { refuse('Walk closer to their car first.', 'ride'); return; }
   specStop(); rideStop(); state._ride = id; state.panel = 'none'; setPanel('none');
   const c = document.createElement('div'); c.id = 'ride-chip'; c.className = 'lk-chip-live';
   const t = document.createElement('span'); t.textContent = 'Riding with ' + name; lkAnnounce('Riding with ' + name, 'chip');
@@ -2772,7 +2772,7 @@ function specStop() {
   state._spec = null; $('spec-chip')?.remove();
 }
 function specStart(id, name) {
-  if (!remotes.get(id)) { refuse('They are not in this city right now.', 'spec', true); return; }
+  if (!remotes.get(id)) { refuse('They are not in this city right now.', 'spec'); return; }
   specStop(); state._spec = id; closeRideSheets?.(); state.panel = 'none'; setPanel('none');
   const c = document.createElement('div'); c.id = 'spec-chip'; c.setAttribute('role', 'status');
   const t = document.createElement('span'); t.textContent = 'Watching ' + name;
@@ -2864,7 +2864,7 @@ function inviteWire() {
 async function inviteFallback() {
   let id = '';
   try { const q = new URLSearchParams(location.search); id = q.get('ref') || q.get('join') || ''; } catch { /* no url: nothing to resolve */ }
-  if (!/^p_[a-z0-9]{6,40}$/i.test(id) || id === state.account?.playerId) { refuse('That invite has expired.', 'invite', true); return; }
+  if (!/^p_[a-z0-9]{6,40}$/i.test(id) || id === state.account?.playerId) { refuse('That invite has expired.', 'invite'); return; }
   try {
     const p = await boundedRead('/players/' + encodeURIComponent(id));
     const city = p && p.player && p.player.city;
@@ -2880,11 +2880,11 @@ async function inviteFallback() {
          the inviter's city with no journey - a free city change, which is exactly what the travel gate exists to stop, and the
          next ping was refused for it. The sentence below was always true and is the whole promise of an expired link; the move
          was a second, false one. If they want that city, Travel books it like any other trip. */
-      refuse('Their invite has expired. They were last in ' + ((CITY_DEFS[city] || {}).name || city) + '.', 'invite', true);
+      refuse('Their invite has expired. They were last in ' + ((CITY_DEFS[city] || {}).name || city) + '.', 'invite');
       return;
     }
   } catch { /* a failed lookup falls through to the hub, never to an error */ }
-  refuse('That invite has expired. You are in the hub.', 'invite', true);
+  refuse('That invite has expired. You are in the hub.', 'invite');
 }
 async function inviteFromUrl() { let c = ''; try { c = new URLSearchParams(location.search).get('invite') || ''; } catch {} if (c) { const ok = await invitePeek(c); if (!ok) { const pn = $('invite-panel'); if (pn) pn.hidden = true; await inviteFallback(); } } }
 /* #76 invite link: vagro.xyz/?join=<inviter id> puts you next to the inviter if they were seen in the last 5 minutes. Any
@@ -3390,9 +3390,9 @@ function openTaxiPanel() {
 function startTaxi(p) {
   state._taxiFrom={x:player.x,z:player.z}; /* #32 fare distance */
   const bay = taxiPickupBay(); // the cab only uses the road network - pickup happens at a legal roadside bay
-  if (!bay) { refuse('No clear roadside pickup here. Step closer to a road and try again.', 'taxi', true); return; }
+  if (!bay) { refuse('No clear roadside pickup here. Step closer to a road and try again.', 'taxi'); return; }
   const drop = taxiDropoff(p.x, p.z, p.r || 0, bay.x, bay.z); // reachability is bay->curb: the player walks to the bay, the cab drives the roads
-  if (!drop) { refuse('No clear road for a taxi to ' + p.name.replace(/ \(.*$/, '') + ' right now. Try walking or another stop.', 'taxi', true); return; }
+  if (!drop) { refuse('No clear road for a taxi to ' + p.name.replace(/ \(.*$/, '') + ' right now. Try walking or another stop.', 'taxi'); return; }
   const horiz = bay.ax ? bay.ax === 'z' : (bay.z === 0 || bay.z === 40 || Math.abs(Math.abs(bay.z) - 78) < .01);
   const approach=chooseTaxiApproach(bay,horiz,(x,z,m)=>worldData.roadAsphalt(x,z,m),taxiBlockedAt,(x0,z0,x1,z1)=>taxiClearLine(x0,z0,x1,z1,2.4));
   const {x:ax,z:az,heading}=approach;
@@ -3454,7 +3454,7 @@ function cancelTaxi(msg, kind) {
 function finishTaxiRide(msg,arrival=false,kind){
  const t=state.taxi;if(!['drive','stopped'].includes(t?.phase))return false;
  const exit=vehicleExitPoint();
- if(!exit){t.finish={msg,arrival};t.phase='stopped';state._resetInput?.();taxiControl();taxiStatus();refuse('Taxi stopped. No clear place to get out here.','taxi',true);return false;}
+ if(!exit){t.finish={msg,arrival};t.phase='stopped';state._resetInput?.();taxiControl();taxiStatus();refuse('Taxi stopped. No clear place to get out here.','taxi');return false;}
  cancelTaxi(msg, kind || (arrival ? 'info' : 'refusal'));player.x=exit.x;player.z=exit.z;state._resetInput?.(); sfxTaxi('end'); /* #198 batch 5 */ /* #1354 an arrival is not a refusal */
  if(arrival&&t.drop?.walk>6)localMap.chooseTaxiArrival(state.city,t.target);
  if(arrival&&state._taxiFrom){/* #1399 the toast is a fare receipt, not a ledger. Decision (main, 7:55am): the balance keeps
@@ -4067,7 +4067,7 @@ async function onCollect(p) {
        every half minute; at 3 s it was 300 a minute and the goal could finish inside one offline spell. A pause released by
        an event (the online event, or any successful request) is one refusal per spell and cannot expire into a loop. */
     state._collectPaused = true;
-    refuse('Not saved - you are offline. Try again when you are back.', 'collect', true);
+    refuse('Not saved - you are offline. Try again when you are back.', 'collect');
     return;
   }
   const collectSeq=state._collectSeq=(state._collectSeq||0)+1;
@@ -4151,7 +4151,7 @@ async function onCollect(p) {
          "Someone got there first" when the server actually refused their step names a person who does not exist and hides the
          real reason. The server's own sentence wins; the race sentence is only the fallback for a 409 that carries none. */
       const words = (e && e.data && typeof e.data.error === 'string' && e.data.error.trim()) ? e.data.error : 'Someone got there first';
-      if (tslot && tslot.dataset.slot === String(p.slot)) refuse(words, 'collect', true); } /* the resync below still drops the points the server did not award */
+      if (tslot && tslot.dataset.slot === String(p.slot)) refuse(words, 'collect'); } /* the resync below still drops the points the server did not award */
     else if (!st) {
       /* #1382 no answer is not a refusal and it is not an award. Offline, the POST rejects with no status, and the old code fell
          straight to apiDown + resyncPoints: the pickup stayed consumed, the praise and the points stayed on screen, and the
@@ -4195,7 +4195,7 @@ async function onCollect(p) {
          exactly as the offline branch above does. apiDown follows the status rather than the event: a 5xx is a server that cannot
          answer, a 400 or a 404 is one that did. */
       state.apiDown = st >= 500;
-      refuse('Not saved - that one did not go through. Try again in a moment.', 'collect', true);
+      refuse('Not saved - that one did not go through. Try again in a moment.', 'collect');
       /* #1470a the gem goes back on screen at once, and the frame loop is held off it for a moment - see COLLECT_RESTORE_MS for the
          count that made the hold necessary. `_collectPaused` is deliberately not set here: it is released by any successful request
          (#1391), which on a 500 is the resync that follows this refusal, so it cannot bound anything on this path. The hold is the
@@ -4229,10 +4229,10 @@ async function onCollect(p) {
     { const u = state._collectUnconfirmed;
       if (u && u.seq === collectSeq) {
         state._collectUnconfirmed = null;
-        if (!okSync) refuse('Could not confirm that one. Try again in a moment.', 'collect', true);
+        if (!okSync) refuse('Could not confirm that one. Try again in a moment.', 'collect');
         else {
           const paid = u.points == null ? state.points > u.before : state.points >= u.before + u.points;
-          if (!paid) refuse('Not saved - that one did not go through. Try again in a moment.', 'collect', true);
+          if (!paid) refuse('Not saved - that one did not go through. Try again in a moment.', 'collect');
         }
       } }
   }
@@ -6175,8 +6175,8 @@ async function claimStamp(city) {
     state._stampPending = nextPending(pend() ? pend().tries : 0, city);
     /* #1463d one slot, and the overwrite is announced: the earlier stamp was already told "trying again", so replacing it
        silently would leave the player waiting for a retry that no longer exists. */
-    if (other) { const onm = (LANDMARK_NAMES[other] || other); refuse('Your stamp at ' + onm + ' did not save. Walk back and stamp it again.', 'stamp', true); }
-    if (shouldTell(tries)) refuse('Not saved - your stamp did not reach the server. Trying again when you are back.', 'stamp', true);
+    if (other) { const onm = (LANDMARK_NAMES[other] || other); refuse('Your stamp at ' + onm + ' did not save. Walk back and stamp it again.', 'stamp'); }
+    if (shouldTell(tries)) refuse('Not saved - your stamp did not reach the server. Trying again when you are back.', 'stamp');
   }
 }
 /* the retry, released by a request that came back (api()) or the online event. `stampRetry` is what stops the retry's own
@@ -6212,7 +6212,7 @@ async function postcardsShow(city, opts) {
     const w = document.createElement('b'); w.textContent = (c.mine ? 'You' : (c.author || 'An explorer')) + (c.mine ? ' \u00b7 your line' : (c.country ? ' \u00b7 ' + c.country : ''));
     const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'lk-pc-report'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report this postcard');
     rb.addEventListener('click', async () => { /* #373 one tap: the line goes for this player, and two reports hide it for everyone */
-      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); } } catch (e) { refuse(refusalText(e, 'Could not report that'), 'report', true); }
+      try { const r = await api('/players/' + state.account.playerId + '/postcards-report', { method: 'POST', body: JSON.stringify({ id: c.id }) }); if (r && r.ok) { d.remove(); pushToast('Reported'); setSub(wrap.querySelectorAll('.lk-pc').length, total || cards.length); } } catch (e) { refuse(refusalText(e, 'Could not report that'), 'report'); }
     });
     const foot = document.createElement('div'); foot.className = 'lk-pc-foot'; foot.append(w, rb);
     d.append(t, foot); wrap.append(d);
@@ -6312,7 +6312,7 @@ setInterval(() => { try { const el = $('landmark-arrival'); document.body.classL
          plenty") and the 422 ("keep it friendly: no links, handles or contact details") both arrived as "Could not post
          that". The server's own sentence is the useful one, so a 4xx says it and only a failure keeps the generic line -
          the same rule the chat box uses. */
-      refuse(refusalText(e, 'Could not post that'), 'postcard', true);
+      refuse(refusalText(e, 'Could not post that'), 'postcard');
     }
     finally { sb.disabled = false; }
   });
@@ -6642,7 +6642,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
     window.LW_PLAYER_NAME = r.player.name; if (window.LWElysium && window.LWElysium.sessionStamp) window.LWElysium.sessionStamp(state.city);
     try { resyncPoints(); } catch { /* #377 seed the streak pill on the very first session: nothing called showVisit until a later resync, so a day-one player never saw "1 day streak" */ }
     if (state.wallet) walletLink().then(() => walletSignIn()).catch(() => {});
-    if (state.emailTicket) { const tk = state.emailTicket; state.emailTicket = null; api('/privy/verify', { method: 'POST', body: JSON.stringify({ mode: 'link', ticket: tk, playerId: r.player.id }) }).then(() => pushToast('Explorer saved to your email', 'invite', true)).catch((e) => refuse(refusalText(e, 'Could not save the email, try the Email button in the menu'), 'email', true)); }
+    if (state.emailTicket) { const tk = state.emailTicket; state.emailTicket = null; api('/privy/verify', { method: 'POST', body: JSON.stringify({ mode: 'link', ticket: tk, playerId: r.player.id }) }).then(() => pushToast('Explorer saved to your email', 'invite', true)).catch((e) => refuse(refusalText(e, 'Could not save the email, try the Email button in the menu'), 'email')); }
   } catch (err) {
     /* #394 a refused join is not a session. The server answers 429 with one plain sentence when its own guard turns a
        player away, and that refusal used to be swallowed here: the player was dropped into a session that could never
@@ -6785,7 +6785,7 @@ function parkAirportAircraft() {
 function loseParkedClaim(message, kind){if(player.pk&&!player.pk.localDrop)player.pk._deniedPoll563=worldPollSeq;player._parkClaimLost=true;try{setVehicle(player,null,0);}finally{player._parkClaimLost=false;}/* #1357 losing a parked vehicle to someone else is a refusal, and it was silent because the message arrives as a variable
    and no scan of literal text can see it - the same shape as cancelTaxi in #1351. The default stays heard: most of the ways a
    player loses a claim are refusals, and the alternative default would make a new one silent by omission. */
-  if (kind === 'info') pushToast(message,'park',true); else refuse(message,'park',true);}
+  if (kind === 'info') pushToast(message,'park',true); else refuse(message,'park');}
 function parkedBusy(p) { if(p.localDrop)return false; if(p._deniedPoll563!==undefined&&worldPollApplied<=p._deniedPoll563)return true; if (state.selfPv === p.id && player.pk !== p) return true; for (const R of remotes.values()) if (R.pv === p.id) return true; return false; }
 function nearestParked() {
   /* #524 availability used to be `(!worldSnapshotStale || p.localDrop) && !parkedBusy(p)`, and the snapshot half was wrong:
@@ -6829,8 +6829,8 @@ function enterParked() {
      the fallback in the writer: the button the player is looking at was built from an offer, so the tap must try that offer
      even if the snapshot has gone stale in between, rather than returning in silence. */
   const p = nearestParked() || stickyParked();
-  if (!p) { refuse('No vehicle within reach. Step closer to one and try again.', 'park', true); return; } /* #527 one sentence for both cases: #524 made availability independent of the snapshot, so the connection line described a rule that no longer exists and sent the player to retry a connection that was never the problem */
-  if (!clearVehicleExit(worldData, player.x, player.z, p.bx, p.bz, p.col, .45)) { refuse('No clear way to this vehicle. Walk around the obstacle and try again.', 'park', true); return; }
+  if (!p) { refuse('No vehicle within reach. Step closer to one and try again.', 'park'); return; } /* #527 one sentence for both cases: #524 made availability independent of the snapshot, so the connection line described a rule that no longer exists and sent the player to retry a connection that was never the problem */
+  if (!clearVehicleExit(worldData, player.x, player.z, p.bx, p.bz, p.col, .45)) { refuse('No clear way to this vehicle. Walk around the obstacle and try again.', 'park'); return; }
   if (player.vkind) setVehicle(player, null, 0);
   player.x = p.bx; player.z = p.bz; player.dir = p.dir;
   setVehicle(player, p.kind, 0, p.mesh);
@@ -6905,7 +6905,7 @@ let localParkSeq=0;
 function parkCurrentVehicle(){
  if(!player?.veh||player.vkind==='boat'||state.taxi)return false;
  if((player.alt||0)>.3){refuse('Land first, then get out.','park');return false;}
- const exit=vehicleExitPoint();if(!exit){refuse('No clear place to get out here. Move to open ground and try again.','park',true);return false;}
+ const exit=vehicleExitPoint();if(!exit){refuse('No clear place to get out here. Move to open ground and try again.','park');return false;}
  if(!player.pk){const col={x:player.x,z:player.z,r:player.vkind==='bike'?.9:1.9,off:true,h:parkedVehH(player.vkind)},p={id:'local-'+(++localParkSeq),kind:player.vkind,bx:player.x,bz:player.z,dir:player.dir,mesh:player.veh,col,localDrop:true};parked.push(p);worldData.colliders.push(col);player.pk=p;}
  setVehicle(player,null,0);player.x=exit.x;player.z=exit.z;state._resetInput?.();updateParked();return true;
 }
@@ -6969,7 +6969,7 @@ async function arriveTransit() {
   /* #1397 same shape as abortTransit: a destination that did not load left the player at the corridor position with the
      camera over the wrong place and no line. enterPlace already speaks for its own refusal (a trip in progress), so this
      speaks only for the load failure it returns false for without a word. */
-  if (!arrived && state.city !== dest && !(state.journey && !state._journeyGo)) { refuse('Could not reach ' + placeName(dest) + '. Try again from the gate.', 'transit', true); return; }
+  if (!arrived && state.city !== dest && !(state.journey && !state._journeyGo)) { refuse('Could not reach ' + placeName(dest) + '. Try again from the gate.', 'transit'); return; }
   if (state.city !== dest || !player || !worldData) return;
   const g = kind === 'air' ? ((worldData.airports && worldData.airports[apIdx || 0]) || worldData.airport) : kind === 'road' ? worldData.roadGate : worldData.ferry;
   if (g) { const [ax, az] = worldData.clamp ? worldData.clamp(g.arrive[0], g.arrive[1]) : g.arrive; player.x = ax; player.z = az; player.group.position.set(ax, worldData.groundY(ax, az), az); if (g.yaw !== undefined) cam.yaw = g.yaw; }
@@ -6991,7 +6991,7 @@ async function abortTransit() {
   /* #1397 a load that failed used to leave the player standing in the corridor with no line at all: the toast below only
      runs after this return, so the one case where nothing was restored was also the one case with nothing said. The race
      (a later crossing won while this load was in flight) still says nothing, because nothing went wrong. */
-  if (!ok) { refuse('Could not get you back to ' + placeName(from) + '. Try again.', 'transit', true); return; }
+  if (!ok) { refuse('Could not get you back to ' + placeName(from) + '. Try again.', 'transit'); return; }
   if (state.city !== from || !player || !worldData) return;
   const [ax, az] = worldData.clamp ? worldData.clamp(snap.x, snap.z) : [snap.x, snap.z];
   player.x = ax; player.z = az; player.dir = snap.dir; player.group.position.set(ax, worldData.groundY(ax, az), az);
@@ -7230,7 +7230,7 @@ async function loadCityBody(id, gen, opts) {
     hideCityLoad();
     const here = worldData ? ((CITY_DEFS && CITY_DEFS[state.city] && CITY_DEFS[state.city].name) || 'the Hub') : null;
     refuse(here ? 'Could not reach that city. You are still in ' + here + '.'
-      : 'Could not reach the city. Check your connection and try again.', null, true);
+      : 'Could not reach the city. Check your connection and try again.', null);
     return false;
   }
   if (!alive()) return false;
@@ -7327,7 +7327,7 @@ async function loadCityBody(id, gen, opts) {
     if (err && err.cityLoadStop) return false;
     console.error('city build failed', id, err);
     if (id === 'elysiumhub' || id === 'kerala') { state._cityBusy = false; state._cityReveal = 0; showBuildFailure(_fail); throw err; /* #295 the screen stays up with a retry rather than an empty world */ }
-    refuse('That city could not load. Taking you to the Hub.', null, true);
+    refuse('That city could not load. Taking you to the Hub.', null);
     return loadCityBody('elysiumhub', gen);
   }
   if (!alive()) return false;
@@ -8412,7 +8412,7 @@ gamesWire();
     };
     const snap = (postcard, restore) => { state._snapCb = async raw => {
       try {
-        if (!raw) { refuse('Could not take the photo', 'photo', true); return; }
+        if (!raw) { refuse('Could not take the photo', 'photo'); return; }
         let blob = raw; if (postcard) { try { blob = await makePostcard(raw, placeName(state.city)) || raw; } catch { blob = raw; } }
         const file = new File([blob], postcard ? 'vagro-postcard.png' : 'vagro-photo.png', { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Vagro' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
@@ -8584,7 +8584,7 @@ async function voiceJoin(listenOnly) {
   if(state._positionSuppressed){voiceCleanup();pushToast('Another tab is driving this account. Microphone stopped here.');return;}
   V.joining='room';voiceJoinUi();
   let jr;
-  try { const pending=vApi('/join', { listenOnly, tab: TAB_ID, scope: V.scope, city: state.city });voicePendingJoin=pending;try{jr=await pending;}finally{if(voicePendingJoin===pending)voicePendingJoin=null;} } catch (e) { if(session===voiceSession){ /* #1395 the join's refusal is a sentence, and it is heard: e.message on its own is the server's words on a 4xx and "api 502" or "Failed to fetch" otherwise */ refuse(refusalText(e, 'Could not join the voice room. Try again.'), 'voice', true);voiceCleanup();}return; }
+  try { const pending=vApi('/join', { listenOnly, tab: TAB_ID, scope: V.scope, city: state.city });voicePendingJoin=pending;try{jr=await pending;}finally{if(voicePendingJoin===pending)voicePendingJoin=null;} } catch (e) { if(session===voiceSession){ /* #1395 the join's refusal is a sentence, and it is heard: e.message on its own is the server's words on a 4xx and "api 502" or "Failed to fetch" otherwise */ refuse(refusalText(e, 'Could not join the voice room. Try again.'), 'voice');voiceCleanup();}return; }
   if(session!==voiceSession)return;
   if (jr && jr.hear) { V.hearSet = new Set(jr.hear); V.inSet = new Set(jr.inbound || []); } if (jr && jr.room) V.room = jr.room;
   try { if (!V.ac && (window.AudioContext || window.webkitAudioContext)) { V.ac = new (window.AudioContext || window.webkitAudioContext)(); const ac=V.ac;ac.onstatechange=()=>{if(V.ac===ac&&V.on)voiceRender();};if (V.ac.state === 'suspended') V.ac.resume().catch(() => {}); } } catch {}
@@ -8897,7 +8897,7 @@ function voiceRender() {
       const vb = document.createElement('button'); vb.className = 'lk-mini'; vb.textContent = 'Vol ' + Math.round(voiceVol(m.id) * 100) + '%'; vb.setAttribute('aria-label', 'Volume for ' + m.name);
       vb.onclick = () => { const cur = voiceVol(m.id), nx = cur === 1 ? .65 : cur === .65 ? .35 : 1; if (nx === 1) V.vol.delete(String(m.id)); else V.vol.set(String(m.id), nx); try { localStorage.setItem('lk.voice.vol', JSON.stringify(Object.fromEntries(V.vol))); } catch {} if (p && p.audio) p.audio.volume = nx; const la = V.lkAudio.get(m.id); if (la) la.el.volume = nx; voiceRender(); };
       const rb = document.createElement('button'); rb.className = 'lk-mini'; rb.textContent = 'Report'; rb.setAttribute('aria-label', 'Report ' + m.name);
-      rb.onclick = async () => { const why = prompt('What happened? (short note, saved for the site owner)'); if (why === null) return; try { await vApi('/report', { target: m.id, reason: why }); V.blocked.add(m.id); if (p && p.audio) p.audio.muted = true; const lar = V.lkAudio.get(m.id); if (lar) lar.el.muted = true; const n = V.pan.get(m.id); if (n) n.g.gain.value = 0; pushToast('Reported and muted ' + m.name); voiceRender(); } catch (e) { refuse(refusalText(e, 'Could not send report'), 'voice', true); } /* #1392 vApi is api() with a prefix, so it throws with the route's words: the seventh site #1386's list of names could not see */ };
+      rb.onclick = async () => { const why = prompt('What happened? (short note, saved for the site owner)'); if (why === null) return; try { await vApi('/report', { target: m.id, reason: why }); V.blocked.add(m.id); if (p && p.audio) p.audio.muted = true; const lar = V.lkAudio.get(m.id); if (lar) lar.el.muted = true; const n = V.pan.get(m.id); if (n) n.g.gain.value = 0; pushToast('Reported and muted ' + m.name); voiceRender(); } catch (e) { refuse(refusalText(e, 'Could not send report'), 'voice'); } /* #1392 vApi is api() with a prefix, so it throws with the route's words: the seventh site #1386's list of names could not see */ };
       /* #1523 THE STAR ASKS, AND THE OTHER PLAYER LEARNS. It used to write a private row into `lk.friends` and tell nobody: a player who
          tapped "Friend" reasonably believed the other person had agreed to something, and the other person never heard about it. It now
          sends a real request through the route that already exists (#195), and its label is the server's answer - requested, or friends

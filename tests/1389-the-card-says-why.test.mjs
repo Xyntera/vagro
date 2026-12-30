@@ -32,7 +32,7 @@ const call = card.indexOf("await api('/share'");
 const rule = card.indexOf("refuse(refusalText(e, 'Could not make the card')");
 assert.ok(call > 0, 'the card calls the share route');
 assert.ok(rule > call, 'and its catch speaks the server words (the rule lives in refusalText since #1386)');
-assert.match(card, /catch \(e\) \{ refuse\(refusalText\(e, 'Could not make the card'\), 'card', true\)/, 'as a refusal, with its own toast key');
+assert.match(card, /catch \(e\) \{ refuse\(refusalText\(e, 'Could not make the card'\), 'card'\)/, 'as a refusal, with its own toast key');
 assert.ok(!/catch \{ refuse\('Could not make the card'\); \}/.test(code), 'the discarding catch is gone');
 
 /* the sentences it will now show are sentences, not bare codes */
