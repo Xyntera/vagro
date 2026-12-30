@@ -14,7 +14,9 @@ assert.ok(/state\._dailyKey/.test(panel), 'the panel reads the slot\'s held goal
 /* #1534 added one more condition to the same trust: the held goal is not trusted once it is done, because the marker says what
    the day is about and a finished row is not that. The property this line guards is unchanged - the panel still only trusts the
    held key while the goal can still be worked - so the assertion moves with the expression rather than being dropped. */
-assert.ok(/_dailyKey && !heldDone && offeredKeys\.has\(state\._dailyKey\)/.test(panel), 'and only trusts it while it is offered and not finished');
+/* #1547 added the third condition: the key is trusted only for the day it was picked for, so a marker cannot outlive its day. The
+   property this line guards is unchanged and the assertion moves with the expression again rather than being dropped. */
+assert.ok(/_dailyKey && state\._dailyKeyDay === s\.day && !heldDone && offeredKeys\.has\(state\._dailyKey\)/.test(panel), 'and only trusts it for its own day, while it is offered and not finished');
 assert.ok(/\? state\._dailyKey : \(pick \? pick\[0\] : null\)/.test(panel), 'falling back to the rotation pick');
 
 /* the hold ends with the day, so a tab left open does not keep yesterday's goal in the slot */
