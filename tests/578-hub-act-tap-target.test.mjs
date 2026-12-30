@@ -78,17 +78,18 @@ test('the station pill cannot run under the right rail', () => {
   assert.match(span[1], /white-space:nowrap/, 'on one line');
   assert.match(app, /const bl = document\.createElement\('span'\); bl\.id = 'hub-act-label'; b\.appendChild\(bl\);/, 'the game writes the label into that span');
   assert.match(app, /if \(hit\) bl\.textContent = \(window\.innerWidth < 400 \? TXT_NARROW : TXT\)/, 'and sets it there, not on the button');
-  const i = app.indexOf("const TXT = { launchpad:");
+  /* #1548 the Launchpad station went with the launchpad itself, so the label map starts at the next entry */
+  const i = app.indexOf("const TXT = { passport:");
   assert.ok(i > 0, 'the label map exists');
   const slice = app.slice(i, i + 1600);
-  assert.match(slice, /const TXT_NARROW = \{ launchpad: 'Launchpad', passport: 'Badges', travel: 'Travel' \};/, 'narrow screens get the one-word label');
+  assert.match(slice, /const TXT_NARROW = \{ passport: 'Badges', travel: 'Travel' \};/, 'narrow screens get the one-word label');
   assert.match(slice, /window\.innerWidth < 400 \? TXT_NARROW : TXT/, 'and it is chosen by the viewport, not by the place');
 });
 
 test('every narrow label fits beside the rail on a 320 phone', () => {
   /* 320 - 120 = 200 px of room. The widest narrow label is 9 characters at 14 px/600 weight, about 78 px with the
      40 px of padding, so all three fit with room to spare. */
-  for (const [k, v] of [['launchpad', 'Launchpad'], ['passport', 'Badges'], ['travel', 'Travel']]) {
+  for (const [k, v] of [['passport', 'Badges'], ['travel', 'Travel']]) {
     assert.ok(v.length <= 12, k + ' stays a short word: ' + v);
   }
 });
