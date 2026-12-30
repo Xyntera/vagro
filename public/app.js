@@ -1216,6 +1216,21 @@ function initThree() {
      when a link has failed, so it is off by default and one query parameter brings it back for the day a shader actually breaks. */
   renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has('shadercheck');
   if (new URLSearchParams(location.search).has('capture')) window.__game = { get state() { return state; }, get renderer() { return renderer; }, get scene() { return typeof scene !== 'undefined' ? scene : null; } }; // capture-only debug hook
+  /* #1530 A CAPTURE-ONLY ROSTER SEAM, for the one surface a reply fixture cannot reach: the star is drawn in the voice roster, so it
+     only exists inside a live voice session. This hook sets what the renderer reads and nothing else - it is inert without ?capture,
+     it cannot send a request, write a row or start a connection, and it only exists so a screenshot can show the Requested, Friend
+     and refused states that nobody has ever looked at. */
+  if (new URLSearchParams(location.search).has('capture')) window.__captureRoster = (members) => {
+    try {
+      V.on = true; V.members = (members || []).map(m => ({ id: String(m.id), name: String(m.name || 'Player'), listenOnly: false, muted: false }));
+      voiceRender();
+      /* the roster lives in the live view, which is hidden until a session is: showing it is part of showing the state, and it is
+         still capture-only, still sets nothing the app acts on */
+      const live = $('voice-live'), intro = $('voice-intro');
+      if (live) live.hidden = false; if (intro) intro.hidden = true;
+      return true;
+    } catch (e) { return false; }
+  };
   // Pause local simulation while the renderer has no usable graphics context.
   const recovery=document.createElement('section');recovery.id='graphics-recovery';recovery.hidden=true;recovery.setAttribute('role','status');recovery.setAttribute('aria-live','polite');
   recovery.innerHTML='<strong>Graphics paused</strong><p>Waiting for the picture to return. Movement is paused. Keep this tab open to keep session-only finds.</p>';
@@ -2745,34 +2760,24 @@ function specStart(id, name) {
 /* #70 friends: a list kept on this device (id -> name). Online dot and city come from /api/near (seen in the last 5 minutes). No server storage. */
 function friendsGet() { try { return JSON.parse(localStorage.getItem('lk.friends') || '{}') || {}; } catch { return {}; } }
 function friendsSet(o) { try { localStorage.setItem('lk.friends', JSON.stringify(o)); } catch {} }
-let _friendsT = 0;
-async function friendsRender(force) {
-  const box = $('friends-box'); if (!box) return;
+/* #1530 STARRED LIVES WITH THE PEOPLE, NOT WITH VOICE. It was drawn inside the Voice rooms panel, between the Global/Area tabs and
+   the voice instructions - so the list of people you saved read as a voice feature, and a player looking for a person would not look
+   there. The ruling: one place to look for a person. The Friends sheet now holds both lists, the server's above and this device's
+   below, and the note under the head is what makes the difference obvious instead of hidden in another panel.
+   THE ROWS KEEP REMOVE AND NOTHING ELSE: a row that was never a request gets no request button. The note stays even when the list is
+   empty, because an empty Starred that says what it is beats an empty Starred that says nothing. */
+async function starredRows(refresh) {
   const f = friendsGet(), ids = Object.keys(f);
-  box.hidden = !ids.length; if (!ids.length) { box.replaceChildren(); return; }
-  if (!force && Date.now() - _friendsT < 15000 && box.childElementCount) return; _friendsT = Date.now();
-  /* #1523 THE WORD "FRIEND" MEANS THE SERVER RELATIONSHIP NOW, so this list cannot also be called Friends: it is a set of rows saved
-     on this device, some of them from before the star sent requests, and none of them an agreement by the person listed. It says what
-     it is, and it says that it is not the other thing. */
-  /* #1530 SEEN ON A SCREEN, NOT JUST IN A TEST: with the head styled as `lk-sub` the word Starred sat in the same grey as the
-     sentence under it, so the block read as one paragraph and a player had no way to see where the list began. It is a section
-     label, so it is drawn as one. */
-  const head = document.createElement('p'); head.className = 'lk-eyebrow'; head.style.margin = '14px 0 2px'; head.textContent = 'Starred';
-  const note = document.createElement('p'); note.className = 'lk-sub'; note.textContent = 'Saved on this device. This is not a friend request, and the person listed was not told.';
-  const ul = document.createElement('ul'); ul.className = 'lk-voice-list';
   const rows = await Promise.all(ids.slice(0, 30).map(async id => { let r = null; try { r = await boundedRead('/near?id=' + encodeURIComponent(id)); } catch {} return [id, r && r.city ? r : null]; }));
   rows.sort((x, y) => (y[1] ? 1 : 0) - (x[1] ? 1 : 0));
-  for (const [id, r] of rows) {
-    const li = document.createElement('li'); li.className = 'lk-vm';
-    const dot = document.createElement('i'); dot.className = 'lk-av'; dot.textContent = '\u25CF'; dot.style.color = r ? '#3ddc84' : '#6b7077'; dot.setAttribute('aria-label', r ? 'online' : 'offline');
+  return rows.map(([id, r]) => {
+    const row = document.createElement('div'); row.className = 'fr-row';
+    const dot = document.createElement('i'); dot.className = 'fr-dot'; dot.textContent = '\u25CF'; dot.style.color = r ? '#3ddc84' : '#6b7077'; dot.setAttribute('aria-label', r ? 'online' : 'offline');
     const nm = document.createElement('span'); nm.textContent = f[id] + (r ? ' \u00B7 ' + (CITY_DEFS[r.city]?.name || r.city) : ' \u00B7 offline');
-    const rm = document.createElement('button'); rm.className = 'lk-mini'; rm.textContent = 'Remove'; rm.setAttribute('aria-label', 'Remove ' + f[id]);
-    rm.onclick = () => { const o = friendsGet(); delete o[id]; friendsSet(o); friendsRender(true); };
-    const wb = document.createElement('button'); wb.className = 'lk-mini'; wb.textContent = 'Watch'; wb.setAttribute('aria-label', 'Watch ' + f[id]); wb.hidden = !remotes.get(id); wb.onclick = () => specStart(id, f[id]);
-    const rdb = document.createElement('button'); rdb.className = 'lk-mini'; rdb.textContent = 'Ride'; rdb.setAttribute('aria-label', 'Ride along with ' + f[id]); rdb.hidden = !(remotes.get(id)?.veh); rdb.onclick = () => rideStart(id, f[id]);
-    li.append(dot, nm, wb, rdb, rm); ul.appendChild(li);
-  }
-  box.replaceChildren(head, note, ul);
+    const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'lk-mini'; rm.textContent = 'Remove'; rm.setAttribute('aria-label', 'Remove ' + f[id]);
+    rm.onclick = () => { const o = friendsGet(); delete o[id]; friendsSet(o); if (typeof refresh === 'function') refresh(); };
+    row.append(dot, nm, rm); return row;
+  });
 }
 /* Friend invite (session only, Option A): a code made on the server lives 10 minutes in memory. Peek shows only the inviter's name; Accept moves you next to them and uses the code up. Nothing is stored on either side. */
 let _inviteLink = '';
@@ -8216,7 +8221,7 @@ function boot() {
   $('btn-gate').onclick = () => { if (state.transit) { abortTransit(); return; } const k = nearGate(); if (k) openGate(k); }; // 150: during a crossing the button turns the player back
   $('gate-close').onclick = () => { closeGate(); const b = $('btn-gate'); if (b && b.style.display !== 'none') b.focus({ preventScroll: true }); };
   $('btn-games').onclick = () => setPanel('games');
-  $('btn-voice').onclick = () => { setPanel('voice'); friendsRender(true); };
+  $('btn-voice').onclick = () => { setPanel('voice'); };
   $('btn-chat').onclick = () => setPanel('chat');
   $('btn-account').onclick = () => setPanel('account');
   $('btn-account').hidden = true; fetch('/api/privy/status').then(r => r.ok ? r.json() : null).then(j => { if (j && j.enabled) $('btn-account').hidden = false; }).catch(() => {});
@@ -8875,14 +8880,18 @@ function voiceRender() {
          nobody is told today that they were added months ago by a tap they never saw; the panel below draws them as what they are. */
       const fb = document.createElement('button'); fb.className = 'lk-mini'; const isF = !!friendsGet()[m.id]; fb.textContent = isF ? '\u2605 Friend' : '\u2606 Friend'; fb.setAttribute('aria-label', (isF ? 'Remove friend ' : 'Add friend ') + m.name);
       fb.onclick = async () => {
-        if (!state.account || !state.account.playerId) { refuse('Join the game first.', 'friend', true); return; }
+        if (!state.account || !state.account.playerId) { refuse('Join the game first.', 'friend'); return; } /* #1531 same rule, same panel: a refusal here is must-see or it is nothing */
         fb.disabled = true;
         try {
           const r = await api('/players/' + state.account.playerId + '/friend-request', { method: 'POST', body: JSON.stringify({ name: String(m.name || '').slice(0, 24), handle: m.handle || undefined }) });
           if (r && (r.status === 'friends' || r.status === 'already friends')) { fb.textContent = '\u2605 Friend'; lkAnnounce('You and ' + (m.name || 'they') + ' are friends', 'friend'); }
           else if (r && r.status === 'requested') { fb.textContent = 'Requested'; lkAnnounce('Request sent to ' + (m.name || 'them'), 'friend'); }
-          else { fb.disabled = false; refuse('Could not send that request. Try again.', 'friend', true); }
-        } catch (e) { fb.disabled = false; refuse(refusalText(e, 'Could not send that request'), 'friend', true); }
+          /* #1530 THE ONE PLACE A REFUSAL COULD NOT BE SEEN. `refuse(..., deco=true)` draws a DECORATIVE toast, and the stylesheet hides
+             decorative toasts while a panel is open ("panels own the screen") - and the star exists only inside a panel. So every
+             failure this button could produce was drawn and then suppressed: measured on the stub rig, the toast was in the DOM with a
+             zero-height box. The refusal is not decoration here, it is the answer to a tap, so it floats like one. */
+          else { fb.disabled = false; refuse('Could not send that request. Try again.', 'friend'); }
+        } catch (e) { fb.disabled = false; refuse(refusalText(e, 'Could not send that request'), 'friend'); }
       };
       li.appendChild(mb); li.appendChild(vb); li.appendChild(fb); li.appendChild(rb);
       if (SOCIAL_ON) { const dmb = document.createElement('button'); dmb.className = 'lk-mini'; dmb.textContent = 'Message'; dmb.setAttribute('aria-label', 'Message ' + m.name); dmb.onclick = () => { DM.mode='thread';DM.peer = { id: m.id, name: m.name }; if (state.panel === 'dm') state.panel = 'none'; setPanel('dm'); }; li.appendChild(dmb); }
@@ -9862,6 +9871,15 @@ async function openFriends() {
   box = document.createElement('div'); box.id = 'friends-sheet'; box.className = 'fr-sheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Friends');
   box.innerHTML = '<header><h2>Friends</h2><button type="button" class="fr-x" aria-label="Close friends">Close</button></header><form class="fr-add"><input name="n" maxlength="24" placeholder="Username or @handle" autocomplete="off" aria-label="Friend username or handle"><button type="submit">Add</button></form><p class="fr-msg" role="status"></p><div class="fr-list"></div>';
   document.body.append(box);
+  /* #1530 the second list, in the same sheet: the server's relationships above, this device's saved people below. */
+  { const sec = document.createElement('section'); sec.className = 'fr-starred';
+    const sh = document.createElement('p'); sh.className = 'lk-eyebrow'; sh.textContent = 'Starred';
+    const sn = document.createElement('p'); sn.className = 'lk-sub fr-starred-note'; sn.textContent = 'Saved on this device. This is not a friend request, and the person listed was not told.';
+    const sl = document.createElement('div'); sl.className = 'fr-starred-list';
+    sec.append(sh, sn, sl); box.append(sec);
+    const fill = async () => { try { const rows = await starredRows(fill); sl.replaceChildren(...rows); } catch { /* a list that cannot load says nothing rather than lying */ } };
+    fill();
+  }
   const msg = box.querySelector('.fr-msg'), list = box.querySelector('.fr-list');
   const id = state.account && state.account.playerId; if (!id) { msg.textContent = 'Join first'; return; }
   const post = (a, b) => api('/players/' + id + '/' + a, { method: 'POST', body: JSON.stringify(b) });
