@@ -6582,7 +6582,11 @@ async function walletConnect() {
 
 async function walletSignIn() { /* one signature proves wallet ownership; no gas, no transaction */
   if (!state.wallet || !state.account || !state.account.playerId || !window.ethereum) return false;
-  const message = 'Vagro wallet link\nplayer:' + state.account.playerId + '\nts:' + Date.now() + '\nchain: Elysium (99901)';
+  /* #1535 THE LINK CLAIM NAMES THE CHAIN THE PAGE IS ON, NOT THE ONE IT WAS WRITTEN ON. This string is inside the message the player
+     signs, so on X Layer it certified a sign-in that said Elysium (99901) - a green suite and a wrong claim. Built from the same
+     config the rest of the page reads; on Elysium the text is byte-identical to what it replaced, so existing claims still verify.
+     The server checks the prefix, the ts field and the signature over the exact message, and never matches this line. */
+  const message = 'Vagro wallet link\nplayer:' + state.account.playerId + '\nts:' + Date.now() + '\nchain: ' + CHAIN.chainName + ' (' + CHAIN.chainId + ')';
   try {
     const signature = await window.ethereum.request({ method: 'personal_sign', params: [message, state.wallet] });
     const r = await api('/players/' + state.account.playerId + '/wallet/verify', { method: 'POST', body: JSON.stringify({ address: state.wallet, message, signature }) });
