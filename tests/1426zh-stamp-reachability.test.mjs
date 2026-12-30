@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]];
+const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['route', 'Travel 400 m on a vehicle', 400]]; /* #1526 the city goal left the set */
 
 /* the two functions as shipped, run against a world we control */
 function offeredIn(city, online, landmarks) {
@@ -25,7 +25,7 @@ function offeredIn(city, online, landmarks) {
 }
 
 const LM = { mumbai: 'Gateway of India (Mumbai)', delhi: 'India Gate (New Delhi)' };
-const FIVE = ['collect', 'stamp', 'chat', 'city', 'route'];
+const FOUR = ['collect', 'stamp', 'chat', 'route'];
 
 /* the server is where the stamp is judged, and it does not ask for a landmark */
 const stampRoute = server.slice(server.indexOf("if (action === 'stamp')"), server.indexOf("if (action === 'stamp')") + 3000);
@@ -35,8 +35,8 @@ assert.ok(!/LANDMARK_NAMES/.test(stampRoute), 'and never whether the city has a 
 
 /* so the goal stays in the set everywhere, and the client does not subtract it */
 for (const city of ['mumbai', 'elysiumhub', 'lagosisland', 'bogotadowntown']) {
-  assert.deepEqual(offeredIn(city, 1, LM), FIVE, 'the whole set is offered in ' + city + ', alone');
+  assert.deepEqual(offeredIn(city, 1, LM), FOUR, 'the whole set is offered in ' + city + ', alone');
 }
-assert.deepEqual(offeredIn('lagosisland', 2, LM), FIVE, 'and with company, unchanged');
+assert.deepEqual(offeredIn('lagosisland', 2, LM), FOUR, 'and with company, unchanged');
 
 console.log('1426 stamp reachability: the set keeps the stamp everywhere; the server is what judges a stamp, and it does not ask for a spire');

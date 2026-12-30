@@ -45,8 +45,9 @@ test('#1521 the day is closed by the server counters, not by the client', async 
     const today = day(Date.now() + TZ * 60000);
     const seed = (row) => { const d = JSON.parse(fs.readFileSync(DATA, 'utf8')); d.keptDays = d.keptDays || {}; d.keptDays[id] = d.keptDays[id] || {}; d.keptDays[id][today] = row; fs.writeFileSync(DATA, JSON.stringify(d)); };
 
-    /* a partial day: three of five collected, no stamp, no chat, one city, 120 m */
-    seed({ collects: 3, stamps: 0, chats: 0, cities: ['kerala'], metres: 120 });
+    /* a partial day: three of five collected, no stamp, no chat, 120 m. NOTHING SEEDS `cities` ANY MORE (#1526): the fixture used
+       to seed a column no route writes, which is how the suite passed while the set held a goal that could never advance. */
+    seed({ collects: 3, stamps: 0, chats: 0, metres: 120 });
     ({ srv, B } = await boot(PORT, DATA));
     let reply = await ping();
     assert.ok(reply.goals && Array.isArray(reply.goals.rows), 'the ping carries the day\'s goals: ' + JSON.stringify(reply.goals));
@@ -57,11 +58,16 @@ test('#1521 the day is closed by the server counters, not by the client', async 
     assert.equal(reply.goals.day, today, 'the day is the player\'s own');
     try { srv.kill(); } catch {} await new Promise((r) => setTimeout(r, 200));
 
-    /* a finished day: the same player, the counters the collect/stamp/chat routes would have written */
-    seed({ collects: 5, stamps: 1, chats: 1, cities: ['kerala', 'mumbai'], metres: 400 });
+    /* a finished day: only the counters the collect, stamp, chat and route paths actually write - no seeded column, nothing invented */
+    seed({ collects: 5, stamps: 1, chats: 1, metres: 400 });
     ({ srv, B } = await boot(PORT, DATA));
     reply = await ping();
     assert.equal(reply.goals.done, true, 'the server closes the day from its own counters: ' + JSON.stringify(reply.goals.rows));
+    /* #1526 THE LAST STEP IS REACHABLE, which is the thing this fixture could not prove before: `mark('goal_done')` fires on
+       done, and done can only be true if every row in the set can be finished. Four rows, and every one of them finished here. */
+    assert.equal(reply.goals.rows.length, 4, 'the day is four goals: ' + JSON.stringify(reply.goals.rows.map((g) => g.key)));
+    assert.ok(reply.goals.rows.every((g) => g.done), 'and each one is done from a counter a route writes: ' + JSON.stringify(reply.goals.rows));
+    assert.ok(!reply.goals.rows.some((g) => g.key === 'city'), 'the city goal is gone: nothing writes kept_days.cities');
     try { srv.kill(); } catch {}
   } finally { cleanup(); }
 });

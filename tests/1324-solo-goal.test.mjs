@@ -17,7 +17,7 @@ assert.ok(at > 0, 'goalOffered exists');
 const body = app.slice(at, app.indexOf('\n}', at) + 2);
 const offered = (g, online) => new Function('state', body + '\nreturn goalOffered;')({ _online: online })(g);
 
-const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]];
+const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['route', 'Travel 400 m on a vehicle', 400]]; /* #1526 the city goal left the set */
 
 /* every goal, alone or with company: the set is the server's and the client does not filter it */
 for (const online of [undefined, 0, 1, 2, 7]) {
