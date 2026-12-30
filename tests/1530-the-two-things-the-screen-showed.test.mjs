@@ -21,9 +21,9 @@ assert.match(app, /Counted on the server for ' \+ dayLabel\(srv\.day\)/, 'and us
 assert.ok(!/Counted on the server for ' \+ srv\.day/.test(app), 'the raw ISO day is not printed');
 assert.match(app, /const MONTHS = \['Jan'/, 'the formatter names the month');
 
-/* 2. the Starred head is a section label, not another sentence */
-assert.match(app, /head\.className = 'lk-eyebrow'/, 'the Starred head is drawn as a section label');
-assert.ok(!/head\.className = 'lk-sub'; head\.textContent = 'Starred'/.test(app), 'and not as body copy');
+/* 2. the Starred head is a section label, not another sentence - #1531 moved it into the people sheet, so the assertion follows it */
+assert.match(app, /className = 'lk-eyebrow'; sh\.textContent = 'Starred'/, 'the Starred head is drawn as a section label');
+assert.ok(!/className = 'lk-sub'; head\.textContent = 'Starred'/.test(app), 'and not as body copy');
 
 /* 3. the harness itself exists, and refuses to capture a stale bundle */
 const harness = readFileSync(new URL('../ops/rig/stub-render.mjs', import.meta.url), 'utf8');
