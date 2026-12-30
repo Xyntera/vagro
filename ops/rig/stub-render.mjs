@@ -114,7 +114,9 @@ let up = false;
 for (let i = 0; i < 200 && !up; i++) { await sleep(100); up = await fetch(BASE + '/api/health').then((r) => r.ok).catch(() => false); }
 if (!up) { console.error('stub-render: the local server did not start'); process.exit(2); }
 
-const chrome = spawn(CHROME, ['--headless=new', '--no-sandbox', `--user-data-dir=/tmp/rig-chrome-${TAG || 'sr'}`, '--disable-dev-shm-usage', '--mute-audio', '--enable-unsafe-swiftshader',
+/* #1564 in THIS file the spawn happens before TAG is declared, so the profile name cannot use it - a unique name from the
+   pid and the clock does the same job and cannot be read before it exists. */
+const chrome = spawn(CHROME, ['--headless=new', '--no-sandbox', `--user-data-dir=/tmp/rig-chrome-sr-${process.pid}-${Date.now()}`, '--disable-dev-shm-usage', '--mute-audio', '--enable-unsafe-swiftshader',
   '--use-gl=angle', '--use-angle=swiftshader', '--hide-scrollbars', '--remote-debugging-port=' + DPORT, 'about:blank'], { stdio: 'ignore' });
 process.on('exit', () => { try { chrome.kill('SIGKILL'); } catch {} });
 
@@ -316,6 +318,33 @@ if (SURFACES.includes('chatrefuse')) {
   if (collisions.length) { console.error('stub-render: the refusal overlaps ' + collisions.join(', ') + ' at ' + (await evaluate('innerWidth + "x" + innerHeight'))); process.exit(5); }
   if (!open) { console.error('stub-render: the chat panel did not open, so the refusal was never answered from inside it'); process.exit(3); }
   if (!seen.length) { console.error('stub-render: the chat refusal was not visible (any toast on screen is not the refusal) - toasts=' + JSON.stringify(toasts)); process.exit(4); }
+}
+
+if (SURFACES.includes('cardline')) {
+  /* #1566 THE CARD ARRIVAL LINE, photographed rather than described. A visitor who arrives from a share card is told, in the
+     game's own mission line, that someone stamped this place and how long ago. The stamp time arrives in the link, so the
+     surface sets the same sessionStorage key the client reads and reloads - the line then draws on its own, from the shipped
+     code, with no fixture standing in for it. */
+  const stamp = Math.floor(Date.now() / 1000) - 3 * 3600;
+  await evaluate('sessionStorage.setItem("vagro_cardstamp","' + stamp + '")');
+  await S('Page.reload', {});
+  await sleep(8000);
+  const line = await evaluate(`(() => {
+    const el = document.getElementById('daily-line');
+    const lab = document.getElementById('daily-label'), cnt = document.getElementById('daily-count');
+    const cs = el ? getComputedStyle(el) : null;
+    const b = el ? el.getBoundingClientRect() : null;
+    return JSON.stringify({ hidden: !!(el && el.hidden), display: cs ? cs.display : null, visibility: cs ? cs.visibility : null,
+      label: (lab && lab.textContent || '').trim(), count: (cnt && cnt.textContent || '').trim(),
+      box: b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null,
+      colour: cs ? cs.color : null, size: cs ? cs.fontSize : null });
+  })()`);
+  results.push({ surface: 'cardline', file: await shoot('cardline'), line });
+  const L = JSON.parse(line);
+  if (L.hidden || L.display === 'none' || L.visibility === 'hidden') { console.error('stub-render: the card arrival line is not on screen: ' + line); process.exit(6); }
+  if (!/Someone stamped this place/.test(L.label)) { console.error('stub-render: the line does not say why they are there: ' + line); process.exit(6); }
+  if (!/3 h ago/.test(L.count)) { console.error('stub-render: the line does not carry the relative time: ' + line); process.exit(6); }
+  if (!L.box || L.box.w < 120 || L.box.h < 14) { console.error('stub-render: the line has no usable box: ' + line); process.exit(6); }
 }
 
 if (SURFACES.includes('star')) {

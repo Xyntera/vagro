@@ -2002,7 +2002,11 @@ function syncDailyLine() {
   if (state._cardLine == null) {
     try { state._cardLine = Number(sessionStorage.getItem('vagro_cardstamp') || 0) || 0; sessionStorage.removeItem('vagro_cardstamp'); } catch (e) { state._cardLine = 0; }
   }
-  if (state._cardLine > 0 && !state._cardLineShown) {
+  /* #1566 AND IT KEEPS THE SLOT WHILE IT IS UP. This function runs every 3 s and the mission branch below hides the line for
+     every step that is not collect, so without this the sentence appeared and vanished inside one tick - measured on the stub
+     rig: the text was set, the element was display:none, and the box was 0x0 eight seconds after the load. */
+  if (state._cardLineShown) return;
+  if (state._cardLine > 0) {
     const el0 = $('daily-line');
     const mins = Math.max(0, Math.round((Date.now() / 1000 - state._cardLine) / 60));
     const ago = mins < 1 ? 'just now' : mins < 60 ? mins + ' min ago' : mins < 1440 ? Math.round(mins / 60) + ' h ago' : Math.round(mins / 1440) + ' days ago';
