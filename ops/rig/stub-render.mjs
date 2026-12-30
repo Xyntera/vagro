@@ -240,11 +240,22 @@ for (const name of ['goals', 'empty', 'done', 'rollover', 'marked']) {
     continue;
   }
   if (name === 'rollover') {
+    /* #1534 DRIVEN: the marker against a day that is FINISHED and about to turn over. #1534 was pinned by regexes over app.js,
+       which cannot see a marker that is present in the source and never reached. Here the goal is held on an all-done day and the
+       row count is read off the rendered list, then the day rolls under the open panel and it is read again. */
+    await evaluate('window.__captureGoal && window.__captureGoal("collect")');
+    await sleep(700);
+    const markedFinished = await evaluate('document.querySelectorAll("#goal-list .gl-item.is-today").length');
+    results.push({ surface: 'rollover-held-finished', marked: markedFinished });
+    if (markedFinished) { console.error('stub-render: a finished day marks ' + markedFinished + ' row(s) as TODAY - the marker says what the day is about, and nothing is left to do'); process.exit(6); }
     /* the day turns over with the panel open: the ping now answers for the next day, at zero */
     ROLL_STAGE = 1;
     await waitPing('rollover-after');
     const after = await openGoals();
-    results.push(Object.assign({ surface: 'rollover-after', file: await shoot('rollover-after') }, after));
+    const markedAfter = await evaluate('document.querySelectorAll("#goal-list .gl-item.is-today").length');
+    results.push(Object.assign({ surface: 'rollover-after', file: await shoot('rollover-after'), markedAfter }, after));
+    /* the held goal belonged to the day that ended, so the new day must not inherit a marker from it */
+    if (markedAfter) { console.error('stub-render: the new day inherited ' + markedAfter + ' TODAY marker(s) from the day that ended'); process.exit(7); }
   }
 }
 if (false) {
