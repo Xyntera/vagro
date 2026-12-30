@@ -1259,7 +1259,7 @@ function initThree() {
      panel; inert without ?capture, it cannot write a row or send a request, and the HUD's own pick logic may clear the key again
      (it releases a held goal that is done or no longer offered), which is the behaviour being photographed rather than a bug. */
   if (new URLSearchParams(location.search).has('capture')) window.__captureGoal = (key) => {
-    try { state._dailyKey = key ? String(key) : null; if (state.panel === 'goals') renderGoals(); return state._dailyKey; }
+    try { state._dailyKey = key ? String(key) : null; state._dailyKeyDay = key ? ((state._serverGoals && state._serverGoals.day) || null) : null; if (state.panel === 'goals') renderGoals(); return state._dailyKey; }
     catch (e) { window.__captureGoalErr = String((e && e.message) || e); return false; }
   };
   // Pause local simulation while the renderer has no usable graphics context.
@@ -2071,7 +2071,7 @@ function syncDailyLine() {
   /* #1348 the held goal is session state and nothing cleared it when the day rolled, so a tab left open past midnight kept
      yesterday's goal in the slot while the rotation - and therefore the panel - had already moved to today's. The hold is for
      one day, so it ends with the day. */
-  if (state._goalDay !== s.day) { state._goalDay = s.day; state._dailyKey = null; }
+  if (state._goalDay !== s.day) { state._goalDay = s.day; state._dailyKey = null; state._dailyKeyDay = null; }
   /* #1338 company arriving has to change the slot, not only company leaving. _online is 1 before the first world poll, so a
      player who joins a city that already has people had chat filtered out of the pick before the poll came back and never
      saw it again. The held goal is released when the set changes only if the player has not started it - #309's rule that a
@@ -2095,7 +2095,7 @@ function syncDailyLine() {
   /* #374 the day's goal is the day's goal: the rotation decides, not what happens to be finishable on this corner. The
      local filter used to drop city and route, so every day landed on chat once the other two were done - the same task
      in different clothes. Every goal in the list is achievable anywhere, so the day picks it and the player does it. */
-  if (!pick) { for (const g of order) if ((s.n[g[0]] || 0) < g[2] && goalOffered(g)) { pick = g; break; } if (pick) state._dailyKey = pick[0]; } /* #1324 and the rotation never lands on a goal that needs company that is not there */
+  if (!pick) { for (const g of order) if ((s.n[g[0]] || 0) < g[2] && goalOffered(g)) { pick = g; break; } if (pick) { state._dailyKey = pick[0]; state._dailyKeyDay = s.day; } } /* #1324 and the rotation never lands on a goal that needs company that is not there */
   if (!pick) { if (!renderLastArrival()) el.hidden = true; return; }
   const n = Math.min(s.n[pick[0]] || 0, pick[2]);
   /* #1433 the goal this session was given, and every change of it: `offered` keeps the latest goal, `changed` the last moment it
@@ -2180,7 +2180,10 @@ function renderGoals() {
        the HUD letting go, the last row of a finished day carried a struck-through label, an orange Done and an orange TODAY stacked
        in the same corner. Found by photographing the states no account reaches: the all-done day with the marker set. One rule, read
        in the same place the HUD reads it. */
-    const feat = (state._dailyKey && srv.rows.some(r => r.key === state._dailyKey && !r.done)) ? state._dailyKey : null;
+    /* #1547 THE MARKER DOES NOT OUTLIVE ITS DAY. Found by driving the rollover: with a goal held from yesterday, the new day's panel
+       drew TODAY on a row nobody had chosen for it, for as long as it took the HUD's tick to notice the day had moved. A held key is
+       a decision about a particular day, so it carries that day with it and the panel marks nothing when they disagree. */
+    const feat = (state._dailyKey && state._dailyKeyDay === srv.day && srv.rows.some(r => r.key === state._dailyKey && !r.done)) ? state._dailyKey : null;
     for (const g of srv.rows) {
       const li = document.createElement('li'); li.className = 'gl-item' + (g.done ? ' is-done' : '') + (g.key === feat ? ' is-today' : '');
       const t = document.createElement('span'); t.textContent = g.label;
@@ -2207,7 +2210,7 @@ function renderGoals() {
      arrives, and a tab left open past midnight. Two surfaces describing the same day must not be able to disagree. */
   const heldGoal = state._dailyKey ? GOALS.find(g => g[0] === state._dailyKey) : null;
   const heldDone = !!(heldGoal && (Math.min(s.n[heldGoal[0]] || 0, heldGoal[2])) >= heldGoal[2]);
-  const feat = (state._dailyKey && !heldDone && offeredKeys.has(state._dailyKey)) ? state._dailyKey : (pick ? pick[0] : null); /* #1534 a finished row is never marked, on either branch */
+  const feat = (state._dailyKey && state._dailyKeyDay === s.day && !heldDone && offeredKeys.has(state._dailyKey)) ? state._dailyKey : (pick ? pick[0] : null); /* #1547 and never across a day boundary, on this branch either */ /* #1534 a finished row is never marked, on either branch */
   let drawn = 0; /* #1408 the header counts the rows this panel draws, not the offered set: a goal that is done keeps its row
      after company leaves (#1366), so the offered count and the list disagreed by one in exactly the state that rule exists for -
      four offered, five rows, "Four small things to do today" over a list of five. One number, written where the rows are. */
