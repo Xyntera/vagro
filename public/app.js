@@ -1229,7 +1229,7 @@ function initThree() {
       const live = $('voice-live'), intro = $('voice-intro');
       if (live) live.hidden = false; if (intro) intro.hidden = true;
       return true;
-    } catch (e) { return false; }
+    } catch (e) { window.__captureRosterErr = String((e && e.message) || e); return false; }
   };
   // Pause local simulation while the renderer has no usable graphics context.
   const recovery=document.createElement('section');recovery.id='graphics-recovery';recovery.hidden=true;recovery.setAttribute('role','status');recovery.setAttribute('aria-live','polite');
@@ -8878,7 +8878,11 @@ function voiceRender() {
          once the other player accepts. NOTHING IS AUTO-ACCEPTED: the accept is the other player's act, and a request the server cannot
          deliver is a refusal shown to the sender, not a row saved locally. Existing `lk.friends` rows are NOT replayed as requests -
          nobody is told today that they were added months ago by a tap they never saw; the panel below draws them as what they are. */
-      const fb = document.createElement('button'); fb.className = 'lk-mini'; const isF = !!friendsGet()[m.id]; fb.textContent = isF ? '\u2605 Friend' : '\u2606 Friend'; fb.setAttribute('aria-label', (isF ? 'Remove friend ' : 'Add friend ') + m.name);
+      /* #1532 THE BUTTON SAYS THE VERB. A hollow star beside the word "Friend" reads as a status - as if that person were a friend -
+         when it is an action nobody has taken. Three states, three sentences, and no state may look like another: "Add friend" while
+         it can be tapped, "Requested" while it is pending, and the filled star with "Friend" only when the SERVER says the
+         relationship exists. The device list is not consulted for this at all: a row saved here is not an agreement by anyone. */
+      const fb = document.createElement('button'); fb.className = 'lk-mini lk-vm-act'; fb.dataset.peer = m.id; fb.textContent = 'Add friend'; fb.setAttribute('aria-label', ('Add ' + (m.name || 'them') + ' as a friend').slice(0, 60));
       fb.onclick = async () => {
         if (!state.account || !state.account.playerId) { refuse('Join the game first.', 'friend'); return; } /* #1531 same rule, same panel: a refusal here is must-see or it is nothing */
         fb.disabled = true;
@@ -8893,10 +8897,35 @@ function voiceRender() {
           else { fb.disabled = false; refuse('Could not send that request. Try again.', 'friend'); }
         } catch (e) { fb.disabled = false; refuse(refusalText(e, 'Could not send that request'), 'friend'); }
       };
-      li.appendChild(mb); li.appendChild(vb); li.appendChild(fb); li.appendChild(rb);
-      if (SOCIAL_ON) { const dmb = document.createElement('button'); dmb.className = 'lk-mini'; dmb.textContent = 'Message'; dmb.setAttribute('aria-label', 'Message ' + m.name); dmb.onclick = () => { DM.mode='thread';DM.peer = { id: m.id, name: m.name }; if (state.panel === 'dm') state.panel = 'none'; setPanel('dm'); }; li.appendChild(dmb); }
+      /* #1532 THE ROW BREATHES. Five controls laid flat pushed the name onto two lines and Report onto a third at phone width; the
+         name keeps one line, the action stays at the right, and the secondary controls sit behind one disclosure. Nothing is
+         shrunk to fit - a player in a voice room is tapping fast. */
+      const nm = li.querySelector('span'); if (nm) nm.className = 'lk-vm-name';
+      const more = document.createElement('button'); more.type = 'button'; more.className = 'lk-mini lk-vm-more'; more.textContent = '\u22EF';
+      more.setAttribute('aria-label', 'More for ' + (m.name || 'them')); more.setAttribute('aria-expanded', 'false');
+      const extra = document.createElement('div'); extra.className = 'lk-vm-extra'; extra.hidden = true;
+      more.onclick = () => { extra.hidden = !extra.hidden; more.setAttribute('aria-expanded', String(!extra.hidden)); };
+      extra.append(mb, vb, rb);
+      li.append(fb, more, extra);
+      if (SOCIAL_ON) { const dmb = document.createElement('button'); dmb.className = 'lk-mini'; dmb.textContent = 'Message'; dmb.setAttribute('aria-label', 'Message ' + m.name); dmb.onclick = () => { DM.mode='thread';DM.peer = { id: m.id, name: m.name }; if (state.panel === 'dm') state.panel = 'none'; setPanel('dm'); }; extra.appendChild(dmb); }
     }
     ul.appendChild(li);
+  }
+  /* #1532 WHAT THE SERVER ALREADY KNOWS. "Add friend" is the safe default because it is what the button does, but a player who is
+     already friends must not be offered it: the same route that answers the tap also answers a read, so the labels are corrected from
+     the server's own lists. A failure leaves the default alone - a wrong-looking label is better than a row that pretends to know. */
+  if (state.account && state.account.playerId) {
+    api('/players/' + state.account.playerId + '/friends').then((d) => {
+      const map = new Map();
+      for (const p of (d && d.friends) || []) map.set(p.id, 'friend');
+      for (const p of (d && d.outgoing) || []) map.set(p.id, 'requested');
+      V.rel = map;
+      for (const b of ul.querySelectorAll('.lk-vm-act')) {
+        const st = map.get(b.dataset.peer);
+        if (st === 'friend') b.textContent = '\u2605 Friend';
+        else if (st === 'requested') b.textContent = 'Requested';
+      }
+    }).catch(() => { /* the default label stands */ });
   }
 }
 window.__voice = V;
