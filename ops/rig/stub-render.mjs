@@ -320,6 +320,55 @@ if (SURFACES.includes('chatrefuse')) {
   if (!seen.length) { console.error('stub-render: the chat refusal was not visible (any toast on screen is not the refusal) - toasts=' + JSON.stringify(toasts)); process.exit(4); }
 }
 
+if (SURFACES.includes('occlusion')) {
+  /* #1570 THE TURNED CAMERA SEES DIFFERENT GEOMETRY, so every city is checked on the bearing a card visitor now lands on.
+
+     The rule: the landmark must be in the visible area above the arrival card AND no near-camera geometry may cover more than
+     about a fifth of the frame. Before #1054 the camera faced away from the spawn's surroundings; now it faces the landmark, and
+     in Tokyo that put a building slab down the right third of the first frame. This pass asks the same question of every city
+     rather than of the one somebody happened to look at.
+
+     Measured in the scene, not in the pixels: for each mesh, its world position, distance from the camera, and the fraction of
+     the frame its bounding sphere would cover if it is in front of the camera. A sphere is an over-estimate of a flat wall, which
+     is the right direction for a screen - it flags candidates for a frame, and the frame decides. */
+  const cities = String(process.env.RIG_CITIES || 'mumbai,tokyo,amsterdam,paris,london,cairo,newyork,delhi,lisbon,elysiumhub').split(',').map(s => s.trim()).filter(Boolean);
+  await S('Page.navigate', { url: BASE + '/play?capture&card=' + (process.env.RIG_CARD || 'rigcard') });
+  await sleep(9000);
+  for (const city of cities) {
+    const out = await evaluate(`(async () => {
+      const L = window.__lk; if (!L || !L.camera) return JSON.stringify({ city: ${JSON.stringify(city)}, error: 'no world' });
+      if (L.state) L.state._cardAimed = false;
+      try { L.loadCity(${JSON.stringify(city)}); } catch (e) { return JSON.stringify({ city: ${JSON.stringify(city)}, error: 'load ' + e.message }); }
+      await new Promise(r => setTimeout(r, 4500));
+      if (!L.state || L.state.city !== ${JSON.stringify(city)}) return JSON.stringify({ city: ${JSON.stringify(city)}, error: 'did not load, at ' + (L.state && L.state.city) });
+      try { L.showArrival('Landmark'); } catch (e) {}
+      await new Promise(r => setTimeout(r, 500));
+      const cam = L.camera, W = innerWidth, H = innerHeight, cp = cam.position;
+      const f = cam.getWorldDirection(new (cp.constructor)());
+      const half = Math.tan((cam.fov * Math.PI / 180) / 2);
+      const hits = [];
+      L.scene.traverse(o => {
+        if (!o.isMesh || !o.geometry || o.visible === false) return;
+        const e = o.matrixWorld.elements; const x = e[12], y = e[13], z = e[14];
+        const dx = x - cp.x, dy = y - cp.y, dz = z - cp.z;
+        const d = Math.hypot(dx, dy, dz); if (d > 14 || d < 0.05) return;
+        if (dx * f.x + dy * f.y + dz * f.z <= 0) return; /* behind the camera */
+        let r = 0; try { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); r = o.geometry.boundingSphere.radius || 0; } catch (err) {}
+        if (!r || r > 12) return; /* ground, water and sky are planes with city-scale bounding spheres; they are the frame, not an occluder in it */
+        const frac = (r / d) / half; /* half-height fraction: 1 = reaches the top or bottom edge */
+        const area = Math.min(1, frac * frac);
+        if (area < 0.2) return;
+        hits.push({ d: +d.toFixed(1), area: +area.toFixed(2), frac: +frac.toFixed(2), y: +y.toFixed(1), kind: (o.geometry.type || '') + (o.name ? ':' + o.name : '') });
+      });
+      hits.sort((a, b) => b.area - a.area);
+      const card = document.getElementById('landmark-arrival');
+      const cr = card && !card.hidden ? card.getBoundingClientRect() : null;
+      return JSON.stringify({ city: L.state.city, near: hits.length, worst: hits[0] || null, cardTop: cr ? Math.round(cr.top) : null, W, H });
+    })()`);
+    console.log('OCC ' + out);
+  }
+}
+
 if (SURFACES.includes('arrival')) {
   /* #1568 IS THE LANDMARK IN VIEW WHEN A PLAYER LANDS, in a city that is not the hub.
 

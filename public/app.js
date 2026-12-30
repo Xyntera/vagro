@@ -3965,6 +3965,11 @@ async function ping() {
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),10000);
   const account = state.account;
   const parkSeq556=++parkPingSeq556;
+  /* #1571 EVERY REPORT OF THE COLLECT COUNT CARRIES ITS OWN SEQUENCE. Pings are separate requests and can commit out of order
+     (a retry, a second tab), so the server cannot tell a stale report from a correction - both are simply a smaller number, and
+     the correction is a designed event (refuseCollectCredit rolls the client's optimistic collect back). A counter on the report
+     is what separates them: highest sequence wins, whatever the value. */
+  const colseq = (state._colSeq = (state._colSeq || 0) + 1);
   const g = state._cityGen, c = state.city, pk = player.pk, entry = player._parkEntry; // a ping sent before travel must never ack the new city
   try {
     const pr = await api('/players/' + state.account.playerId + '/ping', {
@@ -3975,8 +3980,8 @@ async function ping() {
          ping throws on `.x` inside its own catch: the session would never ping and would never say so. The broadcast during a
          journey stays the frozen departure snapshot (#150/170), which is what `state.transit` alone already means. */
       body: JSON.stringify(state.transit
-        ? { x: +state.transit.snap.x.toFixed(1), z: +state.transit.snap.z.toFixed(1), dir: +state.transit.snap.dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, tz: -new Date().getTimezoneOffset() }
-        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
+        ? { x: +state.transit.snap.x.toFixed(1), z: +state.transit.snap.z.toFixed(1), dir: +state.transit.snap.dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, colseq, tz: -new Date().getTimezoneOffset() }
+        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, colseq, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
     });
     /* #492 the drop is handled BEFORE the early return: a ping whose position was rejected still awards the drop server-side in
        the same request, so returning first meant the points arrived on the next resync with nothing announcing them - no toast
