@@ -4176,7 +4176,10 @@ async function main() {
            Without this a card arrival was indistinguishable from someone typing the address. */
         const dest = '/play?city=' + encodeURIComponent(card.city)
           + (card.at_slug ? '&at=' + encodeURIComponent(card.at_slug) : '')
-          + '&card=' + encodeURIComponent(card.id); /* #548 the sharer is not passed: share_cards.player_id already resolves it in one hop, and a player id in the invite slot kept a malformed invite shape reachable on any client that sent ref without card */
+          + '&card=' + encodeURIComponent(card.id)
+          /* #1566 WHEN THE STAMP HAPPENED, so the landing can say "3 h ago" without a second request. Epoch seconds, not a
+             formatted string: the client owns the wording and the reader's clock is the one that matters. */
+          + '&stamp=' + Math.floor(new Date(card.created_at).getTime() / 1000); /* #548 the sharer is not passed: share_cards.player_id already resolves it in one hop, and a player id in the invite slot kept a malformed invite shape reachable on any client that sent ref without card */
         const page = '<!doctype html><html lang="en"><head><meta charset="utf-8">'
           + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
           + '<title>' + esc(head) + ' · Vagro</title>'
