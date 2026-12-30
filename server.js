@@ -1903,11 +1903,15 @@ function publicPlayer(p) {
 /* ---- Season 1: founder numbers, daily drop, public season board (Dec 2). Points only: no payouts, no on-chain spend. ---- */
 const state_transit_guard = b => Boolean(b && b.y > 3); // airborne/flight pings never claim
 const { makeAttestor } = require('./badge-attest.js');
-const BADGES_ADDRESS = /^0x[0-9a-fA-F]{40}$/.test(process.env.BADGES_ADDRESS || '') ? process.env.BADGES_ADDRESS : '';
-const TOKEN_FACTORY_ADDRESS = /^0x[0-9a-fA-F]{40}$/.test(process.env.TOKEN_FACTORY_ADDRESS || '') ? process.env.TOKEN_FACTORY_ADDRESS : '';
-const SEASON_ADDRESS = /^0x[0-9a-fA-F]{40}$/.test(process.env.SEASON_ADDRESS || '') ? process.env.SEASON_ADDRESS : '';
-let seasonSigner = null; try { seasonSigner = makeAttestor(process.env.BADGE_ATTESTOR_KEY, SEASON_ADDRESS, 'Vagro Season'); } catch { seasonSigner = null; }
-let badgeAttestor = null; try { badgeAttestor = makeAttestor(process.env.BADGE_ATTESTOR_KEY, BADGES_ADDRESS); } catch { badgeAttestor = null; }
+const CHAIN = require('./chain-config.js').active(); // one source of chain truth: chain id, RPC, explorer, contracts (chain-config.js)
+/* An env value still wins, and on the default chain an unset value still means "no contract": this must stay byte-identical
+   in behaviour when VAGRO_CHAIN is unset, so the change can land with the flag off and change nothing in production. */
+const chainAddr = (envVal, profVal) => /^0x[0-9a-fA-F]{40}$/.test(envVal || '') ? envVal : (CHAIN.key === 'elysium' ? '' : (profVal || ''));
+const BADGES_ADDRESS = chainAddr(process.env.BADGES_ADDRESS, CHAIN.contracts.badges);
+const TOKEN_FACTORY_ADDRESS = chainAddr(process.env.TOKEN_FACTORY_ADDRESS, CHAIN.contracts.tokenFactory);
+const SEASON_ADDRESS = chainAddr(process.env.SEASON_ADDRESS, CHAIN.contracts.season);
+let seasonSigner = null; try { seasonSigner = makeAttestor(process.env.BADGE_ATTESTOR_KEY, SEASON_ADDRESS, 'Vagro Season', CHAIN.chainId); } catch { seasonSigner = null; }
+let badgeAttestor = null; try { badgeAttestor = makeAttestor(process.env.BADGE_ATTESTOR_KEY, BADGES_ADDRESS, 'Vagro Badges', CHAIN.chainId); } catch { badgeAttestor = null; }
 const BADGE_DEFS = [
   { id: 1, name: 'Season 1 Founder', rule: 'Awarded to the first 1000 explorers of Season 1.', ok: (p, f) => Boolean(f) },
   { id: 2, name: 'Wayfarer', rule: 'Earn 100 points in Season 1.', ok: p => Number(p.points) >= 100 },
@@ -2078,6 +2082,13 @@ function distPreloadLinks() {
   } catch { return ''; }
 }
 
+/* The page is told which chain it is on, from the same profile the server signs with: one source of truth, and no chain id in
+   the browser that can disagree with the server. Escaped for a script body because the payload is JSON, not HTML. */
+function chainScriptTag() {
+  const pub = { chainId: CHAIN.chainId, chainName: CHAIN.chainName, currency: CHAIN.currency, rpc: CHAIN.rpc, explorer: CHAIN.explorer, contracts: CHAIN.contracts };
+  return '<script>window.__CHAIN=' + JSON.stringify(pub).replace(/</g, '\\u003c') + ';</script>';
+}
+
 function serveStatic(req, res, pathname) {
   const host = String((req.headers && req.headers.host) || '').toLowerCase();
   const docsHost = host.startsWith('docs.'); /* docs.vagro.xyz serves the docs site */
@@ -2099,9 +2110,11 @@ function serveStatic(req, res, pathname) {
     if (!entry || entry.mtimeMs !== st.mtimeMs) {
       try {
         let buf = fs.readFileSync(file);
-        if (ext === '.html' && distPreloadLinks()) {
-          const html = buf.toString();
-          if (html.includes('<link rel="modulepreload" href="/dist/app.js"')) buf = Buffer.from(html.replace('</head>', distPreloadLinks() + '</head>'));
+        if (ext === '.html') {
+          let html = buf.toString();
+          if (html.includes('</head>')) html = html.replace('</head>', chainScriptTag() + '</head>');
+          if (distPreloadLinks() && html.includes('<link rel="modulepreload" href="/dist/app.js"')) html = html.replace('</head>', distPreloadLinks() + '</head>');
+          buf = Buffer.from(html);
         }
         entry = { mtimeMs: st.mtimeMs, buf, gz: GZIP_EXTS.has(ext) && buf.length > 1024 ? zlib.gzipSync(buf, { level: 6 }) : null, etag: '"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"' };
         STATIC_CACHE.set(file, entry);
@@ -2368,6 +2381,7 @@ async function handleApi(req, res, url, parts) {
   }
   /* ---- the X Layer launchpad (X Layer launchpad) read-only feed, cached so the game never hammers their API ---- */
   if (req.method === 'GET' && url.pathname === '/api/montra/tokens') {
+    if (CHAIN.key !== 'elysium') return send(res, 200, { source: null, tokens: [] }); // X Layer is an X Layer launchpad: there is no feed on another chain
     const now = Date.now();
     if (!montraCache.body || now - montraCache.at > 30000) {
       try {
@@ -2382,6 +2396,7 @@ async function handleApi(req, res, url, parts) {
   }
   /* ---- X Layer Hub price boards. Prices come only from X Layer's own API (hypercore quotes for OKB and KNTQ, launch price for MONTRA). Nothing is hard-coded; an unverifiable token returns null and the board says "price unavailable". ---- */
   if (req.method === 'GET' && url.pathname === '/api/hub/prices') {
+    if (CHAIN.key !== 'elysium') return send(res, 200, { fetchedAt: Date.now(), stale: true, tokens: [] }); // the board's sources are X Layer-only; an empty board beats an invented number
     const now = Date.now();
     if (!hubPriceCache.body || now - hubPriceCache.at > 30000) {
       try {
@@ -2406,7 +2421,7 @@ async function handleApi(req, res, url, parts) {
   }
   /* ---- Season badges on X Layer (VagroBadges, soulbound). The server only signs for facts it can verify. ---- */
   if (req.method === 'GET' && url.pathname === '/api/badges/info') {
-    return send(res, 200, { chainId: 99901, contract: BADGES_ADDRESS || null, factory: TOKEN_FACTORY_ADDRESS || null, enabled: Boolean(badgeAttestor), season: SEASON_ADDRESS || null, badges: BADGE_DEFS.map(b => ({ id: b.id, name: b.name, rule: b.rule })) });
+    return send(res, 200, { chainId: CHAIN.chainId, contract: BADGES_ADDRESS || null, factory: TOKEN_FACTORY_ADDRESS || null, enabled: Boolean(badgeAttestor), season: SEASON_ADDRESS || null, badges: BADGE_DEFS.map(b => ({ id: b.id, name: b.name, rule: b.rule })) });
   }
   if (req.method === 'GET' && url.pathname.startsWith('/api/badge/')) {
     const m = url.pathname.match(/^\/api\/badge\/(\d+)\.json$/); const def = m && BADGE_DEFS.find(b => b.id === Number(m[1]));
@@ -3513,7 +3528,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       const fm = await founderMap();
       if (!def.ok(player, fm.get(player.id))) return send(res, 403, { error: 'not eligible yet: ' + def.rule });
       const deadline = Math.floor(Date.now() / 1000) + 600;
-      return send(res, 200, { badgeId: def.id, name: def.name, wallet: player.wallet, deadline, signature: badgeAttestor.signClaim(player.wallet, def.id, deadline), contract: BADGES_ADDRESS, chainId: 99901 });
+      return send(res, 200, { badgeId: def.id, name: def.name, wallet: player.wallet, deadline, signature: badgeAttestor.signClaim(player.wallet, def.id, deadline), contract: BADGES_ADDRESS, chainId: CHAIN.chainId });
     }
     /* #1414 WHAT THIS SIGNATURE IS, said where the signing happens so anyone reading the on-chain side knows it. The number in
        this checkpoint is the player's points, and the server cannot prove the player earned them: every spatial fact it acts on
@@ -3532,7 +3547,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       const fm = await founderMap(), pts = Math.max(0, Math.min(1e9, Math.floor(Number(player.points) || 0)));
       let mask = 0; if (fm.get(player.id)) mask |= 1; if (pts >= 100) mask |= 2; if (pts >= 500) mask |= 4; if (pts >= 1000) mask |= 8;
       const deadline = Math.floor(Date.now() / 1000) + 600;
-      return send(res, 200, { season: 1, points: pts, achievements: mask, wallet: player.wallet, deadline, signature: seasonSigner.signCheckpoint(player.wallet, 1, pts, mask, deadline), contract: SEASON_ADDRESS, chainId: 99901 });
+      return send(res, 200, { season: 1, points: pts, achievements: mask, wallet: player.wallet, deadline, signature: seasonSigner.signCheckpoint(player.wallet, 1, pts, mask, deadline), contract: SEASON_ADDRESS, chainId: CHAIN.chainId });
     }
     if (req.method === 'PUT' && action === 'wallet') { /* EVM wallet link (Dec 1): address only, no signature verify yet - chain-specific verified auth lands with the chain integration pass */
       const body = await readBody(req);
@@ -4057,7 +4072,7 @@ async function main() {
             chunks.push(chunk);
           }
           if (tooBig) return send(res, 413, { error: 'body too large' });
-          const upstream = await fetch(process.env.ELY_RPC_UPSTREAM || 'https://rpc.elysium.kinetiq.xyz', {
+          const upstream = await fetch(process.env.ELY_RPC_UPSTREAM || CHAIN.rpc, {
             method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15000),
             headers: { 'Content-Type': 'application/json' }, body: Buffer.concat(chunks),
           }); // fixed upstream only, server holds no keys; redirects are not followed

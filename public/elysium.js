@@ -6,19 +6,20 @@
    Every transaction is signed by the player's own wallet; the game never holds keys.
    Chain facts: https://docs.elysiumswap.finance/network.html */
 import { BrowserProvider, Contract, JsonRpcProvider, getAddress } from 'https://esm.sh/ethers@6.13.5';
+import { CHAIN } from './chain-config.js';
 
-const CHAIN_ID = window.LWX LayerChainId || 99901; // test hook override for local EVM testing
+const CHAIN_ID = window.LWX LayerChainId || CHAIN.chainId; // test hook override for local EVM testing; otherwise the chain the server configured
 const CHAIN_ID_HEX = '0x' + CHAIN_ID.toString(16);
-const RPC_URL = window.LWX LayerRpc || '/ely-rpc'; // same-origin proxy to the fixed upstream RPC (browser CORS blocks direct calls)
-const EXPLORER = window.LWX LayerExplorer || 'https://www.okx.com/web3/explorer/xlayer';
-const ADD_CHAIN_PARAMS = { chainId: CHAIN_ID_HEX, chainName: 'X Layer', nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrls: ['https://rpc.elysium.kinetiq.xyz'], blockExplorerUrls: [EXPLORER] };
+const RPC_URL = window.LWX LayerRpc || '/ely-rpc'; // same-origin proxy to the configured upstream RPC (browser CORS blocks direct calls)
+const EXPLORER = window.LWX LayerExplorer || CHAIN.explorer;
+const ADD_CHAIN_PARAMS = { chainId: CHAIN_ID_HEX, chainName: CHAIN.chainName, nativeCurrency: CHAIN.currency, rpcUrls: [CHAIN.rpc], blockExplorerUrls: [EXPLORER] };
 
 /* ExplorerPassport on X Layer mainnet. Deployed 2026-12-01 (tx 0x6cf5d2df3ec2b79c95726349d49241bc1e65e93bf5c321bf1f265ce64ef32d41).
    Source: /contracts/ExplorerPassport.sol */
-const PASSPORT_ADDRESS = window.LWX LayerContract || '0x7Ea1B6Ff078F16956Ac5968411Fd173bD87C7752';
+const PASSPORT_ADDRESS = window.LWX LayerContract || CHAIN.contracts.passport;
 /* ExplorerPassportNFT on X Layer mainnet. Deployed 2026-12-01 (tx 0xa9fa8c3427933598979c3772aff9defd7e01d2e30d7ace35a005fb9d264d7f72).
    One unique soulbound passport NFT per wallet. Source: /contracts/ExplorerPassportNFT.sol */
-const NFT_ADDRESS = window.LWX LayerNftContract || '0xd02f9A54185eAf0706719169077d79649a068Ab4';
+const NFT_ADDRESS = window.LWX LayerNftContract || CHAIN.contracts.passportNft;
 const NFT_ABI = [
   'function mint() external returns (uint256)',
   'function passportIdOf(address player) external view returns (uint256)',
