@@ -33,7 +33,9 @@ assert.match(app, /if \(_d > 3\) \{ const _k = 3 \/ _d; cam\.target\.set\(player
 assert.match(app, /cam\.target\.set\(player\.x, 3 \+ \(player\.alt \|\| 0\), 380\);/, 'the crossing camera starts at the aircraft, not fifteen metres under it');
 assert.ok(!/cam\.target\.set\(player\.x, 3, 380\)/.test(app), 'and the old flat target is gone');
 const restores = [...app.matchAll(/cam\.target\.set\(player\.x, worldData\.groundY\(player\.x, player\.z\) \+ 1\.55, player\.z\);/g)];
-assert.equal(restores.length, 2, 'both arrival paths (the crossing and the journey) restore the camera on the player, found ' + restores.length);
+/* #1572 a third path joins them: the card landing takes one step aside so the spawn's own sign is out of the shot, and the target
+   has to move with the player it just moved. The pin is still "every arrival that moves the player re-seats the camera on them". */
+assert.equal(restores.length, 3, 'every arrival path (the crossing, the journey and the card landing) restores the camera on the player, found ' + restores.length);
 /* abortTransit legitimately parks the target on the player it just returned them to, so the pin is on the CONDITIONAL form:
    no single line may both test the airport record and set the camera target */
 const conditional = app.split('\n').filter(l => l.includes('if (g)') && l.includes('cam.target.set('));
