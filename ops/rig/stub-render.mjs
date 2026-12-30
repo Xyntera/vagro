@@ -162,7 +162,7 @@ async function onPaused(p) {
 await S('Page.enable'); await S('Runtime.enable'); await S('Network.enable');
 const TAG = 'sr' + Date.now().toString(36).slice(-5);
 await S('Network.setExtraHTTPHeaders', { headers: markHeaders(TAG) });
-await S('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 2, mobile: true });
+await S('Emulation.setDeviceMetricsOverride', { width: 412, height: Number(process.env.RIG_HEIGHT) || 915, deviceScaleFactor: 2, mobile: true }); /* #1546 the panel has to be checked at the shortest height it is used at, not only the tallest */
 await S('Page.addScriptToEvaluateOnNewDocument', { source: 'try{localStorage.setItem("lk.friends",' + JSON.stringify(JSON.stringify(DEVICE_FRIENDS)) + ');}catch(e){}' });
 await S('Fetch.enable', { patterns: [{ urlPattern: '*/api/players/*' }, { urlPattern: '*/api/near*' }] });
 
@@ -276,11 +276,29 @@ if (SURFACES.includes('chatrefuse')) {
   const open = await evaluate('!document.getElementById("panel-chat")?.hidden');
   await evaluate('(() => { const i = document.getElementById("chat-input"); i.value = "hello there"; i.dispatchEvent(new Event("input", { bubbles: true })); return i.value; })()');
   await evaluate('document.getElementById("chat-send")?.click()');
-  await sleep(1500);
-  const toasts = await evaluate('[...document.querySelectorAll("#toasts .lk-toast")].map(t => ({ text: (t.textContent || "").slice(0, 80), deco: t.classList.contains("lk-deco"), display: getComputedStyle(t).display, opacity: getComputedStyle(t).opacity, h: Math.round(t.getBoundingClientRect().height), w: Math.round(t.getBoundingClientRect().width) }))');
+  /* wait for the toast to have SETTLED rather than for a stopwatch: it fades in, and reading it mid-fade reports opacity 0, which
+     is indistinguishable from the hidden state this surface exists to catch */
+  for (let i = 0; i < 30; i++) {
+    await sleep(100);
+    const ready = await evaluate('(() => { const t = document.querySelector("#toasts .lk-toast"); if (!t) return false; const cs = getComputedStyle(t); return cs.display !== "none" && Number(cs.opacity) > 0.9 && t.getBoundingClientRect().height > 4; })()');
+    if (ready) break;
+  }
+  /* ONE READ, ONE MOMENT. The toast removes itself after 3.4s, so a box check taken after that measures the layout it left behind -
+     the first version of this compared a stale toast rect against a restored help paragraph and reported no collision for the wrong
+     reason. Everything below comes from a single evaluate. */
+  const snap = await evaluate('(() => { const T = [...document.querySelectorAll("#toasts .lk-toast")].map(t => { const b = t.getBoundingClientRect(); return { text: (t.textContent || "").slice(0, 80), deco: t.classList.contains("lk-deco"), display: getComputedStyle(t).display, opacity: getComputedStyle(t).opacity, h: Math.round(b.height), w: Math.round(b.width), box: { x: b.x, y: b.y, w: b.width, h: b.height } }; }); const r = (id) => { const e = document.getElementById(id); if (!e) return null; const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden") return null; const b = e.getBoundingClientRect(); return b.width && b.height ? { id, x: b.x, y: b.y, w: b.width, h: b.height } : null; }; return { toasts: T, need: [r("chat-input"), r("chat-quick"), r("chat-send"), r("chat-scope-note")].filter(Boolean), help: r("chat-help") }; })()');
+  const toasts = snap.toasts;
   const status = await evaluate('document.getElementById("chat-status")?.textContent || ""');
   results.push({ surface: 'chatrefuse', file: await shoot('chatrefuse'), panelOpen: open, toasts, status: status.slice(0, 120) });
   const seen = toasts.filter((t) => t.display !== 'none' && t.h >= 4 && t.opacity !== '0');
+  /* #1546 THE ASSERTION IS THE ABSENCE OF A COLLISION, not the presence of a toast. Three of this panel's boxes are things a player
+     needs while a refusal is showing - the field with their words in it, the quick-send chips, the emoji row - and the help paragraph
+     is the one that yields. So: no intersection with any of them, at whatever height this run was given. */
+  const boxes = { toast: (toasts.find((t) => t.display !== 'none') || {}).box || null, need: snap.need, help: snap.help };
+  const hit = (a, b) => !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const collisions = boxes.need.filter((b) => hit(boxes.toast, b)).map((b) => b.id);
+  results.push({ surface: 'chatrefuse-boxes', viewport: (await evaluate('innerWidth + "x" + innerHeight')), collisions, helpHidden: !boxes.help, toast: boxes.toast });
+  if (collisions.length) { console.error('stub-render: the refusal overlaps ' + collisions.join(', ') + ' at ' + (await evaluate('innerWidth + "x" + innerHeight'))); process.exit(5); }
   if (!open) { console.error('stub-render: the chat panel did not open, so the refusal was never answered from inside it'); process.exit(3); }
   if (!seen.length) { console.error('stub-render: the refusal was drawn and hidden - toasts=' + JSON.stringify(toasts)); process.exit(4); }
 }

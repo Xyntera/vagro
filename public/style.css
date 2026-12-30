@@ -1969,6 +1969,13 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
 .lk-vm-more{min-width:40px;min-height:40px;padding:4px 8px;font-size:15px;line-height:1}
 .lk-vm-extra{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding-top:6px}
 .lk-vm-extra .lk-mini{min-height:36px;padding:6px 12px}
+/* #1546 A REFUSAL THAT ANSWERS THE COMPOSER SITS ABOVE IT, NOT ON IT. The toast stack is centred at top:208px on a phone, and the
+   chat input lands at that height - so "Slow down a little." covered the message being refused, and at a glance read as if the toast
+   had replaced the player's text. Above the input and sharing its left edge puts the reason next to the thing it is about; the offset
+   is measured from the input at draw time because the composer moves with the message list. */
+#toasts.lk-over-composer { left: 16px; right: 16px; transform: none; align-items: flex-start; width: auto; max-width: none; }
+#toasts.lk-over-composer .lk-toast { max-width: 100%; }
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
