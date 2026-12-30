@@ -24,9 +24,12 @@ assert.ok(funnel, 'the funnel writer exists');
 assert.ok(!/GREATEST/.test(funnel[0]), 'the funnel count is not a max of values');
 assert.match(funnel[0], /collected_seq < \$3/, 'it is ordered by the report sequence too');
 
-/* 2. A REPORT WITH NO SEQUENCE STILL LANDS: an old cached bundle must not freeze its count. */
-assert.match(funnel[0], /OR \$3 = 0/, 'a bundle that sends no sequence is not locked out');
-assert.match(arrivals[0], /OR \$3 = 0/, 'on both writers');
+/* 2. A REPORT WITH NO SEQUENCE STILL LANDS, but only where no sequenced report has ever written the row. The first version of
+   this assertion pinned `OR $3 = 0` alone - which is a pin on the shim, not on the rule, and it meant the shim could not be
+   narrowed without turning the test red. The rule is: an unsequenced report may write a row nothing sequenced has written, and
+   may never overwrite one that has. */
+assert.match(funnel[0], /OR \(\$3 = 0 AND collected_seq = 0\)/, 'an unsequenced report writes only an unsequenced row');
+assert.match(arrivals[0], /OR \(\$3 = 0 AND collected_seq = 0\)/, 'on both writers');
 
 /* 3. THE CLIENT SENDS ONE, and it goes up by one on every ping. */
 assert.match(app, /const colseq = \(state\._colSeq = \(state\._colSeq \|\| 0\) \+ 1\)/, 'the ping numbers itself');

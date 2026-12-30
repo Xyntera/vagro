@@ -980,10 +980,13 @@ async function initPostgres(databaseUrl) {
       if (key === 'collected') {
         /* #1571 THE HIGHEST SEQUENCE WINS, NOT THE HIGHEST NUMBER. GREATEST could not tell a stale report from a correction and
            so made every refused collect permanent; a plain assignment would let a stale report undo a real one. The report's own
-           sequence is the only thing that orders them. $3 = 0 is an old bundle that sends no sequence: it keeps the old
-           last-write-wins behaviour for one deploy rather than freezing its count. */
+           sequence is the only thing that orders them.
+           #1571d THE UNSEQUENCED CASE IS NARROWER THAN IT WAS. `$3 = 0` used to win unconditionally, which reinstated the original
+           bug for the whole compatibility window - and nothing ends that window. It now wins only where no sequenced report has
+           ever written this row (`collected_seq = 0`): an old bundle still last-write-wins among its own reports, so its count is
+           never frozen, but it can no longer overwrite a value a sequenced report set. */
         const n = Number(val) || 0, sq = Math.max(0, Number(seq) || 0);
-        const r = await pool.query('UPDATE funnel_sessions SET collected=$2, collected_seq=$3 WHERE session_id=$1 AND (collected_seq < $3 OR $3 = 0)', [sk, n, sq]);
+        const r = await pool.query('UPDATE funnel_sessions SET collected=$2, collected_seq=$3 WHERE session_id=$1 AND (collected_seq < $3 OR ($3 = 0 AND collected_seq = 0))', [sk, n, sq]);
         if (!r.rowCount) await pool.query('INSERT INTO funnel_sessions (session_id, player_id, collected, collected_seq) VALUES ($1,$2,$3,$4) ON CONFLICT (session_id) DO NOTHING', [sk, playerId, n, sq]);
         return;
       }
@@ -1066,7 +1069,7 @@ async function initPostgres(databaseUrl) {
     async markArrival(playerId, key, val, seq) {
       const col = { moved: 'moved', stamped: 'stamped', chat: 'chat', travelled: 'travelled', goal_done: 'goal_done' }[key];
       if (col) return pool.query(`UPDATE arrivals SET ${col}=true, updated_at=now() WHERE session_id=$1`, [playerId]);
-      if (key === 'collected') { const n = Number(val) || 0, sq = Math.max(0, Number(seq) || 0); return pool.query('UPDATE arrivals SET collected=$2, collected_seq=$3, updated_at=now() WHERE session_id=$1 AND (collected_seq < $3 OR $3 = 0)', [playerId, n, sq]); } /* #1571 ordered by the report, not by the value */
+      if (key === 'collected') { const n = Number(val) || 0, sq = Math.max(0, Number(seq) || 0); return pool.query('UPDATE arrivals SET collected=$2, collected_seq=$3, updated_at=now() WHERE session_id=$1 AND (collected_seq < $3 OR ($3 = 0 AND collected_seq = 0))', [playerId, n, sq]); } /* #1571 ordered by the report, not by the value */
       if (key === 'last_screen') return pool.query('UPDATE arrivals SET last_screen=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
       if (key === 'city') return pool.query('UPDATE arrivals SET city=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
       if (key === 'from_city') return pool.query('UPDATE arrivals SET from_city=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
