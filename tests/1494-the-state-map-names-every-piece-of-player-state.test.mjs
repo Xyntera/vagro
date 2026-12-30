@@ -62,3 +62,16 @@ test('and the states the map calls the server side still take no value from the 
   assert.ok(!/body\.points/.test(server), 'no route takes a points total from the body');
   assert.ok(/bumpDay\(/.test(server), 'kept_days is still written server-side');
 });
+
+test('every (b) row names a drive, and the drive exists', () => {
+  /* #1528 THE (b) LIST IS SHORT ENOUGH TO CLOSE, and closing it needs evidence rather than a reading. The map names one drive per
+     (b) row; this checks that each named file is really in the tree, so a row cannot be called "driven" by a file that was renamed
+     or never written. The drives themselves assert the behaviour - this only keeps the index of them honest. */
+  const section = map.slice(map.indexOf('## The (b) rows'), map.indexOf('## The (a) row'));
+  const named = [...new Set([...section.matchAll(/tests\/[A-Za-z0-9._-]+\.test\.mjs/g)].map((m) => m[0]))];
+  assert.ok(named.length >= 3, 'the (b) section names its drives: ' + JSON.stringify(named));
+  for (const f of named) {
+    assert.ok(readFileSync(new URL('../' + f, import.meta.url), 'utf8').length > 0, f + ' is in the tree');
+  }
+  for (const row of ['facts.flew', 'tz', 'pos.veh']) assert.ok(section.includes(row), 'the (b) section still lists ' + row);
+});
