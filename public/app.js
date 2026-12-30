@@ -7443,7 +7443,10 @@ async function loadCityBody(id, gen, opts) {
        body in tokyo, amsterdam and paris. Measured on the rig before this: rect 194..766 of 824 wide, 497..793 of 915 high, in
        all three cities. So the card visitor takes one step to the side before the camera settles - 3.4 m along the perpendicular
        - which slides that sign out to the right edge and moves the landmark's bearing by under four degrees. The landmark does
-       not move and nobody else's arrival changes: this is inside the card branch, once per session. */
+       not move and nobody else's arrival changes: this is inside the card branch, once per session.
+       THE PERPENDICULAR IS FIXED, NOT CHOSEN. It works because that sign sits in the same place relative to every spawn, which was
+       measured in three cities - a measurement, not a geometry. A city whose spawn differs will move the player toward the sign
+       rather than away from it; the `nearby` rig surface is how that would be found, not an assumption. */
     const bxr = worldData.landmarkBase.x - player.x, bzr = worldData.landmarkBase.z - player.z;
     const bl = Math.hypot(bxr, bzr) || 1;
     player.x += (bzr / bl) * 3.4; player.z -= (bxr / bl) * 3.4;
