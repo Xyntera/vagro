@@ -2057,6 +2057,13 @@ function syncDailyLine() {
   { const ms = missionStep(); if (ms) {
       if (ms !== 'collect') { if (!renderLastArrival()) el.hidden = true; return; } /* #325 the pill already carries the stamp or the traveler: a second line here is a second instruction */
       const cg = GOALS.find(g => g[0] === 'collect'), have = Math.min(goalState().n.collect || 0, cg ? cg[2] : 5);
+      /* #1552 THE FIRST GOAL A PLAYER EVER SEES WAS THE ONE THAT WAS NEVER LOGGED. This branch draws the collect step and returns
+         before the pick-and-log section below, and `missionStep()` answers 'collect' for a fresh player, so the offer for the
+         first goal went unwritten on every session that had one - which is why `goal_offered` sat at 2 rows against 89 that
+         recorded reaching a goal. Driven on the live domain: the line reads "Collect X Layer shard 0/5" for 38 s and not one
+         session-goal POST leaves the page, while the stamp it finished still posted 'reached'. The hold is the same as the other
+         site: only move it when the log landed, so an event the helper could not send yet is tried again in 3 s. */
+      if (state._sessGoal !== 'collect') { if (logSessionGoal(state._sessGoal ? 'changed' : 'offered', 'collect')) state._sessGoal = 'collect'; }
       const dl = $('daily-label'), dc = $('daily-count');
       /* #571 say WHAT to collect, not only how many: a first-timer with nothing collected did not know what to look for.
          #1407 that noun is only true at zero. The fraction counts every pickup whatever its type, so "Collect X Layer shard
