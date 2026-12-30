@@ -8,7 +8,7 @@ import { setCitySize } from '/cities.js'; /* #357 measurement hook: lets dev/cit
 import { createClipRecorder, pickClipMime } from '/cliprec.js';
 import { clearVehicleExit } from '/vehicle-exit.js';
 import { GOALS, nextThing } from '/next-thing.js'; /* #1462 what the game offers when the day's goals are done */
-import { goalDayFrom } from '/server-day.js'; /* #1481 which day the day's goals belong to, from the server when it has said */
+import { goalDayFrom, dayIndexFrom } from '/server-day.js'; /* #1481 which day the day's goals belong to, from the server when it has said; #1533 and the rotation index built from that same day */
 /* #1464 the card must not name a goal the player cannot finish tonight, so it asks the same predicate the day's set uses */
 function nextThingNow() {
   const s = goalState();
@@ -2059,7 +2059,7 @@ function syncDailyLine() {
   }
   /* #374 the day's featured goal rotates with the calendar, so a returning player is not handed the same task every
      day. The order is a rotation of the five goals by day number; the local check still decides what is finishable here. */
-  const dayIdx = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000) % GOALS.length; /* #375 the day is the player's day: the same midnight the counters reset at */
+  const dayIdx = dayIndexFrom(state._todayDay, null, GOALS.length); /* #375 the day is the player's day: the same midnight the counters reset at */
   const order = GOALS.slice(dayIdx).concat(GOALS.slice(0, dayIdx));
   /* #374 the day's goal is the day's goal: the rotation decides, not what happens to be finishable on this corner. The
      local filter used to drop city and route, so every day landed on chat once the other two were done - the same task
@@ -2163,7 +2163,7 @@ function renderGoals() {
      a different screen. Every goal stays listed, because it is a real goal, but a goal that needs company says so instead of
      showing a count it cannot move, and it is never marked as the day's goal while it is not offered. */
   const offered = goalsOffered(), offeredKeys = new Set(offered.map(g => g[0]));
-  const dayIdx = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000) % GOALS.length; /* #375 the player's own day */
+  const dayIdx = dayIndexFrom(state._todayDay, null, GOALS.length); /* #375 the player's own day */
   const order = GOALS.slice(dayIdx).concat(GOALS.slice(0, dayIdx));
   const pick = order.find(g => (s.n[g[0]] || 0) < g[2] && offeredKeys.has(g[0])); /* #374 the goal the day is about, chosen from the same rotation and the same set as the slot */
   /* #1348 the marker is the slot's own answer, not a second computation of it. The slot holds a goal (#309) and only falls back

@@ -51,6 +51,27 @@ const PING = {
 };
 /* the star's three answers, keyed by the name in the request body: a request sent, a relationship that already exists, and a refusal -
    the third is the one a player sees when something goes wrong, and nobody has ever looked at it */
+/* #1533 THE STATES NO ACCOUNT CAN REACH. A day at zero, a day finished, and the moment the day changes under a client that is
+   already drawing yesterday - the three the panel is most likely to be wrong about, and the three nobody can produce by playing. */
+const PING_EMPTY = Object.assign({}, PING, { goals: { day: '2026-12-30', done: false, rows: [
+  { key: 'collect', label: 'Collect 5 items', need: 5, n: 0, done: false },
+  { key: 'stamp', label: 'Stamp a landmark', need: 1, n: 0, done: false },
+  { key: 'chat', label: 'Say hello in chat', need: 1, n: 0, done: false },
+  { key: 'route', label: 'Travel 400 m on a vehicle', need: 400, n: 0, done: false },
+] } });
+const PING_DONE = Object.assign({}, PING, { goals: { day: '2026-12-30', done: true, rows: [
+  { key: 'collect', label: 'Collect 5 items', need: 5, n: 5, done: true },
+  { key: 'stamp', label: 'Stamp a landmark', need: 1, n: 1, done: true },
+  { key: 'chat', label: 'Say hello in chat', need: 1, n: 1, done: true },
+  { key: 'route', label: 'Travel 400 m on a vehicle', need: 400, n: 400, done: true },
+] } });
+/* the rollover: the same client, first answering for the 30th with work done, then for the 31st with a fresh day */
+const PING_ROLL_A = PING_DONE;
+const PING_ROLL_B = Object.assign({}, PING_EMPTY, { goals: Object.assign({}, PING_EMPTY.goals, { day: '2026-12-31' }), today: '2026-12-31', streak: 3, keptDay: '2026-12-30' });
+
+/* one fixture per run: the surfaces below each want a different reply, and a run boots one page */
+let ACTIVE = PING, ROLL_STAGE = null; /* null = a fixed fixture; 0 = the day before the turn, 1 = the day after */
+
 const FRIEND_ANSWERS = {
   Nadia: { code: 200, body: { ok: true, status: 'requested', name: 'Nadia' } },
   Ravi: { code: 200, body: { ok: true, status: 'friends', name: 'Ravi' } },
@@ -112,7 +133,11 @@ let pings = 0;
 async function onPaused(p) {
   const url = p.request.url;
   const body = (obj) => ({ requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(obj)).toString('base64') });
-  if (/\/api\/players\/[^/]+\/ping/.test(url)) { pings++; return S('Fetch.fulfillRequest', body(PING)); }
+  if (/\/api\/players\/[^/]+\/ping/.test(url)) {
+    pings++;
+    const answer = ROLL_STAGE === 0 ? PING_ROLL_A : (ROLL_STAGE === 1 ? PING_ROLL_B : ACTIVE);
+    return S('Fetch.fulfillRequest', body(answer));
+  }
   if (/\/friend-request$/.test(url)) {
     let who = '';
     try { who = (JSON.parse(p.request.postData || '{}').name || '').trim(); } catch {}
@@ -151,7 +176,47 @@ await start();
 await sleep(7000);   /* the join lands, the session starts, the stubbed ping answers */
 
 const results = [];
-if (!SURFACES.length || SURFACES.includes('goals')) {
+/* #1533 the fixture swaps UNDER THE OPEN PANEL rather than behind a reload: a reload lands back on the join card and never pings,
+   which photographs the one window where the panel still draws the device's own numbers. Every capture below waits for a real
+   ping REPLY first, so what is on screen is the server's answer and not the fallback. */
+const waitPing = async (label) => {
+  const before = pings;
+  for (let i = 0; i < 90 && pings === before; i++) await sleep(400);
+  if (pings === before) { console.error('stub-render: no ping answered while waiting for ' + label); process.exit(3); }
+  await sleep(1100);
+};
+const openGoals = async () => {
+  /* the button TOGGLES: clicking it while the panel is already open closes it, and every field below still reads the list the
+     last render left in the DOM. The capture then shows the game with the panel shut while the report says four rows. Ask first. */
+  const open = await evaluate('!document.getElementById("panel-goals")?.hidden');
+  if (!open) { await evaluate('document.getElementById("btn-goals")?.click()'); await sleep(1400); }
+  const visible = await evaluate('!document.getElementById("panel-goals")?.hidden');
+  if (!visible) { console.error('stub-render: the goals panel is not open, so there is nothing to photograph'); process.exit(3); }
+  const rows = await evaluate('document.querySelectorAll("#goal-list .gl-item").length');
+  const sub = await evaluate('document.getElementById("goals-sub")?.textContent || ""');
+  const cells = await evaluate('[...document.querySelectorAll("#goal-list .gl-item b")].map(b => b.textContent).join(" | ")');
+  const done = await evaluate('document.querySelectorAll("#goal-list .gl-item.is-done").length');
+  const today = await evaluate('document.querySelectorAll("#goal-list .gl-item.is-today").length');
+  return { rows, cells, done, today, sub: sub.slice(0, 260) };
+};
+for (const name of ['goals', 'empty', 'done', 'rollover']) {
+  if (!SURFACES.includes(name)) continue;
+  if (name === 'empty') ACTIVE = PING_EMPTY;
+  if (name === 'done') ACTIVE = PING_DONE;
+  if (name === 'rollover') ROLL_STAGE = 0;
+  if (name !== 'goals') await waitPing(name);
+  const st = await openGoals();
+  if (!st.rows) { console.error('stub-render: the goals panel drew no rows for ' + name); process.exit(3); }
+  results.push(Object.assign({ surface: name, file: await shoot(name) }, st));
+  if (name === 'rollover') {
+    /* the day turns over with the panel open: the ping now answers for the next day, at zero */
+    ROLL_STAGE = 1;
+    await waitPing('rollover-after');
+    const after = await openGoals();
+    results.push(Object.assign({ surface: 'rollover-after', file: await shoot('rollover-after') }, after));
+  }
+}
+if (false) {
   await evaluate('document.getElementById("btn-goals")?.click()');
   await sleep(1200);
   const rows = await evaluate('document.querySelectorAll("#goal-list .gl-item").length');
