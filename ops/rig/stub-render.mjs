@@ -331,11 +331,12 @@ if (SURFACES.includes('arrival')) {
 
      Not an assertion. It prints numbers and exits 0 - the decision belongs to whoever reads them. */
   const city = process.env.RIG_CITY || 'mumbai';
-  await S('Page.navigate', { url: BASE + '/play?capture&city=' + encodeURIComponent(city) });
+  await S('Page.navigate', { url: BASE + '/play?capture&card=' + (process.env.RIG_CARD || 'rigcard') });
   await sleep(9000);
   const probe = await evaluate(`(async () => {
     const L = window.__lk; if (!L || !L.worldData || !L.camera) return JSON.stringify({ error: 'no world' });
     const want = ${JSON.stringify(city)};
+    if (L.state) L.state._cardAimed = false; /* the landing being measured is a card landing */
     if (L.state && L.state.city !== want) { try { L.loadCity(want); } catch (e) {} await new Promise(r => setTimeout(r, 5000)); }
     /* the card is what covers the lower half of the frame, so it has to be ON SCREEN for the question to mean anything */
     try { L.showArrival('Landmark'); } catch (e) {} await new Promise(r => setTimeout(r, 600));
@@ -361,8 +362,9 @@ if (SURFACES.includes('arrival')) {
     return JSON.stringify({ city: L.state && L.state.city, W, H, cardTop, landmarkScreen: { x: px, y: py }, inFrustum: cw > 0 && Math.abs(ndcX) <= 1 && Math.abs(ndcY) <= 1,
       aboveCard: py != null && cardTop != null ? py < cardTop : null, cardShown: !!cr, spawnToLandmarkM: dist, camYaw: +(L.cam && L.cam.yaw || 0).toFixed(2) });
   })()`);
-  results.push({ surface: 'arrival', city, probe });
-  console.log('ARRIVAL ' + probe);
+  const shot = await shoot('arrival-' + city + '-' + process.env.RIG_HEIGHT);
+  results.push({ surface: 'arrival', city, shot, probe });
+  console.log('ARRIVAL ' + probe + ' shot=' + shot);
 }
 
 if (SURFACES.includes('cardline')) {
