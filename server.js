@@ -384,6 +384,13 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS moved boolean not null default false, ADD COLUMN IF NOT EXISTS stamped boolean not null default false, ADD COLUMN IF NOT EXISTS collected int not null default 0, ADD COLUMN IF NOT EXISTS chat boolean not null default false, ADD COLUMN IF NOT EXISTS travelled boolean not null default false, ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
   /* #1433 WHAT THE SESSION WAS ACTUALLY GIVEN. A real returning session (jabbar, 22 days old, 3 min 27 s of walking, load 488 ms) left nothing to read about which goal it was offered or whether it was greeted, so every such report is a half-blind one. These four columns are the write the client now makes: the goal as offered, when it changed, when a goal was reached, and when the greeting drew. */
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS goal_offered text, ADD COLUMN IF NOT EXISTS goal_offered_at timestamptz, ADD COLUMN IF NOT EXISTS goal_changed_at timestamptz, ADD COLUMN IF NOT EXISTS goal_reached text, ADD COLUMN IF NOT EXISTS greeted_at timestamptz`);
+  /* #1561 WAS THIS SESSION'S POSITION EVER REFUSED, AND DID IT EVER ACK ITS CITY. Both were invisible: the refusal counters are
+     process-wide (`rejects.ping`) and the ack is client state, so the question "how often is a real player's position refused, and
+     can they still collect" could not be asked of the data at all. A session whose position is refused never acks its city
+     generation, and the collect gate skips every pickup until it does - so this is the pair of marks that would show a first-session
+     drop of that shape. Written on the same paths as the other marks: the refusal where the server refuses, the ack where the
+     client acks. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS ping_refused int not null default 0, ADD COLUMN IF NOT EXISTS ping_acked_at timestamptz`);
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS last_screen text, ADD COLUMN IF NOT EXISTS last_ping_at timestamptz, ADD COLUMN IF NOT EXISTS ended_at timestamptz, ADD COLUMN IF NOT EXISTS previous_session_exists boolean not null default false`);
   /* #1462s THE CARD'S OWN MARKS. The client has sent next_thing_seen / next_thing_tapped / next_thing_go_failed since #1462 and
      the route accepted only offered/changed/reached/greeted, so every one of them answered 400 `unknown field` and the client
@@ -875,9 +882,15 @@ async function initPostgres(databaseUrl) {
     /* #1433 the session's goal events, written by the client on the row it is already in. A field is written once per session:
        `offered` and `changed` keep the latest goal, `reached` and `greeted` are timestamps, and nothing here can create a row -
        a session the funnel never opened is not given one by a measurement. */
+    /* #1561 the refusal counter, on the session row the ping already belongs to. An UPDATE only: a session the funnel never
+       opened is not given a row by a measurement (the same rule the goal marks keep). */
+    async notePingRefused(playerId, sid) {
+      const sk = playerId + ':' + String(sid || '').slice(0, 24);
+      return pool.query('UPDATE funnel_sessions SET ping_refused = ping_refused + 1 WHERE session_id=$1 AND player_id=$2', [sk, playerId]);
+    },
     async markSessionGoal(playerId, sid, field, goal) {
       const sk = playerId + ':' + String(sid || '').slice(0, 24);
-      const col = { offered: 'goal_offered', changed: 'goal_changed_at', reached: 'goal_reached', greeted: 'greeted_at' }[field];
+      const col = { offered: 'goal_offered', changed: 'goal_changed_at', reached: 'goal_reached', greeted: 'greeted_at', acked: 'ping_acked_at' }[field];
       /* #1462s the card's three marks, each its own column: `next_thing_tapped` means the button RAN (#1462e), so it cannot share
          a column with the press that reached nothing. */
       if ({ next_thing_seen: 1, next_thing_tapped: 1, next_thing_go_failed: 1 }[field]) {
@@ -2616,7 +2629,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       if (!hit(sessionGoalRate, player.id, Date.now(), 60000, 30)) return send(res, 429, { error: 'too many session-goal writes' });
       const body = await readBody(req);
       const field = String(body.field || '');
-      if (!['offered', 'changed', 'reached', 'greeted', 'next_thing_seen', 'next_thing_tapped', 'next_thing_go_failed'].includes(field)) return send(res, 400, { error: 'unknown field' });
+      if (!['offered', 'changed', 'reached', 'greeted', 'acked', 'next_thing_seen', 'next_thing_tapped', 'next_thing_go_failed'].includes(field)) return send(res, 400, { error: 'unknown field' });
       /* #1434 AN ENUM, NOT A STRING. Slicing to 24 characters stored whatever a request claimed - `<svg onload=alert(1)>` fits
          in 22 - so the column could record a goal the game never offers. The five keys are the whole vocabulary. */
       const goal = body.goal == null ? null : String(body.goal);
@@ -3267,7 +3280,11 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
           /* #1424ze the gate now reads and writes a point the database keeps, so a restart is not a reset, and a refusal says where
              the server believes the player is - otherwise the client keeps sending the same rejected point forever. */
           const step = await store.acceptPosition(player.id, pcity, +body.x, +body.z, speedFor(body.veh));
-          if (!step.ok) { rejects.ping++; return send(res, 200, Object.assign({ exploringTogether: await presence.count(), positionAccepted: false, at: step.at || null }, streakReply(player))); }
+          if (!step.ok) { rejects.ping++; /* #1561 the refusal is recorded on the session row before it is answered, because the
+            question "how many real sessions were refused, and did they ever collect" could not be asked of the counters: they are
+            process-wide and die with the dyno. A measurement never fails a ping. */
+            try { await store.notePingRefused(player.id, SID_OF(req)); } catch { /* a counter never fails a ping */ }
+            return send(res, 200, Object.assign({ exploringTogether: await presence.count(), positionAccepted: false, at: step.at || null }, streakReply(player))); }
         }
         const prevTrack = tracks.get(player.id); /* #1480 the point BEFORE this one, for the route goal's distance */
         tracks.set(player.id, { x: +body.x, z: +body.z, t: Date.now(), city: pcity }); /* the presence cache follows the point the database accepted */
