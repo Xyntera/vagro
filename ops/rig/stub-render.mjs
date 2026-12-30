@@ -320,6 +320,51 @@ if (SURFACES.includes('chatrefuse')) {
   if (!seen.length) { console.error('stub-render: the chat refusal was not visible (any toast on screen is not the refusal) - toasts=' + JSON.stringify(toasts)); process.exit(4); }
 }
 
+if (SURFACES.includes('arrival')) {
+  /* #1568 IS THE LANDMARK IN VIEW WHEN A PLAYER LANDS, in a city that is not the hub.
+
+     A share card can be stamped anywhere, and the visitor lands in the city it was stamped in. "Land them facing the landmark"
+     is only worth a payload field if the landmark is NOT already in view - so this measures rather than assumes. It projects the
+     landmark's base through the live camera (plain matrix arithmetic, no THREE global in this page), compares the result with the
+     arrival card's top edge, and reports both. IN VIEW means inside the visible area ABOVE the card, not merely inside the
+     frustum: at 640 the card covers the lower half of the screen, so a landmark behind it is not in view.
+
+     Not an assertion. It prints numbers and exits 0 - the decision belongs to whoever reads them. */
+  const city = process.env.RIG_CITY || 'mumbai';
+  await S('Page.navigate', { url: BASE + '/play?capture&city=' + encodeURIComponent(city) });
+  await sleep(9000);
+  const probe = await evaluate(`(async () => {
+    const L = window.__lk; if (!L || !L.worldData || !L.camera) return JSON.stringify({ error: 'no world' });
+    const want = ${JSON.stringify(city)};
+    if (L.state && L.state.city !== want) { try { L.loadCity(want); } catch (e) {} await new Promise(r => setTimeout(r, 5000)); }
+    /* the card is what covers the lower half of the frame, so it has to be ON SCREEN for the question to mean anything */
+    try { L.showArrival('Landmark'); } catch (e) {} await new Promise(r => setTimeout(r, 600));
+    const base = L.worldData.landmarkBase || null;
+    const cam = L.camera;
+    const W = innerWidth, H = innerHeight;
+    const card = document.getElementById('landmark-arrival');
+    const cr = card && !card.hidden && card.getBoundingClientRect().height > 4 ? card.getBoundingClientRect() : null;
+    const cardTop = cr ? Math.round(cr.top) : null;
+    if (!base) return JSON.stringify({ city: L.state && L.state.city, error: 'no landmarkBase', cardTop, W, H });
+    /* world -> clip: mvp = P * V, then divide by w */
+    const V = cam.matrixWorldInverse.elements, P = cam.projectionMatrix.elements;
+    const mul = (a, b) => { const o = new Array(16).fill(0); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { let v = 0; for (let k = 0; k < 4; k++) v += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = v; } return o; };
+    const M = mul(P, V);
+    const x = base.x, y = (base.y != null ? base.y : 1.2) + 1.5, z = base.z;
+    const cx = M[0] * x + M[4] * y + M[8] * z + M[12];
+    const cy = M[1] * x + M[5] * y + M[9] * z + M[13];
+    const cw = M[3] * x + M[7] * y + M[11] * z + M[15];
+    const ndcX = cw ? cx / cw : null, ndcY = cw ? cy / cw : null;
+    const px = ndcX == null ? null : Math.round((ndcX * 0.5 + 0.5) * W);
+    const py = ndcY == null ? null : Math.round((-ndcY * 0.5 + 0.5) * H);
+    const me = L.player, dist = me ? +Math.hypot(base.x - me.x, base.z - me.z).toFixed(1) : null;
+    return JSON.stringify({ city: L.state && L.state.city, W, H, cardTop, landmarkScreen: { x: px, y: py }, inFrustum: cw > 0 && Math.abs(ndcX) <= 1 && Math.abs(ndcY) <= 1,
+      aboveCard: py != null && cardTop != null ? py < cardTop : null, cardShown: !!cr, spawnToLandmarkM: dist, camYaw: +(L.cam && L.cam.yaw || 0).toFixed(2) });
+  })()`);
+  results.push({ surface: 'arrival', city, probe });
+  console.log('ARRIVAL ' + probe);
+}
+
 if (SURFACES.includes('cardline')) {
   /* #1566 THE CARD ARRIVAL LINE, photographed rather than described. A visitor who arrives from a share card is told, in the
      game's own mission line, that someone stamped this place and how long ago. The stamp time arrives in the link, so the
