@@ -351,9 +351,15 @@ async function initPostgres(databaseUrl) {
      column cannot tell a refused message from an accepted one after the fact, and a player who later chatted legitimately
      has the same row. */
   await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, goal_done boolean not null default false, from_city text, updated_at timestamptz not null default now())`); /* #371 goal_done: did this session finish the five-item goal, as opposed to how many items they picked up */
-  await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false, ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
+  await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS from_city text`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
+  /* #1571b THE FUNNEL COLUMN WAS MISSING FROM PRODUCTION. #1571 put `collected_seq` on the arrivals statement twice and never on
+     funnel_sessions, and nothing noticed: the funnel write is fire-and-forget with a catch, so it threw "column does not exist" on
+     every ping for twelve minutes and the only symptom was a count that stopped moving. Found by asking the live database which
+     tables had the column, not by reading the diff - the test that should have caught it asserted the ALTER's text, which matched
+     the arrivals line and said nothing about the table. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
   /* #298 first-touch times: additive, nullable, no backfill. Null means the step never happened in that session, and a
      null is the honest value for every row written before this shipped. */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS first_move_ms int`);

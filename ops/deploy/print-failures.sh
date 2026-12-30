@@ -28,6 +28,15 @@ if [ -z "$names" ]; then
 fi
 echo "print-failures: $(printf '%s\n' "$names" | wc -l | tr -d ' ') failing test(s)"
 printf '%s\n' "$names" | sed 's/^/  - /'
+# #1573 AND THE FILE EACH ONE LIVES IN, because a title alone sent a whole run after the wrong test. On 30 Dec a red gate
+# printed "failing files:" and nothing after it, while the only names in the log belonged to a sibling test that had been
+# CANCELLED by the real failures - so the loudest line pointed at an innocent file. Every TAP failure carries its own
+# `location: '.../tests/x.test.mjs:NN:1'` on one of the following lines; this walks the file and pairs them up.
+echo "print-failures: the files they belong to"
+awk '
+  /^not ok [0-9]+ - / { title = substr($0, index($0, " - ") + 3); want = 1; next }
+  want && /location: / { if (match($0, /tests\/[^:\047]+\.test\.mjs/)) { f = substr($0, RSTART, RLENGTH); print "  - " f "  <- " title } want = 0; next }
+' "$f" | sort -u
 first=$(grep -nE '^not ok [0-9]+ - ' "$f" | head -1 | cut -d: -f1)
 from=$(( first > 20 ? first - 20 : 1 ))
 echo "--- from line $from: 20 lines before the first failure, then its block ---"
