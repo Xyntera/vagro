@@ -11,7 +11,10 @@
    PURE, so the line can be tested without a browser and without a session. The goal list lives here rather than in app.js so the test
    drives the same ARRAY the game does: app.js imports GOALS and uses it in missionStep, so there is one list and not two that agree. */
 
-export const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]];
+/* #1526 THE SAME FOUR THE SERVER COUNTS. `city` left the server's set because nothing writes `kept_days.cities`, and a client list
+   that still names it would put a goal on screen that can never advance - the divergence #1524 closed, reopened by one key. This
+   array is read by the panel's fallback, missionStep and the next-thing card, so it has to be the server's set, not a longer one. */
+export const GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['route', 'Travel 400 m on a vehicle', 400]];
 
 /* `n` is the shape goalState() stores: { collect: 3, stamp: 1, ... }. `opts.streak` is the player's current streak in days.
    Returns { key, line, sub, left } - always an object, never null, so a caller cannot end up with an empty card. */

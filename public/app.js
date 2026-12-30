@@ -1393,7 +1393,7 @@ function bumpGoal(key, city, amt, opts) {
         showNextThing('close'); /* #1462 the day is closed: offer the next thing rather than a toast that fades */
         /* #1362 the greeting is retired here, where the fact is known, not in the pill's render. #1361 set the mark inside
            syncFirstGoal, in a branch that needs the greeting to be on screen at the instant the day closes - and the one goal
-           most likely to close the day last, "Visit 2 cities", completes during a crossing, when the pill is hidden and the
+           most likely to close the day last, "Travel 400 m on a vehicle", completes during a crossing, when the pill is hidden and the
            700ms interval skips the render entirely. So the mark was skipped on exactly the path it was written for.
            Consequence, deliberate: the mark is per session, so a tab left open across midnight gets no greeting for the new
            day while the slot and the panel reset to it. That is the second long-lived-tab consequence in two days, after the
@@ -7157,7 +7157,8 @@ async function loadCityBody(id, gen, opts) {
   /* phase two: a silent load builds the city and stops before the tail. The tail is the part that touches the player, the
      stage and the server, so it is kept as a closure and run by the tap. */
   const silent = !!(opts && opts.silent);
- bumpGoal('city', id);
+ /* #1526 the city goal is gone with the counter behind it: nothing writes kept_days.cities, so this call could only ever have
+    moved a local number the server would never agree with. The arrival still moves the player; it just does not count a goal. */
  clothingAction.hidden=true;
  document.body.classList.remove('lk-crossing-scene');
  closeGate();

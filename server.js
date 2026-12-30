@@ -620,7 +620,7 @@ async function initPostgres(databaseUrl) {
           cities = ARRAY(SELECT DISTINCT unnest(kept_days.cities || $6::text[])), metres = kept_days.metres + $7`,
         [id, day, Number(b.collects) || 0, Number(b.stamps) || 0, Number(b.chats) || 0, Array.isArray(b.cities) ? b.cities : [], Number(b.metres) || 0]);
     },
-    async dayRow(id, day) { const r = await pool.query('SELECT collects, stamps, chats, cities, metres FROM kept_days WHERE player_id=$1 AND day=$2', [id, day]); return r.rows[0] || null; },
+    async dayRow(id, day) { const r = await pool.query('SELECT collects, stamps, chats, metres FROM kept_days WHERE player_id=$1 AND day=$2', [id, day]); return r.rows[0] || null /* #1526 `cities` is not read: no route writes it, and a column that is only read is a column that looks alive */; },
     async recordLegacy410(id, marked) { await pool.query('INSERT INTO legacy_410s (player_id, marked) VALUES ($1,$2)', [id, !!marked]); },
     async setTz(id, off) { await pool.query('UPDATE players SET tz_offset=$2 WHERE id=$1 AND tz_offset<>$2', [id, Number(off) || 0]); }, /* #375 one write, only when it changes */ /* #304 the one write path for the streak columns */ /* #247 bookkeeping only: marks a row created by a browser test, never read by the game */
     /* #312 the one write path for the funnel column: first touch only, so at most one write per step per player, ever */
@@ -2433,10 +2433,18 @@ async function handleApi(req, res, url, parts) {
    day. `goal_done` was then whatever the client said it was (`body.goalDone`), which is a client declaring its own success metric.
    THE SET IS FIXED AND ROTATES BY DAY INDEX, the same for everyone, so the season and the leaderboard compare players who were asked
    the same thing. The counts come from `kept_days`, which the collect, stamp and chat routes already write. */
-const DAILY_GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['city', 'Visit 2 cities', 2], ['route', 'Travel 400 m on a vehicle', 400]];
+/* #1526 THE SET IS THE GOALS SOMETHING ACTUALLY WRITES. `city` was in it from #1480 and nothing has written `kept_days.cities`
+   since #1484 refused to record a city from a ping body (#972 removed the client half). The column stayed writable in SQL, so the
+   row read as alive: `goalRows` computed 0/2 for it for every player for ever, `goalsNow.done` could never be true, `goal_done`
+   never fired again, and the panel drew a row nobody could finish. A goal with no writer is a goal that cannot advance, and the
+   suite passed because its finished-day fixture seeded `cities` by hand - a column no route writes.
+   THE RULE, so the next goal does not repeat it: a key in this list must have a route that increments it. collect/stamp/chat are
+   written by their routes, route by an accepted step (#1480), and the city is not written by anything because the server has no
+   polygons to say which city a point is in (#1484). */
+const DAILY_GOALS = [['collect', 'Collect 5 items', 5], ['stamp', 'Stamp a landmark', 1], ['chat', 'Say hello in chat', 1], ['route', 'Travel 400 m on a vehicle', 400]];
 function goalRows(row) {
   const r = row || {};
-  const n = { collect: Number(r.collects) || 0, stamp: Number(r.stamps) || 0, chat: Number(r.chats) || 0, city: Array.isArray(r.cities) ? r.cities.length : 0, route: Number(r.metres) || 0 };
+  const n = { collect: Number(r.collects) || 0, stamp: Number(r.stamps) || 0, chat: Number(r.chats) || 0, route: Number(r.metres) || 0 }; /* #1526 no city: nothing writes it */
   const rows = DAILY_GOALS.map(([key, label, need]) => ({ key, label, need, n: Math.min(n[key], need), done: n[key] >= need }));
   return { rows, done: rows.every((g) => g.done) };
 }
