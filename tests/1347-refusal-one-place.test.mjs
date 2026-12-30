@@ -16,7 +16,9 @@ assert.equal(calls.length, 2, 'the definition and the helper call, nothing else'
 const helperAt = app.indexOf('function refuse(');
 assert.ok(helperAt > 0, 'the helper exists');
 const helper = app.slice(helperAt, app.indexOf('\n', helperAt));
-assert.ok(/pushToast\(text, key, deco, 'refusal'\)/.test(helper), 'it shows the line and labels it as a refusal, which is where the note comes from');
+/* #1540 the refusal is never decorative, so the helper passes false where it used to pass the caller's `deco` through. The
+   property this line guards is unchanged - the line is shown and labelled a refusal - so the assertion follows the expression. */
+assert.ok(/pushToast\(text, key, false, 'refusal'\)/.test(helper), 'it shows the line, always visible, and labels it as a refusal');
 
 /* the helper is actually used, and by more than the handful of sites that were already cued */
 const uses = [...app.matchAll(/refuse\(/g)].length - 1;

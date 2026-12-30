@@ -13,7 +13,7 @@ const at = app.indexOf('function loseParkedClaim(');
 assert.ok(at > 0, 'loseParkedClaim exists');
 assert.ok(/function loseParkedClaim\(message, kind\)/.test(app), 'it takes a kind');
 const body = app.slice(at, app.indexOf('\n}', at) + 2);
-assert.ok(/refuse\(message,'park',true\)/.test(body), 'a refusal refuses');
+assert.ok(/refuse\(message,'park'\)/.test(body), 'a refusal refuses');
 assert.ok(/kind === 'info'\) pushToast\(message/.test(body), 'and information stays a toast');
 
 for (const text of ["loseParkedClaim('That vehicle is taken.', 'refusal')", "loseParkedClaim('Someone else got in first.', 'refusal')"]) {
