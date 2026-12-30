@@ -16,6 +16,12 @@
        of held W brings fifteen pickups into the array. A probe that looks for a pickup before walking reports "no pickup", which
        is a fact about the probe.
      - The offer POST is confirmed from the wire on this path: `{"field":"offered","goal":"collect"}`.
+     - IT DOES NOT YET COLLECT, AND THE GATE SAYS WHY. The snapshot now reads the five conditions app.js:5750 tests before it
+       collects. On a fresh rig session: `_pickupsReady` true, nothing paused, nothing held, online true, player 0.2 m from a live
+       pickup - and `_pingAckGen = -1` against `_cityGen = 1`. That single mismatch skips every pickup. `_pingAckGen` is set from
+       the ping reply, and the reply only acks when the city generation it was SENT under is still current (app.js:3929 captures
+       `g`, 3997 compares it), so the first ping of a session can never ack; a later one must. Whether the later one is being
+       skipped by an early return, or never sent, is the next question and it is answerable from the same snapshot.
      - IT DOES NOT YET COLLECT. The walk reaches a live pickup and stands on it - 0.11 m, held W, sixty seconds - and the collect
        count stays 0. The mission step at that moment is `Stamp the spire` and `stamped:false`, and `collectgate.mjs` (the driver
        this replaces, un-runnable here) stamped before it collected. So the next step is the landmark, not the pickup: stamp first,
