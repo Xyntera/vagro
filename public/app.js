@@ -885,7 +885,13 @@ function pushToast(text, key, deco, kind) {
    pushToast the scan could not see, and any refusal written that way still is silent. What is true is narrower and worth
    keeping straight: a refusal that goes through here or carries the kind is heard, and the scan in the test is a backstop
    for the ones that do not. */
-function refuse(text, key, deco) { pushToast(text, key, deco, 'refusal'); }
+/* #1540 THE RULE, STATED ONCE: A REFUSAL ANSWERS A TAP, SO IT IS NEVER DECORATIVE. Every call to this function follows something the
+   player pressed - a send, a mint, a calendar file, a test sound, a join - and the server or the browser said no. A decorative toast
+   is hidden while any panel is open (#1101 sets is-panel from state.panel, not from the matching panel), and the panels these refusals
+   answer from stay open while the player is in them, so `deco: true` meant the sentence was created and then hidden every time: a
+   sound with no words, on the one path where the player cannot work out why. Decorative stays for what nobody asked for - a hint, a
+   nudge, a background note. The third argument is accepted and ignored so a stale call site cannot bring the bug back. */
+function refuse(text, key, _deco) { pushToast(text, key, false, 'refusal'); }
 /* #1386 what to say when a call fails. A 4xx carries the server's own sentence and that is the useful one; a 5xx or a network
    failure does not, and api()'s fallback message when the body has no error is literally "api 422", which is not a sentence
    for a player. One rule, used everywhere a refusal follows an api() call. */
@@ -5959,7 +5965,7 @@ async function shareCard() {
     try { await navigator.clipboard.writeText(r.url); pushToast('Card link copied'); } catch { pushToast('Card link: ' + r.url); }
   /* #1389 every refusal the share route can send is a sentence the player can act on - sign in, unknown city, a JPEG
      under 300 KB, test accounts do not publish - and all of them arrived as this one line. Same rule as #1383/#1386. */
-  } catch (e) { refuse(refusalText(e, 'Could not make the card'), 'card', true); }
+  } catch (e) { refuse(refusalText(e, 'Could not make the card'), 'card'); }
   finally { if (btn) btn.disabled = false; }
 }
 /* ---------- landmark arrival moment (client-side only; no points, no persistence, no sharing) ---------- */
@@ -7540,7 +7546,7 @@ function addShowToCalendar(e, cityId) {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar' })), l = document.createElement('a');
     l.href = url; l.download = icsFileName(name, title); l.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
     pushToast('Calendar file saved to your device', 'events', true); try { sfxSaved(); } catch (e) {}
-  } catch { refuse('Could not make the calendar file', 'events', true); }
+  } catch { refuse('Could not make the calendar file', 'events'); }
 }
 const calButton = (e, cityId) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'lk-btn lk-btn-ghost lk-ev-cal'; b.textContent = 'Add to calendar'; b.onclick = () => addShowToCalendar(e, cityId); return b; };
 /* #4 all-cities events board: live and upcoming shows everywhere, below the local list */
@@ -8494,7 +8500,7 @@ function voiceWire() {
     setTimeout(() => { try { ac.close(); } catch {} }, 900);
     pushToast('Did you hear two beeps? If not, turn up your phone volume and check the silent switch.', 'voice', true);
     const tb = $('voice-test'); tb.textContent = 'Two beeps? If not, turn up volume and check the silent switch.' + (state.muted ? ' Game sound is Off, but this voice test still plays.' : '') + ' Tap to test again.'; clearTimeout(tb._t); tb._t = setTimeout(() => { tb.textContent = 'Test my sound'; }, 8000);
-  } catch { refuse('This browser could not play a test sound.', 'voice', true); } };
+  } catch { refuse('This browser could not play a test sound.', 'voice'); } };
   $('voice-join').onclick = () => voiceJoin(false);
   $('voice-listen').onclick = () => voiceJoin(true);
   { const dl = $('voice-denied-listen'); if (dl) dl.onclick = () => { $('voice-denied').hidden = true; voiceJoin(true); }; } /* Vesper QA: mic blocked offers listen-only right in the panel */
@@ -8585,7 +8591,7 @@ async function voiceJoin(listenOnly) {
      on - a join that cannot work is a refusal, not a silent no-op. */
   const transport = await voiceTransport();
   if (session !== voiceSession) return;
-  if (transport !== 'livekit') { voiceCleanup(); refuse('Voice is unavailable right now. Text chat still works.', 'voice', true); return; }
+  if (transport !== 'livekit') { voiceCleanup(); refuse('Voice is unavailable right now. Text chat still works.', 'voice'); return; }
   V.on = true; $('voice-intro').hidden = true; $('voice-live').hidden = false; voiceScopeRender();
   /* #1359 the join cue plays after the join is known to have worked, not before it is attempted. It used to sit on the line
      above, so a failed LiveKit join played the rising "you joined" figure and then the door-shut note from the failure - the
@@ -8902,7 +8908,11 @@ function voiceRender() {
         if (!state.account || !state.account.playerId) { refuse('Join the game first.', 'friend'); return; } /* #1531 same rule, same panel: a refusal here is must-see or it is nothing */
         fb.disabled = true;
         try {
-          const r = await api('/players/' + state.account.playerId + '/friend-request', { method: 'POST', body: JSON.stringify({ name: String(m.name || '').slice(0, 24), handle: m.handle || undefined }) });
+          const r = await api('/players/' + state.account.playerId + '/friend-request', { method: 'POST', /* #1541 THE ROW KNOWS THE ID, SO IT SENDS THE ID. It sent only name and handle, and the server resolves handle then name and
+             refuses with 409 when two players share a name (#1527, correctly) - but from a row built from `m`, that refusal is
+             unresolvable: two players in one voice room with the same display name makes Add friend fail every time, and the catch
+             dropped the matches so the player could not even choose. `id` closes the case without touching the server. */
+          body: JSON.stringify({ id: m.id || undefined, name: String(m.name || '').slice(0, 24), handle: m.handle || undefined }) });
           if (r && (r.status === 'friends' || r.status === 'already friends')) { fb.textContent = '\u2605 Friend'; lkAnnounce('You and ' + (m.name || 'they') + ' are friends', 'friend'); }
           else if (r && r.status === 'requested') { fb.textContent = 'Requested'; lkAnnounce('Request sent to ' + (m.name || 'them'), 'friend'); }
           /* #1530 THE ONE PLACE A REFUSAL COULD NOT BE SEEN. `refuse(..., deco=true)` draws a DECORATIVE toast, and the stylesheet hides
@@ -8920,9 +8930,14 @@ function voiceRender() {
       more.setAttribute('aria-label', 'More for ' + (m.name || 'them')); more.setAttribute('aria-expanded', 'false');
       const extra = document.createElement('div'); extra.className = 'lk-vm-extra'; extra.hidden = true;
       more.onclick = () => { extra.hidden = !extra.hidden; more.setAttribute('aria-expanded', String(!extra.hidden)); };
-      extra.append(mb, vb, rb);
-      li.append(fb, more, extra);
+      /* #1541 MUTE IS THE CONTROL A PLAYER REACHES FOR IN A HURRY. Someone is loud, someone is abusive: that is the urgent tap in a voice
+         room, and Add friend never is. The visible row carries the name and Mute; Volume, Report, Message and Add friend sit behind the
+         disclosure. The row still holds one line and nothing is shrunk to fit. */
+      extra.append(vb, rb);
       if (SOCIAL_ON) { const dmb = document.createElement('button'); dmb.className = 'lk-mini'; dmb.textContent = 'Message'; dmb.setAttribute('aria-label', 'Message ' + m.name); dmb.onclick = () => { DM.mode='thread';DM.peer = { id: m.id, name: m.name }; if (state.panel === 'dm') state.panel = 'none'; setPanel('dm'); }; extra.appendChild(dmb); }
+      /* Add friend is last: it is the one control here that is never urgent, and the row already knows exactly who was tapped. */
+      extra.append(fb);
+      li.append(mb, more, extra);
     }
     ul.appendChild(li);
   }
@@ -9604,7 +9619,7 @@ function dmWire() {
          fast, 422 unsafe words, 400 empty or unknown room), so all of them refuse with their own words; a 5xx or a network
          failure is not a refusal and keeps the status line. */
       const msg = e.status === 429 ? 'Slow down a little.' : refusalText(e, 'Could not send that.');
-      if (e.status >= 400 && e.status < 500) refuse(msg, 'chat', true); else chatStatus(msg, true);
+      if (e.status >= 400 && e.status < 500) refuse(msg, 'chat'); else chatStatus(msg, true);
     }
     finally { $('chat-send').disabled = false; }
   };

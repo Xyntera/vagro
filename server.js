@@ -2693,9 +2693,18 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       if (action === 'friend-request') {
         const nm = String(body.handle || body.name || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().replace(/^@/, '').slice(0, 24);
         if (!nm) return send(res, 400, { error: 'Type a username or @handle first.' }); /* #1420 it accepts a handle too, and this is the line a player sees if they tap Add on an empty box */
+        /* #1541 AN EXACT ID WINS, BECAUSE THE CALLER THAT HAS ONE KNOWS WHO WAS TAPPED. The voice roster row is built from a member and
+           carries that member's id, but it used to send only name and handle - so two players sharing a display name made Add friend
+           fail with the 409 below, from a row that could not have meant anyone else. The name path keeps its 409 for callers that
+           genuinely only have a name (the search box); an id that does not resolve falls through to it unchanged. */
+        let found = [];
+        const wantId = String(body.id || '').trim().slice(0, 64);
+        if (wantId) { const q = await store.getPlayer(wantId).catch(() => null); if (q && q.id !== player.id) found = [q]; }
         /* #242 a handle is unique, so it is tried first; a name still works while a player has not claimed one */
-        const byHandle = (await store.findByHandle(nm, !!player.testMarker)).filter(x => x.id !== player.id);
-        let found = byHandle;
+        if (!found.length) {
+          const byHandle = (await store.findByHandle(nm, !!player.testMarker)).filter(x => x.id !== player.id);
+          found = byHandle;
+        }
         if (!found.length) {
           const byName = (await store.findByName(nm, !!player.testMarker)).filter(x => x.id !== player.id);
           if (byName.length > 1) return send(res, 409, { error: 'More than one player has that name', matches: byName.map(x => ({ id: x.id, name: x.name, handle: x.handle || null })) });
