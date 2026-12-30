@@ -21,7 +21,10 @@ test('#1523 the star sends a request and shows the server\'s answer', () => {
 
 test('#1523 nothing auto-accepts, and the old rows are not replayed', () => {
   const starAt = app.indexOf('fb.onclick = async () =>');
-  const star = app.slice(starAt, app.indexOf('li.appendChild(mb)', starAt));
+  /* #1532 the row no longer appends the secondary controls to the li, so the read ends where the row now ends */
+  const starEnd = app.indexOf('li.append(fb, more, extra);', starAt);
+  assert.ok(starEnd > starAt, 'the star handler still ends where this test expects it');
+  const star = app.slice(starAt, starEnd);
   assert.ok(!/friend-accept/.test(star), 'the star never accepts on anyone else behalf');
   /* #1530 the device list moved from the voice panel into the people sheet; the property is the same one, asserted where the code is */
   const render = app.slice(app.indexOf('async function starredRows'), app.indexOf('\nfunction ', app.indexOf('async function starredRows') + 10));
