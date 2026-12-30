@@ -162,7 +162,7 @@ async function onPaused(p) {
 await S('Page.enable'); await S('Runtime.enable'); await S('Network.enable');
 const TAG = 'sr' + Date.now().toString(36).slice(-5);
 await S('Network.setExtraHTTPHeaders', { headers: markHeaders(TAG) });
-await S('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 2, mobile: true });
+await S('Emulation.setDeviceMetricsOverride', { width: 412, height: Number(process.env.RIG_HEIGHT) || 915, deviceScaleFactor: 2, mobile: true }); /* #1546 the panel has to be checked at the shortest height it is used at, not only the tallest */
 await S('Page.addScriptToEvaluateOnNewDocument', { source: 'try{localStorage.setItem("lk.friends",' + JSON.stringify(JSON.stringify(DEVICE_FRIENDS)) + ');}catch(e){}' });
 await S('Fetch.enable', { patterns: [{ urlPattern: '*/api/players/*' }, { urlPattern: '*/api/near*' }] });
 
