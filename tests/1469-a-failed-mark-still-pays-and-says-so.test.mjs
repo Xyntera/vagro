@@ -64,9 +64,9 @@ test('a collect whose pickup mark cannot be written still pays, and the failure 
 
   /* 4. the failure is counted where an operator can read it. */
   const health = await fetch(base + '/api/health').then(r => r.json());
-  assert.ok(health.progressWrites, 'the health body carries the funnel-mark write counter: ' + JSON.stringify(Object.keys(health)).slice(0, 400));
-  assert.equal(health.progressWrites.failed, 1, 'the refused mark is counted as a failure, and as exactly one: ' + JSON.stringify(health.progressWrites));
-  assert.equal(health.progressWrites.ok, 0, 'and it is not also counted as a success');
+  assert.ok(health.funnelWrites, 'the health body carries the funnel write counter, one for both paths: ' + JSON.stringify(Object.keys(health)).slice(0, 400));
+  assert.equal(health.funnelWrites.failed, 1, 'the refused mark is counted as a failure, and as exactly one: ' + JSON.stringify(health.progressWrites));
+  assert.equal(health.funnelWrites.ok, 0, 'and it is not also counted as a success');
 });
 
 /* The class, not the instance: every funnel mark in the file must be held - awaited, or given its own then/catch. A future call
@@ -76,10 +76,15 @@ test('no funnel mark is started without being held', () => {
   const sites = [];
   server.split('\n').forEach((line, i) => { if (/store\.markProgress\(/.test(line)) sites.push({ n: i + 1, line }); });
   assert.ok(sites.length >= 3, 'the mark call sites are still in the file: ' + sites.length);
+  /* #1575b a third holder, and the better one: funnelWrite attaches its own catch, counts the failure and keeps the error, so a
+     call wrapped in it is held even though there is no .then/.catch on the line. The rule is "every mark is held", not "every
+     mark has a .catch written beside it". */
   const held = (line) => /await store\.markProgress\(/.test(line)
-    || /store\.markProgress\([^)]*\)\.then\([^\n]*\.catch\(/.test(line);
+    || /store\.markProgress\([^)]*\)\.then\([^\n]*\.catch\(/.test(line)
+    || /funnelWrite\(store\.markProgress\(/.test(line);
   const loose = sites.filter(s => !held(s.line)).map(s => s.n + ': ' + s.line.trim().slice(0, 100));
   assert.deepEqual(loose, [], 'a mark is started and not held, so a rejected write escapes any try/catch around it: ' + loose.join(' | '));
-  assert.match(server, /const progressWrites = \{ ok: 0, failed: 0 \}/, 'the counter exists');
-  assert.match(server, /const shared = \{ build: BUILD_INFO[^\n]*progressWrites/, 'and it is on the health body, both statuses');
+  assert.match(server, /const funnelWrites = \{ ok: 0, failed: 0, lastError: null, lastErrorAt: null \}/, 'the counter exists, and it keeps the error');
+  assert.match(server, /const shared = \{ build: BUILD_INFO[^\n]*funnelWrites/, 'and it is on the health body, both statuses');
+  assert.ok(!/progressWrites/.test(server), 'and there is only one counter: a second one is a second place to forget to read');
 });
