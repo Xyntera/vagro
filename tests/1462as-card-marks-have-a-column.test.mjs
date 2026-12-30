@@ -17,8 +17,11 @@ const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 /* what the client sends. Read the whole first argument, not just a leading literal: two call sites choose the field with a
    ternary (`acted ? 'next_thing_tapped' : 'next_thing_go_failed'`, `state._sessGoal ? 'changed' : 'offered'`), and a pattern that
    only saw `logSessionGoal('name'` missed four of the seven. */
+/* #1552 the FIELD is the first argument; the second is the goal key, and a literal there is not a field. Split on the first
+   comma so a goal literal cannot enter this list - `logSessionGoal('offered', 'collect')` used to put 'collect' in it, which
+   is a goal the route already knows, not a field the route must accept. */
 const sent = [...app.matchAll(/logSessionGoal\(([^\n]{0,160})/g)]
-  .flatMap(m => [...m[1].matchAll(/'([a-z][a-z_]+)'/g)].map(x => x[1]));
+  .flatMap(m => [...m[1].split(',')[0].matchAll(/'([a-z][a-z_]+)'/g)].map(x => x[1]));
 const uniq = [...new Set(sent)];
 canary(uniq.length, 5, 'the client sends session-goal fields');
 
