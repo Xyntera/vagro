@@ -111,6 +111,7 @@ test('the endings that already worked are still there', () => {
   assert.match(app, /if \(st === 410\) \{/, '410 still recovers');
   assert.match(app, /st===429\)\s*pauseCollectingRate\(\)/, '429 still pauses with its panel');
   assert.match(app, /else if \(!st\) \{/, 'no status is still the offline branch');
-  assert.match(app, /refuse\('Not saved - you are offline\. Try again when you are back\.', 'collect', true\);/, 'and the offline words are unchanged');
+  /* #1540 the refusal helper no longer takes a decoration flag: the words are unchanged, the third argument is gone */
+  assert.match(app, /refuse\('Not saved - you are offline\. Try again when you are back\.', 'collect'\);/, 'and the offline words are unchanged');
   assert.match(app, /restorePickup\(p\);/, 'the offline branch uses the same restore');
 });

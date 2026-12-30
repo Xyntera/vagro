@@ -56,9 +56,9 @@ test('the words come after the resync, and each one is the sentence its case ear
   assert.ok(u > sync, 'the unconfirmed outcome is resolved AFTER the resync, not before it');
   const block = bodyOf(app, '{ const u = state._collectUnconfirmed;');
   canary(block.length, 300, 'the resolution block');
-  assert.match(block, /if \(!okSync\) refuse\('Could not confirm that one\. Try again in a moment\.', 'collect', true\)/, 'a failed read says the outcome is unknown, and nothing stronger');
+  assert.match(block, /if \(!okSync\) refuse\('Could not confirm that one\. Try again in a moment\.', 'collect'\)/, 'a failed read says the outcome is unknown, and nothing stronger');
   assert.match(block, /const paid = u\.points == null \? state\.points > u\.before : state\.points >= u\.before \+ u\.points;/, 'whether the server paid is read from the server total against what the counter held before the collect');
-  assert.match(block, /if \(!paid\) refuse\('Not saved - that one did not go through\. Try again in a moment\.', 'collect', true\)/, 'and a server total that does not include it is the only case that says it did not go through');
+  assert.match(block, /if \(!paid\) refuse\('Not saved - that one did not go through\. Try again in a moment\.', 'collect'\)/, 'and a server total that does not include it is the only case that says it did not go through');
   /* the third case is the absence of a call, so it is pinned by position: nothing is said when paid, and the block has exactly two
      refuse sites - one for the failed read, one for the server that did not pay. A third would be a sentence with no evidence. */
   assert.equal((block.match(/refuse\(/g) || []).length, 2, 'exactly two sentences: unknown, and not through. Paid says nothing');
