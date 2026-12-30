@@ -45,7 +45,7 @@ test('2. an automated join is labelled with the reasons that actually matched', 
 test('3. the session row carries the actions the arrival row carries', () => {
   assert.match(code, /async markSession\(playerId, sid, key, val\)/, 'one writer for the session actions');
   for (const col of ['moved', 'stamped', 'chat', 'travelled', 'goal_done']) assert.ok(new RegExp(col + ": '" + col + "'").test(code), 'session knows ' + col);
-  assert.match(code, /collected=GREATEST\(collected,\$2\)/, 'collected is a high-water mark on the session too');
+  assert.match(code, /collected=\$2, collected_seq=\$3/, 'collected is written with the sequence that orders it (#1571: a high-water mark could not tell a stale report from a refused collect)');
   assert.match(code, /store\.markArrival\(player\.id, k, v\)\.catch\(\(\) => \{\}\); store\.markSession\(player\.id, sid, k, v\)/,
     'every mark lands on both rows, so arrivals keeps its one-row-per-player meaning');
 });
