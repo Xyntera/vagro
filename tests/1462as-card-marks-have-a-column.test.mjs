@@ -21,7 +21,10 @@ const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
    comma so a goal literal cannot enter this list - `logSessionGoal('offered', 'collect')` used to put 'collect' in it, which
    is a goal the route already knows, not a field the route must accept. */
 const sent = [...app.matchAll(/logSessionGoal\(([^\n]{0,160})/g)]
-  .flatMap(m => [...m[1].split(',')[0].matchAll(/'([a-z][a-z_]+)'/g)].map(x => x[1]));
+  /* #1563 a literal that is a CONCATENATION PREFIX is not a field name: `logSessionGoal('step_' + key, ...)` sends one of four
+     step fields, and reading 'step_' as a field made the route look like it refuses something the client sends. Drop any literal
+     immediately followed by `+`. */
+  .flatMap(m => [...m[1].split(',')[0].matchAll(/'(?<name>[a-z][a-z_]+)'(?!\s*\+)/g)].map(x => x.groups.name));
 const uniq = [...new Set(sent)];
 canary(uniq.length, 5, 'the client sends session-goal fields');
 

@@ -1633,6 +1633,11 @@ function seedPassport(p) { try { if (p && Array.isArray(p.stamped)) { state._pas
    overwrites, so the funnel can say how long each step took, not only whether it happened. Milliseconds from the
    session start, which is the join. */
 function touch(key) {
+  /* #1563 THE STEP RIDES WITH THE MARK. The funnel knew when the first move, collect, stamp and playable frame happened, and not
+     what the pill was telling the player at that moment - the surface that owns the first minutes. One line here, in the function
+     that already writes the mark, so the two cannot describe different moments. `missionStep()` is the pill's own answer, and null
+     means the pill had handed the screen to the daily goals. */
+  try { logSessionGoal('step_' + key, missionStep() || 'none'); } catch (e) { /* a measurement never breaks the mark */ }
   /* #310 the clock is the tap and only the tap. There is no fallback: a load that reached play without a tap (a future deep
      link, an auto-resume) records nothing rather than quietly measuring from play start and looking normal in the data. */
   /* #485 one ruler for every duration the funnel stores. These were wall-clock deltas (Date.now() minus Date.now()), which
