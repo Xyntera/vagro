@@ -65,6 +65,12 @@ const PING_DONE = Object.assign({}, PING, { goals: { day: '2026-12-30', done: tr
   { key: 'chat', label: 'Say hello in chat', need: 1, n: 1, done: true },
   { key: 'route', label: 'Travel 400 m on a vehicle', need: 400, n: 400, done: true },
 ] } });
+const PING_PART = Object.assign({}, PING, { goals: { day: '2026-12-30', done: false, rows: [
+  { key: 'collect', label: 'Collect 5 items', need: 5, n: 2, done: false },
+  { key: 'stamp', label: 'Stamp a landmark', need: 1, n: 0, done: false },
+  { key: 'chat', label: 'Say hello in chat', need: 1, n: 0, done: false },
+  { key: 'route', label: 'Travel 400 m on a vehicle', need: 400, n: 150, done: false },
+] } });
 /* the rollover: the same client, first answering for the 30th with work done, then for the 31st with a fresh day */
 const PING_ROLL_A = PING_DONE;
 const PING_ROLL_B = Object.assign({}, PING_EMPTY, { goals: Object.assign({}, PING_EMPTY.goals, { day: '2026-12-31' }), today: '2026-12-31', streak: 3, keptDay: '2026-12-30' });
@@ -197,17 +203,36 @@ const openGoals = async () => {
   const cells = await evaluate('[...document.querySelectorAll("#goal-list .gl-item b")].map(b => b.textContent).join(" | ")');
   const done = await evaluate('document.querySelectorAll("#goal-list .gl-item.is-done").length');
   const today = await evaluate('document.querySelectorAll("#goal-list .gl-item.is-today").length');
-  return { rows, cells, done, today, sub: sub.slice(0, 260) };
+  const badge = await evaluate('(() => { const b = document.querySelector("#goal-list .gl-item.is-today"); if (!b) return ""; const r = b.getBoundingClientRect(); const c = b.querySelector("b")?.getBoundingClientRect(); const t = b.querySelector("span")?.getBoundingClientRect(); return JSON.stringify({ rowH: Math.round(r.height), labelW: Math.round(t?.width||0), countRight: Math.round(r.right - (c?.right||0)), labelLines: t ? Math.round(t.height / 22) : 0 }); })()');
+  return { rows, cells, done, today, badge, sub: sub.slice(0, 260) };
 };
-for (const name of ['goals', 'empty', 'done', 'rollover']) {
+for (const name of ['goals', 'empty', 'done', 'rollover', 'marked']) {
   if (!SURFACES.includes(name)) continue;
   if (name === 'empty') ACTIVE = PING_EMPTY;
   if (name === 'done') ACTIVE = PING_DONE;
   if (name === 'rollover') ROLL_STAGE = 0;
   if (name !== 'goals') await waitPing(name);
+  if (name === 'marked') ACTIVE = PING_EMPTY;
   const st = await openGoals();
   if (!st.rows) { console.error('stub-render: the goals panel drew no rows for ' + name); process.exit(3); }
   results.push(Object.assign({ surface: name, file: await shoot(name) }, st));
+  if (name === 'marked') {
+    /* the row that says TODAY, in the two states a fixture cannot reach on its own: an empty day and a part-done day */
+    await evaluate('window.__captureGoal && window.__captureGoal("collect")');
+    await sleep(700);
+    results.push(Object.assign({ surface: 'marked-empty', file: await shoot('marked-empty') }, await openGoals()));
+    ACTIVE = PING_PART;
+    await waitPing('marked-part');
+    await evaluate('window.__captureGoal && window.__captureGoal("collect")');
+    await sleep(700);
+    results.push(Object.assign({ surface: 'marked-part', file: await shoot('marked-part') }, await openGoals()));
+    ACTIVE = PING_DONE;
+    await waitPing('marked-done');
+    await evaluate('window.__captureGoal && window.__captureGoal("collect")');
+    await sleep(900);
+    results.push(Object.assign({ surface: 'marked-done', file: await shoot('marked-done') }, await openGoals()));
+    continue;
+  }
   if (name === 'rollover') {
     /* the day turns over with the panel open: the ping now answers for the next day, at zero */
     ROLL_STAGE = 1;
