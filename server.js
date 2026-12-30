@@ -1657,7 +1657,11 @@ const clientErrRate = new Map(), clientErrors = []; /* #21 */
 const pingIpRate = new Map(), pingPlayerRate = new Map();
 const sessionGoalRate = new Map(); /* #1433 its own map: a session's goal events are a few per load, not a ping's cadence */
 /* #312 funnel steps a client may report: first-touch timestamps only, no ordering, no payload */
-const FUNNEL_STEPS = new Set(['stamp', 'trav', 'pickup', 'city2', 'chat']);
+/* #1576 THE CLIENT MAY NOT CLAIM A PICKUP. `pickup` is in this set AND the server writes it authoritatively when a collect
+   succeeds (:3497), so a ping carrying steps:['pickup'] recorded the step with no collect ever happening - the client asserting a
+   fact the server already owns, which is the same shape as `collected` before #1047. `moved` was already server-only; `pickup`
+   now matches it. The client still sends it and the server drops it here. */
+const FUNNEL_STEPS = new Set(['stamp', 'trav', 'city2', 'chat']);
 const PING_RL_WIN = Number(process.env.PING_RL_WIN) || 10000, PING_RL_PLAYER = Math.max(5, Number(process.env.PING_RL_PLAYER) || 45), PING_RL_IP = Math.max(20, Number(process.env.PING_RL_IP) || 1000);
 const { hit, bucket, clientIpFrom } = require('./ratelimit');
 const clientIp = req => clientIpFrom(req.socket.remoteAddress, req.headers['x-forwarded-for'], process.env.TRUST_PROXY);
