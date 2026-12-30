@@ -17,7 +17,10 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 const harness = readFileSync(new URL('../ops/rig/stub-render.mjs', import.meta.url), 'utf8');
 
 /* 1. the star's refusals are not decorative */
-const star = app.slice(app.indexOf("const fb = document.createElement('button'); fb.className = 'lk-mini'"), app.indexOf("const fb = document.createElement('button'); fb.className = 'lk-mini'") + 2200);
+/* #1532 gave the star its own class, so the anchor follows the button rather than one spelling of its class list */
+const starAt = app.indexOf("const fb = document.createElement('button'); fb.className = 'lk-mini lk-vm-act'");
+assert.ok(starAt > 0, 'the star button is still where this test expects it');
+const star = app.slice(starAt, starAt + 2400);
 assert.ok(/refuse\('Could not send that request\. Try again\.', 'friend'\)/.test(star), 'the send failure floats: ' + star.slice(0, 120));
 assert.ok(!/refuse\([^)]*'friend', true\)/.test(star), 'and nothing on the star marks its answer as decoration');
 assert.match(app, /refusalText\(e, 'Could not send that request'\), 'friend'\)/, 'the thrown path floats too');
