@@ -1074,20 +1074,6 @@ a { color: #8fd6ef; }
 .trail-art.is-earned{filter:drop-shadow(0 0 12px rgba(255,122,26,.65))}
 .trail-txt strong{display:block;font-size:15px;color:#ffd2ad}.trail-txt p{margin:4px 0 6px;font-size:13px;opacity:.8}
 .trail-txt button{min-height:40px;padding:6px 14px}
-#panel-launchpad #lp-launch{display:block;box-sizing:border-box;width:100%;text-align:center;text-decoration:none;margin:12px 0 4px}
-#panel-launchpad .lp-warn{border:1px solid rgba(255,140,40,.45);background:rgba(255,120,20,.08);border-radius:10px;padding:10px 12px}
-#panel-launchpad .lp-h2{font:600 18px/1.2 Georgia,serif;margin:18px 0 6px}
-#lp-list{list-style:none;padding:0;margin:0}
-#lp-list a{display:grid;gap:2px;text-decoration:none;color:inherit}
-#lp-list a strong{color:#fff}
-#lp-list a span{color:#aab3ba;font-size:13px}
-#lp-list a em{color:#ffb15c;font-size:12px;font-style:normal}
-.lp-form{display:grid;gap:10px;margin:12px 0}
-.lp-form label{display:grid;gap:4px;font-size:13px;color:#aab3ba}
-.lp-form input[type=text],.lp-form input:not([type]),.lp-form select{background:#12171c;border:1px solid #2a323a;border-radius:8px;color:#fff;padding:9px 10px;font-size:15px}
-.lp-form .lp-check{display:flex;gap:8px;align-items:flex-start;color:#f3d9a4}
-.lp-form button:disabled{opacity:.45}
-.lp-alt{font-size:13px;color:#ffb15c}
 #badge-list{list-style:none;padding:0;margin:8px 0}
 #badge-list li{display:grid;gap:4px;padding:10px 12px;margin:0 0 8px}
 /* Dec 4: minting cards - emblem + state (locked/mintable/claimed) + progress + mint celebration */
@@ -1154,7 +1140,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[t
 @media (max-width:640px){.lk-emotes{left:auto;right:8px;top:148px;bottom:auto;transform:none;flex-direction:column}}
 @media (max-height:480px) and (pointer:coarse){.lk-emotes{left:auto;right:12px;transform:none;justify-content:flex-end}} /* landscape phones: emote row stays out of the left thumb zone */
 @media (prefers-reduced-motion:reduce){.lk-emotes button{transition:none}}
-.lp-yours { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #ff8a2a; color: #1b1410; font: 700 11px/1.6 system-ui, sans-serif; vertical-align: middle; }
 /* flight HUD (user 6:03 "Fix"): gas bar above the whole button cluster, tighter flight buttons */
 #gas{left:12px;bottom:calc(84px + 3 * 58px + 12px);width:120px;height:18px;opacity:.92}
 #gas span{font-size:10px;line-height:18px}
@@ -1166,7 +1151,6 @@ body.lk-flying #gas { left: 12px; bottom: 232px; width: 104px; height: 14px; opa
 body.lk-flying #gas span { font-size: 9px; line-height: 14px; }
 
 /* Dec 4: launchpad live token-art preview (in-game minting UX) */
-.lp-art{width:100%;max-width:200px;height:auto;border-radius:16px;display:block;margin:8px auto;border:1px solid rgba(255,166,92,.25)}
 
 /* list item 25: horn shows only while driving a ground vehicle, in the slot Run/Jump/Sit vacate */
 #btn-horn{display:none;min-height:44px;touch-action:none}
@@ -1496,14 +1480,6 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 }
 /* #199 Jason round 4: launchpad tap targets and the HUD presence live region. Sizes and labels only - no change to the launch, wallet, spend or acknowledgement logic or wording. */
 .lk-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
-#panel-launchpad .lp-form .lp-check{min-height:44px;align-items:center;cursor:pointer}
-#panel-launchpad #lp-ack{appearance:none;-webkit-appearance:none;flex:0 0 44px;width:44px;height:44px;margin:0;padding:0;border:0;background:transparent;position:relative;cursor:pointer}
-#panel-launchpad #lp-ack::before{content:'';position:absolute;left:11px;top:11px;width:20px;height:20px;box-sizing:border-box;border:2px solid #7c848c;border-radius:4px;background:#0e0f12}
-#panel-launchpad #lp-ack:checked::before{border-color:#ff8a2b;background:#ff8a2b}
-#panel-launchpad #lp-ack:checked::after{content:'';position:absolute;left:17px;top:14px;width:7px;height:13px;box-sizing:border-box;border:2px solid #12100e;border-top:0;border-left:0;transform:rotate(42deg)}
-#panel-launchpad #lp-ack:focus-visible::before{outline:2px solid #ffb15c;outline-offset:2px}
-#panel-launchpad #lp-go{min-height:44px}
-#panel-launchpad #lp-launch{min-height:44px;padding:13px 0;line-height:18px}
 /* #200 localmap: the Clear marker button was 38px tall; every other control in that panel already meets 44. */
 #panel-localmap #localmap-clear{min-height:44px}
 /* #200 the minigame action rows and the travel-gate checkbox were the last sub-44 targets. Sizes only: no wording, no game logic. */
@@ -2090,7 +2066,6 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 #panel-passport button{min-height:44px}
 
 /* Tap target sweep (#40): launchpad fields, travel search and chat quick replies reach 44px */
-#lp-kind, #lp-name, #lp-symbol, #lp-desc, #travel-search { min-height: 44px; box-sizing: border-box; }
 #panel-chat .lk-mini { min-height: 44px; min-width: 44px; }
 /* friend invite (session only): a small card, dark and orange, 44px targets, kept off the bottom-left joystick zone */
 .lk-invite { position: fixed; z-index: 60; right: 12px; top: 96px; width: min(300px, calc(100vw - 24px)); background: rgba(14,12,10,.94); border: 1px solid rgba(255,122,31,.55); border-radius: 16px; padding: 14px; color: #f4efe8; box-shadow: 0 10px 30px rgba(0,0,0,.45); }

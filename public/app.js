@@ -1142,8 +1142,6 @@ function setPanel(p, quiet) {
   if (state.panel === 'goals') renderGoals();
   $('panel-settings').hidden = state.panel !== 'settings';
   if (state.panel === 'settings') renderSettings();
-  $('panel-launchpad').hidden = state.panel !== 'launchpad';
-  if (state.panel === 'launchpad') loadLaunchpad();
   $('panel-passport').hidden = state.panel !== 'passport';
   if (state.panel === 'passport') { renderPassport(); takeReadReceipts(); }
   $('panel-games').hidden = state.panel !== 'games';
@@ -8139,7 +8137,6 @@ function boot() {
   $('map-marker').onclick = () => setPanel('localmap');
   $('btn-passport').onclick = () => setPanel('passport');
   { const pj = $('passport-jump'); if (pj) pj.onclick = e => { const b = e.target.closest('[data-jump]'); if (!b) return; const t = $(b.dataset.jump); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }; } /* Jason S-2: jump straight to Trails, Badges or Stamps instead of scrolling the whole sheet */
-  $('btn-launchpad').onclick = () => setPanel('launchpad');
   $('btn-settings').onclick = () => setPanel('settings');
   $('btn-goals').onclick = () => setPanel('goals');
   { // Elysium Hub stations: a one-tap button appears next to a station (Launchpad, Badges, Travel)
@@ -8148,12 +8145,12 @@ function boot() {
     /* #582 the label lives in its own span: text-overflow does not apply to a flex container's anonymous text item, so the
        ellipsis the cap needs only renders when the text is a child box that can shrink. */
     const bl = document.createElement('span'); bl.id = 'hub-act-label'; b.appendChild(bl);
-    const TXT = { launchpad: 'Open the Launchpad', passport: 'Open Badges and Passport', travel: 'Choose where to travel' };
+    const TXT = { passport: 'Open Badges and Passport', travel: 'Choose where to travel' };
     /* #580 the pill is centred, and the right rail of move buttons starts 52 px from the right edge, so the widest
        label it can carry is the viewport minus 120 px. "Open Badges and Passport" is 255 px, which is over the rail
        on a 320 and a 360 phone: measured at 320 it ran 32..287 while the rail's buttons sit at 268..312, so the pill
        covered the heart. Narrow screens get the one-word label instead; the full sentence stays where it fits. */
-    const TXT_NARROW = { launchpad: 'Launchpad', passport: 'Badges', travel: 'Travel' };
+    const TXT_NARROW = { passport: 'Badges', travel: 'Travel' };
     let cur = '';
     b.onclick = () => { if (cur) setPanel(cur); };
     setInterval(() => {
@@ -9733,66 +9730,6 @@ function callInboxOpen(){if(!PAIR_UI_ON||!callInboxFound||DM.mode!=='inbox'||sta
 /* HUD v2: keep goal and landmark chips below the HUD even when its pills wrap */
 try { const hud = document.querySelector('.lk-hud'); if (hud) { const setH = () => document.documentElement.style.setProperty('--hud-h', Math.ceil(hud.getBoundingClientRect().bottom) + 'px'); setH(); if (window.ResizeObserver) new ResizeObserver(setH).observe(hud); addEventListener('resize', setH); } } catch (e) {}
 
-async function loadLaunchpad() {
-  const st = $('lp-status'), ul = $('lp-list'); st.textContent = 'Loading...';
-  try {
-    const d = await (await fetch('/api/montra/tokens')).json();
-    if (!d.tokens) throw new Error('no data');
-    ul.replaceChildren();
-    for (const t of d.tokens) {
-      const li = document.createElement('li'), a = document.createElement('a');
-      a.href = 'https://montramarkets.xyz/token/' + encodeURIComponent(t.address); a.target = '_blank'; a.rel = 'noopener noreferrer';
-      const n = document.createElement('strong'); n.textContent = t.name + ' (' + t.symbol + ')';
-      const m = document.createElement('span'); m.textContent = 'Paired with ' + (t.quote || 'HYPE') + ' · ' + t.holders + ' holders · ' + (typeof t.marketCapUsd === 'number' && isFinite(t.marketCapUsd) && t.marketCapUsd > 0 ? 'mc $' + Math.round(t.marketCapUsd).toLocaleString() : 'mc unavailable');
-      const w = document.createElement('em'); w.textContent = 'User-created, not endorsed';
-      a.append(n, m, w);
-      try { const mine = JSON.parse(localStorage.getItem('lp-yours') || '[]'); if (t.address && mine.some(x => String(x).toLowerCase() === String(t.address).toLowerCase())) { const y = document.createElement('b'); y.className = 'lp-yours'; y.textContent = 'Yours'; a.append(y); } } catch {} /* Dec 3: "Yours" tag for tokens launched from this device (MONTRA.md UX plan) - device-local record only, no server state */
-      li.append(a); ul.append(li);
-    }
-    st.textContent = d.tokens.length ? 'Live from Montra Markets. Names are chosen by creators.' : 'No launches yet.';
-  } catch { ul.replaceChildren(); st.textContent = 'Montra is not reachable right now. Try again soon.'; }
-}
-
-/* Launchpad form: pick what to launch for, prefill, draw the art in-game, sign with the player's own wallet. */
-(() => {
-  const f = document.getElementById('lp-form'); if (!f) return;
-  const kind = $('lp-kind'), nm = $('lp-name'), sy = $('lp-symbol'), ds = $('lp-desc'), ack = $('lp-ack'), go = $('lp-go'), msg = $('lp-msg');
-  const cityName = () => (CITY_DEFS[state.city] && CITY_DEFS[state.city].name) || 'Vagro';
-  const who = () => (state.account && state.account.name) || window.LW_PLAYER_NAME || 'Explorer';
-  function prefill() {
-    const k = kind.value, c = cityName(), w = who();
-    const t = { player: [w + ' the Explorer', w, 'The Vagro explorer ' + w + '. Made in the game.'], house: [w + "'s House", 'HOUSE', "A house in " + c + ' in the Vagro world.'], landmark: [(LANDMARK_NAMES[state.city] || c) + ' Landmark', c, 'The ' + c + ' landmark in the Vagro world.'], trail: [w + ' Passport Trail', 'TRAIL', 'Passport trail stamps collected by ' + w + ' in Vagro.'] }[k];
-    nm.value = t[0].slice(0, 32); sy.value = t[1].toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); ds.value = t[2].slice(0, 140);
-  }
-  kind.onchange = prefill; prefill();
-  ack.onchange = () => { go.disabled = !ack.checked; };
-  function drawArt(c) { const g = c.getContext('2d'); /* one painter for the live preview and the upload */
-    const gr = g.createLinearGradient(0, 0, 512, 512); gr.addColorStop(0, '#1b1410'); gr.addColorStop(1, '#07090b'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
-    g.strokeStyle = '#ff8a2a'; g.lineWidth = 10; g.strokeRect(24, 24, 464, 464); g.fillStyle = '#ffb15c'; g.font = '700 64px Georgia,serif'; g.textAlign = 'center';
-    const words = nm.value.split(' '); const lines = []; let cur = ''; for (const wd of words) { if ((cur + ' ' + wd).trim().length > 14) { lines.push(cur); cur = wd; } else cur = (cur + ' ' + wd).trim(); } lines.push(cur);
-    lines.slice(0, 3).forEach((l, i) => g.fillText(l, 256, 210 + i * 76)); g.fillStyle = '#f3d9a4'; g.font = '28px Georgia,serif'; g.fillText('$' + sy.value, 256, 440); g.fillStyle = '#8b949b'; g.font = '18px sans-serif'; g.fillText('VAGRO', 256, 478); }
-  const artCanvas = document.getElementById('lp-art');
-  const preview = () => { if (artCanvas) drawArt(artCanvas); };
-  nm.addEventListener('input', preview); sy.addEventListener('input', preview); kind.addEventListener('change', preview); preview(); /* live token art as you type */
-  function art() { return new Promise(res => { const c = document.createElement('canvas'); c.width = c.height = 512; drawArt(c); c.toBlob(res, 'image/png'); }); }
-  f.onsubmit = async e => {
-    e.preventDefault(); if (!ack.checked) return;
-    /* #1536 THE LAUNCH PATH FAILS CLOSED OFF ELYSIUM. montra-launch.js holds `CHAIN_ID = 99901` and talks to Montra's API, and the
-       launchpad is Elysium-only, so on any other chain this form must not reach the module at all. A gate rather than a repin: the
-       number in that module is right for the chain it belongs to, and the panel and towers are already decided to come out, at which
-       point this gate goes with them. Without it the empty feed hides a live path that would launch against the wrong chain. */
-    if (CHAIN.key !== 'elysium') { msg.textContent = 'The launchpad is Elysium only.'; return; }
-    go.disabled = true; msg.textContent = 'Starting...';
-    try {
-      const m = await loadChunk(import('/montra-launch.js'));
-      const r = await m.launchToken({ name: nm.value, symbol: sy.value, description: ds.value, imageBlob: await art() }, t => { msg.textContent = t; });
-      if (r.token) try { const mine = JSON.parse(localStorage.getItem('lp-yours') || '[]'); if (!mine.some(x => String(x).toLowerCase() === r.token.toLowerCase())) { mine.push(r.token); localStorage.setItem('lp-yours', JSON.stringify(mine.slice(-40))); } } catch {} /* tag it "Yours" in the list */
-      msg.replaceChildren(); const a = document.createElement('a'); a.href = 'https://montramarkets.xyz/token/' + encodeURIComponent(r.token || ''); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Launched. View your token on Montra'; msg.append(a);
-      loadLaunchpad();
-    } catch (err) { msg.textContent = String((err && err.shortMessage) || (err && err.message) || err).slice(0, 160); }
-    go.disabled = !ack.checked;
-  };
-})();
 
 /* Dec 4: minting as an in-game experience - emblem cards with real eligibility states (locked with progress, mintable, minted),
    original SVG emblems, mint celebration. Eligibility mirrors server BADGE_DEFS from the player's own record. */
