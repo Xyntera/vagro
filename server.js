@@ -1909,7 +1909,7 @@ const { makeAttestor } = require('./badge-attest.js');
    the same way the other boot-time guards here do. */
 const CHAIN = (() => {
   try { return require('./chain-config.js').active(); }
-  catch (e) { console.error(String((e && e.message) || e)); process.exit(1); }
+  catch (e) { console.error(describe(e)); process.exit(1); } /* every read of an unknown object's message goes through safe-read's describe, which is the repo's rule and what the suite enforces */
 })(); // one source of chain truth: chain id, RPC, explorer, contracts (chain-config.js)
 /* An env value still wins, and on the default chain an unset value still means "no contract": this must stay byte-identical
    in behaviour when VAGRO_CHAIN is unset, so the change can land with the flag off and change nothing in production. */
