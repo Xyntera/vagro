@@ -21,7 +21,8 @@ const harness = readFileSync(new URL('../ops/rig/stub-render.mjs', import.meta.u
    the read is delimited by code, not by a guessed length: from the button to the line that closes the row. */
 const starAt = app.indexOf("const fb = document.createElement('button'); fb.className = 'lk-mini lk-vm-act'");
 assert.ok(starAt > 0, 'the star button is still where this test expects it');
-const starEnd = app.indexOf('li.append(fb, more, extra);', starAt);
+/* #1541 the visible row is name + Mute now, and the star sits behind the disclosure, so the slice ends where the row is built */
+const starEnd = app.indexOf('li.append(mb, more, extra);', starAt);
 assert.ok(starEnd > starAt, 'and the row still ends where this test expects it');
 const star = app.slice(starAt, starEnd);
 assert.ok(/refuse\('Could not send that request\. Try again\.', 'friend'\)/.test(star), 'the send failure floats: ' + star.slice(0, 120));
