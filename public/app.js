@@ -1910,6 +1910,14 @@ function armShareSlot(now) {
    The stamp half goes the same way: the server accepts a stamp in any city the player is standing in, so the goal is reachable in
    a label-only district - it was the client's guidance that was missing, not the goal. */
 function goalOffered() { return true; }
+/* #1530 A DATE ON ONE LINE, IN WORDS. The panel printed the server's `2026-12-30` raw, and at phone width it broke after the second
+   hyphen - "2026-12-" on one line, "30" on the next - which reads as a typo rather than a date. A day label is a thing a player
+   parses, so it is written the way a player parses it, and the month name has no hyphen in it to break at. */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function dayLabel(d) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+  return m && MONTHS[Number(m[2]) - 1] ? Number(m[3]) + ' ' + MONTHS[Number(m[2]) - 1] + ' ' + m[1] : String(d || '');
+}
 /* #1524 what the panel says instead of hiding the social row: the truth about the city, once, on the line under the rows. */
 function goalAloneNote() {
   try { return (state._online || 1) >= 2 ? '' : ' Nobody else is in this city right now; a chat you send is still kept for the next player.'; }
@@ -2131,7 +2139,7 @@ function renderGoals() {
     }
     const sub = $('goals-sub');
     if (sub) sub.textContent = (srv.rows.length === 1 ? 'One goal today' : (GOAL_COUNT_WORDS[srv.rows.length] || String(srv.rows.length)) + ' goals today')
-      + '. Counted on the server for ' + srv.day + '. No points are paid for these, they are for fun.' + goalAloneNote();
+      + '. Counted on the server for ' + dayLabel(srv.day) + '. No points are paid for these, they are for fun.' + goalAloneNote();
     return;
   }
   const s = goalState(); ul.replaceChildren();
@@ -2746,7 +2754,10 @@ async function friendsRender(force) {
   /* #1523 THE WORD "FRIEND" MEANS THE SERVER RELATIONSHIP NOW, so this list cannot also be called Friends: it is a set of rows saved
      on this device, some of them from before the star sent requests, and none of them an agreement by the person listed. It says what
      it is, and it says that it is not the other thing. */
-  const head = document.createElement('p'); head.className = 'lk-sub'; head.textContent = 'Starred';
+  /* #1530 SEEN ON A SCREEN, NOT JUST IN A TEST: with the head styled as `lk-sub` the word Starred sat in the same grey as the
+     sentence under it, so the block read as one paragraph and a player had no way to see where the list began. It is a section
+     label, so it is drawn as one. */
+  const head = document.createElement('p'); head.className = 'lk-eyebrow'; head.style.margin = '14px 0 2px'; head.textContent = 'Starred';
   const note = document.createElement('p'); note.className = 'lk-sub'; note.textContent = 'Saved on this device. This is not a friend request, and the person listed was not told.';
   const ul = document.createElement('ul'); ul.className = 'lk-voice-list';
   const rows = await Promise.all(ids.slice(0, 30).map(async id => { let r = null; try { r = await boundedRead('/near?id=' + encodeURIComponent(id)); } catch {} return [id, r && r.city ? r : null]; }));
