@@ -1903,7 +1903,14 @@ function publicPlayer(p) {
 /* ---- Season 1: founder numbers, daily drop, public season board (Dec 2). Points only: no payouts, no on-chain spend. ---- */
 const state_transit_guard = b => Boolean(b && b.y > 3); // airborne/flight pings never claim
 const { makeAttestor } = require('./badge-attest.js');
-const CHAIN = require('./chain-config.js').active(); // one source of chain truth: chain id, RPC, explorer, contracts (chain-config.js)
+/* #1537 A BAD CHAIN NAME MUST FAIL THE RELEASE, NOT CYCLE THE DYNO. `active()` throws with the valid list on an unknown value, and
+   that throw lands in the uncaughtException handler below, which logs and exits ZERO - the file's own header calls that out: a dyno
+   that exits zero is a clean stop, so a typo in VAGRO_CHAIN would look like a normal restart with the app down. Exit 1 explicitly,
+   the same way the other boot-time guards here do. */
+const CHAIN = (() => {
+  try { return require('./chain-config.js').active(); }
+  catch (e) { console.error(String((e && e.message) || e)); process.exit(1); }
+})(); // one source of chain truth: chain id, RPC, explorer, contracts (chain-config.js)
 /* An env value still wins, and on the default chain an unset value still means "no contract": this must stay byte-identical
    in behaviour when VAGRO_CHAIN is unset, so the change can land with the flag off and change nothing in production. */
 const chainAddr = (envVal, profVal) => /^0x[0-9a-fA-F]{40}$/.test(envVal || '') ? envVal : (CHAIN.key === 'elysium' ? '' : (profVal || ''));
