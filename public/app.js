@@ -866,6 +866,17 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) silen
 const toastHome=$('toasts').parentElement;
 function pushToast(text, key, deco, kind) {
   if (key) document.querySelectorAll('#toasts .lk-toast[data-key="' + key + '"]').forEach(n => n.remove());
+  /* #1546 the stack sits above the composer while the chat panel is open: centred at its old height it covered the input and the
+     player's own words, which is the one thing a refusal must not hide. Measured at draw time, cleared for every other panel. */
+  try {
+    const t = $('toasts'), inp = $('chat-input');
+    const over = state.panel === 'chat' && inp && inp.getBoundingClientRect().top > 0;
+    t.classList.toggle('lk-over-composer', !!over);
+    /* BELOW the input, not above it: the space above the composer is the quick-send chips, which are tappable, and a refusal must not
+       sit on a control. Under the field it covers only the room's help text, which is static and says nothing the refusal needs. */
+    if (over) { t.style.top = Math.round(inp.getBoundingClientRect().bottom + 8) + 'px'; t.style.bottom = 'auto'; }
+    else { t.style.top = ''; t.style.bottom = ''; }
+  } catch (e) { /* a placement is never worth an error */ }
   const el = document.createElement('div');
   el.className = 'lk-toast' + (deco ? ' lk-deco' : '') + (key === 'welcome-back' ? ' lk-quiet' : ''); el.textContent = text; if (key) el.dataset.key = key; /* #386 the welcome line is a greeting, not an instruction: visibly lighter than the mission pill */
   $('toasts').appendChild(el); while ($('toasts').children.length > 3) $('toasts').firstChild.remove();

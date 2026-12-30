@@ -67,3 +67,37 @@ test('#1529 a token issued from the city the player has left cannot be spent', a
     } finally { await second.stop(); }
   } finally { try { fs.rmSync(DATA, { force: true }); } catch {} }
 });
+
+/* #1545 THE CONTROL THAT MAKES THE REFUSAL MEAN WHAT THE FILE SAYS. The case above proves a token issued from a city the player has
+   left is refused - but on its own it cannot tell that refusal apart from ANY token being invalid after a restart: a nonce reset, a
+   new process dropping an in-memory table, a store that re-reads its keys differently. The file's own comment says the `at` field is
+   null "because a reboot is exactly when that is empty", which is the same admission. So: the same journey, the same reboot, the
+   store UNTOUCHED - and the token must be accepted. Without this, the refusal above is consistent with the feature being broken. */
+test('#1545 a token survives the same reboot when the city has not moved', async () => {
+  const DATA = '/tmp/lk-1529-control-' + process.pid + '.json';
+  try { fs.rmSync(DATA, { force: true }); } catch {}
+  const post = (B, p, body) => fetch(B + '/api/players/' + p.id + '/ping', { method: 'POST', headers: p.auth, body: JSON.stringify(Object.assign({ tz: 330, x: 0, z: 0 }, body)) }).then((r) => r.json());
+  try {
+    const first = await boot(DATA);
+    let p, tok, here;
+    try {
+      const b = await fetch(first.B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'Stay' + Math.random().toString(36).slice(2, 7), district: 'none', adult: true, tz: 330 }) }).then((r) => r.json());
+      p = { id: b.player.id, auth: Object.assign({ authorization: 'Bearer ' + b.token }, J) };
+      here = b.player.city;
+      await post(first.B, p, { city: here });
+      tok = await fetch(first.B + '/api/travel', { method: 'POST', headers: p.auth, body: JSON.stringify({ playerId: p.id, to: 'athens' }) }).then((r) => r.json());
+      assert.ok(tok.token, 'the journey is issued: ' + JSON.stringify(tok).slice(0, 140));
+    } finally { await first.stop(); }
+
+    /* NO EDIT TO THE STORE: the same file, the same player, the same city. Only the process is new. */
+    const second = await boot(DATA);
+    try {
+      const spent = await post(second.B, p, { city: 'athens', travel: tok.token });
+      /* the reply only says `positionAccepted` when it REFUSES - an accepted step is silent about it, so the control asserts the
+         absence of the refusal and then the thing that matters: where the server now says the player is. */
+      assert.notEqual(spent.positionAccepted, false, 'a token issued from the city the player is still in is not refused after a reboot: ' + JSON.stringify(spent).slice(0, 240));
+      const now = await fetch(second.B + '/api/players/' + p.id, { headers: p.auth }).then((r) => r.json());
+      assert.equal(now.player.city, 'athens', 'and the player arrived: ' + now.player.city);
+    } finally { await second.stop(); }
+  } finally { try { fs.rmSync(DATA, { force: true }); } catch {} }
+});
