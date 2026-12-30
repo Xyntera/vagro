@@ -973,10 +973,10 @@ async function initPostgres(databaseUrl) {
       return (r.rows[0] && r.rows[0].n) || 0;
     },
     /* #1508 EVERY CONDITION IS IN THE WHERE, so a token cannot be spent twice, redirected, shared, or used after the stored city has
-       moved. THE `from_city` TERM IS ENFORCED BUT NOT DRIVEN: nothing in the API can move the stored city without a token today, so the
-       state it guards needs a repair, a rollback or a future route. IF ANY PATH THAT MOVES THE STORED CITY WITHOUT A TOKEN IS EVER
-       ADDED, DRIVE THIS CHECK IN THE SAME CHANGE - a check that is enforced and never driven survives a refactor that breaks it, and the
-       refactor is invisible. */
+       moved. THE `from_city` TERM IS NOW DRIVEN: #1529 issues a journey, moves the stored city in the store's own file the way a repair
+       or a rollback would, reboots, and spends the old token - refused, with the player's city unchanged. It was written because the
+       state it guards is only reachable by a repair, a rollback or a future route, and a check that is enforced and never driven
+       survives a refactor that breaks it, invisibly. IF A PATH THAT MOVES THE STORED CITY WITHOUT A TOKEN IS ADDED, drive it here too. */
     async travelTokenUse(id, token, from, to) {
       const r = await pool.query(`UPDATE travel_tokens SET used_at = now() WHERE token=$1 AND player_id=$2 AND from_city=$3 AND to_city=$4 AND used_at IS NULL AND expires_at > now() AND arrives_at <= now() RETURNING token`, [token, id, from, to]);
       return r.rowCount > 0;
