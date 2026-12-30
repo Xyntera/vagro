@@ -1231,6 +1231,14 @@ function initThree() {
       return true;
     } catch (e) { window.__captureRosterErr = String((e && e.message) || e); return false; }
   };
+  /* #1533 A CAPTURE-ONLY SEAM FOR THE DAY'S GOAL MARKER. The marked row only exists while the HUD is holding a goal, which a reply
+     fixture cannot produce - so the one row that says TODAY had never been photographed. This sets the held key and repaints the
+     panel; inert without ?capture, it cannot write a row or send a request, and the HUD's own pick logic may clear the key again
+     (it releases a held goal that is done or no longer offered), which is the behaviour being photographed rather than a bug. */
+  if (new URLSearchParams(location.search).has('capture')) window.__captureGoal = (key) => {
+    try { state._dailyKey = key ? String(key) : null; if (state.panel === 'goals') renderGoals(); return state._dailyKey; }
+    catch (e) { window.__captureGoalErr = String((e && e.message) || e); return false; }
+  };
   // Pause local simulation while the renderer has no usable graphics context.
   const recovery=document.createElement('section');recovery.id='graphics-recovery';recovery.hidden=true;recovery.setAttribute('role','status');recovery.setAttribute('aria-live','polite');
   recovery.innerHTML='<strong>Graphics paused</strong><p>Waiting for the picture to return. Movement is paused. Keep this tab open to keep session-only finds.</p>';
@@ -2144,7 +2152,12 @@ function renderGoals() {
   const srv = state._serverGoals;
   if (srv && Array.isArray(srv.rows) && srv.rows.length) {
     ul.replaceChildren();
-    const feat = (state._dailyKey && srv.rows.some(r => r.key === state._dailyKey)) ? state._dailyKey : null;
+    /* #1534 THE MARKER SAYS WHAT THE DAY IS ABOUT, SO IT NEVER SITS ON A FINISHED ROW. The HUD already releases a held goal the
+       moment it is done (the pick clears `_dailyKey`), but the panel did not, so for the tick between finishing the day's goal and
+       the HUD letting go, the last row of a finished day carried a struck-through label, an orange Done and an orange TODAY stacked
+       in the same corner. Found by photographing the states no account reaches: the all-done day with the marker set. One rule, read
+       in the same place the HUD reads it. */
+    const feat = (state._dailyKey && srv.rows.some(r => r.key === state._dailyKey && !r.done)) ? state._dailyKey : null;
     for (const g of srv.rows) {
       const li = document.createElement('li'); li.className = 'gl-item' + (g.done ? ' is-done' : '') + (g.key === feat ? ' is-today' : '');
       const t = document.createElement('span'); t.textContent = g.label;
@@ -2169,7 +2182,9 @@ function renderGoals() {
   /* #1348 the marker is the slot's own answer, not a second computation of it. The slot holds a goal (#309) and only falls back
      to the rotation, so recomputing here disagreed in the two cases that matter: a held goal with progress when company
      arrives, and a tab left open past midnight. Two surfaces describing the same day must not be able to disagree. */
-  const feat = (state._dailyKey && offeredKeys.has(state._dailyKey)) ? state._dailyKey : (pick ? pick[0] : null);
+  const heldGoal = state._dailyKey ? GOALS.find(g => g[0] === state._dailyKey) : null;
+  const heldDone = !!(heldGoal && (Math.min(s.n[heldGoal[0]] || 0, heldGoal[2])) >= heldGoal[2]);
+  const feat = (state._dailyKey && !heldDone && offeredKeys.has(state._dailyKey)) ? state._dailyKey : (pick ? pick[0] : null); /* #1534 a finished row is never marked, on either branch */
   let drawn = 0; /* #1408 the header counts the rows this panel draws, not the offered set: a goal that is done keeps its row
      after company leaves (#1366), so the offered count and the list disagreed by one in exactly the state that rule exists for -
      four offered, five rows, "Four small things to do today" over a list of five. One number, written where the rows are. */
