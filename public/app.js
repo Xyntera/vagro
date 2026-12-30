@@ -908,7 +908,10 @@ function pushToast(text, key, deco, kind) {
    answer from stay open while the player is in them, so `deco: true` meant the sentence was created and then hidden every time: a
    sound with no words, on the one path where the player cannot work out why. Decorative stays for what nobody asked for - a hint, a
    nudge, a background note. The third argument is accepted and ignored so a stale call site cannot bring the bug back. */
-function refuse(text, key, _deco) { pushToast(text, key, false, 'refusal'); }
+/* #1550 TWO PARAMETERS, because that is what every caller passes and what the body uses. It took a third it ignored, kept alive by
+   a test that called three "by design" - and a parameter named _deco tells the next reader that decoration is a thing a refusal
+   can choose, which is the misreading #1540 closed at every call site. The signature now says what refuse does. */
+function refuse(text, key) { pushToast(text, key, false, 'refusal'); }
 /* #1386 what to say when a call fails. A 4xx carries the server's own sentence and that is the useful one; a 5xx or a network
    failure does not, and api()'s fallback message when the body has no error is literally "api 422", which is not a sentence
    for a player. One rule, used everywhere a refusal follows an api() call. */
@@ -1354,14 +1357,22 @@ function goalState() { try { const s = JSON.parse(localStorage.getItem('vagro.go
    fire and forget: a measurement never blocks the line, and a failed write is not retried, because a missing sample is better than
    a session that stutters on telemetry. */
 const _sessGoalSent = new Set();
+/* #1549 THE OFFER WAS LOGGED ONLY IF THE TOKEN WON THE RACE. This returned nothing and dropped the event whenever the token was
+   not there yet, while the caller advanced its held goal regardless - so the draw that happened before the account arrived was
+   never logged and never retried, and the session's offer was lost for good. Measured on the funnel: 2 sessions recorded an
+   offer against 502 rows, while 89 of those rows recorded reaching a goal, which is the same route, the same token and the same
+   helper. It now answers whether the event is recorded (true) or still owed (false), so the caller can hold its state and the
+   next draw tries again. A write that LEFT and failed is still not retried: one missing sample beats a session that stutters on
+   telemetry, and the distinction is whether the request was ever handed to api(). */
 function logSessionGoal(field, goal) {
   try {
-    if (!state.account || !state.account.token) return;
+    if (!state.account || !state.account.token) return false;
     const k = field + ':' + (goal || '');
-    if (_sessGoalSent.has(k)) return;
+    if (_sessGoalSent.has(k)) return true;
     _sessGoalSent.add(k);
     api('/players/' + state.account.playerId + '/session-goal', { method: 'POST', body: JSON.stringify({ field, goal: goal || null }) }).catch(() => {});
-  } catch (e) { /* never let telemetry throw into the frame */ }
+    return true;
+  } catch (e) { return false; /* never let telemetry throw into the frame */ }
 }
 let _goalsFast = null, _goalsFastT = 0; /* #354 missionStep() runs every frame and now needs the collect count, so read the goals once per half second instead of once per frame */
 /* #1477 DID A GOAL GET FINISHED IN THE PLAYER'S OWN DAY. The day's goal counts live in localStorage keyed by the local day
@@ -2098,7 +2109,9 @@ function syncDailyLine() {
   const n = Math.min(s.n[pick[0]] || 0, pick[2]);
   /* #1433 the goal this session was given, and every change of it: `offered` keeps the latest goal, `changed` the last moment it
      moved. Written where the line is drawn, so what is logged is what was on screen. */
-  if (state._sessGoal !== pick[0]) { logSessionGoal(state._sessGoal ? 'changed' : 'offered', pick[0]); state._sessGoal = pick[0]; }
+  /* #1549 the hold moves only when the log landed, so an event the helper could not send yet is offered again on the next
+     draw instead of being marked as done. The label and the count are drawn either way: telemetry never holds the line. */
+  if (state._sessGoal !== pick[0]) { if (logSessionGoal(state._sessGoal ? 'changed' : 'offered', pick[0])) state._sessGoal = pick[0]; }
   const lab = $('daily-label'), cnt = $('daily-count');
   if (lab && lab.textContent !== pick[1]) lab.textContent = pick[1];
   /* #581 the count without the direction is the bug, not the count. Measured on a fresh player: from 37 s to the end of a
