@@ -18,6 +18,10 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+/* #1477g A DRIVER THAT JOINS WITHOUT A MARKER IS A FAILURE, NOT A DEFAULT. This one joins a throwaway dev store, so no production
+   account exists to mark - but the rule is written for the file, not for today's base URL: the day someone points this at another
+   base, the marker has to already be on the wire. It costs one header set and it keeps the check meaningful. */
+import { markHeaders } from './lib/mark.mjs';
 
 const ROOT = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 const SURFACES = process.argv.slice(2).filter((a) => !a.startsWith('-'));
@@ -108,6 +112,8 @@ async function onPaused(p) {
 }
 
 await S('Page.enable'); await S('Runtime.enable'); await S('Network.enable');
+const TAG = 'sr' + Date.now().toString(36).slice(-5);
+await S('Network.setExtraHTTPHeaders', { headers: markHeaders(TAG) });
 await S('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 2, mobile: true });
 await S('Page.addScriptToEvaluateOnNewDocument', { source: 'try{localStorage.setItem("lk.friends",' + JSON.stringify(JSON.stringify(DEVICE_FRIENDS)) + ');}catch(e){}' });
 await S('Fetch.enable', { patterns: [{ urlPattern: '*/api/players/*' }, { urlPattern: '*/api/near*' }] });
