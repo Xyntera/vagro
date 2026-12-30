@@ -176,14 +176,18 @@ if (SURFACES.includes('star')) {
   await evaluate('document.querySelector("#friends-sheet .fr-x")?.click()');   /* the sheet above stays on top otherwise */
   await sleep(300);
   const roster = await evaluate('window.__captureRoster && window.__captureRoster([{id:"p_peer_nadia",name:"Nadia"},{id:"p_peer_ravi",name:"Ravi"},{id:"p_peer_sam",name:"Sam"}])');
-  if (!roster) { console.error('stub-render: the capture-only roster hook is missing (window.__captureRoster)'); process.exit(3); }
+  if (!roster) {
+    const why = await evaluate('typeof window.__captureRoster + " / " + (window.__captureRosterErr || "no error recorded")');
+    console.error('stub-render: the capture-only roster hook did not take: ' + why);
+    process.exit(3);
+  }
   await evaluate('document.getElementById("btn-voice")?.click()');
   await sleep(1200);
   const stars = await evaluate('document.querySelectorAll("#voice-list .lk-mini").length');
   const clicked = await evaluate(`(() => {
     const rows = [...document.querySelectorAll('#voice-list .lk-vm')];
     let n = 0;
-    for (const r of rows) { const b = [...r.querySelectorAll('button')].find(x => /Friend|Requested/.test(x.textContent)); if (b) { b.click(); n++; } }
+    for (const r of rows) { const b = [...r.querySelectorAll('button')].find(x => /Add friend|Friend|Requested/.test(x.textContent)); if (b) { b.click(); n++; } }
     return n;
   })()`);
   /* #1530 THE FRAME HAS TO BE TAKEN BEFORE THE NEXT RENDER. The roster is repainted by the app's own voice state, and a repaint with
