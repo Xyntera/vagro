@@ -391,6 +391,11 @@ async function initPostgres(databaseUrl) {
      drop of that shape. Written on the same paths as the other marks: the refusal where the server refuses, the ack where the
      client acks. */
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS ping_refused int not null default 0, ADD COLUMN IF NOT EXISTS ping_acked_at timestamptz`);
+  /* #1563 WHAT THE PILL WAS SAYING WHEN EACH MARK HAPPENED. The funnel records the daily line's goal (`goal_offered`) but not the
+     mission step, and the step is the surface that actually tells a player what to do for the first minutes - so every real
+     player's first two minutes were invisible and the only way to see them was a rig. One text column per mark, written from the
+     single `touch()` that already writes the mark, so the two cannot drift apart. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS step_at_move text, ADD COLUMN IF NOT EXISTS step_at_collect text, ADD COLUMN IF NOT EXISTS step_at_stamp text, ADD COLUMN IF NOT EXISTS step_at_play text`);
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS last_screen text, ADD COLUMN IF NOT EXISTS last_ping_at timestamptz, ADD COLUMN IF NOT EXISTS ended_at timestamptz, ADD COLUMN IF NOT EXISTS previous_session_exists boolean not null default false`);
   /* #1462s THE CARD'S OWN MARKS. The client has sent next_thing_seen / next_thing_tapped / next_thing_go_failed since #1462 and
      the route accepted only offered/changed/reached/greeted, so every one of them answered 400 `unknown field` and the client
@@ -890,7 +895,7 @@ async function initPostgres(databaseUrl) {
     },
     async markSessionGoal(playerId, sid, field, goal) {
       const sk = playerId + ':' + String(sid || '').slice(0, 24);
-      const col = { offered: 'goal_offered', changed: 'goal_changed_at', reached: 'goal_reached', greeted: 'greeted_at', acked: 'ping_acked_at' }[field];
+      const col = { offered: 'goal_offered', changed: 'goal_changed_at', reached: 'goal_reached', greeted: 'greeted_at', acked: 'ping_acked_at', step_firstMoveMs: 'step_at_move', step_firstCollectMs: 'step_at_collect', step_firstStampMs: 'step_at_stamp', step_firstPlayMs: 'step_at_play' }[field];
       /* #1462s the card's three marks, each its own column: `next_thing_tapped` means the button RAN (#1462e), so it cannot share
          a column with the press that reached nothing. */
       if ({ next_thing_seen: 1, next_thing_tapped: 1, next_thing_go_failed: 1 }[field]) {
@@ -898,6 +903,9 @@ async function initPostgres(databaseUrl) {
       }
       if (!col) return 'rejected';
       if (field === 'offered') return pool.query('UPDATE funnel_sessions SET goal_offered=$3, goal_offered_at=COALESCE(goal_offered_at, now()) WHERE session_id=$1 AND player_id=$2', [sk, playerId, String(goal || '').slice(0, 24)]);
+      /* #1563 the step fields hold a STEP NAME, not a goal key, so they are validated against the mission's own vocabulary and
+         written as text. `none` is a real answer: the pill had handed the screen to the daily goals. */
+      if (/^step_/.test(field)) return pool.query(`UPDATE funnel_sessions SET ${col}=$3 WHERE session_id=$1 AND player_id=$2`, [sk, playerId, String(goal || 'none').slice(0, 16)]);;
       if (field === 'reached') return pool.query('UPDATE funnel_sessions SET goal_reached=$3 WHERE session_id=$1 AND player_id=$2', [sk, playerId, String(goal || '').slice(0, 24)]);
       return pool.query(`UPDATE funnel_sessions SET ${col}=now() WHERE session_id=$1 AND player_id=$2`, [sk, playerId]);
     },
@@ -2629,11 +2637,15 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       if (!hit(sessionGoalRate, player.id, Date.now(), 60000, 30)) return send(res, 429, { error: 'too many session-goal writes' });
       const body = await readBody(req);
       const field = String(body.field || '');
-      if (!['offered', 'changed', 'reached', 'greeted', 'acked', 'next_thing_seen', 'next_thing_tapped', 'next_thing_go_failed'].includes(field)) return send(res, 400, { error: 'unknown field' });
+      if (!['offered', 'changed', 'reached', 'greeted', 'acked', 'step_firstMoveMs', 'step_firstCollectMs', 'step_firstStampMs', 'step_firstPlayMs', 'next_thing_seen', 'next_thing_tapped', 'next_thing_go_failed'].includes(field)) return send(res, 400, { error: 'unknown field' });
       /* #1434 AN ENUM, NOT A STRING. Slicing to 24 characters stored whatever a request claimed - `<svg onload=alert(1)>` fits
          in 22 - so the column could record a goal the game never offers. The five keys are the whole vocabulary. */
       const goal = body.goal == null ? null : String(body.goal);
-      if (goal !== null && !SESSION_GOALS.includes(goal)) return send(res, 400, { error: 'unknown goal' });
+      /* #1563 a step field carries a mission step, and the four steps plus `none` are the whole vocabulary - the same enum
+         discipline the goal keys get, so the column cannot record a step the mission never has. */
+      const STEPS = ['stamp', 'trail', 'collect', 'traveler', 'none'];
+      if (/^step_/.test(field)) { if (goal !== null && !STEPS.includes(goal)) return send(res, 400, { error: 'unknown step' }); }
+      else if (goal !== null && !SESSION_GOALS.includes(goal)) return send(res, 400, { error: 'unknown goal' });
       let wrote = 0, failed = false;
       try { const r = await store.markSessionGoal(player.id, SID_OF(req), field, goal); wrote = (r && Number(r.rowCount)) || 0; } catch { failed = true; /* a measurement never fails a session, but it does have to say so */ }
       /* #1434 ZERO IS NOT SUCCESS. A write that matched no row - a session the funnel never opened, or a stale sid - answered

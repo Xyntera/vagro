@@ -28,7 +28,7 @@ test('the refusal path records it on the session row', () => {
 });
 
 test('the ack is written through the route the client already uses', () => {
-  assert.match(server, /'reached', 'greeted', 'acked', 'next_thing_seen'/, 'the route accepts the field');
+  assert.match(server, /'acked',/, 'the route accepts the acked field');
   assert.match(server, /acked: 'ping_acked_at'/, 'and the store maps it to its own column');
   assert.match(app, /state\._pingAckGen = g; state\.apiDown = false; logSessionGoal\('acked', null\)/,
     'the client logs the moment the city generation is acked');
