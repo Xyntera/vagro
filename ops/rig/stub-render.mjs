@@ -49,7 +49,13 @@ const PING = {
     ],
   },
 };
-const FRIEND_REQUEST = { ok: true, status: 'requested', name: 'Nadia', handle: 'nadia' };
+/* the star's three answers, keyed by the name in the request body: a request sent, a relationship that already exists, and a refusal -
+   the third is the one a player sees when something goes wrong, and nobody has ever looked at it */
+const FRIEND_ANSWERS = {
+  Nadia: { code: 200, body: { ok: true, status: 'requested', name: 'Nadia' } },
+  Ravi: { code: 200, body: { ok: true, status: 'friends', name: 'Ravi' } },
+  Sam: { code: 500, body: { error: 'the server could not save that' } },
+};
 
 /* the device list the Starred panel draws: rows saved on this device, which are not friend requests */
 const DEVICE_FRIENDS = { p_local_1: 'Nadia', p_local_2: 'Ravi' };
@@ -107,7 +113,12 @@ async function onPaused(p) {
   const url = p.request.url;
   const body = (obj) => ({ requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(obj)).toString('base64') });
   if (/\/api\/players\/[^/]+\/ping/.test(url)) { pings++; return S('Fetch.fulfillRequest', body(PING)); }
-  if (/\/friend-request$/.test(url)) return S('Fetch.fulfillRequest', body(FRIEND_REQUEST));
+  if (/\/friend-request$/.test(url)) {
+    let who = '';
+    try { who = (JSON.parse(p.request.postData || '{}').name || '').trim(); } catch {}
+    const a = FRIEND_ANSWERS[who] || { code: 200, body: { ok: true, status: 'requested' } };
+    return S('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: a.code, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(a.body)).toString('base64') });
+  }
   return S('Fetch.continueRequest', { requestId: p.requestId });
 }
 
@@ -149,12 +160,43 @@ if (!SURFACES.length || SURFACES.includes('goals')) {
   results.push({ surface: 'goals', file: await shoot('goals'), rows, sub: sub.slice(0, 200) });
 }
 if (!SURFACES.length || SURFACES.includes('starred')) {
+  /* #1530 the people sheet: the server's list above, this device's below. It opens from the menu, which is where a player finds it. */
   await evaluate('document.getElementById("btn-goals")?.click()');
+  await evaluate('document.getElementById("btn-menu")?.click()');
+  await sleep(600);
+  await evaluate('document.getElementById("mmenu-friends")?.click()');
+  await sleep(1500);
+  const sheet = await evaluate('(document.getElementById("friends-sheet")||{}).innerText || ""');
+  if (!/Starred/.test(sheet)) { console.error('stub-render: the Starred section did not render in the people sheet: ' + JSON.stringify(sheet)); process.exit(3); }
+  results.push({ surface: 'starred', file: await shoot('starred'), text: sheet.slice(0, 400) });
+}
+
+if (SURFACES.includes('star')) {
+  /* #1530 THE STAR'S THREE STATES, through the capture-only roster hook: it sets what the renderer reads and sends nothing. */
+  await evaluate('document.querySelector("#friends-sheet .fr-x")?.click()');   /* the sheet above stays on top otherwise */
+  await sleep(300);
+  const roster = await evaluate('window.__captureRoster && window.__captureRoster([{id:"p_peer_nadia",name:"Nadia"},{id:"p_peer_ravi",name:"Ravi"},{id:"p_peer_sam",name:"Sam"}])');
+  if (!roster) { console.error('stub-render: the capture-only roster hook is missing (window.__captureRoster)'); process.exit(3); }
   await evaluate('document.getElementById("btn-voice")?.click()');
-  await sleep(2500);
-  const box = await evaluate('(document.getElementById("friends-box")||{}).innerText || ""');
-  if (!box.trim()) { console.error('stub-render: the Starred panel drew nothing: ' + JSON.stringify(box)); process.exit(3); }
-  results.push({ surface: 'starred', file: await shoot('starred'), text: box.slice(0, 300) });
+  await sleep(1200);
+  const stars = await evaluate('document.querySelectorAll("#voice-list .lk-mini").length');
+  const clicked = await evaluate(`(() => {
+    const rows = [...document.querySelectorAll('#voice-list .lk-vm')];
+    let n = 0;
+    for (const r of rows) { const b = [...r.querySelectorAll('button')].find(x => /Friend|Requested/.test(x.textContent)); if (b) { b.click(); n++; } }
+    return n;
+  })()`);
+  /* #1530 THE FRAME HAS TO BE TAKEN BEFORE THE NEXT RENDER. The roster is repainted by the app's own voice state, and a repaint with
+     no session clears it - two seconds of waiting was enough to photograph an empty panel. Shoot while the states are on screen. */
+  await sleep(500);
+  /* the roster can sit below the panel's fold: bring it into view before the frame, or the screenshot is of the panel's top */
+  const visible = await evaluate(`(() => { const l = document.getElementById('voice-list'); if (!l) return 'no-list'; l.scrollIntoView({ block: 'center' }); const r = l.getBoundingClientRect(); const cs = getComputedStyle(l); return JSON.stringify({ h: Math.round(r.height), top: Math.round(r.top), display: cs.display, vis: cs.visibility, kids: l.children.length }); })()`);
+  await sleep(300);
+  const labels = await evaluate('[...document.querySelectorAll("#voice-list .lk-mini")].map(b => b.textContent).join(" | ")');
+  const file = await shoot('star');
+  if (!clicked) { console.error('stub-render: no star buttons found in the roster (' + stars + ' mini buttons)'); process.exit(3); }
+  const toasts = await evaluate(`(() => [...document.querySelectorAll('#toasts .lk-toast')].map(t => { const r = t.getBoundingClientRect(); const cs = getComputedStyle(t); return { text: t.textContent.slice(0,80), top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height), z: cs.zIndex, opacity: cs.opacity }; }))()`);
+  results.push({ surface: 'star', file, clicked, labels, roster, visible, toasts });
 }
 
 console.log(JSON.stringify(results, null, 1));
