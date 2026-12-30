@@ -36,6 +36,10 @@ assert.match(server, /const mark = \(k, v, sq\) =>/, 'and the helper threads it'
 
 /* 4. THE COLUMN EXISTS ON BOTH TABLES, or the guard compares against nothing on a fresh database. */
 assert.match(server, /ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS collected_seq int not null default 0/, 'arrivals');
-assert.match(server, /ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`\)/, 'funnel_sessions');
+/* the table has to be named in the assertion, not just the column: the first version matched the arrivals statement and stayed
+   green while funnel_sessions had no such column in production, which is how a silent twelve-minute write failure got through. */
+assert.match(server, /ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS collected_seq int not null default 0/, 'funnel_sessions has the column, named in its own statement');
+const seqAlters = server.match(/ALTER TABLE \w+ ADD COLUMN IF NOT EXISTS collected_seq/g) || [];
+assert.equal(seqAlters.length, 2, 'and exactly once per table, so a duplicate on one table cannot hide a missing other: ' + seqAlters.join(' | '));
 
 console.log('1571 collected: ordered by the report, not by the value');
