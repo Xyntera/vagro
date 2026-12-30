@@ -43,7 +43,9 @@ assert.ok(/sfxNo\(\)/.test(body), 'through the refusal note');
 assert.equal((app.match(/sfxNo\(\)/g) || []).length, 2, 'still exactly one call site: the definition and this branch');
 
 /* the helper is the same thing, written once */
-assert.ok(/function refuse\(text, key, deco\) \{ pushToast\(text, key, deco, 'refusal'\); \}/.test(app), 'refuse delegates to the kind');
+/* #1540 a refusal answers a tap, so it is never decorative: the third argument is accepted and ignored. The delegation this line
+   guards is intact - refuse still hands the kind through to the one place that draws a toast. */
+assert.ok(/function refuse\(text, key, _deco\) \{ pushToast\(text, key, false, 'refusal'\); \}/.test(app), 'refuse delegates to the kind, and never as decoration');
 
 /* the refusal lines that were outside the word list now carry the kind */
 const lines = [

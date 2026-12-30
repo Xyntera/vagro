@@ -39,8 +39,12 @@ function tree(distNewer) {
 }
 
 function run(root) {
+  /* NODE_OPTIONS is cleared: the gate runs the suite with an --import of its own support module, and that path is relative to the
+     gate's tree - inherited into this child it fails to resolve and the harness never runs. The guard is the subject here, not the
+     runner's harness. */
+  const env = Object.assign({}, process.env); delete env.NODE_OPTIONS;
   return spawnSync(process.execPath, [path.join(root, 'ops', 'rig', 'stub-render.mjs'), SURFACE], {
-    cwd: root, encoding: 'utf8', timeout: 30000,
+    cwd: root, env, encoding: 'utf8', timeout: 30000,
   });
 }
 

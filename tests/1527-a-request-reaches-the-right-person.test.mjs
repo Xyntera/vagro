@@ -68,6 +68,18 @@ test('#1527 a shared name sends nothing, a unique one reaches its player', async
     const inboxA2 = await fetch(B + '/api/players/' + twinA.id + '/friends', { headers: { authorization: 'Bearer ' + twinA.token } }).then((r) => r.json());
     assert.ok(!(inboxA2.incoming || []).some((x) => x.id === sender.id), 'and the other twin still has nothing: ' + JSON.stringify(inboxA2.incoming));
 
+    /* #1542 an id ALONE: the route used to refuse this two lines above the comment saying an exact id wins, because the empty-name
+       check ran first. Nothing sent id-only yet, which is exactly why it could stay broken. */
+    const solo2 = await join('Solo' + Math.random().toString(36).slice(2, 8));
+    const idOnly = await ask(sender, { id: solo2.id });
+    assert.equal(idOnly.status, 200, 'an id with no name is enough: ' + JSON.stringify(idOnly.body));
+    assert.equal(idOnly.body.status, 'requested', 'and the request went out');
+    const inboxSolo2 = await fetch(B + '/api/players/' + solo2.id + '/friends', { headers: { authorization: 'Bearer ' + solo2.token } }).then((r) => r.json());
+    assert.ok((inboxSolo2.incoming || []).some((x) => x.id === sender.id), 'to the player the id names: ' + JSON.stringify(inboxSolo2.incoming));
+    /* and the empty-box refusal is still there for a caller with neither */
+    const neither = await ask(sender, {});
+    assert.equal(neither.status, 400, 'no id and no name is still a refusal: ' + JSON.stringify(neither.body));
+
     /* a unique handle: reaches that player, and only them */
     const claimRes = await fetch(B + '/api/players/' + other.id + '/handle-claim', { method: 'POST', headers: Object.assign({ authorization: 'Bearer ' + other.token }, J), body: JSON.stringify({ handle: 'uniq' + Math.random().toString(36).slice(2, 7) }) });
     const claimBody = await claimRes.json();
