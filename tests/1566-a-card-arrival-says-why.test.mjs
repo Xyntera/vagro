@@ -35,5 +35,8 @@ test('the line says someone, never a name, and shows relative time', () => {
 
 test('a card with no stamp time draws nothing rather than guessing', () => {
   const body = bodyOf(app, 'function syncDailyLine() {');
-  assert.match(body, /if \(state\._cardLine > 0 && !state\._cardLineShown\)/, 'the line needs a real stamp time');
+  /* #1567 the guard is two lines now: the shown flag keeps the slot while the sentence is up, and the draw itself still needs a
+     real stamp time. Both are asserted, because dropping either changes what a visitor sees. */
+  assert.match(body, /if \(state\._cardLineShown\) return;/, 'the line holds the slot while it is up');
+  assert.match(body, /if \(state\._cardLine > 0\) \{/, 'and draws only with a real stamp time');
 });
