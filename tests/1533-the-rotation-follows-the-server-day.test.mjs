@@ -50,7 +50,9 @@ test('the index stays inside the cycle it is given', () => {
     const i = dayIndexFrom(iso, null, 5);
     assert.ok(Number.isInteger(i) && i >= 0 && i < 5, 'a valid row index for ' + iso);
   }
-  assert.equal(dayIndexFrom('2026-12-30', null, 0), dayIndexFrom('2026-12-30', null, 5), 'a missing cycle falls back to the five goals');
+  /* #1538 no default: a caller that forgets the cycle is told, rather than handed a rotation built for a set that no longer exists */
+  assert.throws(() => dayIndexFrom('2026-12-30', null, 0), /needs the cycle length/, 'a missing cycle is an error, not a guess');
+  assert.throws(() => dayIndexFrom('2026-12-30', null), /needs the cycle length/);
 });
 
 test('both places that pick the day\'s goal ask this one function', () => {

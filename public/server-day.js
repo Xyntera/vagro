@@ -33,7 +33,12 @@ export function goalDayFrom(serverDay, now) {
    #1481's lesson one level down: a day computed twice is two days, and the two surfaces that show the day must not compute it.
    PURE, so a test can drive it with a clock that disagrees. */
 export function dayIndexFrom(serverDay, now, cycle) {
-  const n = Number.isFinite(Number(cycle)) && Number(cycle) > 0 ? Math.floor(Number(cycle)) : 5;
+  /* #1538 THE CYCLE IS REQUIRED, BECAUSE A DEFAULT HERE IS A NUMBER NOBODY READS. It used to default to 5, the set size before #1024
+     removed the city goal; the real callers both pass GOALS.length, which is 4. That default was harmless only because it was never
+     taken - and a default that disagrees with the set is the kind of value the next caller believes. So: no default, and a caller that
+     forgets is told so at the call rather than given a rotation that repeats a day. */
+  if (!(Number.isFinite(Number(cycle)) && Number(cycle) >= 1)) throw new TypeError('dayIndexFrom needs the cycle length, e.g. GOALS.length');
+  const n = Math.floor(Number(cycle));
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(goalDayFrom(serverDay, now));
   if (!m) return 0;
   return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000) % n;
