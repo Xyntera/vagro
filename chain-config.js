@@ -54,7 +54,9 @@ function active() {
    and badge-attest.js calls active() at module scope, so a throw from here is caught, logged, and the process still ends with a clean
    exit code - Heroku reads that as a normal stop, and a typo in VAGRO_CHAIN looks like a healthy restart with the app down. So the
    value is validated when this module LOADS, before anything can catch it, and exits 1. active() keeps throwing for a caller that
-   wants to handle it; this is the boot path only. */
+   wants to handle it - but note what the guard below actually does: it runs at require time and exits the process, so a require
+   inside a try/catch does NOT get to catch a bad value. That is deliberate (a typo must fail the release), and it is why the message
+   and the exit live here rather than in a caller. */
 if (typeof process !== 'undefined' && process.env && String(process.env.VAGRO_CHAIN || '').trim()
   && !PROFILES[String(process.env.VAGRO_CHAIN).trim().toLowerCase()]) {
   console.error('VAGRO_CHAIN=' + JSON.stringify(String(process.env.VAGRO_CHAIN)) + ' is not a chain this build knows; use one of: '

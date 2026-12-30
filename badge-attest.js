@@ -51,7 +51,10 @@ function domainSeparator(contract, domainName, chainId) {
 }
 function makeAttestor(keyHex, contract, domainName, chainId) {
   domainName = domainName || 'Vagro Badges';
-  chainId = Number(chainId || CHAIN_ID);
+  /* #1537 RESOLVED PER CALL, NOT FROZEN AT LOAD. A caller that omits the argument used to get the module-load value of CHAIN_ID, so a
+     signer built after the flag changed would still sign for the old chain - the trap that waits. server.js always passes the id; this
+     is the fallback, and it asks the same source every time. */
+  chainId = Number(chainId || active().chainId);
   if (!/^(0x)?[0-9a-fA-F]{64}$/.test(keyHex || '') || !/^0x[0-9a-fA-F]{40}$/.test(contract || '')) return null;
   const d = Buffer.from(keyHex.replace(/^0x/, ''), 'hex');
   const ecdh = crypto.createECDH('secp256k1'); ecdh.setPrivateKey(d);
