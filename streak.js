@@ -68,7 +68,9 @@ function goalDayKept(c) {
      exact defect #970 removed one level up, so the goal comes out until the city can be derived from an ACCEPTED POSITION. The
      accepted step carries x and z, not a city id; deriving one means a point-in-city test against the city polygons, which the
      server does not have. When it does, add the city back here and write it from the accepted point, not from the body.
-     The other four goals still keep a day, so the cost is one of five. */
+     The other three goals still keep a day, so the cost is one of four. (#1024 removed the city goal from DAILY_GOALS, and this line
+     kept counting a set of five: the arithmetic is one of four now. A comment that states the wrong number is how the next reader
+     reasons from a false premise.) */
   return n('collects') >= GOAL_DAY.collect || n('stamps') >= GOAL_DAY.stamp || n('chats') >= GOAL_DAY.chat ||
     n('metres') >= GOAL_DAY.route;
 }

@@ -43,16 +43,24 @@ function ecrecoverAddress(hashBuf, r, sv, recId) {
 
 const pad32 = v => { const b = Buffer.alloc(32); let x = BigInt(v); for (let i = 31; i >= 0 && x > 0n; i--) { b[i] = Number(x & 0xffn); x >>= 8n; } return b; };
 const addr32 = a => Buffer.concat([Buffer.alloc(12), Buffer.from(String(a).replace(/^0x/, ''), 'hex')]);
-const CHAIN_ID = 99901;
-function makeAttestor(keyHex, contract, domainName) {
+const { active } = require('./chain-config.js');
+const CHAIN_ID = active().chainId;
+function domainSeparator(contract, domainName, chainId) {
+  const domainTypeHash = keccak256(Buffer.from('EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)'));
+  return keccak256(Buffer.concat([domainTypeHash, keccak256(Buffer.from(domainName)), keccak256(Buffer.from('1')), pad32(chainId), addr32(contract)]));
+}
+function makeAttestor(keyHex, contract, domainName, chainId) {
   domainName = domainName || 'Vagro Badges';
+  /* #1537 RESOLVED PER CALL, NOT FROZEN AT LOAD. A caller that omits the argument used to get the module-load value of CHAIN_ID, so a
+     signer built after the flag changed would still sign for the old chain - the trap that waits. server.js always passes the id; this
+     is the fallback, and it asks the same source every time. */
+  chainId = Number(chainId || active().chainId);
   if (!/^(0x)?[0-9a-fA-F]{64}$/.test(keyHex || '') || !/^0x[0-9a-fA-F]{40}$/.test(contract || '')) return null;
   const d = Buffer.from(keyHex.replace(/^0x/, ''), 'hex');
   const ecdh = crypto.createECDH('secp256k1'); ecdh.setPrivateKey(d);
   const pub = ecdh.getPublicKey(null, 'uncompressed'); // 04 || x || y
   const address = '0x' + keccak256(pub.subarray(1)).subarray(12).toString('hex');
-  const domainTypeHash = keccak256(Buffer.from('EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)'));
-  const domainSep = keccak256(Buffer.concat([domainTypeHash, keccak256(Buffer.from(domainName)), keccak256(Buffer.from('1')), pad32(CHAIN_ID), addr32(contract)]));
+  const domainSep = domainSeparator(contract, domainName, chainId);
   const claimTypeHash = keccak256(Buffer.from('Claim(address player,uint256 badgeId,uint256 deadline)'));
   /* ECDSA over secp256k1 with RFC 6979 deterministic nonce (HMAC-SHA256), low-s. */
   const dBig = BigInt('0x' + d.toString('hex'));
@@ -83,6 +91,6 @@ function makeAttestor(keyHex, contract, domainName) {
     const digest = keccak256(Buffer.concat([Buffer.from([0x19, 0x01]), domainSep, keccak256(Buffer.concat([cpTypeHash, addr32(player), pad32(season), pad32(points), pad32(achievements), pad32(deadline)]))]));
     return '0x' + signDigest(digest).toString('hex');
   }
-  return { address, signClaim, signCheckpoint };
+  return { address, signClaim, signCheckpoint, domainSeparator: domainSep, chainId };
 }
-module.exports = { makeAttestor, keccak256, CHAIN_ID };
+module.exports = { makeAttestor, keccak256, domainSeparator, CHAIN_ID };
