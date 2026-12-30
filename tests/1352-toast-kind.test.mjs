@@ -45,7 +45,9 @@ assert.equal((app.match(/sfxNo\(\)/g) || []).length, 2, 'still exactly one call 
 /* the helper is the same thing, written once */
 /* #1540 a refusal answers a tap, so it is never decorative: the third argument is accepted and ignored. The delegation this line
    guards is intact - refuse still hands the kind through to the one place that draws a toast. */
-assert.ok(/function refuse\(text, key, _deco\) \{ pushToast\(text, key, false, 'refusal'\); \}/.test(app), 'refuse delegates to the kind, and never as decoration');
+/* #1550 the signature is two parameters now. The property this line guards is unchanged - refuse delegates to the kind and never
+   as decoration - so the pin moves with the signature rather than keeping a dead parameter alive to satisfy a regex. */
+assert.ok(/function refuse\(text, key\) \{ pushToast\(text, key, false, 'refusal'\); \}/.test(app), 'refuse delegates to the kind, and never as decoration');
 
 /* the refusal lines that were outside the word list now carry the kind */
 const lines = [
