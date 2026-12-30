@@ -69,6 +69,11 @@ has to be (c), because once something can be bought or minted, "the client says 
 
 ## The (b) rows, called out - this is the list that will silently become load-bearing
 
+Each of these is DRIVEN, not just read: `facts.flew` by `tests/pilot-badge.test.mjs`, `tz` by
+`tests/1496-a-timezone-change-is-refused.test.mjs`, `pos.veh` by `tests/1528-the-speed-class-is-the-bodys.test.mjs`. A drive goes
+red the day its row is closed - that is the point, and the red is the record that closing it was deliberate. `tests/1494`
+checks that every drive named here exists.
+
 1. **`facts.flew` - the Pilot badge, and it does not stop at a badge.** One ping with `veh: 'plane'` (or `heli`) and `y: 10` sets a
    permanent fact, with no ownership behind it and nothing checking it. `BADGE_DEFS[4]` reads that fact, and the badge path is
    attested on chain (`badgeAttestor`), so a single request is the input to a mintable artifact. Nothing else in the game reads it
