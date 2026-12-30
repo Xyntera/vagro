@@ -108,13 +108,14 @@ if (box) {
 }
 for (let i = 0; i < 60; i++) { if (await evaluate('!!(window.__lk && window.__lk.state && window.__lk.state.account)')) break; await sleep(500); }
 const t0 = Date.now();
+await evaluate('window.__T0 = ' + t0 + ';'); /* the page needs the same clock the samples are stamped with */
 
 const snap = () => evaluate(`(() => {
   const st = window.__lk.state, me = window.__lk.player, ps = (window.__lk.pickups || []).filter(q => q.alive);
   let best = null, bd = null;
   for (const q of ps) { const d = Math.hypot(q.x - me.x, q.z - me.z); if (bd === null || d < bd) { bd = d; best = q; } }
   let collect = 0; try { const g = JSON.parse(localStorage.getItem('vagro.goals') || '{}'); collect = (g.n && g.n.collect) || 0; } catch {}
-  const pill = document.getElementById('first-goal'), card = document.getElementById('next-thing');
+  const pill = document.getElementById('first-goal'), card = document.getElementById('next-thing'), line = document.getElementById('daily-line');
   const vis = (el) => { if (!el) return null; const cs = getComputedStyle(el); return { text: (el.innerText || '').trim().slice(0, 60), shown: !el.hidden && cs.display !== 'none' }; };
   /* THE COLLECT GATE'S OWN CONDITIONS, read rather than guessed. The proximity test is dx*dx+dz*dz < 4.6 (a 2.1 m radius) and it is
      skipped when any of these holds: a recovery, a pause, the pickups not yet ready, the ping ack from a different city generation,
@@ -122,8 +123,8 @@ const snap = () => evaluate(`(() => {
      the game, it has measured its own ignorance. */
   const gate = { recovery: !!st._collectRecovery, paused: !!st._collectPaused, ready: !!st._pickupsReady,
     pingGen: st._pingAckGen, cityGen: st._cityGen, held: Date.now() < (st._collectHoldUntil || 0), online: navigator.onLine };
-  return JSON.stringify({ gate, x: +me.x.toFixed(2), z: +me.z.toFixed(2), alive: ps.length, collect,
-    near: best ? { x: +best.x.toFixed(2), z: +best.z.toFixed(2), d: +bd.toFixed(2) } : null, pill: vis(pill), card: vis(card) });
+  return JSON.stringify({ t: +((Date.now() - (window.__T0 || 0)) / 1000).toFixed(1), gate, x: +me.x.toFixed(2), z: +me.z.toFixed(2), alive: ps.length, collect,
+    near: best ? { x: +best.x.toFixed(2), z: +best.z.toFixed(2), d: +bd.toFixed(2) } : null, pill: vis(pill), card: vis(card), line: vis(line) });
 })()`).then(JSON.parse);
 
 /* THE WALK. The aim goes where the drag handler writes it and W is held; the loop re-aims every 250 ms because a target that is
@@ -141,17 +142,23 @@ await sleep(3000);
 await key('keyUp');
 await sleep(600);
 const marks = [];
+const timeline = []; /* #1565 what the pill, the line and the card said, in order, with timings */
 for (let n = 0; n < 12; n++) {
   const s = await snap();
+  timeline.push(s);
   if (s.collect >= 5) break;
   if (!s.near) { marks.push({ noPickup: true, at: s }); break; }
   if ((Date.now() - t0) / 1000 > BUDGET_S) { marks.push({ budgetOut: true, at: s }); break; }
   const target = s.near, before = s.collect, started = Date.now();
   await key('keyDown');
   let got = false, last = s, dist0 = target.d;
+  let tick = 0;
   while (Date.now() - started < 60000) {
     const cur = await snap();
     last = cur;
+    /* #1565 sample the three surfaces while the walk is happening, every ~3 s: the question is what the player is told DURING
+       the trail window, and a sample taken only between targets cannot see it. */
+    if (tick++ % 12 === 0) timeline.push(cur);
     if (cur.collect > before) { got = true; break; }
     if (cur.near && cur.near.d > 6) { /* overshot: re-read and try the next one */ }
     const t = cur.near;
@@ -191,7 +198,7 @@ const queue = await evaluate(`(() => {
 const out = {
   tag: TAG, city: await evaluate('window.__lk.state.city'),
   fifthAtSecs: after.collect >= 5 ? +((Date.now() - t0) / 1000).toFixed(1) : null,
-  collect: after.collect, marks, after, queue,
+  collect: after.collect, marks, after, queue, timeline,
   offeredCollect: posts.some(p => /"field":"offered","goal":"collect"/.test(p)),
   reachedCollect: posts.some(p => /"field":"reached","goal":"collect"/.test(p)),
   posts: posts.slice(-6),
