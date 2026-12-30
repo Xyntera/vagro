@@ -49,7 +49,10 @@ assert.ok(pingAt > 0, 'the ping step mapping exists');
 const pingLine = server.slice(pingAt, pingAt + 700);
 assert.ok(!/mark\('chat'\)/.test(pingLine), 'the ping no longer writes chat');
 assert.match(pingLine, /mark\('stamped'\)/, 'it still writes stamped');
-assert.match(pingLine, /mark\('collected'/, 'and collected');
+/* #1562 the pickup step no longer writes `collected` (it wrote points above the join bonus into a column that holds a pickup
+   count). The column still gets its mark, from the ping's own client count - so the assertion moves to the writer that remains
+   rather than being dropped. */
+assert.match(server.slice(pingAt), /mark\('collected', Number\(body\.collected\) \|\| 0\)/, 'and collected, from the client count');
 assert.match(pingLine, /#1380 chat is not mapped here/, 'and says why, so it is not re-added as an obvious omission');
 
 /* the document says the same thing as the code */
