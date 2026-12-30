@@ -291,27 +291,31 @@ if (SURFACES.includes('chatrefuse')) {
      is indistinguishable from the hidden state this surface exists to catch */
   for (let i = 0; i < 30; i++) {
     await sleep(100);
-    const ready = await evaluate('(() => { const t = document.querySelector("#toasts .lk-toast"); if (!t) return false; const cs = getComputedStyle(t); return cs.display !== "none" && Number(cs.opacity) > 0.9 && t.getBoundingClientRect().height > 4; })()');
+    const ready = await evaluate('(() => { const t = document.querySelector("#toasts .lk-toast[data-key=chat]"); if (!t) return false; const cs = getComputedStyle(t); return cs.display !== "none" && Number(cs.opacity) > 0.9 && t.getBoundingClientRect().height > 4; })()');
     if (ready) break;
   }
   /* ONE READ, ONE MOMENT. The toast removes itself after 3.4s, so a box check taken after that measures the layout it left behind -
      the first version of this compared a stale toast rect against a restored help paragraph and reported no collision for the wrong
      reason. Everything below comes from a single evaluate. */
-  const snap = await evaluate('(() => { const T = [...document.querySelectorAll("#toasts .lk-toast")].map(t => { const b = t.getBoundingClientRect(); return { text: (t.textContent || "").slice(0, 80), deco: t.classList.contains("lk-deco"), display: getComputedStyle(t).display, opacity: getComputedStyle(t).opacity, h: Math.round(b.height), w: Math.round(b.width), box: { x: b.x, y: b.y, w: b.width, h: b.height } }; }); const r = (id) => { const e = document.getElementById(id); if (!e) return null; const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden") return null; const b = e.getBoundingClientRect(); return b.width && b.height ? { id, x: b.x, y: b.y, w: b.width, h: b.height } : null; }; return { toasts: T, need: [r("chat-input"), r("chat-quick"), r("chat-send"), r("chat-scope-note")].filter(Boolean), help: r("chat-help") }; })()');
+  const snap = await evaluate('(() => { const T = [...document.querySelectorAll("#toasts .lk-toast")].map(t => { const b = t.getBoundingClientRect(); return { key: t.dataset.key || "", text: (t.textContent || "").slice(0, 80), deco: t.classList.contains("lk-deco"), display: getComputedStyle(t).display, opacity: getComputedStyle(t).opacity, h: Math.round(b.height), w: Math.round(b.width), box: { x: b.x, y: b.y, w: b.width, h: b.height } }; }); const r = (id) => { const e = document.getElementById(id); if (!e) return null; const cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden") return null; const b = e.getBoundingClientRect(); return b.width && b.height ? { id, x: b.x, y: b.y, w: b.width, h: b.height } : null; }; return { toasts: T, need: [r("chat-input"), r("chat-quick"), r("chat-send"), r("chat-scope-note")].filter(Boolean), help: r("chat-help") }; })()');
   const toasts = snap.toasts;
   const status = await evaluate('document.getElementById("chat-status")?.textContent || ""');
   results.push({ surface: 'chatrefuse', file: await shoot('chatrefuse'), panelOpen: open, toasts, status: status.slice(0, 120) });
-  const seen = toasts.filter((t) => t.display !== 'none' && t.h >= 4 && t.opacity !== '0');
+  /* #1559 THE REFUSAL IS THE CHAT REFUSAL, NOT WHATEVER TOAST IS ON SCREEN. This read "any visible toast", so a welcome line, a tip
+     or a district line made seen.length non-zero and the surface passed while the chat refusal was hidden - and the collision check
+     took the first visible toast, so a collision could be reported against the wrong box. The app already sets data-key="chat" on it
+     (refuse(msg,'chat') -> pushToast(...,'chat',...) -> el.dataset.key = 'chat'), so the surface names the thing it is about. */
+  const seen = toasts.filter((t) => t.key === 'chat' && t.display !== 'none' && t.h >= 4 && t.opacity !== '0');
   /* #1546 THE ASSERTION IS THE ABSENCE OF A COLLISION, not the presence of a toast. Three of this panel's boxes are things a player
      needs while a refusal is showing - the field with their words in it, the quick-send chips, the emoji row - and the help paragraph
      is the one that yields. So: no intersection with any of them, at whatever height this run was given. */
-  const boxes = { toast: (toasts.find((t) => t.display !== 'none') || {}).box || null, need: snap.need, help: snap.help };
+  const boxes = { toast: (toasts.find((t) => t.key === 'chat' && t.display !== 'none') || {}).box || null, need: snap.need, help: snap.help };
   const hit = (a, b) => !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   const collisions = boxes.need.filter((b) => hit(boxes.toast, b)).map((b) => b.id);
   results.push({ surface: 'chatrefuse-boxes', viewport: (await evaluate('innerWidth + "x" + innerHeight')), collisions, helpHidden: !boxes.help, toast: boxes.toast });
   if (collisions.length) { console.error('stub-render: the refusal overlaps ' + collisions.join(', ') + ' at ' + (await evaluate('innerWidth + "x" + innerHeight'))); process.exit(5); }
   if (!open) { console.error('stub-render: the chat panel did not open, so the refusal was never answered from inside it'); process.exit(3); }
-  if (!seen.length) { console.error('stub-render: the refusal was drawn and hidden - toasts=' + JSON.stringify(toasts)); process.exit(4); }
+  if (!seen.length) { console.error('stub-render: the chat refusal was not visible (any toast on screen is not the refusal) - toasts=' + JSON.stringify(toasts)); process.exit(4); }
 }
 
 if (SURFACES.includes('star')) {
