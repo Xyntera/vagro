@@ -70,6 +70,13 @@ test('a throw inside the helper is owed, not sent', () => {
   assert.equal(logSessionGoal('offered', 'collect'), false, 'telemetry never throws into the frame, and never claims success');
 });
 
+test('both places that draw a goal log it, and both hold on failure', () => {
+  /* #1552 there are two: the collect step, which returns before the general path, and the general path itself. The first one
+     is the goal every fresh player is given, and it was the one that never logged. */
+  const sites = app.match(/if \(logSessionGoal\(state\._sessGoal \? 'changed' : 'offered', [^)]+\)\) state\._sessGoal = [^;]+;/g) || [];
+  assert.equal(sites.length, 2, 'the collect step and the general path both log, and neither advances on a failed send');
+});
+
 test('the caller holds its goal only when the log landed', () => {
   assert.match(app, /if \(state\._sessGoal !== pick\[0\]\) \{ if \(logSessionGoal\(state\._sessGoal \? 'changed' : 'offered', pick\[0\]\)\) state\._sessGoal = pick\[0\]; \}/,
     'the assignment sits inside the branch that ran the log, so an event it could not send is offered again next draw');
