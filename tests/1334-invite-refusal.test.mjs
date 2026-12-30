@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
-const expired = [...app.matchAll(/refuse\('That invite has expired[^']*', 'invite', true\);/g)];
+const expired = [...app.matchAll(/refuse\('That invite has expired[^']*', 'invite'\);/g)];
 assert.equal(expired.length, 2, 'two expired-invite lines');
 
 for (const m of expired) {

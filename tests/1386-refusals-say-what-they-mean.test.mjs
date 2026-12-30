@@ -38,10 +38,10 @@ assert.equal(refusalText({ status: 400, message: '' }, 'fallback'), 'fallback');
 /* every api() refusal site uses it, and no site keeps the hand-rolled test */
 const code = app.replace(/\/\*[\s\S]*?\*\//g, '');
 for (const site of [
-  "refuse(refusalText(e, 'Could not post that'), 'postcard', true)",
-  "refuse(refusalText(e, 'Could not report that'), 'report', true)",
-  "refuse(refusalText(e, 'Could not call a driver. Move a little and try again.'), 'taxi', true)",
-  "refuse(refusalText(e, 'Could not save the email, try the Email button in the menu'), 'email', true)",
+  "refuse(refusalText(e, 'Could not post that'), 'postcard')",
+  "refuse(refusalText(e, 'Could not report that'), 'report')",
+  "refuse(refusalText(e, 'Could not call a driver. Move a little and try again.'), 'taxi')",
+  "refuse(refusalText(e, 'Could not save the email, try the Email button in the menu'), 'email')",
 ]) assert.ok(code.includes(site), 'the site uses the rule: ' + site);
 assert.ok(/refusalText\(e, 'Voice service unavailable/.test(code), 'the voice join uses it too');
 assert.ok(!/e\.status >= 400 && e\.status < 500 && e\.message \?/.test(code), 'the hand-rolled test is gone from the file');
