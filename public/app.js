@@ -231,6 +231,9 @@ function inviteRefCapture() {
     if (iv.length === 6) { _inviteLinkCode = iv; try { sessionStorage.setItem('vagro_invitecode', iv); } catch (e) {} }
     else { try { const sv = String(sessionStorage.getItem('vagro_invitecode') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (sv.length === 6) _inviteLinkCode = sv; } catch (e) {} }
     const cv = String(qs.get('card') || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
+    /* #1566 the stamp's time rides with the card link, so the landing can say how long ago in one line. */
+    const cs = Number(qs.get('stamp') || 0);
+    if (cv && Number.isFinite(cs) && cs > 0) { try { sessionStorage.setItem('vagro_cardstamp', String(Math.floor(cs))); } catch (e) {} }
     const v = String(qs.get('ref') || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
     if (cv) { _cardRef = cv; _inviteRef = ''; _inviteLinkCode = '';
       /* #576 the code slot is sticky too, and a card that fails the gate falls through to the invite - so without clearing it
@@ -1990,6 +1993,29 @@ function goalAloneNote() {
    goal that is not offered, so typing in chat cannot finish a goal the player was never given. */
 function goalsOffered() { return GOALS.filter(goalOffered); }
 function syncDailyLine() {
+  /* #1566 SOMEONE STAMPED THIS PLACE. A visitor who arrives from a share card lands in the city the card was stamped in, facing
+     the landmark - and until now nothing said why they were there. This is the game's own mission line, not a toast: one
+     sentence, the existing slot, the existing type, gone after twelve seconds and then the mission takes the line back.
+     NO NAME, on purpose: the card is shareable and the person who stamped it does not know who is arriving, so the line says
+     "someone" and the only fact it carries is how long ago. A card with no stamp time (an old link) draws nothing rather than
+     guessing. */
+  if (state._cardLine == null) {
+    try { state._cardLine = Number(sessionStorage.getItem('vagro_cardstamp') || 0) || 0; sessionStorage.removeItem('vagro_cardstamp'); } catch (e) { state._cardLine = 0; }
+  }
+  if (state._cardLine > 0 && !state._cardLineShown) {
+    const el0 = $('daily-line');
+    const mins = Math.max(0, Math.round((Date.now() / 1000 - state._cardLine) / 60));
+    const ago = mins < 1 ? 'just now' : mins < 60 ? mins + ' min ago' : mins < 1440 ? Math.round(mins / 60) + ' h ago' : Math.round(mins / 1440) + ' days ago';
+    if (el0) {
+      const lab = $('daily-label'), cnt = $('daily-count');
+      if (lab) lab.textContent = 'Someone stamped this place';
+      if (cnt) cnt.textContent = ago;
+      el0.hidden = false;
+    }
+    state._cardLineShown = true;
+    setTimeout(() => { state._cardLine = 0; state._cardLineShown = false; try { syncDailyLine(); } catch (e) {} }, 12000);
+    return;
+  }
   const el = $('daily-line'); if (!el) return;
   if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
   /* #1322 arm FIRST and draw in the same pass. The old order checked the live slot before arming, so the arming pass drew
