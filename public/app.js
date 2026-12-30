@@ -1,4 +1,5 @@
 import { effectiveThrustTime, slideAlongContact } from '/drive-drag.js';
+import { CHAIN } from './chain-config.js';
 import { trails, recordVisit, savedVisit, anyVisit, trailProgress } from '/passport-trails.js';
 import { trailBadge } from '/trail-art.js';
 import { seasonClock } from '/season-clock.js';
@@ -6552,7 +6553,7 @@ async function saveLook() {
 
 /* ---------- join ---------- */
 /* ---------- Wallet: Elysium connect + verified sign-in (Dec 1). Elysium = Kinetiq's Hyperliquid L2, chain id 99901, HYPE gas. Verified sign-in = EIP-191 personal_sign, no gas, no on-chain write. ---------- */
-const ELY_CHAIN = { chainId: '0x1863d', chainName: 'Elysium', nativeCurrency: { name: 'HYPE', symbol: 'HYPE', decimals: 18 }, rpcUrls: ['https://rpc.elysium.kinetiq.xyz'], blockExplorerUrls: ['https://elyscan.live'] };
+const ELY_CHAIN = { chainId: '0x' + CHAIN.chainId.toString(16), chainName: CHAIN.chainName, nativeCurrency: CHAIN.currency, rpcUrls: [CHAIN.rpc], blockExplorerUrls: [CHAIN.explorer] };
 async function walletEnsureChain() {
   const current = await window.ethereum.request({ method: 'eth_chainId' });
   if (String(current).toLowerCase() === ELY_CHAIN.chainId) return;
