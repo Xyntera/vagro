@@ -69,6 +69,17 @@ const joinRefusalWrites = { ok: 0, failed: 0 };
    mark and no player in it, and the funnel lost an event with nothing that said so. Held, counted both ways, and on the health body
    because this app has no log drain. */
 const progressWrites = { ok: 0, failed: 0 };
+/* #1571c A SWALLOWED WRITE IS A SILENT DEFECT. On 31 Dec the funnel's collected write threw "column does not exist" on every ping
+   for twelve minutes and nothing anywhere said so: the promise's catch discarded the error, and the only symptom was a count that
+   stopped moving. The step writes already counted their failures; the mark path did not. This counts them, keeps the last error
+   and its time, and the health endpoint publishes it, so the next schema mismatch announces itself in minutes rather than waiting
+   for someone to think of the right question to ask the database. */
+const funnelWrites = { ok: 0, failed: 0, lastError: null, lastErrorAt: null };
+const funnelWrite = (p, what) => p.then(() => { funnelWrites.ok++; }).catch((err) => {
+  funnelWrites.failed++; funnelWrites.lastError = what + ': ' + String(describe(err)).slice(0, 160);
+  funnelWrites.lastErrorAt = new Date().toISOString();
+  if (funnelWrites.failed % 100 === 1) console.log('[funnel] ' + funnelWrites.lastError);
+});
 let qaNamedCache = { at: 0, n: null }; /* #448 ten-minute cache for the unmarked-QA count on /api/health */
 const { recordCollectTotals } = require('./collect-totals');
 const { createLegacyCounter } = require('./legacy-collects'); /* #243 who is using the legacy collect path, bounded, counts only */ /* #240 a paid collect never fails on a total */ /* #449 test-account marker: who counts as a test, and under what name */
@@ -3161,7 +3172,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       const sid = SID_OF(req); /* #310 one normaliser: the same validated value the insert uses, so a request without a sid cannot create pid:anon rows that read as sessions that never moved */
       /* #598 every mark lands twice: on arrivals (one row per player, which the welcome line and traveler card read) and on
          this session's own row, which is what makes a returner comparable with a player who never came back. */
-      const mark = (k, v, sq) => { store.markArrival(player.id, k, v, sq).catch(() => {}); store.markSession(player.id, sid, k, v, sq).catch(() => {}); };
+      const mark = (k, v, sq) => { funnelWrite(store.markArrival(player.id, k, v, sq), 'arrivals.' + k); funnelWrite(store.markSession(player.id, sid, k, v, sq), 'sessions.' + k); };
       /* #464 main, 7:17pm: "a session that arrives with no browser should still be marked even if it never joins a city". The
          join handler is not the only door: a client that loads the page and pings never reaches it, and the probes that hit
          tonight did exactly that. The ping is the first request any client makes, so the label is written here as well, and
@@ -3964,7 +3975,7 @@ async function durablePath(name, mem) {
     /* #1510 asked once per health read: the aggregate is a seven-day query, and a health route that is read every few seconds must not
        pay for it more than once per cache window */
     const clientPerfState = await (async () => { const nowMs = Date.now(); if (perfCache.at && nowMs - perfCache.at < 60000) return perfCache.v; const v = await store.clientPerfSummary().catch(() => null); perfCache.at = nowMs; perfCache.v = v; return v; })();
-    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, db, uptimeSeconds: Math.round(process.uptime()), startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(), presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: await durablePath('prune', pruneState), dbPruneNote: pruneNote(pruneState), dbBackup: await durablePath('backup', backupState), ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: await durablePath('sweep', sweepState), /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, voiceUsage: { month: lkUsage.month, seconds: Math.round(lkSeconds()), source: lkUsage.source, readAt: lkUsage.readAt }, /* #1510 the only number about a real phone that exists: the median of the sessions' medians over seven days */ clientPerf: clientPerfState, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
+    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, funnelWrites, db, uptimeSeconds: Math.round(process.uptime()), startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(), presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: await durablePath('prune', pruneState), dbPruneNote: pruneNote(pruneState), dbBackup: await durablePath('backup', backupState), ipHashWrites, shareViewWrites, joinRefusalWrites, progressWrites, dbSweep: await durablePath('sweep', sweepState), /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, voiceUsage: { month: lkUsage.month, seconds: Math.round(lkSeconds()), source: lkUsage.source, readAt: lkUsage.readAt }, /* #1510 the only number about a real phone that exists: the median of the sessions' medians over seven days */ clientPerf: clientPerfState, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
     if (!db.ok) {
       return send(res, healthStatus(db), { ok: false, ...shared, unmarkedQaNamed: null, note: 'the database did not answer inside the budget; every field above is served from memory, and unmarkedQaNamed is the only one that needs the database, so it is null rather than guessed' });
     }
