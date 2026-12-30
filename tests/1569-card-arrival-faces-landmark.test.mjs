@@ -18,7 +18,7 @@ const body = bodyOf(app, 'async function loadCityBody(');
 const at = body.indexOf('if (_cardRef && !state._cardAimed && worldData && worldData.landmarkBase && player)');
 assert.ok(at > 0, 'the landing aims the camera only for a card visitor, only once, only where there is a landmark to aim at');
 
-const block = body.slice(at, body.indexOf('state._cardAimed = true;', at) + 200);
+const block = body.slice(at, body.indexOf('camera.position.set(cam.target.x', at));
 assert.match(block, /state\._cardAimed = true;/, 'and marks the session as aimed');
 assert.match(block, /cam\.yaw = bearingTo\(worldData\.landmarkBase\.x, worldData\.landmarkBase\.z\)/, 'to the landmark\'s own bearing, not to a hardcoded angle');
 

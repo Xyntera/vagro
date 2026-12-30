@@ -344,21 +344,38 @@ if (SURFACES.includes('occlusion')) {
       try { L.showArrival('Landmark'); } catch (e) {}
       await new Promise(r => setTimeout(r, 500));
       const cam = L.camera, W = innerWidth, H = innerHeight, cp = cam.position;
+      /* THE EXTENT, NOT THE SPHERE. A ground or road plane has a city-scale bounding sphere and "covers" the whole frame by that
+         measure at any distance, which is why this pass reported 73 objects in new york and 1 in tokyo - a number nobody would
+         trust twice. So the box is the real one: its eight corners are taken to world space, projected, and the screen rectangle
+         they form is the coverage. Anything whose own diagonal is longer than 25 m is ground, water, sky or a skyline slab and is
+         the frame rather than an occluder in it. */
       const f = cam.getWorldDirection(new (cp.constructor)());
-      const half = Math.tan((cam.fov * Math.PI / 180) / 2);
+      const V = new (cp.constructor)(), box = new (cp.constructor)();
+      const proj = (x, y, z) => { V.set(x, y, z).project(cam); return [V.x, V.y, V.z]; };
       const hits = [];
       L.scene.traverse(o => {
         if (!o.isMesh || !o.geometry || o.visible === false) return;
         const e = o.matrixWorld.elements; const x = e[12], y = e[13], z = e[14];
         const dx = x - cp.x, dy = y - cp.y, dz = z - cp.z;
         const d = Math.hypot(dx, dy, dz); if (d > 14 || d < 0.05) return;
-        if (dx * f.x + dy * f.y + dz * f.z <= 0) return; /* behind the camera */
-        let r = 0; try { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); r = o.geometry.boundingSphere.radius || 0; } catch (err) {}
-        if (!r || r > 12) return; /* ground, water and sky are planes with city-scale bounding spheres; they are the frame, not an occluder in it */
-        const frac = (r / d) / half; /* half-height fraction: 1 = reaches the top or bottom edge */
-        const area = Math.min(1, frac * frac);
+        if (dx * f.x + dy * f.y + dz * f.z <= 0) return; /* its centre is behind the camera */
+        if (!o.geometry.boundingBox) { try { o.geometry.computeBoundingBox(); } catch (err) {} }
+        const bb = o.geometry.boundingBox; if (!bb) return;
+        const sx = (bb.max.x - bb.min.x), sy = (bb.max.y - bb.min.y), sz = (bb.max.z - bb.min.z);
+        if (Math.hypot(sx, sy, sz) > 25) return; /* ground, water, sky, a skyline slab: the frame itself */
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, anyFront = false;
+        for (let i = 0; i < 8; i++) {
+          box.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(o.matrixWorld);
+          const p = proj(box.x, box.y, box.z);
+          if (p[2] < 1) anyFront = true; /* clip z in [-1,1]: inside the far plane */
+          const px = (p[0] * 0.5 + 0.5) * W, py = (-p[1] * 0.5 + 0.5) * H;
+          x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+        }
+        if (!anyFront) return;
+        const cw = Math.max(0, Math.min(x1, W) - Math.max(x0, 0)), ch = Math.max(0, Math.min(y1, H) - Math.max(y0, 0));
+        const area = (cw * ch) / (W * H);
         if (area < 0.2) return;
-        hits.push({ d: +d.toFixed(1), area: +area.toFixed(2), frac: +frac.toFixed(2), y: +y.toFixed(1), kind: (o.geometry.type || '') + (o.name ? ':' + o.name : '') });
+        hits.push({ d: +d.toFixed(1), area: +area.toFixed(2), y: +y.toFixed(1), at: [Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1)], kind: (o.geometry.type || '') + (o.name ? ':' + o.name : '') });
       });
       hits.sort((a, b) => b.area - a.area);
       const card = document.getElementById('landmark-arrival');
@@ -367,6 +384,48 @@ if (SURFACES.includes('occlusion')) {
     })()`);
     console.log('OCC ' + out);
   }
+}
+
+if (SURFACES.includes('nearby')) {
+  /* WHAT IS ACTUALLY CLOSE TO THE CAMERA, listed rather than judged. The occlusion pass cannot decide whether a thing is an
+     occluder from geometry alone: a merged BufferGeometry holds a whole city and a bounding sphere over-states a thin sign, so
+     the same object reads as 0.42 one way and 0.10 the other. This lists every mesh within RIG_NEAR metres with its box span and
+     its projected screen rectangle, so a person can point at the one that is in the frame. */
+  const city = process.env.RIG_CITY || 'tokyo';
+  const near = Number(process.env.RIG_NEAR || 10);
+  await S('Page.navigate', { url: BASE + '/play?capture&card=' + (process.env.RIG_CARD || 'rigcard') });
+  await sleep(9000);
+  const out = await evaluate(`(async () => {
+    const NEAR = 10;
+    const L = window.__lk; if (!L || !L.camera) return JSON.stringify({ error: 'no world' });
+    if (L.state) L.state._cardAimed = false;
+    if (L.state && L.state.city !== ${JSON.stringify(city)}) { try { L.loadCity(${JSON.stringify(city)}); } catch (e) {} await new Promise(r => setTimeout(r, 5000)); }
+    try { L.showArrival('Landmark'); } catch (e) {} await new Promise(r => setTimeout(r, 500));
+    const cam = L.camera, W = innerWidth, H = innerHeight, cp = cam.position;
+    const V = new (cp.constructor)(), box = new (cp.constructor)();
+    const rows = [];
+    L.scene.traverse(o => {
+      if (!o.isMesh || !o.geometry || o.visible === false) return;
+      const e = o.matrixWorld.elements, x = e[12], y = e[13], z = e[14];
+      const d = Math.hypot(x - cp.x, y - cp.y, z - cp.z);
+      if (d > NEAR) return;
+      if (!o.geometry.boundingBox) { try { o.geometry.computeBoundingBox(); } catch (err) {} }
+      const bb = o.geometry.boundingBox; if (!bb) return;
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (let i = 0; i < 8; i++) {
+        box.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(o.matrixWorld);
+        V.set(box.x, box.y, box.z).project(cam);
+        const px = (V.x * 0.5 + 0.5) * W, py = (-V.y * 0.5 + 0.5) * H;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      const cw = Math.max(0, Math.min(x1, W) - Math.max(x0, 0)), ch = Math.max(0, Math.min(y1, H) - Math.max(y0, 0));
+      rows.push({ d: +d.toFixed(1), area: +((cw * ch) / (W * H)).toFixed(2), rect: [Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1)], span: [Math.round(bb.max.x - bb.min.x), Math.round(bb.max.y - bb.min.y), Math.round(bb.max.z - bb.min.z)], kind: (o.geometry.type || '') + (o.name ? ':' + o.name : '') });
+    });
+    rows.sort((a, b) => b.area - a.area);
+    return JSON.stringify({ city: L.state.city, count: rows.length, top: rows.slice(0, 6) });
+  })()`);
+  console.log('NEARBY ' + out);
+  await shoot('nearby-' + city);
 }
 
 if (SURFACES.includes('arrival')) {
