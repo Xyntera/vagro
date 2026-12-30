@@ -26,3 +26,15 @@ export function goalDayFrom(serverDay, now) {
   const d = now instanceof Date ? now : new Date();
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
+
+/* #1533 WHICH GOAL THE DAY IS ABOUT IS THE SAME DAY THE COUNTS BELONG TO. The rotation index - the goal the HUD picks and the row
+   the panel marks - was still built from `new Date()` in both places that compute it, so on a device whose date disagrees with the
+   server's the marker pointed at one goal while the counts, the streak and the panel's own day label described another. That is
+   #1481's lesson one level down: a day computed twice is two days, and the two surfaces that show the day must not compute it.
+   PURE, so a test can drive it with a clock that disagrees. */
+export function dayIndexFrom(serverDay, now, cycle) {
+  const n = Number.isFinite(Number(cycle)) && Number(cycle) > 0 ? Math.floor(Number(cycle)) : 5;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(goalDayFrom(serverDay, now));
+  if (!m) return 0;
+  return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000) % n;
+}
