@@ -22,7 +22,7 @@ test('nothing writes points into the collected column', () => {
 });
 
 test('the client count is still the one writer', () => {
-  assert.match(server, /mark\('collected', Number\(body\.collected\) \|\| 0\)/,
+  assert.match(server, /mark\('collected', Number\(body\.collected\) \|\| 0, Number\(body\.colseq\) \|\| 0\)/,
     'the client\'s own pickup count is what the column holds');
   const writes = server.match(/mark\('collected'/g) || [];
   assert.equal(writes.length, 1, 'and it is the only write: found ' + writes.length);

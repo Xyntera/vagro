@@ -351,8 +351,9 @@ async function initPostgres(databaseUrl) {
      column cannot tell a refused message from an accepted one after the fact, and a player who later chatted legitimately
      has the same row. */
   await pool.query(`CREATE TABLE IF NOT EXISTS arrivals (session_id text primary key, player_id text, joined_at timestamptz not null default now(), city text, ua text, referrer text, moved boolean not null default false, stamped boolean not null default false, collected int not null default 0, chat boolean not null default false, travelled boolean not null default false, last_screen text, goal_done boolean not null default false, from_city text, updated_at timestamptz not null default now())`); /* #371 goal_done: did this session finish the five-item goal, as opposed to how many items they picked up */
-  await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
+  await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false, ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS from_city text`);
+  await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
   /* #298 first-touch times: additive, nullable, no backfill. Null means the step never happened in that session, and a
      null is the honest value for every row written before this shipped. */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS first_move_ms int`);
@@ -951,7 +952,7 @@ async function initPostgres(databaseUrl) {
     },
     /* #598 the same actions, written to the SESSION row. arrivals keeps its one-row-per-player meaning because the welcome
        line and the traveler card read it; this is the record that makes two sessions of the same player comparable. */
-    async markSession(playerId, sid, key, val) {
+    async markSession(playerId, sid, key, val, seq) {
       const sk = playerId + ':' + String(sid || '').slice(0, 24);
       const col = { moved: 'moved', stamped: 'stamped', chat: 'chat', travelled: 'travelled', goal_done: 'goal_done' }[key];
       if (col) {
@@ -960,8 +961,13 @@ async function initPostgres(databaseUrl) {
         return;
       }
       if (key === 'collected') {
-        const r = await pool.query('UPDATE funnel_sessions SET collected=GREATEST(collected,$2) WHERE session_id=$1', [sk, Number(val) || 0]);
-        if (!r.rowCount) await pool.query('INSERT INTO funnel_sessions (session_id, player_id, collected) VALUES ($1,$2,$3) ON CONFLICT (session_id) DO NOTHING', [sk, playerId, Number(val) || 0]);
+        /* #1571 THE HIGHEST SEQUENCE WINS, NOT THE HIGHEST NUMBER. GREATEST could not tell a stale report from a correction and
+           so made every refused collect permanent; a plain assignment would let a stale report undo a real one. The report's own
+           sequence is the only thing that orders them. $3 = 0 is an old bundle that sends no sequence: it keeps the old
+           last-write-wins behaviour for one deploy rather than freezing its count. */
+        const n = Number(val) || 0, sq = Math.max(0, Number(seq) || 0);
+        const r = await pool.query('UPDATE funnel_sessions SET collected=$2, collected_seq=$3 WHERE session_id=$1 AND (collected_seq < $3 OR $3 = 0)', [sk, n, sq]);
+        if (!r.rowCount) await pool.query('INSERT INTO funnel_sessions (session_id, player_id, collected, collected_seq) VALUES ($1,$2,$3,$4) ON CONFLICT (session_id) DO NOTHING', [sk, playerId, n, sq]);
         return;
       }
       if (key === 'last_screen') {
@@ -1040,10 +1046,10 @@ async function initPostgres(databaseUrl) {
       const r = await pool.query('SELECT 1 FROM arrivals WHERE session_id=$1 AND city=$2 AND updated_at > to_timestamp($3/1000.0) LIMIT 1', [playerId, city, Math.floor(Number(sinceMs) || 0)]);
       return r.rowCount > 0;
     },
-    async markArrival(playerId, key, val) {
+    async markArrival(playerId, key, val, seq) {
       const col = { moved: 'moved', stamped: 'stamped', chat: 'chat', travelled: 'travelled', goal_done: 'goal_done' }[key];
       if (col) return pool.query(`UPDATE arrivals SET ${col}=true, updated_at=now() WHERE session_id=$1`, [playerId]);
-      if (key === 'collected') return pool.query('UPDATE arrivals SET collected=GREATEST(collected,$2), updated_at=now() WHERE session_id=$1', [playerId, Number(val)||0]);
+      if (key === 'collected') { const n = Number(val) || 0, sq = Math.max(0, Number(seq) || 0); return pool.query('UPDATE arrivals SET collected=$2, collected_seq=$3, updated_at=now() WHERE session_id=$1 AND (collected_seq < $3 OR $3 = 0)', [playerId, n, sq]); } /* #1571 ordered by the report, not by the value */
       if (key === 'last_screen') return pool.query('UPDATE arrivals SET last_screen=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
       if (key === 'city') return pool.query('UPDATE arrivals SET city=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
       if (key === 'from_city') return pool.query('UPDATE arrivals SET from_city=$2, updated_at=now() WHERE session_id=$1', [playerId, String(val||'').slice(0,40)]);
@@ -3149,7 +3155,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       const sid = SID_OF(req); /* #310 one normaliser: the same validated value the insert uses, so a request without a sid cannot create pid:anon rows that read as sessions that never moved */
       /* #598 every mark lands twice: on arrivals (one row per player, which the welcome line and traveler card read) and on
          this session's own row, which is what makes a returner comparable with a player who never came back. */
-      const mark = (k, v) => { store.markArrival(player.id, k, v).catch(() => {}); store.markSession(player.id, sid, k, v).catch(() => {}); };
+      const mark = (k, v, sq) => { store.markArrival(player.id, k, v, sq).catch(() => {}); store.markSession(player.id, sid, k, v, sq).catch(() => {}); };
       /* #464 main, 7:17pm: "a session that arrives with no browser should still be marked even if it never joins a city". The
          join handler is not the only door: a client that loads the page and pings never reaches it, and the probes that hit
          tonight did exactly that. The ping is the first request any client makes, so the label is written here as well, and
@@ -3246,7 +3252,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
         }
         /* #1424ze the positions row is written beside the accept, from the accepted point, not here from the request. */
         if (body && (body.moving === true || body.movedEver === true)) { store.markProgress(player.id, 'moved').then(() => { progressWrites.ok++; }).catch((err) => { progressWrites.failed++; console.log('[progress] moved mark not written: ' + (str(err, 'code') || 'no-code')); }); mark('moved'); } /* #368 same signal, second record: the per-arrival row */
-        if (body && body.collected !== undefined) mark('collected', Number(body.collected) || 0); /* #369 the client counts its own pickups; the points column is not that count */
+        if (body && body.collected !== undefined) mark('collected', Number(body.collected) || 0, Number(body.colseq) || 0); /* #369 the client counts its own pickups; the points column is not that count */
         /* #1521 `goal_done` IS THE SERVER'S ANSWER NOW. It used to be `body.goalDone`, the client's own claim that it had finished the
            day - a client declaring its own success metric, on the field the whole retention question is read from. The counts come
            from kept_days, which the collect, stamp and chat routes write, against the set defined above. */
