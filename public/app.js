@@ -1,4 +1,5 @@
 import { effectiveThrustTime, slideAlongContact } from '/drive-drag.js';
+import { CHAIN } from './chain-config.js';
 import { trails, recordVisit, savedVisit, anyVisit, trailProgress } from '/passport-trails.js';
 import { trailBadge } from '/trail-art.js';
 import { seasonClock } from '/season-clock.js';
@@ -6552,7 +6553,7 @@ async function saveLook() {
 
 /* ---------- join ---------- */
 /* ---------- Wallet: Elysium connect + verified sign-in (Dec 1). Elysium = Kinetiq's Hyperliquid L2, chain id 99901, HYPE gas. Verified sign-in = EIP-191 personal_sign, no gas, no on-chain write. ---------- */
-const ELY_CHAIN = { chainId: '0x1863d', chainName: 'Elysium', nativeCurrency: { name: 'HYPE', symbol: 'HYPE', decimals: 18 }, rpcUrls: ['https://rpc.elysium.kinetiq.xyz'], blockExplorerUrls: ['https://elyscan.live'] };
+const ELY_CHAIN = { chainId: '0x' + CHAIN.chainId.toString(16), chainName: CHAIN.chainName, nativeCurrency: CHAIN.currency, rpcUrls: [CHAIN.rpc], blockExplorerUrls: [CHAIN.explorer] };
 async function walletEnsureChain() {
   const current = await window.ethereum.request({ method: 'eth_chainId' });
   if (String(current).toLowerCase() === ELY_CHAIN.chainId) return;
@@ -6581,7 +6582,11 @@ async function walletConnect() {
 
 async function walletSignIn() { /* one signature proves wallet ownership; no gas, no transaction */
   if (!state.wallet || !state.account || !state.account.playerId || !window.ethereum) return false;
-  const message = 'Vagro wallet link\nplayer:' + state.account.playerId + '\nts:' + Date.now() + '\nchain: Elysium (99901)';
+  /* #1535 THE LINK CLAIM NAMES THE CHAIN THE PAGE IS ON, NOT THE ONE IT WAS WRITTEN ON. This string is inside the message the player
+     signs, so on X Layer it certified a sign-in that said Elysium (99901) - a green suite and a wrong claim. Built from the same
+     config the rest of the page reads; on Elysium the text is byte-identical to what it replaced, so existing claims still verify.
+     The server checks the prefix, the ts field and the signature over the exact message, and never matches this line. */
+  const message = 'Vagro wallet link\nplayer:' + state.account.playerId + '\nts:' + Date.now() + '\nchain: ' + CHAIN.chainName + ' (' + CHAIN.chainId + ')';
   try {
     const signature = await window.ethereum.request({ method: 'personal_sign', params: [message, state.wallet] });
     const r = await api('/players/' + state.account.playerId + '/wallet/verify', { method: 'POST', body: JSON.stringify({ address: state.wallet, message, signature }) });
@@ -9737,7 +9742,13 @@ async function loadLaunchpad() {
   nm.addEventListener('input', preview); sy.addEventListener('input', preview); kind.addEventListener('change', preview); preview(); /* live token art as you type */
   function art() { return new Promise(res => { const c = document.createElement('canvas'); c.width = c.height = 512; drawArt(c); c.toBlob(res, 'image/png'); }); }
   f.onsubmit = async e => {
-    e.preventDefault(); if (!ack.checked) return; go.disabled = true; msg.textContent = 'Starting...';
+    e.preventDefault(); if (!ack.checked) return;
+    /* #1536 THE LAUNCH PATH FAILS CLOSED OFF ELYSIUM. montra-launch.js holds `CHAIN_ID = 99901` and talks to Montra's API, and the
+       launchpad is Elysium-only, so on any other chain this form must not reach the module at all. A gate rather than a repin: the
+       number in that module is right for the chain it belongs to, and the panel and towers are already decided to come out, at which
+       point this gate goes with them. Without it the empty feed hides a live path that would launch against the wrong chain. */
+    if (CHAIN.key !== 'elysium') { msg.textContent = 'The launchpad is Elysium only.'; return; }
+    go.disabled = true; msg.textContent = 'Starting...';
     try {
       const m = await loadChunk(import('/montra-launch.js'));
       const r = await m.launchToken({ name: nm.value, symbol: sy.value, description: ds.value, imageBlob: await art() }, t => { msg.textContent = t; });

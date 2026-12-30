@@ -63,7 +63,10 @@ assert.match(writer, /kind !== 'import-statement'/, 'only static imports are fol
 
 /* and the page only gets them when it is the game page */
 const svc = server.slice(server.indexOf('function serveStatic('), server.indexOf('function serveStatic(') + 3000);
-assert.match(svc, /ext === '\.html' && distPreloadLinks\(\)/, 'the injection is for html only');
+/* #1537 the chain injection split this condition in two: the html branch now injects the chain tag and then the preload links,
+   as two statements rather than one &&. The property this line guards is unchanged - both injections happen only for html - so the
+   assertion moves with the code instead of being dropped. */
+assert.match(svc, /if \(ext === '\.html'\) \{[\s\S]{0,600}?chainScriptTag\(\)[\s\S]{0,600}?distPreloadLinks\(\)/, 'both injections are inside the html branch, and html is still the only branch that gets them');
 assert.ok(svc.includes('html.includes(' + String.fromCharCode(39) + '<link rel="modulepreload" href="/dist/app.js"' + String.fromCharCode(39) + ')'), 'and only for a page that loads the game bundle');
 assert.match(svc, /replace\('<\/head>', distPreloadLinks\(\) \+ '<\/head>'\)/, 'inserted into the head, before any module runs');
 
