@@ -31,7 +31,7 @@ const listener = (needle) => {
 const send = listener("sb.addEventListener('click', async () =>");
 assert.match(send, /catch \(e\) \{/, 'the postcard send catches the error it was given');
 assert.match(send, /refuse\(refusalText\(e, 'Could not post that'\)/, 'a 4xx says the server words, anything else keeps the generic line (the rule lives in refusalText since #1386)');
-assert.match(send, /refuse\(refusalText\(e, 'Could not post that'\), 'postcard', true\)/, 'and it is a refusal, not a status line');
+assert.match(send, /refuse\(refusalText\(e, 'Could not post that'\), 'postcard'\)/, 'and it is a refusal, not a status line');
 
 const report = listener("rb.addEventListener('click', async () =>");
 assert.match(report, /catch \(e\) \{/, 'the report tap catches the error');

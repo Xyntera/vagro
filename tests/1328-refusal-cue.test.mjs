@@ -39,7 +39,7 @@ const ride = (() => {
   }
   return app.slice(open, i + 1);
 })();
-const rideRefusals = ride.match(/refuse\([^\n]*'ride', true\);/g) || [];
+const rideRefusals = ride.match(/refuse\([^\n]*'ride'\);/g) || [];
 assert.equal(rideRefusals.length, 3, 'three refusals in rideStart');
 assert.equal((ride.match(/refuse\(/g) || []).length, 3, 'and each one goes through the refusal helper');
 
