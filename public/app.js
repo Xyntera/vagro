@@ -7423,6 +7423,18 @@ async function loadCityBody(id, gen, opts) {
   state._pingAckGen = (state.account && state.account.token) ? -1 : state._cityGen; // logged-in: collects gate on the arrival ping ack; logged-out: nothing to ack
   state._collectHoldUntil = Date.now() + 1500; // UX-only: no instant auto-collect at the spawn point after travel
   syncPickups();
+  /* #1569 THE CARD VISITOR LANDS FACING THE LANDMARK, and only the card visitor. Measured on the arrival rig: with the default
+     yaw of pi the landmark projects to x=45 of 412 - 78% of the way to the left margin - in every city, because the spawn offset
+     and the initial yaw are the same geometry everywhere. In view is in view, so the landmark was never missing from the frame;
+     it was jammed against the edge of it, on the one screen a shared card is asking a stranger to look at. The camera turns to
+     the landmark's own bearing so it lands on the horizontal centre of the visible area above the arrival card.
+     ONCE, on the landing the card produced: a visitor who then crosses to another city arrives the way anyone does, and a player
+     who came from nowhere in particular never runs this at all. The pose is snapped below, in the same step, so the first frame
+     is the turned one rather than the sweep into it (#529). */
+  if (_cardRef && !state._cardAimed && worldData && worldData.landmarkBase && player) {
+    state._cardAimed = true;
+    cam.yaw = bearingTo(worldData.landmarkBase.x, worldData.landmarkBase.z);
+  }
   { const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     camera.position.set(cam.target.x - Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z - Math.cos(cam.yaw) * cp * cam.dist); camera.lookAt(cam.target); }
   hideBuildFailure(); /* #295 a good load clears the previous failure */
