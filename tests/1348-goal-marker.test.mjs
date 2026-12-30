@@ -11,7 +11,10 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
 const panel = app.slice(app.indexOf('function renderGoals('), app.indexOf('\n}', app.indexOf('function renderGoals(')) + 2);
 assert.ok(/state\._dailyKey/.test(panel), 'the panel reads the slot\'s held goal');
-assert.ok(/_dailyKey && offeredKeys\.has\(state\._dailyKey\)/.test(panel), 'and only trusts it while it is offered');
+/* #1534 added one more condition to the same trust: the held goal is not trusted once it is done, because the marker says what
+   the day is about and a finished row is not that. The property this line guards is unchanged - the panel still only trusts the
+   held key while the goal can still be worked - so the assertion moves with the expression rather than being dropped. */
+assert.ok(/_dailyKey && !heldDone && offeredKeys\.has\(state\._dailyKey\)/.test(panel), 'and only trusts it while it is offered and not finished');
 assert.ok(/\? state\._dailyKey : \(pick \? pick\[0\] : null\)/.test(panel), 'falling back to the rotation pick');
 
 /* the hold ends with the day, so a tab left open does not keep yesterday's goal in the slot */
