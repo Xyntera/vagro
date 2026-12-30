@@ -63,3 +63,17 @@ FROM funnel_sessions
 WHERE goal_offered_at IS NOT NULL AND load_tap_source = 'input'
   AND player_id NOT ILIKE 'p_explorer%'
   AND player_id IN (SELECT id FROM players WHERE test_marker IS NULL);
+
+/* THE QUESTION #1561 EXISTS TO ANSWER: of the unmarked players, how many ever had a position refused, and did any of them
+   collect nothing at all. A session whose position is refused never acks its city generation, and the collect gate skips every
+   pickup until it does - so a refusal is a first-session drop with no message to the player. Empty until a real session runs on
+   the build that records it; that is the truth about the sample, not a zero. */
+/* READ THROUGH to_jsonb SO THIS RUNS BEFORE AND AFTER THE MIGRATION: a column that does not exist yet is simply absent from the
+   row's JSON, which reads as "no session has ever recorded a refusal" rather than as a psql error. A query that only works after
+   the next deploy is a query nobody runs. */
+SELECT count(*) AS unmarked_sessions,
+  count(*) FILTER (WHERE coalesce((to_jsonb(f) ->> 'ping_refused')::int, 0) > 0) AS with_a_refusal,
+  count(*) FILTER (WHERE coalesce((to_jsonb(f) ->> 'ping_refused')::int, 0) > 0 AND coalesce(f.collected, 0) = 0) AS refused_and_collected_nothing,
+  count(*) FILTER (WHERE (to_jsonb(f) ->> 'ping_acked_at') IS NOT NULL) AS ever_acked_its_city
+FROM funnel_sessions f
+WHERE f.player_id IN (SELECT id FROM players WHERE test_marker IS NULL);
