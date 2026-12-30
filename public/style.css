@@ -1962,6 +1962,13 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
 .fr-starred-note { margin: 0; }
 .fr-starred-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .fr-dot { font-style: normal; margin-right: 8px; }
+/* #1532 the voice row: name and state on one line, the action at the right, the secondary controls behind one disclosure */
+.lk-voice-list li.lk-vm{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px}
+.lk-vm-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lk-vm-act{min-height:40px;padding:8px 12px}
+.lk-vm-more{min-width:40px;min-height:40px;padding:4px 8px;font-size:15px;line-height:1}
+.lk-vm-extra{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding-top:6px}
+.lk-vm-extra .lk-mini{min-height:36px;padding:6px 12px}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
