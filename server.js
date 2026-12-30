@@ -76,7 +76,7 @@ const progressWrites = { ok: 0, failed: 0 };
    for someone to think of the right question to ask the database. */
 const funnelWrites = { ok: 0, failed: 0, lastError: null, lastErrorAt: null };
 const funnelWrite = (p, what) => p.then(() => { funnelWrites.ok++; }).catch((err) => {
-  funnelWrites.failed++; funnelWrites.lastError = what + ': ' + (err && err.message ? String(err.message).slice(0, 160) : 'no message');
+  funnelWrites.failed++; funnelWrites.lastError = what + ': ' + String(describe(err)).slice(0, 160);
   funnelWrites.lastErrorAt = new Date().toISOString();
   if (funnelWrites.failed % 100 === 1) console.log('[funnel] ' + funnelWrites.lastError);
 });
