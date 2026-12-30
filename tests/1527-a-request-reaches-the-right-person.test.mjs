@@ -1,7 +1,8 @@
 /* #1527 A FRIEND REQUEST MUST REACH THE PERSON THE SENDER MEANT, OR NOBODY.
 
-   The star (#1523) sends `{name, handle}` rather than an id, because the server's friend-request route has never taken one. So the
-   route decides who is meant: a handle first (#242, unique), then a name. A name is not unique. The question worth answering is
+   The star (#1523) sends `{name, handle}` rather than an id. #1541 changed that: the voice roster row is built from a member and
+   carries that member's id, so the row now sends `{id, name, handle}` and the route resolves the id first. The name path is
+   unchanged and still decides by handle (#242, unique) then name for callers that only have a name. A name is not unique. The question worth answering is
    what happens when two players share one - and the answer in the code is a 409 with the matches, no request written. That is the
    safe direction, and this test drives it, because "it looks safe" is how a wrong recipient ships.
 
@@ -57,6 +58,15 @@ test('#1527 a shared name sends nothing, a unique one reaches its player', async
     assert.ok(Array.isArray(shared.body.matches) && shared.body.matches.length === 2, 'and it names both, so the sender can pick by handle');
     const inboxA = await fetch(B + '/api/players/' + twinA.id + '/friends', { headers: { authorization: 'Bearer ' + twinA.token } }).then((r) => r.json());
     assert.ok(!(inboxA.incoming || []).some((x) => x.id === sender.id), 'and neither twin received a request: ' + JSON.stringify(inboxA.incoming));
+
+    /* #1541 the exact row: an id decides even when the name is shared, which is the case the roster is in */
+    const byId = await ask(sender, { id: twinB.id, name: twinA.name });
+    assert.equal(byId.status, 200, 'an id resolves the row the player actually tapped: ' + JSON.stringify(byId.body));
+    assert.equal(byId.body.status, 'requested', 'and the request went out');
+    const inboxB = await fetch(B + '/api/players/' + twinB.id + '/friends', { headers: { authorization: 'Bearer ' + twinB.token } }).then((r) => r.json());
+    assert.ok((inboxB.incoming || []).some((x) => x.id === sender.id), 'the tapped twin has it: ' + JSON.stringify(inboxB.incoming));
+    const inboxA2 = await fetch(B + '/api/players/' + twinA.id + '/friends', { headers: { authorization: 'Bearer ' + twinA.token } }).then((r) => r.json());
+    assert.ok(!(inboxA2.incoming || []).some((x) => x.id === sender.id), 'and the other twin still has nothing: ' + JSON.stringify(inboxA2.incoming));
 
     /* a unique handle: reaches that player, and only them */
     const claimRes = await fetch(B + '/api/players/' + other.id + '/handle-claim', { method: 'POST', headers: Object.assign({ authorization: 'Bearer ' + other.token }, J), body: JSON.stringify({ handle: 'uniq' + Math.random().toString(36).slice(2, 7) }) });
