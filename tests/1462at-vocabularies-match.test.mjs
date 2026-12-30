@@ -35,7 +35,7 @@ const clientGoals = [...goalLine[1].matchAll(/\['([a-z]+)'/g)].map(m => m[1]);
 const goalEnum = server.match(/const SESSION_GOALS = \[([^\]]+)\]/);
 assert.ok(goalEnum, 'the server still has its goal enum');
 const serverGoals = [...goalEnum[1].matchAll(/'([a-z]+)'/g)].map(m => m[1]);
-canary(clientGoals.length, 5, 'client goals found');
+canary(clientGoals.length, 4, 'client goals found'); /* #1526 the city goal left the set */
 assert.deepEqual(clientGoals.filter(g => !serverGoals.includes(g)), [],
   'every goal key the client offers is one the route accepts');
 
