@@ -876,11 +876,16 @@ function pushToast(text, key, deco, kind) {
        sit on a control. Under the field it covers only the room's help text, which is static and says nothing the refusal needs. */
     if (over) { t.style.top = Math.round(inp.getBoundingClientRect().bottom + 8) + 'px'; t.style.bottom = 'auto'; }
     else { t.style.top = ''; t.style.bottom = ''; }
+    /* #1546 THE LEAST IMPORTANT TEXT STEPS ASIDE. Laid over the room's help paragraph the refusal read as a rendering fault - two
+       sentences interleaved at the moment the player needs to read one of them. The help yields while the refusal shows and comes
+       back when it clears, so there is never a collision and never a jitter: one line in that space at a time. */
+    const help = $('chat-help');
+    if (help) help.hidden = !!over;
   } catch (e) { /* a placement is never worth an error */ }
   const el = document.createElement('div');
   el.className = 'lk-toast' + (deco ? ' lk-deco' : '') + (key === 'welcome-back' ? ' lk-quiet' : ''); el.textContent = text; if (key) el.dataset.key = key; /* #386 the welcome line is a greeting, not an instruction: visibly lighter than the mission pill */
   $('toasts').appendChild(el); while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
-  setTimeout(() => el.remove(), key === 'welcome-back' ? 5000 : 3400); /* #387 the return line gets five seconds: on a return it is often the only thing worth reading */
+  setTimeout(() => { el.remove(); try { const h = $('chat-help'), box = $('toasts'); if (h && state.panel === 'chat' && box && !box.querySelector('.lk-toast')) h.hidden = false; } catch (e) {} }, key === 'welcome-back' ? 5000 : 3400); /* #387 the return line gets five seconds: on a return it is often the only thing worth reading */
   /* #1352 the cue follows the kind, not the words. A toast that refuses an action says so at the call site, and the note comes
      from here, so a new refusal is silent only if someone deliberately labels it something else. This is the difference between
      a class and a vocabulary: the vocabulary could not see a message that arrived as a variable, and it swept a true empty
