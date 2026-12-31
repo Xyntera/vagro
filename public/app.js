@@ -7591,10 +7591,16 @@ const PLACE_LL = { elysiumhub: [0, 0] /* symbolic: the Hub is not a real place, 
    between the two cities; the ping carrying it is the only request that changes the city. This waits that long - showing the minutes
    the server gave, not a number of our own - and retries the arrival ping if the clock between two machines disagreed. A refusal is
    the server's sentence, shown as it wrote it. */
+let journeyRefusal = '';
 async function beginJourney(to, name) {
   const acc = (typeof state !== 'undefined' && state.account) || (typeof loadAccount === 'function' ? loadAccount() : null);
   if (!acc || !acc.playerId || !acc.token) { refuse('Sign in to travel.'); return false; }
-  const say = (msg) => { const tr = $('travel-results'); if (tr && tr.offsetParent !== null) tr.textContent = msg; else refuse(msg); };
+  /* #1585 THE REASON OUTLIVES THE PANEL. say() writes into the travel panel when it is open, which was fine while the panel stayed
+     open - but a refused journey closes it (enterPlace's setPanel('none')), and the sentence went with it: the player tapped a
+     city, the panel closed, and nothing on screen ever said why. The last thing said is kept so enterPlace can put it in the one
+     text slot after the panel is gone. */
+  journeyRefusal = '';
+  const say = (msg) => { journeyRefusal = msg; const tr = $('travel-results'); if (tr && tr.offsetParent !== null) tr.textContent = msg; else refuse(msg); };
   const post = async (path, body) => {
     try {
       const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + acc.token }, body: JSON.stringify(body) });
@@ -7631,9 +7637,9 @@ async function enterPlace(id, name) {
        wrong-city - while the world looked fine. Reproduced on the live build at 19:00 on 29 Dec. The journey is the server's: ask
        for a token, wait the wait it gives, send the ping that carries it, and only load the city when that ping was accepted. */
     const ok = await beginJourney(id, name);
-    if (!ok) { setPanel('none'); return false; }
+    if (!ok) { setPanel('none'); if (journeyRefusal) refuse(journeyRefusal); return false; } /* #1585 the refusal speaks after the panel is gone */
     const okLoad = await loadCity(id);
-    if (!okLoad || state.city !== id) { setPanel('none'); return false; }
+    if (!okLoad || state.city !== id) { setPanel('none'); refuse('Could not open ' + (name || placeName(id)) + '. You are still in ' + (placeName(state.city) || 'the same place') + '.'); return false; }
     chime([392, 523, 659], .35); /* #389 no "Welcome to X" toast: the brand bar and the card header already say where you are, and it was the third copy of the same fact */
   }
   try { localStorage.setItem('lk.lastCity', id); } catch {}
