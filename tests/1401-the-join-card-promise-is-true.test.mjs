@@ -25,8 +25,12 @@ assert.ok(m, 'the join card still carries its promise line');
 const promise = m[1].trim();
 
 assert.ok(!/\bahead\b/i.test(promise), 'it does not claim the gem is ahead, which the spawn does not do: ' + promise);
-assert.match(promise, /close by/i, 'it says the gem is near, which every measured city was: ' + promise);
-assert.match(promise, /turn around/i, 'and it says what to do when the gem is behind you: ' + promise);
+/* #1583g the near-gem claim went with the locator: the card no longer talks about the gem at all */
+/* #1583g THE PROMISE NO LONGER POINTS ANYWHERE. He asked for the arrow gone twice, and a sentence that tells a player to turn
+   around to find a gem is the same locator in words. The line now says what the world is and stops; the check that survives is
+   that the card still makes a true statement and does not name a direction. */
+assert.match(promise, /world opens up/i, 'the card still says something true about what happens next: ' + promise);
+assert.ok(!/turn around|behind you|look (left|right)|follow the arrow/i.test(promise), 'and it does not point: ' + promise);
 assert.ok(promise.length <= 90, 'it stays one short line on a phone card: ' + promise.length + ' chars');
 
 console.log('1401 join card: the promise names a gem that is close by and says to turn round for it');

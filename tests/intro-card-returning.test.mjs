@@ -32,7 +32,7 @@ assert.ok(html.includes('<p class="lk-sub">Thirty-seven cities. No account. This
   'including the line under the head');
 /* #1401 the words changed because the old ones were not true - the first gem is behind the spawn in two of three measured
    cities. What this line owns is that a new player still gets a promise line under the button. */
-assert.ok(html.includes('<p class="lk-note" id="ob-promise">Your first gem is close by - turn around if you cannot see it.</p>'),
+assert.ok(html.includes('<p class="lk-note" id="ob-promise">Walk out and the world opens up around you.</p>'),
   'and the gem promise line stays, with copy the world can keep');
 /* the card is cosmetic: a failure in the copy cannot touch the load */
 assert.ok(app.includes('/* the card is cosmetic: the load never depends on this */'), 'and a failure in the copy cannot touch the load');
