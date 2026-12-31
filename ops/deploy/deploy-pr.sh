@@ -322,6 +322,16 @@ echo "gate total: slow=${SLOW_SECS}s + suite=${SUITE_SECS}s = $(( SLOW_SECS + SU
 tail -20 /tmp/suiteline.txt | grep -v '^suite pass=' || true
 if [ "$RC" != 0 ] || [ "${FAIL:-x}" != 0 ] || [ "${PASS:-0}" -lt 1 ]; then
   FILES=$(grep -E "^not ok [0-9]+ - tests/" /tmp/lastsuite.txt | sed -E 's/^not ok [0-9]+ - //' | sort -u)
+  # #1585 A FAILURE WITH NO FILE NAME IS STILL A FAILURE WITH A NAME. node --test prints a failing subtest as "not ok N - <name>"
+  # with no path, so a test whose name describes the RULE rather than the file it lives in produced an empty list - and the tests
+  # most likely to be written that way are the ones written to protect a rule. It cost a run on 1 Jan: the suite was red on
+  # "refuse draws a must-see toast and cannot draw a decorative one" and the gate said "failing files:  ." The fallback lists the
+  # subtest names and says which form was read, so nobody mistakes a test name for a path. Named failures still take the branch
+  # above and are reported exactly as before.
+  if [ -z "$FILES" ]; then
+    FILES=$(grep -E "^not ok [0-9]+ - " /tmp/lastsuite.txt | sed -E 's/^not ok [0-9]+ - //' | head -12 | sort -u)
+    [ -n "$FILES" ] && FILES="(no file path printed; subtest names follow) $(echo $FILES | tr '\n' ' ')"
+  fi
   # No retry-until-pass. Main, 12:45: a gate that re-runs a failing file and calls it green is a required check that
   # lies, and it hides a real intermittent failure until production. If the suite is not green the gate stays red and a
   # person re-runs it; that is the honest failure mode.
