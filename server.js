@@ -2191,7 +2191,8 @@ function renderLandingToken(html) {
   if (!/^0x[0-9a-fA-F]{40}$/.test(address) || /^0x0{40}$/.test(address)) return html;
   const explorer = require('./chain-config.js').byKey('xlayer').explorer;
   const disclosure = '<p>VAGRO on X Layer mainnet. Season points are in-game scores.</p>'
-    + '<div class="contract"><code>' + address + '</code><a href="' + explorer + '/address/' + address + '">View contract on X Layer</a></div>';
+    + '<div class="contract"><code>' + address + '</code><a href="' + explorer + '/address/' + address + '">View contract on X Layer</a></div>'
+    + '<a class="text-link" href="/media/vagro-launch-preview.mp4">Watch the launch film</a>';
   return html.replace(/<!-- token-disclosure -->[\s\S]*?<!-- \/token-disclosure -->/, disclosure);
 }
 

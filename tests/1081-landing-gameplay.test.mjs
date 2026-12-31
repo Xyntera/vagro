@@ -46,6 +46,7 @@ test('only a configured mainnet token address replaces the pre-launch disclosure
     const token = html.match(/<details id="token">([\s\S]*?)<\/details>/)[1];
     if (address === fixture) {
       assert.ok(token.includes('explorer/xlayer/address/' + address));
+      assert.ok(token.includes('href="/media/vagro-launch-preview.mp4"'));
       assert.ok(!token.includes('no official VAGRO'));
     } else {
       assert.ok(token.includes('no official VAGRO'));
