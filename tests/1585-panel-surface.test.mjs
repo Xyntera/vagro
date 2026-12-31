@@ -19,7 +19,11 @@ assert.match(css, /\.lk-panel\.lk-side\{border-radius:26px 0 0 26px!important/, 
 
 /* #1585 the row: no border inside a bordered surface, the time white at 600 rather than orange, and the points clause only when it
    is non-zero. Forty orange times in one scroll is volume, not emphasis; six words spent on a zero is filler. */
-assert.match(css, /\.lk-panel \.lk-city-list>\*\{background:#212121!important;border:0!important;border-radius:14px!important/, 'rows are flat bands with no border of their own');
+/* #1585 the box was on the BUTTON inside the row, not the row: the LI was already transparent. Both are flat now, and the fill
+   comes back only on hover and press. */
+assert.match(css, /\.lk-panel \.lk-city-list>\*\{background:transparent!important;border:0!important;border-radius:0!important/, 'the row itself carries no fill and no edge');
+assert.match(css, /\.lk-panel \.lk-city-list \.lk-city,\.lk-panel \.lk-city-list button\{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important\}/, 'and neither does the button inside it, which is where the box actually was');
+assert.match(css, /\.lk-panel \.lk-city-list \.lk-city:hover,\.lk-panel \.lk-city-list \.lk-city:active\{background:#212121!important/, 'the fill answers the thumb, on hover and press');
 assert.match(css, /\.lk-city-list strong \.lk-city-time\{color:#fff!important;font-weight:600!important\}/, 'the time leads by weight, not by orange');
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 assert.match(app, /\(liveStats\?' · ' \+ \(c\.online \|\| 0\) \+ ' online' \+ \(\(c\.points \|\| 0\) > 0 \? ' · ' \+ Number\(c\.points\)\.toLocaleString\('en-US'\) \+ ' pts' : ''\)/, 'the points clause appears only when it is non-zero, and says the number alone');
