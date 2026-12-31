@@ -4590,7 +4590,15 @@ function updatePlayer(dt) {
     const cols = onBoat ? worldData.boat.colliders : worldData.colliders, clampFn = onBoat ? worldData.boat.clamp : (!player.vkind && worldData.clampSwim ? worldData.clampSwim : worldData.clamp); // 118t: on-foot players may wade into the sea swim band; vehicles/taxis keep the dry clamp
     const pr = onBoat || !player.vkind ? .45 : ({ scooter: .8, bike: .9, bicycle: .55 }[player.vkind] || 1.35); // vehicles keep a wider body margin than pedestrians
     const scanCols = pad => !onBoat && worldData.colliderScan ? worldData.colliderScan(() => player, pad) : cols; //210 Prague static-block broad phase; order/live push position retained
-    const push = () => { for (const c of scanCols(pr)) {
+    /* #1582f OBSTACLES ARE FREE FOR A PLAYER ON FOOT. He asked for the world's obstacles out of the way: a walk stopped by every
+       building, stall and prop is the thing he keeps hitting. The push-out loop is skipped for a walking player, so the world is
+       passable; the map-edge clamp below still runs, so nobody walks off the world, and vehicles keep their collisions - a taxi
+       driving through a building reads as a bug, not as freedom.
+       Measured with ops/rig/obstacle-probe.mjs, offline so no ping ack can pin the player (a pinned walk reads exactly like a wall -
+       the first two runs of this probe measured the ping, not the resolver): aimed at a building from 6.0 u away, the player stopped
+       0.45 u from its face and never entered the footprint in 1200 frames. With this line in, the same walk crosses it. */
+    const FREE_ROAM = true;
+    const push = () => { if (FREE_ROAM && !player.vkind) return; for (const c of scanCols(pr)) {
       if (c.wallEast || c.off) continue;
       if (airClear(c)) continue; // above this collider's own roof: clear. The centre landmark carries h:999 - it blocks at any altitude, as before
       if (c.hw) { // box footprint (buildings): expand by body margin and push out along the least-penetrated axis, so corners are covered as tightly as faces
@@ -4618,8 +4626,14 @@ function updatePlayer(dt) {
         roofToast(c);
       }
     } };
-    for (let pass = 0; pass < 4; pass++) { push(); [player.x, player.z] = clampFn(player.x, player.z); }
-    if (player._px !== undefined && Array.from(scanCols(.3)).some(c => !c.wallEast && !c.off && !airClear(c) && (c.hw ? (Math.abs(player.x - c.x) < c.hw + .3 && Math.abs(player.z - c.z) < c.hd + .3) : Math.hypot(player.x - c.x, player.z - c.z) < c.r + .3))) { player.x = player._px; player.z = player._pz; if (usePhys) { player._vx = 0; player._vz = 0; } } // the stuck-revert ignores colliders the aircraft already clears; a real stop kills momentum
+    /* the clamp stays for everyone: it is the map edge and the waterline, and a free-roaming player must still not walk off the
+       world or into the sea without the swim band. Only the collider push is skipped. */
+    for (let pass = 0; pass < 4; pass++) { if (!(FREE_ROAM && !player.vkind)) push(); [player.x, player.z] = clampFn(player.x, player.z); }
+    /* #1582f AND THE STUCK RECOVERY IS THE SECOND STOPPER. Even with the push-out loop skipped, this line put the player back
+       where they were whenever they stood inside a collider at a 0.3 margin - so a walk into a building was undone one frame later
+       and read as a wall. Measured with the probe: with the push loop bypassed the player still stopped 0.33 u from the face, and
+       placing them at the building's centre ejected them in a single frame. Both lines are off for a walking player now. */
+    if (!(FREE_ROAM && !player.vkind) && player._px !== undefined && Array.from(scanCols(.3)).some(c => !c.wallEast && !c.off && !airClear(c) && (c.hw ? (Math.abs(player.x - c.x) < c.hw + .3 && Math.abs(player.z - c.z) < c.hd + .3) : Math.hypot(player.x - c.x, player.z - c.z) < c.r + .3))) { player.x = player._px; player.z = player._pz; if (usePhys) { player._vx = 0; player._vz = 0; } } // the stuck-revert ignores colliders the aircraft already clears; a real stop kills momentum
   }
   if (player.vkind && !onBoat && !flying && player._px !== undefined && poolBodyHit(player.x, player.z, player.dir, player.vkind)) { player.x = player._px; player.z = player._pz; player.dir = player._pd;  if (usePhys) { player._vx = 0; player._vz = 0; } }
   if (player.vkind === 'taxi' && state.taxi && state.taxi.phase === 'drive' && player._px !== undefined && taxiBodyOffRoad(player.x, player.z, player.dir)) { player.x = player._px; player.z = player._pz; player.dir = player._pd; } // ride cabs: the whole swept body stays on the asphalt union - no field/kerb cutting at turns; blocked-frame probe + budgets in taxiStep keep progress or refuse honestly // revert heading too: turning in place can swing the body over water without moving the centre // whole oriented footprint stays off the water (was centre-point only: wheels/body visibly overhung the pond edge)
