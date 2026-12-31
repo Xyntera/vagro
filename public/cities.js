@@ -3158,8 +3158,11 @@ const PLAZA_NOTCH = {
               for (let i = 0; i < sp.length; i++) { const px = x0 + (x1 - x0) * (i / (sp.length - 1)), py = hi > lo ? y1 - (y1 - y0) * ((sp[i] - lo) / (hi - lo)) : (y0 + y1) / 2; if (i) ink.lineTo(px, py); else ink.moveTo(px, py); }
               ink.stroke();
             }
-            const mt = fmtM(row.mcUsd); ink.textAlign = 'center'; ink.font = 'bold 34px monospace'; ink.fillStyle = mt ? '#c9d2e0' : '#6f7580'; ink.fillText(mt ? 'MC ' + mt : 'mc unavailable', 256, 730); ink.textAlign = 'left';
-          } else { ink.textAlign = 'center'; ink.fillStyle = '#8a8f9a'; ink.font = 'bold 40px monospace'; ink.fillText(row ? 'price unavailable' : 'loading...', 256, 610); ink.font = 'bold 30px monospace'; ink.fillStyle = '#6f7580'; ink.fillText('mc unavailable', 256, 700); ink.textAlign = 'left'; }
+            /* #1585 AN ABSENT VALUE IS NOT A LINE OF TEXT. "mc unavailable" was the whole content of a large grey centred line, and on a
+               board face it made a working board read as broken - the same class as "0 pts earned by everyone here" on a city row. If
+               there is no market cap the line does not exist; it is not a dash, and it is not a dash with a label. */
+            const mt = fmtM(row.mcUsd); if (mt) { ink.textAlign = 'center'; ink.font = 'bold 34px monospace'; ink.fillStyle = '#c9d2e0'; ink.fillText('MC ' + mt, 256, 730); ink.textAlign = 'left'; }
+          } else { ink.textAlign = 'center'; ink.fillStyle = '#8a8f9a'; ink.font = 'bold 40px monospace'; ink.fillText(row ? 'price unavailable' : 'loading...', 256, 610); ink.textAlign = 'left'; } /* and no mc line under it: an absent value is silence, not a sentence */
         }
         g.setTransform(1, 0, 0, 1, 0, 0); g.shadowBlur = 0; g.globalAlpha = 1; g.clearRect(0, 0, W, H); g.drawImage(rec._bg, 0, 0);
         const sy = ((t * 120) % (H + 200)) - 100; const sw = g.createLinearGradient(0, sy - 80, 0, sy + 80); sw.addColorStop(0, 'rgba(255,255,255,0)'); sw.addColorStop(.5, col + '40'); sw.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sw; g.fillRect(0, sy - 80, W, 160);

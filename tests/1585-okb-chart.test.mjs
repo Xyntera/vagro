@@ -40,4 +40,11 @@ assert.match(client, /const sp = row\.spark\.slice\(-24\)/, 'and it is capped in
 assert.match(client, /row\.spark\.length \+ ':' \+ row\.spark\[0\]/, 'a new sparkline repaints the board (it is part of the signature)');
 assert.ok(!/spark: \[[0-9]/.test(client), 'the client holds no hard-coded series');
 
+/* 6. AN ABSENT VALUE IS NOT A LINE OF TEXT. "mc unavailable" was the whole content of a large grey centred line, and on a board face
+   it made a working board read as broken. It is gone from both branches - the priced board and the unpriced one - and it is not
+   replaced by a dash or a dash-and-label. */
+assert.ok(!/fillText\([^)]*mc unavailable/.test(client), 'the board draws no "mc unavailable" line');
+assert.match(client, /const mt = fmtM\(row\.mcUsd\); if \(mt\) \{/, 'a market cap is drawn only when there is one');
+assert.ok(!/fillText\('[-\u2014]+'/.test(client), 'and its absence is not filled with a dash');
+
 console.log('1585 OKB chart: ok');
