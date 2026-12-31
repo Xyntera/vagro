@@ -51,14 +51,16 @@ function harness({ key = 'chat', variant = 'idle', panels = ['chat', 'travel', '
   const $ = (id) => (id.startsWith('panel-') && !panels.includes(id.slice(6)) ? null : el(id));
   const setPanel = (p) => { state.panel = state.panel === p ? 'none' : p; }; /* the real one toggles: that is the behaviour under test */
   const openRideSheet = () => { const s = el('ride-menu'); s.classList = { contains: () => true }; };
+  /* #1585 the card now also tells the one-text-slot rule that a card is up, so syncTextSlot is part of its dependency list -
+     the harness has to supply it or showNextThing throws before it wires the button (which is how this went red). */
   const factory = new Function('nextThingNow', '$', 'state', 'document', 'ResizeObserver', 'logSessionGoal',
-    'markNextThingShown', 'nextThingAlreadyShown', 'setPanel', 'openRideSheet',
+    'markNextThingShown', 'nextThingAlreadyShown', 'setPanel', 'openRideSheet', 'syncTextSlot',
     SHOW + '\n' + GO + '\n return showNextThing;');
   const show = factory(
     () => ({ key, line: 'Your first gem is close by', sub: 'Walk 240 m to collect it' }),
     $, state, documentStub, undefined,
     (m, k) => marks.push([m, k]),
-    () => {}, () => false, setPanel, openRideSheet,
+    () => {}, () => false, setPanel, openRideSheet, () => {},
   );
   show(variant); /* the goal card is the idle variant; a 'close' call is the streak card and refuses a goal key */
   marks.length = 0; /* the card's own display mark is not part of what a press writes */

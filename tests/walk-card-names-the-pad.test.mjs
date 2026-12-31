@@ -22,8 +22,12 @@ assert.ok(!/drag anywhere to walk/.test(app.replace(/\/\*[\s\S]*?\*\//g, '')), '
 /* one sentence, no second line, no arrow: the ring highlights the pad and the sentence says what it is */
 assert.ok(!/move-hint[\s\S]{0,200}(second line|→|➜)/.test(html), 'the card stays one sentence');
 /* the ring is up whenever the card is up */
-assert.ok(app.includes("el.hidden = false;\n  { const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = false; }"),
-  'showing the card shows the ring with it');
+/* #1585 SWEEP: this used to match the two statements ADJACENT, so inserting one line between them (a call that records the card
+   for the one-text-slot rule) turned it red while the behaviour was unchanged. The property is that showing the card shows the
+   ring, so it now reads the block around the card's own show and requires the ring's show inside it. */
+const mhAt = app.indexOf("el._t0 = Date.now();");
+const showBlock = mhAt > 0 ? app.slice(mhAt, app.indexOf('return true;', mhAt)) : '';
+assert.match(showBlock, /thumb-cue[\s\S]{0,80}hidden = false/, 'showing the card shows the ring with it');
 /* the words have one source, and the static card agrees with it */
 const hints = readFileSync(new URL('../public/lefty-hints.js', import.meta.url), 'utf8');
 assert.ok(!/Drag to walk to the gem/.test(hints), 'the shared sentence module no longer names a verb without an object');
