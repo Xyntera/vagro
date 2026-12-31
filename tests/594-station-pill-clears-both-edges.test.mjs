@@ -25,7 +25,11 @@ assert.ok(/if \(\(fgB && top < fgB \+ 4\) \|\| \(brandB && top < brandB \+ 4\)\)
   'the pill hides when it would reach either edge');
 assert.ok(!/if \(fgB && top < fgB \+ 4\) b\.hidden = true;/.test(block), 'the one-sided guard is gone');
 assert.ok(/b\.hidden = true;/.test(block), 'the branch still hides the pill');
-assert.ok(/84 is the ride bar's own offset from the bottom of the layout viewport - a floor, not a typical bar height/.test(app),
-  'the constant says what it is');
+/* #1585 SWEEP, rewritten: this pin used to match a COMMENT ("84 is the ride bar's own offset..."), so it went red when someone
+   edited the prose and stayed green when someone broke the code. Proven: with 84 changed to 96 in the sum, the old pin passed.
+   The property that matters is that the constant is ADDED to the measured bar height rather than replaced by it, so the pin now
+   asserts the shape of the sum. */
+assert.ok(/const want = barH > 0 \? \(\d+ \+ barH \+ 8\) \+ 'px' : '';/.test(app),
+  'the ride bar offset is a floor added to the measured height, not a replacement for it');
 
 console.log('the station pill clears the mission pill and the brand pill: ok');

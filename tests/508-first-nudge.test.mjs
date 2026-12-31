@@ -13,7 +13,9 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 assert.match(app, /\(Date\.now\(\) - state\._fgT0\) > 15000/, 'the fallback fires at 15 s');
 assert.ok(!/\(Date\.now\(\) - state\._fgT0\) > 30000/.test(app), 'and the 30 s mark is gone, not sitting beside it');
 assert.match(app, /if \(state\._moved && state\._fgT0 == null\) state\._fgT0 = Date\.now\(\);/, 'the clock is still armed by the first step, so it is 15 s of walking (#313)');
-assert.match(app, /#508 the fallback fired at 30 s after the first step/, 'and the reason is written where the number lives');
+/* #1585 SWEEP, deleted: this pin matched a COMMENT, so it could not fail when the behaviour changed - only when the prose was
+   edited. What it used to claim: that the reason the fallback sits at 15 s is written down where the number lives. The 15 s
+   threshold and the removal of the 30 s mark are already pinned on the two lines above, on the code itself. */
 
 /* one line at a time: the card retires on the first move, which is the same event that arms the clock */
 assert.match(app, /function hideMoveHint\(remember\)/, 'the walk card still has its own retirement');
