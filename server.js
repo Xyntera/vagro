@@ -306,7 +306,13 @@ async function initPostgres(databaseUrl) {
       look jsonb not null default '{}', auth text not null default 'guest',
       joined_at timestamptz not null default now(), last_seen bigint not null default 0, pos jsonb not null default '{}')`)
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS pos jsonb not null default '{}'`);;
-  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS city text not null default 'kerala'`);
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS city text not null default 'elysiumhub'`);
+  /* #1581 A NEW PLAYER STARTS WHERE THEY CAN WALK. The default was kerala, which the client has never been able to build -
+     it is the legacy world, and cities.js has no entry for it - so adoptServerCity() refused it, the client kept its own
+     landing city, and every ping then read as a city change: refused without a travel token, which needs presence in a city
+     the player is not in. A measured join returned city=kerala and every ping came back positionAccepted:false. The ALTER is
+     here because ADD COLUMN IF NOT EXISTS cannot change a default that already exists. */
+  await pool.query(`ALTER TABLE players ALTER COLUMN city SET DEFAULT 'elysiumhub'`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS facts jsonb not null default '{}'`); // server-verified facts for badge rules (Pilot badge, Dec 4)
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS wallet text`); // Dec 4 chain pass: wallet link + verification must survive reloads; putPlayer never wrote them before
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS test_marker text`);
@@ -584,7 +590,7 @@ async function initPostgres(databaseUrl) {
       await pool.query(`INSERT INTO players (id, token, name, district, points, look, auth, joined_at, last_seen, pos, city, streak, last_day)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
         ON CONFLICT (id) DO UPDATE SET name=$3, district=$4, look=$6, last_seen=$9, pos=$10, city=$11`, /* points deliberately NOT overwritten: only addPoints/payLudo change them, atomically; the streak is written by setStreak alone */
-        [p.id, p.token, p.name, p.district, p.points, p.look, p.auth, p.joinedAt, p.lastSeen, p.pos || {}, p.city || 'kerala', Number(p.streak) || 0, p.lastDay || null]);
+        [p.id, p.token, p.name, p.district, p.points, p.look, p.auth, p.joinedAt, p.lastSeen, p.pos || {}, p.city || 'elysiumhub', Number(p.streak) || 0, p.lastDay || null]);
     },
     /* #1459 FIRST WRITE WINS: the network a player joined from is recorded once and never rewritten by a later session from
        somewhere else, because "where did this account first appear" is the question this column answers. `AND ip_hash IS NULL`
@@ -1476,9 +1482,9 @@ function initJson(file) {
       return Object.values(data.players).sort((a, b) => b.points - a.points).slice(0, 50);
     },
     async districtRows() { return Object.values(data.districts); },
-    async activeCityCounts(since) { const out = {}; for (const p of Object.values(data.players)) if (Number(p.lastSeen) > since) { const c = p.city || 'kerala'; out[c] = (out[c] || 0) + 1; } return out; },
+    async activeCityCounts(since) { const out = {}; for (const p of Object.values(data.players)) if (Number(p.lastSeen) > since) { const c = p.city || 'elysiumhub'; out[c] = (out[c] || 0) + 1; } return out; },
     async activePlayersInCity(since, city, limit, origin) {
-      let rows = Object.values(data.players).filter(p => Number(p.lastSeen) > since && (p.city || 'kerala') === city);
+      let rows = Object.values(data.players).filter(p => Number(p.lastSeen) > since && (p.city || 'elysiumhub') === city);
       if (origin) rows = rows.filter(p => p.pos && Number.isFinite(p.pos.x) && Number.isFinite(p.pos.z)).sort((a,b) => ((a.pos.x-origin.x)**2+(a.pos.z-origin.z)**2)-((b.pos.x-origin.x)**2+(b.pos.z-origin.z)**2) || a.id.localeCompare(b.id));
       return rows.slice(0, limit || 60);
     },
@@ -1947,7 +1953,7 @@ function publicPlayer(p) {
      window nobody asked for. Nothing else needs the exact time, so nothing else gets it. */
   const seen = p.lastSeen instanceof Date ? p.lastSeen.getTime() : (Date.parse(p.lastSeen) || Number(p.lastSeen) || 0);
   const recent = seen > 0 && Date.now() - seen < 30 * 86400000;
-  return { id: p.id, recent, name: p.name, handle: p.handle || null, district: p.district, city: p.city || 'kerala', points: Number(p.points), look: p.look, auth: p.auth, wallet: p.wallet || null, walletVerified: Boolean(p.walletVerified), joinedAt: p.joinedAt, founder: (typeof founderCache !== 'undefined' && founderCache.map.get(p.id)) || null, pilot: Boolean(p.facts && p.facts.flew) };
+  return { id: p.id, recent, name: p.name, handle: p.handle || null, district: p.district, city: p.city || 'elysiumhub', points: Number(p.points), look: p.look, auth: p.auth, wallet: p.wallet || null, walletVerified: Boolean(p.walletVerified), joinedAt: p.joinedAt, founder: (typeof founderCache !== 'undefined' && founderCache.map.get(p.id)) || null, pilot: Boolean(p.facts && p.facts.flew) };
 }
 
 /* ---- Season 1: founder numbers, daily drop, public season board (Dec 2). Points only: no payouts, no on-chain spend. ---- */
