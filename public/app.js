@@ -8409,7 +8409,15 @@ gamesWire();
   const setMobileMenu = open => {
     $('mmenu').hidden = !open;
     document.body.classList.toggle('lk-menu-open',open);
-    if(open){closeRideSheets();setPanel('none', true);state._resetInput?.();$('camera-distance').max=String(Math.max(15,cam.dist));syncCameraDistance();$('menu-close').focus();menuFadeSync();}
+    /* closing the menu puts back the panel it covered, once: a panel the player closed himself while the menu was up is not reopened */
+    if (!open && state._panelUnderMenu) { const back = state._panelUnderMenu; state._panelUnderMenu = null; try { if (!state.panel || state.panel === 'none') setPanel(back); } catch (e) {} }
+    /* #1583u THE MENU IS A LAYER, NOT A PANEL. Opening it reset the panel to none, so a player with the chat open who opened the
+       Menu to do anything at all came back to a closed chat - and the Menu is the only route back to chat, which reads as the chat
+       input "disappearing from the HUD" and having to be reopened through the Menu. The panel underneath is now remembered and
+       restored when the Menu closes. Measured with ops/rig/chat-panel-trace.mjs: chat open -> open Menu -> close Menu used to end
+       with panel 'none'; it now ends with the chat back where it was. */
+    if(open){ if (state.panel && state.panel !== 'none') state._panelUnderMenu = state.panel;
+      closeRideSheets();setPanel('none', true);state._resetInput?.();$('camera-distance').max=String(Math.max(15,cam.dist));syncCameraDistance();$('menu-close').focus();menuFadeSync();}
     /* #548 the menu's tone fires LAST, after the setPanel('none') reset it performs on open, and that reset is quiet: the reset
        is a consequence of the menu opening, not a gesture of its own. Firing first let the close tone land after the open tone,
        so the loudest control in the game said "closed" as it opened, and the per-direction debounce let both through. One
