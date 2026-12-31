@@ -37,11 +37,17 @@ No token or key is in the repo. The scripts read `GH_TOKEN` and `HEROKU_API_TOKE
 
 ## Known edges
 
-- **The gate lock trusts `kill -0`, and a pid can be reused.** `deploy-pr.sh` refuses while the lock's pid answers `kill -0`, so
-  an unrelated long-lived process that inherited that number would refuse the gate forever, in the same words a real gate uses.
-  The lock carries the time it was taken, and one older than any real gate run (90 minutes, `VAGRO_GATE_LOCK_MAX_MINUTES`) is
-  reported as suspect with the `ps -p <pid>` check and the `rm` to clear it (#1468). It still refuses rather than breaking a lock
-  that might be real: clearing it is a decision for a person.
+- **The gate lock decides staleness by a heartbeat, not by a pid.** `deploy-pr.sh` takes the lock with a `noclobber` redirect, so
+  exactly one process can create it, and the holder rewrites its timestamp every `VAGRO_GATE_LOCK_BEAT_SECONDS` (default 30). A lock
+  whose beat is older than `VAGRO_GATE_LOCK_STALE_SECONDS` (default 90) is stale and the next run clears it ITSELF and takes it; a
+  fresh beat refuses in the same words as before, plus how old the beat is (#1585). This replaced the `kill -0` test, which could
+  not tell a live gate from a reused pid and left a `-9`ed gate's lock wedged until a person deleted it by hand.
+- **NOBODY DELETES THE LOCK BY HAND. NOBODY KILLS A GATE WITH `-9`.** Both were done on 1 Jan and together they put two gates in
+  one tree: the `-9` skipped the gate's EXIT trap, so the lock survived; the lock was then removed on the assumption the gate was
+  gone, and a second gate started beside a live one. Stop a gate with `TERM` so its trap runs. If a lock looks stuck, let the next
+  run clear it (it will, once the beat is stale) or prove the holder is gone with `ps -p <pid> -o pid,etime,cmd`. Do not add a check
+  that inspects another process's command line: an attempt to do that matched a shell wrapper quoting this filename and blocked the
+  gate against its own tooling, twice. A check that fails closed on the tooling is a check people delete.
 - **`kill -0` answering `EPERM` is read as "gone".** On this single-user sandbox the only process we cannot signal is one that
   does not exist, so the reading is right here and wrong in general: on a host with other users, a live gate owned by another
   user would be treated as gone and a second one would start. If this gate ever moves to a shared machine, that line has to
