@@ -4597,7 +4597,8 @@ function updatePlayer(dt) {
        Measured with ops/rig/obstacle-probe.mjs, offline so no ping ack can pin the player (a pinned walk reads exactly like a wall -
        the first two runs of this probe measured the ping, not the resolver): aimed at a building from 6.0 u away, the player stopped
        0.45 u from its face and never entered the footprint in 1200 frames. With this line in, the same walk crosses it. */
-    const FREE_ROAM = true;
+    const FREE_ROAM = true; /* REVERT IS THIS ONE LINE: set it to false. Nothing else reads it, and both call sites keep their old
+       behaviour when it is false - the push-out loop and the stuck recovery run exactly as they did before #1078. */
     const push = () => { if (FREE_ROAM && !player.vkind) return; for (const c of scanCols(pr)) {
       if (c.wallEast || c.off) continue;
       if (airClear(c)) continue; // above this collider's own roof: clear. The centre landmark carries h:999 - it blocks at any altitude, as before
