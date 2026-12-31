@@ -420,7 +420,7 @@ body { overflow: hidden; background: #04181c; --lk-rail: 77px; /* #604 the right
 
 /* One-Menu mobile collapse: utility row + emotes live in a single Menu sheet on narrow screens */
 #btn-menu[hidden], .lk-mmenu[hidden] { display: none !important; }
-#btn-menu { margin-left: auto; }
+#btn-menu { margin-left: auto; position:relative; z-index:16; } /* #1583k above the destination banner (z 14) and every other canvas overlay */
 .lk-mmenu { position: absolute; top: 56px; right: 10px; z-index: 60; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: rgba(13,48,41,.97); border: 1px solid rgba(255,255,255,.18); max-width: calc(100vw - 20px); max-height: calc(100dvh - 66px - env(safe-area-inset-bottom, 0px)); overflow-y: auto; box-sizing: border-box; }
 .lk-mmenu-sec { display: flex; flex-wrap: wrap; gap: 6px; }
 .lk-mmenu button { min-width: 54px; height: 36px; padding: 0 12px; border-radius: 999px !important; border: 1px solid rgba(255,255,255,.25); background: rgba(8, 38, 45,.85); color: #e8f4fa; font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -805,7 +805,10 @@ body.lk-outing-handoff .lk-hints{visibility:hidden}
 /* 624 An active destination replaces the passive landmark hint on small screens.
    Keep movement in its own lower lane; the bearing still opens the full map. */
 @media(max-width:1099px) and (min-height:501px){
- #map-marker{top:66px;bottom:auto;left:12px;right:12px;transform:none;width:auto;max-width:none;min-height:48px}
+ /* #1583k THE DESTINATION BANNER MUST NOT SIT ON THE MENU. At this width the banner spans the full row at top 66 and the Menu
+    button occupies x 313-378, y 60-104, so the two overlapped and he could not open the Menu until the banner cleared. The
+    banner now stops short of the Menu's column, and the Menu is raised above every overlay so it can never be covered again. */
+ #map-marker{top:66px;bottom:auto;left:12px;right:96px;transform:none;width:auto;max-width:none;min-height:48px}
  body:has(#map-marker:not([hidden])) :is(#landmark-hint,.lk-goal){visibility:hidden}
 }
 @media(max-height:500px) and (orientation:landscape){
