@@ -24,8 +24,14 @@ test('the client writes the step from inside touch(), where the mark is written'
   /* #1400 read the function, not a guessed window around it: the helper walks the braces, so a longer body cannot hide the line
      and a shorter one cannot pass on a prefix. */
   const body = bodyOf(app, 'function touch(key) {');
-  assert.match(body, /logSessionGoal\('step_' \+ key, missionStep\(\) \|\| 'none'\)/,
-    'the step is the pill\'s own answer, and null means the pill handed the screen to the daily goals');
+  /* #1579 THIS ASSERTION WAS SATISFIED BY A LINE THAT SENT A NAME THE ROUTE REJECTS. It pinned `'step_' + key` as text, and the
+     keys handed to touch() carry a leading underscore, so the client sent `step__firstMoveMs` against a route that accepts
+     `step_firstMoveMs` - 400, into a swallowed catch, zero rows in all four columns for the life of the feature. The text was
+     right and the name was wrong, which is what a text pin cannot see. This now asserts what belongs to this test (the step rides
+     with the mark, inside touch, and carries the pill's answer) and leaves name validity to tests/1579, which compares the two
+     vocabularies directly. */
+  assert.match(body, /logSessionGoal\('step_' \+ .+?, missionStep\(\) \|\| 'none'\)/,
+    'the step is sent from touch() and it is the pill\'s own answer, and null means the pill handed the screen to the daily goals');
 });
 
 test('the route takes the four step fields and validates the step vocabulary', () => {
