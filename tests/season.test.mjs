@@ -15,11 +15,14 @@ test('Season 1 ranks persist across cutoff, later awards and restarts', async t 
   const base = 'http://127.0.0.1:8964';
   const token = randomBytes(24).toString('hex');
   const joinedAt = '2026-12-01T00:00:00Z';
+  /* #1581 the fixture names the city its player is in: kerala is not a city the client can build and the server no longer
+   defaults anyone into it, so a fixture that assumed kerala asked for pickups in a city its player was not in. */
+  const CITY = 'elysiumhub';
   const players = {};
   for (let n = 11; n >= 0; n--) {
     const id = 'p_' + String(n).padStart(2, '0');
     players[id] = { id, name: id, token: n === 11 ? token : randomBytes(24).toString('hex'),
-      points: n === 11 ? 10 : 100, joinedAt: n === 10 ? '2026-11-30T23:00:00Z' : joinedAt, district: 'none' };
+      points: n === 11 ? 10 : 100, joinedAt: n === 10 ? '2026-11-30T23:00:00Z' : joinedAt, district: 'none', city: CITY };
   }
   await writeFile(data, JSON.stringify({ players, districts: {} }));
   let child;
@@ -52,10 +55,10 @@ test('Season 1 ranks persist across cutoff, later awards and restarts', async t 
   const me = () => fetch(base + '/api/season/me?id=p_11', { headers }).then(r => r.json());
   const season = () => fetch(base + '/api/season').then(r => r.json());
   async function award() {
-    const { slots } = await fetch(base + '/api/players/p_11/pickups?city=kerala', { headers }).then(r => r.json());
+    const { slots } = await fetch(base + '/api/players/p_11/pickups?city=' + CITY + '', { headers }).then(r => r.json());
     const { id, x, z, nonce } = slots[0]; /* #1412 a collect spends the slot the server issued, so the caller carries its token */
     const res = await fetch(base + '/api/players/p_11/collect', { method: 'POST', headers,
-      body: JSON.stringify({ slot: id, x, z, city: 'kerala', nonce }) });
+      body: JSON.stringify({ slot: id, x, z, city: CITY, nonce }) });
     assert.equal(res.status, 200);
     return (await res.json()).player.points;
   }
