@@ -2351,3 +2351,10 @@ html body #ludo-board circle[tabindex]:focus-visible {
 /* #1583e Run and Jump leave the ride bar. Run is the pad at full deflection and jump is a swipe up on it, with Jump kept as a Menu row,
    so both stay reachable without a floating button. The remaining ride-bar controls (sit, horn, mic, ride) are not part of this change. */
 #btn-run,#btn-jump{display:none}
+
+/* #1583w ONE LINE, NOT FIVE THINGS. He asked for a single mission-style line over the play area, so the two pieces of text that
+   were not that line come off it: the streak chip (it is a record, not an instruction - it lives in the Menu's passport area) and
+   the mic's caption under the button (the mic icon and its aria-label still say what the button is, and the voice panel explains
+   the rest). The objective pill and the hint card stay; the card is one line now, in the hint's own words. */
+#streak-pill { display: none !important; }
+.lk-ridebtn#btn-mic::after, body.lk-moved .lk-ridebtn#btn-mic::after { content: none !important; }
