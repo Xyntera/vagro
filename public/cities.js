@@ -2249,7 +2249,19 @@ const PLAZA_NOTCH = {
   // social stage: one per city, culturally themed (visual design only; perform/watch logic lives in app.js)
   let stage = null;
   { const th = STAGE_THEMES[id] || { roof: 'gable', bd: 'bands', c1: '#b3502e', c2: '#c99a3a', name: 'City stage' };
-    for (const [sx, sz] of [[17, 14], [-17, 14], [58, 17], [58, -17], [-58, 17], [-58, -17], [17, 58], [-17, 58], [17, -58], [-17, -58], [58, -44], [-58, -44], ...(ESH ? [[-58, 11], [-54, 11]] : [])]) {
+    /* #1582e APPENDED, NEVER INSERTED. mumbai built with no stage at all: every candidate above failed a clearance check there, so
+       `stage` stayed null, the client had nothing to stand a show on, and the server refused one. The candidates below are tried
+       only after all of the above have failed, so a city that already places a stage keeps exactly the rect it had. Every clearance
+       test still runs on them. */
+    /* #1582e A CITY WITH NO CANDIDATE LEFT GETS A SEARCH, NOT A SILENT null. mumbai built with no stage: every hand-listed
+       candidate failed a clearance check, `stage` stayed null, and the server refused every show there. The named candidates are
+       tried first and in order, so a city that already places a stage keeps exactly the rect it had; only when they all fail does
+       this scan a grid for a spot that passes the same checks. If nothing passes, the city genuinely has no room for a stage and
+       the generator reports NOSTAGE - which is a finding, not a default. */
+    const named = [[17, 14], [-17, 14], [58, 17], [58, -17], [-58, 17], [-58, -17], [17, 58], [-17, 58], [17, -58], [-17, -58], [58, -44], [-58, -44], ...(ESH ? [[-58, 11], [-54, 11]] : [])];
+    const grid = [];
+    for (let gx = -80; gx <= 80; gx += 8) for (let gz = -80; gz <= 80; gz += 8) grid.push([gx, gz]);
+    for (const [sx, sz] of named.concat(grid)) {
       const rectClear = (cx, cz, hw, hd) => !colliders.some(k => Math.abs(k.x - cx) < hw + k.r && Math.abs(k.z - cz) < hd + k.r);
       const ok = [[-9, -5], [9, -5], [-9, 17], [9, 17], [0, 6], [0, -5]].every(([dx, dz]) => { const x = sx + dx, z = sz + dz;
         return inLand(x, z) && !onRoad(x, z) && !(Math.abs(z) > 28 && Math.abs(z) < S - 14 && Math.abs(x) > 28 && Math.abs(x) < S - 14) && !apBlock(x, z, 8) && !inRiver(x, z, 2) && !(hasPool && Math.abs(x - POOL.x) < POOL.hw + 3 && Math.abs(z - POOL.z) < POOL.hd + 3); })
