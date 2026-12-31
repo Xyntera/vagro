@@ -158,3 +158,6 @@ footer .arrow { margin-left: 8px; }
   .map-caption { position: absolute; top: auto; right: 0; bottom: 17px; }
   .guest { margin-top: 8px; }
 }
+#token code { overflow-wrap: anywhere; user-select: all; }
+dialog:has(video) { width: min(900px, calc(100% - 32px)); }
+dialog video { height: auto; max-height: 70dvh; }

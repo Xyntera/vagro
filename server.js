@@ -2185,6 +2185,16 @@ function chainScriptTag() {
   return '<script>window.__CHAIN=' + JSON.stringify(pub).replace(/</g, '\\u003c') + ';</script>';
 }
 
+// The owner sets this public mainnet address only when announcing the token.
+function renderLandingToken(html) {
+  const address = (process.env.VAGRO_LAUNCHED_TOKEN_CA || '').trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(address) || /^0x0{40}$/.test(address)) return html;
+  const explorer = require('./chain-config.js').byKey('xlayer').explorer;
+  const disclosure = '<p>VAGRO on X Layer mainnet. Season points are in-game scores.</p>'
+    + '<div class="contract"><code>' + address + '</code><a href="' + explorer + '/address/' + address + '">View contract on X Layer</a></div>';
+  return html.replace(/<!-- token-disclosure -->[\s\S]*?<!-- \/token-disclosure -->/, disclosure);
+}
+
 function serveStatic(req, res, pathname) {
   const host = String((req.headers && req.headers.host) || '').toLowerCase();
   const docsHost = host.startsWith('docs.'); /* docs.vagro.xyz serves the docs site */
@@ -2208,6 +2218,7 @@ function serveStatic(req, res, pathname) {
         let buf = fs.readFileSync(file);
         if (ext === '.html') {
           let html = buf.toString();
+          if (rel === '/landing.html') html = renderLandingToken(html);
           if (html.includes('</head>')) html = html.replace('</head>', chainScriptTag() + '</head>');
           if (distPreloadLinks() && html.includes('<link rel="modulepreload" href="/dist/app.js"')) html = html.replace('</head>', distPreloadLinks() + '</head>');
           buf = Buffer.from(html);

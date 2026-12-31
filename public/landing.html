@@ -40,13 +40,13 @@
       <p class="kicker"><span class="rule"></span> Multiplayer city explorer</p>
       <h1 id="hero-title">Walk the<br><em>world.</em></h1>
       <p class="intro">Explore 37 cities with people from around the world. Wander the streets, find landmarks and fill your explorer passport.</p>
-      <div class="actions"><a class="button" href="/play">Enter the world <span class="arrow" aria-hidden="true"></span></a><a class="watch" id="watch" href="/media/world.mp4"><span class="triangle" aria-hidden="true"></span> Watch gameplay</a></div>
+      <div class="actions"><a class="button" href="/play">Enter the world <span class="arrow" aria-hidden="true"></span></a><a class="watch" id="watch" href="/media/hub-walk.mp4"><span class="triangle" aria-hidden="true"></span> Watch gameplay</a></div>
       <p class="guest">Free in your browser <span aria-hidden="true">·</span> No wallet needed</p>
     </div>
     <div class="map-caption"><span class="pin" aria-hidden="true"></span><span><b>Cairo, Egypt</b><small>30.04° N &nbsp; 31.24° E</small></span></div>
   </div>
 </section>
-<dialog id="film" aria-labelledby="film-title"><div class="film-head"><h2 id="film-title">A walk through Paris</h2><form method="dialog"><button aria-label="Close gameplay video">×</button></form></div><video controls playsinline muted preload="none" poster="/media/world-poster.jpg" aria-label="Silent gameplay footage of walking toward the Eiffel Tower"><source src="/media/world.mp4" type="video/mp4"><source src="/media/world.webm" type="video/webm"></video></dialog>
+<dialog id="film" aria-labelledby="film-title"><div class="film-head"><h2 id="film-title">A walk through the Hub</h2><form method="dialog"><button aria-label="Close gameplay video">×</button></form></div><video controls playsinline muted preload="none" poster="/media/hub-walk.jpg" aria-label="A guest explorer walking and turning near the Spire in the Hub"><source src="/media/hub-walk.mp4" type="video/mp4"><source src="/media/hub-walk.webm" type="video/webm"></video></dialog>
 <div class="status"><div class="wrap"><span><span class="signal" aria-hidden="true"></span><span id="online-now">Multiplayer world</span></span><a href="#guide">Explore the field guide <span aria-hidden="true">↓</span></a></div></div>
 <section class="wrap section" id="guide" aria-labelledby="guide-title">
   <div class="section-head"><div><p class="kicker"><span class="rule"></span> Field guide</p><h2 id="guide-title"><span id="world"></span>Inside the world<span>.</span></h2></div><p>Go on foot, take the wheel or meet up at the Hub. These are scenes from the game.</p></div>
@@ -68,11 +68,11 @@
 <details open><summary>How do I start playing?</summary><p>Choose “Enter the world”, pick an explorer name and join as a guest. Use the joystick to walk on your phone, or use the movement keys on a computer.</p></details>
 <details><summary>How do passports and trails work?</summary><p>Visit landmarks and collect stamps in your explorer passport. Try the Capital Explorer trail through London, Paris and Berlin. Connecting a wallet is optional.</p><ul id="trails-art" aria-label="Passport trails"></ul></details>
 <details><summary>What can I do with friends?</summary><p>Share an invite, meet in the same city and chat. Play a round of Ludo, Echo Dance or Freeze Beat together.</p></details>
-<details><summary>Is there a VAGRO coin?</summary><p>There is no official VAGRO coin or contract address. Any token claiming to be VAGRO is fake. Season points are in-game scores.</p></details>
+<details id="token"><summary>VAGRO contract address</summary><!-- token-disclosure --><p>There is no official VAGRO coin or contract address. Any token claiming to be VAGRO is fake. Season points are in-game scores.</p><!-- /token-disclosure --></details>
 <details id="chain"><summary>Which network does my passport use?</summary><div id="chaincards"></div><div id="contracts"><div id="contract-list"></div></div><a class="text-link" href="/docs">Passport documentation <span class="arrow angled" aria-hidden="true"></span></a></details>
 </div></section>
 </main>
-<footer><div class="wrap"><a href="/" class="brand"><img src="/icon-192.png" width="30" height="30" alt="">VAGRO</a><a href="/docs">Documentation</a><a href="/play">Play free <span class="arrow angled" aria-hidden="true"></span></a></div></footer>
+<footer><div class="wrap"><a href="/" class="brand"><img src="/icon-192.png" width="30" height="30" alt="">VAGRO</a><a href="https://x.com/VagroXYZ" rel="me noopener">@VagroXYZ</a><a href="/docs">Docs</a><a href="/play">Play free <span class="arrow angled" aria-hidden="true"></span></a></div></footer>
 <script>
 (function(){
   var C = window.__CHAIN; if (!C) return;

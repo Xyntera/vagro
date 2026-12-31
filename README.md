@@ -95,6 +95,8 @@ Voice settings:
 
 Other settings:
 
+- `VAGRO_LAUNCHED_TOKEN_CA` publishes the owner-approved X Layer mainnet token address on the landing page. Leave it unset before the official launch. It only controls the public disclosure.
+
 - `LEGACY_COLLECT` - how old clients score pickups: `full` (default), `flat` or `off`.
 - `DM_RETENTION_DAYS`, `DM_RATE_MAX`, `DM_PURGE_SWEEP_MS` - DM retention, rate cap and cleanup interval (only matter with `SOCIAL`).
 - `EVENT_PURGE_SWEEP_MS` - cleanup interval for city stage events.
