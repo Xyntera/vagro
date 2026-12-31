@@ -1981,6 +1981,9 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
 /* the accent survives in exactly three places: the brand dot, the points number, and the active control. Nowhere else. */
 #points-num{color:#ff7a1f;font-weight:500}
 
+/* #1585 the hint line yields while a card is up: one line of text at a time, on desktop as well as phone. The body class is set by
+   syncTextSlot() from the card elements themselves, so there is no second flag to fall out of step. */
+body.lk-card-up .lk-hints{display:none}
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
