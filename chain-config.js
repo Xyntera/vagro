@@ -72,7 +72,31 @@ if (typeof process !== 'undefined' && process.env && String(process.env.VAGRO_CH
     + Object.keys(PROFILES).join(', ') + ' (or leave it unset for elysium)');
   process.exit(1);
 }
+/* #1591b AN ADDRESS THAT IS NOT 40 HEX CHARACTERS IS REPORTED, NOT SWALLOWED. A trailing newline pasted into BADGES_ADDRESS on
+   Heroku failed the shape test, became the empty string, and badgeAttestor and seasonSigner quietly went null: the app booted with
+   badges off and nothing said so. The resolver is exported so a test can call it instead of reading this file as text, and it
+   collects every value it refused so the caller can log them. On elysium an env value still wins and an unset value still means
+   "no contract"; on any other chain the profile is authoritative (#1591). */
+function resolveAddresses(env, profile, chainKey) {
+  const pick = (raw, prof, name) => {
+    const original = String(raw == null ? '' : raw);
+    const value = original.trim();
+    const shaped = /^0x[0-9a-fA-F]{40}$/.test(value);
+    const trimmed = value !== original; /* a pasted newline or space: usable, but it is a typo worth saying out loud */
+    if (value && !shaped) return { address: chainKey === 'elysium' ? '' : (prof || ''), rejected: { name, raw: original } };
+    if (chainKey !== 'elysium') return { address: prof || '', trimmed: trimmed ? { name, raw: original } : null };
+    return { address: shaped ? value : '', trimmed: trimmed ? { name, raw: original } : null };
+  };
+  const out = { rejected: [], trimmed: [] };
+  for (const [key, envKey, profKey] of [['badges', 'BADGES_ADDRESS', 'badges'], ['tokenFactory', 'TOKEN_FACTORY_ADDRESS', 'tokenFactory'], ['season', 'SEASON_ADDRESS', 'season']]) {
+    const r = pick((env || {})[envKey], (profile && profile.contracts || {})[profKey], envKey);
+    out[key] = r.address;
+    if (r.rejected) out.rejected.push(r.rejected);
+    if (r.trimmed) out.trimmed.push(r.trimmed);
+  }
+  return out;
+}
 function byKey(k) { return PROFILES[k] || null; }
 function all() { return Object.values(PROFILES); }
 
-module.exports = { PROFILES, active, byKey, all };
+module.exports = { PROFILES, active, byKey, all, resolveAddresses };

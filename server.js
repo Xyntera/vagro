@@ -1984,14 +1984,30 @@ const CHAIN = (() => {
    in the environment from the Elysium deploy and an env value won unconditionally. The chain id and the contract then disagreed: a
    claim would have been signed for 1952 and sent to an address that has no code there. A one-flag move is only one flag if the
    addresses move with it, so the flag decides the addresses too, and the env vars are read only on the chain they were written for. */
-const chainAddr = (envVal, profVal) => CHAIN.key === 'elysium'
-  ? (/^0x[0-9a-fA-F]{40}$/.test(envVal || '') ? envVal : '')
-  : (profVal || '');
-const BADGES_ADDRESS = chainAddr(process.env.BADGES_ADDRESS, CHAIN.contracts.badges);
-const TOKEN_FACTORY_ADDRESS = chainAddr(process.env.TOKEN_FACTORY_ADDRESS, CHAIN.contracts.tokenFactory);
-const SEASON_ADDRESS = chainAddr(process.env.SEASON_ADDRESS, CHAIN.contracts.season);
+/* #1591b the rule lives in chain-config.js so a test can call it: this file only uses the answer and reports what it refused. */
+const CHAIN_ADDRS = require('./chain-config.js').resolveAddresses(process.env, CHAIN, CHAIN.key);
+const BADGES_ADDRESS = CHAIN_ADDRS.badges;
+const TOKEN_FACTORY_ADDRESS = CHAIN_ADDRS.tokenFactory;
+const SEASON_ADDRESS = CHAIN_ADDRS.season;
+/* A REFUSED ADDRESS IS A BROKEN DEPLOY, NOT A QUIET DEFAULT. This was the shape of the bug: a trailing newline in BADGES_ADDRESS
+   made badgeAttestor null and the app booted with badges off, saying nothing. The line is loud now, and it names the value so the
+   person who pasted it can see the character that broke it. */
+if (CHAIN_ADDRS.trimmed.length) {
+  console.error('[chain] ' + CHAIN.key + ': contract address value(s) had leading or trailing whitespace and were trimmed: '
+    + CHAIN_ADDRS.trimmed.map(r => r.name + '=' + JSON.stringify(r.raw)).join(', ') + ' - fix the config var, the value works but the paste is wrong');
+}
+if (CHAIN_ADDRS.rejected.length) {
+  console.error('[chain] ' + CHAIN.key + ': ignored contract address(es) that are not 40 hex characters: '
+    + CHAIN_ADDRS.rejected.map(r => r.name + '=' + JSON.stringify(r.raw)).join(', ')
+    + ' - a value that is not an address is treated as unset, so that contract is OFF on this deploy');
+}
 let seasonSigner = null; try { seasonSigner = makeAttestor(process.env.BADGE_ATTESTOR_KEY, SEASON_ADDRESS, 'Vagro Season', CHAIN.chainId); } catch { seasonSigner = null; }
 let badgeAttestor = null; try { badgeAttestor = makeAttestor(process.env.BADGE_ATTESTOR_KEY, BADGES_ADDRESS, 'Vagro Badges', CHAIN.chainId); } catch { badgeAttestor = null; }
+/* #1591b THE NULL IS LOUD. badges and the season publish are opt-in routes that answer 503 when their signer is missing, which is
+   right for a chain with no contract - but on a chain whose profile HAS the address, a null signer means a key or an address is
+   wrong, and that has to reach the log rather than the player's 503. */
+if (BADGES_ADDRESS && !badgeAttestor) console.error('[chain] badges are configured for ' + CHAIN.key + ' (' + BADGES_ADDRESS + ') but the attestor could not be built: check BADGE_ATTESTOR_KEY. Claims will answer 503');
+if (SEASON_ADDRESS && !seasonSigner) console.error('[chain] season is configured for ' + CHAIN.key + ' (' + SEASON_ADDRESS + ') but the signer could not be built: check BADGE_ATTESTOR_KEY. Publishing will answer 503');
 const BADGE_DEFS = [
   { id: 1, name: 'Season 1 Founder', rule: 'Awarded to the first 1000 explorers of Season 1.', ok: (p, f) => Boolean(f) },
   { id: 2, name: 'Wayfarer', rule: 'Earn 100 points in Season 1.', ok: p => Number(p.points) >= 100 },
@@ -3729,7 +3745,10 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
 
   if (req.method === 'GET' && url.pathname === '/api/world') {
     const now = Date.now();
-    const city = CITIES.some(c => c[0] === url.searchParams.get('city')) ? url.searchParams.get('city') : 'kerala';
+    /* #1582c THE FALLBACK MUST BE A CITY THE CLIENT CAN BUILD. It was 'kerala': a city in CITIES that public/cities.js has never
+       had, so an unknown or missing ?city handed back a world the client cannot construct - the same class as the join default that
+       left 48 players unable to take a step (#1581). The fallback is the hub now, which is what a new player starts in. */
+    const city = CITIES.some(c => c[0] === url.searchParams.get('city')) ? url.searchParams.get('city') : 'elysiumhub';
     const counts = await store.activeCityCounts(now - PRESENCE_TTL_MS);
     // Use the caller's already-stored same-city position. No coordinates in URLs
     // or added location storage, and callers cannot choose another player's origin.

@@ -6664,7 +6664,7 @@ async function walletConnect() {
     walletBadgeRender();
     if (state.account && state.account.playerId) { await walletLink().catch(() => {}); walletSignIn().catch(() => {}); }
     return address;
-  } catch (e) { refuse(e && e.code === 4001 ? 'Wallet connection cancelled.' : 'Could not switch the wallet to Elysium. You can switch networks in your wallet and retry.'); return null; }
+  } catch (e) { refuse(e && e.code === 4001 ? 'Wallet connection cancelled.' : 'Could not switch the wallet to ' + CHAIN.chainName + '. You can switch networks in your wallet and retry.'); return null; }
 }
 
 async function walletSignIn() { /* one signature proves wallet ownership; no gas, no transaction */
