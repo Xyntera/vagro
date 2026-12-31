@@ -7,10 +7,10 @@ export function lookSide(leftyOn) { return leftyOn ? 'left' : 'right'; }
 /* the second line of the movement hint, and the same words written back after the idle nudge */
 /* #296 the first line names the thing to walk to instead of describing the controls: one instruction, and the look cue
    is discovered by dragging, which is what a thumb does anyway. */
-export function moveHintLook() { return 'Drag the pad to walk. Push it all the way to run. Swipe up to jump.'; }
+export function moveHintLook() { return 'Drag the pad. Push to run, swipe up to jump.'; }
 
 /* the first-run tip that tells a new player how to walk */
-export function walkTip() { return 'Drag the pad to walk. Push it all the way to run. Swipe up to jump.'; }
+export function walkTip() { return 'Drag the pad. Push to run, swipe up to jump.'; }
 
 /* the canvas label, which is what a screen reader reads out on the first screen */
 export function canvasLabel(leftyOn) {
