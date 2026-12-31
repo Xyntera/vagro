@@ -1640,7 +1640,7 @@ function touch(key) {
      what the pill was telling the player at that moment - the surface that owns the first minutes. One line here, in the function
      that already writes the mark, so the two cannot describe different moments. `missionStep()` is the pill's own answer, and null
      means the pill had handed the screen to the daily goals. */
-  try { logSessionGoal('step_' + key, missionStep() || 'none'); } catch (e) { /* a measurement never breaks the mark */ }
+  try { logSessionGoal('step_' + String(key).replace(/^_/, ''), missionStep() || 'none'); } catch (e) { /* a measurement never breaks the mark */ }
   /* #310 the clock is the tap and only the tap. There is no fallback: a load that reached play without a tap (a future deep
      link, an auto-resume) records nothing rather than quietly measuring from play start and looking normal in the data. */
   /* #485 one ruler for every duration the funnel stores. These were wall-clock deltas (Date.now() minus Date.now()), which
