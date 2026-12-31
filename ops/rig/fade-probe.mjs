@@ -14,9 +14,9 @@ await sleep(7000);
 const read = () => p.evaluate(() => {
   const L = window.__lk, g = L.player.group; let mn = 9, n = 0, tr = 0;
   g.traverse(o => { if (!o.isMesh || !o.material) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (!m) continue; n++; mn = Math.min(mn, typeof m.opacity === 'number' ? m.opacity : 1); if (m.transparent) tr++; } });
-  let sil = 0, silDepth = 0;
-  L.scene.traverse(o => { if (o.isMesh && o.renderOrder === 999) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (!m) continue; sil++; if (m.depthTest === false) silDepth++; } } });
-  return { minOpacity: +mn.toFixed(3), meshes: n, transparent: tr, silhouette: sil, silDepthTestOff: silDepth, x: +L.player.x.toFixed(2), z: +L.player.z.toFixed(2), city: L.state.city };
+  let sil = 0, silDepth = 0, flat = 0, kinds = new Set(), colors = new Set();
+  L.scene.traverse(o => { if (o.isMesh && o.renderOrder === 999) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (!m) continue; sil++; if (m.depthTest === false) silDepth++; if (m.type === 'MeshBasicMaterial' && !m.map && m.vertexColors !== true) flat++; kinds.add(m.type); colors.add(m.color ? m.color.getHexString() : 'none'); } } });
+  return { minOpacity: +mn.toFixed(3), meshes: n, transparent: tr, silhouette: sil, silDepthTestOff: silDepth, flatUnlit: flat, kinds: [...kinds], colors: [...colors], x: +L.player.x.toFixed(2), z: +L.player.z.toFixed(2), city: L.state.city };
 });
 const tree = await p.evaluate(() => {
   const L = window.__lk, cs = (L.worldData.colliders || []).filter(c => c.tree && !c.off);
@@ -42,4 +42,4 @@ await p.screenshot({ path: '/tmp/fade-after.png' });
 await b.close();
 /* THE CONTRACT, inverted from the first attempt: the REAL model is never touched (opacity 1 at every sample), and the x-ray copy
    exists only inside the tree's footprint, with depthTest off on every one of its materials. */
-console.log(JSON.stringify({ pass: inside.minOpacity === 1 && inside.silhouette > 0 && inside.silDepthTestOff === inside.silhouette && after.silhouette === 0 && after.minOpacity === 1 && away.silhouette === 0 }));
+console.log(JSON.stringify({ pass: inside.minOpacity === 1 && inside.silhouette > 0 && inside.silDepthTestOff === inside.silhouette && inside.flatUnlit === inside.silhouette && inside.kinds.length === 1 && inside.kinds[0] === 'MeshBasicMaterial' && after.silhouette === 0 && after.minOpacity === 1 && away.silhouette === 0 }));

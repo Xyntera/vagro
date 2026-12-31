@@ -173,7 +173,7 @@ import { volGain, VOL_DEFAULT } from '/sound-volume.js'; /* #198 one master leve
 import { moveHintLook, walkTip, canvasLabel } from '/lefty-hints.js';
 import { rememberLine } from '/remember-line.js'; /* #299 the one source of the line a first session ends on */ /* #238 every movement hint says the side the controls are really on */
 /* Little World - independent 3D game inspired by Little Kerala. Three.js client wired to this app's own /api. */
-import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry} from '/vendor/three.module.js';
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry, CustomBlending, MaxEquation, OneFactor} from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE, dedupeMaterials } from '/world.js';
 import { createRecoveryNotice } from '/graphics-recovery.js';
 import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES, cityAmbienceKind, loadCities, prefetchCities, SPAWN_FRAMING } from '/cities-lazy.js'; /* #205: the city data now arrives after the join card paints - await loadCities() before reading any of it */
@@ -5616,10 +5616,19 @@ async function mountLibraryArt(world, city) {
    ONLY HIS OWN MODEL: the copy is built from player.group alone, so another player or an NPC can never be silhouetted, and it is
    off in first person, in any vehicle, and whenever his avatar is hidden. */
 const fadeState = { src: null, clone: null, nodes: [], on: false };
+/* ONE FLAT COLOUR, unlit: with depthTest off you see the near and far faces at once, so any shading on the copy reveals the
+   geometry inside it and the thing reads as a duplicate of him rather than an outline. A single unlit colour has no shading to
+   reveal, so the copy is one flat shape. The tint is warm cream: it has to survive both the orange canopy it is usually behind
+   and the near-black night sky it is sometimes against, and cream separates from both where his own body browns would not. */
+const FADE_FLAT = new MeshBasicMaterial({ color: 0xffd9a6, transparent: true, opacity: 0.62, depthTest: false, depthWrite: false, toneMapped: false, fog: false,
+  /* MAX blending, not alpha over alpha: his arms, legs and head overlap in screen space, and ordinary alpha compositing stacks
+     those overlaps into dark bands that make the copy look like a second body with visible joins. Max keeps the brightest value,
+     so every pixel of the copy lands at the same flat strength and the silhouette reads as one shape. */
+  blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor, premultipliedAlpha: true });
 function fadeClear() {
   if (fadeState.clone) {
     scene.remove(fadeState.clone);
-    fadeState.clone.traverse(o => { if (o.isMesh && o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m && m.dispose) m.dispose(); } });
+    /* the flat material is shared and long-lived: removing the copy must not dispose it */
   }
   fadeState.clone = null; fadeState.nodes = []; fadeState.src = null; fadeState.on = false;
 }
@@ -5629,8 +5638,7 @@ function fadeBuild(src) {
   c.traverse(o => {
     if (!o.isMesh) return;
     o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; o.renderOrder = 999;
-    const paint = m => { const n = m && m.clone ? m.clone() : m; if (n) { n.transparent = true; n.opacity = 0.3; n.depthTest = false; n.depthWrite = false; } return n; };
-    o.material = Array.isArray(o.material) ? o.material.map(paint) : paint(o.material);
+    o.material = FADE_FLAT;
   });
   scene.add(c);
   fadeState.clone = c; fadeState.src = src; fadeState.on = true;
