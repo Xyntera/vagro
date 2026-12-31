@@ -37,7 +37,16 @@ const PROFILES = {
     currency: { name: 'OKB', symbol: 'OKB', decimals: 18 },
     rpc: 'https://testrpc.xlayer.tech/terigon',
     explorer: 'https://www.okx.com/web3/explorer/xlayer-test',
-    contracts: { passport: '', passportNft: '', badges: '', season: '', tokenFactory: '' },
+    /* deployed 2026-12-31 from the deployer wallet 0x44c5...0867 on chain 1952, compiled from this tree with solc 0.8.30
+       (optimizer 200, evm paris). Testnet gas came from the OKX faucet; nothing here is mainnet. tokenFactory is not
+       deployed on this chain, so it stays empty. */
+    contracts: {
+      passport: '0xbD547b406a915f4dB66D390D84B41250181982BE',
+      passportNft: '0x035a3Ee07F2D587BfE4fE60be5D8bb6463d064e2',
+      badges: '0x7Ea1B6Ff078F16956Ac5968411Fd173bD87C7752',
+      season: '0xd02f9A54185eAf0706719169077d79649a068Ab4',
+      tokenFactory: '',
+    },
   },
 };
 
