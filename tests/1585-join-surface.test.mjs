@@ -17,7 +17,9 @@ assert.match(css, /\.lk-onboard \.lk-btn-primary\{[^}]*font-weight:600!important
 assert.match(css, /\.lk-onboard\{padding-bottom:calc\(22px \+ env\(safe-area-inset-bottom, 0px\)\)!important\}/,
   'the card clears the bottom safe area, so the footer is not under a home indicator');
 /* the one accent: orange appears on the eyebrow, the primary button and the credits link, and nowhere else in this surface */
-const surface = css.slice(css.indexOf('JOIN SCREEN IN X LAYER'), css.indexOf('#41 passport progress ring'));
+/* #1585 the slice stops at the NEXT surface's block: the panels surface was added below this one and carries its own orange, so a
+   slice running to the #41 marker would count another surface's rules as this one's. */
+const surface = css.slice(css.indexOf('JOIN SCREEN IN X LAYER'), css.indexOf('PANELS IN X LAYER'));
 /* rules, not occurrences: the primary button declares the same orange twice (fill and border), which is one element */
 const orangeRules = surface.split('\n').filter(l => l.includes('#ff7a1f'));
 assert.equal(orangeRules.length, 3, 'the orange is the eyebrow, the primary button and the credits link, and nothing else: ' + orangeRules.map(l => l.split('{')[0].trim()).join(' | '));
