@@ -2,7 +2,7 @@ import { createRequire } from 'module'; const require = createRequire(import.met
 const E = require('../events.js'); let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const T = Date.UTC(2026, 9, 24, 12, 0, 0), M = 60000, db = new Map();
 const P = n => ({ id: 'p_' + n, name: n });
-ok(E.list(db, T, 'kerala').length === 0, 'no invented events: empty list when nobody hosts');
+ok(E.list(db, T, 'elysiumhub').length === 0, 'no invented events: empty list when nobody hosts');
 let r = E.create(db, T, P('asha'), { kind: 'open-stage' }); ok(r.event && E.status(r.event, T) === 'live', 'host now -> live');
 ok(r.event.endsAt - r.event.startsAt === 30 * M, '30 minute show');
 ok(E.create(db, T, P('ben'), { kind: 'dance-night' }).code === 409, 'overlap with live show rejected');
@@ -37,25 +37,25 @@ ok(!JSON.stringify(E.view(db.get(live), T)).includes('p_'), 'view leaks no playe
 // lifecycle over time
 ok(E.status(db.get(live), T + 29 * M) === 'live' && E.status(db.get(live), T + 30 * M) === 'ended', 'ends at 30 min');
 ok(E.join(db, T + 31 * M, P('q'), live, 'audience').code === 409, 'cannot join ended show');
-ok(!E.list(db, T + 31 * M, 'kerala').some(e => e.id === live), 'ended not listed');
+ok(!E.list(db, T + 31 * M, 'elysiumhub').some(e => e.id === live), 'ended not listed');
 E.sweep(db, T + 45 * M); ok(!db.has(live), 'ended shows are purged');
 const c = E.create(new Map(), T, P('h'), { kind: 'open-stage', startsAt: new Date(T + 10 * M).toISOString() }); const cdb = new Map([[c.event.id, c.event]]);
-ok(E.cancel(cdb, T, P('h'), c.event.id).event.cancelled && E.list(cdb, T, 'kerala').length === 0, 'host cancels, delisted');
+ok(E.cancel(cdb, T, P('h'), c.event.id).event.cancelled && E.list(cdb, T, 'elysiumhub').length === 0, 'host cancels, delisted');
 // presence: stale host, active filtering, physical vs signed-up
 {
   const d = new Map(), host = P('h1'); const e = E.create(d, T, host, { kind: 'open-stage' }).event;
   const pres = (grace, active, onStage) => ({ inGrace: id => grace.includes(id), isActive: id => active.includes(id), isOnStage: id => onStage.includes(id) });
   E.join(d, T, P('a'), e.id, 'dancer'); E.join(d, T, P('b'), e.id, 'dancer'); E.join(d, T, P('c'), e.id, 'audience'); E.join(d, T, P('w'), e.id, 'audience');
-  let l = E.list(d, T + M, 'kerala', null, pres(['p_h1', 'p_a', 'p_b', 'p_c'], ['p_h1', 'p_a', 'p_c'], ['p_a']))[0];
+  let l = E.list(d, T + M, 'elysiumhub', null, pres(['p_h1', 'p_a', 'p_b', 'p_c'], ['p_h1', 'p_a', 'p_c'], ['p_a']))[0];
   ok(l.signedUpDancers === 2 && l.dancers.includes('a') && !l.dancers.includes('b'), 'signed-up dancers drop out when they stop pinging, host stays');
   ok(l.audienceCount === 1, 'audience counts only players still in the game, got ' + l.audienceCount);
   ok(l.onStageNow === 1, 'physical presence counted separately: ' + l.onStageNow);
   ok(!JSON.stringify(l).includes('p_'), 'no ids in presence view');
-  l = E.list(d, T + 2 * M, 'kerala', null, pres([], [], []))[0]; ok(l && l.status === 'live', 'host grace: not cancelled before 3 minutes');
-  ok(E.list(d, T + 4 * M, 'kerala', null, pres(['p_a'], ['p_a'], []))[0] === undefined, 'live show cancelled when host gone > 3 minutes');
+  l = E.list(d, T + 2 * M, 'elysiumhub', null, pres([], [], []))[0]; ok(l && l.status === 'live', 'host grace: not cancelled before 3 minutes');
+  ok(E.list(d, T + 4 * M, 'elysiumhub', null, pres(['p_a'], ['p_a'], []))[0] === undefined, 'live show cancelled when host gone > 3 minutes');
   ok(d.get(e.id).cancelReason === 'host left', 'cancel reason kept');
   const d3 = new Map(); const up = E.create(d3, T, host, { kind: 'open-stage', startsAt: new Date(T + 60 * M).toISOString() }).event;
-  ok(E.list(d3, T + 10 * M, 'kerala', null, pres([], [], [])).length === 1, 'upcoming show survives an offline host until its start');
+  ok(E.list(d3, T + 10 * M, 'elysiumhub', null, pres([], [], [])).length === 1, 'upcoming show survives an offline host until its start');
   ok(E.join(d, T + 5 * M, P('z'), e.id, 'audience').code === 409, 'cannot join a cancelled show');
 }
 const B = process.env.BASE; if (B) {
@@ -96,10 +96,10 @@ const B = process.env.BASE; if (B) {
   const T0 = Date.UTC(2026, 9, 24, 12, 0, 0), TTL = 60000, d = new Map(), host = { id: 'h1', name: 'Hosty' }, seen = new Map();
   const r0 = E.create(d, T0, host, { kind: 'open-stage' }); ok(r0.event, 'host show created for travel test');
   const rows = (t, city, pos) => [{ id: 'h1', city, lastSeen: t, pos: pos || { x: E.STAGE.x, z: E.STAGE.z } }];
-  seen.set('h1', { city: 'kerala', t: T0 + 4 * 60000 }); // host last pinged in Kerala at +4 min, then left
+  seen.set('h1', { city: 'elysiumhub', t: T0 + 4 * 60000 }); // host last pinged in the show's city at +4 min, then left
   let pr = E.buildPresence(rows(T0 + 5 * 60000, 'tokyo'), seen, T0 + 5 * 60000, TTL); E.sweep(d, T0 + 5 * 60000, pr);
   ok(!r0.event.cancelled, 'host away 1 minute: show still on');
-  ok(!pr.isActive('h1', 'kerala') && !pr.isOnStage('h1', 'kerala'), 'host in Tokyo is not active or on stage in Kerala');
+  ok(!pr.isActive('h1', 'elysiumhub') && !pr.isOnStage('h1', 'elysiumhub'), 'host in Tokyo is not active or on stage in the show city');
   ok(pr.isActive('h1', 'tokyo'), 'per-city presence: the same host IS active in Tokyo');
   pr = E.buildPresence(rows(T0 + 7 * 60000, 'tokyo'), seen, T0 + 7 * 60000 + 1, TTL); E.sweep(d, T0 + 7 * 60000 + 1, pr);
   ok(r0.event.cancelled && r0.event.cancelReason === 'host left', 'host away more than 3 minutes: show ended');
@@ -112,10 +112,10 @@ const B = process.env.BASE; if (B) {
   seen.set('h1', { city: 'kerala', t: T0 + 12 * 60000 }); // now the host pings from Kerala only
   pr = E.buildPresence(rows(T0 + 12 * 60000 + 1000, 'kerala'), seen, T0 + 12 * 60000 + 1000, TTL); E.sweep(d, T0 + 12 * 60000 + 1000, pr);
   ok(r2.event.cancelled && r2.event.cancelReason === 'host left', 'a kerala ping does not keep a tokyo show alive');
-  seen.set('h1', { city: 'kerala', t: T0 + 41 * 60000 });
+  seen.set('h1', { city: 'elysiumhub', t: T0 + 41 * 60000 });
   const r1 = E.create(d, T0 + 40 * 60000, host, { kind: 'open-stage' });
-  pr = E.buildPresence(rows(T0 + 44 * 60000, 'kerala'), seen, T0 + 44 * 60000, TTL); E.sweep(d, T0 + 44 * 60000, pr);
-  ok(!r1.event.cancelled, 'host in Kerala keeps the show (grace measured from last ping in the show city)');
+  pr = E.buildPresence(rows(T0 + 44 * 60000, 'elysiumhub'), seen, T0 + 44 * 60000, TTL); E.sweep(d, T0 + 44 * 60000, pr);
+  ok(!r1.event.cancelled, 'host in the show city keeps the show (grace measured from last ping in that city)');
 }
 
 // --- restart persistence: boot grace, change sink, row round-trip ---

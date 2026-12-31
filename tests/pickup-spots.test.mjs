@@ -33,7 +33,10 @@ for (const city of SPOT_CITIES) {
      was listed in stages.json at (-58, 11) while the client builds no stage there at all - a phantom rect that Events.create
      would happily open a show on. The generator now drops a city it reads and finds no stage in, so this list is the record of
      which cities those are: a city that loses its stage joins this line deliberately, not by going quiet. */
-  const NO_STAGE = ['mumbai'];
+  /* #1582d kerala joins this list for the other reason: it is the legacy world the client cannot build at all, so its spots are
+     server data with no world to stand them in and stages.json no longer carries a rect for it. The remaining phantom is the
+     server-side SPOTS entry itself - removing that is the follow-up, and it is not a rect. */
+  const NO_STAGE = ['mumbai', 'kerala'];
   if (!STAGES[city]) { ok(NO_STAGE.includes(city), city + ': has spots but no stage rect, and is not in the known list of cities built without one'); continue; }
   const bad = (r.b.slots || []).filter(sl => onStage(sl.x, sl.z, STAGES[city]));
   total += (r.b.slots || []).length;

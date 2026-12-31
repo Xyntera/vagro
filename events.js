@@ -17,7 +17,7 @@ const fs = require('fs'), path = require('path');
 // scripts/extract-stages.mjs (generation is seeded per city, so these are stable).
 const STAGES = (() => {
   try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'stages.json'), 'utf8')).stages; }
-  catch { return { kerala: { x: 14, z: 0, w: 16, d: 10 } }; }
+  catch { return {}; } /* #1582d A PHANTOM RECT IS WORSE THAN NO STAGE: this fallback handed every caller a kerala stage at (14,0) even when the file could not be read, and the client cannot build kerala at all */
 })();
 const STAGE_CITIES = Object.keys(STAGES);
 const KINDS = { 'open-stage': 'Open Stage', 'dance-night': 'Dance Night', 'music-hour': 'Music Hour', 'folk-show': 'Folk Show', 'party-time': 'Party Time' };
@@ -27,7 +27,7 @@ function status(e, now) { return e.cancelled ? 'cancelled' : now >= e.endsAt ? '
 
 function create(db, now, host, input) {
   const kind = String(input && input.kind || '');
-  const city = String((input && input.city) || 'kerala');
+  const city = String((input && input.city) || 'elysiumhub'); /* #1582d the hub is the default a player actually starts in, and it has a stage */
   if (!STAGE_CITIES.includes(city)) return { error: 'no stage in this city yet', code: 400 };
   if (!KINDS[kind]) return { error: 'unknown show type', code: 400, kinds: Object.keys(KINDS) };
   let startsAt;
@@ -153,7 +153,7 @@ function buildPresence(rows, seen, now, ttl) {
   const byId = new Map(); for (const r of rows) byId.set(r.id, r);
   return {
     inGrace(id, city) { const s = seen.get(id); return !!(s && s.city === city && s.t >= now - HOST_GRACE_MS); },
-    isActive(id, city) { const r = byId.get(id); return !!(r && (r.city || 'kerala') === city && Number(r.lastSeen || r.last_seen || 0) >= now - ttl); },
+    isActive(id, city) { const r = byId.get(id); return !!(r && (r.city || 'elysiumhub') === city && Number(r.lastSeen || r.last_seen || 0) >= now - ttl); },
     isOnStage(id, city) {
       const r = byId.get(id), st = STAGES[city]; if (!r || !st || !this.isActive(id, city)) return false;
       const pos = r.pos; return !!(pos && Math.abs(+pos.x - st.x) < st.w / 2 && Math.abs(+pos.z - st.z) < st.d / 2);
@@ -178,5 +178,5 @@ function list(db, now, city, meId, presence) {
   return [...db.values()].filter(e => e.city === city && !e.cancelled && e.endsAt > now).sort((a, b) => a.startsAt - b.startsAt).map(e => view(e, now, meId, presence));
 }
 
-const STAGE = STAGES.kerala; // kept for existing callers; prefer STAGES[city]
+const STAGE = STAGES.elysiumhub || null; // kept for existing callers; prefer STAGES[city]
 module.exports = { buildPresence, STAGE, STAGES, HOST_GRACE_MS, create, join, leave, cancel, list, view, status, sweep, setBootAt, setChangeSink, serialWriter, reconcileShows, showRow, fromRow, KINDS, LIMITS, STAGE_CITIES };
