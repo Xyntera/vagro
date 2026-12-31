@@ -121,11 +121,20 @@ const snap = () => evaluate(`(() => {
      skipped when any of these holds: a recovery, a pause, the pickups not yet ready, the ping ack from a different city generation,
      or a hold. A rig that stands on a pickup and reports "not collected" without naming which of the five was true has not measured
      the game, it has measured its own ignorance. */
-  const gate = { recovery: !!st._collectRecovery, paused: !!st._collectPaused, ready: !!st._pickupsReady,
+  const gate = { busy: !!st._cityBusy, recovery: !!st._collectRecovery, paused: !!st._collectPaused, ready: !!st._pickupsReady,
     pingGen: st._pingAckGen, cityGen: st._cityGen, held: Date.now() < (st._collectHoldUntil || 0), online: navigator.onLine };
   return JSON.stringify({ t: +((Date.now() - (window.__T0 || 0)) / 1000).toFixed(1), gate, x: +me.x.toFixed(2), z: +me.z.toFixed(2), alive: ps.length, collect,
     near: best ? { x: +best.x.toFixed(2), z: +best.z.toFixed(2), d: +bd.toFixed(2) } : null, pill: vis(pill), card: vis(card), line: vis(line) });
 })()`).then(JSON.parse);
+
+/* #1578 BEFORE ANY MOVEMENT: is the collect gate open at spawn, and is there anything in reach to collect if it were?
+   The gate needs _pingAckGen === _cityGen and the ping is movement-driven, so a fresh session is expected to read a closed gate
+   with no way to open it except walking. This sample is what makes that a measurement rather than a reading of the code - and the
+   alive count is the other half: a gate that is closed matters only if something was there to collect. */
+/* THE CAVEAT TRAVELS WITH THE NUMBER. One spawn in one city is that spawn's geometry, not the game's: the margin between the
+   nearest pickup and the 2.14 m collect radius is what decides whether a closed gate can cost a pickup, and it is a property of
+   where the world puts things near the spawn point. A reader of a future log must not have to remember that from a report. */
+{ const sp = await snap(); sp.caveat = 'one spawn in one city: the margin to the collect radius is this spawn geometry, not the game'; console.log('SPAWN ' + JSON.stringify(sp)); }
 
 /* THE WALK. The aim goes where the drag handler writes it and W is held; the loop re-aims every 250 ms because a target that is
    reached on the way to another is the common case in a city with a dozen pickups. The direction convention is CALIBRATED on the
@@ -204,6 +213,66 @@ const out = {
   posts: posts.slice(-6),
   verdict: after.collect >= 5 ? 'FIVE' : 'STOPPED',
 };
+/* #1578 THE SAME QUESTION AT A CITY CHANGE, which is the other moment the gate closes: loadCityBody sets _pingAckGen back to -1.
+   Sampled before any movement in the new city, then after one step, so the pair says whether arriving somewhere leaves a pickup in
+   reach behind a closed gate. */
+try {
+  /* #1578c THE TOKEN IS ASKED FOR BEFORE THE MOVE, because that is the order a player does it in: ask to travel, then travel, then
+     the arrival ping carries the token. Asking after the client has already changed city is asking to leave a place you are no
+     longer in, and the server answers, correctly, "stay a minute where you are before you leave". */
+  /* THE COOLDOWN IS ABOUT STANDING STILL, not about elapsed time: the rig has been walking for a minute and is still told to stay
+     a minute where it is. So it stands still first, then asks. */
+  await sleep(70000);
+  const tokenRes = await evaluate(`(async () => {
+    const a = JSON.parse(localStorage.getItem('lk.account.v1') || '{}');
+    if (!a.token || !a.playerId) return JSON.stringify({ error: 'no account in the page' });
+    const r = await fetch('/api/travel', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + a.token }, body: JSON.stringify({ playerId: a.playerId, to: 'mumbai' }) });
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    return JSON.stringify({ status: r.status, token: j.token || null, body: JSON.stringify(j).slice(0, 140) });
+  })()`);
+  console.log('TRAVEL-TOKEN ' + tokenRes);
+  const travelToken = (JSON.parse(tokenRes) || {}).token;
+  await evaluate("(() => { try { window.__lk.loadCity('mumbai'); } catch (e) { return 'err'; } return 1; })()");
+  await sleep(6000);
+  { const a = await snap(); a.caveat = 'a city change, before any movement in it'; console.log('ARRIVE ' + JSON.stringify(a)); }
+  await key('keyDown'); await sleep(1200); await key('keyUp'); await sleep(1500);
+  { const b = await snap(); b.caveat = 'the same city, after one step'; console.log('ARRIVE-STEP ' + JSON.stringify(b)); }
+  /* HOW LONG THE GATE STAYS SHUT. The ping is rate-limited (PING_RL_WIN 10 s) and the ack only lands on a ping that carries the
+     city it was sent from, so a player who arrives and immediately stands on a pickup may be waiting for the next ping window. This
+     sample is the same gate read six seconds later, so the answer is a duration rather than a guess. */
+  /* #1578b AND WHY THE ACK NEVER LANDS. The gate reads -1 against a fresh city generation twelve seconds after a step, so either
+     no ping is being sent or the ping is being refused. This sends one by hand from the page and prints the status and the body:
+     a refusal names its reason, and a 200 that still leaves the gate shut points at the ack's own guard instead. */
+  /* #1578c THE HONEST ARRIVAL. loadCity teleports the player between spawns, and acceptPosition refuses a jump - correctly. A
+     player does not teleport: they ask the server for a journey and the ping that carries its token is the one the server accepts.
+     So the rig does the same, with the server's own token, and nothing about the jump check or the ack is loosened. */
+  { const arrived = await evaluate(`(async () => {
+      const a = JSON.parse(localStorage.getItem('lk.account.v1') || '{}');
+      if (!a.token || !a.playerId) return JSON.stringify({ error: 'no account in the page' });
+      const city = window.__lk.state.city;
+      const tk = ${JSON.stringify(travelToken || '')};
+      if (!tk) return JSON.stringify({ error: 'no travel token was issued before the move' });
+      const r = await fetch('/api/players/' + a.playerId + '/ping', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + a.token }, body: JSON.stringify({ x: window.__lk.player.x, z: window.__lk.player.z, city, travel: tk, tz: -new Date().getTimezoneOffset() }) });
+      let body = ''; try { body = JSON.stringify(await r.json()).slice(0, 160); } catch (e) { body = 'no json'; }
+      return JSON.stringify({ status: r.status, body });
+    })()`);
+    console.log('TRAVEL-PING ' + arrived); }
+  await sleep(1500);
+  { const d = await snap(); d.caveat = 'after an arrival ping carrying the server travel token'; console.log('ARRIVE-ACKED ' + JSON.stringify(d)); }
+  { const probe = await evaluate(`(async () => {
+      const a = JSON.parse(localStorage.getItem('lk.account.v1') || '{}');
+      if (!a.token || !a.playerId) return JSON.stringify({ error: 'no account in the page' });
+      const r = await fetch('/api/players/' + a.playerId + '/ping', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + a.token }, body: JSON.stringify({ x: window.__lk.player.x, z: window.__lk.player.z, city: window.__lk.state.city, tz: -new Date().getTimezoneOffset() }) });
+      let body = ''; try { body = JSON.stringify(await r.json()).slice(0, 200); } catch (e) { body = 'no json'; }
+      return JSON.stringify({ status: r.status, body });
+    })()`);
+    console.log('PING-PROBE ' + probe); }
+  await sleep(2000);
+  { const c = await snap(); c.caveat = 'after a hand-sent ping'; console.log('ARRIVE-AFTER-PING ' + JSON.stringify(c)); }
+  await sleep(12000);
+  { const c = await snap(); c.caveat = 'the same city, twelve seconds after the step'; console.log('ARRIVE-LATER ' + JSON.stringify(c)); }
+} catch (e) { console.log('ARRIVE error ' + String(e).slice(0, 120)); } /* #1424zh no direct error-property read: String(e) carries the message */
+
 console.log(JSON.stringify(out, null, 1));
 const dir = '/downloads/rig';
 try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(dir + '/full-session-' + TAG + '.json', JSON.stringify(out, null, 1)); } catch {}
