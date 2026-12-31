@@ -43,13 +43,14 @@ const run = () => {
 
 const ME = String(process.pid);
 
-test('a lock older than any gate run is reported as suspect, not honoured in silence', () => {
-  writeLock(ME, Math.floor(Date.now() / 1000) - 3 * 60 * 60); /* three hours old, pid alive: what reuse looks like */
+/* #1585 THE RULE CHANGED AND THIS TEST FOLLOWS IT. Staleness is the age of the HEARTBEAT, not a pid that answers kill -0: a lock
+   whose beat is older than VAGRO_GATE_LOCK_STALE_SECONDS means that gate is gone, whatever its pid number now belongs to. So this
+   case is no longer "report it and refuse" - it is "say how stale it is and take it", which is the whole point of the change. */
+test('a lock whose heartbeat stopped is taken, and says how stale it was', () => {
+  writeLock(ME, Math.floor(Date.now() / 1000) - 3 * 60 * 60); /* three hours without a beat */
   const r = run();
-  assert.equal(r.code, 1, r.out.trim());
-  assert.match(r.out, /is 180 minutes old and pid \d+ still answers kill -0/, 'it says how old the lock is: ' + r.out.trim());
-  assert.match(r.out, /a live pid is not proof of a live gate/, 'and names the assumption that broke');
-  assert.match(r.out, /ps -p \d+/, 'and gives the check to run by hand');
+  assert.match(r.out, /has not been refreshed for \d+s \(holder pid \d+\)/, 'it says how stale the beat is: ' + r.out.trim());
+  assert.match(r.out, /so that gate is gone: taking it/, 'and takes it rather than wedging the tree');
 });
 
 test('a fresh lock still refuses in the ordinary words', () => {
@@ -63,7 +64,7 @@ test('a fresh lock still refuses in the ordinary words', () => {
 test('a lock whose pid is gone is taken, as before', () => {
   writeLock('999999', Math.floor(Date.now() / 1000) - 3 * 60 * 60);
   const r = run();
-  assert.match(r.out, /which is gone: taking it/, r.out.trim());
+  assert.match(r.out, /so that gate is gone: taking it/, r.out.trim());
 });
 
 test('a lock from before this change, with no timestamp, is still read', () => {
@@ -73,9 +74,10 @@ test('a lock from before this change, with no timestamp, is still read', () => {
   assert.match(r.out, /another gate is running in this tree/, 'an unreadable age does not become a pass: ' + r.out.trim());
 });
 
-test('the lock records when it was taken', () => {
+test('the lock records when it was taken, and the take is atomic', () => {
   const s = readFileSync(script, 'utf8');
-  assert.match(s, /echo "\$\$ \$\(date \+%s\)" > "\$LOCK"/, 'the lock carries its own timestamp');
+  assert.match(s, /printf '%s %s\\n' "\$\$" "\$\(date \+%s\)" > "\$LOCK" \) 2>\/dev\/null; \}/, 'the lock carries its own timestamp');
+  assert.match(s, /set -o noclobber/, 'and is created by a redirect that cannot overwrite an existing lock');
 });
 
 rmSync(lock, { force: true });

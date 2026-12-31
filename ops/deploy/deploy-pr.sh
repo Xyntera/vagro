@@ -32,30 +32,41 @@ REPO=${REPO:-${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh}}; cd "$REPO" |
 # and on 23 Dec that happened: the only thing that noticed was the dirty-tree check, which blocked for a reason it was not built for.
 # A rule that depends on remembering is not a rule, so the second run refuses in its own words instead of racing.
 LOCK="${VAGRO_GATE_LOCK:-/tmp/vagro-gate.lock}"
-# #1468 A LIVE PID IS NOT PROOF OF A LIVE GATE. The lock refuses while its pid answers kill -0, and a pid can be REUSED by an
-# unrelated long-lived process - after which the gate refuses forever, and a gate wedged by someone else's pid looks exactly like a
-# gate with nothing to do. The lock now carries when it was taken, and a lock older than any real gate run is REPORTED rather than
-# silently honoured. It still refuses: an old lock that really is a gate must not be broken by a second one either.
-LOCK_MAX_MINUTES="${VAGRO_GATE_LOCK_MAX_MINUTES:-90}"
-if [ -e "$LOCK" ]; then
+# #1585 STALENESS IS DECIDED BY A HEARTBEAT, NOT BY A PID. On 1 Jan a gate was killed with -9, which skips its EXIT trap, so its lock
+# survived; the lock was then deleted by hand on the assumption the gate was gone, and a second gate started beside a live one. Two
+# things were wrong and neither was the refusal path, which is unchanged: a live gate still refuses, with the same sentence.
+#   1. TAKING THE LOCK IS ATOMIC. A plain `> file` recreates a lock a concurrent run has just cleared, which is how two gates end up
+#      holding "the" lock. The take is a noclobber redirect, so exactly one process can create it.
+#   2. THE HOLDER WRITES A HEARTBEAT. The holder rewrites the lock's timestamp on a timer, so "is a gate still running?" is answered by
+#      how long ago the heartbeat was written, not by kill -0 on a pid that may have been reused or may belong to something else. A
+#      gate killed with -9 stops beating, and the next run takes the lock after LOCK_STALE_SECONDS - with no hand deletion anywhere.
+# No process-command-line inspection: matching a live gate by its arguments also matches a shell wrapper or a heredoc that merely
+# names this file, which blocked the gate against its own tooling twice on 1 Jan. A check that fails closed on the tooling is a check
+# people delete.
+LOCK_BEAT_SECONDS="${VAGRO_GATE_LOCK_BEAT_SECONDS:-30}"
+LOCK_STALE_SECONDS="${VAGRO_GATE_LOCK_STALE_SECONDS:-90}"
+take_lock() { ( set -o noclobber; printf '%s %s\n' "$$" "$(date +%s)" > "$LOCK" ) 2>/dev/null; }
+if ! take_lock; then
   read -r HELD HELD_AT _ < "$LOCK" 2>/dev/null || { HELD=""; HELD_AT=""; }
-  if [ -n "$HELD" ] && kill -0 "$HELD" 2>/dev/null; then
-    if [ -n "$HELD_AT" ]; then AGE_MIN=$(( ( $(date +%s) - HELD_AT ) / 60 )); else AGE_MIN=""; fi
-    if [ -n "$AGE_MIN" ] && [ "$AGE_MIN" -gt "$LOCK_MAX_MINUTES" ]; then
-      echo "BLOCKED: the gate lock at $LOCK is ${AGE_MIN} minutes old and pid $HELD still answers kill -0. No gate run takes that long, so the pid may be an unrelated process that reused the number - a live pid is not proof of a live gate. Check by hand: ps -p $HELD -o pid,etime,cmd. If it is not a gate, rm $LOCK and rerun."
-      exit 1
-    fi
-    echo "BLOCKED: another gate is running in this tree (pid $HELD, lock $LOCK${AGE_MIN:+, ${AGE_MIN} min}). One gate at a time: two of them write the same dist and the same commit, and the tree ends up dirty for a reason that looks like something else."
+  NOW=$(date +%s)
+  if [ -n "$HELD_AT" ]; then BEAT_AGE=$(( NOW - HELD_AT )); else BEAT_AGE=""; fi
+  if [ -z "$BEAT_AGE" ]; then
+    # unreadable: fall back to the file's own age rather than asking a person to decide
+    MT=$(date -r "$LOCK" +%s 2>/dev/null || echo 0)
+    BEAT_AGE=$(( NOW - MT ))
+  fi
+  if [ "$BEAT_AGE" -le "$LOCK_STALE_SECONDS" ]; then
+    echo "BLOCKED: another gate is running in this tree (pid ${HELD:-unknown}, lock $LOCK, heartbeat ${BEAT_AGE}s old). One gate at a time: two of them write the same dist and the same commit, and the tree ends up dirty for a reason that looks like something else."
     exit 1
   fi
-  if [ -z "$HELD" ]; then
-    echo "BLOCKED: the gate lock at $LOCK exists but could not be read, so it is not known whether a gate is running. Check it by hand: cat $LOCK; if no gate is running, rm $LOCK and rerun."
-    exit 1
-  fi
-  echo "gate lock at $LOCK was held by pid ${HELD:-unknown}, which is gone: taking it"
+  echo "gate lock at $LOCK has not been refreshed for ${BEAT_AGE}s (holder pid ${HELD:-unknown}), so that gate is gone: taking it"
+  rm -f "$LOCK"
+  take_lock || { echo "BLOCKED: the gate lock was recreated while this run was clearing it, so another gate started in that moment. Nothing built, nothing pushed, nothing merged."; exit 1; }
 fi
-echo "$$ $(date +%s)" > "$LOCK"
-trap 'rm -f "$LOCK"' EXIT INT TERM
+# the holder's heartbeat: the lock's timestamp is rewritten on a timer, so a gate that dies without running its trap goes stale
+( while :; do sleep "$LOCK_BEAT_SECONDS"; printf '%s %s\n' "$$" "$(date +%s)" > "$LOCK" 2>/dev/null || exit 0; done ) &
+LOCK_BEAT_PID=$!
+trap 'kill "$LOCK_BEAT_PID" 2>/dev/null; rm -f "$LOCK"' EXIT INT TERM
 # Any failed step aborts the whole deploy. Added after a run where a failed `git checkout` was followed by a
 # deploy anyway, which shipped a probe flag a second time. A step that fails must stop the chain, not be
 # outvoted by the next command on the line.
