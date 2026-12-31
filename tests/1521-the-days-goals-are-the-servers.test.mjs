@@ -28,15 +28,19 @@ async function boot(port, dataFile) {
 test('#1521 the day is closed by the server counters, not by the client', async () => {
   const PORT = 9131 + (process.pid % 20);
   const DATA = '/tmp/lk-1521-' + process.pid + '.json';
-  const cleanup = () => { try { fs.rmSync(DATA, { force: true }); } catch {} };
+  let live = null; /* #1581 THE CLEANUP COVERS THE ASSERTIONS, NOT ONLY THE JOIN. The old finally wrapped the join block, so a failed
+    assertion below left its server running - and the next suite waited on that port for the rest of the run. One failure became
+    a timeout in two separate gates. Every boot is recorded here and killed in the outer finally. */
+  const kill = async (s) => { try { s.kill(); } catch {} await new Promise((r) => setTimeout(r, 200)); };
+  const cleanup = async () => { try { await kill(live); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
   try {
     let srv, B, id, token, city0;
-    ({ srv, B } = await boot(PORT, DATA));
+    ({ srv, B } = await boot(PORT, DATA)); live = srv;
     try {
       const J = { 'content-type': 'application/json' };
       const b = await fetch(B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'G' + Math.random().toString(36).slice(2, 8), district: 'none', adult: true, tz: TZ }) }).then((r) => r.json());
       id = b.player.id; token = b.token; city0 = b.player.city; /* #1581 the ping names the city the account has, not a literal: a hardcoded city is a city change the route refuses */
-    } finally { try { srv.kill(); } catch {} await new Promise((r) => setTimeout(r, 200)); }
+    } finally { await kill(srv); live = null; }
 
     const ping = async () => {
       const r = await fetch(B + '/api/players/' + id + '/ping', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ tz: TZ, x: 0, z: 0, city: city0 }) });
@@ -48,7 +52,7 @@ test('#1521 the day is closed by the server counters, not by the client', async 
     /* a partial day: three of five collected, no stamp, no chat, 120 m. NOTHING SEEDS `cities` ANY MORE (#1526): the fixture used
        to seed a column no route writes, which is how the suite passed while the set held a goal that could never advance. */
     seed({ collects: 3, stamps: 0, chats: 0, metres: 120 });
-    ({ srv, B } = await boot(PORT, DATA));
+    ({ srv, B } = await boot(PORT, DATA)); live = srv;
     let reply = await ping();
     assert.ok(reply.goals && Array.isArray(reply.goals.rows), 'the ping carries the day\'s goals: ' + JSON.stringify(reply.goals));
     assert.equal(reply.goals.done, false, 'a partial day is not done');
@@ -60,7 +64,7 @@ test('#1521 the day is closed by the server counters, not by the client', async 
 
     /* a finished day: only the counters the collect, stamp, chat and route paths actually write - no seeded column, nothing invented */
     seed({ collects: 5, stamps: 1, chats: 1, metres: 400 });
-    ({ srv, B } = await boot(PORT, DATA));
+    ({ srv, B } = await boot(PORT, DATA)); live = srv;
     reply = await ping();
     assert.equal(reply.goals.done, true, 'the server closes the day from its own counters: ' + JSON.stringify(reply.goals.rows));
     /* #1526 THE LAST STEP IS REACHABLE, which is the thing this fixture could not prove before: `mark('goal_done')` fires on
