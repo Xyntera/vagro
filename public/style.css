@@ -1132,7 +1132,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[t
 @media (max-width: 640px) { #toasts { top: 208px; } }
 
 /* Quick moves: round icon strip on the home HUD */
-.lk-emotes{display:flex;gap:8px;z-index:6}
+.lk-emotes{display:none} /* #1583e the quick-moves rail was a floating control over the play area, which is the thing he asked to be gone.
+   Wave, laugh, love and the rest now live in the Menu (Clothing studio > Moves), and the pad carries run and jump. Kept in the DOM so the
+   keyboard path and every existing data-emote handler still resolve. */
 .lk-emotes button{width:46px;min-width:46px;height:46px;padding:0;border-radius:50%!important;font-size:20px;line-height:1;background:rgba(12,15,19,.82);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);border:1px solid rgba(255,255,255,.14);color:#f1f5f7;transition:background .2s,transform .15s}
 .lk-emotes button:hover{background:rgba(255,166,92,.16)}
 .lk-emotes button.lk-on{outline:0;background:rgba(255,166,92,.25);border-color:rgba(255,166,92,.65)}
@@ -2345,3 +2347,7 @@ html body #ludo-board circle[tabindex]:focus-visible {
 #camera-distance::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255,255,255,.28); }
 #camera-distance::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 44px; height: 44px; margin-top: -20px; border-radius: 50%; border: 14px solid transparent; background: #ff7a1f; background-clip: padding-box; box-sizing: border-box; }
 #camera-distance::-moz-range-thumb { width: 44px; height: 44px; border-radius: 50%; border: 14px solid transparent; background: #ff7a1f; background-clip: padding-box; box-sizing: border-box; }
+
+/* #1583e Run and Jump leave the ride bar. Run is the pad at full deflection and jump is a swipe up on it, with Jump kept as a Menu row,
+   so both stay reachable without a floating button. The remaining ride-bar controls (sit, horn, mic, ride) are not part of this change. */
+#btn-run,#btn-jump{display:none}
