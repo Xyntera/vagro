@@ -21,7 +21,9 @@ assert.ok(code.includes("bt.setAttribute('aria-label', ((al || (bt.textContent |
   'the next-stop branch appends to the label it now finds');
 assert.ok(!code.includes("(al || bt.textContent || '').trim() + ' - next stop on your trail'"),
   'the text-dump fallback is gone');
-assert.ok(code.includes("' pts earned by everyone here'"), 'the visible points column is untouched');
+/* #1585 SWEEP: the visible points column is still in the row, as a bare number shown only when non-zero; the six-word sentence
+   it used to carry is gone. What this line protects - the column is visible and stays out of the spoken name - is unchanged. */
+assert.ok(/\+ ' online' \+ \(\(c\.points \|\| 0\) > 0 \?/.test(code), 'the visible points column is untouched');
 
 /* #597 the passport mark is visible in the row, so it is spoken too - and the points column is still not part of the name */
 assert.ok(code.includes("(state._passport && state._passport[c.id]) ? 'stamped' : ''"), 'a stamped city says so when spoken');
