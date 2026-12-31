@@ -1798,6 +1798,12 @@ async function buildCityInner(scene, id, pace, onEarly) {
   // never added to the scene graph (no draw call, nothing to merge or render), matrixWorld pinned once
   // (the world group stays at the identity transform, same invariant the merged-out ghost buildings rely on).
   const occPush = (t, palm) => { occluders.push(t); const sc = t.scale.x || 1;
+    /* #1583v THE TRUNK IS SOLID, THE CANOPY IS NOT. A tree you can stand inside draws over your own character, and merging folds the
+       tree into a city-wide bucket so there is nothing to fade - but a trunk is not an obstacle in the sense #1078 freed obstacles
+       for: you step around a tree, you do not get stuck on it. One rule in one place, because every tree in every city passes through
+       here. Radius stays tight (0.3-0.4u, scaled) so paths between trees stay open; the canopy above is untouched. Measured per city
+       by ops/rig/trunk-audit.mjs before it ships. */
+    colliders.push({ x: t.position.x, z: t.position.z, r: (palm ? .3 : .4) * sc, h: 4 * sc, tree: 1 }); /* tree:1 so the audit can subtract exactly these and nothing else */
     const pr = cyl((palm ? .8 : 1.15) * sc, (palm ? .75 : .95) * sc, (palm ? 2.2 : 2.4) * sc, 6, '#000');
     pr.position.set(t.position.x, .6 + (palm ? 3.1 : 1.9) * sc, t.position.z); pr.updateMatrix(); pr.matrixWorld.copy(pr.matrix);
     occluders.push(pr); };
