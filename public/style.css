@@ -1959,6 +1959,28 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
 #toasts.lk-over-composer { left: 16px; right: 16px; transform: none; align-items: flex-start; width: auto; max-width: none; }
 #toasts.lk-over-composer .lk-toast { max-width: 100%; }
 
+/* ---- #1585 HUD IN X LAYER'S LANGUAGE (surface 1 of 4: HUD). ----
+   Grounded from X Layer's own live surface (web3.okx.com/xlayer, computed styles read 1 Jan 2026): pure black ground, surfaces of
+   #121212/#212121 rather than glass, a 1px hairline of rgba(255,255,255,.22) instead of a shadow, radii at 20px and fully round on
+   controls, type at weight 500 with NORMAL letter-spacing, secondary text muted to #b8b8b8, and no glow anywhere.
+   What that means here: their DISCIPLINE, not their palette. The ground stays dark and the accent stays Vagro's orange - the orange
+   is the game's identity and X Layer does not own it. What changes is the surface treatment (flat and quiet, hairline instead of
+   shadow and blur), the type (weight 500, tracking pulled in from .2em to .02em, which is what made the brand line read as a
+   wordmark rather than a label), and the amount of decoration (no box-shadows, no saturate, no glow on the goal bar).
+   Deliberately NOT taken: their white primary button and their green/pink market colours. A wallet screen is the failure case. */
+.lk-brand{font-weight:500!important;letter-spacing:.02em!important;background:#121212!important;border:1px solid rgba(255,255,255,.22)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
+.lk-pill,.lk-goal,.lk-landmark,.lk-hud .lk-icon{background:#121212!important;border:1px solid rgba(255,255,255,.22)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
+.lk-pill{font-weight:500;letter-spacing:0}
+.lk-pill-dim{color:#b8b8b8;opacity:1;font-weight:500}
+.lk-pill:hover,.lk-pill-static:hover{background:#212121!important}
+.lk-landmark{color:#e6e6e6}
+.lk-goal-track{background:rgba(255,255,255,.18)}
+#goal-bar{box-shadow:none;background:#ff7a1f}
+.lk-ridebtn#btn-run,.lk-ridebtn#btn-jump,.lk-ridebtn#btn-sit,.lk-ridebtn#btn-mic{background:#121212!important;border:1px solid rgba(255,255,255,.22)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;font-weight:500;letter-spacing:0}
+.lk-ridebtn#btn-run:active,.lk-ridebtn#btn-jump:active,.lk-ridebtn#btn-sit:active{background:rgba(255,122,31,.55)!important}
+/* the accent survives in exactly three places: the brand dot, the points number, and the active control. Nowhere else. */
+#points-num{color:#ff7a1f;font-weight:500}
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
