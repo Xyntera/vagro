@@ -753,7 +753,7 @@ async function initPostgres(databaseUrl) {
           await c.query('COMMIT');
           return { first: false, total: p.rows[0] ? Number(p.rows[0].points) : null };
         }
-        const up = await c.query('UPDATE players SET points = LEAST($3, points::bigint + $2)::int WHERE id=$1 RETURNING points, COALESCE(city, \'kerala\') AS city, test_marker', [playerId, points, POINT_CAP]);
+        const up = await c.query('UPDATE players SET points = LEAST($3, points::bigint + $2)::int WHERE id=$1 RETURNING points, COALESCE(city, \'elysiumhub\') AS city, test_marker', [playerId, points, POINT_CAP]);
         if (!up.rows[0]) { await c.query('ROLLBACK'); return { first: false, total: null }; }
         if (!up.rows[0].test_marker && Number(points) > 0) {
           await c.query('INSERT INTO city_points (player_id, city, points) VALUES ($1,$2,$3) ON CONFLICT (player_id, city) DO UPDATE SET points = city_points.points + $3', [playerId, up.rows[0].city, Number(points)]);
@@ -803,7 +803,7 @@ async function initPostgres(databaseUrl) {
           await c.query('COMMIT');
           return { first: false, total: p.rows[0] ? Number(p.rows[0].points) : null };
         }
-        const up = await c.query('UPDATE players SET points = LEAST($3, points::bigint + $2)::int, reached_stamp = true WHERE id=$1 RETURNING points, COALESCE(city, \'kerala\') AS city, test_marker', [playerId, points, POINT_CAP]); /* #598 the stamp path is the only place that can set it honestly */
+        const up = await c.query('UPDATE players SET points = LEAST($3, points::bigint + $2)::int, reached_stamp = true WHERE id=$1 RETURNING points, COALESCE(city, \'elysiumhub\') AS city, test_marker', [playerId, points, POINT_CAP]); /* #598 the stamp path is the only place that can set it honestly */
         if (!up.rows[0]) { await c.query('ROLLBACK'); return { first: false, total: null }; }
         if (!up.rows[0].test_marker && Number(points) > 0) {
           await c.query('INSERT INTO city_points (player_id, city, points) VALUES ($1,$2,$3) ON CONFLICT (player_id, city) DO UPDATE SET points = city_points.points + $3', [playerId, up.rows[0].city, Number(points)]);
@@ -1212,7 +1212,7 @@ async function initPostgres(databaseUrl) {
     async putPrivyLink(privyId, playerId, email) { await pool.query('INSERT INTO privy_links (privy_id, player_id, email) VALUES ($1,$2,$3) ON CONFLICT (privy_id) DO UPDATE SET player_id=$2, email=$3', [privyId, playerId, email]); },
     async privyLinkOfPlayer(playerId) { const r = await pool.query('SELECT privy_id, email FROM privy_links WHERE player_id=$1 LIMIT 1', [playerId]); return r.rows[0] || null; },
     async addPoints(id, delta) {
-      const r = await pool.query(`UPDATE players SET points = LEAST($3, points::bigint + $2)::int WHERE id=$1 RETURNING points, COALESCE(city,'kerala') AS city, test_marker`, [id, delta, POINT_CAP]);
+      const r = await pool.query(`UPDATE players SET points = LEAST($3, points::bigint + $2)::int WHERE id=$1 RETURNING points, COALESCE(city,'elysiumhub') AS city, test_marker`, [id, delta, POINT_CAP]);
       const row = r.rows[0]; if (!row) return null;
       /* #384 a marked account never adds to a city total, so the city bar is a number about people from the day it starts */
       if (!row.test_marker && Number(delta) > 0) { try { await pool.query('INSERT INTO city_points (player_id, city, points) VALUES ($1,$2,$3) ON CONFLICT (player_id, city) DO UPDATE SET points = city_points.points + $3', [id, row.city, Number(delta)]); } catch { /* a city total never fails a payout */ } }
@@ -1236,7 +1236,7 @@ async function initPostgres(databaseUrl) {
     },
     async activeCityCounts(since) {
       /* #383 one row per player, so two tabs are one person; automation never counts as someone here */
-      const r = await pool.query(`SELECT COALESCE(city, 'kerala') AS city, COUNT(*)::int AS n FROM players WHERE last_seen > $1 AND test_marker IS NULL GROUP BY 1`, [since]);
+      const r = await pool.query(`SELECT COALESCE(city, 'elysiumhub') AS city, COUNT(*)::int AS n FROM players WHERE last_seen > $1 AND test_marker IS NULL GROUP BY 1`, [since]);
       const out = {}; for (const row of r.rows) out[row.city] = row.n; return out;
     },
     /* #428 a marked account is not a person standing in the world: a real player never sees its avatar, name tag or
@@ -1245,14 +1245,14 @@ async function initPostgres(databaseUrl) {
     async activePlayersInCity(since, city, limit, origin, includeMarked) {
       if (origin) {
         const r = await pool.query(`SELECT id,name,district,city,points,look,pos,last_seen AS "lastSeen" FROM players
-          WHERE last_seen > $1 AND COALESCE(city, 'kerala') = $2
+          WHERE last_seen > $1 AND COALESCE(city, 'elysiumhub') = $2
           AND (test_marker IS NULL OR $6::boolean)
           AND jsonb_typeof(pos->'x') = 'number' AND jsonb_typeof(pos->'z') = 'number'
           ORDER BY power((pos->>'x')::double precision - $4, 2) + power((pos->>'z')::double precision - $5, 2), id
           LIMIT $3`, [since, city, limit || 60, origin.x, origin.z, !!includeMarked]);
         return r.rows;
       }
-      const r = await pool.query('SELECT id,name,district,city,points,look,pos,last_seen AS "lastSeen" FROM players WHERE last_seen > $1 AND COALESCE(city, \'kerala\') = $2 AND (test_marker IS NULL OR $4::boolean) ORDER BY last_seen DESC LIMIT $3', [since, city, limit || 60, !!includeMarked]);
+      const r = await pool.query('SELECT id,name,district,city,points,look,pos,last_seen AS "lastSeen" FROM players WHERE last_seen > $1 AND COALESCE(city, \'elysiumhub\') = $2 AND (test_marker IS NULL OR $4::boolean) ORDER BY last_seen DESC LIMIT $3', [since, city, limit || 60, !!includeMarked]);
       return r.rows;
     },
     async activePlayersByIds(ids) {
