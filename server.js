@@ -2181,7 +2181,7 @@ function distPreloadLinks() {
 /* The page is told which chain it is on, from the same profile the server signs with: one source of truth, and no chain id in
    the browser that can disagree with the server. Escaped for a script body because the payload is JSON, not HTML. */
 function chainScriptTag() {
-  const pub = { chainId: CHAIN.chainId, chainName: CHAIN.chainName, currency: CHAIN.currency, rpc: CHAIN.rpc, explorer: CHAIN.explorer, contracts: CHAIN.contracts };
+  const pub = { chainId: CHAIN.chainId, chainName: CHAIN.chainName, currency: CHAIN.currency, rpc: CHAIN.rpc, explorer: CHAIN.explorer, contracts: CHAIN.contracts, token: (require('./chain-config.js').TOKEN || null) };
   return '<script>window.__CHAIN=' + JSON.stringify(pub).replace(/</g, '\\u003c') + ';</script>';
 }
 

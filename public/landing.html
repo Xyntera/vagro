@@ -449,11 +449,11 @@ h2{font-size:clamp(38px,6.2vw,76px)}
     }).join('');
   }
   var tok = document.getElementById('token-row');
-  if (tok && C.contracts && C.contracts.token) {
-    var m = C.contracts.tokenMeta || {}, a = C.contracts.token;
+  if (tok && C.token && C.token.address) {
+    var m = C.token, a = C.token.address;
     var link = m.launcher || (C.explorer ? C.explorer + '/address/' + a : '');
     tok.innerHTML = '<div class="contract"><span class="label">' + (m.name || 'Token') + ' (' + (m.symbol || '') + ')'
-      + ' on ' + (C.chainName || 'chain') + (m.supply ? ' - total supply ' + Number(m.supply).toLocaleString('en-US') : '') + '</span>'
+      + ' on ' + (m.chainName || 'chain') + (m.supply ? ' - total supply ' + Number(m.supply).toLocaleString('en-US') : '') + '</span>'
       + '<code id="token-ca">' + a + '</code>'
       + '<a href="' + link + '" rel="noopener">' + (m.launcher ? 'View on Xeno' : 'View on explorer') + '</a>'
       + ' <button type="button" id="token-copy" style="background:none;border:1px solid var(--line,#333);color:inherit;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer">Copy address</button>'
