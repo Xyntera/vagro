@@ -24,12 +24,15 @@
    AN EMPTY RESULT IS THE TRUTH ABOUT THE SAMPLE, NOT A ZERO. The third query reads a beat that only exists since #1549;
    it returns nothing until a real session runs on the new build, and that is the answer rather than a prompt for a proxy. */
 
+/* #1583 THE POPULATION COMES FROM THE VIEW, THE MEASUREMENT STAYS HERE. `real_funnel_sessions` is the table filtered to unmarked
+   players, so this query asks for the real rows by name and applies only the filters that select within that population - a tap
+   source and the Explorer scripts. Before the views existed every block in this file repeated the player join, and a block that
+   forgot it counted rigs as players. */
 WITH real AS (
-  SELECT * FROM funnel_sessions
+  SELECT * FROM real_funnel_sessions
   WHERE first_collect_ms IS NOT NULL AND first_move_ms IS NOT NULL
     AND load_tap_source = 'input'
     AND player_id NOT ILIKE 'p_explorer%'
-    AND player_id IN (SELECT id FROM players WHERE test_marker IS NULL)
 )
 SELECT count(*) AS sessions,
   round(percentile_cont(0.5) WITHIN GROUP (ORDER BY first_move_ms) / 1000.0) AS med_move_s,
@@ -47,11 +50,10 @@ SELECT started_at::date AS day, player_id,
   round((first_collect_ms - first_move_ms) / 1000.0) AS move_to_collect_s,
   round(first_collect_ms / 1000.0) AS first_collect_s,
   collected
-FROM funnel_sessions
+FROM real_funnel_sessions
 WHERE first_collect_ms IS NOT NULL AND first_move_ms IS NOT NULL
   AND load_tap_source = 'input'
   AND player_id NOT ILIKE 'p_explorer%'
-  AND player_id IN (SELECT id FROM players WHERE test_marker IS NULL)
 ORDER BY first_collect_ms DESC LIMIT 15;
 
 /* THE BEAT THAT ONLY EXISTS SINCE #1549: session start -> the goal line drawn. It was unreadable before, because the offer
@@ -59,10 +61,9 @@ ORDER BY first_collect_ms DESC LIMIT 15;
    an empty result here is the truth about the sample, not a zero. */
 SELECT count(*) AS sessions_with_an_offer,
   round(percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM (goal_offered_at - started_at)))) AS med_start_to_goal_s
-FROM funnel_sessions
+FROM real_funnel_sessions
 WHERE goal_offered_at IS NOT NULL AND load_tap_source = 'input'
-  AND player_id NOT ILIKE 'p_explorer%'
-  AND player_id IN (SELECT id FROM players WHERE test_marker IS NULL);
+  AND player_id NOT ILIKE 'p_explorer%';
 
 /* THE QUESTION #1561 EXISTS TO ANSWER: of the unmarked players, how many ever had a position refused, and did any of them
    collect nothing at all. A session whose position is refused never acks its city generation, and the collect gate skips every
@@ -75,5 +76,4 @@ SELECT count(*) AS unmarked_sessions,
   count(*) FILTER (WHERE coalesce((to_jsonb(f) ->> 'ping_refused')::int, 0) > 0) AS with_a_refusal,
   count(*) FILTER (WHERE coalesce((to_jsonb(f) ->> 'ping_refused')::int, 0) > 0 AND coalesce(f.collected, 0) = 0) AS refused_and_collected_nothing,
   count(*) FILTER (WHERE (to_jsonb(f) ->> 'ping_acked_at') IS NOT NULL) AS ever_acked_its_city
-FROM funnel_sessions f
-WHERE f.player_id IN (SELECT id FROM players WHERE test_marker IS NULL);
+FROM real_funnel_sessions f;

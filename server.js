@@ -316,6 +316,16 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS facts jsonb not null default '{}'`); // server-verified facts for badge rules (Pilot badge, Dec 4)
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS wallet text`); // Dec 4 chain pass: wallet link + verification must survive reloads; putPlayer never wrote them before
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS test_marker text`);
+  /* #1583 THE POPULATION FILTER IS NOT A REFINEMENT, IT IS THE MEASUREMENT. Five activity tables carry rows from rigs as well as
+     people - `players.test_marker` is the only thing that separates them, and every query that forgot it counted machines as
+     players. These are 89-98% driver traffic: funnel_sessions 525 rows of which 9 belong to unmarked players, stamps 185/7,
+     kept_days 9/1. A view per table, one rule each, so a measurement asks for the real rows by NAME rather than by remembering a
+     WHERE clause. `SELECT *` is deliberate: the view carries the population, it does not reshape the row, so a column added later
+     is in the view without anyone editing it. Measurement filters (a tap source, a date range, a city) stay in the query - they
+     select within the population and do not define it. */
+  for (const t of ['funnel_sessions', 'arrivals', 'kept_days', 'positions', 'stamps']) {
+    await pool.query(`CREATE OR REPLACE VIEW real_${t} AS SELECT * FROM ${t} WHERE player_id IN (SELECT id FROM players WHERE test_marker IS NULL)`);
+  }
   /* #1480 what the server actually awarded, per player per day: the record the streak rule reads. Nothing here is the client's
      word - every column is written from a route that paid or accepted something. */
   await pool.query(`CREATE TABLE IF NOT EXISTS legacy_410s (player_id text NOT NULL, at timestamptz NOT NULL DEFAULT now(), marked boolean NOT NULL DEFAULT false)`); /* #1485 one row per 410: who, when, and whether the account is a rig */
