@@ -4644,6 +4644,7 @@ function updatePlayer(dt) {
   player.group.position.set(player.x, worldData.groundY(player.x, player.z) - (swimming ? .45 : 0), player.z);
   player.group.rotation.y = player.dir;
   if(player.group.visible)animateAvatar(player.group, dt, player.moving && !player.vkind, (keys['shift'] || state.runTouch) ? 1.4 : 1, swimming, player.vkind ? null : myEmote);
+  fadeSelf(dt); /* #1585 ghost his own model inside a tree's footprint */
   splashStep(dt, player.x, player.z, swimming && player.moving);
   if (blobShadow) { const show = blobShadow._on && !player.vkind && !swimming && player.group.visible && !(player.alt > .05); blobShadow.visible = show; if (show) blobShadow.position.set(player.x, worldData.groundY(player.x, player.z) + .04, player.z); } /* #90 */
   musicTick(state.stage === 'play' && !state.transit && !state.muted && prefGet('music', '0') === '1' && document.visibilityState === 'visible', state.city);
@@ -5602,6 +5603,42 @@ async function mountLibraryArt(world, city) {
     }
   } catch (e) { window.__libError = String((e && e.message) || e).slice(0, 140); }
 }
+
+/* #1585 THE FADE. Standing inside a tree's footprint ghosts HIS OWN model and nothing else - never another player, never an NPC,
+   never the tree. The per-tree collider (cities.js `tree: 1`) is the one source of truth for where a tree is, so the fade reads
+   the same circles the walker is pushed by: one list, no second copy to drift out of step. Palms and leafy trees do not share a
+   trunk radius or a canopy height (that collider carries h 11 for a palm and 5 for a leafy tree, and the palm's fronds sit well
+   above the head), so the pad comes from the collider's own height instead of one constant: a palm is entered later and deeper,
+   because its trunk is thin and you can stand under its fronds without losing sight of yourself. Ghosted, not vanished: the
+   model is held at a floor you can still see and steer by, and it is restored the moment you step out. */
+const fadeState = { group: null, mats: [], cur: 1 };
+function fadeSelf(dt) {
+  if (!player || !player.group) return;
+  if (fadeState.group !== player.group) { /* a look change rebuilds the avatar: re-collect, and drop the old materials */
+    fadeState.group = player.group; fadeState.mats = [];
+    player.group.traverse(o => { if (!o.isMesh || !o.material) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (!m || fadeState.mats.some(e => e.m === m)) continue; fadeState.mats.push({ m, base: typeof m.opacity === 'number' ? m.opacity : 1, tr: !!m.transparent, dw: m.depthWrite !== false }); } });
+  }
+  const active = !player.vkind && player.group.visible && !(cam && cam.fp);
+  let inside = false;
+  if (active && worldData && worldData.colliders) {
+    for (const c of worldData.colliders) {
+      if (!c.tree || c.off) continue;
+      const pad = (c.h || 5) > 8 ? 1.15 : 0.85; /* palm fronds hang wide over a thin trunk; a leafy canopy comes down to eye level */
+      if (Math.hypot(player.x - c.x, player.z - c.z) < (typeof c.r === 'number' ? c.r : .5) + pad) { inside = true; break; }
+    }
+  }
+  const target = inside ? 0.25 : 1;
+  if (Math.abs(fadeState.cur - target) < .002) { fadeState.cur = target; return; }
+  fadeState.cur += (target - fadeState.cur) * Math.min(1, dt * 9);
+  if (Math.abs(fadeState.cur - target) < .002) fadeState.cur = target;
+  for (const e of fadeState.mats) {
+    const faded = fadeState.cur < .999;
+    e.m.opacity = e.base * fadeState.cur;
+    if (e.m.transparent !== (faded || e.tr)) { e.m.transparent = faded || e.tr; e.m.needsUpdate = true; }
+    e.m.depthWrite = faded ? false : e.dw;
+  }
+}
+
 function loop(t) {
   requestAnimationFrame(loop);
   if (state._cityReveal && state._cityReveal === cityLoadGen) {
