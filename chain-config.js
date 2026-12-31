@@ -28,7 +28,15 @@ const PROFILES = {
     rpc: 'https://rpc.xlayer.tech',
     explorer: 'https://www.okx.com/web3/explorer/xlayer',
     /* addresses are written here by the deploy step; empty means "not deployed on this chain yet" */
-    contracts: { passport: '', passportNft: '', badges: '', season: '', tokenFactory: '' },
+    contracts: {
+      passport: '', passportNft: '', badges: '', season: '', tokenFactory: '',
+      /* #1583h THE COIN ADDRESS, READ FROM THE CONTRACT ITSELF on 2026-12-31, not from a chat message or a token page:
+         chain 196 code present (3019 bytes), name() = "Vagro", symbol() = "VAGRO", decimals() = 18, totalSupply() = 1e27
+         (one billion). The same address has NO code on 1952. Launched through Xeno. The page renders this name and symbol,
+         so a wrong symbol cannot be typed onto a public page. */
+      token: '0x5e8c57ab8dcd6aa95201e294853e8b718293e3a1',
+      tokenMeta: { name: 'Vagro', symbol: 'VAGRO', decimals: 18, supply: '1000000000', launcher: 'https://xeno.cash/token/0x5e8c57ab8dcd6aa95201e294853e8b718293e3a1' },
+    },
   },
   'xlayer-test': {
     key: 'xlayer-test',

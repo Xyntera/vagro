@@ -415,10 +415,10 @@ h2{font-size:clamp(38px,6.2vw,76px)}
 <section id="contracts" class="mini-sec">
     <h2 style="max-width:none">Contracts</h2>
     <div id="contract-list"><!-- filled from window.__CHAIN: an address typed into this page is an address the server can disagree with --></div>
-    <div class="contract warn">
-      <span class="label">VAGRO coin - not launched</span>
-      <p style="color:var(--dim);font-size:14.5px;margin-top:6px">There is no official VAGRO coin or contract address yet. Any token or contract address claiming to be VAGRO today is fake. When it launches, the contract address will appear here, in the docs, and in the game itself - nowhere else first.</p>
-    </div>
+    <!-- #1583h THE COIN, NAMED BY WHAT THE CONTRACT SAYS IT IS. The label is tokenMeta.name/symbol from the chain profile,
+         which was read off chain 196 with name(), symbol(), decimals() and totalSupply() - not typed in here. A hardcoded
+         symbol on a public page is exactly the value nobody re-reads. -->
+    <div id="token-row"></div>
   </section>
 
   <section id="chain" class="mini-sec">
@@ -447,6 +447,22 @@ h2{font-size:clamp(38px,6.2vw,76px)}
         + (C.explorer ? '<a href="' + C.explorer + '/address/' + r[1] + '" rel="noopener">View on ' + (C.chainName || 'explorer') + '</a>' : '')
         + '</div>';
     }).join('');
+  }
+  var tok = document.getElementById('token-row');
+  if (tok && C.contracts && C.contracts.token) {
+    var m = C.contracts.tokenMeta || {}, a = C.contracts.token;
+    var link = m.launcher || (C.explorer ? C.explorer + '/address/' + a : '');
+    tok.innerHTML = '<div class="contract"><span class="label">' + (m.name || 'Token') + ' (' + (m.symbol || '') + ')'
+      + ' on ' + (C.chainName || 'chain') + (m.supply ? ' - total supply ' + Number(m.supply).toLocaleString('en-US') : '') + '</span>'
+      + '<code id="token-ca">' + a + '</code>'
+      + '<a href="' + link + '" rel="noopener">' + (m.launcher ? 'View on Xeno' : 'View on explorer') + '</a>'
+      + ' <button type="button" id="token-copy" style="background:none;border:1px solid var(--line,#333);color:inherit;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer">Copy address</button>'
+      + '</div>';
+    var cb = document.getElementById('token-copy');
+    if (cb) cb.addEventListener('click', function () {
+      var t = document.getElementById('token-ca');
+      try { navigator.clipboard.writeText(a); cb.textContent = 'Copied'; setTimeout(function () { cb.textContent = 'Copy address'; }, 1800); } catch (e) { if (t) { var r = document.createRange(); r.selectNodeContents(t); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } }
+    });
   }
   var cards = document.getElementById('chaincards');
   if (cards) {
