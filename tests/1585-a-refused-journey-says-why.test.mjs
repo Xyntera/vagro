@@ -33,7 +33,11 @@ assert.match(branch, /if \(!okLoad \|\| state\.city !== id\) \{ setPanel\('none'
    that came out of a code path. The fix is one helper at the point the sentence is spoken, so every refusal and error is covered,
    not this one string. */
 assert.match(app, /function spoken\(text\) \{/, 'one helper capitalises the sentence');
-assert.match(app, /text = spoken\(text\);/, 'and the text slot runs every line through it');
+/* #1585 CORRECTED: capitalising at the sink was too broad. pushToast also carries COMPOSED strings - "«trail name» complete.
+   Badge earned in your Passport." - where the first character is a player's data rather than prose, so a trail whose name
+   started lowercase would have had its name changed. The helper now sits in refuse(), where the text is a server sentence. */
+assert.match(app, /function refuse\(text, key\) \{ pushToast\(spoken\(text\), key, false, 'refusal'\); \}/, 'refusals are capitalised where they are made');
+assert.ok(!/function pushToast\(text, key, deco, kind\) \{\n  text = spoken\(text\);/.test(app), 'and the sink no longer rewrites composed strings');
 assert.match(app, /const line = spoken\(msg\);/, 'and so does the travel panel line the journey speaks into');
 assert.match(app, /return \/\[a-z\]\/\.test\(first\) \? first\.toUpperCase\(\) \+ s\.slice\(1\) : s;/, 'only a lowercase first letter is touched - a line starting with a number, a symbol or a capital is left alone');
 

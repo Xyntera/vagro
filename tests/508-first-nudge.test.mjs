@@ -18,7 +18,12 @@ assert.match(app, /if \(state\._moved && state\._fgT0 == null\) state\._fgT0 = D
    threshold and the removal of the 30 s mark are already pinned on the two lines above, on the code itself. */
 
 /* one line at a time: the card retires on the first move, which is the same event that arms the clock */
-assert.match(app, /function hideMoveHint\(remember\)/, 'the walk card still has its own retirement');
+/* #1585 SWEEP: this pinned that a function of that name exists - a rename went red and a call moved onto a timer stayed green.
+   What matters is the CALL SITE: the card is retired from the movement path, on the frame the player first moves, and no timer
+   retires it. */
+assert.match(app, /if \(player && player\.moving && !state\._mvSeen\) \{ state\._mvSeen = true; prefSet\('seenmove', '1'\); hideMoveHint\(false\);/,
+  'the walk card is retired from the movement path, on the first move');
+assert.ok(!/setTimeout\([^)]*hideMoveHint/.test(app), 'and no timer retires it');
 /* #1585 SWEEP, deleted: this matched a COMMENT. What it used to claim: that the walk cue retires on movement rather than on a
    clock. The retirement itself is pinned on the line above, on hideMoveHint's own code. */
 
