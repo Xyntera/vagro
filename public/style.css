@@ -1084,10 +1084,14 @@ a { color: #8fd6ef; }
 #trail-list button { min-height: 44px; margin-top: 5px; }
 
 /* Trail badge art */
-#trail-list article{display:grid;grid-template-columns:84px 1fr;gap:14px;align-items:center;padding:12px;margin:10px 0;border:1px solid rgba(255,255,255,.1);border-radius:16px;background:linear-gradient(135deg,rgba(255,122,26,.08),rgba(255,255,255,.03))}
+/* #1585 THE TRAIL ROWS GET THE SAME TREATMENT AS THE TRAVEL ROWS: no box inside a bordered sheet. A player opens these two panels
+   minutes apart, and consistency between them matters more than either card looking nice on its own. */
+#trail-list article{display:grid;grid-template-columns:84px 1fr;gap:14px;align-items:center;padding:12px 4px;margin:6px 0;border:0;border-radius:0;background:transparent}
 .trail-art{width:84px;height:84px;display:block;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
 .trail-art.is-earned{filter:drop-shadow(0 0 12px rgba(255,122,26,.65))}
-.trail-txt strong{display:block;font-size:15px;color:#ffd2ad}.trail-txt p{margin:4px 0 6px;font-size:13px;opacity:.8}
+.trail-txt strong{display:block;font-size:15px;color:#fff;font-weight:600}
+/* #1585 the orange on this surface is the eyebrow, the ring arc, the count and the one action - three orange trail titles is not a
+   hierarchy, it is three things shouting at once. The title leads by weight instead. */.trail-txt p{margin:4px 0 6px;font-size:13px;opacity:.8}
 .trail-txt button{min-height:40px;padding:6px 14px}
 #badge-list{list-style:none;padding:0;margin:8px 0}
 #badge-list li{display:grid;gap:4px;padding:10px 12px;margin:0 0 8px}
@@ -2044,6 +2048,11 @@ body.lk-card-up .lk-hints{display:none}
 #panel-passport{position:relative}
 #panel-passport::before{content:'';position:absolute;inset:10px;border:1px solid rgba(255,255,255,.14);border-radius:12px;pointer-events:none}
 #panel-passport .lk-eyebrow{letter-spacing:.14em;color:#ff7a1f;font-weight:500}
+/* #1585 the trail title's orange came from `#trail-list strong` - an ID selector beats the class rule I wrote first, which is why
+   the titles stayed orange in the frame after the change. Named here with the same weight so the two cannot disagree again. */
+#panel-passport #trail-list strong,#trail-list .trail-txt strong{color:#fff!important;font-weight:600!important}
+#panel-passport .pp-where{color:#b8b8b8;font-size:13px;margin:2px 0 10px}
+#panel-passport .pp-where b{color:#fff;font-weight:600}
 #panel-passport .lk-h1{font-weight:500;letter-spacing:-.01em;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.14);margin-bottom:14px}
 #panel-passport .lk-ring{display:flex;align-items:center;gap:14px;margin:4px 0 10px}
 #panel-passport .lk-ring svg{width:64px;height:64px;flex:0 0 auto}

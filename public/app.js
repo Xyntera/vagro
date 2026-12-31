@@ -8105,6 +8105,10 @@ function renderPassport() {
      email, and the only place an email can be added is Menu > Email ("Add your email so you can get this explorer back on
      any phone"). The fact the line rests on has not changed - the email is linked to a player id and looked up on the way
      back - so the line keeps it and now names the route to it. */
+  /* #1585 THE CITY YOU EARNED IN. A passport without where you earned it is half a document: the panel's stamps are the current
+     city's, so the line under the explorer's name names that city. It is read from the same state the rest of the panel draws from,
+     not from a new field, so it cannot disagree with the rows below it. */
+  { const pc = $('pp-city'); if (pc) pc.textContent = placeName(state.city) || 'this city'; }
   $('passport-count').textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. Stamps are kept with this explorer. Mint one on-chain to keep them across devices. Add your email in the menu to get the explorer itself back on another phone.'
     /* #564 the traveler count sits on the same line, and travelers are the one thing here that does reset: _travFound is
        client-only and never seeded from the server. Saying it is the difference between a panel that is quiet and one that
