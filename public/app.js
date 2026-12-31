@@ -4971,9 +4971,22 @@ function updateCamera(dt) {
 function recenterView(){
  if(!player||state.stage!=='play')return;
  state._resetInput?.();cam._clueView=null;cam.yaw=player.dir;
+ /* #1583j CENTRE HAS TO RE-DERIVE THE POSE, NOT NUDGE IT. He reported the toast saying "centred" while the view stayed half
+    underground, and a reload fixing it - which is the signature of state that survives the action. Centre changed yaw only and
+    left the camera's eased position to catch up, so a camera that had been pulled somewhere bad stayed there for as long as the
+    pull-in kept re-applying. It now resets the pitch to the city's resting framing, clears the occlusion latch, and puts the
+    camera on the pose this instant instead of easing toward it. A fresh city load and a centre now agree. */
+ cam.pitch = restingPitch();
+ cam._occ = 0; cam._occX = 0; cam._pitchEase = null; cam._spd = 0;
  if(!$('mmenu').hidden)$('btn-menu').click();
+ { const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), d = cam.dist || 12;
+   camera.position.set(cam.target.x - Math.sin(cam.yaw) * cp * d, cam.target.y + sp * d, cam.target.z - Math.cos(cam.yaw) * cp * d);
+   { const gy = worldData && worldData.groundY; if (gy) { const gm = gy(camera.position.x, camera.position.z) + .35; if (camera.position.y < gm) camera.position.y = gm; } }
+   camera.lookAt(cam.target); }
  pushToast('View centered behind your facing direction.','camera');
 }
+/* the framing a city opens on: the hub sits lower than the rest, and centre must land where a load lands */
+function restingPitch(){ return state.city === 'elysiumhub' ? .12 : .05; }
 function toggleFP() {
   cam._clueView=null;
   cam.fp = !cam.fp;
@@ -7341,7 +7354,7 @@ async function loadCityBody(id, gen, opts) {
      Auckland, it read "Elysium Hub" for about a second after the world was Auckland. Same phase boundary as the rest of
      tonight: a consumer reading a value from before the thing it belongs to was ready. */
   { const _b = $('brand-city'); if (_b) _b.textContent = brandCityName(id); if (_b) syncDistrictTag(); /* #525 the tag is re-synced in the same step: it hides only when its words equal the brand's, so a brand naming the new city beside a tag holding the old one left the duplicate up */ }
-  if (id !== 'kerala') { cam.pitch = id === 'elysiumhub' ? .12 : .05; cam.dist = restingDistance(baseFov()); window.__camRest = restingDistanceInfo(baseFov()); /* #481 the resting distance is solved for the field of view the camera will actually use: 55 on a desktop, 72 on a narrow phone. It was solved at a fixed 55 and the report was published for camera.fov, so on a phone the avatar sat at 0.14 of frame height against a target of 0.19 while __camRest said 0.19 */ /* #462 every city takes the same solve now: the framing table's 18 to 24 m was a distance a street cannot deliver, and the clamp was pulling it to 3.41 in Lima */ /* #445 the hub's first frame is the shop window: the resting distance is solved from the viewport so the avatar covers about 30% of the frame height on a phone and 19% on a desktop, instead of a constant that read as a bust on both */ /* #301 first-frame framing: the hub spawn showed mostly bare plaza (bottom 40% of the phone frame) with the avatar high and small; closer and less downward puts the plaza and the city ahead in that space */ /* #181 lower, farther spawn camera: less asphalt, whole landmark in frame (hub unchanged) */ const SF = SPAWN_FRAMING[id]; if (SF !== undefined) cam.pitch = SF; /* #462 the pitch stays per city; the distance is solved, not tabled */ /* #23: tall landmarks 36 m ahead were cropped at the top of the 390x844 spawn view; a lower, farther camera fits them. Spawn only, wheel/drag unchanged. */ } //614 mobile starts closer too; wheel/drag remain available
+  if (id !== 'kerala') { cam.pitch = restingPitch(); /* #1583j one definition, so a load and a centre cannot disagree */ cam.dist = restingDistance(baseFov()); window.__camRest = restingDistanceInfo(baseFov()); /* #481 the resting distance is solved for the field of view the camera will actually use: 55 on a desktop, 72 on a narrow phone. It was solved at a fixed 55 and the report was published for camera.fov, so on a phone the avatar sat at 0.14 of frame height against a target of 0.19 while __camRest said 0.19 */ /* #462 every city takes the same solve now: the framing table's 18 to 24 m was a distance a street cannot deliver, and the clamp was pulling it to 3.41 in Lima */ /* #445 the hub's first frame is the shop window: the resting distance is solved from the viewport so the avatar covers about 30% of the frame height on a phone and 19% on a desktop, instead of a constant that read as a bust on both */ /* #301 first-frame framing: the hub spawn showed mostly bare plaza (bottom 40% of the phone frame) with the avatar high and small; closer and less downward puts the plaza and the city ahead in that space */ /* #181 lower, farther spawn camera: less asphalt, whole landmark in frame (hub unchanged) */ const SF = SPAWN_FRAMING[id]; if (SF !== undefined) cam.pitch = SF; /* #462 the pitch stays per city; the distance is solved, not tabled */ /* #23: tall landmarks 36 m ahead were cropped at the top of the 390x844 spawn view; a lower, farther camera fits them. Spawn only, wheel/drag unchanged. */ } //614 mobile starts closer too; wheel/drag remain available
   if (state.taxi) cancelTaxi();
   if (player && player.pk) setVehicle(player, null, 0);
   clearParked();
