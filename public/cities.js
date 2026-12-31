@@ -3150,7 +3150,9 @@ const PLAZA_NOTCH = {
             /* #1585 the sparkline: the 24 hourly closes the server sent, oldest on the left, drawn only when there are two or more
                of them. It is the shape of the day, so it is drawn from the data and never from a trend the board decided. */
             if (Array.isArray(row.spark) && row.spark.length > 1) {
-              const sp = row.spark.slice(-24), lo = Math.min.apply(null, sp), hi = Math.max.apply(null, sp), x0 = 62, x1 = 450, y0 = 486, y1 = 566;
+              /* the band is 476-514: the emblem ring's bottom is 472 and the price's cap height starts near 536 at 84 px, so a taller
+                 chart ran its line through the price glyphs - seen in the first live frame, not inferred from the numbers. */
+              const sp = row.spark.slice(-24), lo = Math.min.apply(null, sp), hi = Math.max.apply(null, sp), x0 = 62, x1 = 450, y0 = 476, y1 = 514;
               ink.strokeStyle = col + '88'; ink.lineWidth = 2; ink.beginPath(); ink.moveTo(x0, y1); ink.lineTo(x1, y1); ink.stroke();
               ink.strokeStyle = col; ink.lineWidth = 4; ink.beginPath();
               for (let i = 0; i < sp.length; i++) { const px = x0 + (x1 - x0) * (i / (sp.length - 1)), py = hi > lo ? y1 - (y1 - y0) * ((sp[i] - lo) / (hi - lo)) : (y0 + y1) / 2; if (i) ink.lineTo(px, py); else ink.moveTo(px, py); }
