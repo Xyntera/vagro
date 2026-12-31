@@ -883,7 +883,6 @@ function spoken(text) {
   return /[a-z]/.test(first) ? first.toUpperCase() + s.slice(1) : s;
 }
 function pushToast(text, key, deco, kind) {
-  text = spoken(text);
   /* #1583z ONE PIECE OF TEXT AT A TIME. The mission card owns the world while it is up, so a toast that would stack over it waits
      its turn instead of drawing - a transient line on top of the mission line breaks the rule whether or not it is transient.
      Refusals and errors are not decoration (deco falsy), and those still show: silence about a failed action is worse than two lines. */
@@ -945,7 +944,7 @@ function pushToast(text, key, deco, kind) {
 /* #1550 TWO PARAMETERS, because that is what every caller passes and what the body uses. It took a third it ignored, kept alive by
    a test that called three "by design" - and a parameter named _deco tells the next reader that decoration is a thing a refusal
    can choose, which is the misreading #1540 closed at every call site. The signature now says what refuse does. */
-function refuse(text, key) { pushToast(text, key, false, 'refusal'); }
+function refuse(text, key) { pushToast(spoken(text), key, false, 'refusal'); }
 /* #1386 what to say when a call fails. A 4xx carries the server's own sentence and that is the useful one; a 5xx or a network
    failure does not, and api()'s fallback message when the body has no error is literally "api 422", which is not a sentence
    for a player. One rule, used everywhere a refusal follows an api() call. */

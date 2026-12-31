@@ -47,7 +47,9 @@ assert.equal((app.match(/sfxNo\(\)/g) || []).length, 2, 'still exactly one call 
    guards is intact - refuse still hands the kind through to the one place that draws a toast. */
 /* #1550 the signature is two parameters now. The property this line guards is unchanged - refuse delegates to the kind and never
    as decoration - so the pin moves with the signature rather than keeping a dead parameter alive to satisfy a regex. */
-assert.ok(/function refuse\(text, key\) \{ pushToast\(text, key, false, 'refusal'\); \}/.test(app), 'refuse delegates to the kind, and never as decoration');
+/* #1585 the refusal is still made in one place; the sentence is now capitalised where it is known to be prose (see spoken()),
+   which is why the argument reads spoken(text) instead of text. */
+assert.ok(/function refuse\(text, key\) \{ pushToast\(spoken\(text\), key, false, 'refusal'\); \}/.test(app), 'refuse delegates to the kind, and never as decoration');
 
 /* the refusal lines that were outside the word list now carry the kind */
 const lines = [
