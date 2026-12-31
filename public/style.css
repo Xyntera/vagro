@@ -1021,11 +1021,20 @@ a { color: #8fd6ef; }
 .lk-panel input::placeholder,.lk-panel textarea::placeholder{color:rgba(255,255,255,.4)}
 .lk-panel input:focus,.lk-panel select:focus,.lk-panel textarea:focus{outline:0;border-color:#ffa65c!important;box-shadow:0 0 0 3px rgba(255,166,92,.22)}
 .lk-panel button:focus-visible,.lk-panel a:focus-visible,.lk-pill:focus-visible,.lk-icon:focus-visible,.lk-btn:focus-visible{outline:2px solid #ffa65c!important;outline-offset:2px}
-.lk-panel .lk-city-list>*{background:#212121!important;border:0!important;border-radius:14px!important;transition:background .2s}
+/* #1585 THE SHEET IS THE ONLY EDGE. The rows had no border left, but a #212121 fill on a #121212 sheet still drew a visible
+   rounded box around all forty of them - the fill was the edge. The rows are transparent now and the 8px gap does the separating;
+   the fill comes back on hover and press, where it is an answer to the thumb rather than decoration. */
+.lk-panel .lk-city-list>*{background:transparent!important;border:0!important;border-radius:0!important;transition:background .2s}
+/* AND THE BOX WAS ON THE BUTTON, NOT THE ROW. The row element is an <li> that carries nothing; the tappable thing inside it is a
+   <button class="lk-city"> with its own fill (rgba(255,255,255,.07)), hairline and 12px radius, which is what drew forty boxes on a
+   panel whose only edge should be the sheet. Measured on the built page: the LI was transparent with a 0 border, the BUTTON was
+   rgb(255,255,255,.07) with a 1px rgba(255,255,255,.15) border at 12px. Both are flat now. */
+.lk-panel .lk-city-list .lk-city,.lk-panel .lk-city-list button{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+.lk-panel .lk-city-list .lk-city:hover,.lk-panel .lk-city-list .lk-city:active{background:#212121!important;border-radius:14px!important}
 /* #1585 the time is white at 600 rather than orange: forty orange times in one scroll is volume, not emphasis. It still leads the
    row, by weight instead of colour - the same principle as the primary button. */
 .lk-panel .lk-city-list strong em,.lk-panel .lk-city-list strong time,.lk-city-list strong .lk-city-time{color:#fff!important;font-weight:600!important}
-.lk-panel .lk-city-list>*:hover{background:rgba(255,166,92,.1)!important;border-color:rgba(255,166,92,.4)!important}
+.lk-panel .lk-city-list>*:hover,.lk-panel .lk-city-list>*:active{background:#212121!important;border-color:transparent!important;border-radius:14px!important}
 .lk-mini{color:#ffbd85}
 @media(max-width:640px){.lk-panel.lk-side{width:min(100%,420px)!important;border-radius:0!important;border-left:0}}
 @media(max-height:500px) and (orientation:landscape){.lk-panel.lk-side{width:min(420px,60%)!important;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}.lk-panel .lk-h1{font-size:20px}}
@@ -2021,6 +2030,28 @@ body.lk-card-up .lk-hints{display:none}
 .lk-panel .lk-btn-ghost{background:#212121!important;border:1px solid rgba(255,255,255,.22)!important;color:#f2f2f2!important}
 .lk-panel .lk-input,.lk-panel .lk-select,.lk-panel input[type=text],.lk-panel input[type=email]{background:#212121!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:16px!important;box-shadow:none!important;color:#f2f2f2}
 .lk-panel .lk-or span{color:#b8b8b8}
+
+/* ---- #1585 THE PASSPORT IN X LAYER'S LANGUAGE (surface 4 of 4), and the one place the orange does more than mark an action. ----
+   Main asked for three things: it should look like a DOCUMENT rather than a card, the scarce things should be legible at a glance,
+   and this is the surface where a flourish is earned. So:
+   - the page carries an inset hairline rule, the way a passport page has a printed border, and the masthead is closed by a rule of
+     its own - two lines, no ornament;
+   - the number is the thing you see first: the progress ring and its count sit at the top, with tabular figures so the digits do not
+     jitter as they change;
+   - the orange is allowed here beyond an action: the ring's arc, the count, and the rule under the masthead. Everywhere else in the
+     app the orange marks what you can press; on a passport it marks what you have earned.
+   The season is in the eyebrow, which is where a document says which edition it is. */
+#panel-passport{position:relative}
+#panel-passport::before{content:'';position:absolute;inset:10px;border:1px solid rgba(255,255,255,.14);border-radius:12px;pointer-events:none}
+#panel-passport .lk-eyebrow{letter-spacing:.14em;color:#ff7a1f;font-weight:500}
+#panel-passport .lk-h1{font-weight:500;letter-spacing:-.01em;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.14);margin-bottom:14px}
+#panel-passport .lk-ring{display:flex;align-items:center;gap:14px;margin:4px 0 10px}
+#panel-passport .lk-ring svg{width:64px;height:64px;flex:0 0 auto}
+#panel-passport .lk-ring b{font-size:30px;font-weight:600;color:#ff7a1f;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#panel-passport .lk-ring b small{font-size:15px;color:#b8b8b8;font-weight:500;margin-left:2px}
+#panel-passport #passport-count{color:#b8b8b8}
+#panel-passport h2{font-weight:500;letter-spacing:-.01em;color:#fff}
+#panel-passport .lk-note{color:#b8b8b8}
 
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
