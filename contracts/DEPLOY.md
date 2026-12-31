@@ -42,3 +42,37 @@ Explorer: https://www.okx.com/web3/explorer/xlayer
 - Address 0x569e75cb9238dA74Ecc87A1152237C4730b132EF, deploy tx 0x75dc5ca900ee9ab085a6931c81bbbb3a709fa4c4a15bb631a52ce2238dc864e2 (block 15692800, gas 824531).
 - Owner (deployer) 0x44c5048F2e0F548894Ae2c2360F00faA08f20867, attestor 0x6e2dAa6d13DAd56aFD541967dA60a3079a0a3DED (same server key as badges, own EIP-712 domain "Vagro Season").
 - Season points and achievement bits, forward only, stats only, not payable. Checks: contracts/verify/check-season.js (18 cases). Heroku config var SEASON_ADDRESS.
+
+## X Layer testnet (chain 1952), 2026-12-31 - the record, with what the chain actually holds
+
+Deployed from the deployer wallet `0x44c5048F2e0F548894Ae2c2360F00faA08f20867`, gas from the OKX faucet (testnet only, no money).
+Owner and attestor as above (`0x6e2dAa6d13DAd56aFD541967dA60a3079a0a3DED`). Tool: `ops/chain/deploy-contracts.mjs`, which pins
+solc 0.8.30 and evmVersion `paris` and prints the settings next to the byte counts.
+
+| contract | address | deploy tx | code on 1952 | local build |
+| --- | --- | --- | --- | --- |
+| ExplorerPassport | `0xbD547b406a915f4dB66D390D84B41250181982BE` | `0x5d387ada5785e0fecdb938446bffc2fb0fc9f349b172593bc26e5ffa81741adf` | 845 bytes | 861 bytes (`paris`) |
+| ExplorerPassportNFT | `0x035a3Ee07F2D587BfE4fE60be5D8bb6463d064e2` | `0xc4cf320e832cd4e204c5bc6ff30467f0372330c6143dba57ec68b6e23f267567` | 2863 bytes | 2863 bytes, identical |
+| VagroBadges | `0x7Ea1B6Ff078F16956Ac5968411Fd173bD87C7752` | `0x884d8f729f4153f5285522e79dd584cc5f3a2622ccf4b2375dacc4d69a36750c` | 5727 bytes | 5727 bytes, identical |
+| VagroSeason | `0xd02f9A54185eAf0706719169077d79649a068Ab4` | `0xcaaa4288e0e8812eb49dc7bd3c5c4ad363f1c4858cb5d834f134e6dd0f609f30` | 3321 bytes | 3321 bytes, identical |
+
+The passport is the one that differs, and it is not stale. Compiled at `paris` it is 861 bytes; at `prague` it is 845 and
+**byte-identical to the code on chain**. It was deployed by a scratch script that never set evmVersion, so it took the compiler
+default. Same source (no commit touched `contracts/ExplorerPassport.sol` after the deploy), different EVM target. It stays: the
+address is already in the chain profile, the landing page and players' hands, and redeploying buys cosmetic uniformity only. The
+cause is fixed instead - `ops/chain/deploy-contracts.mjs` pins the target and prints it.
+
+### The address collision, which is real and chain-specific
+
+Contract addresses derive from sender and nonce, not chain id, and this wallet sits at the same nonces on both chains. Two of the
+four testnet addresses are byte-identical strings to two X Layer addresses, holding different contracts:
+
+| address | on 1952 | on X Layer (99901) |
+| --- | --- | --- |
+| `0x7Ea1B6Ff078F16956Ac5968411Fd173bD87C7752` | VagroBadges, 5727 bytes | ExplorerPassport, 845 bytes |
+| `0xd02f9A54185eAf0706719169077d79649a068Ab4` | VagroSeason, 3321 bytes | ExplorerPassportNFT, 2780 bytes |
+| `0xbD547b406a915f4dB66D390D84B41250181982BE` | ExplorerPassport, 845 bytes | no code |
+| `0x035a3Ee07F2D587BfE4fE60be5D8bb6463d064e2` | ExplorerPassportNFT, 2863 bytes | no code |
+
+Read an address without its chain and you get the wrong contract with the right string. This is why every address the server
+serves comes from the active chain profile and the page draws `window.__CHAIN` instead of a literal.
