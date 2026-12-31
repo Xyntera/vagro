@@ -17,11 +17,25 @@ if [ ! -f "$f" ]; then
   exit 0
 fi
 names=$(grep -E '^not ok [0-9]+ - ' "$f" | sed -E 's/^not ok [0-9]+ - //' | sort -u)
+failcount=$(grep -E '^# fail [0-9]+[[:space:]]*$' "$f" | tail -1 | awk '{print $3}')
 if [ -z "$names" ]; then
   if grep -qE '^# fail 0[[:space:]]*$' "$f"; then
     echo "print-failures: the suite reported no failing tests"
+  elif [ -n "$failcount" ] && [ "$failcount" != "0" ]; then
+    # #1585 A COUNT WITH NO NAME IS STILL A FAILURE WITH A COUNT. On 1 Jan the suite printed "# fail 2" and not one "not ok" line,
+    # and this branch said "the run did not complete" about a run that had completed - a wrong sentence about a real red. It now
+    # says what is true: the summary counted failures and this output cannot name them.
+    echo "print-failures: the suite counted $failcount failure(s) and printed no 'not ok' line, so this output cannot name them. That is a red gate whose reason is not in the log, and the run is recorded for the next comparison; the last 40 lines:"
+    tail -40 "$f" | sed 's/^/  /'
+    # a test that runs the suite itself prints its own TAP summary inside the outer one ("# pass N fail M" on one line); when the
+    # outer run cannot name its failure, the block that counted one is the nearest thing to a name.
+    nested=$(awk '/^#[ ]*Subtest: /{ name=substr($0, index($0,"Subtest: ")+9) } /^[[:space:]]*# pass [0-9]+ fail [1-9][0-9]*/{ if (name!="") print "  - " name " (its own TAP summary: " substr($0, index($0,"# pass ")+2) ")" }' "$f" | sort -u)
+    if [ -n "$nested" ]; then
+      echo "print-failures: blocks whose own TAP summary counted a failure:"
+      printf '%s\n' "$nested"
+    fi
   else
-    echo "print-failures: the suite named no failing test and printed no green summary - the run did not complete; the last 40 lines:"
+    echo "print-failures: the suite named no failing test and printed no summary at all - the run did not complete; the last 40 lines:"
     tail -40 "$f" | sed 's/^/  /'
   fi
   exit 0
