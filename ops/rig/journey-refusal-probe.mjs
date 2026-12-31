@@ -27,11 +27,15 @@ const asked = await p.evaluate(() => {
   return { label };
 });
 /* a refusal is transient: sample it rather than reading once, so "never drawn" and "already gone" cannot be confused */
-let seen = [];
+let seen = []; let shotTaken = false;
 for (let k = 0; k < 12; k++) {
   await sleep(400);
   const t = await p.evaluate(() => [...document.querySelectorAll('#toasts .lk-toast')].map(n => (n.textContent || '').trim()).filter(Boolean));
-  if (t.length) seen.push(t.join(' | '));
+  if (t.length) {
+    seen.push(t.join(' | '));
+    /* THE FRAME HAS TO BE TAKEN WHILE THE SENTENCE IS UP: a refusal is transient, and a frame taken after it clears proves nothing */
+    if (!shotTaken) { shotTaken = true; await p.screenshot({ path: '/tmp/journey-refusal.png' }); }
+  }
 }
 await sleep(600);
 const after = await p.evaluate(() => ({
@@ -40,7 +44,10 @@ const after = await p.evaluate(() => ({
   refusal: [...document.querySelectorAll('#toasts .lk-toast')].map(t => (t.textContent || '').trim()).filter(Boolean).slice(0, 3),
   panelLine: (document.getElementById('travel-results') || {}).textContent || '',
 }));
-await p.screenshot({ path: '/tmp/journey-refusal.png' });
+const presence = await p.evaluate(() => ({ pill: (document.getElementById('presence-pill') || {}).hidden === false ? (document.getElementById('presence-num') || {}).textContent : null, remotes: (window.__lk.remotes && window.__lk.remotes.size) || 0 }));
+console.log(JSON.stringify({ presence, shotTaken }));
 await b.close();
 const spoke = seen.length > 0 || after.refusal.length > 0;
-console.log(JSON.stringify({ asked, cityBefore: city0, cityAfter: after.city, panelOpenAfter: after.panelOpen, refusalShown: seen.slice(0, 3), panelLine: after.panelLine.slice(0, 80), spoke }));
+/* #1585 the sentence must also start with a capital: a lowercase line is the tell of text drawn raw from a code path */
+const capitalised = seen.length ? /^[A-Z]/.test(seen[0]) : false;
+console.log(JSON.stringify({ asked, cityBefore: city0, cityAfter: after.city, panelOpenAfter: after.panelOpen, refusalShown: seen.slice(0, 3), panelLine: after.panelLine.slice(0, 80), spoke, capitalised }));
