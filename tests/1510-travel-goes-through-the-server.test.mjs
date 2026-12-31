@@ -22,7 +22,11 @@ const loadCall = enter.indexOf('await loadCity(');
 assert.ok(journeyCall > 0, 'entering a place asks the server for the journey');
 assert.ok(loadCall > 0, 'and still loads the city');
 assert.ok(journeyCall < loadCall, 'the journey is asked for BEFORE the city is loaded, not after it');
-assert.match(enter, /if \(!ok\) \{ setPanel\('none'\); return false; \}/, 'a refused journey stops the tap instead of loading anyway');
+/* #1585 the branch grew a refusal: a stopped tap used to close the panel and say nothing, so the rule it pins is that the tap
+   STOPS before loadCity - the reason reaching the player is pinned in tests/1585-a-refused-journey-says-why.test.mjs. */
+assert.match(enter, /if \(!ok\) \{ setPanel\('none'\); if \(journeyRefusal\) refuse\(journeyRefusal\); return false; \}/,
+  'a refused journey stops the tap instead of loading anyway, and says why');
+assert.ok(enter.indexOf("if (!ok)") < enter.indexOf('await loadCity(id)'), 'and it stops before the city is loaded');
 
 const fnAt = app.indexOf('async function beginJourney(');
 assert.ok(fnAt > 0, 'beginJourney exists');
