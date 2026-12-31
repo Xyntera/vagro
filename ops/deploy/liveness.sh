@@ -21,6 +21,27 @@
 #
 # Exit 0 = PASS, 1 = FAIL, 2 = usage. Prints one verdict line; anything else is detail above it.
 set -u
+# #1585 A DEPLOY IN PROGRESS IS NOT A FAILED DEPLOY. On 1 Jan the liveness read taken straight after a deploy FAILED with
+# manifest-chunks-differ - 5 chunks against 5 different names - and the identical read a few seconds later PASSED. Nothing was wrong
+# with the release: the dyno swap was still in progress, so the new app.js was being served beside a manifest from the old build.
+# The check was early, not the deploy wrong. So it reads once, and if that read fails it waits and reads again, and says which read
+# it is reporting. The check itself is unchanged - the same five questions, the same failure reasons - because a check that lies to
+# avoid a second call is worse than one that takes six more seconds. Both reads failing is still a FAIL, and prints the second read's
+# reason so the message is about the state that persisted.
+if [ "${VAGRO_LIVENESS_INNER:-0}" != "1" ]; then
+  FIRST=$(VAGRO_LIVENESS_INNER=1 bash "$0" "$@" 2>&1); RC1=$?
+  if [ "$RC1" -eq 0 ]; then printf '%s\n' "$FIRST"; exit 0; fi
+  WAIT="${VAGRO_LIVENESS_RETRY_SECONDS:-6}"
+  sleep "$WAIT"
+  SECOND=$(VAGRO_LIVENESS_INNER=1 bash "$0" "$@" 2>&1); RC2=$?
+  printf '%s\n' "$SECOND"
+  if [ "$RC2" -eq 0 ]; then
+    echo "liveness note: the first read failed ($(printf '%s' "$FIRST" | tail -1)) and the same read passed ${WAIT}s later - a deploy was still rolling out. Nothing was wrong with the release."
+    exit 0
+  fi
+  echo "liveness note: both reads failed, ${WAIT}s apart, so this is the served state and not a rollout."
+  exit 1
+fi
 SHA=${1:-}
 BASE=${2:-https://www.vagro.xyz}
 if [ -z "$SHA" ]; then

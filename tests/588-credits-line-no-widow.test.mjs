@@ -21,7 +21,10 @@ test('the credits row asks for a balanced last line', () => {
 });
 
 test('the sentence the rule applies to is still the one on the join card', () => {
-  const row = /<p class="lk-note lk-credits-row"><a href="\/credits">Art credits<\/a> - the models and art this world is made of\.<\/p>/.test(html);
+  /* #1585 the hyphen became a colon: it was doing a colon's job, and on the first screen a player ever sees that reads as
+     written-in-a-hurry. The property this pin guards - the row is still the sentence with its link, and the link-only row
+     elsewhere is untouched - is unchanged. */
+  const row = /<p class="lk-note lk-credits-row"><a href="\/credits">Art credits<\/a>: the models and art this world is made of\.<\/p>/.test(html);
   assert.ok(row, 'the join card still carries the sentence with its link');
   assert.ok((html.match(/class="lk-note lk-credits-row"/g) || []).length >= 2, 'the link-only row elsewhere is untouched by the property');
 });
