@@ -428,6 +428,53 @@ if (SURFACES.includes('nearby')) {
   await shoot('nearby-' + city);
 }
 
+if (SURFACES.includes('nomove')) {
+  /* #1578 CAN A PLAYER COLLECT WITHOUT MOVING? The collect gate at app.js:5794 requires _pingAckGen === _cityGen, and the ack only
+     lands on a ping the client sends - and the ping is movement-driven, with no timer behind it. So between a city build and the
+     first step the gate is closed by design, which is correct for a session that is about to walk and wrong for one that is not.
+     This reads the gate's own inputs at spawn, presses one key, and reads them again: the first snapshot says whether the window is
+     open, the second says whether a single step closes it, and the nearest-pickup distance says whether a pickup was ever in reach
+     without moving. Numbers only; it asserts nothing. */
+  await S('Page.navigate', { url: BASE + '/play?capture' });
+  await sleep(6000);
+  /* A LOGGED-IN SESSION, because the gate this measures only exists for one: a logged-out player gets _cityGen and is never gated.
+     The join is the real route; the account is put where the app keeps it and the page reloaded, which is the same state a join
+     through the screen leaves behind, without driving the join screen in a surface that is not about the join. */
+  const joined = await evaluate(`(async () => {
+    const r = await fetch('/api/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'NoMove' + (Date.now() % 100000), district: 'none', adult: true, look: {}, tz: -new Date().getTimezoneOffset() }) });
+    const j = await r.json();
+    if (!j || !j.player || !j.token) return JSON.stringify({ error: 'join failed', status: r.status, body: JSON.stringify(j).slice(0, 200) });
+    localStorage.setItem('lk.account.v1', JSON.stringify({ playerId: j.player.id, token: j.token, name: j.player.name, district: j.player.district, look: j.player.look }));
+    return JSON.stringify({ ok: true, id: j.player.id });
+  })()`);
+  console.log('NOMOVE join ' + joined);
+  await S('Page.navigate', { url: BASE + '/play?capture' });
+  await sleep(9000);
+  const read = `(() => {
+    const L = window.__lk, st = L.state || {};
+    const me = L.player || { x: 0, z: 0 };
+    let near = null;
+    try { for (const p of (L.pickups || [])) { if (p.taken) continue; const d = Math.hypot(p.x - me.x, p.z - me.z); if (near === null || d < near) near = +d.toFixed(1); } } catch (e) {}
+    return JSON.stringify({
+      loggedIn: !!(st.account && st.account.token), storedAccount: (() => { try { return !!localStorage.getItem('lk.account.v1'); } catch (e) { return 'err'; } })(),
+      ackGen: st._pingAckGen, cityGen: st._cityGen,
+      ready: !!st._pickupsReady, recovery: !!st._collectRecovery, paused: !!st._collectPaused,
+      holdMs: Math.max(0, Math.round((st._collectHoldUntil || 0) - Date.now())),
+      gateOpen: st._pingAckGen === st._cityGen && !!st._pickupsReady && !st._collectRecovery && !st._collectPaused,
+      nearestPickupM: near, city: st.city
+    });
+  })()`;
+  const atSpawn = await evaluate(read);
+  console.log('NOMOVE spawn ' + atSpawn);
+  /* one step: the smallest thing a player can do that sends a ping */
+  await evaluate(`(() => { const k = window.__lk.keys; try { k['KeyW'] = true; } catch (e) {} return 1; })()`);
+  await sleep(700);
+  await evaluate(`(() => { const k = window.__lk.keys; try { k['KeyW'] = false; } catch (e) {} return 1; })()`);
+  await sleep(1800);
+  const afterStep = await evaluate(read);
+  console.log('NOMOVE after-one-step ' + afterStep);
+}
+
 if (SURFACES.includes('arrival')) {
   /* #1568 IS THE LANDMARK IN VIEW WHEN A PLAYER LANDS, in a city that is not the hub.
 

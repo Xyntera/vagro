@@ -11,6 +11,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { bodyOf } from './support/read-source.mjs';
 
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
@@ -63,4 +64,26 @@ test('every field the session-goal route accepts has a sender in the client', ()
 test('every field the client sends is one the route accepts', () => {
   const unknown = [...sent].filter(f => !accepted.includes(f) && !goals.includes(f)).sort();
   assert.deepEqual(unknown, [], 'the client sends these fields and the route answers 400 into a swallowed catch: ' + unknown.join(', '));
+});
+
+/* THE VALUE THE STEP CARRIES, NOT ONLY THE FIELD THAT CARRIES IT. #1579 pinned the field names and left the vocabulary they
+   carry unread, so a new mission step - 'hunt', say - would answer 400 `unknown step` into the same swallowed catch the field
+   bug used, with the suite green. The route validates the step against STEPS; the client sends `missionStep() || 'none'`. Those
+   two sets have to be the same set, in both directions, for the same reason the field sets do. */
+const steps = [...(server.match(/const STEPS = \[([^\]]*)\]/) || [, ''])[1].matchAll(/'([a-z0-9_]+)'/g)].map(m => m[1]);
+const missionReturns = [...new Set([...bodyOf(app, 'function missionStep() {').matchAll(/return '([a-z0-9_]+)'/g)].map(m => m[1]))];
+
+test('every step the pill can name is one the route accepts', () => {
+  assert.ok(steps.length >= 4, 'the route\'s step list was read (' + steps.length + ')');
+  assert.ok(missionReturns.length >= 3, 'the pill\'s steps were read (' + missionReturns.length + ')');
+  const rejected = missionReturns.filter(v => !steps.includes(v));
+  assert.deepEqual(rejected, [], 'the client sends these steps and the route answers 400 into a swallowed catch: ' + rejected.join(', '));
+});
+
+test('every step the route accepts is one the pill can name, or the null fallback', () => {
+  /* `none` is not a mission step: it is what the client sends when missionStep() returned null, so it belongs to the route's
+     list without appearing in the function. Everything else must be reachable. */
+  const unreachable = steps.filter(v => v !== 'none' && !missionReturns.includes(v));
+  assert.deepEqual(unreachable, [], 'the route accepts steps the pill can never produce, so their column can only ever be NULL: ' + unreachable.join(', '));
+  assert.ok(steps.includes('none'), 'the null fallback the client sends is still accepted');
 });

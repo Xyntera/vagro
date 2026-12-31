@@ -46,3 +46,33 @@ test('the city row is written with the city the payout returned, and the same de
     assert.match(r[0], /Number\((points|delta)\)/, 'the amount is the same delta the payout used');
   }
 });
+
+/* THE DISTRICT TOTALS CARRY THE SAME SHAPE, AND THE SAME WAY TO BE WIRED BACKWARDS. `bumpDistrict` writes three columns from
+   four placeholders - (id, points, players) VALUES ($1, LEAST($4, $3), $2) - so the players delta and the points delta sit
+   next to each other in the array and the cap sits one further along. Swapping the last two of [id, playersDelta, pointsDelta,
+   POINT_CAP] left the suite green at 3 pass / 0 fail. A district total is not a player's balance, but it is a leaderboard that
+   decides what a player sees, and the same swap in a payout pays the wrong person's number. */
+const districts = [...src.matchAll(/INSERT INTO districts \(id, points, players\) VALUES \(\$1, LEAST\((\$\d+)(?:::int)?, (\$\d+)\), (\$\d+|0)\)[^\[]*\[([^\]]*)\]/g)]
+  .map(m => ({
+    cap: m[1], points: m[2], players: m[3],
+    args: m[4].split(',').map(x => x.trim()),
+    conflict: /ON CONFLICT \(id\) DO UPDATE SET points = LEAST\((\$\d+), districts\.points::bigint \+ (\$\d+)\)/.exec(m[0])
+  }));
+
+test('every district upsert was found, and the cap is the argument in the placeholder that bounds the total', () => {
+  assert.equal(districts.length, 2, 'bumpDistrict and payLudo, each with its array on the statement');
+  for (const d of districts) {
+    assert.equal(d.args[Number(d.cap.slice(1)) - 1], 'POINT_CAP', 'the cap placeholder takes the cap: ' + JSON.stringify(d));
+    assert.notEqual(d.args[Number(d.points.slice(1)) - 1], 'POINT_CAP', 'the placeholder added to districts.points takes the award: ' + JSON.stringify(d.args));
+    assert.ok(d.conflict, 'the upsert still bounds the conflict branch the same way: ' + JSON.stringify(d));
+    assert.equal(d.conflict[1], d.cap, 'the INSERT and the ON CONFLICT bound with the same placeholder: ' + JSON.stringify(d));
+    assert.equal(d.conflict[2], d.points, 'and add the same placeholder: ' + JSON.stringify(d));
+  }
+});
+
+test('the players count is the players argument, not the points argument', () => {
+  const bump = districts.find(d => d.args.includes('playersDelta'));
+  assert.ok(bump, 'bumpDistrict carries a players delta');
+  assert.equal(bump.args[Number(bump.players.slice(1)) - 1], 'playersDelta', 'the players column takes the players delta: ' + JSON.stringify(bump.args));
+  assert.equal(bump.args[Number(bump.points.slice(1)) - 1], 'pointsDelta', 'the points column takes the points delta: ' + JSON.stringify(bump.args));
+});
