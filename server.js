@@ -2492,27 +2492,40 @@ async function handleApi(req, res, url, parts) {
   }
   /* ---- X Layer Hub price boards. Prices come only from X Layer's own API (hypercore quotes for OKB and KNTQ, launch price for MONTRA). Nothing is hard-coded; an unverifiable token returns null and the board says "price unavailable". ---- */
   if (req.method === 'GET' && url.pathname === '/api/hub/prices') {
-    if (CHAIN.key !== 'elysium') return send(res, 200, { fetchedAt: Date.now(), stale: true, tokens: [] }); // the board's sources are X Layer-only; an empty board beats an invented number
+    /* #1585 THE OKB CHART. The board used to be X Layer-only: on every other chain it returned an empty list, so the hub's token
+       towers read "price unavailable" on the chain this game actually runs on. OKB is the gas token of that chain, so it gets a row
+       from OKX's own public market API - the ticker for the price and 24 hourly candles for the sparkline - and the same rules as
+       every other row here: a number the source did not return is null, and an old number is served as unavailable rather than as
+       live. The sparkline is the last 24 closes, oldest first, and it is capped so a longer answer cannot become a different chart. */
     const now = Date.now();
     if (!hubPriceCache.body || now - hubPriceCache.at > 30000) {
       try {
         const J = u => fetch(u, { signal: AbortSignal.timeout(6000) }).then(r => { if (!r.ok) throw new Error('bad status'); return r.json(); });
         const dex = addr => J('https://api.dexscreener.com/latest/dex/tokens/' + addr).then(d => { const ps = (d.pairs || []).filter(p => p.chainId === 'elysium' && p.baseToken && String(p.baseToken.address).toLowerCase() === addr.toLowerCase() && Number(p.priceUsd) > 0 && p.liquidity && p.liquidity.usd >= 5000).sort((x, y) => y.liquidity.usd - x.liquidity.usd); const p = ps[0]; return p ? { usd: Number(p.priceUsd), mc: p.marketCap > 0 ? p.marketCap : null, change: p.priceChange && typeof p.priceChange.h24 === 'number' ? p.priceChange.h24 : null } : null; }).catch(() => null);
         const [iceD, kntqD] = await Promise.all([dex('0x49c08C6Bb912f512A467a2973FB93Cb2c91436dE'), dex('0xe45a355d9e9cad2ad85f2d03e3ee3102a036acf0')]);
-        const [cfg, montra] = await Promise.all([J('https://api.montramarkets.xyz/api/config'), J('https://api.montramarkets.xyz/api/tokens/0x063f7cc5339f92a5fd7baf3d22233044fda1f327').catch(() => null)]);
-        const q = sym => (cfg.quotes || []).find(x => x.symbol === sym);
+        // #1585 a source that is down costs its own rows, not the whole board: on X Layer X Layer is unreachable by design, and an
+        // unhandled rejection there used to take OKB's live row down with it.
+        const [cfg, montra] = await Promise.all([J('https://api.montramarkets.xyz/api/config').catch(() => null), J('https://api.montramarkets.xyz/api/tokens/0x063f7cc5339f92a5fd7baf3d22233044fda1f327').catch(() => null)]);
+        const q = sym => ((cfg && cfg.quotes) || []).find(x => x.symbol === sym);
         const num = v => (typeof v === 'number' && isFinite(v) && v > 0) ? v : null;
         const row = (sym, name, usd, source, change, at, mc) => ({ sym, name, usd: num(usd), mcUsd: num(mc), source: num(usd) ? source : null, change24hPct: typeof change === 'number' && isFinite(change) ? Math.round(change * 10) / 10 : null, at: at || null });
+        const okx = async p => { const r = await fetch('https://www.okx.com' + p, { signal: AbortSignal.timeout(6000), headers: { accept: 'application/json' } }); if (!r.ok) throw new Error('bad status'); return r.json(); };
+        const [okT, okC] = await Promise.all([okx('/api/v5/market/ticker?instId=OKB-USDT').catch(() => null), okx('/api/v5/market/candles?instId=OKB-USDT&bar=1H&limit=24').catch(() => null)]);
+        const ok0 = okT && Array.isArray(okT.data) ? okT.data[0] : null;
+        const okLast = ok0 && Number(ok0.last) > 0 ? Number(ok0.last) : null;
+        const okOpen = ok0 && Number(ok0.open24h) > 0 ? Number(ok0.open24h) : null;
+        const okSpark = okC && Array.isArray(okC.data) ? okC.data.map(c => Number(c && c[4])).filter(v => isFinite(v) && v > 0).reverse().slice(-24) : null;
         hubPriceCache.body = { fetchedAt: now, tokens: [
           row('MONTRA', 'X Layer', (montra && montra.priceUsd) || (q('MONTRA') && q('MONTRA').usd), 'montramarkets.xyz', montra && montra.change24hPct, null, montra && montra.marketCapUsd),
           row('OKB', 'Hyperliquid OKB', q('OKB') && q('OKB').usd, 'Hyperliquid spot via montramarkets.xyz', null, q('OKB') && q('OKB').usdAt),
           row('KNTQ', 'Kinetiq', q('KNTQ') && q('KNTQ').usd, 'Hyperliquid spot via montramarkets.xyz', null, q('KNTQ') && q('KNTQ').usdAt, kntqD && kntqD.mc),
-                    row('ICE', 'Iceberg', iceD && iceD.usd, 'DexScreener, deepest X Layer pool for contract 0x49c0...36dE', iceD && iceD.change, null, iceD && iceD.mc) ] };
+                    row('ICE', 'Iceberg', iceD && iceD.usd, 'DexScreener, deepest X Layer pool for contract 0x49c0...36dE', iceD && iceD.change, null, iceD && iceD.mc),
+          Object.assign(row('OKB', 'OKB \u00b7 X Layer gas', okLast, 'OKX public ticker, OKB-USDT', okLast && okOpen ? ((okLast - okOpen) / okOpen) * 100 : null, ok0 && Number(ok0.ts) > 0 ? Number(ok0.ts) : null, null), { spark: okSpark && okSpark.length > 1 ? okSpark : null }) ] };
         hubPriceCache.at = now;
       } catch { if (!hubPriceCache.body) return send(res, 502, { error: 'prices unavailable' }); }
     }
     // never serve an old price as live: past 5 minutes without a successful refresh, every row reads unavailable
-    if (Date.now() - hubPriceCache.body.fetchedAt > 300000) return send(res, 200, { fetchedAt: hubPriceCache.body.fetchedAt, stale: true, tokens: hubPriceCache.body.tokens.map(t => ({ sym: t.sym, name: t.name, usd: null, mcUsd: null, source: null, change24hPct: null, at: null })) });
+    if (Date.now() - hubPriceCache.body.fetchedAt > 300000) return send(res, 200, { fetchedAt: hubPriceCache.body.fetchedAt, stale: true, tokens: hubPriceCache.body.tokens.map(t => ({ sym: t.sym, name: t.name, usd: null, mcUsd: null, source: null, change24hPct: null, at: null, spark: null })) });
     return send(res, 200, hubPriceCache.body);
   }
   /* ---- Season badges on X Layer (VagroBadges, soulbound). The server only signs for facts it can verify. ---- */
