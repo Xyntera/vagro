@@ -198,6 +198,21 @@ h2 em{font-style:normal;color:var(--org2)}
 .cards div{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
 .cards h3{font-size:17px;margin-bottom:6px}.cards p{color:var(--dim);font-size:14.5px}
 footer{color:var(--mute);font-size:13px;text-align:center;padding:40px 20px calc(54px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+/* #1583i the pinned coin strip: dark base, orange accent, small type, mono address. It sticks to the top above the nav and
+   the nav follows it, so the address is readable at any scroll position without covering the page. */
+.cab{position:fixed;top:0;left:0;right:0;z-index:70;background:#0b0b0d;border-bottom:1px solid rgba(255,138,42,.35);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.cab-in{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 14px}
+/* #1583i the strip owns the top of the viewport: the fixed nav sits below it and the page starts below both */
+body.has-ca .nav{top:48px}
+body.has-ca{padding-top:48px}
+.cab-sym{font-weight:800;letter-spacing:.08em;font-size:12px;color:#ff8a2a;flex:0 0 auto}
+.cab-addr{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:#e9e6df;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto}
+.cab-x{color:#ffb066;font-size:12.5px;text-decoration:none;flex:0 0 auto}
+.cab-copy{background:none;border:1px solid rgba(255,138,42,.55);color:#ffb066;border-radius:999px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer;flex:0 0 auto;min-height:32px}
+.cab-copy.is-done{border-color:#6affd0;color:#6affd0}
+/* #1583i on a phone the symbol drops its chain suffix rather than the link: the copy button is the point, and the Xeno link
+   is how a reader checks the token himself, so neither goes */
+@media (max-width:480px){ .cab-in{gap:8px;padding:6px 12px} .cab-sym{font-size:11px} .cab-addr{font-size:11.5px} .cab-x{font-size:11.5px} .cab-copy{padding:6px 10px;font-size:11.5px} }
 .stickybar{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:55;display:none;transform:translateY(160%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 .stickybar.show{transform:none}
 /* #1593b THE CTA STEPS ASIDE WHILE SOMEONE IS READING. A fixed bar at the bottom of a phone covers whatever is under it, and in
@@ -269,6 +284,17 @@ h2{font-size:clamp(38px,6.2vw,76px)}
 </style>
 </head>
 <body>
+<!-- #1583i THE COIN IS THE FIRST THING ON THE PAGE. He asked for the CA pinned on top "like exclamation man", which reads as
+     make it unmissable. It sits above the nav and stays pinned as the page scrolls; the address is filled from window.__CHAIN
+     by the same script that fills the contracts row, so the strip cannot show an address the server disagrees with. -->
+<div class="cab" id="ca-bar" hidden>
+  <div class="wrap cab-in">
+    <span class="cab-sym" id="ca-sym">VAGRO</span>
+    <code class="cab-addr" id="ca-addr"></code>
+    <a class="cab-x" id="ca-link" href="#" rel="noopener">Xeno</a>
+    <button type="button" class="cab-copy" id="ca-copy">Copy</button>
+  </div>
+</div>
 <header class="nav" id="nav"><div class="wrap">
   <a class="mark" href="/">VAGR<i>O</i><img class="xlm" src="/art/xlayer-mark.png" alt="X Layer" width="16" height="16"><span class="xlt">on X Layer</span></a>
   <nav><a href="#world">The world</a><a href="#season">Season 1</a><a href="/docs">Docs</a><a class="cta" href="/play">Play free</a></nav>
@@ -448,6 +474,24 @@ h2{font-size:clamp(38px,6.2vw,76px)}
         + '</div>';
     }).join('');
   }
+  /* #1583i the pinned strip reads the same record as the contracts row */
+  (function () {
+    var bar = document.getElementById('ca-bar'); if (!bar || !C.token || !C.token.address) return;
+    var a = C.token.address, m = C.token;
+    bar.hidden = false; document.body.classList.add('has-ca');
+    document.getElementById('ca-sym').textContent = (m.symbol || 'CA') + (innerWidth < 480 ? '' : ' on ' + (m.chainName || 'chain'));
+    var ad = document.getElementById('ca-addr');
+    /* phones: middle-truncate the display only - the copy button always writes the full string */
+    var narrow = innerWidth < 480;
+    ad.textContent = narrow ? a.slice(0, 8) + '\u2026' + a.slice(-6) : a;
+    ad.title = a;
+    var lk = document.getElementById('ca-link'); if (lk) lk.href = m.launcher || (C.explorer ? C.explorer + '/address/' + a : '#');
+    var cb = document.getElementById('ca-copy');
+    if (cb) cb.addEventListener('click', function () {
+      var done = function () { cb.textContent = 'Copied'; cb.classList.add('is-done'); setTimeout(function () { cb.textContent = 'Copy'; cb.classList.remove('is-done'); }, 1800); };
+      try { navigator.clipboard.writeText(a).then(done, function () { cb.textContent = a; }); } catch (e) { cb.textContent = a; }
+    });
+  })();
   var tok = document.getElementById('token-row');
   if (tok && C.token && C.token.address) {
     var m = C.token, a = C.token.address;
