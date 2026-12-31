@@ -1984,6 +1984,27 @@ body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility:
 /* #1585 the hint line yields while a card is up: one line of text at a time, on desktop as well as phone. The body class is set by
    syncTextSlot() from the card elements themselves, so there is no second flag to fall out of step. */
 body.lk-card-up .lk-hints{display:none}
+/* ---- #1585 JOIN SCREEN IN X LAYER'S LANGUAGE (surface 2 of 4: the join card). ----
+   Same grammar as the HUD, applied to the card a new player meets first: a flat near-black surface with a 1px hairline instead of a
+   shadow and a blur, weight 500 on the display line rather than 800, tracking pulled in, secondary text muted to #b8b8b8, and the
+   orange kept in exactly the places it already was - the eyebrow and the one primary button. Nothing is added and no control moves:
+   this is the surface treatment and the type, not a redesign. Radius follows their scale: 20px on the card, 16px on the fields, the
+   button fully round like their own controls. */
+.lk-panel.lk-onboard{background:#121212!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:20px!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.lk-onboard .lk-eyebrow{font-weight:500;letter-spacing:.08em;color:#ff7a1f}
+.lk-onboard .lk-h1{font-weight:500;letter-spacing:-.01em;line-height:1.1}
+.lk-onboard .lk-sub,.lk-onboard .lk-note{color:#b8b8b8}
+.lk-onboard .lk-check,.lk-onboard .lk-input,.lk-onboard .lk-select,.lk-onboard .lk-regional-choice{background:#212121!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:16px!important;box-shadow:none!important}
+.lk-onboard .lk-btn{border-radius:999px!important;box-shadow:none!important;font-weight:500}
+.lk-onboard .lk-btn-primary{background:#ff7a1f!important;color:#0b0b0b!important;border:1px solid #ff7a1f!important;font-weight:600!important;box-shadow:none!important}
+/* #1585 the card keeps real breathing room at the bottom on a phone: the last line of the footer was sitting hard against the
+   viewport edge, which on an iPhone puts it under the home indicator. The overlay's own padding is a layout variable, so the card
+   adds the safe area itself rather than depending on whoever sets that variable. */
+.lk-onboard{padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px))!important}
+.lk-onboard .lk-btn-ghost{background:#121212!important;border:1px solid rgba(255,255,255,.22)!important;color:#f2f2f2!important}
+.lk-onboard .lk-or span{color:#b8b8b8}
+.lk-onboard .lk-credits-row a{color:#ff7a1f}
+
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }
 .lk-ring svg { width: 100%; height: 100%; display: block; }
