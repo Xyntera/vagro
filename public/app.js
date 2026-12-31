@@ -4706,6 +4706,12 @@ function syncDistrictTag() {
 }
 /* ---------- camera ---------- */
 const _cr = new Raycaster(), _cd = new Vector3(), _cr2 = new Raycaster(), _cd2 = new Vector3();
+/* #1583f THE CAMERA MAY NOT END UP INSIDE THE PLAYER IT FOLLOWS. Both pull-in paths below could take it to 0.45u or
+   1.1u from the look target, which is the head - inside the model, where the character fills the whole frame and the
+   world disappears. He saw exactly that for seconds at a time on his phone. A real distance is the floor now, and when
+   geometry still blocks the view at that distance the camera goes UP AND OVER the obstruction instead of in through the
+   avatar. Measured with ops/rig/camera-clearance.mjs: 720 wall-adjacent samples, minimum 0.45u, 18 of them inside the body. */
+const MIN_CAM_D = 2.6;
 const _vR = new Vector3(), _dR = new Vector3();
 // 153: occlusion must be detected from BOTH directions. A FrontSide triangle only registers when a ray
 // approaches its front, so a ray whose ORIGIN sits inside an occluder (vehicle under a canopy proxy, camera
@@ -4820,7 +4826,7 @@ function updateCamera(dt) {
         // This avoids pulling an airborne camera toward a building footprint far below it.
         if(!vk)f=cameraFootprintFraction(tx,tz,_v.x,_v.z,!fpMode&&worldData.clothingVenue?worldData.clothingVenue.cameraColliders(player,cols):(worldData.camColliders || cols),.25,cam.target.y,_v.y); // true tops: the line clears benches and ponds overhead, buildings still block
         { const oc = worldData.occluders; if (oc && oc.length) { const seg = occSegment(cam.target, _cd.set(_v.x - tx, _v.y - cam.target.y, _v.z - tz).normalize(), dd, oc);
-          if (seg && seg.fwd) rf = Math.max(1.1, seg.d - .6) / dd; // 153: pull-in only on a true forward crossing - with the target inside the occluder it would drag the camera inside too
+          if (seg && seg.fwd) rf = Math.max(MIN_CAM_D, seg.d - .6) / dd; // 153: pull-in only on a true forward crossing - with the target inside the occluder it would drag the camera inside too; #1583f the floor is a real distance, not 1.1u
           if (vk && seg && seg.d < dd - .3) { occXrayOn(player.veh); if (player.group.visible) occXrayOn(player.group); cam._occX = .35; } // 149+153: blocked while driving (either ray direction) -> x-ray the local vehicle + rider
         } }
         { const _minD = worldData.camMinDist ? worldData.camMinDist(tx, tz) : 3.4; // 201: per-city interior floor (Prague nave); absent -> 3.4 everywhere, other cities byte-identical
@@ -4877,8 +4883,23 @@ function updateCamera(dt) {
         if (cdist > .5) {
           const seg2 = occSegment(cam.target, _cd2.normalize(), cdist, oc2); // 153: two-way - a lerped camera inside the occluder must clamp too (wall-jam first frame)
           // forward crossing: stay just in front of the surface (never pushed through it, even at close range)
-          if (seg2 && seg2.fwd && seg2.d < cdist - .05) { const nf = Math.max(.45, seg2.d - .6);
+          if (seg2 && seg2.fwd && seg2.d < cdist - .05) { const nf = Math.max(MIN_CAM_D, seg2.d - .6);
             camera.position.set(cam.target.x + _cd2.x * nf, cam.target.y + _cd2.y * nf, cam.target.z + _cd2.z * nf); }
+        }
+      } }
+    { // #1583f THE FLOOR IS NOT ENOUGH ON ITS OWN. At MIN_CAM_D the wall can still sit between the head and the camera,
+      // and the old answer to that was to go closer, which is the bug. Now the camera climbs instead: it steps up until the
+      // head-to-camera line is clear, capped at 4u of lift, and it never comes back inside the body. Only when geometry
+      // actually blocks at the floor distance, so an ordinary open-street camera is untouched.
+      const oc4 = worldData.occluders;
+      if (!fpMode && oc4 && oc4.length) {
+        let dx = camera.position.x - cam.target.x, dy = camera.position.y - cam.target.y, dz = camera.position.z - cam.target.z;
+        let dl = Math.hypot(dx, dy, dz) || 1;
+        if (dl < MIN_CAM_D) { const k = MIN_CAM_D / dl; camera.position.set(cam.target.x + dx * k, cam.target.y + dy * k, cam.target.z + dz * k); dx *= k; dy *= k; dz *= k; dl = MIN_CAM_D; }
+        for (let st = 0; st < 12; st++) {
+          const sg = occSegment(cam.target, _cd2.set(dx, dy, dz).normalize(), dl, oc4);
+          if (!sg || !sg.fwd || sg.d >= dl - .05) break;
+          camera.position.y += .35; dy += .35; dl = Math.hypot(dx, dy, dz);
         }
       } }
     { // 189: the eased camera itself must stay above the terrain skin mid-move (teleports, city loads, fast drops)
