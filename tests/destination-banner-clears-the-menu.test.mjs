@@ -8,14 +8,36 @@ import { readFileSync } from 'node:fs';
 
 const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
 
-/* the narrow-screen rule that puts the banner in the top lane */
-const rule = css.match(/#map-marker\{top:66px;bottom:auto;left:12px;right:([0-9]+)px;transform:none;width:auto;max-width:none;min-height:48px\}/);
-assert.ok(rule, 'the top-lane banner rule exists');
-const rightInset = Number(rule[1]);
-assert.ok(rightInset >= 90, 'the banner stops short of the Menu column (inset ' + rightInset + 'px, the Menu is 65px wide plus its 12px edge)');
+/* the rule is read by property, not by declaration order: swapping two declarations with no layout effect must not turn the
+   suite red, because a false red is how a real red gets ignored. */
+function declarations(selector) {
+  const re = new RegExp(selector.replace(/[#.]/g, m => '\\' + m) + '\\s*\\{([^}]*)\\}', 'g');
+  const out = [];
+  let m;
+  while ((m = re.exec(css))) out.push(m[1]);
+  return out;
+}
+const props = block => {
+  const o = {};
+  for (const part of block.split(';')) {
+    const k = part.indexOf(':');
+    if (k > 0) o[part.slice(0, k).trim()] = part.slice(k + 1).trim();
+  }
+  return o;
+};
+
+/* the narrow-screen rule that puts the banner in the top lane: top 66, and a right inset that clears the Menu's column */
+const bannerBlocks = declarations('#map-marker').map(props).filter(p => p.top === '66px');
+assert.ok(bannerBlocks.length, 'the top-lane banner rule exists');
+for (const p of bannerBlocks) {
+  const right = Number(String(p.right || '').replace('px', ''));
+  assert.ok(Number.isFinite(right) && right >= 90, 'the banner stops short of the Menu column (right ' + p.right + '; the Menu is 65px wide plus its 12px edge)');
+}
 
 /* and the Menu outranks the banner's stacking level */
-const menu = css.match(/#btn-menu \{ margin-left: auto; position:relative; z-index:([0-9]+); \}/);
-assert.ok(menu, 'the Menu carries its own stacking level');
-assert.ok(Number(menu[1]) > 14, 'the Menu sits above the destination banner (z ' + menu[1] + ' vs 14)');
+const menuBlocks = declarations('#btn-menu').map(props).filter(p => p['z-index']);
+assert.ok(menuBlocks.length, 'the Menu carries its own stacking level');
+for (const p of menuBlocks) {
+  assert.ok(Number(p['z-index']) > 14, 'the Menu sits above the destination banner (z ' + p['z-index'] + ' vs 14)');
+}
 console.log('destination banner clears the menu: ok');
