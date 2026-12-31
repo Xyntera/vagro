@@ -27,5 +27,9 @@ assert.match(app, /if \(focus\) \{ const li = \[\.\.\.list\.children\]\.find\(x 
 assert.match(app, /li\.scrollIntoView\(\{ block: 'center' \}\)/, 'and scrolls to it');
 assert.match(app, /const focus = travelFocus; travelFocus = '';/, 'and clears the focus in the same step');
 /* #554 the city points column says whose points they are */
-assert.match(app, /' pts earned by everyone here'/, /* #566 the label names the group */ 'the travel list labels the city points as earned here');
+/* #1585 SWEEP: the six-word clause became a bare number shown only when it is non-zero. The property #566 wanted - the row says
+   points belong to the CITY, not to the player - is now carried by the number sitting in the city row beside "N online", which is
+   what this pins instead of the sentence. */
+assert.match(app, /\+ ' online' \+ \(\(c\.points \|\| 0\) > 0 \? ' · ' \+ Number\(c\.points\)\.toLocaleString\('en-US'\) \+ ' pts' : ''\)/,
+  /* #566 the label names the group */ 'the travel row still carries the city points beside the online count');
 console.log('548 trail pill: opens travel on the next stop, marks and scrolls to it, and the points column says what it counts');
