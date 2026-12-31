@@ -22,14 +22,25 @@ test('the schema creates one view per activity table, with the marker rule in it
 });
 
 test('no measure file reads an activity table without going through its view', () => {
+  /* #1583b THE SCAN SEES THE WHOLE DIRECTORY AND THE QUALIFIED NAME. It matched `(FROM|JOIN)\s+<table>` only, so `FROM
+     public.funnel_sessions` walked past it, and it read .sql files only, so a query written in a .js or .mjs measure file was
+     never looked at. Both are reads of a raw table and both count. */
   const dir = new URL('../ops/measure/', import.meta.url);
+  const files = [];
+  (function walk(u) {
+    for (const e of readdirSync(u, { withFileTypes: true })) {
+      if (e.isDirectory()) walk(new URL(e.name + '/', u));
+      else if (/\.(sql|js|mjs|cjs)$/.test(e.name)) files.push(new URL(e.name, u));
+    }
+  })(dir);
   const offenders = [];
-  for (const f of readdirSync(dir).filter(n => n.endsWith('.sql'))) {
-    const sql = readFileSync(new URL(f, dir), 'utf8')
-      .replace(/\/\*[\s\S]*?\*\//g, ''); /* a comment that names a table is not a read of it */
+  for (const f of files) {
+    const sql = readFileSync(f, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '') /* a comment that names a table is not a read of it */
+      .replace(/--[^\n]*/g, '');
     for (const t of TABLES) {
-      const raw = new RegExp('(FROM|JOIN)\\s+' + t + '\\b', 'i');
-      if (raw.test(sql)) offenders.push(f + ' reads ' + t);
+      const raw = new RegExp('(FROM|JOIN)\\s+(?:[a-z_][a-z0-9_]*\\.)?' + t + '\\b', 'i');
+      if (raw.test(sql)) offenders.push(f.pathname.split('/').pop() + ' reads ' + t);
     }
   }
   assert.deepEqual(offenders, [], 'these reads skip the population the view exists to carry: ' + offenders.join(', '));
