@@ -65,7 +65,7 @@ test('a collect whose pickup mark cannot be written still pays, and the failure 
   /* 4. the failure is counted where an operator can read it. */
   const health = await fetch(base + '/api/health').then(r => r.json());
   assert.ok(health.funnelWrites, 'the health body carries the funnel write counter, one for both paths: ' + JSON.stringify(Object.keys(health)).slice(0, 400));
-  assert.equal(health.funnelWrites.failed, 1, 'the refused mark is counted as a failure, and as exactly one: ' + JSON.stringify(health.progressWrites));
+  assert.equal(health.funnelWrites.failed, 1, 'the refused mark is counted as a failure, and as exactly one: ' + JSON.stringify(health.funnelWrites));
   assert.equal(health.funnelWrites.ok, 0, 'and it is not also counted as a success');
 });
 
