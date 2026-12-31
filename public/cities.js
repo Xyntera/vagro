@@ -3099,7 +3099,10 @@ const PLAZA_NOTCH = {
     }
   }
   if (id === 'elysiumhub') { // Token district: one tower per verified Elysium token, each with a glowing emblem and an LED price board that the game fills from /api/hub/prices. No price is ever drawn here: the board starts empty and says "price unavailable" until live data arrives.
-    const TOK = [['MONTRA', 'Montra', '#ff8a2a', 0.1], ['HYPE', 'Hyperliquid HYPE', '#6affd0', 1.35], ['KNTQ', 'Kinetiq', '#7ab8ff', 2.6], ['ICE', 'Iceberg', '#9fe8ff', 5.1]];
+    /* #1585 OKB is the fifth tower: the gas token of the chain this game runs on, with its own live row and a 24-hour sparkline
+       drawn from the closes the server returned. The tower exists on every chain and the row is real on every chain - OKB is a
+       traded asset whatever chain the game is configured for - and the board still draws nothing it was not given. */
+    const TOK = [['MONTRA', 'Montra', '#ff8a2a', 0.1], ['HYPE', 'Hyperliquid HYPE', '#6affd0', 1.35], ['KNTQ', 'Kinetiq', '#7ab8ff', 2.6], ['ICE', 'Iceberg', '#9fe8ff', 5.1], ['OKB', 'OKB \u00b7 X Layer gas', '#ffb347', 3.35]];
     const okT = (x, z) => Math.abs(x) < S - 20 && Math.abs(z) < S - 20 && inLand(x, z) && !roadAsphalt(x, z, 7) && !colliders.some(c => c.hw !== undefined ? Math.abs(x - c.x) < c.hw + 5 && Math.abs(z - c.z) < c.hd + 5 : Math.hypot(x - c.x, z - c.z) < (c.r || 0) + 5) && !places.some(p => Math.hypot(p.x - x, p.z - z) < (p.r || 6) + 5);
     world.userData.leds = world.userData.leds || [];
     for (const [sym, name, col, a0] of TOK) {
@@ -3131,7 +3134,7 @@ const PLAZA_NOTCH = {
         const g = cv.getContext('2d'), W = 512, H = 896, row = rec.row, t = (now || 0) / 1000 + rec.born;
         const ok = row && typeof row.usd === 'number';
         const pulse = Math.max(0, 1 - (now - rec.pulseAt) / 1600);
-        const sig = (ok ? fmtP(row.usd) : (row ? 'na' : 'load')) + '|' + (row && row.change24hPct) + '|' + (row && row.mcUsd);
+        const sig = (ok ? fmtP(row.usd) : (row ? 'na' : 'load')) + '|' + (row && row.change24hPct) + '|' + (row && row.mcUsd) + '|' + (row && row.spark ? row.spark.length + ':' + row.spark[0] + ':' + row.spark[row.spark.length - 1] : 'nos');
         if (rec._sig !== sig) {
           rec._sig = sig;
           const bgc = rec._bg.getContext('2d');
@@ -3144,6 +3147,15 @@ const PLAZA_NOTCH = {
           if (ok) {
             ink.shadowColor = '#ffd9a0'; ink.shadowBlur = 16; ink.fillStyle = '#ffe7c2'; const ps = '$' + fmtP(row.usd); let fs = 84; ink.font = 'bold ' + fs + 'px monospace'; while (ink.measureText(ps).width > 450 && fs > 40) { fs -= 4; ink.font = 'bold ' + fs + 'px monospace'; } ink.textAlign = 'center'; ink.fillText(ps, cx, 600); ink.textAlign = 'left'; ink.shadowBlur = 0;
             if (typeof row.change24hPct === 'number') { const up = row.change24hPct >= 0, cc = up ? '#38f08a' : '#ff5a5a'; ink.fillStyle = cc + '33'; ink.fillRect(150, 624, 212, 54); ink.strokeStyle = cc; ink.lineWidth = 3; ink.strokeRect(150, 624, 212, 54); ink.fillStyle = cc; ink.font = 'bold 34px monospace'; ink.textAlign = 'center'; ink.fillText((up ? '▲ +' : '▼ ') + row.change24hPct + '%', 256, 664); ink.textAlign = 'left'; }
+            /* #1585 the sparkline: the 24 hourly closes the server sent, oldest on the left, drawn only when there are two or more
+               of them. It is the shape of the day, so it is drawn from the data and never from a trend the board decided. */
+            if (Array.isArray(row.spark) && row.spark.length > 1) {
+              const sp = row.spark.slice(-24), lo = Math.min.apply(null, sp), hi = Math.max.apply(null, sp), x0 = 62, x1 = 450, y0 = 486, y1 = 566;
+              ink.strokeStyle = col + '88'; ink.lineWidth = 2; ink.beginPath(); ink.moveTo(x0, y1); ink.lineTo(x1, y1); ink.stroke();
+              ink.strokeStyle = col; ink.lineWidth = 4; ink.beginPath();
+              for (let i = 0; i < sp.length; i++) { const px = x0 + (x1 - x0) * (i / (sp.length - 1)), py = hi > lo ? y1 - (y1 - y0) * ((sp[i] - lo) / (hi - lo)) : (y0 + y1) / 2; if (i) ink.lineTo(px, py); else ink.moveTo(px, py); }
+              ink.stroke();
+            }
             const mt = fmtM(row.mcUsd); ink.textAlign = 'center'; ink.font = 'bold 34px monospace'; ink.fillStyle = mt ? '#c9d2e0' : '#6f7580'; ink.fillText(mt ? 'MC ' + mt : 'mc unavailable', 256, 730); ink.textAlign = 'left';
           } else { ink.textAlign = 'center'; ink.fillStyle = '#8a8f9a'; ink.font = 'bold 40px monospace'; ink.fillText(row ? 'price unavailable' : 'loading...', 256, 610); ink.font = 'bold 30px monospace'; ink.fillStyle = '#6f7580'; ink.fillText('mc unavailable', 256, 700); ink.textAlign = 'left'; }
         }
