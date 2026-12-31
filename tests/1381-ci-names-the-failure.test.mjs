@@ -52,6 +52,26 @@ const green = run(['ok 1 - a passing test', 'ok 2 - another', '# pass 2', '# fai
 assert.match(green, /no failing tests/, 'a green run says so');
 assert.ok(!/AssertionError/.test(green), 'and does not print a failure block');
 
+/* #1585 A COUNT WITH NO NAME. On 1 Jan the suite printed "# fail 2" and not one "not ok" line, and the reporter said "the run did
+   not complete" about a run that had completed: a wrong sentence about a real red, which sends the next person looking for a hang
+   that never happened. The two states are different and now read differently. */
+const counted = run(['ok 1 - a passing test', 'ok 2 - another', '# pass 2', '# fail 2'].join('\n'));
+assert.match(counted, /counted 2 failure\(s\) and printed no 'not ok' line/, 'a red with no names says it counted failures');
+assert.ok(!/did not complete/.test(counted), 'and does not claim the run did not complete when it printed a summary');
+
+const incomplete = run(['ok 1 - a passing test'].join('\n'));
+assert.match(incomplete, /did not complete/, 'a run with no summary at all still says so');
+
+/* #1585 AND THE RECORD THAT MAKES THE SECOND RUN USEFUL. A red run and a green run of the same tree an hour apart cannot name what
+   differed, and the only way left to find it is re-running a 266 s suite until it reproduces. Every run records what it saw, and a
+   run whose verdict is the opposite of an earlier run of the SAME SHA says so instead of leaving the difference to be guessed. */
+const gateScript = readFileSync(new URL('../ops/deploy/deploy-pr.sh', import.meta.url), 'utf8');
+assert.match(gateScript, /FLAKE: the same tree \(\$SHA\) was RED earlier and is GREEN now/, 'a green after a red on the same sha names the flake');
+assert.match(gateScript, /FLAKE: the same tree \(\$SHA\) was GREEN earlier and is RED now/, 'and a red after a green on the same sha names it too');
+assert.match(gateScript, /SUITE_LOG="\$\{VAGRO_SUITE_HISTORY:-\/home\/sandbox\/gate-suite-history\.jsonl\}"/,
+  'the history lives outside the repo, so recording a run never dirties the tree the gate is about to commit');
+assert.match(gateScript, /\$FAIL failure\(s\), no names printed - recorded in \$SUITE_LOG/, 'a nameless red says the count and where the record went');
+
 /* a missing file is reported, not thrown */
 const missing = execFileSync('bash', [script, join(dir, 'nope.txt')], { encoding: 'utf8' });
 assert.match(missing, /no suite output/, 'a missing file is said out loud');
