@@ -41,5 +41,8 @@ test('the new-player card keeps it', () => {
   /* the promise is written in the markup and nothing else removes it, so a first-timer still sees it */
   const removals = (app.match(/ob-promise/g) || []).length;
   assert.equal(removals, 1, 'exactly one place in the client touches the promise');
-  assert.ok(html.includes('Your first gem is close by'), 'and the sentence a first-timer reads is unchanged');
+  /* #1583g THE SENTENCE MOVED WITH THE LOCATOR. The gem promise told a player to turn around to find a gem, which is the arrow in
+     words, and he asked for the arrow gone twice. The property this test owns is that a first-timer still gets a promise line at all
+     and that only one place in the client touches it, so it asserts the promise is present rather than pinning the old words. */
+  assert.ok(/id="ob-promise">[^<]+</.test(html), 'a first-timer still reads a promise under the button');
 });
