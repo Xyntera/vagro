@@ -6679,7 +6679,7 @@ async function walletSignIn() { /* one signature proves wallet ownership; no gas
     const r = await api('/players/' + state.account.playerId + '/wallet/verify', { method: 'POST', body: JSON.stringify({ address: state.wallet, message, signature }) });
     state.walletVerified = Boolean(r && r.player && r.player.walletVerified);
     walletBadgeRender();
-    if (state.walletVerified) pushToast('Wallet verified on X Layer. Signed only - no gas spent.');
+    if (state.walletVerified) pushToast('Wallet verified on ' + CHAIN.chainName + '. Signed only - no gas spent.');
     return state.walletVerified;
   } catch { pushToast('Wallet verification was not completed. Your play is unaffected.'); walletBadgeRender(); return false; }
 }
@@ -6688,7 +6688,7 @@ function walletBadgeRender() {
   const badge = $('wallet-badge'); if (!badge) return;
   if (!state.wallet) { badge.hidden = true; return; }
   badge.hidden = false;
-  badge.textContent = (state.walletVerified ? '\u2b21 X Layer \u00b7 ' : '\u2b21 ') + walletShort(state.wallet) + (state.walletVerified ? ' \u2713' : ' \u00b7 tap to verify');
+  badge.textContent = (state.walletVerified ? '\u2b21 ' + CHAIN.chainName + ' \u00b7 ' : '\u2b21 ') + walletShort(state.wallet) + (state.walletVerified ? ' \u2713' : ' \u00b7 tap to verify');
   badge.classList.toggle('lk-wallet-verified', Boolean(state.walletVerified));
   badge.setAttribute('aria-label', state.walletVerified ? 'Wallet verified. ' + walletShort(state.wallet) : 'Wallet ' + walletShort(state.wallet) + ', tap to verify');
 }
@@ -7945,7 +7945,7 @@ function renderPassport() {
      email, and the only place an email can be added is Menu > Email ("Add your email so you can get this explorer back on
      any phone"). The fact the line rests on has not changed - the email is linked to a player id and looked up on the way
      back - so the line keeps it and now names the route to it. */
-  $('passport-count').textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. Stamps are kept with this explorer. Mint one on X Layer to keep them across devices. Add your email in the menu to get the explorer itself back on another phone.'
+  $('passport-count').textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. Stamps are kept with this explorer. Mint one on-chain to keep them across devices. Add your email in the menu to get the explorer itself back on another phone.'
     /* #564 the traveler count sits on the same line, and travelers are the one thing here that does reset: _travFound is
        client-only and never seeded from the server. Saying it is the difference between a panel that is quiet and one that
        is read as covering both counts. */
@@ -9883,7 +9883,7 @@ async function renderBadges() {
     const s = document.createElement('strong'); s.textContent = b.name;
     const r = document.createElement('span'); r.className = 'lk-mintcard-rule'; r.textContent = b.rule;
     txt.append(s, r);
-    if (claimed) { const link = document.createElement('a'); link.className = 'lk-mintcard-tx'; link.href = claimedMap[b.id] ? 'https://www.okx.com/web3/explorer/xlayer/tx/' + claimedMap[b.id] : 'https://www.okx.com/web3/explorer/xlayer/token/' + info.contract + '/instance/' + chainTok; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'View on X Layer'; txt.append(link); } /* tx hash from this device when we have it, the token itself when the chain told us */
+    if (claimed) { const link = document.createElement('a'); link.className = 'lk-mintcard-tx'; link.href = claimedMap[b.id] ? CHAIN.explorer + '/tx/' + claimedMap[b.id] : CHAIN.explorer + '/token/' + info.contract + '/instance/' + chainTok; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'View on ' + CHAIN.chainName; txt.append(link); } /* tx hash from this device when we have it, the token itself when the chain told us */
     if (!claimed && !ok && TARGET[b.id]) {
       const bar = document.createElement('span'); bar.className = 'lk-mintcard-bar';
       const fill = document.createElement('i'); fill.style.width = Math.min(100, Math.round(pts / TARGET[b.id] * 100)) + '%'; bar.append(fill);
@@ -9924,9 +9924,9 @@ async function renderBadges() {
     const art = document.createElement('span'); art.className = 'lk-mintcard-art'; art.innerHTML = SEASON_ART;
     const txt = document.createElement('span'); txt.className = 'lk-mintcard-txt';
     const s = document.createElement('strong'); s.textContent = 'Season 1 record';
-    const r = document.createElement('span'); r.className = 'lk-mintcard-rule'; r.textContent = 'Publish your points and achievements on X Layer. Stats only, it only ever moves forward.';
+    const r = document.createElement('span'); r.className = 'lk-mintcard-rule'; r.textContent = 'Publish your points and achievements on ' + CHAIN.chainName + '. Stats only, it only ever moves forward.';
     txt.append(s, r);
-    if (done) { if (pub && pub.hash && (pub.points || 0) >= (chain && chain.season ? chain.season.points : 0)) { const link = document.createElement('a'); link.className = 'lk-mintcard-tx'; link.href = 'https://www.okx.com/web3/explorer/xlayer/tx/' + pub.hash; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Published at ' + pubPts + ' points · View on X Layer'; txt.append(link); } else { const note = document.createElement('span'); note.className = 'lk-mintcard-rule'; note.textContent = 'Published at ' + pubPts + ' points.'; txt.append(note); } }
+    if (done) { if (pub && pub.hash && (pub.points || 0) >= (chain && chain.season ? chain.season.points : 0)) { const link = document.createElement('a'); link.className = 'lk-mintcard-tx'; link.href = CHAIN.explorer + '/tx/' + pub.hash; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Published at ' + pubPts + ' points · View on X Layer'; txt.append(link); } else { const note = document.createElement('span'); note.className = 'lk-mintcard-rule'; note.textContent = 'Published at ' + pubPts + ' points.'; txt.append(note); } }
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'lk-btn lk-mintcard-mintbtn';
     if (done) { btn.textContent = 'Published \u2713'; btn.disabled = true; }
