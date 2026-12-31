@@ -46,7 +46,7 @@ const body = code.slice(at, code.indexOf('\nfunction ', at + 10));
 test('refuse draws a must-see toast and cannot draw a decorative one', () => {
   /* #1585 the sentence is capitalised where it is known to be prose, so the argument is spoken(text); the property - always
      visible, never decorative - is unchanged, which is what this pin is for. */
-  assert.match(body, /pushToast\(text, key, false, 'refusal'\)/, 'the refusal is always visible');
+  assert.match(body, /pushToast\(spoken\(text\), key, false, 'refusal'\)/, 'the refusal is always visible');
   assert.ok(!/\btrue\b/.test(body), 'and nothing in its body can make it decorative');
 });
 
