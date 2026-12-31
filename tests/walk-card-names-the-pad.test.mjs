@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
-assert.ok(html.includes('<b>Drag the pad to walk.</b>'), 'the card names the object: the pad');
+assert.ok(html.includes('<b>Drag the pad to walk. Push it all the way to run. Swipe up to jump.</b>'), 'the card names the object: the pad, and now the run and jump gestures with it');
 assert.ok(!html.includes('Drag to walk to the gem.'), 'and the old sentence is gone');
 /* #599 the nudge no longer writes to a span the card does not have: it writes the card's own <b>, and its line names the pad
    the same way the static sentence does, so the two states still agree about the object. */
@@ -27,5 +27,5 @@ assert.ok(app.includes("el.hidden = false;\n  { const tc = document.getElementBy
 /* the words have one source, and the static card agrees with it */
 const hints = readFileSync(new URL('../public/lefty-hints.js', import.meta.url), 'utf8');
 assert.ok(!/Drag to walk to the gem/.test(hints), 'the shared sentence module no longer names a verb without an object');
-assert.equal((hints.match(/'Drag the pad to walk\.'/g) || []).length, 2, 'both the look and the walk variants name the pad');
+assert.equal((hints.match(/'Drag the pad to walk\. Push it all the way to run\. Swipe up to jump\.'/g) || []).length, 2, 'both the look and the walk variants name the pad, and teach run and jump once');
 console.log('walk card names the pad: ok');
