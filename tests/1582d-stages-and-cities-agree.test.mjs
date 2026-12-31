@@ -23,13 +23,12 @@ test('every stage city is a city the client can build', () => {
   assert.deepEqual(orphan, [], 'a stage in a city the client cannot draw is a show in a place nobody can stand: ' + orphan.join(', '));
 });
 
-/* SEEN TO FAIL, AND SKIPPED ON PURPOSE RATHER THAN DELETED OR WEAKENED. Run as written on 31 Dec it reports exactly:
+/* #1582e SEEN TO FAIL, THEN FIXED. Run as written on 31 Dec before the fix it reported exactly:
      not ok 2 - every city the client can build is stage-able
        these cities build with no stage, so a show there is refused: mumbai
-   The generator agrees: 'NOSTAGE mumbai'. mumbai's world builder returns no stage, so this needs a stage placed in mumbai in
-   public/world.js, checked on screen - not a line in a JSON file. Skipped so the gap is visible in the suite output and cannot be
-   mistaken for green; delete the .skip when the stage is placed and the generator writes the entry. */
-test.skip('every city the client can build is stage-able (OPEN: mumbai builds with no stage)', () => {
+   mumbai's world builder tried a fixed list of candidate positions and every one failed a clearance check, so `stage` stayed
+   null. It now falls back to a grid scan of the same checks when the named candidates fail, and mumbai places one at (-16, 40). */
+test('every city the client can build is stage-able', () => {
   const missing = [...buildable].filter(c => !stages.includes(c));
   assert.deepEqual(missing, [], 'these cities build with no stage, so a show there is refused: ' + missing.join(', '));
 });
