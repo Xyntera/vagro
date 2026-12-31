@@ -4203,7 +4203,14 @@ async function onCollect(p) {
          "Someone got there first" when the server actually refused their step names a person who does not exist and hides the
          real reason. The server's own sentence wins; the race sentence is only the fallback for a 409 that carries none. */
       const words = (e && e.data && typeof e.data.error === 'string' && e.data.error.trim()) ? e.data.error : 'Someone got there first';
-      if (tslot && tslot.dataset.slot === String(p.slot)) refuse(words, 'collect'); } /* the resync below still drops the points the server did not award */
+      /* #1583q THE PRAISE FOR A REFUSED COLLECT IS A LIE AND IT STAYS ON SCREEN. Measured with ops/rig/refusal-probe.mjs: a 409
+         arriving 1.2s after the collect left the previous collect's line - "+5 points - Elysium shard" - sitting there while the
+         points for THIS pickup were reversed. A player reading that reports "no points for that coin", and they are right: the
+         screen said it paid. So the false line always goes. The sentence explaining why is still only spoken when this pickup's
+         own praise is the newest line, which keeps the original judgment that interrupting a player who has moved on is worse than
+         silence - what changes is that silence no longer leaves a lie behind. */
+      if (tslot && tslot.dataset.slot === String(p.slot)) refuse(words, 'collect');
+      else { if (tslot) { try { tslot.remove(); } catch (e2) {} } refuse(words, 'collect'); } } /* the resync below still drops the points the server did not award */
     else if (!st) {
       /* #1382 no answer is not a refusal and it is not an award. Offline, the POST rejects with no status, and the old code fell
          straight to apiDown + resyncPoints: the pickup stayed consumed, the praise and the points stayed on screen, and the

@@ -21,7 +21,14 @@ assert.ok(app.includes("const tslot = p.slot == null ? null : document.querySele
 /* #1424ze the collect's 409 is no longer only a lost race: the position gate answers 409 too, so the sentence must be the server's
    when it carries one and the race sentence only as the fallback. Pin that, not the literal. */
 assert.ok(/const words = \(e && e\.data && typeof e\.data\.error === 'string' && e\.data\.error\.trim\(\)\) \? e\.data\.error : 'Someone got there first';/.test(app), 'the server speaks first and the race sentence is the fallback');
-assert.ok(app.includes("if (tslot && tslot.dataset.slot === String(p.slot)) refuse(words, 'collect'); }"), 'and the toast carries it, and replaces only a toast carrying its own stamp, dropping the sentence when the player has moved on');
+/* #1583q THE PIN ASSERTED A STRING THAT ENDED IN "}" , so adding a branch after it turned the suite red for a change that made the
+   behaviour more correct. It now asserts the behaviour: the sentence is spoken on every refused slot collect, the line that did not
+   carry this pickup's stamp is removed rather than left standing as praise for a collect that never paid, and the server's own
+   words still win. Measured with ops/rig/refusal-probe.mjs: a 409 left the previous collect's "+5 points" on screen while this
+   pickup's points were reversed. */
+assert.ok(/if \(tslot && tslot\.dataset\.slot === String\(p\.slot\)\) refuse\(words, 'collect'\);/.test(app), 'the sentence is spoken when this pickup owns the line');
+assert.ok(/else \{ if \(tslot\) \{ try \{ tslot\.remove\(\); \} catch \(e2\) \{\} \} refuse\(words, 'collect'\); \}/.test(app), 'and a line belonging to another pickup is removed, not left as praise for a collect that never paid');
+assert.ok(!/tslot\.dataset\.slot === String\(p\.slot\)\) refuse\(words, 'collect'\); \} \/\*/.test(app), 'the refusal is no longer conditional-only');
 assert.ok(!/tslot\.textContent === praiseText/.test(app), 'the word comparison is gone: two identical pickups push identical words');
 assert.ok(!/if \(p\.slot !== null && st === 409\) \{ removePickup\(p\); syncPickups\(\); refuse\('Someone got there first'/.test(app),
   'the unconditional replace from #331 is gone');
