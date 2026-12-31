@@ -1798,12 +1798,8 @@ async function buildCityInner(scene, id, pace, onEarly) {
   // never added to the scene graph (no draw call, nothing to merge or render), matrixWorld pinned once
   // (the world group stays at the identity transform, same invariant the merged-out ghost buildings rely on).
   const occPush = (t, palm) => { occluders.push(t); const sc = t.scale.x || 1;
-    /* #1583v THE TRUNK IS SOLID, THE CANOPY IS NOT. A tree you can stand inside draws over your own character, and merging folds the
-       tree into a city-wide bucket so there is nothing to fade - but a trunk is not an obstacle in the sense #1078 freed obstacles
-       for: you step around a tree, you do not get stuck on it. One rule in one place, because every tree in every city passes through
-       here. Radius stays tight (0.3-0.4u, scaled) so paths between trees stay open; the canopy above is untouched. Measured per city
-       by ops/rig/trunk-audit.mjs before it ships. */
-    colliders.push({ x: t.position.x, z: t.position.z, r: (palm ? .3 : .4) * sc, h: 4 * sc, tree: 1 }); /* tree:1 so the audit can subtract exactly these and nothing else */
+    /* #1583v the per-tree collider below (r .5) is marked tree: 1: it is the one source of truth for where a tree is, and the
+       fade work needs to find it without a second radius. */
     const pr = cyl((palm ? .8 : 1.15) * sc, (palm ? .75 : .95) * sc, (palm ? 2.2 : 2.4) * sc, 6, '#000');
     pr.position.set(t.position.x, .6 + (palm ? 3.1 : 1.9) * sc, t.position.z); pr.updateMatrix(); pr.matrixWorld.copy(pr.matrix);
     occluders.push(pr); };
@@ -2403,7 +2399,7 @@ const PLAZA_NOTCH = {
          monument and photo-spot pass reads this same spot list, and clearing everything within 12 m took Lisbon's obelisk away. */
       if (Math.hypot(x - SPAWN_PT.x, z - SPAWN_PT.z) < 12 && ['bench', 'lamp', 'prop', 'sign', 'vehicle'].includes(kind)) continue;
       if (colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 1.6) || places.some(p => p.name && Math.hypot(p.x - x, p.z - z) < p.r)) continue;
-      if (kind === 'tree') { const t = PALMS.has(id) ? palm(.85 + R() * .3) : leafyTree(1, def.tree); t.position.set(x, .6, z); if (!PALMS.has(id)) t.scale.setScalar(.55 + R() * .25); world.add(t); occPush(t, PALMS.has(id)); colliders.push({ x, z, r: .5, h: PALMS.has(id) ? 11 : 5 }) /* leafy top ~4.3, palm top ~10.5 */; }
+      if (kind === 'tree') { const t = PALMS.has(id) ? palm(.85 + R() * .3) : leafyTree(1, def.tree); t.position.set(x, .6, z); if (!PALMS.has(id)) t.scale.setScalar(.55 + R() * .25); world.add(t); occPush(t, PALMS.has(id)); colliders.push({ x, z, r: .5, tree: 1, h: PALMS.has(id) ? 11 : 5 }) /* leafy top ~4.3, palm top ~10.5 */; }
       else if (kind === 'bench') { const alongZ = Math.abs(x) < Math.abs(z) ? false : true;
         _librarySpots.push({ x, z, kind: 'bench', yaw: alongZ ? Math.PI / 2 : 0 });
         /* a kerbside bay beside the first benches: a vehicle belongs where a kerb is, and two is enough to read the scale */

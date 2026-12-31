@@ -1500,8 +1500,13 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
 /* #200 Ludo: Roll stays visible between turns and dims while it cannot act, instead of vanishing and dropping keyboard focus. */
 #ludo-roll[aria-disabled="true"]{opacity:.55}
 /* #208 first-run drag cue: phones only, once per browser, sits above the movement controls and never mid-screen */
-#move-hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(238px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 16px; border-radius: 16px; background: rgba(10, 14, 18, .84); border: 1px solid rgba(255, 138, 42, .55); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); color: #fff; text-align: center; pointer-events: none; max-width: calc(100vw - 32px); box-sizing: border-box; }
-#move-hint b { font: 700 15px/1.2 system-ui, sans-serif; color: #ffb066; }
+#move-hint { position: fixed; left: 50%; max-width: calc(100vw - 24px); transform: translateX(-50%); bottom: calc(238px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 16px; border-radius: 16px; background: rgba(10, 14, 18, .84); border: 1px solid rgba(255, 138, 42, .55); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); color: #fff; text-align: center; pointer-events: none; max-width: calc(100vw - 32px); box-sizing: border-box; }
+/* #1583y THE CARD FITS THE SCREEN FIRST; THE TEXT DOES WHAT IT NEEDS INSIDE IT. The first attempt made the sentence unwrappable,
+   which turned a wrapped mission line into a clipped one - a string longer than the screen has nowhere to go but off it, and main
+   caught it in a still before a player did. So: the card is capped to the viewport with a real margin on both sides, and the text
+   wraps inside it when it has to. A short objective still lands on one line at 390 ("Walk to Sydney Opera House." is 251px in a
+   366px box); the long tutorial sentence wraps inside the card rather than running off the edge. */
+#move-hint b { font: 700 15px/1.2 system-ui, sans-serif; color: #ffb066; overflow-wrap: anywhere; text-align: center; }
 /* #319 first-move cue: one thumb, pressing and dragging a short way on the left half, looping slowly. No words,
    no panel. It says "walk lives here" without adding anything to read, because the card's words were not enough
    for the players who never took a step. Dark and orange like the rest of the HUD, and it never takes a touch. */
