@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Vagro - A living world on Elysium</title>
-<meta name="description" content="Vagro is a free multiplayer world of 37 cities on the Elysium chain. Explore, talk, play, and stamp your soulbound explorer passport.">
+<title>Vagro - A living world on X Layer</title>
+<meta name="description" content="Vagro is a free multiplayer world of 37 cities on X Layer. Explore, talk, play, and stamp your soulbound explorer passport.">
 <!-- Dec 14: this page is served at the bare domain (server.js:1345), so its canonical URL is the root - /play has its own
      tags and its own canonical. Same image set, different title and description because it is a different page. The old
      og:image pointed at hero.jpg, the AI illustration that was replaced today. -->
-<meta property="og:title" content="Vagro - A living world on Elysium">
-<meta property="og:description" content="Walk 37 cities, talk in global or area rooms, and stamp a soulbound explorer passport on the Elysium chain. Free to play.">
+<meta property="og:title" content="Vagro - A living world on X Layer">
+<meta property="og:description" content="Walk 37 cities, talk in global or area rooms, and stamp a soulbound explorer passport on X Layer. Free to play.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.vagro.xyz/">
 <meta property="og:site_name" content="Vagro">
@@ -18,8 +18,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Two players standing together on a Paris street in Vagro">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Vagro - A living world on Elysium">
-<meta name="twitter:description" content="Walk 37 cities, talk in global or area rooms, and stamp a soulbound explorer passport on the Elysium chain. Free to play.">
+<meta name="twitter:title" content="Vagro - A living world on X Layer">
+<meta name="twitter:description" content="Walk 37 cities, talk in global or area rooms, and stamp a soulbound explorer passport on X Layer. Free to play.">
 <meta name="twitter:image" content="https://www.vagro.xyz/share/meet-paris-1200x630.jpg">
 <meta name="theme-color" content="#07090b">
 <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">
@@ -37,7 +37,7 @@ a{color:inherit;text-decoration:none}
 .nav{position:fixed;top:0;left:0;right:0;z-index:60;padding:calc(10px + env(safe-area-inset-top)) 0 10px;transition:background .3s,backdrop-filter .3s,border-color .3s;border-bottom:1px solid transparent}
 .nav.on{background:rgba(7,9,11,.72);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border-color:var(--line)}
 .nav .wrap{display:flex;align-items:center;justify-content:space-between}
-.mark{font-weight:900;letter-spacing:.32em;font-size:17px}
+.mark{font-weight:900;letter-spacing:.32em;font-size:17px;display:inline-flex;align-items:center;gap:10px}.mark img.xlm{width:16px;height:16px;opacity:.9;display:block}.mark .xlt{font-size:10.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}@media(max-width:430px){.mark .xlt{display:none}}
 .mark i{font-style:normal;color:var(--org)}
 .nav nav{display:flex;align-items:center;gap:6px}
 .nav nav a{font-size:14px;color:var(--dim);padding:8px 12px;border-radius:99px;transition:color .2s,background .2s}
@@ -260,7 +260,7 @@ h2{font-size:clamp(38px,6.2vw,76px)}
 </head>
 <body>
 <header class="nav" id="nav"><div class="wrap">
-  <a class="mark" href="/">VAGR<i>O</i></a>
+  <a class="mark" href="/">VAGR<i>O</i><img class="xlm" src="/art/xlayer-mark.png" alt="X Layer" width="16" height="16"><span class="xlt">on X Layer</span></a>
   <nav><a href="#world">The world</a><a href="#season">Season 1</a><a href="/docs">Docs</a><a class="cta" href="/play">Play free</a></nav>
 </div></header>
 
@@ -305,7 +305,7 @@ h2{font-size:clamp(38px,6.2vw,76px)}
     <div class="eyebrow rv">The atlas</div>
     <h2 class="rv d1">One world. <em>Every</em> horizon.</h2>
     <p class="lead rv d2">Thirty-seven cities hang off a single hub. Tap a place on the map in game and walk there, or hop a taxi, a ferry, a plane.</p>
-    <div class="legend rv d3"><span><i class="hub"></i>Elysium Hub</span><span><i></i>A few of the 37 cities</span></div>
+    <div class="legend rv d3"><span><i class="hub"></i>The Hub</span><span><i></i>A few of the 37 cities</span></div>
   </div>
   <div class="globe rv d2"><canvas id="globe" aria-label="Rotating globe showing a few of the cities you can visit" role="img"></canvas></div>
 </div></section>
@@ -315,7 +315,7 @@ h2{font-size:clamp(38px,6.2vw,76px)}
   <div class="eyebrow rv">How it plays</div>
   <h2 class="rv d1">A world you <em>actually</em> walk.</h2>
   <p class="lead rv d2">Low-poly on purpose, so it runs on any phone. Every frame on this page is real in-game footage.</p>
-  <p class="lead rv d2"><b>Start at the Hub.</b> Everyone spawns at the Elysium Hub. Pick a place on the map and travel by walking, taxi, ferry or plane.</p>
+  <p class="lead rv d2"><b>Start at the Hub.</b> Everyone spawns at the Hub. Pick a place on the map and travel by walking, taxi, ferry or plane.</p>
   <div class="story">
     <div class="sticky-phone"><div class="phone"><div class="scr">
       <img src="/shots/newyork.jpg" class="on" data-i="0" alt="Walking toward the Statue of Liberty stand-in in New York">
@@ -324,7 +324,7 @@ h2{font-size:clamp(38px,6.2vw,76px)}
       <div class="shine"></div>
     </div></div></div>
     <div class="steps">
-      <div class="st on" data-i="0"><div class="n">01</div><h3>Start at the Hub.</h3><p>Everyone spawns at the Elysium Hub. Pick a place on the map and travel by walking, taxi, ferry or plane.</p><div class="mimg"><img src="/shots/newyork.jpg" alt="New York in-game" loading="lazy"></div></div>
+      <div class="st on" data-i="0"><div class="n">01</div><h3>Start at the Hub.</h3><p>Everyone spawns at the Hub. Pick a place on the map and travel by walking, taxi, ferry or plane.</p><div class="mimg"><img src="/shots/newyork.jpg" alt="New York in-game" loading="lazy"></div></div>
       <div class="st" data-i="1"><div class="n">02</div><h3>Stamp the landmarks.</h3><p>Every city has a low-poly landmark stand-in to walk up to. Stamp it in your passport and collect points on the way.</p><div class="mimg"><img src="/shots/paris.jpg" alt="Paris" loading="lazy"></div></div>
       <div class="st" data-i="2"><div class="n">03</div><h3>Never alone.</h3><p>Global and area chat, voice rooms, party games and shows. The city goal fills when everyone there collects together.</p><div class="mimg"><img src="/shots/dubai.jpg" alt="Dubai" loading="lazy"></div></div>
     </div>
@@ -337,7 +337,7 @@ h2{font-size:clamp(38px,6.2vw,76px)}
   <div class="bento" id="bento">
     <div class="cell c1 rv"><div class="img"><img src="/shots/paris.jpg" alt="Paris in-game" loading="lazy"></div><div class="big">37</div><h3>Cities, one world.</h3><p>From Paris to Tokyo, Cairo to New York. Each has its own live crowd and shared goal.</p></div>
     <div class="cell c2 rv d1"><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><h3>Talk for real.</h3><p>Global and area chat. Optional voice rooms, mic off by default.</p></div>
-    <div class="cell c3 rv"><img class="pp" src="/passport-nft.svg" alt="" loading="lazy"><h3>Explorer passport.</h3><p>A soulbound NFT on Elysium, one per wallet. Optional. You can play without any wallet.</p></div>
+    <div class="cell c3 rv"><img class="pp" src="/passport-nft.svg" alt="" loading="lazy"><h3>Explorer passport.</h3><p>A soulbound NFT on X Layer, one per wallet. Optional. You can play without any wallet.</p></div>
     <div class="cell c4 rv d1"><h3>Daily drop.</h3><p>One city hides a bonus each day. Today: <b id="drop-city" style="color:var(--org2)">-</b>.</p></div>
     <div class="cell c5 rv d2"><h3>Keep your explorer.</h3><p>Add an email and get the same explorer back on any phone.</p></div>
     <div class="cell c6 rv"><div><h3>Free to play.</h3><p>Nothing to buy. Season 1 rewards are points and badges inside the game.</p></div><a class="btn main" href="/play">Join as a guest</a></div>
@@ -370,7 +370,7 @@ h2{font-size:clamp(38px,6.2vw,76px)}
 <section class="sec" id="hubtokens" style="padding-top:0"><div class="wrap">
   <div class="eyebrow rv">The Hub</div>
   <h2 class="rv d1">Glowing towers, <em>live</em> boards.</h2>
-  <p class="lead rv d2">Every explorer spawns at the Elysium Hub. Its token district has a tower per Elysium token with a full-face LED board. These are the same numbers the game shows.</p>
+  <p class="lead rv d2">Every explorer spawns at the Hub. Its token district has a tower per X Layer token with a full-face LED board. These are the same numbers the game shows.</p>
   <div class="hubtok rv d2" id="hubtok" aria-live="polite"><div class="tk"><div class="sy">Loading</div><div class="nm">live prices</div></div></div>
   <p class="note" id="hubtok-note">Market data from Montra Markets and DexScreener. Shown as is, not endorsed, not financial advice. "unavailable" means no source returned a number.</p>
 </div></section>
@@ -387,7 +387,7 @@ h2{font-size:clamp(38px,6.2vw,76px)}
   <div class="eyebrow rv">Questions</div>
   <h2 class="rv d1" style="margin-bottom:30px">Straight answers.</h2>
   <details class="rv"><summary>Is Vagro free?</summary><p>Yes. Join as a guest in seconds. Nothing to buy, and Season 1 is points only.</p></details>
-  <details class="rv"><summary>Do I need a wallet?</summary><p>No. Play as a guest, or continue with email to keep your explorer on any phone. A wallet is optional, for the soulbound passport on Elysium.</p></details>
+  <details class="rv"><summary>Do I need a wallet?</summary><p>No. Play as a guest, or continue with email to keep your explorer on any phone. A wallet is optional, for the soulbound passport on X Layer.</p></details>
   <details class="rv"><summary>What are founder numbers?</summary><p>The first 1000 explorers get a numbered founder badge, shown on the leaderboard and in the passport, with a share card you can post.</p></details>
   <details class="rv"><summary>Is there a VAGRO coin?</summary><p>No. There is no official coin or contract address yet. Anything claiming to be VAGRO today is fake. If one launches, the address will be published here first.</p></details>
   <details class="rv"><summary>What can I win in Season 1?</summary><p>Points and badges inside the game. There are no cash prizes or payouts.</p></details>
@@ -404,26 +404,7 @@ h2{font-size:clamp(38px,6.2vw,76px)}
 <div class="wrap mini">
 <section id="contracts" class="mini-sec">
     <h2 style="max-width:none">Contracts</h2>
-    <div class="contract">
-      <span class="label">Explorer passport</span>
-      <code>0x7Ea1B6Ff078F16956Ac5968411Fd173bD87C7752</code>
-      <a href="https://elyscan.live/address/0x7Ea1B6Ff078F16956Ac5968411Fd173bD87C7752" rel="noopener">View on elyscan</a>
-    </div>
-    <div class="contract">
-      <span class="label">Explorer passport NFT (VXPASS) - soulbound, one per wallet</span>
-      <code>0xd02f9A54185eAf0706719169077d79649a068Ab4</code>
-      <a href="https://elyscan.live/address/0xd02f9A54185eAf0706719169077d79649a068Ab4" rel="noopener">View on elyscan</a>
-    </div>
-    <div class="contract">
-      <span class="label">Season badges - soulbound, claimed by your own wallet</span>
-      <code>0x5dCEAee1aaA2Dd1C72aEC2681B0C0352462de994</code>
-      <a href="https://elyscan.live/address/0x5dCEAee1aaA2Dd1C72aEC2681B0C0352462de994" rel="noopener">View on elyscan</a>
-    </div>
-    <div class="contract">
-      <span class="label">Season record - forward-only points and achievements, not payable</span>
-      <code>0x569e75cb9238dA74Ecc87A1152237C4730b132EF</code>
-      <a href="https://elyscan.live/address/0x569e75cb9238dA74Ecc87A1152237C4730b132EF" rel="noopener">View on elyscan</a>
-    </div>
+    <div id="contract-list"><!-- filled from window.__CHAIN: an address typed into this page is an address the server can disagree with --></div>
     <div class="contract warn">
       <span class="label">VAGRO coin - not launched</span>
       <p style="color:var(--dim);font-size:14.5px;margin-top:6px">There is no official VAGRO coin or contract address yet. Any token or contract address claiming to be VAGRO today is fake. When it launches, the contract address will appear here, in the docs, and in the game itself - nowhere else first.</p>
@@ -432,16 +413,39 @@ h2{font-size:clamp(38px,6.2vw,76px)}
 
   <section id="chain" class="mini-sec">
     <h2 style="max-width:none">Chain</h2>
-    <div class="cards">
-      <div><h3>Elysium</h3><p>Hyperliquid L2, built by Kinetiq. Chain ID 99901, gas in HYPE.</p></div>
-      <div><h3>Explorer</h3><p><a href="https://elyscan.live" rel="noopener">elyscan.live</a></p></div>
-      <div><h3>RPC</h3><p>rpc.elysium.kinetiq.xyz</p></div>
-    </div>
+    <div class="cards" id="chaincards"></div>
   </section>
 </div>
 <div class="stickybar" id="sticky"><a class="btn main" href="/play">Enter the world</a></div>
-<footer>Vagro runs on Elysium. In-game collectibles only. Nothing here is a sale or a promise of value.</footer>
+<footer>Vagro runs on X Layer. In-game collectibles only. Nothing here is a sale or a promise of value.</footer>
 <script>
+/* #1592 THE PAGE DRAWS THE CHAIN IT IS ON, NOT THE ONE IT WAS WRITTEN ON. Every address and every chain fact below comes from
+   window.__CHAIN, which the server injects from the same profile it signs attestations with. Hand-written addresses were how this
+   page went on advertising four mainnet contracts after production moved to X Layer testnet: a copy of a value the server owns. */
+(function(){
+  var C = window.__CHAIN; if (!C) return;
+  var list = document.getElementById('contract-list');
+  if (list) {
+    var rows = [
+      ['Explorer passport', C.contracts && C.contracts.passport],
+      ['Explorer passport NFT (VXPASS) - soulbound, one per wallet', C.contracts && C.contracts.passportNft],
+      ['Season badges - soulbound, claimed by your own wallet', C.contracts && C.contracts.badges],
+      ['Season record - forward-only points and achievements, not payable', C.contracts && C.contracts.season]
+    ].filter(function (r) { return r[1]; });
+    list.innerHTML = rows.map(function (r) {
+      return '<div class="contract"><span class="label">' + r[0] + '</span><code>' + r[1] + '</code>'
+        + (C.explorer ? '<a href="' + C.explorer + '/address/' + r[1] + '" rel="noopener">View on ' + (C.chainName || 'explorer') + '</a>' : '')
+        + '</div>';
+    }).join('');
+  }
+  var cards = document.getElementById('chaincards');
+  if (cards) {
+    var host = function (u) { return String(u || '').replace(/^https?:\/\//, ''); };
+    cards.innerHTML = '<div><h3>' + C.chainName + '</h3><p>EVM Layer 2 from OKX. Chain ID ' + C.chainId + ', gas in ' + C.currency.symbol + '.</p></div>'
+      + '<div><h3>Explorer</h3><p><a href="' + C.explorer + '" rel="noopener">' + host(C.explorer) + '</a></p></div>'
+      + '<div><h3>RPC</h3><p>' + host(C.rpc) + '</p></div>';
+  }
+})();
 /* #517 the bare domain is where a shared link lands, and every way into the game from here is a bare /play - so an
    ?invite= or ?ref= arriving on the landing page was dropped at the first click, which made the invite link the game
    itself hands out useless: the code never reached the page that reads it and the join was attributed to nothing. The
