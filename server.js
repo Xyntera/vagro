@@ -3445,7 +3445,10 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       const body = await readBody(req);
       const host = { id: player.id, name: player.name };
       let r; const pres = await eventPresence(now); Events.sweep(eventsDb, now, pres);
-      if (!eid) r = Events.create(eventsDb, now, host, body || {});
+      /* #1581 A SHOW IS HOSTED WHERE THE HOST IS. Events.create falls back to kerala when the input names no city, so a host
+         standing in elysiumhub opened a show in a city they were not standing in - the same default that stopped new players
+         walking. The city is the one the server has for the player, never one the request names. */
+      if (!eid) r = Events.create(eventsDb, now, host, Object.assign({}, body || {}, { city: player.city || 'elysiumhub' }));
       else if (sub === 'join') r = Events.join(eventsDb, now, host, eid, String((body || {}).role || ''));
       else if (sub === 'leave') r = Events.leave(eventsDb, now, host, eid);
       else if (sub === 'cancel') r = Events.cancel(eventsDb, now, host, eid);

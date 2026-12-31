@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs';
 
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const cities = readFileSync(new URL('../public/cities.js', import.meta.url), 'utf8');
+const stages = JSON.parse(readFileSync(new URL('../public/stages.json', import.meta.url), 'utf8')).stages;
 
 /* the cities the client can actually build, from the one file that builds them */
 const buildable = new Set([...cities.matchAll(/^ {2}([a-z][a-z0-9]*): \{/gm)].map(m => m[1]));
@@ -36,6 +37,14 @@ test('the city files were read, and the defaults were found', () => {
 test('every city the server gives a new player is one the client can build', () => {
   const unbuildable = [...new Set(defaults)].filter(c => !buildable.has(c));
   assert.deepEqual(unbuildable, [], 'a new player is put in a city the client cannot draw, so their every ping is a refused city change and they cannot move: ' + unbuildable.join(', '));
+});
+
+test('every city the server gives a new player is also a city the rest of the system can serve', () => {
+  /* #1581 THE BUG WAS NEVER "kerala is not loadable". It was "the server can hand a player a city the rest of the system cannot
+     serve" - and the second half of that is the stage. `Events.create` refuses a city with no stage rect, so a player landing in a
+     stage-less city cannot host or attend a show at all. Pinning only buildability leaves the next version of this bug to find. */
+  const stageless = [...new Set(defaults)].filter(c => !stages[c]);
+  assert.deepEqual(stageless, [], 'a new player is put in a city with no stage, so shows are refused there: ' + stageless.join(', '));
 });
 
 test('the landing city the client picks is buildable too, so the two cannot disagree about where a first session starts', () => {
