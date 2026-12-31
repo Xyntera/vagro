@@ -3448,7 +3448,10 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       /* #1581 A SHOW IS HOSTED WHERE THE HOST IS. Events.create falls back to kerala when the input names no city, so a host
          standing in elysiumhub opened a show in a city they were not standing in - the same default that stopped new players
          walking. The city is the one the server has for the player, never one the request names. */
-      if (!eid) r = Events.create(eventsDb, now, host, Object.assign({}, body || {}, { city: player.city || 'elysiumhub' }));
+      if (!eid) r = Events.create(eventsDb, now, host, Object.assign({}, body || {}, {
+        /* a show may name a stage city of its own - a district stage is a real place - and only falls back to where the host
+           is standing when it names none. The old default was kerala, which is where a hub host's show used to land. */
+        city: (body && Events.STAGES && Events.STAGES[body.city]) ? body.city : (player.city || 'elysiumhub') }));
       else if (sub === 'join') r = Events.join(eventsDb, now, host, eid, String((body || {}).role || ''));
       else if (sub === 'leave') r = Events.leave(eventsDb, now, host, eid);
       else if (sub === 'cancel') r = Events.cancel(eventsDb, now, host, eid);
