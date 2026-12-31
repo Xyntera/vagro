@@ -43,8 +43,17 @@ LOCK="${VAGRO_GATE_LOCK:-/tmp/vagro-gate.lock}"
 # No process-command-line inspection: matching a live gate by its arguments also matches a shell wrapper or a heredoc that merely
 # names this file, which blocked the gate against its own tooling twice on 1 Jan. A check that fails closed on the tooling is a check
 # people delete.
+# #1585 THE THRESHOLD MUST BE LONGER THAN THE GATE'S LONGEST SYNCHRONOUS STEP, OR IT MEASURES THE STEP AND NOT THE GATE. That step
+# is the suite: measured at 266 s on 1 Jan (pass=1065 fail=0 skipped=4), against SUITE_TIMEOUT 360 - 94 s of headroom, which also
+# means the gate is one growth spurt from timing out rather than from failing. A 90 s threshold sat BELOW the work it was meant to
+# survive, so a gate that was alive and working read as gone for the whole time the suite was running, and any second gate started
+# in that window took the lock. 420 s is that 266 s with about 150 s of headroom.
+# THE OTHER SIDE OF THE SAME NUMBER, SAID OUT LOUD: a gate that genuinely dies mid-suite now holds this lock for up to 420 s before
+# the next run can take it. That is the side to err on - a lock taken too early ships a tree nobody gated, while a lock held too
+# long costs seven minutes of waiting - but it is a trade, not a free win, so DO NOT SHORTEN THIS BACK without a measurement of the
+# longest synchronous step in the same change. The number is derived from the suite, not chosen for feel.
 LOCK_BEAT_SECONDS="${VAGRO_GATE_LOCK_BEAT_SECONDS:-30}"
-LOCK_STALE_SECONDS="${VAGRO_GATE_LOCK_STALE_SECONDS:-90}"
+LOCK_STALE_SECONDS="${VAGRO_GATE_LOCK_STALE_SECONDS:-420}"
 take_lock() { ( set -o noclobber; printf '%s %s\n' "$$" "$(date +%s)" > "$LOCK" ) 2>/dev/null; }
 if ! take_lock; then
   read -r HELD HELD_AT _ < "$LOCK" 2>/dev/null || { HELD=""; HELD_AT=""; }
@@ -63,10 +72,25 @@ if ! take_lock; then
   rm -f "$LOCK"
   take_lock || { echo "BLOCKED: the gate lock was recreated while this run was clearing it, so another gate started in that moment. Nothing built, nothing pushed, nothing merged."; exit 1; }
 fi
-# the holder's heartbeat: the lock's timestamp is rewritten on a timer, so a gate that dies without running its trap goes stale
-( while :; do sleep "$LOCK_BEAT_SECONDS"; printf '%s %s\n' "$$" "$(date +%s)" > "$LOCK" 2>/dev/null || exit 0; done ) &
-LOCK_BEAT_PID=$!
-trap 'kill "$LOCK_BEAT_PID" 2>/dev/null; rm -f "$LOCK"' EXIT INT TERM
+# #1585 THE BEAT IS WRITTEN BY A PROCESS THE GATE'S OWN WORK CANNOT STARVE. A plain background subshell is a CHILD of this script:
+# it shares the gate's process group, so a timeout or a signal aimed at the group reaches it, and a synchronous step that fills the
+# box takes it down with everything else - which is how a live gate can stop beating while it is working. The beater is detached
+# into its own session (setsid), so the gate's process group and its synchronous children cannot reach it, and it decides its own
+# death from two facts instead of a signal: a token file this gate creates, and the gate's pid still answering kill -0. The token
+# going away covers a clean exit or a trap; the pid check covers kill -9, which skips the trap and would otherwise leave a beater
+# beating forever and a lock that never goes stale.
+BEAT_TOKEN=$(mktemp /tmp/vagro-gate.beat.XXXXXX) || BEAT_TOKEN=""
+beat_now() { printf '%s %s\n' "$$" "$(date +%s)" > "$LOCK" 2>/dev/null; }
+start_beater() {
+  [ -n "$BEAT_TOKEN" ] || return 0
+  setsid bash -c 'tok="$1"; lock="$2"; period="$3"; pid="$4"; while [ -e "$tok" ] && kill -0 "$pid" 2>/dev/null; do sleep "$period"; printf "%s %s\n" "$pid" "$(date +%s)" > "$lock" 2>/dev/null || exit 0; done' \
+    _ "$BEAT_TOKEN" "$LOCK" "$LOCK_BEAT_SECONDS" "$$" >/dev/null 2>&1 &
+  LOCK_BEAT_PID=$!
+}
+stop_beater() { [ -n "${BEAT_TOKEN:-}" ] && rm -f "$BEAT_TOKEN"; [ -n "${LOCK_BEAT_PID:-}" ] && kill "$LOCK_BEAT_PID" 2>/dev/null; return 0; }
+start_beater
+beat_now
+trap 'stop_beater; rm -f "$LOCK"' EXIT INT TERM
 # Any failed step aborts the whole deploy. Added after a run where a failed `git checkout` was followed by a
 # deploy anyway, which shipped a probe flag a second time. A step that fails must stop the chain, not be
 # outvoted by the next command on the line.
