@@ -4566,7 +4566,9 @@ function updatePlayer(dt) {
   // have not recorded a true height yet keep the legacy 26 m roof line, so unlabeled sites behave
   // exactly as before; labeled sites (Hub towers, billboards, landmark spire) use their real heights.
   const airClear = c => flying && (player.alt || 0) > (c.h != null ? c.h : 26);
-  const roofToast = c => { if (flying && (state._roofToastAt || 0) < Date.now()) { state._roofToastAt = Date.now() + 7000; const top = c && c.h != null ? c.h : 26; pushToast(top >= 900 ? 'That landmark reaches the sky. Fly around it.' : 'Buildings block you this low. Climb past ' + top + ' m to fly over them.', 'fly'); } };
+  /* #1583w the flight ceiling is explained ONCE per session, not every seven seconds: a line that repeats while you fly is the
+     opposite of one mission-style line. The rule itself is unchanged, and the Menu's help carries it for anyone who wants it again. */
+  const roofToast = c => { if (flying && !state._roofToastOnce) { state._roofToastOnce = true; state._roofToastAt = Date.now() + 7000; const top = c && c.h != null ? c.h : 26; pushToast(top >= 900 ? 'That landmark reaches the sky. Fly around it.' : 'Buildings block you this low. Climb past ' + top + ' m to fly over them.', 'fly'); } };
   // collisions
   const onBoat = player.vkind === 'boat' && worldData.boat;
   { // resolve collisions and the map edge together: overlapping colliders next to the edge could push each other back inside, so repeat a few passes and fall back to the last valid position
