@@ -43,7 +43,8 @@ assert.match(gate[0], /const ac = audio\(\);/, 'and opens the one audio context'
 assert.match(gate[0], /ac\.state !== 'running'\) return null; return ac;/, 'and refuses a suspended context instead of playing late');
 const tick = app.slice(app.indexOf('function sfxTick() {'), app.indexOf('function sfxTick() {') + 600);
 assert.ok(!/lowData\(\)/.test(tick.split('\n')[1] || ''), 'the UI tick is the named exception: it is the one cue a player asks for by touching the interface');
-assert.match(app, /#490 the named exception to the Low data policy/, 'and the exception is written down where it lives');
+/* #1585 SWEEP, deleted: this matched a COMMENT. What it used to claim: that the UI tick's exemption from the Low data policy is
+   written down where it lives. The exemption itself is pinned on the line above, on the tick's own code. */
 
 /* the other cues are untouched: this adds one call site, it does not move the existing ones */
 assert.equal((app.match(/sfxStamp\(\)/g) || []).length, 2, 'the stamp cue is still called where it was');
