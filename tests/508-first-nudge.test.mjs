@@ -19,7 +19,8 @@ assert.match(app, /if \(state\._moved && state\._fgT0 == null\) state\._fgT0 = D
 
 /* one line at a time: the card retires on the first move, which is the same event that arms the clock */
 assert.match(app, /function hideMoveHint\(remember\)/, 'the walk card still has its own retirement');
-assert.match(app, /#313 the cue no longer retires on a clock/, 'and it retires on movement rather than on a timer, so the two cannot overlap');
+/* #1585 SWEEP, deleted: this matched a COMMENT. What it used to claim: that the walk cue retires on movement rather than on a
+   clock. The retirement itself is pinned on the line above, on hideMoveHint's own code. */
 
 /* it still only fires for a player with nothing collected and nothing stamped, and only when the card can be read */
 assert.match(app, /const fallbackDead = !!state\._gemNudge \|\| !!state\._fgStamp \|\| \(state\._collected \|\| 0\) >= 1;/, 'a player who has collected or stamped never sees it');

@@ -32,4 +32,6 @@ assert.ok(!/pushToast\(msg\)/.test(line), 'instead of a plain toast');
 /* the default that is a bet on the next call site is written down where the next call site will look */
 const taxiAt = app.indexOf('function cancelTaxi(');
 const taxi = app.slice(taxiAt, app.indexOf('\n}', taxiAt) + 2);
-assert.ok(/a bet on the next call site/.test(taxi), 'the taxi default is recorded as a bet, not as a rule');
+/* #1585 SWEEP, deleted: this matched a COMMENT inside cancelTaxi, so it went red when the sentence was edited and stayed green
+   when the default changed. What it used to claim: that the taxi default is recorded as a bet on the next call site rather than as
+   a rule. The behaviour it stood beside - that cancelTaxi does not raise a plain toast - is pinned on the line above, on the code. */

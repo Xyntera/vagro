@@ -31,5 +31,9 @@ assert.ok(/b\.hidden = true;/.test(block), 'the branch still hides the pill');
    asserts the shape of the sum. */
 assert.ok(/const want = barH > 0 \? \(\d+ \+ barH \+ 8\) \+ 'px' : '';/.test(app),
   'the ride bar offset is a floor added to the measured height, not a replacement for it');
+/* #1585 SWEEP: the NUMBER was unpinned. Proven before this line existed: with 84 changed to 96 the whole file still passed, so
+   the guard above was decorative on its own. 84 is measured, not typical - the bar itself read 94, 146 and 130 px on three
+   screens, which is why the constant is a floor added to the measurement rather than a height. */
+assert.match(app, /const want = barH > 0 \? \(84 \+ barH \+ 8\) \+ 'px' : '';/, 'the ride bar floor is 84 px');
 
 console.log('the station pill clears the mission pill and the brand pill: ok');

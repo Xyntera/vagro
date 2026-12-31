@@ -1,0 +1,1794 @@
+# Pin backlog: the code-only adjacency pins
+
+Measured 1 Jan 2027. Of 488 test files, 344 read a source file directly; 307 text pins in those files classify by where the
+literal they match lives:
+
+- 24 matched PROSE ONLY - a comment in the file they read. They could pass on a comment and could not fail when the behaviour
+  changed. That class was the hole and it is closed: 7 deleted with a line recording what each used to claim, 1 rewritten to
+  assert the property, and the rest kept because the artifact under test really is a document (FUNNEL.md, the state map, the
+  harness label) or because the pin is an absence check that can fail.
+- 20 matched both prose and code.
+- 1774 match CODE ONLY - this file, one line each. They do go red when the code changes, so they are noisy rather than blind.
+  (An earlier note said 263: that was the code-only count inside the 37 files that also held prose pins, not the whole suite.
+  The population in this file is every code-only text pin in all 344 files that read a source file.)
+
+Twenty of them match both prose and code, which is the same hazard as a prose pin in a weaker form: the literal is in the
+code, but a comment carrying the same sentence can keep the pin green after the code stops doing it.
+
+Per Main, 1 Jan: do not rewrite these. Leave them unless one of them misfires in the gate. This file exists so the list is not
+lost. Format: file, line, the literal it matches.
+
+- `tests/1323-share-window.test.mjs:87` - Share this card\s*$
+- `tests/1323-share-window.test.mjs:108` - if (state._shareSlot && !state._shareSlot.rendered) state._shareSlot = null;
+- `tests/1324-solo-goal.test.mjs:31` - if (held && (s.n[held[0]] || 0) < held[2] && goalOffered(held)) pick = held;
+- `tests/1324-solo-goal.test.mjs:33` - for (const g of order) if ((s.n[g[0]] || 0) < g[2] && goalOffered(g)) { pick = g; break; }
+- `tests/1324-solo-goal.test.mjs:37` - function goalAloneNote()
+- `tests/1324-solo-goal.test.mjs:38` - Nobody else is in this city right now; a chat you send is still kept for the next player.
+- `tests/1325-goal-cue.test.mjs:40` - if (!(opts && opts.quiet)) { pushToast('Goal done: ' + g[1], 'goal'); sfxGoal(false); }
+- `tests/1325-goal-cue.test.mjs:42` - setTimeout(() => { pushToast('All of today\'s goals done. See you tomorrow.', 'goal'); sfxGoal(true)
+- `tests/1326-pickup-cue.test.mjs:38` - through chime()
+- `tests/1326-pickup-cue.test.mjs:42` - fireSparkles(p.x, worldData.groundY() + 1.25, p.z); sfxPickup();
+- `tests/1327-net-cue.test.mjs:32` - through chime()
+- `tests/1327-net-cue.test.mjs:36` - if (stale !== worldSnapshotStale) { try { sfxNet(!stale); } catch (e) {} }
+- `tests/1327-net-cue.test.mjs:38` - worldSnapshotStale=stale;
+- `tests/1328-refusal-cue.test.mjs:26` - through chime()
+- `tests/1329-save-lost-cue.test.mjs:27` - through chime()
+- `tests/1330-return-cue.test.mjs:28` - through chime()
+- `tests/1330-return-cue.test.mjs:35` - state._welcomed=1
+- `tests/1330-return-cue.test.mjs:36` - sfxReturn()
+- `tests/1331-trail-cue.test.mjs:26` - through chime()
+- `tests/1331-trail-cue.test.mjs:33` - sfxTrail()
+- `tests/1331-trail-cue.test.mjs:36` - sfxTrail()
+- `tests/1332-saved-cue.test.mjs:29` - through chime()
+- `tests/1332-saved-cue.test.mjs:39` - sfxSaved()
+- `tests/1334-invite-refusal.test.mjs:24` - not a refusal:
+- `tests/1335-meet-cue.test.mjs:26` - through chime()
+- `tests/1337-travall-cue.test.mjs:14` - sfxTrail()
+- `tests/1337-travall-cue.test.mjs:21` - setTimeout(() => { pushToast('You met every little traveler in the world!', 'travall', true); try { 
+- `tests/1338-goal-set.test.mjs:29` - goalsOffered().every(
+- `tests/1338-goal-set.test.mjs:33` - for (const g of goalsOffered())
+- `tests/1342-save-confirms.test.mjs:15` - sfxSaved()
+- `tests/1342-save-confirms.test.mjs:26` - sfxSaved()
+- `tests/1342-save-confirms.test.mjs:29` - sfxSaved()
+- `tests/1343-goal-panel.test.mjs:20` - goalsOffered()
+- `tests/1343-goal-panel.test.mjs:21` - offeredKeys.has(k)
+- `tests/1343-goal-panel.test.mjs:25` - if (!on && !done) continue;
+- `tests/1343-goal-panel.test.mjs:29` - offeredKeys.has(g[0])
+- `tests/1343-goal-panel.test.mjs:32` - GOALS.slice(dayIdx).concat(GOALS.slice(0, dayIdx))
+- `tests/1343-goal-panel.test.mjs:38` - this has to keep a started goal the way the arriving path does
+- `tests/1347-refusal-one-place.test.mjs:21` - pushToast(text, key, false, 'refusal')
+- `tests/1348-goal-marker.test.mjs:13` - state._dailyKey
+- `tests/1348-goal-marker.test.mjs:19` - _dailyKey && state._dailyKeyDay === s.day && !heldDone && offeredKeys.has(state._dailyKey)
+- `tests/1348-goal-marker.test.mjs:20` - ? state._dailyKey : (pick ? pick[0] : null)
+- `tests/1348-goal-marker.test.mjs:23` - state._goalDay !== s.day
+- `tests/1348-goal-marker.test.mjs:27` - offeredKeys.has(g[0])
+- `tests/1350-empty-state-not-refusal.test.mjs:15` - pushToast(
+- `tests/1350-empty-state-not-refusal.test.mjs:21` - Nobody has walked
+- `tests/1351-taxi-refusals.test.mjs:14` - refuse(msg, 'taxi')
+- `tests/1351-taxi-refusals.test.mjs:16` - refuse(msg, 'taxi')
+- `tests/1351-taxi-refusals.test.mjs:19` - cancelTaxi(msg, kind || (arrival ? 'info' : 'refusal'))
+- `tests/1351-taxi-refusals.test.mjs:23` - refuse('Taxi stopped
+- `tests/1352-toast-kind.test.mjs:39` - function pushToast(text, key, deco, kind)
+- `tests/1352-toast-kind.test.mjs:41` - kind === 'refusal'
+- `tests/1352-toast-kind.test.mjs:50` - function refuse(text, key) { pushToast(text, key, false, 'refusal'); }
+- `tests/1352-toast-kind.test.mjs:79` - ? e.data.error : 'Someone got there first';
+- `tests/1354-arrival-not-refusal.test.mjs:13` - function cancelTaxi(msg, kind)
+- `tests/1354-arrival-not-refusal.test.mjs:15` - kind === 'info') pushToast(msg, 'taxi')
+- `tests/1354-arrival-not-refusal.test.mjs:16` - else refuse(msg, 'taxi')
+- `tests/1354-arrival-not-refusal.test.mjs:19` - cancelTaxi(msg, kind || (arrival ? 'info' : 'refusal'))
+- `tests/1354-arrival-not-refusal.test.mjs:26` - finishTaxiRide(m,!!f?.arrival,'info')
+- `tests/1354-arrival-not-refusal.test.mjs:30` - finishTaxiRide('The taxi could not get closer
+- `tests/1357-variable-messages.test.mjs:14` - function loseParkedClaim(message, kind)
+- `tests/1357-variable-messages.test.mjs:16` - refuse(message,'park')
+- `tests/1357-variable-messages.test.mjs:17` - kind === 'info') pushToast(message
+- `tests/1357-variable-messages.test.mjs:29` - refuse(msg)
+- `tests/1359-voice-join-order.test.mjs:14` - sfxVoice(true)
+- `tests/1359-voice-join-order.test.mjs:15` - sfxVoice(true)
+- `tests/1359-voice-join-order.test.mjs:22` - transport !== 'livekit') { voiceCleanup(); refuse('Voice is unavailable right now
+- `tests/1359-voice-join-order.test.mjs:27` - refuse(msg)
+- `tests/1359-voice-join-order.test.mjs:28` - sfxVoice(true)
+- `tests/1361-greeting-retires.test.mjs:25` - state._returning) state._fgWelcomeDone = 1
+- `tests/1362-greeting-mark.test.mjs:14` - state._returning) state._fgWelcomeDone = 1
+- `tests/1362-greeting-mark.test.mjs:18` - _fgWelcomeDone = 1
+- `tests/1362-greeting-mark.test.mjs:21` - if (state.stage !== 'play' || state.transit) { el.hidden = true; return; }
+- `tests/1362-greeting-mark.test.mjs:24` - if (state._fgWelcomeDone) return null;
+- `tests/1362-greeting-mark.test.mjs:27` - a tab left open across midnight gets no greeting for the new
+- `tests/1363-greeting-shrink.test.mjs:31` - BOTH are needed
+- `tests/1366-done-beats-company.test.mjs:25` - if (!on && !done) continue;
+- `tests/1366-done-beats-company.test.mjs:29` - g.done ? 'Done' : g.n + '/' + g.need
+- `tests/1366-done-beats-company.test.mjs:36` - Math.round((done ? need : n) / need * 100)
+- `tests/1366-done-beats-company.test.mjs:37` - done ? 'Done'
+- `tests/1368-roll-outcome.test.mjs:14` - pushToast(
+- `tests/1369-journey-refusal.test.mjs:16` - travel-results
+- `tests/1369-journey-refusal.test.mjs:18` - offsetParent === null
+- `tests/1369-journey-refusal.test.mjs:21` - return false;
+- `tests/1370-join-facing.test.mjs:13` - inviteTeleport(r)
+- `tests/1371-fare-label.test.mjs:19` - Ride cost '
+- `tests/1371-fare-label.test.mjs:22` - Rides so far
+- `tests/1371-fare-label.test.mjs:25` - lk.ride.credits
+- `tests/1371-fare-label.test.mjs:26` - tot=(+localStorage.getItem('lk.ride.credits')||0)+fare
+- `tests/1372-one-bearing.test.mjs:74` - cam.yaw=bearingTo(target.x,target.z);
+- `tests/1372-one-bearing.test.mjs:78` - cam.yaw = bearingTo(p.x, p.z);
+- `tests/1373-invite-teleport-turns.test.mjs:31` - player.x = r.x + 2.5; player.z = r.z + 2;
+- `tests/1373-invite-teleport-turns.test.mjs:32` - cam.target.set(player.x, 1.6, player.z)
+- `tests/1373-invite-teleport-turns.test.mjs:33` - cam.yaw = bearingTo(r.x, r.z);
+- `tests/1373-invite-teleport-turns.test.mjs:34` - return true;
+- `tests/1373-invite-teleport-turns.test.mjs:49` - await inviteTeleport(r)
+- `tests/1373-invite-teleport-turns.test.mjs:50` - pushToast('You joined your friend here.'
+- `tests/1373-invite-teleport-turns.test.mjs:54` - inviteTeleport(r)
+- `tests/1375-chat-mark-on-accept.test.mjs:51` - return send(res, 429, { error: 'too many messages' })
+- `tests/1375-chat-mark-on-accept.test.mjs:52` - return send(res, 422,
+- `tests/1376-chat-refusal-is-heard.test.mjs:60` - keep it friendly
+- `tests/1377-chat-break-is-marked.test.mjs:21` - before the rate limit and before any validation
+- `tests/1377-chat-break-is-marked.test.mjs:23` - Do not try to clean old rows
+- `tests/1377-chat-break-is-marked.test.mjs:31` - steps down across that date is the fix
+- `tests/1377-chat-break-is-marked.test.mjs:35` - if (e.status >= 400 && e.status < 500) refuse(msg, 'chat'); else chatStatus(msg, true);
+- `tests/1378-voice-needs-a-transport.test.mjs:79` - voiceCleanup(); refuse('Voice is unavailable right now.
+- `tests/1379-arrivals-holds-the-player-id.test.mjs:21` - arrivals (session_id text primary key
+- `tests/1379-arrivals-holds-the-player-id.test.mjs:27` - ON CONFLICT (session_id) DO NOTHING
+- `tests/1379-arrivals-holds-the-player-id.test.mjs:30` - keyed on `session_id`
+- `tests/1379-arrivals-holds-the-player-id.test.mjs:31` - one row per player, written at the join
+- `tests/1379-arrivals-holds-the-player-id.test.mjs:32` - recordArrival
+- `tests/1380-chat-has-one-writer.test.mjs:36` - store.markSession(player.id, SID_OF(req), 'chat')
+- `tests/1380-chat-has-one-writer.test.mjs:50` - mark('chat')
+- `tests/1380-chat-has-one-writer.test.mjs:51` - mark('stamped')
+- `tests/1380-chat-has-one-writer.test.mjs:55` - mark('collected', Number(body.collected) || 0, Number(body.colseq) || 0)
+- `tests/1380-chat-has-one-writer.test.mjs:56` - #1380 chat is not mapped here
+- `tests/1380-chat-has-one-writer.test.mjs:60` - The ping no longer maps that step
+- `tests/1380-chat-has-one-writer.test.mjs:68` - the player has already done by the time the award is refused
+- `tests/1381-ci-names-the-failure.test.mjs:89` - bash ops/deploy/suite.sh
+- `tests/1381-ci-names-the-failure.test.mjs:90` - node --test
+- `tests/1381-ci-names-the-failure.test.mjs:91` - print-failures.sh
+- `tests/1381-ci-names-the-failure.test.mjs:92` - VERDICT=red
+- `tests/1381-ci-names-the-failure.test.mjs:125` - VERDICT=NO-SUMMARY
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:32` - restorePickup(p);
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:34` - p.alive = true
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:35` - p.popT = undefined
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:36` - p.model.visible = true
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:37` - p.model.scale.set(.25, .25, .25)
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:38` - p.growT = 0
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:39` - p.label.el.style.display = 'block'
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:40` - state.apiDown = true
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:46` - state._collectUnconfirmed = { seq: collectSeq
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:54` - p.alive = false
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:55` - markStep('pickup')
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:67` - state._collectPaused = true
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:68` - _collectPaused
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:69` - state._collectPaused = true
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:74` - state._collectPaused = false
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:77` - if (st === 410)
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:78` - st===429)pauseCollectingRate()
+- `tests/1382-offline-collect-keeps-the-item.test.mjs:79` - st === 409) { removePickup(p); syncPickups()
+- `tests/1383-postcard-refusal-keeps-its-words.test.mjs:32` - catch (e) {
+- `tests/1383-postcard-refusal-keeps-its-words.test.mjs:33` - refuse(refusalText(e, 'Could not post that')
+- `tests/1383-postcard-refusal-keeps-its-words.test.mjs:34` - refuse(refusalText(e, 'Could not post that'), 'postcard')
+- `tests/1383-postcard-refusal-keeps-its-words.test.mjs:37` - catch (e) {
+- `tests/1383-postcard-refusal-keeps-its-words.test.mjs:38` - refuse(refusalText(e, 'Could not report that')
+- `tests/1385-traveller-is-here.test.mjs:30` - store.recentArrival(
+- `tests/1385-traveller-is-here.test.mjs:31` - if (city !== here) return send(res, 409
+- `tests/1385-traveller-is-here.test.mjs:32` - You have to be in
+- `tests/1385-traveller-is-here.test.mjs:35` - const day = dayOf(Date.now());
+- `tests/1385-traveller-is-here.test.mjs:36` - const day = dayOf(Date.now() + (Number(player.tzOffset)
+- `tests/1386-refusals-say-what-they-mean.test.mjs:46` - refusalText(e, 'Voice service unavailable
+- `tests/1388-a-report-needs-a-card.test.mjs:40` - if (!card.rowCount) return null
+- `tests/1388-a-report-needs-a-card.test.mjs:53` - async reportPostcard() { return { reports: 0, hidden: false }; }
+- `tests/1389-the-card-says-why.test.mjs:35` - catch (e) { refuse(refusalText(e, 'Could not make the card'), 'card')
+- `tests/1390-the-accept-says-why.test.mjs:31` - catch (e) {
+- `tests/1390-the-accept-says-why.test.mjs:34` - refuse(refusalText(e, 'That ride is gone.'), 'taxi')
+- `tests/1390-the-accept-says-why.test.mjs:52` - current pickup
+- `tests/1391-the-collect-pause-is-released-by-an-event.test.mjs:37` - state._collectPaused = true;
+- `tests/1391-the-collect-pause-is-released-by-an-event.test.mjs:38` - state._collectPaused = true;
+- `tests/1391-the-collect-pause-is-released-by-an-event.test.mjs:51` - state._collectPaused = true;
+- `tests/1391-the-collect-pause-is-released-by-an-event.test.mjs:52` - _collectPaused = true
+- `tests/1391-the-collect-pause-is-released-by-an-event.test.mjs:55` - if (state._collectRecovery || state._collectPaused ||
+- `tests/1391-the-collect-pause-is-released-by-an-event.test.mjs:59` - state._collectPaused = false;
+- `tests/1391-the-collect-pause-is-released-by-an-event.test.mjs:63` - if (!res.ok)
+- `tests/1391-the-collect-pause-is-released-by-an-event.test.mjs:64` - return res.json()
+- `tests/1392-the-voice-report-says-why.test.mjs:22` - const vApi = (p, body) => api(
+- `tests/1392-the-voice-report-says-why.test.mjs:28` - catch (e) {
+- `tests/1392-the-voice-report-says-why.test.mjs:29` - refuse(refusalText(e, 'Could not send report'), 'voice')
+- `tests/1392-the-voice-report-says-why.test.mjs:61` - refusalText(
+- `tests/1393-the-credit-comes-back-off.test.mjs:24` - const wasDown = state.apiDown;
+- `tests/1393-the-credit-comes-back-off.test.mjs:25` - const wasDown
+- `tests/1393-the-credit-comes-back-off.test.mjs:26` - if (wasDown) { try { resyncPointsRetry(); }
+- `tests/1393-the-credit-comes-back-off.test.mjs:40` - setPoints(me.player.points)
+- `tests/1393-the-credit-comes-back-off.test.mjs:45` - for (let i = 0; i < attempts; i++)
+- `tests/1393-the-credit-comes-back-off.test.mjs:46` - return false;
+- `tests/1397-a-crossing-that-fails-says-so.test.mjs:29` - player.x = ax
+- `tests/1397-a-crossing-that-fails-says-so.test.mjs:30` - placeName(from)
+- `tests/1397-a-crossing-that-fails-says-so.test.mjs:38` - cam.target.set(
+- `tests/1397-a-crossing-that-fails-says-so.test.mjs:39` - state.journey && !state._journeyGo
+- `tests/1401-the-join-card-promise-is-true.test.mjs:32` - world opens up
+- `tests/1402-the-destination-is-on-one-line.test.mjs:27` - const line = moveHintEscalation(state._lmName);
+- `tests/1402-the-destination-is-on-one-line.test.mjs:28` - getBoundingClientRect
+- `tests/1402-the-destination-is-on-one-line.test.mjs:36` - if (phoneInstr) { const lh0 = $('landmark-hint'); if (lh0) lh0.hidden = true; }
+- `tests/1402-the-destination-is-on-one-line.test.mjs:38` - 'Walk to ' + name + '.'
+- `tests/1402-the-destination-is-on-one-line.test.mjs:47` - function moveHintEscalation(name) {
+- `tests/1404-chat-hides-marked.test.mjs:25` - const viewerMarked = !!player.testMarker
+- `tests/1404-chat-hides-marked.test.mjs:26` - m.id > after && (!m.marked || viewerMarked)
+- `tests/1405-goal-panel-counts-offered.test.mjs:22` - if (!on && !done) continue;
+- `tests/1405-goal-panel-counts-offered.test.mjs:29` - const offered = goalsOffered()
+- `tests/1405-goal-panel-counts-offered.test.mjs:30` - $('goals-sub')
+- `tests/1405-goal-panel-counts-offered.test.mjs:31` - let drawn = 0
+- `tests/1405-goal-panel-counts-offered.test.mjs:32` - ul.append(li); drawn++;
+- `tests/1405-goal-panel-counts-offered.test.mjs:33` - GOAL_COUNT_WORDS[drawn]
+- `tests/1406-share-any-city.test.mjs:20` - if (!CITIES.some(c => c[0] === city)) return send(res, 400, { error: 'unknown city' })
+- `tests/1406-share-any-city.test.mjs:31` - ['elysiumhub', 'Elysium Hub'
+- `tests/1406-share-any-city.test.mjs:33` - elysiumhub:
+- `tests/1407-collect-noun-owns-its-number.test.mjs:20` - (have === 0 && near && near.type) ? 'Collect ' + itemLabel(near.type)
+- `tests/1407-collect-noun-owns-its-number.test.mjs:24` - : 'Collect items'
+- `tests/1407-collect-noun-owns-its-number.test.mjs:30` - Math.min(goalState().n.collect || 0, cg ? cg[2] : 5)
+- `tests/1412-collect-owes-the-slot-a-nonce.test.mjs:18` - sl.nonce = crypto.randomBytes(8).toString('hex')
+- `tests/1412-collect-owes-the-slot-a-nonce.test.mjs:19` - nonce: sl.nonce
+- `tests/1412-collect-owes-the-slot-a-nonce.test.mjs:25` - if (!sl.nonce || String(body.nonce || '') !== sl.nonce) return send(res, 409
+- `tests/1412-collect-owes-the-slot-a-nonce.test.mjs:29` - function spawnPickup(spot, forcedType, slot, nonce)
+- `tests/1412-collect-owes-the-slot-a-nonce.test.mjs:30` - nonce: nonce || null
+- `tests/1412-collect-owes-the-slot-a-nonce.test.mjs:31` - spawnPickup(slotSpot(sl), t, sl.id, sl.nonce)
+- `tests/1412-collect-owes-the-slot-a-nonce.test.mjs:32` - nonce: p.nonce
+- `tests/1412-collect-owes-the-slot-a-nonce.test.mjs:33` - spawnPickup(slotSpot(nx), t, nx.id, nx.nonce)
+- `tests/1412-collect-owes-the-slot-a-nonce.test.mjs:38` - slotInfo = { next: slotView(nxt, cityId0), readyIn: delay }
+- `tests/1413-a-stamp-costs-an-arrival.test.mjs:26` - const here = player.city === city || await store.citySeenSince(player.id, city, Date.now() - STAMP_C
+- `tests/1413-a-stamp-costs-an-arrival.test.mjs:27` - citySeenSince
+- `tests/1413-a-stamp-costs-an-arrival.test.mjs:28` - if (!here) return send(res, 409
+- `tests/1413-a-stamp-costs-an-arrival.test.mjs:32` - citySeenSince(player.id, city, Date.now() - STAMP_CITY_WINDOW_MS).catch(() => true)
+- `tests/1413-a-stamp-costs-an-arrival.test.mjs:38` - FROM arrivals WHERE session_id=$1 AND city=$2 AND updated_at > to_timestamp
+- `tests/1414-points-are-a-scoreboard.test.mjs:16` - seasonSigner.signCheckpoint(player.wallet, 1, pts, mask, deadline)
+- `tests/1414-points-are-a-scoreboard.test.mjs:23` - Points are a scoreboard, not a currency.
+- `tests/1414-points-are-a-scoreboard.test.mjs:26` - server-side movement record
+- `tests/1415-a-stamp-accepts-the-last-ping.test.mjs:20` - const here = player.city === city || await store.citySeenSince(
+- `tests/1415-a-stamp-accepts-the-last-ping.test.mjs:21` - player.city === city
+- `tests/1416-credits-paragraph-true.test.mjs:45` - cannot see your network IP address
+- `tests/1416-credits-paragraph-true.test.mjs:46` - LiveKit Cloud, so other players cannot see your IP address
+- `tests/1416-credits-paragraph-true.test.mjs:53` - global and area text rooms
+- `tests/1416-credits-paragraph-true.test.mjs:63` - friends by exact username with the list saved on the server
+- `tests/1416-credits-paragraph-true.test.mjs:64` - plus a list kept on this device
+- `tests/1416-credits-paragraph-true.test.mjs:71` - id="btn-chat"
+- `tests/1416-credits-paragraph-true.test.mjs:74` - fr-starred
+- `tests/1416-credits-paragraph-true.test.mjs:76` - localStorage.setItem('lk.friends'
+- `tests/1416-credits-paragraph-true.test.mjs:77` - api('/players/' + id + '/friends')
+- `tests/1417-returning-card-no-first-gem.test.mjs:35` - $('ob-promise')
+- `tests/1417-returning-card-no-first-gem.test.mjs:36` - promise.hidden = true
+- `tests/1417-returning-card-no-first-gem.test.mjs:37` - $('ob-join').textContent = 'Continue adventure'
+- `tests/1419-world-hints-under-sheets.test.mjs:40` - #move-hint
+- `tests/1419-world-hints-under-sheets.test.mjs:41` - visibility:hidden
+- `tests/1419-world-hints-under-sheets.test.mjs:42` - pointer-events:none
+- `tests/1419-world-hints-under-sheets.test.mjs:58` - state.panel && state.panel !== 'none') return false
+- `tests/1419-world-hints-under-sheets.test.mjs:59` - state.panel && state.panel !== 'none'
+- `tests/1419-world-hints-under-sheets.test.mjs:66` - hideMoveHint(false)
+- `tests/1419-world-hints-under-sheets.test.mjs:67` - moveHintTried = false
+- `tests/1420-friends-username-or-handle.test.mjs:28` - placeholder="Username or @handle"
+- `tests/1420-friends-username-or-handle.test.mjs:29` - aria-label="Friend username or handle"
+- `tests/1420-friends-username-or-handle.test.mjs:30` - Type a username or @handle above to add someone.
+- `tests/1420-friends-username-or-handle.test.mjs:49` - That player could not be loaded. Try again.
+- `tests/1421-returning-marker-on-resume.test.mjs:40` - state._returning = null;
+- `tests/1421-returning-marker-on-resume.test.mjs:41` - state._returning
+- `tests/1421-returning-marker-on-resume.test.mjs:42` - prefSet('seenplay', '1')
+- `tests/1421-returning-marker-on-resume.test.mjs:49` - if (!state._returning) return null
+- `tests/1421b-greeting-before-standdown.test.mjs:44` - if (el.hidden) el.hidden = false
+- `tests/1421b-greeting-before-standdown.test.mjs:45` - dataset.welcome = '1'
+- `tests/1421b-greeting-before-standdown.test.mjs:52` - if (!state._returning) return null
+- `tests/1421b-greeting-before-standdown.test.mjs:53` - if (state._fgWelcomeDone) return null
+- `tests/1422-account-label.test.mjs:30` - Save your explorer
+- `tests/1422-account-label.test.mjs:35` - aria-label="Save your explorer with email"
+- `tests/1422-account-label.test.mjs:36` - title="Save your explorer with email"
+- `tests/1424-ludo-piece-tap-target.test.mjs:29` - #ludo-board text { pointer-events: none; }
+- `tests/1424-ludo-piece-tap-target.test.mjs:39` - setAttribute('role', 'button')
+- `tests/1424-ludo-piece-tap-target.test.mjs:40` - setAttribute('tabindex', '0')
+- `tests/1424-ludo-piece-tap-target.test.mjs:41` - c.addEventListener('keydown', e => { if (e.key === 'Enter'
+- `tests/1424b-ludo-tap-nearest.test.mjs:35` - let ludoHitPoints=[];
+- `tests/1424b-ludo-tap-nearest.test.mjs:36` - ludoHitPoints = [];
+- `tests/1424b-ludo-tap-nearest.test.mjs:37` - ludoHitPoints.push({ idx, x, y })
+- `tests/1424b-ludo-tap-nearest.test.mjs:44` - / r.width * 300
+- `tests/1424b-ludo-tap-nearest.test.mjs:45` - Math.hypot(p.x - vx, p.y - vy)
+- `tests/1424b-ludo-tap-nearest.test.mjs:46` - let best = null, bestD = 22;
+- `tests/1424b-ludo-tap-nearest.test.mjs:47` - if (best) ludoCall('/move', { piece: best.idx })
+- `tests/1424b-ludo-tap-nearest.test.mjs:51` - setAttribute('role', 'button')
+- `tests/1424b-ludo-tap-nearest.test.mjs:52` - setAttribute('tabindex', '0')
+- `tests/1424b-ludo-tap-nearest.test.mjs:53` - c.addEventListener('keydown', e => { if (e.key === 'Enter'
+- `tests/1424c-ludo-one-pointer-path.test.mjs:33` - ludoHitPoints.push({ idx, x, y })
+- `tests/1424c-ludo-one-pointer-path.test.mjs:48` - svg.addEventListener('click', ev => {
+- `tests/1424c-ludo-one-pointer-path.test.mjs:49` - const d = Math.hypot(p.x - vx, p.y - vy); if (d <= bestD)
+- `tests/1424c-ludo-one-pointer-path.test.mjs:50` - addEventListener('keydown'
+- `tests/1424c-ludo-one-pointer-path.test.mjs:51` - setAttribute('role', 'button')
+- `tests/1424c-ludo-one-pointer-path.test.mjs:52` - setAttribute('tabindex', '0')
+- `tests/1424f-ludo-roll-on-finish.test.mjs:31` - const rollHadFocus = document.activeElement === $('ludo-roll')
+- `tests/1424g-ludo-reward-reads-total.test.mjs:31` - ludoRewarded = g.id
+- `tests/1424g-ludo-reward-reads-total.test.mjs:33` - resyncPointsRetry()
+- `tests/1424g-ludo-reward-reads-total.test.mjs:47` - setPoints(r.player.points)
+- `tests/1424g-ludo-reward-reads-total.test.mjs:54` - chime([523, 659, 784], .4)
+- `tests/1424h-greeting-from-the-server.test.mjs:33` - await store.funnelInsert(player.id, SID_OF(req)
+- `tests/1424h-greeting-from-the-server.test.mjs:34` - const prev = await store.sessionReturned(player.id, SID_OF(req))
+- `tests/1424h-greeting-from-the-server.test.mjs:38` - returnedBefore = isReturn({ prev, joinedAt: player.joinedAt, lastSessionAt, now: Date.now() })
+- `tests/1424h-greeting-from-the-server.test.mjs:39` - const lastSessionAt = prev === true ? await store.lastSessionBefore(
+- `tests/1424h-greeting-from-the-server.test.mjs:40` - Date.parse(player.joinedAt)
+- `tests/1424h-greeting-from-the-server.test.mjs:41` - welcome, returnedBefore }
+- `tests/1424h-greeting-from-the-server.test.mjs:46` - EXISTS(SELECT 1 FROM funnel_sessions WHERE player_id=$2)
+- `tests/1424h-greeting-from-the-server.test.mjs:47` - async sessionReturned(playerId, sid) {
+- `tests/1424h-greeting-from-the-server.test.mjs:54` - if (state._fgBootAt == null) state._fgBootAt = Date.now();
+- `tests/1424h-greeting-from-the-server.test.mjs:55` - if (Date.now() - state._fgBootAt > 60000) { state._fgWelcomeDone = 1; return null; }
+- `tests/1424h-greeting-from-the-server.test.mjs:59` - if (typeof me.returnedBefore === 'boolean') state._returning = me.returnedBefore;
+- `tests/1424h-greeting-from-the-server.test.mjs:61` - state._returning = false; prefSet('seenplay', '1');
+- `tests/1424h-greeting-from-the-server.test.mjs:62` - state._returning = null; prefSet('seenplay', '1');
+- `tests/1424i-chip-opens-the-line.test.mjs:36` - if (lmGap > 2.5) state._lmBack = false;
+- `tests/1424i-chip-opens-the-line.test.mjs:37` - lmGap <= 1.5 && stampedHere && !state._lmBack && state._lineHere === true && state._lineCity === sta
+- `tests/1424i-chip-opens-the-line.test.mjs:38` - reopenStampCard()
+- `tests/1424i-chip-opens-the-line.test.mjs:39` - showArrival(
+- `tests/1424i-chip-opens-the-line.test.mjs:43` - state._lmArrived = true; state._lmBack = true; showArrival(nm)
+- `tests/1424i-chip-opens-the-line.test.mjs:48` - state._lineCity !== state.city) { state._lineCity = state.city; state._lineHere = null; myLineHere(s
+- `tests/1424i-chip-opens-the-line.test.mjs:49` - state._lineHere = true; state._lineCity = state.city;
+- `tests/1424i-chip-opens-the-line.test.mjs:53` - lh.addEventListener('click', () => { if (lh.classList.contains('is-share')) reopenStampCard(); })
+- `tests/1424i-return-card-speaks-to-a-returner.test.mjs:24` - if (!state._cardReturn) {
+- `tests/1424i-return-card-speaks-to-a-returner.test.mjs:25` - if (!(state._trailLine && state._trailCity === state.city))
+- `tests/1424i-return-card-speaks-to-a-returner.test.mjs:26` - Next: collect the glowing items here
+- `tests/1424i-return-card-speaks-to-a-returner.test.mjs:31` - state._cardReturn = true;
+- `tests/1424i-return-card-speaks-to-a-returner.test.mjs:32` - const nx = $('la-next'); if (nx) { nx.textContent = ''; nx.hidden = true; }
+- `tests/1424i-return-card-speaks-to-a-returner.test.mjs:34` - state._cardReturn = false;
+- `tests/1424i-return-card-speaks-to-a-returner.test.mjs:37` - state._cardReturn = false;
+- `tests/1424i-return-card-speaks-to-a-returner.test.mjs:38` - const nx = $('la-next'); if (nx) { nx.textContent = ''; nx.hidden = true; }
+- `tests/1424j-focus-indication.test.mjs:27` - el('circle', { cx: x, cy: y, r: movable ? 10 : 8,
+- `tests/1424j-focus-indication.test.mjs:66` - html body #ludo-board:focus-visible .
+- `tests/1424j-focus-indication.test.mjs:72` - outline: none !important;
+- `tests/1424j-focus-indication.test.mjs:73` - box-shadow: none !important;
+- `tests/1424j-ludo-piece-keeps-focus.test.mjs:36` - svg.contains(a)
+- `tests/1424j-ludo-piece-keeps-focus.test.mjs:37` - .replace(/,.*$/, '')
+- `tests/1424j-ludo-piece-keeps-focus.test.mjs:42` - svg.innerHTML = ''
+- `tests/1424j-ludo-piece-keeps-focus.test.mjs:44` - c.getAttribute('aria-label')
+- `tests/1424j-ludo-piece-keeps-focus.test.mjs:45` - again.focus({ preventScroll: true })
+- `tests/1424j-ludo-piece-keeps-focus.test.mjs:46` - document.activeElement !== again
+- `tests/1424j-ludo-piece-keeps-focus.test.mjs:47` - $('ludo-board').focus({ preventScroll: true })
+- `tests/1424j-ludo-piece-keeps-focus.test.mjs:52` - const inside=active&&active!==dialog&&dialog.contains(active);
+- `tests/1424j-ludo-piece-keeps-focus.test.mjs:53` - if(e.shiftKey&&(active===first||!inside))
+- `tests/1424j-ludo-piece-keeps-focus.test.mjs:54` - else if(!e.shiftKey&&(active===last||!inside))
+- `tests/1424j-pre-play-event.test.mjs:25` - /api/join-view
+- `tests/1424j-pre-play-event.test.mjs:29` - url.pathname === '/api/join-view'
+- `tests/1424j-pre-play-event.test.mjs:30` - CREATE TABLE IF NOT EXISTS join_views
+- `tests/1424j-pre-play-event.test.mjs:31` - join_views (id bigserial primary key, at timestamptz not null default now(), ua text, referrer text,
+- `tests/1424j-pre-play-event.test.mjs:35` - markerFor(req.headers['x-vagro-test'], vUa, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KE
+- `tests/1424j-pre-play-event.test.mjs:36` - recordJoinView(vUa, req.headers.referer || '', vMarked, clientIp(req),
+- `tests/1424j-pre-play-event.test.mjs:37` - bucket(joinViewMap, clientIp(req), Date.now(), 20, 120)
+- `tests/1424y-boot-has-no-time-bound.test.mjs:31` - statement_timeout
+- `tests/1424y-boot-has-no-time-bound.test.mjs:32` - query_timeout
+- `tests/1424y-chip-counts-to-the-ring.test.mjs:42` - gapToBase(player.x, player.z, worldData && worldData.landmarkBase) <= STAMP_RING
+- `tests/1424y-chip-counts-to-the-ring.test.mjs:43` - const dist = landmarkMetres(player.x, player.z);
+- `tests/1424y-door-stacking.test.mjs:48` - const stack=stackValue(x,y,z,camera,
+- `tests/1424y-door-stacking.test.mjs:49` - tag.el.style.zIndex=stack;
+- `tests/1424y-door-stacking.test.mjs:50` - h.style.zIndex=stack;
+- `tests/1424y-liveness-proves-the-served-bundle.test.mjs:100` - liveness.sh" "$SHA"
+- `tests/1424y-liveness-proves-the-served-bundle.test.mjs:102` - ROLLBACK:-}" = "$SHA"
+- `tests/1424y-liveness-proves-the-served-bundle.test.mjs:103` - rm -f /tmp/last-green-sha
+- `tests/1424y-liveness-proves-the-served-bundle.test.mjs:104` - last-liveness-fail
+- `tests/1424y-liveness-proves-the-served-bundle.test.mjs:105` - fail "liveness says the site is not serving
+- `tests/1424y-page-announces-its-chunks.test.mjs:56` - --metafile=/tmp/esbuild-meta.json
+- `tests/1424y-page-announces-its-chunks.test.mjs:59` - preload-manifest.mjs" "$T" /tmp/esbuild-meta.json
+- `tests/1424y-page-announces-its-chunks.test.mjs:61` - preload.json
+- `tests/1424y-page-announces-its-chunks.test.mjs:62` - kind !== 'import-statement'
+- `tests/1424y-page-announces-its-chunks.test.mjs:70` - html.includes(
+- `tests/1424y-page-announces-its-chunks.test.mjs:71` - replace('</head>', distPreloadLinks() + '</head>')
+- `tests/1424y-play-says-what-is-missing.test.mjs:34` - const blocker = joinBlocker($('ob-adult').checked, $('ob-name').value); if (blocker) { pointAtBlocke
+- `tests/1424y-play-says-what-is-missing.test.mjs:36` - const refreshJoinBtn = () => { $('ob-join').disabled = joining; }
+- `tests/1424y-play-says-what-is-missing.test.mjs:39` - pushToast(what === 'adult' ? 'Tick the box to play' : 'Give your explorer a name'
+- `tests/1424y-play-says-what-is-missing.test.mjs:40` - .lk-need {
+- `tests/1424y-shader-check-off-by-default.test.mjs:15` - renderer.debug.checkShaderErrors = new URLSearchParams(location.search).has('shadercheck')
+- `tests/1424y-shader-check-off-by-default.test.mjs:25` - forces the link to complete synchronously
+- `tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs:15` - sessionStorage.getItem('lk.visit')
+- `tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs:16` - sessionStorage.setItem('lk.visit', visit)
+- `tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs:17` - fetch('/api/join-view' + (visit ? '?v=' + encodeURIComponent(visit) : '')
+- `tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs:20` - visit: (() => { try { return sessionStorage.getItem('lk.visit') || ''; } catch (e) { return ''; } })
+- `tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs:23` - ALTER TABLE join_views ADD COLUMN IF NOT EXISTS visit_id text
+- `tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs:24` - ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS visit_id text
+- `tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs:25` - INSERT INTO join_views (ua, referrer, rig, ip_hash, visit_id)
+- `tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs:26` - INSERT INTO funnel_sessions (session_id, player_id, city, previous_session_exists, visit_id)
+- `tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs:27` - url.searchParams.get('v')
+- `tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs:28` - (req.body && req.body.visit) || null
+- `tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs:29` - CREATE INDEX IF NOT EXISTS funnel_sessions_visit ON funnel_sessions (visit_id)
+- `tests/1424zb-card-tap-latency.test.mjs:18` - requestAnimationFrame(function ()
+- `tests/1424zb-card-tap-latency.test.mjs:19` - performance.now() - tapClock
+- `tests/1424zb-card-tap-latency.test.mjs:20` - state._cardTapMs = d
+- `tests/1424zb-card-tap-latency.test.mjs:23` - Number.isFinite(d) && d >= 0 && d < 600000
+- `tests/1424zb-card-tap-latency.test.mjs:26` - if (typeof state._cardTapMs === 'number' && !got.cardTap) out.cardTapMs = state._cardTapMs;
+- `tests/1424zb-card-tap-latency.test.mjs:30` - ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS card_tap_ms int
+- `tests/1424zb-card-tap-latency.test.mjs:31` - async cardTapMark(playerId, sid, ms)
+- `tests/1424zb-card-tap-latency.test.mjs:32` - UPDATE funnel_sessions SET card_tap_ms = $2 WHERE session_id = $1 AND card_tap_ms IS NULL
+- `tests/1424zb-card-tap-latency.test.mjs:33` - if (!Number.isFinite(n) || n < 0 || n > 600000) return 'rejected';
+- `tests/1424zb-card-tap-latency.test.mjs:34` - firstGot.push('cardTap')
+- `tests/1424zd-the-clamp-follows-the-city-size.test.mjs:15` - const lim = S - 5;
+- `tests/1424zd-the-clamp-follows-the-city-size.test.mjs:16` - export let CITY_SIZE = 110;
+- `tests/1424zd-the-clamp-follows-the-city-size.test.mjs:19` - const minX = worldData.clamp(-1e9, 0)[0], maxX = worldData.clamp(1e9, 0)[0];
+- `tests/1424zd-the-clamp-follows-the-city-size.test.mjs:29` - Only the PICKUP BOUNDS are fixed
+- `tests/1424ze-movement-model-first-slice.test.mjs:27` - ALTER TABLE players ADD COLUMN IF NOT EXISTS last_x real
+- `tests/1424ze-movement-model-first-slice.test.mjs:28` - async acceptPosition(id, city, x, z, maxSpeed, opts)
+- `tests/1424ze-movement-model-first-slice.test.mjs:29` - EXTRACT(EPOCH FROM (now()-last_ts))
+- `tests/1424ze-movement-model-first-slice.test.mjs:50` - async acceptPosition(id, city, x, z, maxSpeed, opts)
+- `tests/1424ze-movement-model-first-slice.test.mjs:63` - positionAccepted: false
+- `tests/1424ze-movement-model-first-slice.test.mjs:64` - at: step.at || null
+- `tests/1424ze-movement-model-first-slice.test.mjs:67` - tracks.set(player.id
+- `tests/1424zf-the-database-test-path.test.mjs:14` - TEST_DATABASE_URL: postgres://postgres:suite@localhost:5432/suite
+- `tests/1424zf-the-database-test-path.test.mjs:15` - node --test tests/db
+- `tests/1424zf-the-database-test-path.test.mjs:16` - if [ "$skipped" != "0" ]; then echo "REFUSING
+- `tests/1424zf-the-database-test-path.test.mjs:17` - timeout-minutes: 15
+- `tests/1424zf-the-database-test-path.test.mjs:22` - async acceptPosition(id, city, x, z, maxSpeed, opts) {
+- `tests/1424zf-the-database-test-path.test.mjs:23` - 'wrong-city' : 'city-change'
+- `tests/1424zf-the-database-test-path.test.mjs:27` - want=$(echo "$files" | wc -l)
+- `tests/1424zf-the-database-test-path.test.mjs:28` - if [ "$ran" != "$want" ]
+- `tests/1424zf-the-database-test-path.test.mjs:29` - ran=$ran of $want file(s)
+- `tests/1424zf-the-database-test-path.test.mjs:32` - for f in $files; do
+- `tests/1424zf-the-database-test-path.test.mjs:33` - timeout 240 node --test "$f" 2>&1 | tee
+- `tests/1424zf-the-database-test-path.test.mjs:34` - ran=$ran of $want
+- `tests/1424zg-dm-purge-failure-is-a-code.test.mjs:87` - timeout exceeded when trying to connect
+- `tests/1424zg-dm-purge-failure-is-a-code.test.mjs:88` - Connection terminated due to connection timeout
+- `tests/1425-ludo-payout-once.test.mjs:37` - 25 vs a person, 10 vs the computer
+- `tests/1425-ludo-payout-once.test.mjs:45` - g.status !== 'finished'
+- `tests/1425-ludo-payout-once.test.mjs:46` - g.rewarded
+- `tests/1425-ludo-payout-once.test.mjs:47` - paying.has(g.id)
+- `tests/1425-ludo-payout-once.test.mjs:48` - paying.add(g.id)
+- `tests/1425-ludo-payout-once.test.mjs:49` - finally { paying.delete(g.id); }
+- `tests/1425-ludo-payout-once.test.mjs:53` - if (!w || w.bot) { g.rewarded = true;
+- `tests/1425-ludo-payout-once.test.mjs:59` - g.rewarded = true
+- `tests/1425-ludo-payout-once.test.mjs:60` - and pays nothing
+- `tests/1425-ludo-payout-once.test.mjs:64` - g.players.some(p => p && p.bot) ? LUDO_WIN_COMPUTER : LUDO_WIN_HUMAN
+- `tests/1425-ludo-payout-once.test.mjs:68` - rewarded: true, reward: { pid: w.pid, points: value }
+- `tests/1425-ludo-payout-once.test.mjs:69` - store.payLudo(done, winner.id, value,
+- `tests/1425-ludo-payout-once.test.mjs:70` - store.payLudo(
+- `tests/1425-ludo-payout-once.test.mjs:75` - You won!' + (g.reward && g.reward.pid ? ' +' + g.reward.points + ' points' : '')
+- `tests/1426-freeze-beat-sound.test.mjs:29` - Musical statues: dance, then freeze the instant the beat stops
+- `tests/1426-freeze-beat-sound.test.mjs:33` - let freezeActx = null, freezeBeatIt = null, freezeSound = true;
+- `tests/1426-freeze-beat-sound.test.mjs:34` - const s = localStorage.getItem('lk_freeze_sound'); freezeSound = s == null ? true : s === '1';
+- `tests/1426-freeze-beat-sound.test.mjs:41` - if (!freezeSound || state.muted || freezeBeatIt) return;
+- `tests/1426-freeze-beat-sound.test.mjs:45` - freezeBeatStop()
+- `tests/1426zh-stamp-reachability.test.mjs:32` - CITIES.some(c => c[0] === city)
+- `tests/1426zh-stamp-reachability.test.mjs:33` - citySeenSince
+- `tests/1426zh-stamp-reachability.test.mjs:34` - LANDMARK_NAMES
+- `tests/1427-echo-countdown-stops-at-submit.test.mjs:35` - ' (submitted - waiting for ' + (names[1 - g.you] || 'the other dancer') + ')'
+- `tests/1427zh-gate-green-carries-skips.test.mjs:40` - VERDICT=INCOMPLETE
+- `tests/1431zh-return-needs-a-gap.test.mjs:48` - require('./return-gap.js')
+- `tests/1431zh-return-needs-a-gap.test.mjs:49` - returnedBefore = isReturn(
+- `tests/1431zh-return-needs-a-gap.test.mjs:51` - async lastSessionBefore(
+- `tests/1431zh-return-needs-a-gap.test.mjs:54` - COALESCE(ended_at, last_ping_at, started_at)
+- `tests/1433zh-session-goal-logged.test.mjs:28` - checkToken(player.token, req.headers.authorization)
+- `tests/1433zh-session-goal-logged.test.mjs:30` - store.markSessionGoal(player.id, SID_OF(req), field, goal)
+- `tests/1433zh-session-goal-logged.test.mjs:34` - const SESSION_GOALS = ['collect', 'stamp', 'chat', 'city', 'route']
+- `tests/1433zh-session-goal-logged.test.mjs:35` - !SESSION_GOALS.includes(goal)) return send(res, 400
+- `tests/1433zh-session-goal-logged.test.mjs:39` - hit(sessionGoalRate, player.id, Date.now(), 60000, 30)
+- `tests/1433zh-session-goal-logged.test.mjs:42` - matched: wrote
+- `tests/1433zh-session-goal-logged.test.mjs:43` - wrote ? 200 : 202
+- `tests/1433zh-session-goal-logged.test.mjs:46` - catch { failed = true;
+- `tests/1433zh-session-goal-logged.test.mjs:47` - if (failed) return send(res, 500
+- `tests/1433zh-session-goal-logged.test.mjs:51` - INSERT INTO
+- `tests/1433zh-session-goal-logged.test.mjs:52` - offered: 'goal_offered'
+- `tests/1433zh-session-goal-logged.test.mjs:53` - greeted: 'greeted_at'
+- `tests/1433zh-session-goal-logged.test.mjs:56` - function logSessionGoal(field, goal)
+- `tests/1433zh-session-goal-logged.test.mjs:57` - _sessGoalSent.has(k)
+- `tests/1433zh-session-goal-logged.test.mjs:58` - logSessionGoal(state._sessGoal ? 'changed' : 'offered', pick[0])
+- `tests/1433zh-session-goal-logged.test.mjs:59` - logSessionGoal('reached', key)
+- `tests/1433zh-session-goal-logged.test.mjs:60` - logSessionGoal('greeted', null)
+- `tests/1435zh-db-tls-pin.test.mjs:44` - require('./pg-ssl.js')
+- `tests/1435zh-db-tls-pin.test.mjs:45` - const ssl = sslFor(process.env)
+- `tests/1435zh-db-tls-pin.test.mjs:90` - db_tls: tlsMode(process.env)
+- `tests/1441zh-a-failing-sweep-is-visible.test.mjs:30` - sweepState.runs++; sweepState.lastOkAt = new Date().toISOString();
+- `tests/1441zh-a-failing-sweep-is-visible.test.mjs:33` - const sweepState = { runs: 0, failures: 0, lastOkAt: null, lastError: null };
+- `tests/1442zh-the-prune-timer-asks-the-store.test.mjs:23` - await pruneOnce({ query: store.pruneQuery, dryRun:
+- `tests/1442zh-the-prune-timer-asks-the-store.test.mjs:26` - pruneState.runs++; pruneState.lastOkAt = new Date().toISOString();
+- `tests/1442zh-the-prune-timer-asks-the-store.test.mjs:27` - pruneState.failures++; pruneState.lastError = dbErrorCode(e);
+- `tests/1442zh-the-prune-timer-asks-the-store.test.mjs:38` - async pruneQuery() { return { rows: [], rowCount: 0 }; }
+- `tests/1443zh-a-snapshot-is-not-a-prune-target.test.mjs:84` - dryRun: dryRun || !snapOk
+- `tests/1443zh-a-snapshot-is-not-a-prune-target.test.mjs:85` - snapOk = true
+- `tests/1443zh-a-snapshot-is-not-a-prune-target.test.mjs:86` - pruneState.degraded = !snapOk
+- `tests/1444zh-a-snapshot-restores-what-a-prune-deleted.test.mjs:139` - pg_dump --exclude-table="$1" "$2" | gzip -9
+- `tests/1444zh-a-snapshot-restores-what-a-prune-deleted.test.mjs:140` - 'pg_dump', SNAPSHOT_TABLE, connectionString
+- `tests/1445zh-the-prune-query-passes-its-parameters.test.mjs:21` - pruneQuery: makeQueryAccessor((q, p) => pool.query(q, p))
+- `tests/1445zh-the-prune-query-passes-its-parameters.test.mjs:25` - async pruneQuery() { return { rows: [], rowCount: 0 }; }
+- `tests/1445zh-the-prune-query-passes-its-parameters.test.mjs:29` - INSERT INTO ${SNAPSHOT_TABLE} (day, bytes, gz) VALUES ($1, $2, $3)
+- `tests/1445zh-the-prune-query-passes-its-parameters.test.mjs:30` - [day, bytes, gz],
+- `tests/1449zh-health-answers-when-the-database-does-not.test.mjs:59` - const db = await probeStorage({ query: store.pruneQuery });
+- `tests/1449zh-health-answers-when-the-database-does-not.test.mjs:65` - return send(res, healthStatus(db), { ok: true, ...shared,
+- `tests/1450zh-the-rig-exclusion-is-visible.test.mjs:59` - const operator = Boolean(OPERATOR_TOKEN) && str(req.headers, 'x-operator-token') === OPERATOR_TOKEN;
+- `tests/1450zh-the-rig-exclusion-is-visible.test.mjs:60` - rowsExcludedAsRig: operator ? await store.rigSplit().then((r) => rigSplitView(r)).catch(() => null) 
+- `tests/1450zh-the-rig-exclusion-is-visible.test.mjs:61` - rowsExcludedAsRig: null, note: 'counts unavailable
+- `tests/1450zh-the-rig-exclusion-is-visible.test.mjs:74` - async rigSplit() { const r = await pool.query(rigSplitSql()); return r.rows; }
+- `tests/1456zh-a-commit-message-matches-its-stat.test.mjs:111` - bash "$G/ops/deploy/commit-message-check.sh" "$SHA" "$REPO"
+- `tests/1456zh-a-commit-message-matches-its-stat.test.mjs:115` - [ "$CMC" != 0 ]; then block
+- `tests/1462ae-cold-arrival-load-sample.test.mjs:26` - if (state._tapSource === 'input-late') {
+- `tests/1462ae-cold-arrival-load-sample.test.mjs:31` - m.tapSource = 'input-late'; m.tTap = null;
+- `tests/1462ae-cold-arrival-load-sample.test.mjs:33` - state._loadSample = { city: state._loadSample.city, ms: state._loadSample.ms, tapMs: null, tapSource
+- `tests/1462ae-cold-arrival-load-sample.test.mjs:35` - state._loadSampleUsable = true;
+- `tests/1462ae-cold-arrival-load-sample.test.mjs:37` - if (state._firstGot) state._firstGot.load = 0;
+- `tests/1462ae-cold-arrival-load-sample.test.mjs:43` - if (m0 && m0.gen === cityLoadGen && !m0.tPlay && !m0.tapSource && state._tapSource) { m0.tapSource =
+- `tests/1462ae-cold-arrival-load-sample.test.mjs:48` - if (state._loadSample && !got.load && state._loadSampleUsable !== false) out.load = state._loadSampl
+- `tests/1462ae-cold-arrival-load-sample.test.mjs:54` - const usable = next.tapSource === 'input' || next.tapSource === 'input-late' || next.tapSource === '
+- `tests/1462af-a-local-session-says-so.test.mjs:22` - state.account = { playerId: null, token: null, name, district, look };
+- `tests/1462af-a-local-session-says-so.test.mjs:23` - state.apiDown = true;
+- `tests/1462af-a-local-session-says-so.test.mjs:43` - addEventListener('online', () => { set(false); state.apiDown = false;
+- `tests/1462af-a-local-session-says-so.test.mjs:44` - if (!document.hidden) { set(navigator.onLine === false || state.apiDown === true); pollWorld(); }
+- `tests/1462af-a-local-session-says-so.test.mjs:50` - bar.textContent = 'You are offline. Reconnecting...'
+- `tests/1462as-card-marks-have-a-column.test.mjs:45` - ADD COLUMN IF NOT EXISTS
+- `tests/1462as-card-marks-have-a-column.test.mjs:46` - ADD COLUMN IF NOT EXISTS
+- `tests/1462as-card-marks-have-a-column.test.mjs:52` - { next_thing_seen: 1, next_thing_tapped: 1, next_thing_go_failed: 1 }[field]
+- `tests/1462at-vocabularies-match.test.mjs:29` - String(body.emote || '') === 'none') { emotes.delete
+- `tests/1462b-next-thing-clears-the-lane.test.mjs:94` - var(--world-actions-height
+- `tests/1462b-next-thing-clears-the-lane.test.mjs:115` - var(--next-thing-height
+- `tests/1462b-next-thing-clears-the-lane.test.mjs:128` - --next-thing-height
+- `tests/1462b-next-thing-clears-the-lane.test.mjs:129` - new ResizeObserver(
+- `tests/1462b-next-thing-clears-the-lane.test.mjs:130` - removeProperty('--next-thing-height')
+- `tests/1462b-next-thing-clears-the-lane.test.mjs:142` - var(--world-actions-height
+- `tests/1462c-next-thing-once-per-day.test.mjs:26` - nextThingAlreadyShown(v)
+- `tests/1462c-next-thing-once-per-day.test.mjs:27` - state._nextThingShown[v] || nextThingAlreadyShown(v)
+- `tests/1462e-next-thing-go-counts.test.mjs:120` - ' + id + '
+- `tests/1462j-next-thing-idle-trigger.test.mjs:92` - nextThingAlreadyShown('idle')
+- `tests/1462j-next-thing-idle-trigger.test.mjs:93` - showNextThing('close')
+- `tests/1462k-card-and-pill-agree.test.mjs:43` - traveler: 'city'
+- `tests/1462k-card-and-pill-agree.test.mjs:48` - if (state._nextThingUp) { el.hidden = true; return; }
+- `tests/1462k-card-and-pill-agree.test.mjs:50` - state._nextThingUp = true
+- `tests/1462k-card-and-pill-agree.test.mjs:52` - state._nextThingUp = false
+- `tests/1462k-card-and-pill-agree.test.mjs:59` - state._nextThingUp = true
+- `tests/1462k-card-and-pill-agree.test.mjs:61` - el.hidden = false
+- `tests/1462k-card-and-pill-agree.test.mjs:63` - if (!c || c.hidden) hideNextThing();
+- `tests/1462k-card-and-pill-agree.test.mjs:88` - landmarkMetres(player.x, player.z)
+- `tests/1462l-cdp-joins-are-marked.test.mjs:23` - import { markHeaders } from './mark.mjs'
+- `tests/1462l-cdp-joins-are-marked.test.mjs:24` - Network.setExtraHTTPHeaders
+- `tests/1462l-cdp-joins-are-marked.test.mjs:25` - markHeaders(tag)
+- `tests/1462l-cdp-joins-are-marked.test.mjs:30` - throw new Error('markHeaders: a rig must name itself
+- `tests/1462l-cdp-joins-are-marked.test.mjs:31` - no rig key at
+- `tests/1462l-cdp-joins-are-marked.test.mjs:36` - the cohort filter is only as good as the marker
+- `tests/1462l-cdp-joins-are-marked.test.mjs:40` - A CDP DRIVER IS A RIG
+- `tests/1462l-cdp-joins-are-marked.test.mjs:47` - test_marker IS NULL
+- `tests/1462l-cdp-joins-are-marked.test.mjs:48` - HeadlessChrome
+- `tests/1463-stamp-fail-says-so.test.mjs:29` - if (e && e.status)
+- `tests/1463-stamp-fail-says-so.test.mjs:30` - state._stampPending = nextPending(pend() ? pend().tries : 0, city)
+- `tests/1463-stamp-fail-says-so.test.mjs:31` - refuse('Not saved - your stamp did not reach the server.
+- `tests/1463-stamp-fail-says-so.test.mjs:32` - if (shouldTell(tries)) refuse(
+- `tests/1463-stamp-fail-says-so.test.mjs:36` - if (other) { const onm = (LANDMARK_NAMES[other] || other); refuse(
+- `tests/1463-stamp-fail-says-so.test.mjs:41` - if (e && e.status) { if (pend()) state._stampPending = null; return; }
+- `tests/1463-stamp-fail-says-so.test.mjs:44` - if (state._stampPending) { try { retryPendingStamp(); }
+- `tests/1463-stamp-fail-says-so.test.mjs:46` - retryPendingStamp()
+- `tests/1463-stamp-fail-says-so.test.mjs:47` - state._collectPaused = false
+- `tests/1463-stamp-fail-says-so.test.mjs:50` - if (!p || stampRetry ||
+- `tests/1463-stamp-fail-says-so.test.mjs:51` - stampRetry = claimStamp(p.city).finally(
+- `tests/1463-stamp-fail-says-so.test.mjs:52` - if (pend()) state._stampPending = null;
+- `tests/1463-stamp-fail-says-so.test.mjs:53` - if (pend()) state._stampPending = null;
+- `tests/1463-stamp-fail-says-so.test.mjs:56` - if (aw && card && !card.hidden)
+- `tests/1463-stamp-fail-says-so.test.mjs:57` - else pushToast('+' + r.awarded + ' points
+- `tests/1463-stamp-fail-says-so.test.mjs:58` - Number(r.awarded) > 0
+- `tests/1463-stamp-fail-says-so.test.mjs:61` - if (r.stampsEver === 1 && Number(r.awarded) > 0 && !state._remember)
+- `tests/1463-stamp-fail-says-so.test.mjs:62` - localMap.clearStampedLandmark()
+- `tests/1463b-collect-credit-does-not-survive.test.mjs:24` - setPoints(state.points + p.type.points)
+- `tests/1463b-collect-credit-does-not-survive.test.mjs:25` - p.slot === null && !!state.account
+- `tests/1463b-collect-credit-does-not-survive.test.mjs:33` - if (!okSync && account === state.account && c && c.seq === collectSeq
+- `tests/1463b-collect-credit-does-not-survive.test.mjs:34` - setPoints(Math.max(0, state.points - c.points))
+- `tests/1463b-collect-credit-does-not-survive.test.mjs:35` - !(collectSeq < (state._collectApplied || 0))
+- `tests/1464-share-views.test.mjs:20` - ALTER TABLE share_cards ADD COLUMN IF NOT EXISTS page_views int not null default 0, ADD COLUMN IF NO
+- `tests/1464-share-views.test.mjs:34` - shareViewWrites.ok++
+- `tests/1464-share-views.test.mjs:35` - shareViewWrites.failed++
+- `tests/1464-share-views.test.mjs:36` - const shareViewWrites = { ok: 0, failed: 0 };
+- `tests/1464-share-views.test.mjs:37` - ipHashWrites, shareViewWrites, joinRefusalWrites,
+- `tests/1464-share-views.test.mjs:45` - if (!card) return isImg
+- `tests/1464-share-views.test.mjs:46` - if (isImg) {
+- `tests/1464-share-views.test.mjs:47` - if (req.method === 'GET') store.countShareView(card.id, isImg ? 'image' : 'page').catch(() => {});
+- `tests/1464-share-views.test.mjs:52` - async countShareView() {
+- `tests/1465-goal-pill-off-by-default.test.mjs:30` - if (prefGet('goalpill', 'off') !== 'on') { if (!el.hidden) el.hidden = true; if (el.textContent) el.
+- `tests/1465-goal-pill-off-by-default.test.mjs:36` - if (el.textContent) el.textContent = ''
+- `tests/1465-goal-pill-off-by-default.test.mjs:39` - prefGet('goalpill', 'off')
+- `tests/1465-goal-pill-off-by-default.test.mjs:42` - <button id="st-pill" aria-pressed="false" aria-label="Show the goal pill">Off</button>
+- `tests/1465-goal-pill-off-by-default.test.mjs:43` - <b>Goal pill</b>
+- `tests/1465-goal-pill-off-by-default.test.mjs:44` - gb.onclick = () => { prefSet('goalpill'
+- `tests/1465-goal-pill-off-by-default.test.mjs:45` - $('st-pill'); if (gb) { const on = prefGet('goalpill', 'off') === 'on'; gb.textContent = on ? 'On' :
+- `tests/1465-goal-pill-off-by-default.test.mjs:48` - function missionStep(
+- `tests/1465-goal-pill-off-by-default.test.mjs:49` - function openTravelAt(
+- `tests/1465-goal-pill-off-by-default.test.mjs:50` - function bumpGoal(
+- `tests/1466-share-is-what-it-says.test.mjs:22` - b.textContent = 'Share this card'
+- `tests/1466-share-is-what-it-says.test.mjs:25` - try { setPanel('none'); } catch (e) {} shareCard(); });
+- `tests/1466-share-is-what-it-says.test.mjs:26` - reopenStampCard
+- `tests/1466-share-is-what-it-says.test.mjs:31` - if (av0) av0.visible = true;
+- `tests/1466-share-is-what-it-says.test.mjs:32` - await api('/share'
+- `tests/1466-share-is-what-it-says.test.mjs:35` - <button type="button" id="la-share-btn" class="lk-btn">Share this</button>
+- `tests/1466-share-is-what-it-says.test.mjs:37` - id="la-close" class="lk-btn lk-btn-ghost"
+- `tests/1466-share-is-what-it-says.test.mjs:40` - id="la-leave-btn"
+- `tests/1466b-share-block-scope.test.mjs:68` - R.render(S, cam2)
+- `tests/1469-a-failed-mark-still-pays-and-says-so.test.mjs:63` - unhandledRejection
+- `tests/1469-a-failed-mark-still-pays-and-says-so.test.mjs:87` - const funnelWrites = { ok: 0, failed: 0, lastError: null, lastErrorAt: null }
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:35` - p.alive = true;
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:36` - p.model.visible = true;
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:37` - p.label.el.style.display = 'block'
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:59` - restorePickup(p);
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:61` - state._collectHoldUntil = Date.now() + COLLECT_RESTORE_MS;
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:77` - state._collectHoldUntil = Date.now() + COLLECT_RESTORE_MS;
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:78` - restorePickup(p);
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:83` - Date.now() < (state._collectHoldUntil || 0)
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:86` - state._collectPaused = true;
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:98` - state._collectPaused = true;
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:99` - state._collectHoldUntil = Date.now() + COLLECT_RESTORE_MS;
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:111` - if (st === 410) {
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:113` - else if (!st) {
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:115` - refuse('Not saved - you are offline. Try again when you are back.', 'collect');
+- `tests/1470-a-refused-collect-puts-the-gem-back.test.mjs:116` - restorePickup(p);
+- `tests/1472b-comments-name-the-element.test.mjs:26` - id="first-goal"
+- `tests/1472b-comments-name-the-element.test.mjs:36` - if (state._nextThingUp) { el.hidden = true; return; }
+- `tests/1472b-comments-name-the-element.test.mjs:37` - prefGet('goalpill', 'off') !== 'on'
+- `tests/1472b-comments-name-the-element.test.mjs:38` - const el = $('first-goal')
+- `tests/1472b-comments-name-the-element.test.mjs:42` - #landmark-hint
+- `tests/1472b-comments-name-the-element.test.mjs:43` - #first-goal
+- `tests/1472b-comments-name-the-element.test.mjs:44` - state._nextThingUp) { el.hidden = true; return; }
+- `tests/1476-a-failed-collect-says-nothing-until-the-resync-answers.test.mjs:46` - restorePickup(p)
+- `tests/1476-a-failed-collect-says-nothing-until-the-resync-answers.test.mjs:47` - state._collectHoldUntil = Date.now() + COLLECT_RESTORE_MS
+- `tests/1476-a-failed-collect-says-nothing-until-the-resync-answers.test.mjs:48` - state._collectUnconfirmed = { seq: collectSeq, before: prePoints, points:
+- `tests/1476-a-failed-collect-says-nothing-until-the-resync-answers.test.mjs:59` - if (!okSync) refuse('Could not confirm that one. Try again in a moment.', 'collect')
+- `tests/1476-a-failed-collect-says-nothing-until-the-resync-answers.test.mjs:60` - const paid = u.points == null ? state.points > u.before : state.points >= u.before + u.points;
+- `tests/1476-a-failed-collect-says-nothing-until-the-resync-answers.test.mjs:61` - if (!paid) refuse('Not saved - that one did not go through. Try again in a moment.', 'collect')
+- `tests/1476-a-failed-collect-says-nothing-until-the-resync-answers.test.mjs:75` - await api(
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:31` - void v.changed;
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:46` - UPDATE players SET streak=$2, last_day=$3 WHERE id=$1
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:66` - const k = keptDay(player.streak, player.lastDay, keptToday, goalDayKept(dayRow));
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:67` - dayRow = await store.dayRow(player.id, keptToday)
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:69` - const keptToday = dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000);
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:70` - streak: streakNow != null ? streakNow :
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:71` - const { visitStreak, keptDay, dayOf, goalDayKept } = require('./streak');
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:82` - Object.keys(n).some(
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:83` - id="streak-pill" hidden title="Days in a row you finished a goal"
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:111` - #streak-pill.lk-pill-open::before { background: transparent; box-shadow: none; }
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:117` - keptDay: player.lastDay || null
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:118` - streak: streakNow != null ? streakNow : (Number(player.streak) || 0), keptDay: keptDayNow != null ? 
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:119` - keptDay: player.lastDay || null, today }
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:122` - keptDay: keptDayNow != null ? keptDayNow : (player.lastDay || null), today: todayNow || dayOf(
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:123` - const k = state._keptDay, t = state._todayDay;
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:129` - if (known && k === t) return true;
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:130` - const fresh = _keptOptimisticAt && Date.now() - _keptOptimisticAt < KEPT_OPTIMISTIC_MS;
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:131` - function keptTodayNow() {
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:132` - if (st) refuseCollectCredit();
+- `tests/1477b-the-wire-that-moves-the-streak.test.mjs:133` - sp.classList.toggle('lk-pill-open', !keptTodayNow())
+- `tests/1480-the-day-is-kept-by-what-the-server-saw.test.mjs:84` - and the streak
+- `tests/1481-the-day-the-goals-belong-to.test.mjs:45` - function goalDay() { return goalDayFrom(state._todayDay); }
+- `tests/1494-the-state-map-names-every-piece-of-player-state.test.mjs:19` - never become (c)
+- `tests/1494-the-state-map-names-every-piece-of-player-state.test.mjs:36` - BADGE_DEFS[
+- `tests/1494-the-state-map-names-every-piece-of-player-state.test.mjs:56` - speedFor(body.veh)
+- `tests/1494-the-state-map-names-every-piece-of-player-state.test.mjs:57` - body.veh === 'plane'
+- `tests/1494-the-state-map-names-every-piece-of-player-state.test.mjs:58` - Number(player.tzOffset)
+- `tests/1494-the-state-map-names-every-piece-of-player-state.test.mjs:76` - facts.flew
+- `tests/1495-the-founder-number-is-the-lowest-free-one.test.mjs:18` - generate_series(1,1000) g WHERE NOT EXISTS (SELECT 1 FROM players p WHERE p.founder_no = g)
+- `tests/1495-the-founder-number-is-the-lowest-free-one.test.mjs:30` - const used = new Set(Object.values(data.players).map(q => q.founderNo).filter(Boolean)); let n = 1; 
+- `tests/1495-the-founder-number-is-the-lowest-free-one.test.mjs:36` - SELECT count(*)::int AS n FROM players WHERE founder_no IS NOT NULL AND test_marker IS NULL
+- `tests/1495-the-founder-number-is-the-lowest-free-one.test.mjs:38` - filter(p => p.founderNo && !p.testMarker)
+- `tests/1495-the-founder-number-is-the-lowest-free-one.test.mjs:43` - if (!n || n > 1000) { await c.query('COMMIT'); return null; }
+- `tests/1495-the-founder-number-is-the-lowest-free-one.test.mjs:48` - pg_advisory_xact_lock(hashtext('vagro-founder-no'))
+- `tests/1496-a-timezone-change-is-refused.test.mjs:73` - state._todayDay
+- `tests/1497-an-accepted-ping-carries-no-positionAccepted-key.test.mjs:46` - positionAccepted: false, at: step.at || null
+- `tests/1510-travel-goes-through-the-server.test.mjs:25` - if (!ok) { setPanel('none'); return false; }
+- `tests/1510-travel-goes-through-the-server.test.mjs:30` - post('/api/travel', { playerId: acc.playerId, to })
+- `tests/1510-travel-goes-through-the-server.test.mjs:31` - travel: token
+- `tests/1510-travel-goes-through-the-server.test.mjs:32` - journeySeconds
+- `tests/1510-travel-goes-through-the-server.test.mjs:33` - stillTravelling
+- `tests/1510-travel-goes-through-the-server.test.mjs:34` - state.city =
+- `tests/1510-travel-goes-through-the-server.test.mjs:42` - state.city = id
+- `tests/1510-travel-goes-through-the-server.test.mjs:43` - localStorage.setItem('lk.lastCity', id)
+- `tests/1510-travel-goes-through-the-server.test.mjs:44` - getItem('lk.lastCity')
+- `tests/1510-travel-goes-through-the-server.test.mjs:55` - lk.lastCity
+- `tests/1510-travel-goes-through-the-server.test.mjs:56` - state.city =
+- `tests/1510-travel-goes-through-the-server.test.mjs:68` - if (state._journeyPing) return;
+- `tests/1510-travel-goes-through-the-server.test.mjs:69` - adoptServerCity(at.city)
+- `tests/1510-travel-goes-through-the-server.test.mjs:71` - state._journeyPing = true
+- `tests/1510-travel-goes-through-the-server.test.mjs:72` - _journeyPing = false
+- `tests/1512-the-perf-row-belongs-to-the-token.test.mjs:17` - playerId: (state.account && state.account.playerId) || null
+- `tests/1512-the-perf-row-belongs-to-the-token.test.mjs:18` - headers.authorization = 'Bearer ' + state.account.token
+- `tests/1512-the-perf-row-belongs-to-the-token.test.mjs:23` - keepalive: true
+- `tests/1512-the-perf-row-belongs-to-the-token.test.mjs:34` - store.playerByToken(req.headers.authorization)
+- `tests/1512-the-perf-row-belongs-to-the-token.test.mjs:35` - body.playerId
+- `tests/1512-the-perf-row-belongs-to-the-token.test.mjs:36` - playerId: authedId
+- `tests/1512-the-perf-row-belongs-to-the-token.test.mjs:37` - playerByToken
+- `tests/1517-an-invite-is-a-journey.test.mjs:15` - async function
+- `tests/1517-an-invite-is-a-journey.test.mjs:19` - beginJourney(r.city
+- `tests/1517-an-invite-is-a-journey.test.mjs:20` - beginJourney
+- `tests/1517-an-invite-is-a-journey.test.mjs:21` - const loaded = await loadCity(r.city)
+- `tests/1517-an-invite-is-a-journey.test.mjs:27` - They were last in
+- `tests/1519-the-last-success-outlives-the-process.test.mjs:51` - recordLastSuccess('
+- `tests/1522-the-panel-draws-what-the-server-counted.test.mjs:12` - state._serverGoals = pr.goals
+- `tests/1522-the-panel-draws-what-the-server-counted.test.mjs:32` - Counted on the server
+- `tests/1523-the-star-asks-and-nobody-is-told-later.test.mjs:16` - /friend-request
+- `tests/1523-the-star-asks-and-nobody-is-told-later.test.mjs:17` - friendsSet(
+- `tests/1523-the-star-asks-and-nobody-is-told-later.test.mjs:18` - status === 'requested'
+- `tests/1523-the-star-asks-and-nobody-is-told-later.test.mjs:19` - status === 'friends' || r.status === 'already friends'
+- `tests/1523-the-star-asks-and-nobody-is-told-later.test.mjs:29` - friend-accept
+- `tests/1523-the-star-asks-and-nobody-is-told-later.test.mjs:32` - friend-request
+- `tests/1523-the-star-asks-and-nobody-is-told-later.test.mjs:34` - textContent = 'Starred'
+- `tests/1523-the-star-asks-and-nobody-is-told-later.test.mjs:35` - not a friend request, and the person listed was not told
+- `tests/1524-the-set-is-the-servers.test.mjs:28` - DAILY_GOALS.map
+- `tests/1524-the-set-is-the-servers.test.mjs:39` - if (goalsOffered().every(x => (s.n[x[0]] || 0) >= x[2]))
+- `tests/1524-the-set-is-the-servers.test.mjs:41` - for (const g of goalsOffered())
+- `tests/1524-the-set-is-the-servers.test.mjs:45` - (state._online || 1) >= 2 ? '' :
+- `tests/1524-the-set-is-the-servers.test.mjs:46` - a chat you send is still kept for the next player
+- `tests/1524-the-set-is-the-servers.test.mjs:47` - for fun.' + goalAloneNote();
+- `tests/1530-the-two-things-the-screen-showed.test.mjs:19` - function dayLabel(d)
+- `tests/1530-the-two-things-the-screen-showed.test.mjs:20` - Counted on the server for ' + dayLabel(srv.day)
+- `tests/1530-the-two-things-the-screen-showed.test.mjs:22` - const MONTHS = ['Jan'
+- `tests/1530-the-two-things-the-screen-showed.test.mjs:25` - className = 'lk-eyebrow'; sh.textContent = 'Starred'
+- `tests/1530-the-two-things-the-screen-showed.test.mjs:30` - the bundle is STALE
+- `tests/1530-the-two-things-the-screen-showed.test.mjs:31` - Fetch.fulfillRequest
+- `tests/1531-the-refusal-nobody-could-see.test.mjs:28` - refuse('Could not send that request. Try again.', 'friend')
+- `tests/1531-the-refusal-nobody-could-see.test.mjs:30` - refusalText(e, 'Could not send that request'), 'friend')
+- `tests/1531-the-refusal-nobody-could-see.test.mjs:36` - Saved on this device. This is not a friend request, and the person listed was not told.
+- `tests/1531-the-refusal-nobody-could-see.test.mjs:37` - row.append(dot, nm, rm)
+- `tests/1531-the-refusal-nobody-could-see.test.mjs:42` - has('capture')
+- `tests/1531-the-refusal-nobody-could-see.test.mjs:46` - __captureRoster
+- `tests/1531-the-refusal-nobody-could-see.test.mjs:47` - FRIEND_ANSWERS
+- `tests/1532-the-button-says-the-verb.test.mjs:18` - fb.textContent = 'Add friend'
+- `tests/1532-the-button-says-the-verb.test.mjs:20` - r.status === 'requested') { fb.textContent = 'Requested'
+- `tests/1532-the-button-says-the-verb.test.mjs:24` - api('/players/' + state.account.playerId + '/friends')
+- `tests/1532-the-button-says-the-verb.test.mjs:25` - for (const p of (d && d.outgoing) || []) map.set(p.id, 'requested')
+- `tests/1532-the-button-says-the-verb.test.mjs:26` - if (st === 'friend') b.textContent = '\u2605 Friend'
+- `tests/1532-the-button-says-the-verb.test.mjs:29` - const more = document.createElement('button'); more.type = 'button'; more.className = 'lk-mini lk-vm
+- `tests/1532-the-button-says-the-verb.test.mjs:30` - more.setAttribute('aria-expanded', 'false')
+- `tests/1532-the-button-says-the-verb.test.mjs:31` - extra.append(vb, rb)
+- `tests/1532-the-button-says-the-verb.test.mjs:34` - li.append(mb, more, extra)
+- `tests/1532-the-button-says-the-verb.test.mjs:35` - extra.append(fb)
+- `tests/1532-the-button-says-the-verb.test.mjs:37` - .lk-voice-list li.lk-vm{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto
+- `tests/1532-the-button-says-the-verb.test.mjs:38` - .lk-vm-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+- `tests/1532-the-button-says-the-verb.test.mjs:39` - .lk-vm-act{min-height:40px
+- `tests/1532-the-button-says-the-verb.test.mjs:40` - .lk-vm-more{min-width:40px;min-height:40px
+- `tests/1534-the-marker-never-sits-on-a-finished-row.test.mjs:24` - const feat = (state._dailyKey && state._dailyKeyDay === srv.day && srv.rows.some(r => r.key === stat
+- `tests/1534-the-marker-never-sits-on-a-finished-row.test.mjs:29` - const heldDone = !!(heldGoal && (Math.min(s.n[heldGoal[0]] || 0, heldGoal[2])) >= heldGoal[2]);
+- `tests/1534-the-marker-never-sits-on-a-finished-row.test.mjs:31` - const feat = (state._dailyKey && state._dailyKeyDay === s.day && !heldDone && offeredKeys.has(state.
+- `tests/1534-the-marker-never-sits-on-a-finished-row.test.mjs:47` - srv.rows.some(r => r.key === state._dailyKey && !r.done)
+- `tests/1535-the-link-claim-names-the-configured-chain.test.mjs:22` - message.startsWith('Vagro wallet link
+- `tests/1535-the-link-claim-names-the-configured-chain.test.mjs:23` - Elysium (99901)
+- `tests/1535-the-link-claim-names-the-configured-chain.test.mjs:29` - chainId: 99901
+- `tests/1535-the-link-claim-names-the-configured-chain.test.mjs:30` - chainName: 'Elysium'
+- `tests/1542-a-refusal-has-no-decorative-path.test.mjs:47` - pushToast(text, key, false, 'refusal')
+- `tests/1542-a-refusal-has-no-decorative-path.test.mjs:61` - function refuse(text, key) {
+- `tests/1549-the-offer-log-waits-for-the-token.test.mjs:81` - if (state._sessGoal !== pick[0]) { if (logSessionGoal(state._sessGoal ? 'changed' : 'offered', pick[
+- `tests/1561-ping-refusal-and-ack-are-recorded.test.mjs:19` - ADD COLUMN IF NOT EXISTS ping_refused int not null default 0, ADD COLUMN IF NOT EXISTS ping_acked_at
+- `tests/1561-ping-refusal-and-ack-are-recorded.test.mjs:25` - store.notePingRefused(player.id, SID_OF(req))
+- `tests/1561-ping-refusal-and-ack-are-recorded.test.mjs:32` - acked: 'ping_acked_at'
+- `tests/1561-ping-refusal-and-ack-are-recorded.test.mjs:33` - state._pingAckGen = g; state.apiDown = false; logSessionGoal('acked', null)
+- `tests/1562-collected-is-a-count-not-points.test.mjs:25` - mark('collected', Number(body.collected) || 0, Number(body.colseq) || 0)
+- `tests/1563-the-step-rides-with-the-mark.test.mjs:19` - ADD COLUMN IF NOT EXISTS step_at_move text, ADD COLUMN IF NOT EXISTS step_at_collect text, ADD COLUM
+- `tests/1563-the-step-rides-with-the-mark.test.mjs:41` - const STEPS = ['stamp', 'trail', 'collect', 'traveler', 'none']
+- `tests/1563-the-step-rides-with-the-mark.test.mjs:42` - if (/^step_/.test(field)) { if (goal !== null && !STEPS.includes(goal)) return send(res, 400, { erro
+- `tests/1563-the-step-rides-with-the-mark.test.mjs:47` - if (/^step_/.test(field)) return pool.query(`UPDATE funnel_sessions SET ${col}=$3 WHERE session_id=$
+- `tests/1563-the-step-rides-with-the-mark.test.mjs:49` - step_firstMoveMs: 'step_at_move'
+- `tests/1566-a-card-arrival-says-why.test.mjs:18` - + '&stamp=' + Math.floor(new Date(card.created_at).getTime() / 1000)
+- `tests/1566-a-card-arrival-says-why.test.mjs:23` - sessionStorage.setItem('vagro_cardstamp'
+- `tests/1566-a-card-arrival-says-why.test.mjs:25` - sessionStorage.removeItem('vagro_cardstamp')
+- `tests/1566-a-card-arrival-says-why.test.mjs:30` - 'Someone stamped this place'
+- `tests/1566-a-card-arrival-says-why.test.mjs:32` - mins < 1 ? 'just now'
+- `tests/1566-a-card-arrival-says-why.test.mjs:33` - setTimeout(() => { state._cardLine = 0;
+- `tests/1566-a-card-arrival-says-why.test.mjs:40` - if (state._cardLineShown) return;
+- `tests/1566-a-card-arrival-says-why.test.mjs:41` - if (state._cardLine > 0) {
+- `tests/1569-card-arrival-faces-landmark.test.mjs:22` - state._cardAimed = true;
+- `tests/1569-card-arrival-faces-landmark.test.mjs:23` - cam.yaw = bearingTo(worldData.landmarkBase.x, worldData.landmarkBase.z)
+- `tests/1569-card-arrival-faces-landmark.test.mjs:31` - let _inviteRef = '', _cardRef = ''
+- `tests/1571-collected-is-ordered-by-its-report.test.mjs:25` - collected_seq < $3
+- `tests/1571-collected-is-ordered-by-its-report.test.mjs:31` - OR ($3 = 0 AND collected_seq = 0)
+- `tests/1571-collected-is-ordered-by-its-report.test.mjs:32` - OR ($3 = 0 AND collected_seq = 0)
+- `tests/1571-collected-is-ordered-by-its-report.test.mjs:35` - const colseq = (state._colSeq = (state._colSeq || 0) + 1)
+- `tests/1571-collected-is-ordered-by-its-report.test.mjs:36` - collected: state._collected || 0, colseq, tz:
+- `tests/1571-collected-is-ordered-by-its-report.test.mjs:37` - mark('collected', Number(body.collected) || 0, Number(body.colseq) || 0)
+- `tests/1571-collected-is-ordered-by-its-report.test.mjs:38` - const mark = (k, v, sq) =>
+- `tests/1571-collected-is-ordered-by-its-report.test.mjs:41` - ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS collected_seq int not null default 0
+- `tests/1571-collected-is-ordered-by-its-report.test.mjs:44` - ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS collected_seq int not null default 0
+- `tests/1575-funnel-writes-are-counted.test.mjs:22` - const funnelWrites = { ok: 0, failed: 0, lastError: null, lastErrorAt: null };
+- `tests/1575-funnel-writes-are-counted.test.mjs:26` - funnelWrite(store.markArrival
+- `tests/1575-funnel-writes-are-counted.test.mjs:27` - funnelWrite(store.markSession
+- `tests/1575-funnel-writes-are-counted.test.mjs:28` - funnelWrites.failed++
+- `tests/1575-funnel-writes-are-counted.test.mjs:29` - funnelWrites.lastError = what +
+- `tests/1592b-the-wallet-switch-names-the-chain.test.mjs:11` - Could not switch the wallet to ' + CHAIN.chainName
+- `tests/393-frame-loop-guard.test.mjs:21` - if (worldData) {
+- `tests/393-frame-loop-guard.test.mjs:23` - if (worldData) {
+- `tests/393-frame-loop-guard.test.mjs:29` - updateRemotes(dtRaw)
+- `tests/393-frame-loop-guard.test.mjs:32` - Retry reloads this page
+- `tests/394-join-refusal.test.mjs:18` - catch (err) {
+- `tests/394-join-refusal.test.mjs:25` - showJoinRefusal(err.message)
+- `tests/394-join-refusal.test.mjs:26` - return false;
+- `tests/394-join-refusal.test.mjs:36` - id="ob-note"
+- `tests/394-join-refusal.test.mjs:37` - role="status"
+- `tests/394-join-refusal.test.mjs:38` - n.hidden = false
+- `tests/394-join-refusal.test.mjs:39` - textContent = 'Try again'
+- `tests/394-join-refusal.test.mjs:41` - finally { joining = false; refreshJoinBtn(); }
+- `tests/395-city-data-failure.test.mjs:26` - state._cityBusy = false
+- `tests/395-city-data-failure.test.mjs:27` - hideCityLoad()
+- `tests/395-city-data-failure.test.mjs:29` - You are still in
+- `tests/395-city-data-failure.test.mjs:30` - return false;
+- `tests/395-city-data-failure.test.mjs:33` - recordBuildFailure(err, id, 'loadCityBody')
+- `tests/395-city-data-failure.test.mjs:35` - scene.remove(worldData.group)
+- `tests/398-founder-badges-left.test.mjs:19` - async founderHighest() { const r = await pool.query('SELECT coalesce(max(founder_no),0)::int
+- `tests/398-founder-badges-left.test.mjs:20` - async founderHighest() { return Object.values(data.players).reduce
+- `tests/398-founder-badges-left.test.mjs:23` - founders: { claimed: Math.min(FOUNDER_CAP, await store.founderIssued())
+- `tests/398-founder-badges-left.test.mjs:27` - var left = typeof d.founders.left === 'number' ? d.founders.left : (cap - hi)
+- `tests/398-founder-badges-left.test.mjs:28` - left + ' numbered founder badges left.'
+- `tests/398-founder-badges-left.test.mjs:30` - async founderHeld() { const r = await pool.query('SELECT count(*)::int AS n FROM players WHERE found
+- `tests/398-founder-badges-left.test.mjs:31` - founders-n').textContent = c + ' / ' + cap
+- `tests/398-founder-badges-left.test.mjs:39` - `highest` is the highest number issued, kept as a high-water mark and NOT as the answer
+- `tests/398-founder-badges-left.test.mjs:42` - founder: fm.get(p.id) || null
+- `tests/399-city-count.test.mjs:24` - <p class="lk-sub">Thirty-seven cities. No account.
+- `tests/399-city-count.test.mjs:33` - public/index.html
+- `tests/399-city-count.test.mjs:34` - public/founder-card.js
+- `tests/399-city-count.test.mjs:35` - public/landing.html
+- `tests/399-city-count.test.mjs:36` - public/manifest.webmanifest
+- `tests/400-tap-marks.test.mjs:11` - if (s === 'play' && state.stage !== 'play')
+- `tests/400-tap-marks.test.mjs:12` - window.__playAt = Math.round(performance.now())
+- `tests/400-tap-marks.test.mjs:13` - state.stage = s;
+- `tests/400-tap-marks.test.mjs:18` - window.__revealAt = Math.round(performance.now())
+- `tests/400-tap-marks.test.mjs:21` - await _prebuild.p
+- `tests/400-tap-marks.test.mjs:22` - await _prebuild.p
+- `tests/400-tap-marks.test.mjs:25` - window.__earlyPlayAt = Math.round(performance.now())
+- `tests/405-join-refusal.test.mjs:16` - isJoinRefusal(err && err.status)
+- `tests/408-library-plan.test.mjs:29` - Characters
+- `tests/413-library-wiring.test.mjs:10` - _librarySpots = [];
+- `tests/413-library-wiring.test.mjs:12` - globalThis.__vagroLibrarySpots = _librarySpots
+- `tests/413-library-wiring.test.mjs:24` - globalThis.__vagroLibrarySpots
+- `tests/413-library-wiring.test.mjs:25` - if (gen !== _libGen) return;
+- `tests/413-library-wiring.test.mjs:26` - const parent = _libRoot = new Group();
+- `tests/413-library-wiring.test.mjs:27` - propCollider(world, o, pl)
+- `tests/413-library-wiring.test.mjs:29` - scene.add(parent)
+- `tests/413-library-wiring.test.mjs:30` - clearLibraryArt();
+- `tests/413-library-wiring.test.mjs:31` - function clearLibraryArt()
+- `tests/413-library-wiring.test.mjs:32` - for (const t of textures) t.dispose()
+- `tests/413-library-wiring.test.mjs:33` - groundAt ? groundAt(pl.x, pl.z) : 0
+- `tests/413-library-wiring.test.mjs:34` - clone(true)
+- `tests/413-library-wiring.test.mjs:35` - flattenToCity(o, LIBRARY_TINT, m.record)
+- `tests/413-library-wiring.test.mjs:36` - const LIBRARY_TINT = '#ffb066'
+- `tests/413-library-wiring.test.mjs:37` - TINT_EXEMPT_CATEGORIES
+- `tests/413-library-wiring.test.mjs:38` - new MeshBasicMaterial({ map: m.map || null
+- `tests/413-library-wiring.test.mjs:39` - if (useTint && !m.map) flat.color.multiply(useTint)
+- `tests/413-library-wiring.test.mjs:40` - maxTrianglesPerCity
+- `tests/413-library-wiring.test.mjs:41` - loadRest({ slice: [], rest: bgPool }, loadModel
+- `tests/413-library-wiring.test.mjs:42` - planCityArt(city, spots, plan, budget, view)
+- `tests/413-library-wiring.test.mjs:44` - propSpots.shift()
+- `tests/413-library-wiring.test.mjs:45` - .catch(e => {
+- `tests/446-join-referrer.test.mjs:32` - const referrer = referrerOf(req.headers, body, req.url)
+- `tests/446-join-referrer.test.mjs:33` - require('./join-referrer.js')
+- `tests/447-background-half.test.mjs:15` - loadRest({ slice: [], rest: bgPool }, loadModel, model =>
+- `tests/447-background-half.test.mjs:17` - placeBackgroundModel(model, spot,
+- `tests/447-background-half.test.mjs:25` - window.__libBgError = String((e && e.message) || e)
+- `tests/447-background-half.test.mjs:30` - window.__libBgResult = { loaded: res.loaded, failed:
+- `tests/447-background-half.test.mjs:31` - window.__libFailedWhy = failed.slice(0, 6)
+- `tests/447-background-half.test.mjs:33` - why: 'place: '
+- `tests/447-background-half.test.mjs:37` - window.__libBgResult = { loaded: res.loaded, failed: (res.failed || []).length, first: (res.failed |
+- `tests/447-background-half.test.mjs:39` - window.__libColliderFailed = String((e && e.message) || e)
+- `tests/448-landmark-collider.test.mjs:21` - const landmarkArrivalR = lr;
+- `tests/448-landmark-collider.test.mjs:22` - landmarkArrivalR: typeof landmarkArrivalR === 'number' ? landmarkArrivalR : 8,
+- `tests/448-landmark-collider.test.mjs:29` - const STAMP_RING = 1.5;
+- `tests/448-landmark-collider.test.mjs:30` - gapToBase(player.x, player.z, worldData && worldData.landmarkBase) <= STAMP_RING
+- `tests/448-landmark-collider.test.mjs:32` - const r = (worldData && worldData.landmarkArrivalR) || 0;
+- `tests/449-bg-place-seam.test.mjs:42` - placeBackgroundModel(model, spot, { parent, tint: LIBRARY_TINT, groundAt, flatten: flattenToCity })
+- `tests/450-pavement-spawn.test.mjs:43` - for (let d = 6.4; d <= 9.2; d += .4)
+- `tests/450-pavement-spawn.test.mjs:44` - if (onRoad(x, z)) continue;
+- `tests/450-pavement-spawn.test.mjs:62` - world.traverse(o => { if (o.isMesh && o.visible && o.geometry) scanMeshes.push
+- `tests/450-pavement-spawn.test.mjs:63` - if (!bb.intersectsBox(cb)) continue;
+- `tests/450-pavement-spawn.test.mjs:65` - const R = 2.5, gy = .62;
+- `tests/450-pavement-spawn.test.mjs:68` - const CAM_DIST = restingDistance(PROBE_FOV)
+- `tests/450-pavement-spawn.test.mjs:69` - full.spawnProbe = spawnProbe;
+- `tests/450-pavement-spawn.test.mjs:74` - state._spawnFrom = { x: sp0[0], z: sp0[1] }
+- `tests/450-pavement-spawn.test.mjs:75` - Math.hypot(player.x - from.x, player.z - from.z) < .8
+- `tests/450-pavement-spawn.test.mjs:76` - window.__spawnMoved = { from:
+- `tests/451-join-suspect.test.mjs:22` - ALTER TABLE players ADD COLUMN IF NOT EXISTS join_suspect text
+- `tests/451-join-suspect.test.mjs:24` - suspect = joinIsMarked ? null : automationReason(req.headers, { ua, tz: player.tzOffset, name: playe
+- `tests/451-join-suspect.test.mjs:25` - await store.setJoinSuspect(player.id, suspect)
+- `tests/451-join-suspect.test.mjs:30` - const isTestJoin = isTest || strongSuspect;
+- `tests/451-join-suspect.test.mjs:31` - const joinIsMarked = markerFor(
+- `tests/464-ping-suspect.test.mjs:16` - AND join_suspect IS NULL
+- `tests/464-ping-suspect.test.mjs:23` - automationReason(req.headers
+- `tests/464-ping-suspect.test.mjs:24` - setJoinSuspect(player.id
+- `tests/464-ping-suspect.test.mjs:25` - setTestMarker
+- `tests/464-ping-suspect.test.mjs:29` - markerFor(req.headers['x-vagro-test'], req.headers['user-agent'], req.headers['x-vagro-rig-key'], pr
+- `tests/464-ping-suspect.test.mjs:31` - if (why && !proved)
+- `tests/469-gate-timeout.test.mjs:30` - slow=${SLOW_SECS}s limit=${SUITE_TIMEOUT}s
+- `tests/469-gate-timeout.test.mjs:31` - suite=${SUITE_SECS}s limit=${SUITE_TIMEOUT}s
+- `tests/469-gate-timeout.test.mjs:32` - gate total: slow=${SLOW_SECS}s + suite=${SUITE_SECS}s
+- `tests/469-gate-timeout.test.mjs:34` - limit=${SUITE_TIMEOUT}s (${SUITE_LIMIT_SRC})
+- `tests/469-gate-timeout.test.mjs:35` - SUITE_LIMIT_SRC=$([ -n "${SUITE_TIMEOUT:-}" ] && echo env || echo default)
+- `tests/474-input-late.test.mjs:18` - try { window.__revealAt = Math.round(performance.now()); } catch (e) {}
+- `tests/474-input-late.test.mjs:22` - await _prebuild.p
+- `tests/474-input-late.test.mjs:23` - await _prebuild.p
+- `tests/474-input-late.test.mjs:27` - const late = !synthetic && own !== null && revealed && own > window.__revealAt;
+- `tests/474-input-late.test.mjs:29` - late ? 'input-late' : 'input'
+- `tests/474-input-late.test.mjs:32` - next.tapSource === 'input-late'
+- `tests/474-input-late.test.mjs:35` - ['input', 'input-late', 'synthetic', 'boot-replay'].includes(src)
+- `tests/475-welcome-trigger.test.mjs:38` - const STAMP_RING = 1.5;
+- `tests/475-welcome-trigger.test.mjs:39` - gapToBase(player.x, player.z, worldData && worldData.landmarkBase) <= STAMP_RING
+- `tests/475-welcome-trigger.test.mjs:98` - const p = standingPoint(x, z, r + 4);
+- `tests/475-welcome-trigger.test.mjs:100` - const standing = (x, z) => standingPoint(x, z, ringR)
+- `tests/480-echo-timing.test.mjs:72` - PING_RL_WIN = Number(process.env.PING_RL_WIN) || 10000, PING_RL_PLAYER = Math.max(5, Number(process.
+- `tests/481-fov-solve.test.mjs:20` - function baseFov() { return 55; }
+- `tests/481-fov-solve.test.mjs:23` - const fovT = baseFov() *
+- `tests/481-fov-solve.test.mjs:24` - cam.dist = restingDistance(baseFov())
+- `tests/481-fov-solve.test.mjs:25` - window.__camRest = restingDistanceInfo(baseFov())
+- `tests/481-fov-solve.test.mjs:48` - const PROBE_FOV = 55;
+- `tests/481-fov-solve.test.mjs:49` - const CAM_DIST = restingDistance(PROBE_FOV)
+- `tests/483-spots-generation.test.mjs:23` - const BUILD_GEN = (globalThis.__vagroBuildGen = (globalThis.__vagroBuildGen || 0) + 1);
+- `tests/483-spots-generation.test.mjs:25` - full.buildGen = BUILD_GEN;
+- `tests/483-spots-generation.test.mjs:26` - globalThis.__vagroLibrarySpotsGen = BUILD_GEN;
+- `tests/483-spots-generation.test.mjs:31` - const sameGen = !!world && world.buildGen !== undefined && world.buildGen === globalThis.__vagroLibr
+- `tests/483-spots-generation.test.mjs:34` - const spots = (sameCity && sameGen) ? published : [];
+- `tests/483-spots-generation.test.mjs:36` - if (sameCity && published.length && !sameGen) window.__libSpotsRefused = { want: (world && world.bui
+- `tests/484-stick-heading.test.mjs:74` - const shaped = shapeStick(e.clientX - joy.x0, e.clientY - joy.y0);
+- `tests/484-stick-heading.test.mjs:75` - joyKnob.style.transform = 'translate(' + shaped.x * 30 + 'px,' + shaped.y * 30 + 'px)'
+- `tests/485-one-clock.test.mjs:29` - state[key] = performance.now() - state._sessionT0;
+- `tests/485-one-clock.test.mjs:31` - state._sessionT0 = performance.now();
+- `tests/485-one-clock.test.mjs:36` - state._cityLoadMark = { id, t0: performance.now(), tPlay: 0, gen, tTap: state._tapT || null
+- `tests/485-one-clock.test.mjs:37` - mark.tPlay = performance.now();
+- `tests/485-one-clock.test.mjs:38` - const own = ev && typeof ev.timeStamp === 'number' && ev.timeStamp > 0 ? ev.timeStamp : null;
+- `tests/485-one-clock.test.mjs:39` - ms: Math.round(mark.tPlay - mark.t0), tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null
+- `tests/485-one-clock.test.mjs:44` - out.firstMoveMs = state._firstMoveMs;
+- `tests/485-one-clock.test.mjs:47` - const n = Math.round(Number(val));
+- `tests/485-one-clock.test.mjs:48` - Math.max(0, Math.min(600000, Math.round(Number(v))))
+- `tests/485-one-clock.test.mjs:51` - ## One ruler for durations
+- `tests/486-negative-durations.test.mjs:22` - const n = Math.round(Number(ms));
+- `tests/486-negative-durations.test.mjs:23` - if (!Number.isFinite(n) || n < 0) return;
+- `tests/486-negative-durations.test.mjs:27` - if (!Number.isFinite(n) || n < 0) return;
+- `tests/486-negative-durations.test.mjs:43` - const n = Math.round(Number(val));
+- `tests/486-negative-durations.test.mjs:47` - `progress.moved` is a date; `progress.firstMoveMs` is a duration.
+- `tests/486-negative-durations.test.mjs:48` - WITH sample(tbl, session_id, first_move_ms
+- `tests/486-negative-durations.test.mjs:49` - 'jumped', -5::int
+- `tests/486-negative-durations.test.mjs:50` - 'clean',  1200::int
+- `tests/486-negative-durations.test.mjs:51` - expected: exactly one row, session_id = 'jumped'
+- `tests/487-gate-bundle.test.mjs:19` - build_tree "$B/public"
+- `tests/487-gate-bundle.test.mjs:20` - build_tree "$V/public"
+- `tests/487-gate-bundle.test.mjs:23` - local B=/tmp/vagro-build-$$
+- `tests/487-gate-bundle.test.mjs:24` - local V=/tmp/vagro-build-$$
+- `tests/487-gate-bundle.test.mjs:28` - chunk hash includes the chunk's path
+- `tests/487-gate-bundle.test.mjs:32` - git archive HEAD public | tar -x -C "$V"
+- `tests/487-gate-bundle.test.mjs:36` - diff -rq -x preload.json "$V/public/dist" public/dist
+- `tests/487-gate-bundle.test.mjs:37` - the committed preload manifest does not list the chunks a fresh build produces
+- `tests/487-gate-bundle.test.mjs:38` - BLOCKED: the committed bundle is not what a fresh build of this commit produces. Either the bundle i
+- `tests/487-gate-bundle.test.mjs:39` - verify_dist || exit 1
+- `tests/487-gate-bundle.test.mjs:41` - git -C "$REPO" status --porcelain > /tmp/gate-dirty-$$.txt 2> /tmp/gate-dirty-$$.err
+- `tests/489-jump-cue.test.mjs:18` - chime([392, 587], .1, 'sine', { detune: (Math.random() * 2 - 1) * 12 });
+- `tests/489-jump-cue.test.mjs:25` - if (!d.fire) return;
+- `tests/489-jump-cue.test.mjs:29` - if (!d.fire) return;
+- `tests/489-jump-cue.test.mjs:33` - if (state.muted || lowData()) return;
+- `tests/489-jump-cue.test.mjs:35` - if (opts && opts.detune) o.detune.value = opts.detune;
+- `tests/489-jump-cue.test.mjs:41` - if (state.muted || lowData()) return null;
+- `tests/489-jump-cue.test.mjs:42` - const ac = audio();
+- `tests/489-jump-cue.test.mjs:43` - ac.state !== 'running') return null; return ac;
+- `tests/491-drop-cue.test.mjs:25` - chime([294, 392, 494], .26, 'sine');
+- `tests/491-drop-cue.test.mjs:32` - sfxDrop();
+- `tests/491-drop-cue.test.mjs:62` - [392, 587]
+- `tests/493-founder-cue.test.mjs:20` - chime([220, 277, 330, 415], .5, 'sine');
+- `tests/493-founder-cue.test.mjs:37` - state._founderCuePending = true;
+- `tests/493-founder-cue.test.mjs:39` - if (state.account === account && pr && 'founderCueFirst' in pr) { state._founderCuePending = false; 
+- `tests/493-founder-cue.test.mjs:40` - founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined
+- `tests/493-founder-cue.test.mjs:44` - async markProgressFirst(id, key) {
+- `tests/493-founder-cue.test.mjs:45` - WHERE id=$1 AND NOT (progress ? $2) RETURNING id
+- `tests/493-founder-cue.test.mjs:46` - return r.rowCount > 0;
+- `tests/493-founder-cue.test.mjs:47` - async markProgressFirst(id, key) { const p = data.players[id]
+- `tests/493-founder-cue.test.mjs:48` - if (body && body.founderCue) { founderCueAsked = true; try { founderCueFirst = await store.markProgr
+- `tests/493-founder-cue.test.mjs:49` - founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, streak: streakNow != null ? streak
+- `tests/496-prop-colliders.test.mjs:21` - window.__libColliderFailed
+- `tests/496-prop-colliders.test.mjs:34` - new Box3().setFromObject(o)
+- `tests/497-gate-tail-ps.test.mjs:30` - 1) return 1
+- `tests/497-gate-tail-ps.test.mjs:102` - remove /tmp/deploy-tail.pid
+- `tests/497-gate-tail-ps.test.mjs:104` - remove /tmp/deploy-tail.pid and run --resume again
+- `tests/497-gate-tail-ps.test.mjs:112` - errexit-safe on purpose
+- `tests/497-gate-tail-ps.test.mjs:135` - a=$(ps_ask "$p") || rc=$?
+- `tests/497-gate-tail-ps.test.mjs:146` - if [ "$FR" -ne 0 ]; then echo "BLOCKED: the sources-newer-than-bundle check could not run
+- `tests/497-gate-tail-ps.test.mjs:147` - if [ -n "$NEWER" ]
+- `tests/500-splash-cue.test.mjs:22` - const ac = sfxGate(); if (!ac) return;
+- `tests/500-splash-cue.test.mjs:27` - createBuffer(1, len, ac.sampleRate)
+- `tests/500-splash-cue.test.mjs:28` - f.type = 'bandpass'
+- `tests/500-splash-cue.test.mjs:29` - Math.floor(ac.sampleRate * .3)
+- `tests/500-splash-cue.test.mjs:30` - exponentialRampToValueAtTime(.0001, t + .28)
+- `tests/500-splash-cue.test.mjs:31` - .loop = true
+- `tests/500-splash-cue.test.mjs:38` - if (swimming) {
+- `tests/500-splash-cue.test.mjs:39` - sfxSplash();
+- `tests/501-badge-cue.test.mjs:45` - if (minted)
+- `tests/501-badge-cue.test.mjs:46` - claimedMap[b.id] = hash;
+- `tests/501-badge-cue.test.mjs:61` - if (ac.state !== 'running') return;
+- `tests/501-badge-cue.test.mjs:67` - chime([1247, 1483], .09, 'sine', { gain: gain });
+- `tests/501-badge-cue.test.mjs:111` - the first claim in a burst plays
+- `tests/501-badge-cue.test.mjs:114` - if (now - _badgeBurst.t > 10000) _badgeBurst.n = 0;
+- `tests/501-badge-cue.test.mjs:115` - burst rule is rig-only behaviour
+- `tests/503-join-shadow.test.mjs:29` - const JOIN_SHADOW_PER_MIN = Number(process.env.JOIN_SHADOW_PER_MIN) || 10;
+- `tests/503-join-shadow.test.mjs:32` - JOIN_SHADOW_PER_MIN, JOIN_SHADOW_PER_MIN * 60
+- `tests/503-join-shadow.test.mjs:33` - [JOIN_SHADOW]
+- `tests/503-join-shadow.test.mjs:35` - return send(res, 429
+- `tests/505-funnel-filter-drift.test.mjs:28` - ## Human filter
+- `tests/506-streak-cue.test.mjs:14` - chime([855, 1141], .12, 'sine')
+- `tests/508-first-nudge.test.mjs:13` - (Date.now() - state._fgT0) > 15000
+- `tests/508-first-nudge.test.mjs:15` - if (state._moved && state._fgT0 == null) state._fgT0 = Date.now();
+- `tests/508-first-nudge.test.mjs:21` - function hideMoveHint(remember)
+- `tests/508-first-nudge.test.mjs:26` - const fallbackDead = !!state._gemNudge || !!state._fgStamp || (state._collected || 0) >= 1;
+- `tests/508-first-nudge.test.mjs:27` - const canSpeak = () => {
+- `tests/512-fg-tick-starter.test.mjs:19` - if (state._fgTick) return;
+- `tests/512-fg-tick-starter.test.mjs:20` - setInterval(
+- `tests/512-fg-tick-starter.test.mjs:33` - _fgTickStart()
+- `tests/512-fg-tick-starter.test.mjs:38` - _fgTickStart()
+- `tests/512-fg-tick-starter.test.mjs:39` - setInterval(() => { try { syncFirstGoal(); } catch (e) {} }, 1000)
+- `tests/514-fg-clock-bounds.test.mjs:20` - state.panel !== 'none'
+- `tests/514-fg-clock-bounds.test.mjs:21` - !!state.journey
+- `tests/514-fg-clock-bounds.test.mjs:22` - !!state.transit
+- `tests/514-fg-clock-bounds.test.mjs:23` - state.stage !== 'play'
+- `tests/514-fg-clock-bounds.test.mjs:27` - clearInterval(state._fgTick); state._fgTick = 0;
+- `tests/514-fg-clock-bounds.test.mjs:28` - state._fgT0 = null;
+- `tests/514-fg-clock-bounds.test.mjs:32` - _fgTickStart()
+- `tests/514-fg-clock-bounds.test.mjs:33` - !state._gemNudge && !state._fgStamp && !(state._collected || 0)
+- `tests/514-fg-clock-bounds.test.mjs:38` - state._fgT0 = null
+- `tests/516-invite-attribution.test.mjs:35` - function inviteRefCapture()
+- `tests/516-invite-attribution.test.mjs:36` - location.search
+- `tests/516-invite-attribution.test.mjs:37` - sessionStorage.setItem('vagro_invite'
+- `tests/516-invite-attribution.test.mjs:41` - invite: _inviteLinkCode || ''
+- `tests/516-invite-attribution.test.mjs:46` - inviteRefCapture()
+- `tests/517-invite-sending-end.test.mjs:17` - '&ref=' + encodeURIComponent(state.account.playerId)
+- `tests/517-invite-sending-end.test.mjs:18` - ?invite=' + encodeURIComponent(r.code)
+- `tests/517-invite-sending-end.test.mjs:21` - document.querySelectorAll('a[href="/play"]')
+- `tests/517-invite-sending-end.test.mjs:22` - a.setAttribute('href','/play'+q)
+- `tests/517-invite-sending-end.test.mjs:25` - String(qs.get('ref') || '')
+- `tests/517-invite-sending-end.test.mjs:26` - invite: _inviteLinkCode || ''
+- `tests/519-invite-cue.test.mjs:14` - chime([659, 988], .1, 'sine', { gain: .13 })
+- `tests/519-invite-cue.test.mjs:20` - inviteSet('invite-code', r.code)
+- `tests/519-invite-cue.test.mjs:21` - _inviteLink =
+- `tests/519-invite-cue.test.mjs:24` - function safeSfx(fn)
+- `tests/520-fitting-cue.test.mjs:13` - chime([587, 784], .09, 'sine', { gain: .12 })
+- `tests/520-fitting-cue.test.mjs:19` - clothingAction.onclick
+- `tests/520-fitting-cue.test.mjs:20` - setPanel('look')
+- `tests/521-camera-follow.test.mjs:22` - const dtRaw = Math.min(.25, (t - lastT) / 1000 || .016), dt = Math.min(.05, dtRaw);
+- `tests/521-camera-follow.test.mjs:23` - updateCamera(dt);
+- `tests/521-camera-follow.test.mjs:29` - const _dx = cam.target.x - player.x, _dy = cam.target.y - ay, _dz = cam.target.z - player.z, _d = Ma
+- `tests/521-camera-follow.test.mjs:30` - if (_d > 3) { const _k = 3 / _d; cam.target.set(player.x + _dx * _k, ay + _dy * _k, player.z + _dz *
+- `tests/521-camera-follow.test.mjs:33` - cam.target.set(player.x, 3 + (player.alt || 0), 380);
+- `tests/521-camera-follow.test.mjs:45` - cam.dist = restingDistance(baseFov())
+- `tests/522-get-in-sticky.test.mjs:19` - if (!p || player.pk === p || parkedBusy(p)) return null;
+- `tests/522-get-in-sticky.test.mjs:20` - if (Math.hypot(p.bx - player.x, p.bz - player.z) >= 4.6) return null;
+- `tests/522-get-in-sticky.test.mjs:23` - const p = nearestParked() || stickyParked(); if (p) _parkOffer = p;
+- `tests/522-get-in-sticky.test.mjs:24` - if (p) { b.style.display = ''; b.textContent = 'Get in: '
+- `tests/522-get-in-sticky.test.mjs:27` - const p = nearestParked() || stickyParked();
+- `tests/522-get-in-sticky.test.mjs:28` - 'No vehicle within reach. Step closer to one and try again.'
+- `tests/522-get-in-sticky.test.mjs:32` - function releaseParked(nextKind) {
+- `tests/523-brand-at-load.test.mjs:14` - const _b = $('brand-city'); if (_b) _b.textContent =
+- `tests/523-brand-at-load.test.mjs:15` - brandCityName(id)
+- `tests/524-parked-local.test.mjs:17` - const available=p=>!parkedBusy(p);
+- `tests/524-parked-local.test.mjs:22` - function buildParked() {
+- `tests/524-parked-local.test.mjs:23` - parkAirportAircraft();
+- `tests/524-parked-local.test.mjs:26` - function loseParkedClaim(
+- `tests/525-review-fixes.test.mjs:22` - 1 - Math.exp(-dt * 8)
+- `tests/525-review-fixes.test.mjs:47` - if (!parked.includes(p)) return null;
+- `tests/525-review-fixes.test.mjs:48` - Math.hypot(p.bx - player.x, p.bz - player.z) >= 4.6
+- `tests/525-review-fixes.test.mjs:53` - function brandCityName(id) {
+- `tests/525-review-fixes.test.mjs:54` - if (_b) _b.textContent = brandCityName(id); if (_b) syncDistrictTag();
+- `tests/525-review-fixes.test.mjs:55` - $('brand-city').textContent = brandCityName(id); syncDistrictTag();
+- `tests/526-chip-at-arrival.test.mjs:28` - lh.hidden = false; lh.classList.remove('is-share');
+- `tests/526-chip-at-arrival.test.mjs:29` - if (stampedHere) { lh.hidden = false;
+- `tests/527-surfaces-agree.test.mjs:20` - if (!p) { refuse('No vehicle within reach. Step closer to one and try again.', 'park'); return; }
+- `tests/527-surfaces-agree.test.mjs:25` - for(const q of vehicles())
+- `tests/527-surfaces-agree.test.mjs:29` - vehicleNote.hidden=!vehicles().some(q=>q.leftHere)
+- `tests/527-surfaces-agree.test.mjs:33` - parked.includes(p)
+- `tests/529-arrival-camera.test.mjs:30` - camera.position.set(cam.target.x - Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, 
+- `tests/529-arrival-camera.test.mjs:32` - camera.position.lerp(_v, 1 - Math.exp(-dt * (camera.position.distanceTo(_v) > 6 ? 5 : 8)))
+- `tests/530-occlusion-on-foot.test.mjs:19` - if (vk && worldData.group)
+- `tests/530-occlusion-on-foot.test.mjs:20` - its own top has to be at least .6 m above the point the ray is aimed at
+- `tests/530-occlusion-on-foot.test.mjs:21` - _cr.intersectObject(worldData.group, true)
+- `tests/530-occlusion-on-foot.test.mjs:22` - occXrayOn(player.veh);
+- `tests/530-occlusion-on-foot.test.mjs:23` - cam._visibleOccWait = (cam._visibleOccWait || 0) - dt;
+- `tests/530-occlusion-on-foot.test.mjs:24` - cam._visibleOccWait = .15
+- `tests/530-occlusion-on-foot.test.mjs:26` - camera.position.lerp(_v, 1 - Math.exp(-dt * (camera.position.distanceTo(_v) > 6 ? 5 : 8)))
+- `tests/531-remotes-dt.test.mjs:18` - const e = 1 - Math.exp(-dt * k);
+- `tests/531-remotes-dt.test.mjs:19` - g.position.x += dx * e; g.position.z += dz * e;
+- `tests/531-remotes-dt.test.mjs:21` - updateRemotes(dtRaw);
+- `tests/531-remotes-dt.test.mjs:22` - const dtRaw = Math.min(.25, (t - lastT) / 1000 || .016), dt = Math.min(.05, dtRaw);
+- `tests/531-remotes-dt.test.mjs:24` - const n = Math.min(3, Math.ceil(dt / .02)), h = dt / n; for (let i = 0; i < n; i++) updatePlayer(h);
+- `tests/532-arrival-pose.test.mjs:21` - arrive: [ax2, az2 + 8], yaw: Math.PI
+- `tests/532-arrival-pose.test.mjs:25` - [['plane', 0, 7.5, Math.PI / 2]
+- `tests/532-arrival-pose.test.mjs:28` - Math.hypot(p.bx - player.x, p.bz - player.z) >= 4.6
+- `tests/539-panel-cue.test.mjs:13` - function sfxPanel(open)
+- `tests/539-panel-cue.test.mjs:16` - if (state.muted || lowData()) return
+- `tests/539-panel-cue.test.mjs:17` - const ac = audio(); if (!ac || ac.state !== 'running') return
+- `tests/539-panel-cue.test.mjs:21` - sfxPanel(state.panel !== 'none')
+- `tests/539-panel-cue.test.mjs:69` - try { sfxPanel(open); }
+- `tests/539-panel-cue.test.mjs:70` - if (t - _panelAt < .12 && open === _panelDir) return; _panelAt = t; _panelDir = open;
+- `tests/540-chat-recv-cue.test.mjs:22` - const ac = sfxGate()
+- `tests/540-chat-recv-cue.test.mjs:23` - _recvAt < .8
+- `tests/540-chat-recv-cue.test.mjs:26` - const fromOthers = ms.filter(m => m.sender !== state.account.playerId).length
+- `tests/540-chat-recv-cue.test.mjs:27` - if (fromOthers) sfxRecv();
+- `tests/540-chat-recv-cue.test.mjs:51` - if (!mine && CHAT.filled) { try { sfxRecv(); } catch (e) {} }
+- `tests/540-chat-recv-cue.test.mjs:52` - filled: false };
+- `tests/540-chat-recv-cue.test.mjs:53` - CHAT.filled = true;
+- `tests/541-card-attribution.test.mjs:36` - '&card=' + encodeURIComponent(card.id)
+- `tests/541-card-attribution.test.mjs:40` - sessionStorage.setItem('vagro_card'
+- `tests/542-mute-cue.test.mjs:24` - if (lowData()) return
+- `tests/542-mute-cue.test.mjs:25` - const ac = audio(); if (!ac || ac.state !== 'running') return
+- `tests/542-mute-cue.test.mjs:26` - state.muted ||
+- `tests/542-mute-cue.test.mjs:32` - $('st-sound').onclick = () => { $('btn-mute').onclick();
+- `tests/543-card-validation.test.mjs:25` - /^[A-Za-z0-9_-]{1,32}$/.test(cid)
+- `tests/543-card-validation.test.mjs:26` - await store.getShareCard(cid)
+- `tests/543-card-validation.test.mjs:27` - body.card = ''
+- `tests/543-card-validation.test.mjs:40` - if (cv) { _cardRef = cv; _inviteRef = '';
+- `tests/543-card-validation.test.mjs:41` - if (v) { _inviteRef = v; _cardRef = '';
+- `tests/543-card-validation.test.mjs:42` - removeItem('vagro_invite')
+- `tests/543-card-validation.test.mjs:43` - removeItem('vagro_card')
+- `tests/544-menu-cue-order.test.mjs:28` - function setPanel(p, quiet)
+- `tests/544-menu-cue-order.test.mjs:29` - if (!quiet) { try { sfxPanel(state.panel !== 'none'); } catch (e) {} }
+- `tests/545-mode-cues.test.mjs:20` - const a = open ? 285 : 348, b = open ? 348 : 285;
+- `tests/545-mode-cues.test.mjs:26` - if (state.muted || lowData()) return
+- `tests/545-mode-cues.test.mjs:27` - const a = on ? 1820 : 1965, b = on ? 1965 : 1820;
+- `tests/545-mode-cues.test.mjs:30` - $('btn-view').onclick = () => { toggleFP(); try { sfxToggle(cam.fp); }
+- `tests/545-mode-cues.test.mjs:31` - sceneDetails.onclick=()=>{const hidden=document.body.classList.toggle('lk-scene-text-hidden');try { 
+- `tests/545-mode-cues.test.mjs:32` - try { sfxToggle(isF()); }
+- `tests/545-mode-cues.test.mjs:33` - recenter.onclick=()=>{ try { sfxTick(); } catch (e) {} recenterView(); }
+- `tests/545-mode-cues.test.mjs:34` - $('camera-distance-reset').addEventListener('click',e=>{e.stopPropagation();try { sfxTick(); }
+- `tests/546-arrival-card-close.test.mjs:20` - id="la-close"
+- `tests/546-arrival-card-close.test.mjs:23` - #la-close { pointer-events: auto; margin-top: 10px; margin-bottom: env(safe-area-inset-bottom, 0px);
+- `tests/546-arrival-card-close.test.mjs:26` - $('la-close')
+- `tests/547-stamped-landmark-nav.test.mjs:17` - clearStampedLandmark(){
+- `tests/547-stamped-landmark-nav.test.mjs:18` - const byName=!!(nm&&String(selected.name||'').indexOf(nm)===0)
+- `tests/547-stamped-landmark-nav.test.mjs:19` - const byRing=!!(lb&&!selected.vehicle&&!selected.discovery&&!selected.taxiArrival&&!selected.pickup&
+- `tests/547-stamped-landmark-nav.test.mjs:20` - if(byName||byRing)clear();
+- `tests/547-stamped-landmark-nav.test.mjs:21` - try { localMap.clearStampedLandmark(); } catch
+- `tests/548-trail-pill-tap.test.mjs:16` - if (fg.dataset.trail === '1') { openTravelAt(fg.dataset.trailNext); return; }
+- `tests/548-trail-pill-tap.test.mjs:18` - dataset.trail === '1'
+- `tests/548-trail-pill-tap.test.mjs:21` - el.dataset.trail = '1'; el.dataset.trailNext = L.next || '';
+- `tests/548-trail-pill-tap.test.mjs:23` - let travelFocus = '';
+- `tests/548-trail-pill-tap.test.mjs:25` - const focus = travelFocus; travelFocus = '';
+- `tests/548-trail-pill-tap.test.mjs:26` - if (focus) { const li = [...list.children].find(x => x.dataset.placeId === focus);
+- `tests/548-trail-pill-tap.test.mjs:27` - li.scrollIntoView({ block: 'center' })
+- `tests/548-trail-pill-tap.test.mjs:28` - const focus = travelFocus; travelFocus = '';
+- `tests/548-trail-pill-tap.test.mjs:30` - ' pts earned by everyone here'
+- `tests/549-one-mission-chip.test.mjs:20` - class="lk-goal"
+- `tests/549-one-mission-chip.test.mjs:22` - class="lk-goal"
+- `tests/549-one-mission-chip.test.mjs:25` - #panel-passport .lk-goal { position: static; display: flex;
+- `tests/549-one-mission-chip.test.mjs:28` - #streak-pill.lk-pill { background: none; border: 0; padding: 0 0 0 8px; font-size: 10.5px;
+- `tests/549-one-mission-chip.test.mjs:31` - id="daily-line"
+- `tests/549-one-mission-chip.test.mjs:32` - id="goal-bar"
+- `tests/549-one-mission-chip.test.mjs:33` - id="goal-num"
+- `tests/559-invite-fallback.test.mjs:11` - async function inviteFallback()
+- `tests/559-invite-fallback.test.mjs:12` - Their invite has expired. They were last in
+- `tests/559-invite-fallback.test.mjs:13` - That invite has expired. You are in the hub.
+- `tests/559-invite-fallback.test.mjs:14` - if (!ok) { const pn = $('invite-panel'); if (pn) pn.hidden = true; await inviteFallback(); }
+- `tests/559-invite-fallback.test.mjs:19` - text: 'Join me in Vagro.', url: _inviteLink
+- `tests/560-focus-and-inset.test.mjs:14` - const focus = travelFocus; travelFocus = '';
+- `tests/561-invite-fallback-city.test.mjs:14` - if (city && CITY_DEFS[city]
+- `tests/561-invite-fallback-city.test.mjs:16` - That invite has expired. You are in the hub.
+- `tests/562-recent-flag.test.mjs:14` - 30 * 86400000
+- `tests/563-invite-code.test.mjs:25` - qs.get('invite')
+- `tests/563-invite-code.test.mjs:27` - invite: _inviteLinkCode || ''
+- `tests/563-invite-code.test.mjs:37` - _inviteLinkCode = ''
+- `tests/563-invite-code.test.mjs:38` - sessionStorage.removeItem('vagro_invitecode')
+- `tests/566-three-small.test.mjs:13` - recordJoinRefusal('card-missing'
+- `tests/566-three-small.test.mjs:14` - if (shaped) { try { await store.recordJoinRefusal('card-missing'
+- `tests/566-three-small.test.mjs:18` - !selected.vehicle&&!selected.discovery&&!selected.taxiArrival&&!selected.pickup&&Math.hypot
+- `tests/566-three-small.test.mjs:22` - pts earned by everyone here
+- `tests/570-copy-truth.test.mjs:72` - if (acc && acc.playerId) (async () => {
+- `tests/570-copy-truth.test.mjs:76` - if (!resumable) return;
+- `tests/570-copy-truth.test.mjs:77` - head.textContent = 'The world is where you left
+- `tests/570-copy-truth.test.mjs:108` - Stamps are kept with this explorer
+- `tests/571-collect-chip.test.mjs:12` - const collectLabel = (have === 0 && near && near.type) ? 'Collect ' + itemLabel(near.type) : 'Collec
+- `tests/571-collect-chip.test.mjs:13` - if (dl && dl.textContent !== collectLabel) dl.textContent = collectLabel;
+- `tests/571-collect-chip.test.mjs:20` - if ((state._dailyKey === 'collect' || missionStep() === 'collect')) { const p = nearestPickupPoint()
+- `tests/571-collect-chip.test.mjs:21` - cam.yaw = bearingTo(p.x, p.z); pushToast(Math.round(p.d) + ' m that way'
+- `tests/572-arrival-next.test.mjs:11` - <div id="la-next" hidden></div>
+- `tests/572-arrival-next.test.mjs:12` - Next: collect the glowing items here
+- `tests/572-arrival-next.test.mjs:13` - Next: find the little traveler hiding nearby
+- `tests/572-arrival-next.test.mjs:17` - if (!(state._trailLine && state._trailCity === state.city))
+- `tests/573-nowhere-local.test.mjs:10` - const nowhereLocal = (state.stage === 'play' && !state.transit && missionStep() == null && !!state._
+- `tests/573-nowhere-local.test.mjs:11` - if ((state._fgNext && fgNextActive()) || nowhereLocal)
+- `tests/573-nowhere-local.test.mjs:12` - if (el.dataset.next !== '1') { el.dataset.next = '1'; el.setAttribute('aria-label', 'Visit another c
+- `tests/574-badges-route.test.mjs:10` - Earn one, then verify a wallet to claim it.
+- `tests/578-hub-act-tap-target.test.mjs:20` - rule exists
+- `tests/578-hub-act-tap-target.test.mjs:40` - #hub-act[hidden]{display:none}
+- `tests/578-hub-act-tap-target.test.mjs:50` - const barH = (rb && rb.offsetHeight) ? rb.offsetHeight : 0;
+- `tests/578-hub-act-tap-target.test.mjs:51` - const want = barH > 0 ? (84 + barH + 8) + 'px' : '';
+- `tests/578-hub-act-tap-target.test.mjs:52` - b.style.bottom = want;
+- `tests/578-hub-act-tap-target.test.mjs:56` - if ((fgB && top < fgB + 4) || (brandB && top < brandB + 4)) b.hidden = true;
+- `tests/578-hub-act-tap-target.test.mjs:61` - bottom:238px
+- `tests/578-hub-act-tap-target.test.mjs:69` - max-width:calc(100vw - 120px)
+- `tests/578-hub-act-tap-target.test.mjs:70` - overflow:hidden
+- `tests/578-hub-act-tap-target.test.mjs:77` - text-overflow:ellipsis
+- `tests/578-hub-act-tap-target.test.mjs:78` - white-space:nowrap
+- `tests/578-hub-act-tap-target.test.mjs:79` - const bl = document.createElement('span'); bl.id = 'hub-act-label'; b.appendChild(bl);
+- `tests/578-hub-act-tap-target.test.mjs:80` - if (hit) bl.textContent = (window.innerWidth < 400 ? TXT_NARROW : TXT)
+- `tests/578-hub-act-tap-target.test.mjs:85` - const TXT_NARROW = { passport: 'Badges', travel: 'Travel' };
+- `tests/578-hub-act-tap-target.test.mjs:86` - window.innerWidth < 400 ? TXT_NARROW : TXT
+- `tests/581-daily-line-carries-the-direction.test.mjs:26` - const n = nearestPickupPoint();
+- `tests/581-daily-line-carries-the-direction.test.mjs:27` - cs += ' · ' + d + ' m'
+- `tests/581-daily-line-carries-the-direction.test.mjs:28` - if (d > 1)
+- `tests/581-daily-line-carries-the-direction.test.mjs:36` - dir = collectCountText(goalStateFast().n.collect || 0, cg ? cg[2] : 5)
+- `tests/581-daily-line-carries-the-direction.test.mjs:37` - const cntTxt = collectCountText(have, cg ? cg[2] : 5);
+- `tests/581-daily-line-carries-the-direction.test.mjs:38` - pick[0] === 'collect' ? collectCountText(n, pick[2]) : n + '/' + pick[2]
+- `tests/581-daily-line-carries-the-direction.test.mjs:53` - state._dailyKey === 'collect' || missionStep() === 'collect'
+- `tests/581-daily-line-carries-the-direction.test.mjs:54` - const p = nearestPickupPoint()
+- `tests/581-daily-line-carries-the-direction.test.mjs:55` - cam.yaw = bearingTo(p.x, p.z)
+- `tests/581-daily-line-carries-the-direction.test.mjs:56` - pushToast(Math.round(p.d) + ' m that way'
+- `tests/581-daily-line-carries-the-direction.test.mjs:61` - for (const q of pickups) { if (!q.alive) continue;
+- `tests/581-daily-line-carries-the-direction.test.mjs:62` - const n = nearestPickupPoint();
+- `tests/581-daily-line-carries-the-direction.test.mjs:85` - const cs = pick[0] === 'collect' ? collectCountText(n, pick[2]) : n + '/' + pick[2];
+- `tests/585-board-chip-standdown.test.mjs:32` - body.lk-at-board
+- `tests/585-board-chip-standdown.test.mjs:48` - id="landmark-hint"
+- `tests/585-board-chip-standdown.test.mjs:49` - $('landmark-hint')
+- `tests/585-board-chip-standdown.test.mjs:54` - document.body.classList.toggle('lk-at-board', atBoard)
+- `tests/585-board-chip-standdown.test.mjs:55` - p.name.charAt(0) === '$' && p.name.indexOf('Tower') > 0
+- `tests/585-board-chip-standdown.test.mjs:56` - if (d >= (p.r || 6) + 29) return false;
+- `tests/586-taxi-arrival-not-cleared.test.mjs:29` - Math.hypot(selected.x-lb.x,selected.z-lb.z)<=ring+4
+- `tests/586-taxi-arrival-not-cleared.test.mjs:35` - taxiArrival:true
+- `tests/586-taxi-arrival-not-cleared.test.mjs:37` - name:'Taxi pickup',pickup:true
+- `tests/586-taxi-arrival-not-cleared.test.mjs:41` - const byName=!!(nm&&String(selected.name||'').indexOf(nm)===0)
+- `tests/586-taxi-arrival-not-cleared.test.mjs:42` - if(byName||byRing)clear();
+- `tests/586-taxi-arrival-not-cleared.test.mjs:43` - try { localMap.clearStampedLandmark(); } catch
+- `tests/587-returning-card-is-proven.test.mjs:34` - resumable = !!(j && j.player && j.player.id === acc.playerId)
+- `tests/587-returning-card-is-proven.test.mjs:35` - if (!resumable) return;
+- `tests/587-returning-card-is-proven.test.mjs:40` - AbortController
+- `tests/587-returning-card-is-proven.test.mjs:41` - setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 1500)
+- `tests/587-returning-card-is-proven.test.mjs:42` - catch (e) { resumable = false; }
+- `tests/587-returning-card-is-proven.test.mjs:47` - if (sub) sub.hidden = true;
+- `tests/587-returning-card-is-proven.test.mjs:48` - const form = $('ob-form'); if (form) form.hidden = true;
+- `tests/587-returning-card-is-proven.test.mjs:49` - $('ob-join').textContent = 'Continue adventure';
+- `tests/587-returning-card-is-proven.test.mjs:54` - head.textContent = 'The world is where you left
+- `tests/587-returning-card-is-proven.test.mjs:56` - head.textContent = 'The world is where you left
+- `tests/588-credits-line-no-widow.test.mjs:26` - class="lk-note lk-credits-row"
+- `tests/589-board-standdown-needs-the-board-in-view.test.mjs:29` - const BOARD_FACE_DOT = 0.5;
+- `tests/589-board-standdown-needs-the-board-in-view.test.mjs:31` - Math.sin(cam.yaw) * dx + Math.cos(cam.yaw) * dz) / d > BOARD_FACE_DOT
+- `tests/589-board-standdown-needs-the-board-in-view.test.mjs:32` - d > 0 && (Math.sin
+- `tests/589-board-standdown-needs-the-board-in-view.test.mjs:37` - p.name.charAt(0) === '$' && p.name.indexOf('Tower') > 0
+- `tests/589-board-standdown-needs-the-board-in-view.test.mjs:38` - if (d >= (p.r || 6) + 29) return false;
+- `tests/589-board-standdown-needs-the-board-in-view.test.mjs:42` - document.body.classList.toggle('lk-at-board', atBoard)
+- `tests/589-board-standdown-needs-the-board-in-view.test.mjs:45` - #first-goal
+- `tests/590-station-pill-slot.test.mjs:32` - 84 + barH + 8
+- `tests/590-station-pill-slot.test.mjs:39` - barH > 0 ? (84 + barH + 8) + 'px' : ''
+- `tests/590-station-pill-slot.test.mjs:40` - #hub-act{position:fixed;left:50%;transform:translateX(-50%);bottom:238px;
+- `tests/590-station-pill-slot.test.mjs:48` - #hub-act>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+- `tests/590-station-pill-slot.test.mjs:52` - if ((fgB && top < fgB + 4) || (brandB && top < brandB + 4)) b.hidden = true;
+- `tests/591-station-tick-scope.test.mjs:30` - const top = window.innerHeight - (84 + barH + 8) - b.offsetHeight;
+- `tests/591-station-tick-scope.test.mjs:31` - const want = barH > 0 ? (84 + barH + 8) + 'px' : '';
+- `tests/591-station-tick-scope.test.mjs:49` - if (state.city !== 'elysiumhub' || !player || !worldData || !worldData.places || state.panel !== 'no
+- `tests/594-station-pill-clears-both-edges.test.mjs:21` - const brand = document.querySelector('.lk-brand');
+- `tests/594-station-pill-clears-both-edges.test.mjs:22` - const brandB = (brand && brand.getBoundingClientRect().height) ? brand.getBoundingClientRect().botto
+- `tests/594-station-pill-clears-both-edges.test.mjs:24` - if ((fgB && top < fgB + 4) || (brandB && top < brandB + 4)) b.hidden = true;
+- `tests/594-station-pill-clears-both-edges.test.mjs:27` - b.hidden = true;
+- `tests/594-station-pill-clears-both-edges.test.mjs:37` - const want = barH > 0 ? (84 + barH + 8) + 'px' : '';
+- `tests/595-travel-row-spoken-label.test.mjs:15` - b.setAttribute('aria-label', [c.name, where, lmName, (state._passport && state._passport[c.id]) ? 's
+- `tests/595-travel-row-spoken-label.test.mjs:17` - const where = c.parent ? ('District of '
+- `tests/595-travel-row-spoken-label.test.mjs:18` - const lmName = lm ? String(lm).replace(
+- `tests/595-travel-row-spoken-label.test.mjs:20` - bt.setAttribute('aria-label', ((al || (bt.textContent || '').trim()).replace(/\.$/, '') + '. Next st
+- `tests/595-travel-row-spoken-label.test.mjs:24` - ' pts earned by everyone here'
+- `tests/595-travel-row-spoken-label.test.mjs:27` - (state._passport && state._passport[c.id]) ? 'stamped' : ''
+- `tests/596-card-next-line.test.mjs:15` - function syncCardNext() {
+- `tests/596-card-next-line.test.mjs:16` - syncCardNext();
+- `tests/596-card-next-line.test.mjs:18` - nx.textContent = line;
+- `tests/596-card-next-line.test.mjs:20` - if (el && !el.hidden) { const st = missionStep(); if (state._cardStep !== st) { state._cardStep = st
+- `tests/596-card-next-line.test.mjs:22` - state._cardStep = missionStep();
+- `tests/596-card-next-line.test.mjs:25` - el && !el.hidden
+- `tests/598-session-instrumentation.test.mjs:23` - ALTER TABLE players ADD COLUMN IF NOT EXISTS reached_stamp boolean not null default false
+- `tests/598-session-instrumentation.test.mjs:24` - UPDATE players SET points = LEAST($3, points::bigint + $2)::int, reached_stamp = true WHERE id=$1
+- `tests/598-session-instrumentation.test.mjs:26` - if (r.rowCount > 0) await pool.query('UPDATE players SET reached_stamp=true WHERE id=$1', [playerId]
+- `tests/598-session-instrumentation.test.mjs:29` - reached_stamp
+- `tests/598-session-instrumentation.test.mjs:41` - automationReason(req.headers, { ua, tz: player.tzOffset, name: player.name })
+- `tests/598-session-instrumentation.test.mjs:46` - async markSession(playerId, sid, key, val, seq)
+- `tests/598-session-instrumentation.test.mjs:48` - collected=$2, collected_seq=$3
+- `tests/598-session-instrumentation.test.mjs:49` - funnelWrite(store.markArrival(player.id, k, v, sq), 'arrivals.' + k); funnelWrite(store.markSession(
+- `tests/598-session-instrumentation.test.mjs:54` - ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS last_screen text, ADD COLUMN IF NOT EXISTS last
+- `tests/598-session-instrumentation.test.mjs:55` - async touchSession(playerId, sid) { await pool.query('UPDATE funnel_sessions SET last_ping_at=now() 
+- `tests/598-session-instrumentation.test.mjs:57` - UPDATE funnel_sessions SET ended_at = COALESCE(last_ping_at, started_at) WHERE player_id=$1 AND sess
+- `tests/598-session-instrumentation.test.mjs:59` - UPDATE funnel_sessions SET ended_at = COALESCE(last_ping_at, started_at) WHERE ended_at IS NULL AND 
+- `tests/600-arrival-spread.test.mjs:39` - import { standingPoint, gapToBase, stepAside } from '/spawn-ring.js'
+- `tests/600-arrival-spread.test.mjs:40` - if (!state._spawnNudged && !state._moved && player) {
+- `tests/600-arrival-spread.test.mjs:41` - const aside = stepAside(player, others, state.account && state.account.playerId);
+- `tests/602-move-hint-escalation.test.mjs:43` - const nmPlace = landmarkPlaceName(nmShort); state._lmName = nmPlace;
+- `tests/602-move-hint-escalation.test.mjs:47` - state._mvSeen
+- `tests/602-move-hint-escalation.test.mjs:48` - missionStep() !== 'stamp'
+- `tests/602-move-hint-escalation.test.mjs:49` - querySelector('b')
+- `tests/602-move-hint-escalation.test.mjs:50` - querySelector('span')
+- `tests/602-move-hint-escalation.test.mjs:55` - moveHintEscalation(
+- `tests/603-landmark-chip-narrow.test.mjs:46` - const nmPlace = landmarkPlaceName(nmShort);
+- `tests/603-landmark-chip-narrow.test.mjs:51` - if (phoneInstr) { const lh0 = $('landmark-hint'); if (lh0) lh0.hidden = true; }
+- `tests/603-landmark-chip-narrow.test.mjs:53` - state._lmName = nmPlace;
+- `tests/603-landmark-chip-narrow.test.mjs:75` - /(\d+)[\u00a0 ]m\b/
+- `tests/603-landmark-chip-narrow.test.mjs:76` - mm[1] + '\u00a0m'
+- `tests/94-badge-art.test.mjs:11` - bg.addColorStop(0, '#12100e'); bg.addColorStop(1, '#050608')
+- `tests/94-badge-art.test.mjs:12` - rgba(255,122,26,.55)
+- `tests/94-badge-art.test.mjs:13` - VAGRO  /  EXPLORER PASSPORT
+- `tests/94-badge-art.test.mjs:14` - 'Founder #' + number
+- `tests/94-badge-art.test.mjs:15` - ctx.fillText(name,
+- `tests/94-badge-art.test.mjs:16` - '37 cities, one world'
+- `tests/94-badge-art.test.mjs:19` - ctx.fillText('V', cx, cy + 3)
+- `tests/94-badge-art.test.mjs:20` - ctx.arc(cx, cy, R, 0, Math.PI * 2)
+- `tests/94-badge-art.test.mjs:24` - bold 28px sans-serif';
+- `tests/94-badge-art.test.mjs:25` - bold 74px sans-serif';
+- `tests/94-badge-art.test.mjs:26` - 600 36px sans-serif
+- `tests/94-badge-art.test.mjs:27` - 28px sans-serif';
+- `tests/a11y-icons.test.mjs:63` - setAttribute('aria-label'
+- `tests/a11y-icons.test.mjs:74` - setAttribute('aria-label'
+- `tests/arrival-toast-once.test.mjs:11` - try { syncDailyLine(); const dl0 = $('daily-line'); carried = !!(dl0 && dl0.getBoundingClientRect().
+- `tests/arrival-toast-once.test.mjs:13` - if (!carried) { if (Number(r.awarded) > 0) pushToast('Last arrival: '
+- `tests/boat-wake.test.mjs:13` - const WAKE_N = 18
+- `tests/boat-wake.test.mjs:15` - wakeNext = (wakeNext + 1) % WAKE_N
+- `tests/boat-wake.test.mjs:27` - player.vkind === 'boat'
+- `tests/boat-wake.test.mjs:29` - !reducedMotion()
+- `tests/boat-wake.test.mjs:30` - player.x - fx * 2.6
+- `tests/boat-wake.test.mjs:32` - worldData.surf
+- `tests/boat-wake.test.mjs:33` - worldData.inRiver(sx, sz)
+- `tests/boat-wake.test.mjs:39` - resetBoatWake(); // #16
+- `tests/boat-wake.test.mjs:40` - get wake() { return wakePool; }
+- `tests/boot-preload.test.mjs:12` - <link rel="modulepreload" href="/dist/app.js" />
+- `tests/boot-preload.test.mjs:14` - rel="modulepreload"
+- `tests/boot-preload.test.mjs:18` - mod.src='/dist/app.js'
+- `tests/boot-screen.test.mjs:11` - <div id="boot" role="status" aria-live="polite">
+- `tests/boot-screen.test.mjs:12` - class="boot-word">VAGRO<
+- `tests/boot-screen.test.mjs:13` - id="boot-line">Loading the world<
+- `tests/boot-screen.test.mjs:14` - id="boot-fill"
+- `tests/boot-screen.test.mjs:22` - mod.src='/dist/app.js'
+- `tests/boot-screen.test.mjs:23` - var small = (navigator.deviceMemory && navigator.deviceMemory <= 4)
+- `tests/boot-screen.test.mjs:24` - var holdMs = small ? 900 : 0;
+- `tests/boot-screen.test.mjs:25` - setTimeout(function(){ afterFirstPaint(function(){
+- `tests/boot-screen.test.mjs:26` - new PerformanceObserver(function(list){ if(list.getEntries().length) go(); })
+- `tests/boot-screen.test.mjs:27` - setTimeout(go, 1500)
+- `tests/boot-screen.test.mjs:31` - @keyframes boot-in { from { opacity: 0; } to { opacity: 1; } }
+- `tests/boot-screen.test.mjs:41` - mod.addEventListener('load', function(){ pct(80); })
+- `tests/boot-screen.test.mjs:42` - vis(document.getElementById('intro'))
+- `tests/boot-screen.test.mjs:48` - playEl.hidden=false; obEl.hidden=false;
+- `tests/boot-screen.test.mjs:49` - savedAccount=!!(acc && acc.playerId);
+- `tests/boot-screen.test.mjs:50` - window.__bootCardReady=function(){
+- `tests/boot-screen.test.mjs:51` - try { if (window.__bootCardReady) window.__bootCardReady(); } catch {}
+- `tests/boot-screen.test.mjs:52` - handOver();
+- `tests/boot-screen.test.mjs:53` - createElement('input')
+- `tests/boot-screen.test.mjs:54` - pendingJoin=true; joinBtn.disabled=true; joinBtn.textContent='Starting...';
+- `tests/boot-screen.test.mjs:55` - if (replaying || cardReady() || pendingJoin) return;
+- `tests/boot-screen.test.mjs:56` - if (!cardReady()) return;
+- `tests/boot-screen.test.mjs:57` - replaying=true;
+- `tests/boot-screen.test.mjs:58` - function abortCard()
+- `tests/boot-screen.test.mjs:59` - clearTimeout(slow); clearTimeout(fail); abortCard();
+- `tests/boot-screen.test.mjs:60` - if (typeof abortCard === 'function') abortCard();
+- `tests/boot-screen.test.mjs:61` - #root.boot-early { position: relative; z-index: 95; }
+- `tests/boot-screen.test.mjs:62` - #root.boot-early #play > :not(#onboard), #root.boot-early #toasts { visibility: hidden; }
+- `tests/boot-screen.test.mjs:63` - st==='play'
+- `tests/boot-screen.test.mjs:64` - mod.addEventListener('error', function(){ clearTimeout(slow); clearTimeout(fail);
+- `tests/boot-screen.test.mjs:65` - if(boot && boot.isConnected) boot.remove()
+- `tests/boot-screen.test.mjs:66` - boot.classList.add('is-done')
+- `tests/boot-screen.test.mjs:67` - if(line) line.textContent='The world did not load.'; if(retry) retry.hidden=false;
+- `tests/boot-screen.test.mjs:68` - if(retry) retry.onclick=function(){ location.reload(); }
+- `tests/boot-screen.test.mjs:69` - setTimeout(function(){ if(!done && line) line.textContent='Still loading
+- `tests/cam-guard-onboarding.test.mjs:18` - if (!camPointBlocked(p.x, p.y, p.z)) return;
+- `tests/cam-guard-onboarding.test.mjs:19` - camera.position.set(t.x + (p.x - t.x) * .15
+- `tests/cam-guard-onboarding.test.mjs:21` - camera.position.set(cam.target.x - Math.sin(cam.yaw) * cp * cam.dist
+- `tests/camera-never-inside-the-player.test.mjs:14` - const MIN_CAM_D = 2.6;
+- `tests/camera-never-inside-the-player.test.mjs:22` - camera.position.y += .35; dy += .35;
+- `tests/card-shows-spawn.test.mjs:12` - if (state.stage === 'onboard' && player && worldData && worldData.spawn && !state._cardSpawn)
+- `tests/card-shows-spawn.test.mjs:14` - const sp = firstRunSpawn(worldData.spawn.x, worldData.spawn.z);
+- `tests/card-shows-spawn.test.mjs:19` - player.x = sp[0]; player.z = sp[1];
+- `tests/card-shows-spawn.test.mjs:20` - spawnPlayer(sp[0], sp[1])
+- `tests/card-shows-spawn.test.mjs:22` - if (!earlyHandedOff) spawnPlayer(sp[0], sp[1]);
+- `tests/chip-feet.test.mjs:8` - if (Number.isFinite(baseY)) {
+- `tests/chip-feet.test.mjs:10` - function placeNameTag(tag,x,y,z,occupied,baseY)
+- `tests/chip-feet.test.mjs:14` - group.position.y
+- `tests/chip-instruction.test.mjs:13` - setChip(t, !!discovery.hudHint || hintsOn);
+- `tests/chip-instruction.test.mjs:14` - const phoneInstr = phoneHud && !state._remember;
+- `tests/chip-instruction.test.mjs:16` - const t = discovery.hudHint || (hintsOn ? hintsLine : plainLine);
+- `tests/chip-instruction.test.mjs:17` - const setChip = (t, instr) => { if (!lht) return; if (lht.textContent !== t) lht.textContent = t; co
+- `tests/chip-instruction.test.mjs:23` - + ' ★ · Share this card', true); }
+- `tests/chip-instruction.test.mjs:25` - (lht.dataset.instr === '1' ? txt : v)
+- `tests/chunk-reload.test.mjs:16` - function worldUpdated()
+- `tests/chunk-reload.test.mjs:17` - if (_updateShown) return; _updateShown = true;
+- `tests/chunk-reload.test.mjs:18` - btn.onclick = () => location.reload()
+- `tests/chunk-reload.test.mjs:19` - function loadChunk(promise) { return promise.catch(err => { worldUpdated(); throw err; }); }
+- `tests/chunk-reload.test.mjs:26` - min-height: 44px
+- `tests/chunk-reload.test.mjs:27` - z-index: 60
+- `tests/city-ambience.test.mjs:55` - || kind ===
+- `tests/city-ambience.test.mjs:145` - audioUnlocked && prefGet('ambience', '0') === '1' && state.stage === 'play' && !state.transit && !st
+- `tests/city-ambience.test.mjs:146` - cityBed.city !== state.city
+- `tests/city-ambience.test.mjs:147` - addEventListener('pointerdown', noteAudioGesture
+- `tests/city-ambience.test.mjs:148` - setTargetAtTime(1
+- `tests/city-ambience.test.mjs:149` - steady: reducedMotion()
+- `tests/city-ambience.test.mjs:151` - export function cityAmbienceKind(id)
+- `tests/city-card-skel.test.mjs:14` - setAttribute('aria-hidden', 'true')
+- `tests/city-card-skel.test.mjs:15` - setAttribute('aria-busy', 'true')
+- `tests/city-card-skel.test.mjs:16` - removeAttribute('aria-busy')
+- `tests/city-card-skel.test.mjs:24` - #panel-travel #travel-list > li.lk-city-skel
+- `tests/city-card-skel.test.mjs:25` - @keyframes lk-city-shimmer
+- `tests/city-card-skel.test.mjs:26` - rgba(255, 166, 92
+- `tests/city-goal-tap.test.mjs:12` - class="lk-goal" style="display:none" role="button" tabindex="0"
+- `tests/city-goal-tap.test.mjs:14` - aria-label="City goal: everyone here collects together. Tap to read what it counts"
+- `tests/city-goal-tap.test.mjs:17` - const say = () => pushToast('Everyone collecting in this city adds to it. At 500 the round closes an
+- `tests/city-goal-tap.test.mjs:19` - cg.addEventListener('click', say);
+- `tests/city-goal-tap.test.mjs:20` - cg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); 
+- `tests/city-goal-tap.test.mjs:23` - $('goal-num').textContent = r.goal.points > 0 ? (r.goal.points + '/' + r.goal.target)
+- `tests/city-size.test.mjs:10` - export let CITY_SIZE = 110
+- `tests/city-size.test.mjs:11` - export function setCitySize(n)
+- `tests/city-size.test.mjs:17` - const S = CITY_SIZE;
+- `tests/city-size.test.mjs:24` - import { setCitySize } from '/cities.js'
+- `tests/city-size.test.mjs:29` - setCitySize(
+- `tests/city-time.test.mjs:94` - Intl.DateTimeFormat
+- `tests/collect-race-words.test.mjs:12` - const praiseText = pending ? null : ('+' + p.type.points + ' points · ' + itemLabel(p.type));
+- `tests/collect-race-words.test.mjs:14` - pushToast(praiseText, 'collect');
+- `tests/collect-race-words.test.mjs:18` - if (tel) tel.dataset.slot = String(p.slot); }
+- `tests/collect-race-words.test.mjs:23` - const words = (e && e.data && typeof e.data.error === 'string' && e.data.error.trim()) ? e.data.erro
+- `tests/collect-race-words.test.mjs:29` - if (tslot && tslot.dataset.slot === String(p.slot)) refuse(words, 'collect');
+- `tests/collect-race-words.test.mjs:30` - else { if (tslot) { try { tslot.remove(); } catch (e2) {} } refuse(words, 'collect'); }
+- `tests/collect-race-words.test.mjs:36` - await resyncPoints(); // drop the optimistic points the server did not accept
+- `tests/district-duplicate.test.mjs:11` - function syncDistrictTag() {
+- `tests/district-duplicate.test.mjs:12` - if (state.transit) return;
+- `tests/district-duplicate.test.mjs:13` - const a = (dt.textContent || '').trim(), b = (bc.textContent || '').trim();
+- `tests/district-duplicate.test.mjs:14` - if (a && b && a === b) tag.hidden = true;
+- `tests/district-duplicate.test.mjs:16` - $('brand-city').textContent = brandCityName(id); syncDistrictTag();
+- `tests/district-duplicate.test.mjs:17` - if (_b) _b.textContent = brandCityName(id); if (_b) syncDistrictTag();
+- `tests/district-duplicate.test.mjs:19` - $('dt-en').textContent = state.transit ?
+- `tests/district-duplicate.test.mjs:20` - syncDistrictTag()
+- `tests/district-duplicate.test.mjs:23` - if (a && b && a === b) tag.hidden = true;
+- `tests/dust-puffs.test.mjs:15` - const DUST_N = 10, DUST_LIFE = .6, DUST_GAP = .9
+- `tests/dust-puffs.test.mjs:18` - m.rotation.x = -Math.PI / 2
+- `tests/dust-puffs.test.mjs:19` - dustNext = (dustNext + 1) % DUST_N
+- `tests/dust-puffs.test.mjs:28` - .5 * (1 - k)
+- `tests/dust-puffs.test.mjs:33` - keys['shift'] || state.runTouch
+- `tests/dust-puffs.test.mjs:35` - !player.vkind
+- `tests/dust-puffs.test.mjs:36` - !state._ride
+- `tests/dust-puffs.test.mjs:37` - !state._swim
+- `tests/dust-puffs.test.mjs:38` - dustDry(player.x, player.z)
+- `tests/dust-puffs.test.mjs:39` - player.x - fx * .46
+- `tests/dust-puffs.test.mjs:48` - reducedMotion()
+- `tests/dust-puffs.test.mjs:50` - effQuality() === 'saver'
+- `tests/dust-puffs.test.mjs:51` - updateDustPuffs
+- `tests/dust-puffs.test.mjs:57` - resetDustPuffs(); // #76
+- `tests/dust-puffs.test.mjs:58` - get dust() { return dustPool; }
+- `tests/dust-puffs.test.mjs:59` - inWater, // #76
+- `tests/events-panel-states.test.mjs:92` - EVENTS_BOARD_ERROR
+- `tests/events-panel-states.test.mjs:93` - EVENTS_BOARD_EMPTY
+- `tests/events-panel-states.test.mjs:94` - onRetry: () => { if (!current || current()) renderEvents(); }
+- `tests/events-panel-states.test.mjs:95` - EVENTS_LOAD_ERROR
+- `tests/events-panel-states.test.mjs:96` - EVENTS_EMPTY
+- `tests/events-panel-states.test.mjs:97` - EVENTS_NO_STAGE
+- `tests/events-panel-states.test.mjs:98` - onRetry: () => { if (current()) renderEvents(); }
+- `tests/first-goal-gate.test.mjs:16` - (d == null || !landmarkOnScreen()) ? '' :
+- `tests/first-goal-gate.test.mjs:17` - (dist == null || !landmarkOnScreen()) ? '' :
+- `tests/first-goal-gate.test.mjs:22` - const phoneHud = window.matchMedia('(max-width: 520px)').matches;
+- `tests/first-goal-gate.test.mjs:26` - if (phoneHud && !state._remember) {
+- `tests/first-goal-gate.test.mjs:27` - lh.hidden = false; lh.classList.remove('is-share'); if (mb) mb.hidden = true;
+- `tests/first-goal-gate.test.mjs:38` - const stampInstruction = missionStep() === 'stamp' && !(state._passport && state._passport[state.cit
+- `tests/first-goal-gate.test.mjs:39` - if (phoneHud && !state._remember) {
+- `tests/first-goal-gate.test.mjs:47` - if (phoneInstr) { const lh0 = $('landmark-hint'); if (lh0) lh0.hidden = true; }
+- `tests/first-goal-gate.test.mjs:48` - state._lmName = nmPlace;
+- `tests/first-goal-gate.test.mjs:50` - (lht.dataset.instr === '1' ? txt : v)
+- `tests/first-goal-gate.test.mjs:52` - state._sessionT0 = performance.now(); /* #310 t0 is the tap
+- `tests/first-goal-gate.test.mjs:62` - state._sessionT0 = performance.now(); /* #310 t0 is the tap
+- `tests/first-goal-gate.test.mjs:63` - noteTap(ev)
+- `tests/first-goal-gate.test.mjs:64` - state._sessionT0 = performance.now()
+- `tests/first-run-tips.test.mjs:22` - const tipsPhone = window.matchMedia('(max-width: 520px)').matches;
+- `tests/first-run-tips.test.mjs:23` - if (prefGet('hints', 'off') === 'on' && !tipsPhone) tips.forEach((t, i) => setTimeout(
+- `tests/first-run-tips.test.mjs:27` - @media (max-width: 640px) { #discovery-hud { display: none !important; } }
+- `tests/focus-shortcuts.test.mjs:10` - [efcxvbnmr]
+- `tests/focus-shortcuts.test.mjs:11` - input,select,textarea,[contenteditable]
+- `tests/football-sports-ground.test.mjs:8` - p.name==='Sports ground'
+- `tests/football-sports-ground.test.mjs:9` - name:'Sports ground practice'
+- `tests/football-sports-ground.test.mjs:12` - tally++;onGoal?.({...active});onCelebrate?.({...active},Math.sign(u))
+- `tests/football-sports-ground.test.mjs:18` - net.name = 'goal-net'
+- `tests/friends.test.mjs:6` - friend-request
+- `tests/funnel-first-play.test.mjs:15` - try { touch('_firstPlayMs'); }
+- `tests/funnel-first-play.test.mjs:16` - touch('_firstPlayMs')
+- `tests/funnel-first-play.test.mjs:19` - if (state._firstPlayMs != null && !got.firstPlayMs) out.firstPlayMs = state._firstPlayMs;
+- `tests/funnel-first-play.test.mjs:21` - if (state._sessionT0 == null) return null;
+- `tests/funnel-first-play.test.mjs:24` - ADD COLUMN IF NOT EXISTS first_play_ms int
+- `tests/funnel-first-play.test.mjs:25` - first_stamp_ms: 1, first_play_ms: 1
+- `tests/funnel-first-play.test.mjs:26` - store.funnelMark(player.id, sid, 'first_play_ms', body.first.firstPlayMs, body.city)
+- `tests/funnel-first-send.test.mjs:8` - state._firstGot || (state._firstGot = {})
+- `tests/funnel-first-send.test.mjs:9` - !got.firstMoveMs
+- `tests/funnel-first-send.test.mjs:10` - if (pr && Array.isArray(pr.firstGot))
+- `tests/funnel-first-send.test.mjs:13` - const firstGot = [];
+- `tests/funnel-human-filter.test.mjs:10` - ## Human filter (read this before any number)
+- `tests/funnel-human-filter.test.mjs:11` - AND p.name NOT ILIKE '% QA'
+- `tests/funnel-human-filter.test.mjs:12` - coalesce(p.ua,'') NOT ILIKE '%curl/%'
+- `tests/funnel-human-filter.test.mjs:13` - coalesce(p.ua,'') NOT ILIKE '%HeadlessChrome%'
+- `tests/funnel-human-filter.test.mjs:15` - **0 sessions, 0 arrivals, in the two hours and in the 24 hours
+- `tests/funnel-human-filter.test.mjs:16` - test_marker IS NULL` is not the same as "a person"
+- `tests/funnel-one-clock.test.mjs:12` - async markProgressClock(id, key, ms)
+- `tests/funnel-one-clock.test.mjs:24` - async markProgressClock(id, key, ms) { const n = Math.round(Number(ms)); if (!Number.isFinite(n) || 
+- `tests/funnel-one-clock.test.mjs:27` - no larger disagreement anywhere in those rows
+- `tests/gem-nudge.test.mjs:27` - if (state._moved && state._fgT0 == null) state._fgT0 = Date.now();
+- `tests/gem-nudge.test.mjs:31` - const fallbackDead = !!state._gemNudge || !!state._fgStamp || (state._collected || 0) >= 1;
+- `tests/gem-nudge.test.mjs:35` - if (onScreen) { state._gemNudge = true; if (state._fgTick) { clearInterval(state._fgTick); state._fg
+- `tests/gem-nudge.test.mjs:38` - else if (state._fgT0 != null) _fgTickStart();
+- `tests/gem-nudge.test.mjs:40` - if (!fallbackDead && state._fgT0 != null && state.stage === 'play' && !state.transit
+- `tests/geometry-pose-probe.test.mjs:13` - for (let k = 0; k < 3; k++)
+- `tests/geometry-pose-probe.test.mjs:14` - requestAnimationFrame(() => requestAnimationFrame
+- `tests/geometry-pose-probe.test.mjs:15` - window.__lk.loadCity(i)
+- `tests/geometry-pose-probe.test.mjs:19` - 1,672 triangles, 25 draw calls and a 1,533 ms median
+- `tests/geometry-pose-probe.test.mjs:20` - identical to the triangle in all 40 cities
+- `tests/geometry-pose-probe.test.mjs:21` - one pose per city
+- `tests/graphics-recovery.test.mjs:36` - createRecoveryNotice(
+- `tests/graphics-recovery.test.mjs:51` - cam._pitchEase != null && fpMode) cam._pitchEase = null
+- `tests/help-controls.test.mjs:32` - (pointer: coarse)
+- `tests/help-controls.test.mjs:33` - maxTouchPoints
+- `tests/help-controls.test.mjs:51` - Use the joystick.
+- `tests/help-controls.test.mjs:52` - Hold Run. Tap Jump.
+- `tests/help-controls.test.mjs:53` - Tap a landmark on the map, or walk up to stamp it.
+- `tests/help-controls.test.mjs:54` - tap Get in, or open Ride.
+- `tests/help-controls.test.mjs:55` - Move with the joystick (hold Run, tap Jump)
+- `tests/help-controls.test.mjs:56` - Tap Horn while driving.
+- `tests/help-controls.test.mjs:58` - WASD or the arrow keys.
+- `tests/help-controls.test.mjs:59` - Hold Shift to run. Press Jump.
+- `tests/help-controls.test.mjs:60` - Walk up to a landmark to stamp it.
+- `tests/help-controls.test.mjs:61` - press E, or open Ride.
+- `tests/help-controls.test.mjs:62` - Move with WASD or the arrow keys (Shift to run)
+- `tests/help-controls.test.mjs:105` - prefers-reduced-motion
+- `tests/help-controls.test.mjs:106` - pointer: coarse
+- `tests/ics.test.mjs:41` - BEGIN:VEVENT
+- `tests/instruction-after-first-move.test.mjs:11` - function firstCollected() { return (state._collected || 0) >= 1 || !!state._mvSeen; }
+- `tests/instruction-after-first-move.test.mjs:15` - if (phoneHud && !state._remember) {
+- `tests/instruction-after-first-move.test.mjs:17` - if (gl && firstCollected()) gl.style.display = '';
+- `tests/instruction-after-first-move.test.mjs:19` - if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1');
+- `tests/instruction-after-first-move.test.mjs:22` - if (state._collected === 1) {
+- `tests/intro-card-returning.test.mjs:15` - id="onboard"
+- `tests/intro-card-returning.test.mjs:18` - { const acc = loadAccount();
+- `tests/intro-card-returning.test.mjs:19` - fetch('/api/players/' + encodeURIComponent(acc.playerId)
+- `tests/intro-card-returning.test.mjs:21` - if (head) head.textContent = 'The world is where you left\u00a0it.';
+- `tests/intro-card-returning.test.mjs:23` - if (sub) sub.hidden = true;
+- `tests/intro-card-returning.test.mjs:25` - const form = $('ob-form'); if (form) form.hidden = true;
+- `tests/intro-card-returning.test.mjs:26` - const auth = $('ob-auth'); if (auth) auth.hidden = true;
+- `tests/intro-card-returning.test.mjs:27` - $('ob-join').textContent = 'Continue adventure';
+- `tests/intro-card-returning.test.mjs:28` - $('ob-join').disabled = false;
+- `tests/intro-card-returning.test.mjs:30` - <h1 class="lk-h1">Walk into the world.</h1>
+- `tests/intro-card-returning.test.mjs:31` - <p class="lk-sub">Thirty-seven cities. No account. This browser remembers you.</p>
+- `tests/intro-card-returning.test.mjs:35` - <p class="lk-note" id="ob-promise">Walk out and the world opens up around you.</p>
+- `tests/intro-card-returning.test.mjs:38` - /* the card is cosmetic: the load never depends on this */
+- `tests/intro-card-returning.test.mjs:40` - The world is where you left\u00a0it.
+- `tests/intro-card-returning.test.mjs:50` - joinBtn.textContent === 'Starting...'
+- `tests/join-bucket.test.mjs:28` - bucket(joinBucketMap, clientIp(req), Date.now(), JOIN_BURST, JOIN_PER_HOUR)
+- `tests/join-bucket.test.mjs:29` - const joinIsMarked = markerFor(req.headers['x-vagro-test'], joinUa, req.headers['x-vagro-rig-key'], 
+- `tests/join-bucket.test.mjs:30` - if (!joinIsMarked) {
+- `tests/join-bucket.test.mjs:31` - [JOIN_REFUSED] reason=global-ceiling
+- `tests/join-bucket.test.mjs:32` - [JOIN_REFUSED] reason=ip-bucket
+- `tests/join-bucket.test.mjs:34` - rejects, joinRefused,
+- `tests/join-refusals-recorded.test.mjs:9` - CREATE TABLE IF NOT EXISTS join_refusals (id bigserial primary key, at timestamptz not null default 
+- `tests/join-refusals-recorded.test.mjs:10` - CREATE INDEX IF NOT EXISTS join_refusals_at ON join_refusals (at)
+- `tests/join-refusals-recorded.test.mjs:20` - const h = ipHash(String(ip || '')) || '';
+- `tests/join-refusals-recorded.test.mjs:21` - INSERT INTO join_refusals (reason, ip_hash) VALUES ($1, $2)
+- `tests/join-refusals-recorded.test.mjs:24` - async recordJoinRefusal(reason, ip) { (data.joinRefusals
+- `tests/last-arrival-line.test.mjs:13` - p.name NOT ILIKE '% QA' AND coalesce(p.ua,'') NOT ILIKE '%curl/%' AND coalesce(p.ua,'') NOT ILIKE '%
+- `tests/last-arrival-line.test.mjs:15` - async recentArrival(city, excludeId)
+- `tests/last-arrival-line.test.mjs:17` - state._lastArrival = { name: r.name, country: r.country || null, at: Date.now() - (Number(r.agoMin) 
+- `tests/last-arrival-line.test.mjs:19` - if (!la || !la.name || la.city !== state.city) {
+- `tests/last-arrival-line.test.mjs:20` - + ' was here ' + when;
+- `tests/last-arrival-line.test.mjs:21` - if (el.dataset.travel !== '1') el.dataset.travel = '1';
+- `tests/last-arrival-line.test.mjs:22` - if (dl.dataset.travel === '1') { const b = document.getElementById('btn-travel'); if (b) b.click(); 
+- `tests/last-arrival-line.test.mjs:25` - if (!pick) { if (!renderLastArrival()) el.hidden = true; return; }
+- `tests/last-arrival-line.test.mjs:27` - if (ms !== 'collect') { if (!renderLastArrival()) el.hidden = true; return; }
+- `tests/lazy-panels.test.mjs:30` - footballLoad
+- `tests/lazy-panels.test.mjs:31` - drivePracticeLoad
+- `tests/lazy-panels.test.mjs:33` - footballLoad=null
+- `tests/lazy-panels.test.mjs:34` - drivePracticeLoad=null
+- `tests/lazy-panels.test.mjs:39` - football?.canStart
+- `tests/lazy-panels.test.mjs:40` - football && football.snapshot
+- `tests/lazy-panels.test.mjs:41` - drivePractice?.snapshot
+- `tests/lefty-hint.test.mjs:25` - drag left to walk, right to look, or pinch on the right to zoom
+- `tests/lefty-hint.test.mjs:42` - walkTip(leftyOn())
+- `tests/lefty-hint.test.mjs:43` - document.body.dataset.lefty = prefGet('lefty', '0'); syncSideHints();
+- `tests/lefty-hint.test.mjs:44` - function syncSideHints()
+- `tests/lefty-hint.test.mjs:50` - right: 40px
+- `tests/lefty-hint.test.mjs:51` - scaleX(-1)
+- `tests/load-sample-upload.test.mjs:12` - const next = { city: mark.id, ms: Math.round(mark.tPlay - mark.t0), tapMs:
+- `tests/load-sample-upload.test.mjs:13` - state._loadSample = next;
+- `tests/load-sample-upload.test.mjs:14` - if (state._loadSample && !got.load && state._loadSampleUsable !== false) out.load = state._loadSampl
+- `tests/load-sample-upload.test.mjs:15` - const next = { city
+- `tests/load-sample-upload.test.mjs:18` - ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_
+- `tests/load-sample-upload.test.mjs:20` - ['input', 'input-late', 'synthetic', 'boot-replay'].includes(src)
+- `tests/load-sample-upload.test.mjs:21` - WHERE funnel_sessions.load_ms IS NULL
+- `tests/load-sample-upload.test.mjs:22` - firstGot.push('load')
+- `tests/load-sample-upload.test.mjs:25` - return r.rowCount > 0 ? 'stored' : 'already';
+- `tests/load-sample-upload.test.mjs:26` - if (a === null) return 'rejected';
+- `tests/load-sample-upload.test.mjs:27` - if (!['input', 'input-late', 'synthetic', 'boot-replay'].includes(src)) return 'rejected';
+- `tests/load-sample-upload.test.mjs:28` - if (st) firstGot.push('load');
+- `tests/load-sample-upload.test.mjs:30` - const usable = next.tapSource === 'input'
+- `tests/load-sample-upload.test.mjs:31` - if (!state._loadSample || (usable && !state._loadSampleUsable))
+- `tests/load-sample-upload.test.mjs:32` - const st = await store.loadMark(
+- `tests/load-sample-upload.test.mjs:33` - body.first.load
+- `tests/load-sample-upload.test.mjs:34` - async loadMark() { return 'rejected'; }
+- `tests/load-sample-upload.test.mjs:38` - different numbers from `first_move_ms`
+- `tests/map-zoom.test.mjs:22` - prefGet('mapzoom','')
+- `tests/map-zoom.test.mjs:23` - prefSet('mapzoom',v)
+- `tests/map-zoom.test.mjs:41` - #panel-localmap .map-view-controls button { min-width: 44px; min-height: 44px; }
+- `tests/meet-link.test.mjs:45` - inviteJoin(); meetJoin();
+- `tests/meet-link.test.mjs:46` - enterWorld();
+- `tests/meet-link.test.mjs:47` - function meetJoin()
+- `tests/meet-link.test.mjs:48` - parseMeetLink(location.search, MEET_LANDMARKS)
+- `tests/meet-link.test.mjs:49` - localMap.chooseTarget(link.city, MEET_SPOT)
+- `tests/meet-link.test.mjs:54` - $('meet-link-btn').onclick
+- `tests/meet-link.test.mjs:55` - navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug))
+- `tests/meet-link.test.mjs:56` - b.textContent = 'Link copied'
+- `tests/meet-link.test.mjs:57` - b.textContent = 'Copy failed'
+- `tests/meet-link.test.mjs:58` - lht.textContent !== t) lht.textContent = t
+- `tests/menu-keeps-the-panel-under-it.test.mjs:14` - state._panelUnderMenu = state.panel
+- `tests/menu-keeps-the-panel-under-it.test.mjs:15` - if (!open && state._panelUnderMenu)
+- `tests/menu-keeps-the-panel-under-it.test.mjs:16` - if (!state.panel || state.panel === 'none') setPanel(back)
+- `tests/mission-points-somewhere.test.mjs:13` - const stepNow = missionStep(), tgt = stepNow ? missionTarget() : null;
+- `tests/mission-points-somewhere.test.mjs:15` - body:has(#daily-line:not([hidden])) #landmark-hint-text
+- `tests/mission-points-somewhere.test.mjs:16` - body:has(#first-goal:not([hidden])) #landmark-hint-text
+- `tests/mission-points-somewhere.test.mjs:18` - if (stepNow === 'trail') {
+- `tests/mission-points-somewhere.test.mjs:19` - lh.hidden = true;
+- `tests/mission-points-somewhere.test.mjs:22` - else { lh.hidden = false; lh.classList.add('is-share'); setChip(landmarkPlaceName(
+- `tests/mission-points-somewhere.test.mjs:24` - for (const q of pickups) { if (!q.alive) continue;
+- `tests/mission-points-somewhere.test.mjs:25` - if (step === 'traveler' && state._trav) return { x: state._trav.x, z: state._trav.z, kind: 'traveler
+- `tests/offline-banner-saved.test.mjs:10` - text.textContent='Nearby players are not updating. Their positions may be old. Shared beach balls ar
+- `tests/offline-banner-saved.test.mjs:12` - const retry=document.createElement('button');retry.type='button';retry.textContent='Retry connection
+- `tests/offline-banner-saved.test.mjs:14` - worldConnection.hidden=!stale||state.stage!=='play'||!!state.transit;
+- `tests/onboard-desktop.test.mjs:18` - #onboard.lk-overlay { --ob-pb: 0px; --ob-px: 0px; }
+- `tests/onboard-desktop.test.mjs:22` - #onboard .lk-onboard { max-height: calc(100vh - 60px); max-height: calc(100dvh - 60px); }
+- `tests/onboard-desktop.test.mjs:25` - @media (max-height: 660px)
+- `tests/pad-second-beat.test.mjs:43` - 100% { opacity: 0;
+- `tests/pad-second-beat.test.mjs:46` - @media (prefers-reduced-motion: reduce) { #thumb-cue .lk-tc-ring::after { animation: none; opacity: 
+- `tests/parked-camera-height.test.mjs:17` - function parkedVehH(kind)
+- `tests/parked-camera-height.test.mjs:18` - off: false, h: parkedVehH(kind)
+- `tests/parked-camera-height.test.mjs:19` - off:true,h:parkedVehH(player.vkind)
+- `tests/passport-copy.test.mjs:20` - Add your email in the menu to get the explorer itself back on another phone.
+- `tests/passport-copy.test.mjs:25` - Travelers met reset when you refresh.
+- `tests/photo-feedback.test.mjs:13` - active.textContent = 'Saving...'
+- `tests/photo-feedback.test.mjs:14` - other.disabled = true
+- `tests/photo-feedback.test.mjs:15` - snapTimer = setTimeout(restore, 8000)
+- `tests/photo-feedback.test.mjs:16` - finally { restore(); }
+- `tests/photo-feedback.test.mjs:17` - makePostcard(raw, placeName(state.city))
+- `tests/photo-feedback.test.mjs:27` - #photo-bar button:disabled { opacity: .85; }
+- `tests/photo-grid.test.mjs:18` - gridBtn.id = 'btn-photo-grid'
+- `tests/photo-grid.test.mjs:19` - grid.id = 'photo-grid'
+- `tests/photo-grid.test.mjs:20` - setAttribute('aria-pressed', 'false')
+- `tests/photo-grid.test.mjs:21` - setGrid(false)
+- `tests/photo-grid.test.mjs:22` - state._snapCb
+- `tests/photo-grid.test.mjs:23` - renderer.domElement.toBlob(cb, 'image/png')
+- `tests/pickup-near-spawn.test.mjs:36` - if (slot === undefined || slot === null)
+- `tests/pickup-near-spawn.test.mjs:45` - const SPAWN_AT = { elysiumhub: [0, -16.6], kerala: [-20, -216], default: [0, 10] }
+- `tests/pickup-near-spawn.test.mjs:46` - nearestSpots(city, NEAR_SPAWN)
+- `tests/pickup-near-spawn.test.mjs:51` - function inForwardCone
+- `tests/pickup-near-spawn.test.mjs:55` - return firstFrameIn(sx, sz, sp);
+- `tests/pickup-near-spawn.test.mjs:57` - if (!(z <= spawn[1] - 1)) return false;
+- `tests/pickup-near-spawn.test.mjs:58` - Math.abs(frameNdc(x, z, spawn)) <= MARGIN
+- `tests/pickup-near-spawn.test.mjs:59` - inForwardCone(p[0], p[1], sp) ? d : d + 1e4
+- `tests/pickup-near-spawn.test.mjs:64` - out.push([0, -19], [-1.8, -20.4], [1.8, -20.4])
+- `tests/positions-table.test.mjs:14` - CREATE TABLE IF NOT EXISTS positions (player_id text not null, ts timestamptz not null default now()
+- `tests/positions-table.test.mjs:16` - CREATE INDEX IF NOT EXISTS positions_player_ts ON positions (player_id, ts)
+- `tests/positions-table.test.mjs:19` - async recordPosition(id, city, x, z) {
+- `tests/positions-table.test.mjs:20` - WHERE NOT EXISTS (SELECT 1 FROM positions WHERE player_id=$1 AND ts > now() - interval '5 seconds')
+- `tests/positions-table.test.mjs:25` - try { await store.recordPosition(player.id, pcity, +body.x, +body.z); } catch {
+- `tests/positions-table.test.mjs:27` - await store.recordPosition(player.id, pcity
+- `tests/positions-table.test.mjs:30` - DELETE FROM positions WHERE ts < now() - interval '${FUNNEL_RETENTION_DAYS} days'
+- `tests/postcard.test.mjs:31` - makePostcard(raw, placeName(state.city))
+- `tests/read-source-walker.test.mjs:23` - function b
+- `tests/read-source-walker.test.mjs:30` - function b
+- `tests/read-source-walker.test.mjs:36` - function b
+- `tests/read-source-walker.test.mjs:42` - function b
+- `tests/read-source-walker.test.mjs:48` - function b
+- `tests/read-source-walker.test.mjs:91` - function b
+- `tests/read-source-walker.test.mjs:107` - function b
+- `tests/read-source-walker.test.mjs:142` - catch { return desc; }
+- `tests/recentre-re-derives-the-pose.test.mjs:14` - cam.pitch = restingPitch()
+- `tests/recentre-re-derives-the-pose.test.mjs:15` - cam._occ = 0
+- `tests/recentre-re-derives-the-pose.test.mjs:16` - camera.position.set(
+- `tests/recentre-re-derives-the-pose.test.mjs:18` - function restingPitch()
+- `tests/reduced-motion.test.mjs:14` - reducedMotion()
+- `tests/reduced-motion.test.mjs:18` - vkind === 'boat') { const bob = reducedMotion() ? 0 :
+- `tests/reduced-motion.test.mjs:19` - const bobT = reducedMotion() ? 0 :
+- `tests/reduced-motion.test.mjs:20` - prefGet('shake', '1') === '1' && !reducedMotion()
+- `tests/reduced-motion.test.mjs:24` - @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important
+- `tests/remember-line.test.mjs:15` - from '/remember-line.js'
+- `tests/remember-line.test.mjs:16` - state._remember
+- `tests/remember-line.test.mjs:17` - if (state._remember && (!collectHasTarget() || heldTooLong))
+- `tests/remember-line.test.mjs:18` - state._remember = { at: Date.now(), city }
+- `tests/remember-line.test.mjs:19` - rememberLine(state._streakN)
+- `tests/remember-line.test.mjs:20` - state._streakN = n;
+- `tests/remember-line.test.mjs:22` - if (r.stampsEver === 1 && Number(r.awarded) > 0 && !state._remember)
+- `tests/remember-line.test.mjs:25` - async stampsCount(playerId)
+- `tests/remember-line.test.mjs:26` - stampsEver, points:
+- `tests/remember-line.test.mjs:27` - state._remember.shownAt && (Date.now() - state._remember.shownAt) > 12000
+- `tests/remember-line.test.mjs:28` - if (!state._remember.shownAt) state._remember.shownAt = Date.now();
+- `tests/remember-line.test.mjs:30` - if (stampedHere && state._remember) { lh.hidden = true; }
+- `tests/return-line-travel.test.mjs:11` - state._remember = { at: Date.now(), city };
+- `tests/return-line-travel.test.mjs:12` - if (state._remember && state._remember.city && state._remember.city !== state.city) state._remember 
+- `tests/return-line-travel.test.mjs:15` - if (phoneHud && !state._remember) {
+- `tests/return-line-travel.test.mjs:16` - const phoneInstr = phoneHud && !state._remember;
+- `tests/return-line-travel.test.mjs:18` - if (state._remember && state.panel && state.panel !== 'none') state._remember = null;
+- `tests/return-line-travel.test.mjs:19` - (Date.now() - state._remember.shownAt) > 12000
+- `tests/return-line-yields.test.mjs:12` - const collectHasTarget = () => { try { return missionStep() === 'collect' && !!missionTarget(); } ca
+- `tests/return-line-yields.test.mjs:15` - if (collectHasTarget()) { if (!state._remember.heldAt) state._remember.heldAt = Date.now(); } else s
+- `tests/return-line-yields.test.mjs:17` - const heldTooLong = !!(state._remember && state._remember.heldAt && (Date.now() - state._remember.he
+- `tests/return-line-yields.test.mjs:19` - if (state._remember && (!collectHasTarget() || heldTooLong)) {
+- `tests/return-line-yields.test.mjs:22` - if (!state._remember.shownAt) state._remember.shownAt = Date.now();
+- `tests/return-line-yields.test.mjs:25` - if (state._remember && state._remember.city && state._remember.city !== state.city) state._remember 
+- `tests/returning-player-past-stamp.test.mjs:14` - let stamped = []; try { stamped = await store.stampedCities(player.id); } catch { /* the list never 
+- `tests/returning-player-past-stamp.test.mjs:16` - Object.assign(publicPlayer(player), { stampsEver, stamped })
+- `tests/returning-player-past-stamp.test.mjs:18` - function seedPassport(p) { try { if (p && Array.isArray(p.stamped)) { state._passport = state._passp
+- `tests/returning-player-past-stamp.test.mjs:21` - seedPassport(me.player); /* #349 the resumed session never calls /join
+- `tests/returning-player-past-stamp.test.mjs:24` - if (!(state._passport && state._passport[state.city])) return 'stamp';
+- `tests/returning-player-past-stamp.test.mjs:27` - async stampedCities() { return []; }
+- `tests/shadow-gate.test.mjs:73` - import { pruneSmallShadowCasters } from '/shadow-gate.js'
+- `tests/shadow-gate.test.mjs:74` - pruneSmallShadowCasters(scene); // #130
+- `tests/shadow-gate.test.mjs:75` - pruneSmallShadowCasters(scene); /* #130: tiny props stop paying the sun shadow pass */
+- `tests/shadow-gate.test.mjs:76` - pruneSmallShadowCasters(g); // #130:
+- `tests/sound-volume.test.mjs:47` - AC._out = out
+- `tests/sound-volume.test.mjs:49` - function applyVol()
+- `tests/sound-volume.test.mjs:50` - [data-vol]').forEach(b => b.onclick = () => { prefSet('vol'
+- `tests/sound-volume.test.mjs:51` - [data-vol]').forEach(b => { const on = b.dataset.vol === v
+- `tests/speedo.test.mjs:45` - player._kmh = speedoKmh(player._kmh || 0, jumpD, dt, hasV)
+- `tests/speedo.test.mjs:46` - player._px = player.x; player._pz = player.z; // #108: reference must track the final position every
+- `tests/speedo.test.mjs:47` - function speedoKmh(prevKmh, jumpD, dt, hasV)
+- `tests/stamp-card-gives-way.test.mjs:29` - collectSeq
+- `tests/stamp-card-gives-way.test.mjs:34` - hideArrival
+- `tests/stamp-card-gives-way.test.mjs:40` - Date.now() - ca.t > 1500 && Math.hypot(player.x - ca.x, player.z - ca.z) > 2.5) hideArrival();
+- `tests/stamp-card-gives-way.test.mjs:43` - state._cardAt = player ? { x: player.x, z: player.z, t: Date.now() } : null;
+- `tests/stamp-card-gives-way.test.mjs:45` - state._cardAt = player ?
+- `tests/stamp-card-gives-way.test.mjs:47` - arrivalTimer = setTimeout(hideArrival, 8000);
+- `tests/stamp-card-gives-way.test.mjs:49` - cb.addEventListener('click', () => { hideArrival(); });
+- `tests/stamp-card-goal-line.test.mjs:19` - gl.textContent = ''; gl.hidden = true;
+- `tests/stamp-card-goal-line.test.mjs:22` - $('la-name').textContent = nm.replace(
+- `tests/stamp-card-goal-line.test.mjs:23` - const fact = LANDMARK_FACTS[state.city] ||
+- `tests/stamp-card-goal-line.test.mjs:24` - $('la-award')
+- `tests/stamp-card-goal-line.test.mjs:25` - $('la-passport')
+- `tests/stamp-card-goal-line.test.mjs:26` - $('la-next')
+- `tests/stamped-list-offline-and-anon.test.mjs:14` - pollWorld(); ping(); /* #350 a returning player who opens the game offline
+- `tests/stamped-list-offline-and-anon.test.mjs:16` - try { resyncPointsRetry(); } catch (e) { /* the next online event or the board will retry */ }
+- `tests/stamped-list-offline-and-anon.test.mjs:18` - delete pub.wallet; delete pub.walletVerified; delete pub.stamped;
+- `tests/stamped-list-offline-and-anon.test.mjs:21` - const pub = Object.assign(publicPlayer(player), { stampsEver, stamped });
+- `tests/station-label.test.mjs:10` - body:has(#hub-act:not([hidden])) .lk-district-tag
+- `tests/station-label.test.mjs:11` - body:has(#move-hint:not([hidden])) .lk-district-tag
+- `tests/station-label.test.mjs:18` - #hub-act{position:fixed;left:50%;transform:translateX(-50%);bottom:238px;
+- `tests/streak-pill-returning.test.mjs:11` - if (n >= 1 && (firstCollected() || state._fgStamp)) { pill.textContent = n + ' day streak';
+- `tests/streak-pill-returning.test.mjs:15` - pill.textContent = n + ' day streak'
+- `tests/streak-pill-returning.test.mjs:18` - if (phoneHud && !state._remember) {
+- `tests/streak-pill-returning.test.mjs:20` - if (state._fgStamp == null) { try { state._fgStamp = (Number(state._stampsEver) || 0) >= 1; }
+- `tests/suite-selection.test.mjs:28` - any(.[]; .status == "completed" and .conclusion == "success")
+- `tests/suite-selection.test.mjs:50` - pending) PEND=
+- `tests/suite-selection.test.mjs:51` - still pending after 240 seconds of waiting (newest run: ${PEND:-none})
+- `tests/suite-selection.test.mjs:53` - pending) PEND=
+- `tests/swim-stroke.test.mjs:46` - const strokeStart = swim && (player._sp == null || player._sp <= .35)
+- `tests/swim-stroke.test.mjs:47` - [vx, vz] = swimStroke(vx, vz, dt, strokeStart)
+- `tests/swim-stroke.test.mjs:48` - swim ? 2.8 :
+- `tests/swim-stroke.test.mjs:49` - const swim = !player.vkind && worldData.inSwim && worldData.inSwim(player.x, player.z)
+- `tests/tag-door.test.mjs:24` - hit.className = 'lk-tag-hit'
+- `tests/tag-door.test.mjs:25` - hit.setAttribute('role', 'button')
+- `tests/tag-door.test.mjs:26` - hit.dataset.pid = rp.id
+- `tests/tag-door.test.mjs:27` - hit.addEventListener('click', op)
+- `tests/tag-door.test.mjs:28` - hit.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ')
+- `tests/tag-door.test.mjs:29` - R.hit = hit;
+- `tests/tag-door.test.mjs:38` - tag.hit.style.display='none'
+- `tests/tag-door.test.mjs:45` - tag.el.style.display='none';return;
+- `tests/tag-door.test.mjs:47` - tag.el.style.display='none';return;
+- `tests/tag-door.test.mjs:48` - const showHit=
+- `tests/tag-door.test.mjs:55` - showHit(anchorX,anchorY)
+- `tests/tag-door.test.mjs:57` - showHit(anchorX,anchorY)
+- `tests/tag-door.test.mjs:63` - const stack=stackValue(x,y,z,camera,
+- `tests/tag-door.test.mjs:64` - tag.el.style.zIndex=stack;
+- `tests/tag-door.test.mjs:65` - h.style.zIndex=stack;
+- `tests/tag-door.test.mjs:70` - showHit(anchorX,anchorY)
+- `tests/tag-door.test.mjs:73` - R.tag.el.remove(); if (R.hit) R.hit.remove()
+- `tests/tag-door.test.mjs:90` - distanceToSquared(camera.position)
+- `tests/tag-door.test.mjs:91` - localeCompare
+- `tests/tap-clock.test.mjs:13` - function loadCity(id, opts)
+- `tests/tap-clock.test.mjs:15` - ev.timeStamp
+- `tests/tap-clock.test.mjs:20` - state._tapT = synthetic && boot ? boot : own
+- `tests/tap-clock.test.mjs:21` - boot-replay
+- `tests/tap-clock.test.mjs:30` - $('ob-join').onclick = async (ev) => {
+- `tests/tap-clock.test.mjs:33` - state._cityLoadMark = { id, t0: performance.now(), tPlay: 0, gen, tTap: state._tapT || null, tapSour
+- `tests/tap-clock.test.mjs:34` - tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null
+- `tests/tap-clock.test.mjs:35` - tapMs: mark.tTap ?
+- `tests/tap-clock.test.mjs:36` - state._tapT = null; state._tapSource = null;
+- `tests/tap-clock.test.mjs:39` - window.__bootTapAt = ev.timeStamp
+- `tests/touch-feel.test.mjs:75` - if (!jumpFromClick(pointerJump))
+- `tests/touch-feel.test.mjs:100` - stepRunHold
+- `tests/touch-feel.test.mjs:101` - jumpDecision
+- `tests/touch-feel.test.mjs:102` - jumpHopActive
+- `tests/touch-feel.test.mjs:103` - player.moving = mag > .001
+- `tests/touch-feel.test.mjs:110` - prefers-reduced-motion
+- `tests/touch-feel.test.mjs:111` - #btn-run[aria-pressed="true"]
+- `tests/travel-panel-resilience.test.mjs:15` - const slow = new Promise(res => setTimeout(() => res(null), 8000));
+- `tests/travel-panel-resilience.test.mjs:16` - rows = await Promise.race([read, slow]);
+- `tests/travel-panel-resilience.test.mjs:17` - if (!rows || !rows.length) { liveStats = false; rows = Object.keys(CITY_DEFS)
+- `tests/travel-panel-resilience.test.mjs:20` - try { ({ LAND_PATH } = await loadChunk(import('/worldmap.js'))); } catch
+- `tests/travel-panel-resilience.test.mjs:22` - if (LAND_PATH) mk('path'
+- `tests/tree-assert.test.mjs:57` - [ "$(git hash-object "$SELF" 2>/dev/null)" = "$SELFHEAD" ] || fail
+- `tests/tree-assert.test.mjs:58` - echo "deploy script: $SELF (sha256 ${SELFSUM:-unreadable})"
+- `tests/tree-assert.test.mjs:59` - echo "invoked by:    ${INVOKER:-unknown}
+- `tests/tree-assert.test.mjs:66` - bash "$DEPLOY_DIR/tree-assert.sh" "$TSHA" "$MSHA" || fail
+- `tests/tree-assert.test.mjs:67` - bash "$DEPLOY_DIR/tree-assert.sh" "$SHA" "$ASHA" || fail
+- `tests/tree-assert.test.mjs:71` - read -r grid; } < "$mf"
+- `tests/tree-assert.test.mjs:72` - [ "$grid" = "$RID" ] || fail
+- `tests/tree-assert.test.mjs:73` - echo "manifest run id: ${grid:-none} (this run: ${RID:-none})
+- `tests/tree-assert.test.mjs:74` - fail() { echo "DEPLOY FAILED: $1"; rm -f /tmp/deploy-manifest;
+- `tests/tree-assert.test.mjs:75` - rm -f "$S" /tmp/deploy-manifest
+- `tests/tree-assert.test.mjs:77` - RID="run-$(date +%s)-$$"
+- `tests/tree-assert.test.mjs:78` - "$RID" > /tmp/deploy-manifest
+- `tests/tree-assert.test.mjs:79` - "$RID" "$(date +%s)" "" > /tmp/deploy-state
+- `tests/tree-assert.test.mjs:82` - [ -n "$SELFHEAD" ] || fail
+- `tests/tree-assert.test.mjs:86` - [ "$MSTATUS" = "true" ] || fail "PR #$PR is not mergeable
+- `tests/tree-assert.test.mjs:89` - any(.[]; .status == "completed" and .conclusion == "success")
+- `tests/tree-assert.test.mjs:90` - elif any(.[]; .status != "completed") then "pending"
+- `tests/tree-assert.test.mjs:91` - sort_by(.started_at // .completed_at // "")
+- `tests/walk-card-names-the-pad.test.mjs:12` - <b>Drag the pad. Push to run, swipe up to jump.</b>
+- `tests/walk-card-names-the-pad.test.mjs:16` - moveHintEscalation(state._lmName)
+- `tests/walk-card-names-the-pad.test.mjs:19` - 'Walk to ' + name + '.'
+- `tests/walk-card-names-the-pad.test.mjs:21` - drag anywhere to walk
+- `tests/walk-card-names-the-pad.test.mjs:25` - el.hidden = false;
+- `tests/walk-card-state.test.mjs:13` - body:is(.lk-riding,.lk-flying,.lk-sitting,.lk-swimming) #move-hint { visibility: hidden; }
+- `tests/walk-card-state.test.mjs:15` - document.body.classList.toggle('lk-sitting', myEmote === 'sit');
+- `tests/walk-card-state.test.mjs:16` - document.body.classList.toggle('lk-swimming', !player.vkind && !!worldData.inSwim && worldData.inSwi
+- `tests/walk-card-state.test.mjs:18` - const canSpeak = () => { try { const b = document.body;
+- `tests/walk-card-state.test.mjs:22` - state.panel === 'none' && !state.journey && !b.classList.contains('lk-card-up')
+- `tests/walk-card-state.test.mjs:26` - let onScreen = false;
+- `tests/world-survives-failed-build.test.mjs:20` - showBuildFailure(_fail)
+- `tests/world-survives-failed-build.test.mjs:21` - recordBuildFailure(err, id, 'loadCityBody')
+- `tests/world-survives-failed-build.test.mjs:24` - requestAnimationFrame(loop);

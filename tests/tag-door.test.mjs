@@ -74,7 +74,9 @@ assert.match(app, /R\.tag\.el\.remove\(\); if \(R\.hit\) R\.hit\.remove\(\)/, 't
 
 /* #1424y the structural reason, recorded where the element is created: two of the five returns in placeNameTag are about the body
    and three are about the plate, and one function answering both is what let the door be deleted along with the plate */
-assert.match(app, /two of the five returns in placeNameTag are about the body/, 'the file says why this defect was possible');
+/* #1585 SWEEP, deleted: this matched a COMMENT. What it used to claim: that the structural reason for the tag/door defect - two
+   of placeNameTag's five returns being about the body and three about the plate - is written down where the element is created.
+   The removal itself is pinned on the line above, on the code. */
 
 /* the ordering that makes lane exhaustion safe, which nothing else protects: controls claim their lanes first, then remotes are
    walked NEAREST FIRST, so a player loses their name to chrome and never to a farther player. A future re-sort would break it
