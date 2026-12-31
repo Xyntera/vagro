@@ -30,12 +30,6 @@ const PROFILES = {
     /* addresses are written here by the deploy step; empty means "not deployed on this chain yet" */
     contracts: {
       passport: '', passportNft: '', badges: '', season: '', tokenFactory: '',
-      /* #1583h THE COIN ADDRESS, READ FROM THE CONTRACT ITSELF on 2026-12-31, not from a chat message or a token page:
-         chain 196 code present (3019 bytes), name() = "Vagro", symbol() = "VAGRO", decimals() = 18, totalSupply() = 1e27
-         (one billion). The same address has NO code on 1952. Launched through Xeno. The page renders this name and symbol,
-         so a wrong symbol cannot be typed onto a public page. */
-      token: '0x3d94a1ec5a93fe519f14a9c66f9bfa3cf35d675d',
-      tokenMeta: { name: 'Vagro', symbol: 'VAGRO', decimals: 18, supply: '1000000000', launcher: 'https://xeno.cash/token/0x3d94a1ec5a93fe519f14a9c66f9bfa3cf35d675d' },
     },
   },
   'xlayer-test': {
@@ -107,4 +101,16 @@ function resolveAddresses(env, profile, chainKey) {
 function byKey(k) { return PROFILES[k] || null; }
 function all() { return Object.values(PROFILES); }
 
-module.exports = { PROFILES, active, byKey, all, resolveAddresses };
+/* #1583h THE COIN IS NOT A PROPERTY OF THE CHAIN THE GAME IS RUNNING ON. Read from chain 196 on 2026-12-31 with
+   eth_getCode and eth_call, no library: code present (3019 bytes), name() = "Vagro", symbol() = "VAGRO", decimals() = 18,
+   totalSupply() = 1e27 (one billion). The same address has NO code on 1952. It lives here rather than inside a profile
+   because production currently runs the game on X Layer testnet while the coin is on X Layer mainnet: put it in the
+   profile and the page would either show nothing or label a mainnet token with the testnet's name. */
+const TOKEN = {
+  address: '0x3d94a1ec5a93fe519f14a9c66f9bfa3cf35d675d',
+  name: 'Vagro', symbol: 'VAGRO', decimals: 18, supply: '1000000000',
+  chainId: 196, chainName: 'X Layer mainnet',
+  launcher: 'https://xeno.cash/token/0x3d94a1ec5a93fe519f14a9c66f9bfa3cf35d675d',
+};
+
+module.exports = { PROFILES, TOKEN, active, byKey, all, resolveAddresses };
