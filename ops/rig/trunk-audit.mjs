@@ -36,7 +36,7 @@ const out = await p.evaluate(async (only) => {
     try { built = await mod.buildCity(tmp, id, null, null); } catch (e) { results.push({ city: id, error: String(e).slice(0, 120) }); continue; }
     const cols = (built && built.colliders) || [];
     /* the same population the live rig read: colliders whose centre is inside a 60u disc at the city centre */
-    const trunks = cols.filter(c => c.tree && Math.hypot(c.x, c.z) < DISC_R);
+    const trunks = cols.filter(c => c.tree && Math.hypot(c.x, c.z) < DISC_R); // the existing per-tree circles a walker now reads
     const area = Math.PI * DISC_R * DISC_R;
     const blocked = trunks.reduce((a, c) => a + Math.PI * c.r * c.r, 0);
     /* #1583v DOES A TRUNK SEVER A ROUTE? The numbers alone cannot answer it, so: flood-fill the walkable grid with the trunk
@@ -62,11 +62,39 @@ const out = await p.evaluate(async (only) => {
       }
       return { largest: best, components: comps };
     };
+    /* #1583x IS THE POCKET REAL FLOOR? A component that only exists because two trunks sealed it matters only if a player could
+       stand there. For every non-largest component, sample its cells and ask whether they sit inside a building footprint
+       (c.hw boxes) or inside any non-tree collider - cells sealed in geometry are places nobody could reach with or without the
+       trees, and the flood fill cannot tell those from a trap by counting alone. */
+    const pocketReport = (list) => {
+      const STEP2 = 2, HALF2 = DISC_R, n = Math.floor((2 * HALF2) / STEP2);
+      const inC = (x, z, arr) => arr.some(c => Math.hypot(x - c.x, z - c.z) < (c.r || 0) + 0.35);
+      const boxes = cols.filter(c => c.hw);
+      const inBox = (x, z) => boxes.some(c => Math.abs(x - c.x) < (c.hw || 0) + 0.35 && Math.abs(z - c.z) < (c.hd || c.hw || 0) + 0.35);
+      const seen = new Uint8Array(n * n), comps = [];
+      const open = (i, j) => { const x = -HALF2 + i * STEP2, z = -HALF2 + j * STEP2; return !inC(x, z, list); };
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const k = i * n + j; if (seen[k] || !open(i, j)) continue;
+        const cells = []; const st = [[i, j]]; seen[k] = 1;
+        while (st.length) { const [a, b2] = st.pop(); cells.push([a, b2]);
+          for (const [da, db] of [[1,0],[-1,0],[0,1],[0,-1]]) { const ni = a+da, nj = b2+db; if (ni<0||nj<0||ni>=n||nj>=n) continue; const kk = ni*n+nj; if (seen[kk] || !open(ni,nj)) continue; seen[kk]=1; st.push([ni,nj]); } }
+        comps.push(cells);
+      }
+      comps.sort((a, b2) => b2.length - a.length);
+      const pockets = comps.slice(1).map(cells => {
+        let insideGeometry = 0;
+        for (const [i, j] of cells) { const x = -HALF2 + i * STEP2, z = -HALF2 + j * STEP2; if (inBox(x, z)) insideGeometry++; }
+        return { cells: cells.length, insideGeometry, realFloor: cells.length - insideGeometry };
+      });
+      return pockets;
+    };
+    const pockets = pocketReport(cols);
     const withTrunks = flood(cols);
     const withoutTrunks = flood(cols.filter(c => !c.tree)); // exactly the tree trunks, nothing else
     results.push({ city: id, colliders: cols.length, trunkColliders: trunks.length, blockedU2: +blocked.toFixed(1), pct: +(100 * blocked / area).toFixed(2),
       largestWith: withTrunks.largest, largestWithout: withoutTrunks.largest, compsWith: withTrunks.components, compsWithout: withoutTrunks.components,
-      routeLossPct: +(100 * (withoutTrunks.largest - withTrunks.largest) / Math.max(1, withoutTrunks.largest)).toFixed(2) });
+      routeLossPct: +(100 * (withoutTrunks.largest - withTrunks.largest) / Math.max(1, withoutTrunks.largest)).toFixed(2),
+      pockets, realFloorPockets: pockets.filter(q => q.realFloor > 0).length });
     try { tmp.clear(); } catch (e) {}
   }
   return results;
