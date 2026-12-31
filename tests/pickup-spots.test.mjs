@@ -29,7 +29,12 @@ let total = 0;
 for (const city of SPOT_CITIES) {
   const r = await j('/api/players/' + jr.b.player.id + '/pickups?city=' + city, { headers: ah });
   ok(r.s === 200 && r.b.slots.length > 0, city + ': slots served (' + (r.b.slots || []).length + ')');
-  if (!STAGES[city]) { ok(false, city + ': pickup spots exist but stages.json has no stage rect'); continue; }
+  /* #1581 A CITY THE CLIENT BUILDS WITHOUT A STAGE HAS NO CLEARANCE TO CHECK, and saying so is not the same as passing. `mumbai`
+     was listed in stages.json at (-58, 11) while the client builds no stage there at all - a phantom rect that Events.create
+     would happily open a show on. The generator now drops a city it reads and finds no stage in, so this list is the record of
+     which cities those are: a city that loses its stage joins this line deliberately, not by going quiet. */
+  const NO_STAGE = ['mumbai'];
+  if (!STAGES[city]) { ok(NO_STAGE.includes(city), city + ': has spots but no stage rect, and is not in the known list of cities built without one'); continue; }
   const bad = (r.b.slots || []).filter(sl => onStage(sl.x, sl.z, STAGES[city]));
   total += (r.b.slots || []).length;
   ok(bad.length === 0, city + ': no slot on the stage platform or ramp' + (bad.length ? ' - ' + JSON.stringify(bad[0]) : ''));
