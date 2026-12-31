@@ -352,6 +352,28 @@ cd "$G"; GATE_SHA="$SHA" timeout "$SUITE_TIMEOUT" env -u DATABASE_URL NODE_OPTIO
 SUITE_SECS=$(( $(date +%s) - SUITE_T0 ))
 SUITELINE=$(grep -E "^suite pass=" /tmp/suiteline.txt | tail -1)
 PASS=$(echo "$SUITELINE" | sed -E 's/.*pass=([0-9]+).*/\1/'); FAIL=$(echo "$SUITELINE" | sed -E 's/.*fail=([a-z0-9]+).*/\1/')
+SKIPN=$(echo "$SUITELINE" | sed -E 's/.*skipped=([0-9]+).*/\1/')
+# #1585 A FLAKE IS NAMED BY THE NEXT RUN, NOT BY A GUESS. On 1 Jan the same tree went red (fail=2, no name printed) and then green
+# (pass=1065 fail=0) an hour later, and nothing in either run could say what differed: the failure was real, the names were gone, and
+# the only way left to find them was to re-run a 266 s suite until it reproduced - which is how a flake turns into an expensive habit.
+# So every run appends what it saw to a history file OUTSIDE the repo (a file in the repo would need committing from the gate, which
+# is the tree-dirtying this lock exists to prevent), and a run whose verdict is the opposite of an earlier run of the SAME SHA says
+# so in its own words. The record is what makes the second run useful; nothing here retries anything.
+SUITE_LOG="${VAGRO_SUITE_HISTORY:-/home/sandbox/gate-suite-history.jsonl}"
+FAILNAMES_TXT=$(grep -E '^not ok [0-9]+ - ' /tmp/lastsuite.txt | sed -E 's/^not ok [0-9]+ - //' | sort -u | tr '\n' ' ' | sed -E 's/ +$//')
+PREVLINE=$(jq -r --arg sha "$SHA" 'select(.sha==$sha) | [.at,(.fail|tostring),(.names // "")] | @tsv' "$SUITE_LOG" 2>/dev/null | tail -1)
+if jq -nc --arg sha "$SHA" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson pass "${PASS:-0}" --arg fail "${FAIL:-x}" --arg skipped "${SKIPN:-?}" --arg names "$FAILNAMES_TXT" \
+     '{sha:$sha,at:$at,pass:$pass,fail:$fail,skipped:$skipped,names:$names}' >> "$SUITE_LOG" 2>/dev/null; then :; else
+  echo "suite history: could not append to $SUITE_LOG (a flake this run will not be comparable later)"
+fi
+if [ -n "$PREVLINE" ]; then
+  IFS=$'\t' read -r P_AT P_FAIL P_NAMES <<< "$PREVLINE"
+  if [ "${P_FAIL}" != "0" ] && [ "${FAIL:-x}" = "0" ]; then
+    echo "FLAKE: the same tree ($SHA) was RED earlier and is GREEN now. earlier: fail=$P_FAIL on [${P_NAMES:-no names printed}] at $P_AT; now: fail=0. The difference between those two runs is the run, not the code - do not read this green as a fix."
+  elif [ "${P_FAIL}" = "0" ] && [ "${FAIL:-x}" != "0" ]; then
+    echo "FLAKE: the same tree ($SHA) was GREEN earlier and is RED now. earlier: fail=0 at $P_AT; now: fail=$FAIL on [${FAILNAMES_TXT:-no names printed}]. The difference between those two runs is the run, not the code."
+  fi
+fi
 echo "gate run on $SHA: ${SUITELINE:-suite pass=? fail=? skipped=? VERDICT=NO-LINE} suite=${SUITE_SECS}s limit=${SUITE_TIMEOUT}s (${SUITE_LIMIT_SRC}) exit=$RC"
 echo "gate total: slow=${SLOW_SECS}s + suite=${SUITE_SECS}s = $(( SLOW_SECS + SUITE_SECS ))s across two passes, ceiling $(( 2 * SUITE_TIMEOUT ))s (2 x limit)"
 tail -20 /tmp/suiteline.txt | grep -v '^suite pass=' || true
@@ -367,6 +389,8 @@ if [ "$RC" != 0 ] || [ "${FAIL:-x}" != 0 ] || [ "${PASS:-0}" -lt 1 ]; then
     FILES=$(grep -E "^not ok [0-9]+ - " /tmp/lastsuite.txt | sed -E 's/^not ok [0-9]+ - //' | head -12 | sort -u)
     [ -n "$FILES" ] && FILES="(no file path printed; subtest names follow) $(echo $FILES | tr '\n' ' ')"
   fi
+  # #1585 a red that can name nothing says so, with the count and where the record went, instead of printing a blank list
+  [ -z "$FILES" ] && FILES="$FAIL failure(s), no names printed - recorded in $SUITE_LOG for the next run of this sha to compare"
   # No retry-until-pass. Main, 12:45: a gate that re-runs a failing file and calls it green is a required check that
   # lies, and it hides a real intermittent failure until production. If the suite is not green the gate stays red and a
   # person re-runs it; that is the honest failure mode.
