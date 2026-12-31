@@ -23,7 +23,25 @@ assert.match(app, /if \(state\._moved && state\._fgT0 == null\) state\._fgT0 = D
    retires it. */
 assert.match(app, /if \(player && player\.moving && !state\._mvSeen\) \{ state\._mvSeen = true; prefSet\('seenmove', '1'\); hideMoveHint\(false\);/,
   'the walk card is retired from the movement path, on the first move');
-assert.ok(!/setTimeout\([^)]*hideMoveHint/.test(app), 'and no timer retires it');
+/* #1585 THE NEGATIVE PIN HAS TO SEE A CALL, NOT A NEIGHBOUR. `!/setTimeout\([^)]*hideMoveHint/` caught
+   setTimeout(hideMoveHint, 100) and missed both setTimeout(() => hideMoveHint(false), 100) and
+   setTimeout(function(){ hideMoveHint(false); }, 100), because the regex stops at the first closing paren. So the pin now finds
+   every setTimeout( in the file, walks to its matching close by counting parens, and asks whether the timer's own body calls
+   hideMoveHint. Proven red against all three forms. */
+const timerBodies = (src) => {
+  const out = [];
+  const re = /setTimeout\(/g;
+  let m;
+  while ((m = re.exec(src))) {
+    let i = m.index + m[0].length, depth = 1;
+    while (i < src.length && depth > 0) { if (src[i] === '(') depth++; else if (src[i] === ')') depth--; i++; }
+    out.push(src.slice(m.index, i));
+  }
+  return out;
+};
+/* the identifier, not a call: setTimeout(hideMoveHint, 100) passes the function by reference and has no paren after the name */
+const timersThatRetire = timerBodies(app).filter(b => /hideMoveHint\b/.test(b));
+assert.deepEqual(timersThatRetire, [], 'no timer retires the walk card, in any form: ' + timersThatRetire.length + ' timer(s) do');
 /* #1585 SWEEP, deleted: this matched a COMMENT. What it used to claim: that the walk cue retires on movement rather than on a
    clock. The retirement itself is pinned on the line above, on hideMoveHint's own code. */
 
