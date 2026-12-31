@@ -27,6 +27,10 @@ const defaults = [
   ...server.matchAll(/ALTER TABLE players ADD COLUMN IF NOT EXISTS city text not null default '([a-z0-9_]+)'/g),
   ...server.matchAll(/ALTER TABLE players ALTER COLUMN city SET DEFAULT '([a-z0-9_]+)'/g),
   ...server.matchAll(/p\.city \|\| '([a-z0-9_]+)'/g),
+  /* #1581b AND THE SQL FALLBACKS. Six `COALESCE(city,'kerala')` statements sat in server.js and this test could not see one of
+     them: it scanned the column default and the in-memory `p.city || '...'` fallback, not the queries. They were inert only because
+     players.city is NOT NULL, which is a property of today's schema, not of the statement. A newly added one now goes red. */
+  ...server.matchAll(/COALESCE\(\s*city\s*,\s*\W*([a-z0-9_]+)\W*\)/g), /* the quote is escaped inside a JS string in half of them, so \W* not \s* */
 ].map(m => m[1]);
 
 test('the city files were read, and the defaults were found', () => {
