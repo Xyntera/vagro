@@ -1547,41 +1547,6 @@ function missionTarget() {
   }
   return null;
 }
-let missionBeam = null;
-const _mv3 = new Vector3();
-/* The beam is the marker in the world: a soft orange column on the target, tall enough to see over the plaza
-   from the spawn. The chevron is the same marker when the target is off screen. Both are driven by the one
-   active objective, so they can never disagree with the pill. */
-function updateMissionMarker() {
-  const t = (state.stage === 'play' && !state.transit) ? missionTarget() : null;
-  const arrow = document.getElementById('mission-arrow');
-  if (!t || !player) { if (missionBeam) missionBeam.visible = false; if (arrow) arrow.hidden = true; return; }
-  const gy = (worldData && typeof worldData.groundY === 'function') ? worldData.groundY(t.x, t.z) : 0.62;
-  if (!missionBeam) {
-    try {
-      const m = new Mesh(new CylinderGeometry(0.5, 0.5, 16, 10, 1, true), new MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: .3, side: DoubleSide, depthWrite: false }));
-      m.frustumCulled = false; missionBeam = m; scene.add(m);
-    } catch (e) { missionBeam = null; }
-  }
-  /* #338 the beam is a far marker: inside 8 m it wraps around the camera and washes the screen, and up close the
-     item is its own marker. The chevron keeps working at any distance. */
-  const nearTarget = Math.hypot(t.x - player.x, t.z - player.z) < 8 || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobeam')); /* ?nobeam is the one-run switch for the black-band test */
-  if (missionBeam) { missionBeam.visible = !nearTarget; if (!nearTarget) missionBeam.position.set(t.x, gy + 8, t.z); }
-  if (!arrow) return;
-  _mv3.set(t.x, gy + 2.2, t.z).project(camera);
-  const off = Math.abs(_mv3.x) > 0.9 || Math.abs(_mv3.y) > 0.9 || _mv3.z > 1;
-  if (!off) { arrow.hidden = true; return; }
-  const w = innerWidth, h = innerHeight;
-  const ax = _mv3.x, ay = _mv3.y;
-  const ang = Math.atan2(ay, ax);
-  const cx = Math.cos(ang), cy = Math.sin(ang);
-  const rx = (w / 2 - 34), ry = (h / 2 - 34);
-  const k = Math.min(Math.abs(rx / (cx || 1e-6)), Math.abs(ry / (cy || 1e-6)));
-  arrow.style.left = (w / 2 + cx * k) + 'px';
-  arrow.style.top = (h / 2 - cy * k) + 'px';
-  arrow.style.transform = 'rotate(' + (-ang * 180 / Math.PI + 90) + 'deg)';
-  arrow.hidden = false;
-}
 function missionStep() {
   if (!player || state.stage !== 'play' || state.transit) return null;
   /* #363 a label-only district has no landmark to stamp, so the queue cannot ask for a stamp there. Returning 'stamp'
@@ -5694,7 +5659,11 @@ function loop(t) {
     if (parked) { if (state._fgTick) { clearInterval(state._fgTick); state._fgTick = 0; } state._fgT0 = null; }
     else if (state._fgT0 == null && state._moved && !state._gemNudge && !state._fgStamp && !(state._collected || 0)) { state._fgT0 = Date.now(); _fgTickStart(); }
   }
-  if (t - (state._mmT || 0) > 120) { state._mmT = t; try { updateMissionMarker(); } catch (e) { /* a marker must never break a frame */ } } /* #328 */
+  /* #1583g THE MARKER IS GONE. He circled the orange chevron and asked for it removed twice in fifteen minutes, having
+     already asked on the 28th, and the honest reading of that is that a marker pointing at the next objective is the thing he
+     does not want - not the colour of it. The chevron, its bearing maths and the orange beam in the world are all deleted;
+     missionTarget() stays because the objective pill still names the target and counts the distance, which is text he asked
+     to keep to one line, not a pointer. */
   if (!state._idleArmed && !state._mvSeen) { const _tc = document.getElementById('thumb-cue'); if (_tc && !_tc.hidden) armIdleNudge(); } /* #366 the clock starts on the first frame the player can actually see the pad and move, so the pulse lands 8 s into their session and not 8 s into the page's */
   { const lh = $('landmark-hint'), lht = $('landmark-hint-text'), mb = $('meet-link-btn'), nm = state.transit ? null : LANDMARK_NAMES[state.city];
     /* #320 one writer for the chip's text and its instruction flag: two of the five branches used to leave the flag from
