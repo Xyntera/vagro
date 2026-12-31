@@ -1996,7 +1996,11 @@ body.lk-card-up .lk-hints{display:none}
 .lk-onboard .lk-sub,.lk-onboard .lk-note{color:#b8b8b8}
 .lk-onboard .lk-check,.lk-onboard .lk-input,.lk-onboard .lk-select,.lk-onboard .lk-regional-choice{background:#212121!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:16px!important;box-shadow:none!important}
 .lk-onboard .lk-btn{border-radius:999px!important;box-shadow:none!important;font-weight:500}
-.lk-onboard .lk-btn-primary{background:#ff7a1f!important;color:#0b0b0b!important;border:1px solid #ff7a1f!important}
+.lk-onboard .lk-btn-primary{background:#ff7a1f!important;color:#0b0b0b!important;border:1px solid #ff7a1f!important;font-weight:600!important;box-shadow:none!important}
+/* #1585 the card keeps real breathing room at the bottom on a phone: the last line of the footer was sitting hard against the
+   viewport edge, which on an iPhone puts it under the home indicator. The overlay's own padding is a layout variable, so the card
+   adds the safe area itself rather than depending on whoever sets that variable. */
+.lk-onboard{padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px))!important}
 .lk-onboard .lk-btn-ghost{background:#121212!important;border:1px solid rgba(255,255,255,.22)!important;color:#f2f2f2!important}
 .lk-onboard .lk-or span{color:#b8b8b8}
 .lk-onboard .lk-credits-row a{color:#ff7a1f}
