@@ -12,7 +12,9 @@ assert.equal(/worldData = null/.test(app), false, 'nothing nulls the world the f
 /* the build body keeps the previous world from the moment it starts clearing the scene */
 const body = app.slice(app.indexOf('async function loadCityBody'), app.indexOf('const PLACE_LL'));
 assert.ok(body.length > 1000, 'loadCityBody was found');
-assert.ok(/previous world stays readable for the whole build/.test(body), 'and says why it keeps it');
+/* #1585 SWEEP, deleted: this matched a COMMENT inside loadCityBody. What it used to claim: that the build explains why it keeps
+   the previous world readable. The behaviour is pinned above and below on the code - nothing nulls worldData, and a failed build
+   still shows the failure screen. */
 
 /* a failed build still tells the player, and still offers the retry */
 assert.ok(/showBuildFailure\(_fail\)/.test(body), 'a failed build still shows the failure screen');
