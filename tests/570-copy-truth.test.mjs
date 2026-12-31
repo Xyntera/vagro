@@ -21,7 +21,7 @@ const claims = [
         && /seedPassport\(r\.player\)/.test(app)
   },
   {
-    sentence: 'Mint one on Elysium to keep them across devices.',
+    sentence: 'Mint one on-chain to keep them across devices.',
     fact: 'a stamp is WRITTEN on chain by the connected wallet and read back from the same wallet, so the sentence needs both halves',
     holds: /function stampsOf\(address player\)/.test(elysium) && /stampsOf\(account\)/.test(elysium)
         && /function stamp\(uint8 cityId\)/.test(elysium) && /c\.stamp\(cityId\)/.test(elysium)

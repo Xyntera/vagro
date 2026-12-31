@@ -182,6 +182,12 @@ h2 em{font-style:normal;color:var(--org2)}
 .final h2{max-width:none;margin:0 auto 30px;font-size:clamp(48px,10vw,128px)}
 .final .ctas{justify-content:center}
 .mini{border-top:1px solid var(--line);padding:46px 0 0}
+/* #1593 THE SECTION KEEPS THE WRAP'S GUTTER, AND NOTHING HIDES UNDER THE STICKY CTA. `.mini` set `padding:46px 0 0`, which is a
+   full shorthand: it zeroed the left and right padding `.wrap` had already set, so every heading in this section sat flush to the
+   screen edge while the cards kept their rounded corners and looked inset. And on a phone the fixed CTA sits over whatever is at
+   the bottom of the viewport, so the section reserves room for it and the last card can always be scrolled clear. */
+.mini{padding:46px 22px 0}
+@media(max-width:900px){.mini{padding-bottom:112px}footer{padding-bottom:calc(112px + env(safe-area-inset-bottom))}}
 .contract{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:12px}
 .contract .label{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.14em}
 .contract code{display:block;word-break:break-all;font-size:13.5px;margin:8px 0;background:rgba(0,0,0,.4);padding:10px 12px;border-radius:10px}
@@ -194,6 +200,10 @@ h2 em{font-style:normal;color:var(--org2)}
 footer{color:var(--mute);font-size:13px;text-align:center;padding:40px 20px calc(54px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .stickybar{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:55;display:none;transform:translateY(160%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
 .stickybar.show{transform:none}
+/* #1593b THE CTA STEPS ASIDE WHILE SOMEONE IS READING. A fixed bar at the bottom of a phone covers whatever is under it, and in
+   the contracts section that was the last address and its explorer link. It is a reading section, not a place anyone is about to
+   press Play from, so the bar gets out of the way there instead of sitting on top of the fine print. */
+.stickybar.yield{transform:translateY(220%);opacity:0;pointer-events:none}
 .stickybar .btn{width:100%}
 @media(max-width:900px){.stickybar{display:block}}
 
@@ -551,6 +561,18 @@ import { trailBadge } from '/trail-art.js';
     ticking = false;
   }
   addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true }); onScroll();
+  /* the CTA yields while the contracts or chain section is on screen; both are reading, not playing */
+  try {
+    var readSecs = ['contracts', 'chain'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    if (readSecs.length && 'IntersectionObserver' in window) {
+      var seen = new Set();
+      var readIO = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { e.isIntersecting ? seen.add(e.target.id) : seen.delete(e.target.id); });
+        st.classList.toggle('yield', seen.size > 0);
+      }, { threshold: 0.06 });
+      readSecs.forEach(function (el) { readIO.observe(el); });
+    }
+  } catch (e) {}
 
   var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { threshold: .12, rootMargin: '0px 0px -6% 0px' });
   document.querySelectorAll('.rv').forEach(function (n) { io.observe(n); });

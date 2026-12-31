@@ -26,7 +26,7 @@ test('the panel says travelers reset, because they are the one thing that does',
 });
 
 test('the passport says what is true: kept with the explorer, mint to keep across devices', () => {
-  const line = 'Stamps are kept with this explorer. Mint one on Elysium to keep them across devices. Add your email in the menu to get the explorer itself back on another phone.';
+  const line = 'Stamps are kept with this explorer. Mint one on-chain to keep them across devices. Add your email in the menu to get the explorer itself back on another phone.';
   assert.ok(app.includes(line), 'the passport count line lost the true sentence');
   assert.ok(html.includes(line), 'the passport opening line lost the true sentence');
 });
