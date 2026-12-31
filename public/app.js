@@ -867,7 +867,21 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) silen
 
 /* ---------- toasts ---------- */
 const toastHome=$('toasts').parentElement;
+/* #1585 THE SENTENCE STARTS WITH A CAPITAL, wherever it came from. Refusals and errors reach this slot from three places: strings
+   written here, strings the server wrote (an API error body goes straight into a refusal), and strings built at a call site. The
+   server's are lowercase - "stay a minute where you are before you leave" was drawn exactly as sent - and a lowercase sentence in a
+   styled card is the clearest tell of text that came out of a code path rather than out of the game. Fixed once here, at the point
+   the sentence is spoken, so every refusal and error that ever passes through is covered instead of chasing strings one at a time.
+   Only the first character is touched, and only when it is a letter: a line that starts with a number, a symbol or an emoji is
+   already deliberate, and a line already capitalised is left exactly as it is. */
+function spoken(text) {
+  const s = typeof text === 'string' ? text : (text == null ? '' : String(text));
+  if (!s) return s;
+  const first = s.charAt(0);
+  return /[a-z]/.test(first) ? first.toUpperCase() + s.slice(1) : s;
+}
 function pushToast(text, key, deco, kind) {
+  text = spoken(text);
   /* #1583z ONE PIECE OF TEXT AT A TIME. The mission card owns the world while it is up, so a toast that would stack over it waits
      its turn instead of drawing - a transient line on top of the mission line breaks the rule whether or not it is transient.
      Refusals and errors are not decoration (deco falsy), and those still show: silence about a failed action is worse than two lines. */
@@ -7600,7 +7614,7 @@ async function beginJourney(to, name) {
      city, the panel closed, and nothing on screen ever said why. The last thing said is kept so enterPlace can put it in the one
      text slot after the panel is gone. */
   journeyRefusal = '';
-  const say = (msg) => { journeyRefusal = msg; const tr = $('travel-results'); if (tr && tr.offsetParent !== null) tr.textContent = msg; else refuse(msg); };
+  const say = (msg) => { const line = spoken(msg); journeyRefusal = line; const tr = $('travel-results'); if (tr && tr.offsetParent !== null) tr.textContent = line; else refuse(line); };
   const post = async (path, body) => {
     try {
       const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + acc.token }, body: JSON.stringify(body) });
