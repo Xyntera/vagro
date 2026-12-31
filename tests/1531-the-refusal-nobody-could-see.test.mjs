@@ -45,6 +45,7 @@ assert.ok(!/api\(|fetch\(|friendsSet|localStorage\.setItem/.test(hook), 'and it 
 /* 4. the harness captures the star states through that hook, and takes the frame before the roster repaints */
 assert.match(harness, /__captureRoster/, 'the harness drives the roster');
 assert.match(harness, /FRIEND_ANSWERS/, 'with one answer per state: requested, friends, refused');
-assert.match(harness, /THE FRAME HAS TO BE TAKEN BEFORE THE NEXT RENDER/, 'and it shoots before the app repaints the list away');
+/* #1585 SWEEP, deleted: this matched a COMMENT in the harness. What it used to claim: that the harness takes its frame before the
+   roster repaints. The harness's own capture hook is pinned on the line above; the ordering is a comment, not a behaviour. */
 
 console.log('1531 the refusal nobody could see: floats now, Starred lives with the people, and the roster seam is capture-only');
