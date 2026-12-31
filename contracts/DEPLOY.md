@@ -76,3 +76,62 @@ four testnet addresses are byte-identical strings to two Elysium addresses, hold
 
 Read an address without its chain and you get the wrong contract with the right string. This is why every address the server
 serves comes from the active chain profile and the page draws `window.__CHAIN` instead of a literal.
+
+### The compile matrix, so the byte counts can be checked instead of taken on trust
+
+A reader without solc cannot reproduce "845 on 1952 equals a local build at `prague`". This is the actual output, run on 31 Dec
+2026 with `solc 0.8.30+commit.73712a01.Emscripten.clang`, optimizer enabled, runs 200, on the sources in this tree. The hash is
+sha256 of the deployed bytecode, first 16 hex characters. `chain` is the code read at the address on 1952.
+
+```
+## ExplorerPassport 0xbD547b406a915f4dB66D390D84B41250181982BE  chain=845B  sha256:837cd9c49155acce
+  paris     861B  1019a4d31a3d9b3c  differs
+  shanghai  845B  2d8ed2418b3a2afc  differs
+  cancun    845B  a40a0c7826a5ac73  differs
+  prague    845B  837cd9c49155acce  IDENTICAL to 1952
+  osaka     845B  e6f11d3bdd5efc25  differs
+
+## ExplorerPassportNFT 0x035a3Ee07F2D587BfE4fE60be5D8bb6463d064e2  chain=2863B  sha256:30f9ee8ab02a1292
+  paris     2863B  30f9ee8ab02a1292  IDENTICAL to 1952
+  shanghai  2781B  85e09acae4817b95  differs
+  cancun    2746B  0323b17252b77414  differs
+  prague    2746B  d70d5bbeac17820c  differs
+  osaka     2746B  6d15836aec367bb0  differs
+
+## VagroBadges 0x7Ea1B6Ff078F16956Ac5968411Fd173bD87C7752  chain=5727B  sha256:4404d896079ec66f
+  paris     5727B  4404d896079ec66f  IDENTICAL to 1952
+  shanghai  5607B  2744549538975a46  differs
+  cancun    5569B  2fecfdb728bfae43  differs
+  prague    5569B  10067db456cc5c69  differs
+  osaka     5569B  2215caab524adab8  differs
+
+## VagroSeason 0xd02f9A54185eAf0706719169077d79649a068Ab4  chain=3321B  sha256:19044e2e3257022f
+  paris     3321B  19044e2e3257022f  IDENTICAL to 1952
+  shanghai  3269B  901778c3424c41bd  differs
+  cancun    3247B  dea0545ff5b228d2  differs
+  prague    3247B  70d5d5bcee4b505d  differs
+  osaka     3247B  a7eed902cbd504a1  differs
+```
+
+Read it this way: three of the four are the `paris` build byte for byte, and the passport is the `prague` build byte for byte. The
+only thing that differs about the passport is the target its scratch deploy script happened to use, and that script is replaced by
+`ops/chain/deploy-contracts.mjs`, which pins `paris`.
+
+### The file history, against the deploy time
+
+The deploy transactions above are timestamped 2026-12-31T08:07Z to 08:08Z. Every commit that has ever touched the four sources,
+newest first:
+
+```
+contracts/ExplorerPassport.sol
+  05154201  2026-12-01T11:31:14+05:30  Voice: one global room, TURN relays, full-volume mixing; hide practice offer buttons
+  c0d8f399  2026-12-01T02:41:51+05:30  Add Elysium passport path: contract, wallet client, RPC proxy (deployment pending)
+contracts/ExplorerPassportNFT.sol
+  976d8942  2026-12-01T22:37:24+05:30  Passport NFT (VXPASS) live + in-game wiring, explorer roadmap, VAGRO coin CA placeholder
+contracts/VagroBadges.sol
+  2e106e89  2026-12-03T00:58:22+05:30  Contracts: VagroBadges (soulbound, server-attested) and VagroTokenFactory
+contracts/VagroSeason.sol
+  eb55a50a  2026-12-03T02:29:31+05:30  Season record contract (VagroSeason) integration: server checkpoint attestation and publish
+```
+
+No commit touching any of the four post-dates the deploy. The newest is 2026-12-03, twenty-eight days before it.
