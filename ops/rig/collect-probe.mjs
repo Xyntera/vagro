@@ -2,10 +2,13 @@
    points and no toast. This walks the player onto the nearest pickup, waits for the client's own collect path, and reports
    what the counter, the goal and the toast stack say - so the fix starts from the response, not from a guess. */
 import puppeteer from 'puppeteer-core';
+import { markHeaders } from './lib/mark.mjs'; /* #1477g a driver that joins without a marker lands in the real population */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const PORT = Number(process.env.PORT || 9602);
+const TAG = 'colprobe' + Date.now().toString(36).slice(-5);
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=swiftshader'] });
 const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+{ const c = await p.target().createCDPSession(); await c.send('Network.enable'); await c.send('Network.setExtraHTTPHeaders', { headers: markHeaders(TAG) }); }
 const responses = [];
 p.on('response', async r => { const u = r.url(); if (/\/collect/.test(u)) { let body = null; try { body = await r.json(); } catch (e) { body = '<unparsed>'; } responses.push({ status: r.status(), body }); } });
 await p.goto('http://127.0.0.1:' + PORT + '/play', { waitUntil: 'domcontentloaded', timeout: 90000 });
