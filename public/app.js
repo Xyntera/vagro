@@ -85,6 +85,7 @@ function hideNextThing() {
   try {
     const el = $('next-thing');
     if (el) el.hidden = true;
+    syncTextSlot();
     state._nextThingUp = false; /* the pill comes back with the next sync */
     state._nextThingKey = null;
     document.documentElement.style.removeProperty('--next-thing-height');
@@ -109,6 +110,7 @@ function showNextThing(variant) {
     if (v === 'idle' && t.key === 'streak') return;
     if (v === 'close' && t.key !== 'streak') return;
     state._nextThingShown[v] = true;
+    syncTextSlot();
     /* #1462k ONE INSTRUCTION WHILE THE CARD IS UP. If the card could not adopt the pill's goal (it was not offered, or not
        reachable), the pill stands down rather than argue with it. */
     $('next-thing-line').textContent = t.line;
@@ -895,7 +897,7 @@ function pushToast(text, key, deco, kind) {
   if (deco) { const box1 = document.getElementById('toasts'); if (box1 && box1.querySelector('.lk-toast:not(.lk-deco)')) return; }
   if (cardEl && !cardEl.hidden) {
     if (deco) return;
-    cardEl.hidden = true; state._cardHeld = true;
+    cardEl.hidden = true; state._cardHeld = true; syncTextSlot();
   }
   if (key) document.querySelectorAll('#toasts .lk-toast[data-key="' + key + '"]').forEach(n => n.remove());
   /* #1546 the stack sits above the composer while the chat panel is open: centred at its old height it covered the input and the
@@ -917,7 +919,7 @@ function pushToast(text, key, deco, kind) {
   const el = document.createElement('div');
   el.className = 'lk-toast' + (deco ? ' lk-deco' : '') + (key === 'welcome-back' ? ' lk-quiet' : ''); el.textContent = text; if (key) el.dataset.key = key; /* #386 the welcome line is a greeting, not an instruction: visibly lighter than the mission pill */
   $('toasts').appendChild(el); while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
-  setTimeout(() => { el.remove(); try { const box0 = $('toasts'); if (state._cardHeld && box0 && !box0.querySelector('.lk-toast')) { state._cardHeld = false; const c0 = document.getElementById('move-hint'); if (c0) c0.hidden = false; } } catch (e) {} try { const h = $('chat-help'), box = $('toasts'); if (h && state.panel === 'chat' && box && !box.querySelector('.lk-toast')) h.hidden = false; } catch (e) {} }, key === 'welcome-back' ? 5000 : 3400); /* #387 the return line gets five seconds: on a return it is often the only thing worth reading */
+  setTimeout(() => { el.remove(); try { const box0 = $('toasts'); if (state._cardHeld && box0 && !box0.querySelector('.lk-toast')) { state._cardHeld = false; const c0 = document.getElementById('move-hint'); if (c0) c0.hidden = false; syncTextSlot(); } } catch (e) {} try { const h = $('chat-help'), box = $('toasts'); if (h && state.panel === 'chat' && box && !box.querySelector('.lk-toast')) h.hidden = false; } catch (e) {} }, key === 'welcome-back' ? 5000 : 3400); /* #387 the return line gets five seconds: on a return it is often the only thing worth reading */
   /* #1352 the cue follows the kind, not the words. A toast that refuses an action says so at the call site, and the note comes
      from here, so a new refusal is silent only if someone deliberately labels it something else. This is the difference between
      a class and a vocabulary: the vocabulary could not see a message that arrived as a variable, and it swept a true empty
@@ -993,6 +995,7 @@ function maybeShowMoveHint() {
   if (!helpUsesTouch(window.matchMedia.bind(window), navigator.maxTouchPoints)) return true;
   el._t0 = Date.now();
   el.hidden = false;
+  syncTextSlot();
   { const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = false; } /* #319 the thumb cue keeps showing after the card retires on a tap: it leaves on the first real walk */
 
   clearTimeout(moveHintTimer);
@@ -1001,10 +1004,27 @@ function maybeShowMoveHint() {
      to move, and it never came back. It now waits for the player to actually move. */
   return true;
 }
+/* #1585 ONE LINE OF TEXT AT A TIME, ON DESKTOP TOO. The rule so far covered the text slot (refusal over card over decoration),
+   but the static hint line at the bottom of a desktop HUD sits outside it: a player with a mission card up reads the card and
+   "Walk over things to collect · WASD to move · Shift to run · Drag to look" at the same time, which is the two-lines-of-text the
+   rule exists to stop. The card elements are the two the game already has, so this reads them rather than tracking a second flag:
+   whichever path shows or hides a card calls syncTextSlot, and CSS hides the hint line while one is up.
+   THE ANSWER TO "IS IT ONLY THE HINT LINE": yes on desktop. The walk card (#move-hint) is phone-only - helpUsesTouch gates it - so
+   on a desktop the only card that can meet the hint line is #next-thing. On the phone the hint line is hidden by a media query
+   below 520px, and the thumb cue and district tag are hidden by the same states that hide the card. So this closes the one case. */
+function syncTextSlot() {
+  try {
+    const mh = document.getElementById('move-hint');
+    const nt = document.getElementById('next-thing');
+    const up = !!((mh && !mh.hidden) || (nt && !nt.hidden));
+    document.body.classList.toggle('lk-card-up', up);
+  } catch (e) { /* a class on the body is never worth breaking a frame */ }
+}
 function hideMoveHint(remember) {
   const el = moveHintEl();
   clearTimeout(moveHintTimer);
   if (el && !el.hidden) el.hidden = true;
+  syncTextSlot();
   if (remember) prefSet('seenmove', '1');
 }
 /* #366 the idle nudge: eight seconds with no movement and the thumb ring gives one slow glow, then one every ten
