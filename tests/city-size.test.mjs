@@ -22,6 +22,9 @@ test('nothing in the play path calls the setter, so shipped behaviour cannot cha
   /* it is imported and handed to the debug surface so a probe can reach the bundle's own copy of the module, but it is never
      called from the game */
   assert.ok(app.includes("import { setCitySize } from '/cities.js'"), 'app.js should import it for the debug surface');
-  assert.ok(app.includes('window.__lk = { setCitySize,'), 'the probe reaches it through __lk');
+  /* #1583z the object literal gained a property before setCitySize, and this pinned the adjacency rather than the fact. It now
+     asserts that the debug surface carries setCitySize at all, wherever it sits in the literal. */
+  const surf = app.slice(app.indexOf('window.__lk = {'), app.indexOf('};', app.indexOf('window.__lk = {')));
+  assert.ok(/\bsetCitySize\b/.test(surf), 'the probe reaches it through __lk');
   assert.ok(!app.includes('setCitySize('), 'app.js must never call setCitySize');
 });

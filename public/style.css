@@ -2363,3 +2363,7 @@ html body #ludo-board circle[tabindex]:focus-visible {
    the rest). The objective pill and the hint card stay; the card is one line now, in the hint's own words. */
 #streak-pill { display: none !important; }
 .lk-ridebtn#btn-mic::after, body.lk-moved .lk-ridebtn#btn-mic::after { content: none !important; }
+
+/* #1583z the join bonus shows on the pill, once: a brief orange flash as the number lands, no floating box */
+@keyframes lk-points-bump { 0% { transform: scale(1); } 35% { transform: scale(1.14); box-shadow: 0 0 0 3px rgba(255,138,42,.45); } 100% { transform: scale(1); } }
+#points-pill.lk-points-bump { animation: lk-points-bump .9s ease-out 1; }
