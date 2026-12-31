@@ -1021,7 +1021,10 @@ a { color: #8fd6ef; }
 .lk-panel input::placeholder,.lk-panel textarea::placeholder{color:rgba(255,255,255,.4)}
 .lk-panel input:focus,.lk-panel select:focus,.lk-panel textarea:focus{outline:0;border-color:#ffa65c!important;box-shadow:0 0 0 3px rgba(255,166,92,.22)}
 .lk-panel button:focus-visible,.lk-panel a:focus-visible,.lk-pill:focus-visible,.lk-icon:focus-visible,.lk-btn:focus-visible{outline:2px solid #ffa65c!important;outline-offset:2px}
-.lk-panel .lk-city-list>*{background:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:16px!important;transition:background .2s,border-color .2s}
+.lk-panel .lk-city-list>*{background:#212121!important;border:0!important;border-radius:14px!important;transition:background .2s}
+/* #1585 the time is white at 600 rather than orange: forty orange times in one scroll is volume, not emphasis. It still leads the
+   row, by weight instead of colour - the same principle as the primary button. */
+.lk-panel .lk-city-list strong em,.lk-panel .lk-city-list strong time,.lk-city-list strong .lk-city-time{color:#fff!important;font-weight:600!important}
 .lk-panel .lk-city-list>*:hover{background:rgba(255,166,92,.1)!important;border-color:rgba(255,166,92,.4)!important}
 .lk-mini{color:#ffbd85}
 @media(max-width:640px){.lk-panel.lk-side{width:min(100%,420px)!important;border-radius:0!important;border-left:0}}
@@ -2004,6 +2007,20 @@ body.lk-card-up .lk-hints{display:none}
 .lk-onboard .lk-btn-ghost{background:#121212!important;border:1px solid rgba(255,255,255,.22)!important;color:#f2f2f2!important}
 .lk-onboard .lk-or span{color:#b8b8b8}
 .lk-onboard .lk-credits-row a{color:#ff7a1f}
+
+/* ---- #1585 PANELS IN X LAYER'S LANGUAGE (surface 3 of 4: the side panels). ----
+   The same grammar again, on the surface a player opens to do something: a flat near-black sheet with a 1px hairline instead of a
+   blur and a shadow, headings at weight 500 with the tracking pulled in from -.03em, secondary text muted, and the orange left
+   exactly where it already was. The side sheet keeps its own shape (one rounded edge against the world) - this changes the surface
+   and the type, not the geometry, so nothing a player's thumb has learned moves. */
+.lk-panel{background:#121212!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1px solid rgba(255,255,255,.22)!important;box-shadow:none!important;color:#f2f2f2}
+.lk-panel .lk-h1,.lk-panel .lk-h1-sm{font-weight:500!important;letter-spacing:-.01em!important;color:#fff}
+.lk-panel .lk-sub,.lk-panel .lk-note,.lk-panel .lk-label{color:#b8b8b8}
+.lk-panel .lk-btn{border-radius:999px!important;box-shadow:none!important;font-weight:500}
+.lk-panel .lk-btn-primary{background:#ff7a1f!important;color:#0b0b0b!important;border:1px solid #ff7a1f!important;font-weight:600!important}
+.lk-panel .lk-btn-ghost{background:#212121!important;border:1px solid rgba(255,255,255,.22)!important;color:#f2f2f2!important}
+.lk-panel .lk-input,.lk-panel .lk-select,.lk-panel input[type=text],.lk-panel input[type=email]{background:#212121!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:16px!important;box-shadow:none!important;color:#f2f2f2}
+.lk-panel .lk-or span{color:#b8b8b8}
 
 /* #41 passport progress ring */
 .lk-ring { position: relative; width: 84px; height: 84px; margin: 6px 0 10px; }

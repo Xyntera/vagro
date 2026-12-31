@@ -7996,6 +7996,9 @@ async function renderTravel() {
     const st = (STAGE_THEMES[c.id] || {}).name || 'City stage';
     const live = (liveStats?(c.live || []):[]).map(k => (EVENT_KINDS || {})[k] || k);
     const when = cityTimeMarkup(c.id);
+    /* #1585 THE METADATA LINE SAYS ONE FACT, NOT SIX WORDS SPENT ON A ZERO. "Canalside stage · 0 online · 0 pts earned by everyone
+       here" on forty rows spent six words on two zeros. The points clause now appears ONLY when it is non-zero, and says the number
+       alone ("1,240 pts"). "0 online" stays - being alone in a city is information, not filler. */
     /* #595 the row's spoken label is built from the parts a traveller chooses on, not from the row's own text. The button carries
        no aria-label, so the next-stop branch below fell back to textContent: a screen reader read the name, the clock, the
        country, the landmark, the stage, "0 online" and "12,345 pts earned by everyone here" before it ever reached the suffix.
@@ -8003,7 +8006,7 @@ async function renderTravel() {
        is unchanged - the points column is still there for the eye, it just is not what a destination is called. */
     const where = c.parent ? ('District of ' + (((rows.find(r => r.id === c.parent) || {}).name) || c.parent) + (c.note ? ' - ' + c.note : '')) : (c.country || '');
     const lmName = lm ? String(lm).replace(/\s*\([^)]*\)\s*$/, '') : '';
-    b.innerHTML = '<strong>' + esc(c.name) + (when ? ' ' + when : '') + '</strong><span>' + esc(where) + '</span><em>' + (lm ? esc(lmName) : '') + ((state._passport && state._passport[c.id]) ? ' ★' : '') + '' + '</em><em>' + esc(st) + (liveStats?' · ' + (c.online || 0) + ' online · ' + (c.points || 0) + ' pts earned by everyone here':' · Live stats unavailable') + '</em>' + (live.length ? '<em class="lk-live">Live now: ' + esc(live.join(' + ')) + '</em>' : '');
+    b.innerHTML = '<strong>' + esc(c.name) + (when ? ' ' + when : '') + '</strong><span>' + esc(where) + '</span><em>' + (lm ? esc(lmName) : '') + ((state._passport && state._passport[c.id]) ? ' ★' : '') + '' + '</em><em>' + esc(st) + (liveStats?' · ' + (c.online || 0) + ' online' + ((c.points || 0) > 0 ? ' · ' + Number(c.points).toLocaleString('en-US') + ' pts' : ''):' · Live stats unavailable') + '</em>' + (live.length ? '<em class="lk-live">Live now: ' + esc(live.join(' + ')) + '</em>' : '');
     /* #597 the passport mark is in the visible row, so it belongs in the spoken one too: without it a screen reader user
        could not tell a city they had stamped from one they had not, which is the one thing the old text-dump label did say.
        The points column stays out. */
