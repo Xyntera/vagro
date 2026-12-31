@@ -19,21 +19,25 @@ for (let i = 0; i < 40; i++) { await sleep(500); try { const r = await fetch(B +
 if (!up) { console.log('server did not start'); process.exit(1); }
 const cities = (await (await fetch(B + '/api/cities')).json()).cities;
 const ker = cities.find(c => c.id === 'kerala'), tok = cities.find(c => c.id === 'tokyo'), lon = cities.find(c => c.id === 'london');
-ok(ker && ker.online === 170, 'kerala exact 170 (150 + 20 cityless), got ' + (ker && ker.online));
+/* #1581 a player with no city is in the landing city the client can build, not in kerala: the server's fallback moved with the
+   join default, so the 20 cityless players count under elysiumhub and kerala is exactly the 150 who name it. */
+ok(ker && ker.online === 150, 'kerala exact 150 (the 20 cityless players are elysiumhub now), got ' + (ker && ker.online));
+const hub = cities.find(c => c.id === 'elysiumhub');
+ok(hub && hub.online === 20, 'elysiumhub exact 20 (the cityless players), got ' + (hub && hub.online));
 ok(tok && tok.online === 80, 'tokyo exact 80 (stale excluded), got ' + (tok && tok.online));
 ok(lon && lon.online === 0, 'london 0, got ' + (lon && lon.online));
 const pres = await (await fetch(B + '/api/presence')).json();
 ok(pres.exploringTogether === 250, 'exploringTogether exact 250, got ' + pres.exploringTogether);
 /* #1520 the world read asks who is asking: one seeded player carries a token for this read */
 const world = await (await fetch(B + '/api/world?city=kerala&near=pc_k0', { headers: { authorization: 'Bearer tk-pcount' } })).json();
-ok(world.online === 170, 'world kerala online exact 170, got ' + world.online);
+ok(world.online === 150, 'world kerala online exact 150, got ' + world.online);
 ok(world.exploringTogether === 250, 'world exploringTogether exact 250, got ' + world.exploringTogether);
 ok(world.players.length === 60, 'world list capped at 60 for the city, got ' + world.players.length);
 const wtok = await (await fetch(B + '/api/world?city=tokyo&near=pc_k0', { headers: { authorization: 'Bearer tk-pcount' } })).json();
 ok(wtok.online === 80 && wtok.players.length === 0, 'tokyo online 80, no pos -> empty list, got ' + wtok.online + '/' + wtok.players.length);
 const lb = await (await fetch(B + '/api/leaderboards')).json();
 const lbk = lb.cities.find(c => c.id === 'kerala');
-ok(lbk && lbk.online === 170, 'leaderboards kerala online exact 170, got ' + (lbk && lbk.online));
+ok(lbk && lbk.online === 150, 'leaderboards kerala online exact 150, got ' + (lbk && lbk.online));
 srv.kill();
 console.log('presence-counts: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
