@@ -22,6 +22,10 @@ const stages = JSON.parse(readFileSync(new URL('../public/stages.json', import.m
 /* the cities the client can actually build, from the one file that builds them */
 const buildable = new Set([...cities.matchAll(/^ {2}([a-z][a-z0-9]*): \{/gm)].map(m => m[1]));
 
+/* #1581c A QUALIFIER IS ONE CHARACTER FROM THE SHAPE THIS CATCHES. The pattern was `COALESCE(\s*city` , so a fresh
+   `COALESCE(p.city, 'kerala')` left this file at 4 pass 0 fail - the same silent kerala, one dot away. The qualifier is allowed
+   now, and the test below asserts the pattern itself against the qualified form so the gap cannot reopen quietly. */
+const COALESCE_FALLBACK = /COALESCE\(\s*(?:[a-z_][a-z0-9_]*\.)?city\s*,\s*\W*([a-z0-9_]+)\W*\)/g;
 /* every place the server decides what city a player has when nobody has told it: the column default and the write fallback */
 const defaults = [
   ...server.matchAll(/ALTER TABLE players ADD COLUMN IF NOT EXISTS city text not null default '([a-z0-9_]+)'/g),
@@ -30,7 +34,7 @@ const defaults = [
   /* #1581b AND THE SQL FALLBACKS. Six `COALESCE(city,'kerala')` statements sat in server.js and this test could not see one of
      them: it scanned the column default and the in-memory `p.city || '...'` fallback, not the queries. They were inert only because
      players.city is NOT NULL, which is a property of today's schema, not of the statement. A newly added one now goes red. */
-  ...server.matchAll(/COALESCE\(\s*city\s*,\s*\W*([a-z0-9_]+)\W*\)/g), /* the quote is escaped inside a JS string in half of them, so \W* not \s* */
+  ...server.matchAll(COALESCE_FALLBACK), /* the quote is escaped inside a JS string in half of them, and the column may be table-qualified */
 ].map(m => m[1]);
 
 test('the city files were read, and the defaults were found', () => {
@@ -55,4 +59,9 @@ test('the landing city the client picks is buildable too, so the two cannot disa
   const landing = /return '(elysiumhub)';/.exec(readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'));
   assert.ok(landing, 'the client still names a landing city');
   assert.ok(buildable.has(landing[1]), 'the landing city is one the client can build: ' + landing[1]);
+});
+
+test('the fallback pattern sees a table-qualified column, not just a bare one', () => {
+  const qualified = [..."COALESCE(p.city, 'kerala') COALESCE(players.city, 'kerala') COALESCE(city, 'kerala')".matchAll(COALESCE_FALLBACK)].map(m => m[1]);
+  assert.deepEqual(qualified, ['kerala', 'kerala', 'kerala'], 'all three shapes are a fallback and all three must be seen');
 });
