@@ -30,16 +30,16 @@ test('#1521 the day is closed by the server counters, not by the client', async 
   const DATA = '/tmp/lk-1521-' + process.pid + '.json';
   const cleanup = () => { try { fs.rmSync(DATA, { force: true }); } catch {} };
   try {
-    let srv, B, id, token;
+    let srv, B, id, token, city0;
     ({ srv, B } = await boot(PORT, DATA));
     try {
       const J = { 'content-type': 'application/json' };
       const b = await fetch(B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'G' + Math.random().toString(36).slice(2, 8), district: 'none', adult: true, tz: TZ }) }).then((r) => r.json());
-      id = b.player.id; token = b.token;
+      id = b.player.id; token = b.token; city0 = b.player.city; /* #1581 the ping names the city the account has, not a literal: a hardcoded city is a city change the route refuses */
     } finally { try { srv.kill(); } catch {} await new Promise((r) => setTimeout(r, 200)); }
 
     const ping = async () => {
-      const r = await fetch(B + '/api/players/' + id + '/ping', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ tz: TZ, x: 0, z: 0, city: 'kerala' }) });
+      const r = await fetch(B + '/api/players/' + id + '/ping', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ tz: TZ, x: 0, z: 0, city: city0 }) });
       return r.json();
     };
     const today = day(Date.now() + TZ * 60000);
