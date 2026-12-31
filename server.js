@@ -306,7 +306,13 @@ async function initPostgres(databaseUrl) {
       look jsonb not null default '{}', auth text not null default 'guest',
       joined_at timestamptz not null default now(), last_seen bigint not null default 0, pos jsonb not null default '{}')`)
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS pos jsonb not null default '{}'`);;
-  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS city text not null default 'kerala'`);
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS city text not null default 'elysiumhub'`);
+  /* #1581 A NEW PLAYER STARTS WHERE THEY CAN WALK. The default was kerala, which the client has never been able to build -
+     it is the legacy world, and cities.js has no entry for it - so adoptServerCity() refused it, the client kept its own
+     landing city, and every ping then read as a city change: refused without a travel token, which needs presence in a city
+     the player is not in. A measured join returned city=kerala and every ping came back positionAccepted:false. The ALTER is
+     here because ADD COLUMN IF NOT EXISTS cannot change a default that already exists. */
+  await pool.query(`ALTER TABLE players ALTER COLUMN city SET DEFAULT 'elysiumhub'`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS facts jsonb not null default '{}'`); // server-verified facts for badge rules (Pilot badge, Dec 4)
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS wallet text`); // Dec 4 chain pass: wallet link + verification must survive reloads; putPlayer never wrote them before
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS test_marker text`);
@@ -584,7 +590,7 @@ async function initPostgres(databaseUrl) {
       await pool.query(`INSERT INTO players (id, token, name, district, points, look, auth, joined_at, last_seen, pos, city, streak, last_day)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
         ON CONFLICT (id) DO UPDATE SET name=$3, district=$4, look=$6, last_seen=$9, pos=$10, city=$11`, /* points deliberately NOT overwritten: only addPoints/payLudo change them, atomically; the streak is written by setStreak alone */
-        [p.id, p.token, p.name, p.district, p.points, p.look, p.auth, p.joinedAt, p.lastSeen, p.pos || {}, p.city || 'kerala', Number(p.streak) || 0, p.lastDay || null]);
+        [p.id, p.token, p.name, p.district, p.points, p.look, p.auth, p.joinedAt, p.lastSeen, p.pos || {}, p.city || 'elysiumhub', Number(p.streak) || 0, p.lastDay || null]);
     },
     /* #1459 FIRST WRITE WINS: the network a player joined from is recorded once and never rewritten by a later session from
        somewhere else, because "where did this account first appear" is the question this column answers. `AND ip_hash IS NULL`
@@ -1476,9 +1482,9 @@ function initJson(file) {
       return Object.values(data.players).sort((a, b) => b.points - a.points).slice(0, 50);
     },
     async districtRows() { return Object.values(data.districts); },
-    async activeCityCounts(since) { const out = {}; for (const p of Object.values(data.players)) if (Number(p.lastSeen) > since) { const c = p.city || 'kerala'; out[c] = (out[c] || 0) + 1; } return out; },
+    async activeCityCounts(since) { const out = {}; for (const p of Object.values(data.players)) if (Number(p.lastSeen) > since) { const c = p.city || 'elysiumhub'; out[c] = (out[c] || 0) + 1; } return out; },
     async activePlayersInCity(since, city, limit, origin) {
-      let rows = Object.values(data.players).filter(p => Number(p.lastSeen) > since && (p.city || 'kerala') === city);
+      let rows = Object.values(data.players).filter(p => Number(p.lastSeen) > since && (p.city || 'elysiumhub') === city);
       if (origin) rows = rows.filter(p => p.pos && Number.isFinite(p.pos.x) && Number.isFinite(p.pos.z)).sort((a,b) => ((a.pos.x-origin.x)**2+(a.pos.z-origin.z)**2)-((b.pos.x-origin.x)**2+(b.pos.z-origin.z)**2) || a.id.localeCompare(b.id));
       return rows.slice(0, limit || 60);
     },
@@ -1592,7 +1598,7 @@ async function ludoReward(g, player) {
     // paid marker and points credit commit together (one DB transaction on Postgres)
     const done = Object.assign({}, g, { rewarded: true, reward: { pid: w.pid, points: value } });
     delete done._k;
-    const paid = await store.payLudo(done, winner.id, value, winner.district, winner.city || 'kerala');
+    const paid = await store.payLudo(done, winner.id, value, winner.district, winner.city || 'elysiumhub');
     g.rewarded = true; g.reward = done.reward; g._k = null;
   } finally { paying.delete(g.id); }
 }
@@ -1947,7 +1953,7 @@ function publicPlayer(p) {
      window nobody asked for. Nothing else needs the exact time, so nothing else gets it. */
   const seen = p.lastSeen instanceof Date ? p.lastSeen.getTime() : (Date.parse(p.lastSeen) || Number(p.lastSeen) || 0);
   const recent = seen > 0 && Date.now() - seen < 30 * 86400000;
-  return { id: p.id, recent, name: p.name, handle: p.handle || null, district: p.district, city: p.city || 'kerala', points: Number(p.points), look: p.look, auth: p.auth, wallet: p.wallet || null, walletVerified: Boolean(p.walletVerified), joinedAt: p.joinedAt, founder: (typeof founderCache !== 'undefined' && founderCache.map.get(p.id)) || null, pilot: Boolean(p.facts && p.facts.flew) };
+  return { id: p.id, recent, name: p.name, handle: p.handle || null, district: p.district, city: p.city || 'elysiumhub', points: Number(p.points), look: p.look, auth: p.auth, wallet: p.wallet || null, walletVerified: Boolean(p.walletVerified), joinedAt: p.joinedAt, founder: (typeof founderCache !== 'undefined' && founderCache.map.get(p.id)) || null, pilot: Boolean(p.facts && p.facts.flew) };
 }
 
 /* ---- Season 1: founder numbers, daily drop, public season board (Dec 2). Points only: no payouts, no on-chain spend. ---- */
@@ -2245,7 +2251,7 @@ async function handleApi(req, res, url, parts) {
     if (!me0 || !checkToken(me0.token, req.headers.authorization)) return send(res, 401, { error: 'sign in to your explorer first' });
     const player = me0;
     const to = String((body && body.to) || '');
-    const from = player.city || 'kerala';
+    const from = player.city || 'elysiumhub';
     if (!CITIES.some((c) => c[0] === to)) return send(res, 400, { error: 'unknown city' });
     if (to === from) return send(res, 409, { error: 'you are already there' });
     const present = await store.citySeenBefore(player.id, from, Date.now() - TRAVEL_PRESENCE_MS).catch(() => false);
@@ -2536,11 +2542,11 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       try {
         const prev = player.lastOpen ? Date.parse(player.lastOpen) : 0;
         if (prev && Date.now() - prev > 30 * 60000) {
-          const w = await store.welcomeSince(player.id, player.city || 'kerala', new Date(prev).toISOString());
+          const w = await store.welcomeSince(player.id, player.city || 'elysiumhub', new Date(prev).toISOString());
           let reads = 0; try { reads = await store.readsSince(player.id, new Date(prev).toISOString()); } catch { reads = 0; }
           /* #386 the strongest of the three, and the only one about them: someone read their line */
           if (reads > 0) welcome = { line: reads === 1 ? 'Someone read the line you left at a landmark' : reads + ' people read the line you left at a landmark' };
-          else if (w.arrivals > 0) welcome = { line: w.arrivals + (w.arrivals === 1 ? ' person walked into ' : ' people walked into ') + ((CITIES.find(c => c[0] === (player.city || 'kerala')) || [0, 'your city'])[1]) + ' while you were away' };
+          else if (w.arrivals > 0) welcome = { line: w.arrivals + (w.arrivals === 1 ? ' person walked into ' : ' people walked into ') + ((CITIES.find(c => c[0] === (player.city || 'elysiumhub')) || [0, 'your city'])[1]) + ' while you were away' };
           else if (w.postcards > 0) welcome = { line: w.postcards === 1 ? 'Someone left a line at a landmark you stamped' : w.postcards + ' new lines at landmarks you stamped' };
         }
       } catch { /* a welcome line is never worth a failed load */ }
@@ -3288,7 +3294,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       } catch { /* measurement must never fail a ping */ }
       let dropGot = 0;
       if (body && typeof body === 'object' && isFinite(+body.x) && isFinite(+body.z)) {
-        const pcity = CITIES.some(c => c[0] === body.city) ? body.city : (player.city || 'kerala');
+        const pcity = CITIES.some(c => c[0] === body.city) ? body.city : (player.city || 'elysiumhub');
         /* #1507 THE PING REFUSES A CITY CHANGE, BEFORE THE GATE SEES IT. A body naming a city other than the stored one used to be
            accepted at any distance and reset the movement anchor with it, which is a teleport: one request from Kerala to
            `{city:'tokyo', x:0, z:0}` and the next ping could be anywhere in Tokyo, with the `travelled` and `city` funnel steps paid
@@ -3298,7 +3304,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
            A city change moves to its own route when one exists; there is no such route yet, which is the temporary regression
            recorded in `acceptPosition`. */
         const knownCity = CITIES.some(c => c[0] === body.city);
-        const storedCity = player.city || 'kerala';
+        const storedCity = player.city || 'elysiumhub';
         /* #1508 THE ONLY WAY A PING CHANGES THE CITY IS A TOKEN THE SERVER ISSUED - and a token is cheap to ask for, which is the hole
            #1510 records: the cost is a 60 s presence and four an hour, not a journey.
            Every condition is in the consume's WHERE - player,
@@ -3386,7 +3392,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
         }
         // 118w beach-ball relay: last-toucher-owns with VALIDATED takeover - a client can only report a ball it owns, a stale ball, or a ball it stands next to whose owner went quiet; positions cannot teleport
         if (Array.isArray(body.bb)) {
-          const bc = player.city || 'kerala'; let bm = cityBalls.get(bc); if (!bm) { bm = new Map(); cityBalls.set(bc, bm); }
+          const bc = player.city || 'elysiumhub'; let bm = cityBalls.get(bc); if (!bm) { bm = new Map(); cityBalls.set(bc, bm); }
           for (const row of body.bb.slice(0, 3)) {
             if (!Array.isArray(row) || row.length < 5) continue;
             const [bid, bx, bz, bvx, bvz] = row;
@@ -3410,7 +3416,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       const vCur = voiceOf.get(player.id), vWant = 'world';
       if (vCur && vCur.startsWith('dm:')) { // a 1:1 call is not a city room: ordinary same-city pings leave it alone; actually travelling to another city ends it (no auto-join of the city room)
         const seen = citySeenAt.get(player.id);
-        if (seen && seen.city !== (player.city || 'kerala')) {const call=privateCalls.endPlayer(player.id,Date.now());if(call){voiceLeave(call.from);voiceLeave(call.to);}voiceLeave(player.id);}
+        if (seen && seen.city !== (player.city || 'elysiumhub')) {const call=privateCalls.endPlayer(player.id,Date.now());if(call){voiceLeave(call.from);voiceLeave(call.to);}voiceLeave(player.id);}
       } else if (vCur && vCur !== vWant) {
         const mOld = voiceRooms.get(vCur), meOld = mOld && mOld.get(player.id);
         const listenOnly = meOld ? !!meOld.listenOnly : false;
@@ -3419,7 +3425,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
         if (mNew.size < VOICE_MAX) { mNew.set(player.id, { name: player.name, last: Date.now(), queue: [], listenOnly }); voiceOf.set(player.id, vWant); }
         else voiceDrops.set(player.id, Date.now()); // destination room full: client poll gets the precise 409 and offers rejoin
       }
-      citySeenAt.set(player.id, { city: player.city || 'kerala', t: Date.now() });
+      citySeenAt.set(player.id, { city: player.city || 'elysiumhub', t: Date.now() });
       await store.putPlayer(player);
       /* #313 firstGot is built where the writes happen, never from the request body. */
       return send(res, 200, { exploringTogether: await presence.count(), goals: goalsNow || undefined, pvDenied: !!(body && body.pv && player.pos && !player.pos.pv), dropClaimed: dropGot || undefined, founderCueFirst: founderCueAsked ? !!founderCueFirst : undefined, streak: streakNow != null ? streakNow : (Number(player.streak) || 0), keptDay: keptDayNow != null ? keptDayNow : (player.lastDay || null), today: todayNow || dayOf(Date.now() + (Number(player.tzOffset) || 0) * 60000), firstGot }); /* #1488 AND SO IS THE KEPT DAY. It rode only the reply that changed the streak, so a second tab - or a client that did not make that ping - held a stale `keptDay` and read the day as open while the server had it kept. Same shape as the streak below.
@@ -3430,7 +3436,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
     if (action === 'events') {
       const now = Date.now(), eid = parts[4] || '', sub = parts[5] || '';
       if (req.method === 'GET' && !eid) {
-        const city = CITIES.some(c => c[0] === url.searchParams.get('city')) ? url.searchParams.get('city') : (player.city || 'kerala');
+        const city = CITIES.some(c => c[0] === url.searchParams.get('city')) ? url.searchParams.get('city') : (player.city || 'elysiumhub');
         const pres = await eventPresence(now); Events.sweep(eventsDb, now, pres);
         const mine = [...eventsDb.values()].filter(e => e.host.id === player.id && !e.cancelled && e.endsAt > now).map(e => Events.view(e, now, player.id, pres));
         return send(res, 200, { city, stage: Events.STAGE_CITIES.includes(city), now: new Date(now).toISOString(), kinds: Events.KINDS, durable: store.showStore === true && !eventsDirty, events: Events.list(eventsDb, now, city, player.id, pres), mine });
@@ -3439,7 +3445,13 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       const body = await readBody(req);
       const host = { id: player.id, name: player.name };
       let r; const pres = await eventPresence(now); Events.sweep(eventsDb, now, pres);
-      if (!eid) r = Events.create(eventsDb, now, host, body || {});
+      /* #1581 A SHOW IS HOSTED WHERE THE HOST IS. Events.create falls back to kerala when the input names no city, so a host
+         standing in elysiumhub opened a show in a city they were not standing in - the same default that stopped new players
+         walking. The city is the one the server has for the player, never one the request names. */
+      if (!eid) r = Events.create(eventsDb, now, host, Object.assign({}, body || {}, {
+        /* a show may name a stage city of its own - a district stage is a real place - and only falls back to where the host
+           is standing when it names none. The old default was kerala, which is where a hub host's show used to land. */
+        city: (body && Events.STAGES && Events.STAGES[body.city]) ? body.city : (player.city || 'elysiumhub') }));
       else if (sub === 'join') r = Events.join(eventsDb, now, host, eid, String((body || {}).role || ''));
       else if (sub === 'leave') r = Events.leave(eventsDb, now, host, eid);
       else if (sub === 'cancel') r = Events.cancel(eventsDb, now, host, eid);
@@ -3503,7 +3515,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
     }
     if (req.method === 'GET' && action === 'pickups') {
       const now = Date.now();
-      const city = CITIES.some(c => c[0] === url.searchParams.get('city')) ? url.searchParams.get('city') : (player.city || 'kerala');
+      const city = CITIES.some(c => c[0] === url.searchParams.get('city')) ? url.searchParams.get('city') : (player.city || 'elysiumhub');
       const sl = slotsFor(player.id, city, now);
       return send(res, 200, { city, radius: PICK_RADIUS, slots: sl.map(x => Object.assign(slotView(x, city), { readyIn: Math.max(0, x.ready - now) })) });
     }
@@ -3524,7 +3536,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
            16-35 s means a person walking cannot reach either number, and only a script can. If these numbers are ever raised or the
            slot timer shortened, the gap between them and real play is the thing being traded - not just the rate. */
         if (!hit(collectRate, player.id + ':s', now, 1000, 6) || !hit(collectRate, player.id + ':m', now, 60000, 90)) return send(res, 429, { error: 'collecting too fast' });
-        const cityId0 = CITIES.some(c => c[0] === body.city) ? body.city : (player.city || 'kerala');
+        const cityId0 = CITIES.some(c => c[0] === body.city) ? body.city : (player.city || 'elysiumhub');
         /* #291 the hub has no spots in spots.json, so spotsOf is empty there and every hub collect was refused with
            "pickups out of date". citySpots is the list the slots were actually built from (hub plaza fallback included). */
         if (!citySpots(cityId0).length) return send(res, 409, { error: 'pickups out of date' });
@@ -3580,7 +3592,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       if (LEGACY_MODE !== 'full') { const nw = Date.now(); if (!hit(collectRate, player.id + ':ls', nw, 5000, 8) || !hit(collectRate, player.id + ':lm', nw, 60000, 90)) return send(res, 429, { error: 'collecting too fast' }); }
       }
       const now2 = Date.now();
-      const cityId = CITIES.some(c => c[0] === body.city) ? body.city : (player.city || 'kerala');
+      const cityId = CITIES.some(c => c[0] === body.city) ? body.city : (player.city || 'elysiumhub');
       player.lastSeen = now2; player.city = cityId;
       const newTotal = await store.addPoints(player.id, value);
       if (newTotal === null) return send(res, 404, { error: 'player not found' });
@@ -3714,7 +3726,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
     const me = nearId ? await store.getPlayer(nearId) : null;
     if (!me || !checkToken(me.token, req.headers.authorization)) return send(res, 401, { error: 'sign in to your explorer first' }, { 'Cache-Control': 'no-store' });
     me0 = me;
-    if ((me.city || 'kerala') === city && me.pos && Number.isFinite(me.pos.x) && Number.isFinite(me.pos.z)) origin = { x: me.pos.x, z: me.pos.z };
+    if ((me.city || 'elysiumhub') === city && me.pos && Number.isFinite(me.pos.x) && Number.isFinite(me.pos.z)) origin = { x: me.pos.x, z: me.pos.z };
     const viewerIsTest = !!(nearId && origin && me0 && me0.testMarker); /* #428 */
     const here = (await store.activePlayersInCity(now - PRESENCE_TTL_MS, city, 60, origin, viewerIsTest)).filter(p => p.pos && isFinite(+p.pos.x));
     const players = here.map(p => {
@@ -3738,7 +3750,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
     return send(res, 200, { now: new Date(now).toISOString(), events: out.slice(0, 20) });
   }
   if (req.method === 'GET' && url.pathname === '/api/events') {
-    const city = url.searchParams.get('city') || 'kerala';
+    const city = url.searchParams.get('city') || 'elysiumhub';
     if (!CITIES.some(c => c[0] === city)) return send(res, 400, { error: 'unknown city' });
     const now = Date.now();
     return send(res, 200, { city, stage: Events.STAGE_CITIES.includes(city), now: new Date(now).toISOString(), kinds: Events.KINDS, durable: store.showStore === true && !eventsDirty, events: Events.list(eventsDb, now, city, null, await eventPresence(now)) });

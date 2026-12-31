@@ -46,13 +46,15 @@ T('normal cadence 5x400ms all 200', cad.every(c => c === 200), cad.join(','));
 await sleep(900);
 /* #1507 THE PING CANNOT CHANGE THE CITY, so this pings in the city the account already has. The old body named 'mumbai' and the
    assertion below read the stored city back as 'mumbai' - which was the teleport working, asserted as a feature. */
-await ping(8961, A.id, A.token, { x: 12.5, z: -7.5, dir: 1, moving: true, city: 'kerala', veh: 'bicycle' });
+/* #1581 the city is read from the account, not assumed: the join default moved and a hardcoded name is a city change the route refuses */
+const CITY = (await (await fetch('http://localhost:8961/api/players/' + A.id, { headers: { authorization: 'Bearer ' + A.token } })).json()).player.city;
+await ping(8961, A.id, A.token, { x: 12.5, z: -7.5, dir: 1, moving: true, city: CITY, veh: 'bicycle' });
 const me = await (await fetch(`http://localhost:8961/api/players/${A.id}`, { headers: { authorization: 'Bearer ' + A.token } })).json();
 // 7. presence path intact: world shows the player with persisted pos/veh
 /* #1520 the world read asks who is asking: the caller's own token, which the client sends on every request anyway */
-const w = await (await fetch(`http://localhost:8961/api/world?city=kerala&near=${A.id}`, { headers: { authorization: 'Bearer ' + A.token } })).json();
+const w = await (await fetch(`http://localhost:8961/api/world?city=${CITY}&near=${A.id}`, { headers: { authorization: 'Bearer ' + A.token } })).json();
 const wrow = (w.players || []).find(p => p.id === A.id);
-T('city persisted after limiter', me.player.city === 'kerala', me.player.city);
+T('city persisted after limiter', me.player.city === CITY, me.player.city);
 T('world lists pinged player with pos/veh', !!wrow && Math.abs((wrow.pos && wrow.pos.x) - 12.5) < 0.01 && wrow.pos.veh === 'bicycle', JSON.stringify(wrow || null));
 s1.kill();
 
