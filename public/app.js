@@ -4176,7 +4176,13 @@ async function onCollect(p) {
     state._ptsSeq = (state._ptsSeq || 0) + 1; // this success is newer than any in-flight resync: a late resync must not apply over it
     if(collectSeq<(state._collectApplied||0)){resyncPoints();}
     else{state._collectApplied=collectSeq;setPoints(r.player.points);}
-    if (pending) { const d = r.gained; if (d > 0) { popup('+' + d, p.x, p.z); pushToast('+' + d + ' points · ' + itemLabel(p.type), 'collect', true); } } // show the value the server actually awarded
+    /* #1583p THE TOAST SPEAKS FOR THE COLLECT THAT LANDED, NOT THE ONE THE CLIENT GUESSED. On a slot collect the praise was
+       written before the request from the client's own item value, and nothing corrected it when the server awarded a different
+       number: measured in the hub, answers of gained 10 and 25 sat beside a toast reading "+15 points · Hub token", while the
+       counter jumped to the server's running total. A player sees a number that matches neither what they got nor the total and
+       reports "no points" - and they are right, the feedback is wrong even when the award is not. Now every collect that is
+       awarded refreshes the line with the server's own value, so the toast names this collect and the counter names the total. */
+    { const d = r.gained; if (d > 0) { popup('+' + d, p.x, p.z); pushToast('+' + d + ' points · ' + itemLabel(p.type), 'collect', true); } }
     if (p.slot !== null && r.next) { const nx = r.next, city = cty; setTimeout(() => { if (account!==state.account || city !== state.city || gen !== state._cityGen || sync !== pickupSetId) return; removePickup(p); const t = ITEM_TYPES.find(x => x.name === nx.item); if (t) spawnPickup(slotSpot(nx), t, nx.id, nx.nonce); }, r.readyIn); }
   } catch (e) {
     if(account!==state.account)return;
