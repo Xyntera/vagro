@@ -10,13 +10,18 @@
 
    Usage: node ops/rig/obstacle-probe.mjs   (needs a server on PORT, default 9553) */
 import puppeteer from 'puppeteer-core';
+import { markHeaders } from './lib/mark.mjs';
 const PORT = Number(process.env.PORT || 9553);
 const B = 'http://127.0.0.1:' + PORT;
+const TAG = 'obs' + Date.now().toString(36).slice(-5); /* the account this probe joins must carry the rig mark, or its traffic counts as a player */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true,
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--mute-audio'] });
 const p = await b.newPage();
 await p.setViewport({ width: 900, height: 600 });
+const S = (m, params) => p.target().createCDPSession().then(c => c.send(m, params));
+await S('Network.enable');
+await S('Network.setExtraHTTPHeaders', { headers: markHeaders(TAG) });
 await p.goto(B + '/play', { waitUntil: 'domcontentloaded', timeout: 90000 });
 await p.waitForFunction('window.__lk', { timeout: 90000 });
 await p.evaluate(async () => {
