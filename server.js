@@ -1977,9 +1977,16 @@ const CHAIN = (() => {
   try { return require('./chain-config.js').active(); }
   catch (e) { console.error(describe(e)); process.exit(1); } /* every read of an unknown object's message goes through safe-read's describe, which is the repo's rule and what the suite enforces */
 })(); // one source of chain truth: chain id, RPC, explorer, contracts (chain-config.js)
-/* An env value still wins, and on the default chain an unset value still means "no contract": this must stay byte-identical
-   in behaviour when VAGRO_CHAIN is unset, so the change can land with the flag off and change nothing in production. */
-const chainAddr = (envVal, profVal) => /^0x[0-9a-fA-F]{40}$/.test(envVal || '') ? envVal : (CHAIN.key === 'elysium' ? '' : (profVal || ''));
+/* An env value still wins ON ELYSIUM, and on the default chain an unset value still means "no contract": this must stay
+   byte-identical in behaviour when VAGRO_CHAIN is unset, so the change can land with the flag off and change nothing in production.
+   #1591 ON ANY OTHER CHAIN THE PROFILE IS AUTHORITATIVE AND AN ENV ADDRESS CANNOT OVERRIDE IT. The flip set VAGRO_CHAIN=xlayer-test
+   and /api/badges/info still served the mainnet badges and season addresses, because BADGES_ADDRESS and SEASON_ADDRESS were still
+   in the environment from the X Layer deploy and an env value won unconditionally. The chain id and the contract then disagreed: a
+   claim would have been signed for 1952 and sent to an address that has no code there. A one-flag move is only one flag if the
+   addresses move with it, so the flag decides the addresses too, and the env vars are read only on the chain they were written for. */
+const chainAddr = (envVal, profVal) => CHAIN.key === 'elysium'
+  ? (/^0x[0-9a-fA-F]{40}$/.test(envVal || '') ? envVal : '')
+  : (profVal || '');
 const BADGES_ADDRESS = chainAddr(process.env.BADGES_ADDRESS, CHAIN.contracts.badges);
 const TOKEN_FACTORY_ADDRESS = chainAddr(process.env.TOKEN_FACTORY_ADDRESS, CHAIN.contracts.tokenFactory);
 const SEASON_ADDRESS = chainAddr(process.env.SEASON_ADDRESS, CHAIN.contracts.season);
