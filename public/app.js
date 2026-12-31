@@ -1640,7 +1640,7 @@ function touch(key) {
      what the pill was telling the player at that moment - the surface that owns the first minutes. One line here, in the function
      that already writes the mark, so the two cannot describe different moments. `missionStep()` is the pill's own answer, and null
      means the pill had handed the screen to the daily goals. */
-  try { logSessionGoal('step_' + key, missionStep() || 'none'); } catch (e) { /* a measurement never breaks the mark */ }
+  try { logSessionGoal('step_' + String(key).replace(/^_/, ''), missionStep() || 'none'); } catch (e) { /* a measurement never breaks the mark */ }
   /* #310 the clock is the tap and only the tap. There is no fallback: a load that reached play without a tap (a future deep
      link, an auto-resume) records nothing rather than quietly measuring from play start and looking normal in the data. */
   /* #485 one ruler for every duration the funnel stores. These were wall-clock deltas (Date.now() minus Date.now()), which
@@ -7443,7 +7443,10 @@ async function loadCityBody(id, gen, opts) {
        body in tokyo, amsterdam and paris. Measured on the rig before this: rect 194..766 of 824 wide, 497..793 of 915 high, in
        all three cities. So the card visitor takes one step to the side before the camera settles - 3.4 m along the perpendicular
        - which slides that sign out to the right edge and moves the landmark's bearing by under four degrees. The landmark does
-       not move and nobody else's arrival changes: this is inside the card branch, once per session. */
+       not move and nobody else's arrival changes: this is inside the card branch, once per session.
+       THE PERPENDICULAR IS FIXED, NOT CHOSEN. It works because that sign sits in the same place relative to every spawn, which was
+       measured in three cities - a measurement, not a geometry. A city whose spawn differs will move the player toward the sign
+       rather than away from it; the `nearby` rig surface is how that would be found, not an assumption. */
     const bxr = worldData.landmarkBase.x - player.x, bzr = worldData.landmarkBase.z - player.z;
     const bl = Math.hypot(bxr, bzr) || 1;
     player.x += (bzr / bl) * 3.4; player.z -= (bxr / bl) * 3.4;
