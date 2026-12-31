@@ -4369,7 +4369,7 @@ function bindInput() {
     if(worldInputOwned())return;
     if (e.pointerType === 'touch' && (prefGet('lefty', '0') === '1' ? e.clientX > innerWidth * .55 : e.clientX < innerWidth * .45)) {
       if(joy)return; //273 one movement finger owns the stick until it ends
-      joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 };
+      joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, t0: performance.now(), jumped: false }; /* #1583e t0/jumped: a swipe-up jump needs a moment of contact and fires once per touch */
       joyBase.style.left = (e.clientX - 55) + 'px'; joyBase.style.top = (e.clientY - 55) + 'px';
       joyBase.hidden = false;
     } else {
@@ -4414,6 +4414,11 @@ function bindInput() {
       const shaped = shapeStick(e.clientX - joy.x0, e.clientY - joy.y0); // #172 dead zone, then a curve up to full walk
       joy.dx = shaped.x; joy.dy = shaped.y;
       joyKnob.style.transform = 'translate(' + shaped.x * 30 + 'px,' + shaped.y * 30 + 'px)';
+      /* #1583e RUN AND JUMP LIVE ON THE PAD, NOT IN BUTTONS OVER THE PLAY AREA. He asked for the floating controls gone: run is
+         what a full-deflection drag already means, so it needs no second input; jump is a short upward flick. The Jump button stays
+         in the menu as the fallback, because a gesture nobody can test in his hand must not be the only way to jump. */
+      state.runTouch = Math.hypot(shaped.x, shaped.y) >= 0.95;
+      if (shaped.y <= -0.62 && !joy.jumped && (performance.now() - (joy.t0 || 0)) > 120) { joy.jumped = true; if (state._jump) state._jump(); }
     }
   });
   const end = e => {
@@ -4423,7 +4428,7 @@ function bindInput() {
       pinch = null;
     }
     if (drag && e.pointerId === drag.id) drag = null;
-    if (joy && e.pointerId === joy.id) { joy = null; joyBase.hidden = true; joyKnob.style.transform = ''; }
+    if (joy && e.pointerId === joy.id) { joy = null; joyBase.hidden = true; joyKnob.style.transform = ''; state.runTouch = false; }
   };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); canvas.addEventListener('lostpointercapture', end);
   canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist + e.deltaY * .01, 4.5, 15); }, { passive: false });
@@ -8226,6 +8231,7 @@ function boot() {
   /* #196 Invite (copy meet link) also lives in the Menu, optional */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-friends')) { const fb = document.createElement('button'); fb.type = 'button'; fb.id = 'mmenu-friends'; fb.className = 'lk-icon'; fb.textContent = 'Friends'; fb.onclick = () => openFriends(); mp.append(fb); } } /* #195 */
   { const mp = $('mmenu-play'); if (mp && !$('mmenu-invite')) { const ib = document.createElement('button'); ib.type = 'button'; ib.id = 'mmenu-invite'; ib.className = 'lk-icon'; ib.textContent = 'Meet link'; ib.setAttribute('aria-label', 'Copy a meet link for this city\u2019s landmark'); ib.onclick = async () => { const slug = CITY_DEFS[state.city] && CITY_DEFS[state.city].landmark; if (!slug || !LANDMARK_NAMES[state.city]) { refuse('No invite link in this spot'); return; } try { await navigator.clipboard.writeText(meetLinkUrl(location.origin, state.city, slug)); pushToast('Invite link copied'); } catch { refuse('Copy failed'); } }; mp.append(ib); } }
+  { const mp = $('mmenu-play'); if (mp && !$('mmenu-jump')) { const jm = document.createElement('button'); jm.type = 'button'; jm.id = 'mmenu-jump'; jm.className = 'lk-icon'; jm.textContent = 'Jump'; jm.setAttribute('aria-label', 'Jump where you stand'); jm.onclick = () => { const c = $('menu-close'); if (c) c.click(); setTimeout(() => { if (state._jump) state._jump(); }, 80); }; mp.append(jm); } } /* #1583e jump moved onto the pad as a swipe up; this row is the fallback for anyone who cannot make that gesture, and it is why the floating Jump button could go without stranding a player. */
 
   $('points-pill').onclick = () => setPanel('board');
   $('btn-help').onclick = () => setPanel('help');
@@ -8460,6 +8466,7 @@ gamesWire();
   const jb = $('btn-jump'); if (jb) { // #172 jump on press, and keep the press briefly if the player is still moving
     let pointerJump = false;
     const requestJump = () => { if (worldInputOwned()) return; if (wheelie()) { state._jumpAt = 0; return; } state._jumpAt = performance.now(); flushJump(state._jumpAt); };
+    state._jump = requestJump; /* #1583e the menu entry and the pad swipe call the same action as this button, so a player who cannot make the gesture still jumps */
     jb.addEventListener('pointerdown', ev => { ev.preventDefault(); if ((ev.pointerType === 'mouse' && ev.button !== 0)) return; pointerJump = true; requestJump(); });
     const endPointerJump = () => { if (!pointerJump) return; setTimeout(() => { pointerJump = false; }, 0); }; // click follows pointerup in this task; the flag must still be set then
     addEventListener('pointerup', endPointerJump, true);
