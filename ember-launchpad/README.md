@@ -27,6 +27,13 @@ adds liquidity to the pool shares it pro rata - at launch the creator's position
 the creator earns all of it, and a stranger joining later earning a share is the pool working correctly.
 A buyer sees the fee in the swap quote, never only in their balance afterwards.
 
+## Not the only token with a tax - and the difference matters
+
+`EmberToken`'s optional tax exempts the v4 PoolManager and the locker, so a launch pool trades **untaxed** and
+the tax applies wallet to wallet only. The `VagroTaxToken` in `contracts/TOKEN-FACTORY.md` is the opposite: its
+tax is charged on **every** transfer, including transfers to and from a pool, which is why it cannot be pooled
+with nominal quoting at all. A reader who takes one model to the other builds the wrong thing.
+
 ## Two decisions, recorded rather than implied
 
 1. **No punitive launch fee.** Montra charges 99% on buys for the first seconds. We do not: it makes the

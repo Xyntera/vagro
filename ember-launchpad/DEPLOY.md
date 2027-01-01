@@ -76,6 +76,25 @@ forge verify-contract <token> src/EmberToken.sol:EmberToken \
 
 Compiler settings to match: solc 0.8.26, optimizer on, 200 runs, evm version cancun.
 
+## Deployed - X Layer mainnet (chain 196), 1 Jan 2027
+
+Deployed from `0x44c5048F2e0F548894Ae2c2360F00faA08f20867` at 0.03 gwei. Total 5,884,724 gas =
+0.00017654172 OKB, which is the deployer wallet's balance change.
+
+| what | address | tx | block | gas |
+| --- | --- | --- | --- | --- |
+| EmberLocker | `0x569e75cb9238dA74Ecc87A1152237C4730b132EF` | `0xf15556892298b36c903ab1c2a9a21795222c21642da025ce3f13ebca5d88308b` | 80,055,951 | 1,339,301 |
+| EmberLaunchpad | `0x343B8C8930c7Bd955fA4B045C690D75e73236076` | `0x51a21953e139a7084aa08ed1fb5cf6c0304afca5f7eac22b05841dd7a95d19ba` | 80,055,951 | 3,107,339 |
+| locker.setLaunchpad | - | `0xb512cbe9fac235dc6698e65c5eb7cc8b057866e17dd32599a0cf839f8a1b6927` | 80,055,952 | 45,230 |
+| launch EMBER | token `0xa06A3b3015986B5a4acC0245d9298D6f10A2CD56` | `0x5b18601ea01fa7bd8304671eb3d8e55442b2bafe34bf829e38396e021997bc9c` | 80,055,952 | 1,392,854 |
+
+EMBER poolId `0x404b7b96426d6bce74a0bc7688ea699d22a04f164b997fb011169cfc48508bed`. All three verified on
+Sourcify (locker and launchpad exact on creation and runtime; the token exact on runtime - it is created
+inside the launch transaction, so there is no creation bytecode to match).
+
+Forge's broadcast file lists these transactions out of nonce order and attaches `contractAddress` to the
+wrong hash; the rows above are mapped from each receipt, not from that file.
+
 ## After the deploy
 
 1. One buy of at most 0.0005 OKB through the pool to prove trading and fee accrual, then `claim(poolId)`
