@@ -25,7 +25,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-180.png">
-<link rel="preload" as="image" href="/media/world-poster.jpg">
+<link rel="preload" as="image" href="/media/hero-okb-poster.jpg">
 <style>
 :root{--ink:#f6f4f1;--dim:#a2a8ad;--mute:#6b7379;--org:#ff7a1f;--org2:#ffa65c;--gold:#ffd27a;--bg:#07090b;--line:rgba(255,255,255,.09);--glass:rgba(255,255,255,.045);--r:26px;--p:0}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -79,7 +79,7 @@ h1 em{font-style:normal;background:linear-gradient(95deg,var(--org),var(--gold) 
 .proof div span{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.14em}
 /* phone */
 .stage{position:relative;display:flex;justify-content:center;perspective:1400px}
-.phone{position:relative;width:min(340px,72vw);aspect-ratio:390/780;border-radius:44px;padding:9px;background:linear-gradient(145deg,#2a2e33,#0d0f11);box-shadow:0 60px 120px -20px rgba(255,100,0,.45),0 30px 60px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.14);transform:translateY(calc(var(--p)*-40px)) rotateY(calc(-14deg + var(--p)*14deg)) rotateX(calc(4deg - var(--p)*4deg)) rotateZ(calc(var(--p)*-2deg));transform-style:preserve-3d;will-change:transform}
+.phone{position:relative;width:min(340px,72vw);aspect-ratio:390/844;border-radius:44px;padding:9px;background:linear-gradient(145deg,#2a2e33,#0d0f11);box-shadow:0 60px 120px -20px rgba(255,100,0,.45),0 30px 60px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.14);transform:translateY(calc(var(--p)*-40px)) rotateY(calc(-14deg + var(--p)*14deg)) rotateX(calc(4deg - var(--p)*4deg)) rotateZ(calc(var(--p)*-2deg));transform-style:preserve-3d;will-change:transform}
 .phone .scr{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:#000}
 .phone video,.phone img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .phone::before{content:"";position:absolute;top:18px;left:50%;width:84px;height:24px;margin-left:-42px;border-radius:99px;background:#050607;z-index:4}
@@ -318,10 +318,10 @@ h2{font-size:clamp(38px,6.2vw,76px)}
       </div>
     </div>
     <div class="stage">
-      <div class="chip a"><b>Paris</b><span>Eiffel Tower stand-in</span></div>
+      <div class="chip a"><b>X Layer Hub</b><span>live $OKB price board</span></div>
       <div class="chip b"><b>Voice + chat</b><span>global and area rooms</span></div>
       <div class="phone" id="phone"><div class="scr">
-        <video id="hv" autoplay muted loop playsinline preload="auto" poster="/media/world-poster.jpg" aria-label="Real gameplay: walking toward the Eiffel Tower in Paris"><source src="/media/world.mp4" type="video/mp4"><source src="/media/world.webm" type="video/webm"></video>
+        <video id="hv" autoplay muted loop playsinline preload="auto" poster="/media/hero-okb-poster.jpg" aria-label="Real gameplay: the $OKB price board in X Layer Hub, a player walking toward it"><source src="/media/hero-okb-phone.mp4" type="video/mp4"></video>
         <div class="shine"></div>
         <span class="rec"><i></i>REAL GAMEPLAY</span>
       </div></div>
@@ -657,6 +657,24 @@ import { trailBadge } from '/trail-art.js';
   document.querySelectorAll('.cell').forEach(function (c) {
     c.addEventListener('pointermove', function (e) { var r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); });
   });
+})();
+</script>
+<script>
+/* THE HERO CLIP NEVER MAKES A SOUND AND NEVER MOVES FOR SOMEONE WHO ASKED IT NOT TO.
+   The video is muted in the markup, and this sets it again from script because a muted attribute is one edit away from being
+   dropped. If the visitor has reduced motion set the clip does not play at all: autoplay is removed, the element is paused now
+   and again once it has data, so the poster is what they see. Both rules are pinned in tests/1587-hero-clip.test.mjs by running
+   this block against a stubbed video, not by matching the markup. */
+(function () {
+  var v = document.getElementById('hv'); if (!v) return;
+  v.muted = true;
+  try {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      v.removeAttribute('autoplay'); v.autoplay = false;
+      try { v.pause(); } catch (e) { }
+      v.addEventListener('loadeddata', function () { try { v.pause(); } catch (e) { } }, { once: true });
+    }
+  } catch (e) { }
 })();
 </script>
 </body>
