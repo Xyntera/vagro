@@ -5,7 +5,10 @@
    Non-financial collectible: no token, no transfer market, no sale, no value promise.
    Every transaction is signed by the player's own wallet; the game never holds keys.
    Chain facts: https://docs.elysiumswap.finance/network.html */
-import { BrowserProvider, Contract, JsonRpcProvider, getAddress } from 'https://esm.sh/ethers@6.13.5';
+import { BrowserProvider, Contract, JsonRpcProvider, getAddress, keccak256 } from 'https://esm.sh/ethers@6.13.5';
+/* the same library the chain-side probe uses (ops/chain/pq-precompile-probe.mjs), so a signature made here is the same shape
+   the precompile verified there. It runs in the browser; the secret key it makes never leaves this device. */
+import { ml_dsa65 } from 'https://esm.sh/@noble/post-quantum@0.6.1/ml-dsa.js';
 import { CHAIN } from './chain-config.js';
 
 const CHAIN_ID = window.LWElysiumChainId || CHAIN.chainId; // test hook override for local EVM testing; otherwise the chain the server configured
@@ -26,6 +29,18 @@ const NFT_ABI = [
   'function totalMinted() external view returns (uint256)',
   'function tokenURI(uint256 tokenId) external view returns (string)',
 ];
+/* POST-QUANTUM CLAIM DOOR. X Layer mainnet activated its ML-DSA-65 verifier at 0x786C...0100 on 23 Dec 2026; VagroPQClaims
+   records a claim only when that verifier answers 1 for a digest naming this chain, the contract, the claimant, the badge and the
+   public key. The account is still an ordinary wallet account and still signs with ECDSA - what is post-quantum is the
+   permission to claim. Nothing here replaces the attestor flow: a player with no key here claims exactly as before. */
+const PQ_ADDRESS = window.LWPQContract || (CHAIN.contracts && CHAIN.contracts.pqClaims) || '';
+const PQ_BADGE = 1;
+const PQ_STORE = 'vagro.pq.claim.key.v1';
+const PQ_ABI = [
+  'function digest(address claimant, uint256 badgeId, bytes32 publicKeyHash) external view returns (bytes32)',
+  'function claim(bytes publicKey, bytes signature, uint256 badgeId) external returns (bytes32)',
+  'function hasClaimed(address who, uint256 badgeId) external view returns (bool)',
+];
 const ABI = [
   'function mint() external',
   'function stamp(uint8 cityId) external',
@@ -38,10 +53,14 @@ const ABI = [
 const CITY_ID_MAP = Object.freeze({ amsterdam:0, athens:1, auckland:2, bangkok:3, beijing:4, berlin:5, bogota:6, buenosaires:7, cairo:8, capetown:9, delhi:10, dubai:11, hongkong:12, istanbul:13, jakarta:14, kualalumpur:15, lagos:16, lima:17, lisbon:18, london:19, losangeles:20, madrid:21, marrakesh:22, mexicocity:23, moscow:24, mumbai:25, nairobi:26, newyork:27, paris:28, rio:29, rome:30, seoul:31, singapore:32, stockholm:33, sydney:34, tokyo:35, toronto:36 });
 const CITY_IDS = Object.keys(CITY_ID_MAP); // index order = id order
 
-const state = { account: null, signer: null, hasPassport: false, stamps: new Set(), nftId: 0, busy: false };
+const state = { account: null, signer: null, hasPassport: false, stamps: new Set(), nftId: 0, busy: false, pqBusy: false, pqClaimed: false };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const short = a => a ? a.slice(0, 6) + '…' + a.slice(-4) : '';
+const hexToBytes = h => { const out = new Uint8Array(h.length / 2); for (let i = 0; i < out.length; i++) out[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16); return out; };
+const bytesToHex = u => Array.from(u).map(x => x.toString(16).padStart(2, '0')).join('');
+/* the key lives in this browser and nowhere else: not on the server, not in the wallet, not in a cookie */
+function pqStoredKey() { try { const raw = localStorage.getItem(PQ_STORE); if (!raw) return null; const k = JSON.parse(raw); return k && k.pk && k.sk ? k : null; } catch { return null; } }
 
 function ui(msg, cls) { const el = $('elysium-status'); if (el) { el.textContent = msg; el.className = 'ely-status' + (cls ? ' ' + cls : ''); } }
 function uiLink(msg, url, cls) {
@@ -98,6 +117,7 @@ async function connectWallet() {
   state.signer = await provider.getSigner();
   state.account = getAddress(accounts[0]);
   try { await refreshPassport(); } catch (e) { ui('Connected, but could not read the passport contract: ' + String(e.message || e).slice(0, 120), 'ely-warn'); }
+  try { await pqRefresh(); } catch { /* the panel says not claimed, which is the safe reading */ }
   render();
 }
 
@@ -147,6 +167,47 @@ async function mintStamp(cityId) {
     else { ui('Stamp minted on-chain on X Layer.', 'ely-ok'); }
   } catch (e) { uiLink('Mint failed: ' + String(e.shortMessage || e.message || e).slice(0, 160), null, 'ely-warn'); }
   state.busy = false; render();
+}
+
+async function pqRefresh() {
+  state.pqClaimed = false;
+  if (!PQ_ADDRESS || !state.account) return;
+  try {
+    const provider = new JsonRpcProvider(new URL(RPC_URL, location.origin).href, CHAIN_ID, { staticNetwork: true });
+    state.pqClaimed = Boolean(await new Contract(PQ_ADDRESS, PQ_ABI, provider).hasClaimed(state.account, PQ_BADGE));
+  } catch { state.pqClaimed = false; }
+}
+
+function pqMakeKey() {
+  /* a random 32-byte seed from the browser's own CSPRNG; the secret key never leaves this device */
+  const seed = new Uint8Array(32); crypto.getRandomValues(seed);
+  const kp = ml_dsa65.keygen(seed);
+  const k = { pk: bytesToHex(kp.publicKey), sk: bytesToHex(kp.secretKey), made: new Date().toISOString() };
+  try { localStorage.setItem(PQ_STORE, JSON.stringify(k)); } catch { ui('This browser will not store the key, so it cannot be kept safely here.', 'ely-warn'); return null; }
+  ui('Post-quantum key created in this browser. It is not sent anywhere.', 'ely-ok');
+  render();
+  return k;
+}
+
+async function pqClaim() {
+  if (state.pqBusy || !state.signer) return;
+  const k = pqStoredKey();
+  if (!k) { ui('Create a post-quantum key first.', 'ely-warn'); return; }
+  state.pqBusy = true; ui('Signing the claim in this browser…');
+  try {
+    const c = new Contract(PQ_ADDRESS, PQ_ABI, state.signer);
+    const pk = hexToBytes(k.pk), sk = hexToBytes(k.sk);
+    const pkHash = keccak256(pk);
+    const digest = await c.digest(state.account, PQ_BADGE, pkHash);
+    const sig = ml_dsa65.sign(hexToBytes(digest.slice(2)), sk);
+    ui('Sending the claim - your wallet shows the OKB gas fee before it signs…');
+    const tx = await c.claim(pk, sig, PQ_BADGE);
+    ui('Transaction sent - waiting for confirmation…');
+    await tx.wait();
+    await pqRefresh();
+    uiLink(state.pqClaimed ? 'Post-quantum claim recorded on X Layer.' : 'Transaction confirmed - the claim is not visible on-chain yet (indexing can lag).', EXPLORER + '/tx/' + tx.hash, state.pqClaimed ? 'ely-ok' : 'ely-warn');
+  } catch (e) { uiLink('Could not claim: ' + String(e.shortMessage || e.message || e).slice(0, 160), null, 'ely-warn'); }
+  state.pqBusy = false; render();
 }
 
 function playerName() {
@@ -218,6 +279,50 @@ function render() {
   appendExtras(root, true);
 }
 
+/* The post-quantum door, drawn beside the rest of the passport. It is deliberately separate from the attestor flow: a player who
+   never touches this sees exactly what they saw before. */
+function appendPostQuantum(root) {
+  const h = document.createElement('h3'); h.textContent = 'Post-quantum claim';
+  const note = document.createElement('p'); note.className = 'ely-note';
+  note.textContent = 'Claim badge ' + PQ_BADGE + ' with a signature from a key that is generated here in your browser and kept only in this browser. The key is never sent to the server and never leaves this device. Your wallet account itself still signs with a normal ECDSA key - what is post-quantum is the permission to claim, and X Layer\'s own ML-DSA-65 verifier checks it on chain.';
+  root.append(h, note);
+  if (!PQ_ADDRESS) return;
+  const k = pqStoredKey();
+  const keyLine = document.createElement('p'); keyLine.className = 'ely-note';
+  keyLine.textContent = k
+    ? 'Your key in this browser: ' + keccak256(hexToBytes(k.pk)).slice(0, 12) + '… (public key hash; the secret half stays here)'
+    : 'No post-quantum key in this browser yet.';
+  root.append(keyLine);
+  if (!state.account) {
+    const g = document.createElement('p'); g.className = 'ely-note';
+    g.textContent = 'Connect a wallet to make a post-quantum claim. Nothing is created or sent until you do.';
+    root.append(g);
+    return;
+  }
+  if (!k) {
+    const b = document.createElement('button'); b.className = 'lk-btn'; b.type = 'button';
+    b.textContent = 'Create a post-quantum key in this browser';
+    b.onclick = () => pqMakeKey();
+    root.append(b);
+    return;
+  }
+  const status = document.createElement('p');
+  status.innerHTML = state.pqClaimed
+    ? 'On chain: <strong>claimed</strong> with this key · <a href="' + esc(EXPLORER + '/address/' + PQ_ADDRESS) + '" target="_blank" rel="noreferrer noopener">the contract on the explorer</a>'
+    : 'On chain: not claimed yet with this key.';
+  root.append(status);
+  if (!state.pqClaimed) {
+    const b = document.createElement('button'); b.className = 'lk-btn'; b.type = 'button'; b.disabled = state.pqBusy || state.busy;
+    b.textContent = 'Claim badge ' + PQ_BADGE + ' with my post-quantum key';
+    b.onclick = () => pqClaim();
+    root.append(b);
+  }
+  const forget = document.createElement('button'); forget.className = 'lk-btn lk-btn-ghost'; forget.type = 'button';
+  forget.textContent = 'Delete the key from this browser';
+  forget.onclick = () => { try { localStorage.removeItem(PQ_STORE); } catch { /* nothing to remove */ } ui('Key deleted from this browser.', 'ely-ok'); render(); };
+  root.append(forget);
+}
+
 /* NFT, roadmap and VAGRO coin sections - shown in every branch (guests see them as a preview). */
 function appendExtras(root, canMint) {
   /* passport NFT: one unique soulbound NFT per explorer */
@@ -253,6 +358,7 @@ function appendExtras(root, canMint) {
   const cp = document.createElement('p'); cp.className = 'ely-note';
   cp.textContent = 'There is no VAGRO coin. Any address claiming to be the coin is fake.';
   root.append(ch, cp);
+  appendPostQuantum(root);
 }
 
 window.addEventListener('lw-session-stamp', () => { try { render(); } catch { /* display only */ } }); /* refresh the roadmap labels after a walk-in stamp */

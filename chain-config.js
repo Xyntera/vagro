@@ -18,6 +18,7 @@ const PROFILES = {
       badges: '0x5dCEAee1aaA2Dd1C72aEC2681B0C0352462de994',
       season: '0x569e75cb9238dA74Ecc87A1152237C4730b132EF',
       tokenFactory: '0x4Ee9CC0aF537BABF59A98b6D7b406E5Cd870924a',
+      pqClaims: '',
     },
   },
   xlayer: {
@@ -37,6 +38,9 @@ const PROFILES = {
       badges: '0xe6968D98878885f3A12f21F0b28f20EA10b5AF1d',
       season: '0x035a3Ee07F2D587BfE4fE60be5D8bb6463d064e2',
       tokenFactory: '',
+      /* the post-quantum claim door, beside the attestor rather than instead of it: a claim recorded only when X Layer's
+         ML-DSA-65 verifier at 0x786C...0100 answers 1. See contracts/VagroPQClaims.sol and contracts/DEPLOY.md. */
+      pqClaims: '0x62d1aDA02FE856FbA2f18cC9c5C200eA35E0f556',
     },
   },
   'xlayer-test': {
@@ -55,6 +59,7 @@ const PROFILES = {
       badges: '0x7Ea1B6Ff078F16956Ac5968411Fd173bD87C7752',
       season: '0xd02f9A54185eAf0706719169077d79649a068Ab4',
       tokenFactory: '',
+      pqClaims: '',
     },
   },
 };
