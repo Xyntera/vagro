@@ -1029,6 +1029,7 @@ function maybeShowMoveHint() {
   moveHintTried = true;
   if (prefGet('seenmove', '') === '1') return true;
   if (!helpUsesTouch(window.matchMedia.bind(window), navigator.maxTouchPoints)) return true;
+  if (!el.hidden) return true; /* #1630 already up: asking twice must not restart the card's clock or re-announce it */
   el._t0 = Date.now();
   el.hidden = false;
   syncTextSlot();
@@ -5758,6 +5759,13 @@ function loop(t) {
     }
     try { touch('_firstPlayMs'); } catch (e) { /* measurement only */ } /* #385 first playable frame of the session */
     try { armFirstTouchProbe(); } catch (e) { /* measurement only */ } /* #1628 what the screen said and what the finger did, in the first ten seconds */
+    /* #1630 THE CARD BELONGS TO THE PLAYABLE FRAME, NOT TO THE TAP THAT GOT HERE. A player who taps Play while the bundle is
+       still loading comes up through the replay path, and the handler that normally asks for the walk card never runs for that
+       tap - it happened before there was a world to put a card on. The result is a player standing in the world with no
+       instruction and no way to know the pad exists, which is the straightest explanation for a session that renders for
+       forty-five seconds and never moves. Asking again here is safe on every path: the frame loop only shows it once
+       (`moveHintTried`), `maybeShowMoveHint` honours the dismissed flag, and it refuses while a panel owns the screen. */
+    try { moveHintWant = true; } catch (e) { /* the hint is never worth breaking a frame */ }
     state._cityBusy = false;
     state._cityReveal = 0;
   }
