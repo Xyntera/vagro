@@ -1,4 +1,4 @@
-/* Vagro passport client. The chain it talks to comes from chain-config.js.
+/* Little World on X Layer (chain id 99901, OKB gas).
    On-chain Explorer Passport: in-game landmark stamps recorded
    on the X Layer L2 (Kinetiq L2 on Arbitrum, settling to HyperEVM).
    Stamps record in-game exploration only - they do NOT verify real-world travel or location.

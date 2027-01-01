@@ -1,4 +1,4 @@
-/* Vagro - merge static meshes that share a material into few draw calls. Optional spatial cells keep frustum culling useful. */
+/* Little World - merge static meshes that share a material into few draw calls. Optional spatial cells keep frustum culling useful. */
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Vector3 } from '/vendor/three.module.js';
 import { indexStatic } from './indexed-static.js';
 

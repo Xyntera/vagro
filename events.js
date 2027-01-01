@@ -1,5 +1,5 @@
 /**
- * Vagro stage shows: real, player-hosted, non-monetary lifecycle.
+ * Little World stage shows: real, player-hosted, non-monetary lifecycle.
  * Anyone can host a show on any city's stage and anyone can join as a dancer
  * or as audience. No schedule is invented: if nobody hosts, the list is empty.
  * State lives in memory and, when the server has Postgres (production), is written through to the

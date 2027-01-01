@@ -1,4 +1,4 @@
-/* Vagro - airports and ferries (original procedural models, no third-party assets). */
+/* Little World - airports and ferries (original procedural models, no third-party assets). */
 import { Group } from '/vendor/three.module.js';
 import { put, box, cyl, sph, cone } from '/world.js';
 

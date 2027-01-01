@@ -1,4 +1,4 @@
-/* Vagro - scenery-only side streets (issue #2, option b). Original code, no external assets.
+/* Little World - scenery-only side streets (issue #2, option b). Original code, no external assets.
    Post-pass: runs after the city is generated, draws no random numbers, adds no colliders and moves
    nothing that already exists. A street is kept only where the ground is clear, otherwise skipped. */
 import { Vector3 } from '/vendor/three.module.js';
