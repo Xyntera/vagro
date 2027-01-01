@@ -74,6 +74,7 @@ const EXEMPT = {
   'tests/tree-assert.test.mjs': 'drives tree-assert.sh with real shas and asserts both directions',
   'ops/deploy/push.sh': 'the developer push entry point: it refuses a main destination before git is invoked, and with no repository it dies at git rev-parse --show-toplevel with a non-zero exit rather than passing. It is never run by the app, the gate or a route - only by the builder',
   'tests/1460a-a-check-blocks-when-the-repository-is-absent.test.mjs': 'this file: it is the rule',
+  'tests/1614-helpers-resolve-one-clone.test.mjs': 'reads the HEAD of the clone the deploy helpers resolve to, and only when that path exists on the machine - on a runner it has no repository to read and says so rather than passing as if it had checked. Its portable half is a text rule about the helpers, not a git call',
 };
 
 /* the enumeration: every file that invokes git, and nothing silently outside the two lists.
