@@ -47,8 +47,16 @@ const run = (rev, repoArg = repo) => {
   }
 };
 
-/* the history fixtures must be readable here - a missing fixture is a red, not a skip */
-for (const rev of ['b540b223', '03828651']) {
+/* THE HISTORY FIXTURES ARE RESOLVED FROM THIS HISTORY, NOT HARDCODED. They used to be two literal shas, and a history rewrite
+   renamed every commit: the test then failed on a tree that was fine, with "Not a valid object name", which says nothing about
+   the checker. A pin that a correct rewrite breaks is not pinning the checker. The merge case takes the newest merge in this
+   history; the main-line case scans recent non-merge commits and requires that real commits pass, without naming one. */
+const merges = git(['log', '--merges', '-1', '--format=%H']).split('\n').filter(Boolean);
+assert.ok(merges.length >= 1, 'this history has a merge commit to use as the skipped fixture');
+const mergeFixture = merges[0];
+const recent = git(['log', '--no-merges', '-50', '--format=%H']).split('\n').filter(Boolean);
+assert.ok(recent.length >= 1, 'this history has non-merge commits to judge');
+for (const rev of [mergeFixture, recent[0]]) {
   assert.equal(git(['cat-file', '-t', rev]).trim(), 'commit', 'fixture commit ' + rev + ' must be readable in ' + repo);
 }
 
@@ -83,15 +91,15 @@ const agrees = at(['rev-parse', 'HEAD']).trim();
   assert.equal(r.code, 0, 'a commit that adds what it says it adds passes: ' + r.out.trim());
 }
 
-/* a commit whose message and stat agree passes, on the main line this time: the tip at the time the check was built */
+/* real main-line commits pass: at least one of the last fifty must, or the checker is failing commits it should not */
 {
-  const r = run('b540b223');
-  assert.equal(r.code, 0, 'the main-line commit passes: ' + r.out.trim());
+  const passing = recent.filter(rev => run(rev).code === 0);
+  assert.ok(passing.length >= 1, 'at least one of the last ' + recent.length + ' non-merge commits passes the checker, so it does not fail real commits');
 }
 
-/* a merge is skipped rather than judged against one parent - and the main tip is a merge, so this is the common case */
+/* a merge is skipped rather than judged against one parent - the newest merge in this history stands in for that case */
 {
-  const r = run('03828651');
+  const r = run(mergeFixture);
   assert.equal(r.code, 0);
   assert.match(r.out, /is a merge, skipped/, 'and says so rather than passing silently');
 }

@@ -18,7 +18,7 @@ const { probeStorage, healthStatus } = require('./health-db'); /* #1449 a bounde
 const { makeQueryAccessor } = require('./query-accessor'); /* #1445 one definition of the accessor, so the test can call the shipped one instead of a copy */
 const { snapshotOnce } = require('./backup'); /* #1443 a restorable copy of the whole database, taken before every sweep and kept in it */
 /**
- * Little Kerala - independent full-stack recreation (UI + API in one app).
+ * Vagro - a multiplayer world on X Layer (UI + API in one app).
  * Serves the game from ./public and the JSON API under /api.
  * Storage: Heroku Postgres when DATABASE_URL is set (durable), otherwise a
  * local JSON file (development only - Heroku dyno disks are ephemeral).
@@ -323,9 +323,10 @@ async function initPostgres(databaseUrl) {
      WHERE clause. `SELECT *` is deliberate: the view carries the population, it does not reshape the row, so a column added later
      is in the view without anyone editing it. Measurement filters (a tap source, a date range, a city) stay in the query - they
      select within the population and do not define it. */
-  for (const t of ['funnel_sessions', 'arrivals', 'kept_days', 'positions', 'stamps']) {
-    await pool.query(`CREATE OR REPLACE VIEW real_${t} AS SELECT * FROM ${t} WHERE player_id IN (SELECT id FROM players WHERE test_marker IS NULL)`);
-  }
+  /* #1604 THE VIEWS ARE CREATED AFTER THE TABLES THEY SELECT FROM. This loop used to sit here, above the CREATE TABLE
+     statements for funnel_sessions (~396), kept_days (~332), arrivals (~379), positions (~447) and stamps (~483), so on a
+     fresh database the first view failed with "relation funnel_sessions does not exist" and the server never came up.
+     Production only worked because its database already had the tables. The loop now runs at the end of the schema block. */
   /* #1480 what the server actually awarded, per player per day: the record the streak rule reads. Nothing here is the client's
      word - every column is written from a route that paid or accepted something. */
   await pool.query(`CREATE TABLE IF NOT EXISTS legacy_410s (player_id text NOT NULL, at timestamptz NOT NULL DEFAULT now(), marked boolean NOT NULL DEFAULT false)`); /* #1485 one row per 410: who, when, and whether the account is a rig */
@@ -380,12 +381,6 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS from_city text`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
-  /* #1571b THE FUNNEL COLUMN WAS MISSING FROM PRODUCTION. #1571 put `collected_seq` on the arrivals statement twice and never on
-     funnel_sessions, and nothing noticed: the funnel write is fire-and-forget with a catch, so it threw "column does not exist" on
-     every ping for twelve minutes and the only symptom was a count that stopped moving. Found by asking the live database which
-     tables had the column, not by reading the diff - the test that should have caught it asserted the ALTER's text, which matched
-     the arrivals line and said nothing about the table. */
-  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
   /* #298 first-touch times: additive, nullable, no backfill. Null means the step never happened in that session, and a
      null is the honest value for every row written before this shipped. */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS first_move_ms int`);
@@ -394,6 +389,12 @@ async function initPostgres(databaseUrl) {
   /* #310 one row per page load, and only for the funnel (see ops/FUNNEL.md). Indexed for the report that is actually run: sessions in a window,
      newest first, grouped by player. Retention is swept on insert (see funnelInsert). */
   await pool.query(`CREATE TABLE IF NOT EXISTS funnel_sessions (session_id text primary key, player_id text not null, city text, started_at timestamptz not null default now(), first_move_ms int, first_collect_ms int, first_stamp_ms int)`);
+  /* #1571b THE FUNNEL COLUMN WAS MISSING FROM PRODUCTION. #1571 put `collected_seq` on the arrivals statement twice and never on
+     funnel_sessions, and nothing noticed: the funnel write is fire-and-forget with a catch, so it threw "column does not exist" on
+     every ping for twelve minutes and the only symptom was a count that stopped moving. Found by asking the live database which
+     tables had the column, not by reading the diff - the test that should have caught it asserted the ALTER's text, which matched
+     the arrivals line and said nothing about the table. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
   /* #371 the city-load sample the client measures: the build and the player's own tap-to-playable wait, plus the source
      of the tap so a machine's row can be excluded by construction rather than by guessing from its name. */
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int`);
@@ -481,6 +482,11 @@ async function initPostgres(databaseUrl) {
   await pool.query(`CREATE TABLE IF NOT EXISTS city_points (player_id text not null, city text not null, points bigint not null default 0, primary key (player_id, city))`); /* #384 points earned per real player per city, recorded from today: the only cumulative city total that can be un-mixed from automation */
   await pool.query(`CREATE TABLE IF NOT EXISTS traveler_meets (player_id text not null, city text not null, day text not null, at timestamptz not null default now(), primary key (player_id, city, day))`); /* #381 once per traveler per player per day */
   await pool.query(`CREATE TABLE IF NOT EXISTS stamps (player_id text not null, city text not null, at timestamptz not null default now(), primary key (player_id, city))`); /* #380 one row per landmark per player: the stamp that pays, and the only thing that decides whether it is the first */
+  /* #1604 the population views, after every table they read: a view over a table that does not exist yet is a
+     fresh-database boot failure, and the schema above is where those tables are made. */
+  for (const t of ['funnel_sessions', 'arrivals', 'kept_days', 'positions', 'stamps']) {
+    await pool.query(`CREATE OR REPLACE VIEW real_${t} AS SELECT * FROM ${t} WHERE player_id IN (SELECT id FROM players WHERE test_marker IS NULL)`);
+  }
   await pool.query(`CREATE TABLE IF NOT EXISTS postcards (id bigserial primary key, city text not null, player_id text not null, from_city text, from_country text, text text not null, hidden boolean not null default false, at timestamptz not null default now())`); /* #372 one short line left at a landmark; screened on write, read by anyone who lands there */
   await pool.query(`CREATE INDEX IF NOT EXISTS postcards_city_at ON postcards (city, at DESC)`);
   /* #399 a shared card: the phone draws the picture, the server only stores the bytes and serves one page that previews it.
@@ -4303,7 +4309,11 @@ async function main() {
     }
   });
   server.listen(PORT, () => {
-    console.log(`Vagro (independent recreation) on http://localhost:${server.address().port} - storage: ${store.kind}`);
+    /* #1606 THE PORT LINE IS A CONTRACT, NOT JUST A BANNER. Two test helpers read the boot line to learn the port - they wait for
+       "on http://localhost:<port> - storage:" - and the copy change that named the project and its chain dropped the "on", so both
+       helpers waited forever and the suite hung instead of failing. A message a program parses is an interface: it can gain words,
+       it cannot lose the ones being matched. */
+    console.log(`Vagro on X Layer - listening on http://localhost:${server.address().port} - storage: ${store.kind}`);
     /* #1498 the month's minutes are read AT BOOT, not on the first tick: the cap that spends money must be in force from the first
        request a deploy serves. A missing row is a fresh month, not a fresh zero. */
     lkUsageLoad();
