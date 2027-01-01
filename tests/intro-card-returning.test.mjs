@@ -28,7 +28,7 @@ assert.ok(app.includes("$('ob-join').textContent = 'Continue adventure';"), 'one
 assert.ok(app.includes("$('ob-join').disabled = false;"), 'the button is live without a name or an 18+ tick');
 /* a new player is untouched: the card as marked up, with the promise line still under the button */
 assert.ok(html.includes('<h1 class="lk-h1">Walk into the world.</h1>'), 'the words a new player reads are unchanged in the markup');
-assert.ok(html.includes('<p class="lk-sub">Thirty-seven cities. No account. This browser remembers you.</p>'),
+assert.ok(/<p class="lk-sub">Thirty-seven cities\. No account needed\. This browser remembers you\.<\/p>/.test(html),
   'including the line under the head');
 /* #1401 the words changed because the old ones were not true - the first gem is behind the spawn in two of three measured
    cities. What this line owns is that a new player still gets a promise line under the button. */

@@ -21,7 +21,11 @@ const landing = readFileSync(new URL('../public/landing.html', import.meta.url),
 const derive = readFileSync(new URL('../ops/derive-counts.mjs', import.meta.url), 'utf8');
 
 /* every surface states the derived number */
-assert.ok(/<p class="lk-sub">Thirty-seven cities\. No account\./.test(index), 'the join card says thirty-seven');
+/* #1638 the rule is the CITY COUNT, not the sentence around it: the card must say thirty-seven, and it must still promise that
+   no account is needed. The exact wording after that is copy, and a pin on the wording turns a copy change into a red suite for
+   no reason - which is what happened when "No account." became "No account needed." */
+assert.ok(/<p class="lk-sub">Thirty-seven cities\. No account/.test(index), 'the join card says thirty-seven');
+assert.ok(/No account needed\. This browser remembers you\./.test(index), 'and it still says an account is not needed, in the sentence a person reads first');
 assert.ok(!/Thirty-nine cities/.test(index), 'and no longer says thirty-nine');
 assert.ok(/'\d+ cities, one world'/.test(card), 'the founder card states a number');
 assert.equal(card.match(/'(\d+) cities, one world'/)[1], String(cities.length), 'and it is the derived one');

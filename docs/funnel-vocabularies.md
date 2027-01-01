@@ -91,6 +91,14 @@ Two rules follow, and they are both tested now:
   (`tests/db/upgrade-boot.test.mjs` puts the old column back and boots again);
 - boot is part of the test: a migration that stops the server listening is a failed deploy no matter what the SQL returns.
 
+## Which engine a reading came from
+
+A Chromium browser with an iPhone user agent is not WebKit, and for a while every iPhone user agent in `players` belonged to one
+of ours, so "does the funnel record an iOS player" could not be answered from rows. It can now: a real WebKit runs in the rig
+directory (`/home/sandbox/rig/WEBKIT.md` has the build and the seven packages it needs), and the first session it drove wrote a
+row, pings, `positions` entries and all six first-touch columns. Two differences from a handset are measured there and matter when
+reading a number: `navigator.maxTouchPoints` reports 0, and `navigator.vibrate` is undefined.
+
 ## The machine-readable copy
 
 ```json

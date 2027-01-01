@@ -4452,6 +4452,7 @@ function bindInput() {
       joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, t0: performance.now(), jumped: false }; /* #1583e t0/jumped: a swipe-up jump needs a moment of contact and fires once per touch */
       joyBase.style.left = (e.clientX - 55) + 'px'; joyBase.style.top = (e.clientY - 55) + 'px';
       joyBase.hidden = false;
+      joyBase.classList.add('joy-on'); /* #1638 the pad answers the touch that creates it: it grows under the thumb and settles when the thumb lifts */
     } else {
       //615 only two right-side touch fingers zoom; a left movement finger stays independent.
       if(pinch)return;
@@ -4508,7 +4509,7 @@ function bindInput() {
       pinch = null;
     }
     if (drag && e.pointerId === drag.id) drag = null;
-    if (joy && e.pointerId === joy.id) { joy = null; joyBase.hidden = true; joyKnob.style.transform = ''; state.runTouch = false; }
+    if (joy && e.pointerId === joy.id) { joy = null; joyBase.hidden = true; joyBase.classList.remove('joy-on'); joyKnob.style.transform = ''; state.runTouch = false; }
   };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); canvas.addEventListener('lostpointercapture', end);
   canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist + e.deltaY * .01, 4.5, 15); }, { passive: false });
@@ -4518,7 +4519,7 @@ function bindInput() {
     for (const k of Object.keys(keys)) delete keys[k];
     state.runTouch = state.flyUp = state.flyDown = false;
     state._jumpAt = 0; state._clearRunHold?.();
-    drag = joy = pinch = null; joyBase.hidden = true; joyKnob.style.transform = '';
+    drag = joy = pinch = null; joyBase.hidden = true; joyBase.classList.remove('joy-on'); joyKnob.style.transform = '';
   };
   state._resetInput=resetInput;
   addEventListener('blur', resetInput);
