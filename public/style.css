@@ -1631,7 +1631,13 @@ body:has(#daily-line:not([hidden])) #landmark-hint-text{display:none} /* #327 du
 .lk-arrival #la-goal { margin-top: 4px; color: #ff8a2a; font-size: 12.5px; font-weight: 700; }
 .lk-arrival #la-goal[hidden] { display: none; }
 /* #227 desktop: the distance chip's shell is only a shell while the chip carries its own text. Above 520px the phone rule that strips the shell does not apply, so once #226 hides the text the shell painted a dark pill around a bordered Copy meet link button (a box inside a box, 12px of dead fill on the left). When the text is gone the shell paints nothing, so the chip stands on its own and lines up with the pills above it. The chip also takes the same solid card fill as the rest of the HUD instead of a see-through one. */
-body:has(#first-goal:not([hidden])) #landmark-hint { background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
+/* #1594 THE BOX GOES WHENEVER THE WORDS GO. #226 and #327 hide the chip's words on two different triggers - the goal pill up,
+   and the daily line up - but #227 removed the shell on only the first of them. In the daily-line state the chip kept its
+   background and its 5px 12px padding around a display:none child, which is an empty 26x12 lozenge sitting on the sky: the
+   words were gone and the box was not. The shell rule is now keyed on the SAME two conditions as the two text rules, so a third
+   text trigger added later fails tests/1594-chip-shell.test.mjs until its box rule comes with it. */
+body:has(#first-goal:not([hidden])) #landmark-hint,
+body:has(#daily-line:not([hidden])) #landmark-hint { background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
 /* #250 nothing to show yet: the city goal bar stays out of the first run until the round has points or the player has collected something */
 body.cg-idle .lk-goal { display: none !important; }
 #meet-link-btn { background: #0e1016 !important; }
