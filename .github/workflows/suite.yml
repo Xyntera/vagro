@@ -83,3 +83,9 @@ jobs:
         # a failure, and exits non-zero on a skip unless the caller passes --allow-skips. The gate passes it; this does not, so a
         # skipped test fails this job.
         run: bash ops/deploy/suite.sh --out /tmp/suite.txt
+      - name: address collision check
+        # #1648 AN ADDRESS IN A PROFILE IS ONLY MEANINGFUL WITH ITS CHAIN. The retired Elysium profile named a season address that
+        # holds EmberLocker on X Layer; the profile is gone, and this is what stops the next one arriving. It reads eth_getCode from
+        # chain 196 rather than a remembered list, so a contract that appears at one of our literals later is caught here. It runs
+        # in CI rather than in the offline suite because it needs the chain, and a failure here fails the build.
+        run: node ops/chain/address-collision-check.mjs

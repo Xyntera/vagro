@@ -30,12 +30,15 @@ test('the server does not match that line, so the text can move', () => {
    which is the wrong direction for a pin. What the claim must do is follow whichever profile is active, so this case checks each
    profile's name against its own id and leaves the naming to the config. */
 test('each profile composes its own chain name and id, whatever they are', () => {
+  /* #1648 THE ELYSIUM PROFILE IS RETIRED, so the case that read its name and id is about the profiles that remain. The property
+     is unchanged: the claim follows whichever profile is active, so each profile's own name is checked against its own id. */
   const cfg = readFileSync(new URL('../chain-config.js', import.meta.url), 'utf8');
   const prof = (from, to) => cfg.slice(cfg.indexOf(from), to ? cfg.indexOf(to) : undefined);
-  const ely = prof('elysium: {', 'xlayer: {');
-  assert.match(ely, /chainId: 99901/, 'the default profile still says 99901');
-  assert.match(ely, /chainName: 'Elysium'/, 'and it composes its own name, so the signed line reads Elysium (99901)');
+  assert.ok(!/elysium: \{/.test(cfg), 'the retired profile is gone, so nothing composes Elysium (99901) any more');
   const xl = prof('xlayer: {', "'xlayer-test': {");
   assert.match(xl, /chainId: 196/, 'the X Layer profile says 196');
   assert.match(xl, /chainName: 'X Layer'/, 'and composes X Layer (196)');
+  const test_ = prof("'xlayer-test': {", '};');
+  assert.match(test_, /chainId: 1952/, 'the testnet profile says 1952');
+  assert.match(test_, /chainName: 'X Layer testnet'/, 'and composes its own name');
 });

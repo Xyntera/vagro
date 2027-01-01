@@ -2545,7 +2545,11 @@ async function handleApi(req, res, url, parts) {
   }
   /* ---- the X Layer launchpad (X Layer launchpad) read-only feed, cached so the game never hammers their API ---- */
   if (req.method === 'GET' && url.pathname === '/api/montra/tokens') {
-    if (CHAIN.key !== 'elysium') return send(res, 200, { source: null, tokens: [] }); // X Layer is an X Layer launchpad: there is no feed on another chain
+    /* #1648 DEAD SINCE THE ELYSIUM PROFILE WAS RETIRED, AND NAMED RATHER THAN LEFT LOOKING ALIVE. This feed reads DexScreener
+       pairs on the Elysium chain, and Elysium is no longer a chain this build knows, so the branch below is the only one that can
+       run: the endpoint answers an empty feed everywhere. The coin's price is therefore not served by the game at all. Removing
+       the path is a separate change; leaving it unmarked would be the "a column that can never say yes" fault in code form. */
+    if (CHAIN.key !== 'elysium') return send(res, 200, { source: null, tokens: [] }); // retired with the Elysium profile: no chain this build knows has a launchpad feed
     const now = Date.now();
     if (!montraCache.body || now - montraCache.at > 30000) {
       try {
