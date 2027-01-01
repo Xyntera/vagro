@@ -8081,11 +8081,24 @@ function renderTrails() {
     list.append(row);
   }
 }
-window.addEventListener('vagro-passport-wallet', () => { if (state.panel === 'passport') renderTrails(); });
+window.addEventListener('vagro-passport-wallet', () => { if (state.panel === 'passport') { renderTrails(); drawPassportCount(); } });
 let elysiumLoad = null; // P2-7: ethers + the X Layer panel load on first passport open, not at join
 function loadElysium() { if (!elysiumLoad) elysiumLoad = loadChunk(import('/elysium.js')).catch(() => { elysiumLoad = null; }); return elysiumLoad; }
+/* the passport's summary line, drawn from the chain module's own state rather than from a constant (#1613) */
+function passportKeepLine() {
+  const w = (window.LWElysium && window.LWElysium.collection) ? window.LWElysium.collection() : null;
+  if (!w) return 'Checking this wallet for an on-chain passport...';
+  return w.nftId ? 'Passport NFT #' + w.nftId + ' keeps them across devices.' : 'Mint one on-chain to keep them across devices.';
+}
+function drawPassportCount() {
+  const c = state._ppCount; if (!c) return;
+  const { got, ids, tn } = c;
+  const el = $('passport-count'); if (!el) return;
+  el.textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. Stamps are kept with this explorer. ' + passportKeepLine() + ' Add your email in the menu to get the explorer itself back on another phone.'
+    + (tn ? ' Travelers met reset when you refresh.' : '') + (Object.keys(got).length >= ids.length ? ' Passport complete!' : '');
+}
 function renderPassport() {
-  loadElysium();
+  loadElysium().then(() => { if (state.panel === 'passport') drawPassportCount(); }); /* the module answers after it loads, so the line is drawn again with what it found */
   renderBadges();
   renderTrails();
   const got = state._passport || {}, ids = Object.keys(LANDMARK_NAMES);
@@ -8121,7 +8134,14 @@ function renderPassport() {
      city's, so the line under the explorer's name names that city. It is read from the same state the rest of the panel draws from,
      not from a new field, so it cannot disagree with the rows below it. */
   { const pc = $('pp-city'); if (pc) pc.textContent = placeName(state.city) || 'this city'; }
-  $('passport-count').textContent = (state._founderNo ? 'Founder #' + state._founderNo + ' (first 1000 explorers). ' : '') + Object.keys(got).length + ' of ' + ids.length + ' landmark stamps' + (tn ? ' · ' + tn + ' of ' + ids.length + ' little travelers met' : '') + '. Stamps are kept with this explorer. Mint one on-chain to keep them across devices. Add your email in the menu to get the explorer itself back on another phone.'
+  /* #1613 THE PANEL TOLD A MINTED PLAYER TO MINT. Measured in a browser at 390x844: a wallet holding passport NFT #3 through the
+     game's own sign-in was shown "Mint one on-chain to keep them across devices" with the Mint button live, and the contract would
+     have answered "already minted". The sentence was a constant; the fact it rests on is in the chain module's state. It is drawn
+     from that state now, and redrawn when the module reports a wallet, so the three cases read differently: no passport, a passport
+     with its number, and the moment before the module has answered - which says it is checking rather than inviting a mint it cannot
+     know is available. */
+  state._ppCount = { got, ids, tn };
+  drawPassportCount();
     /* #564 the traveler count sits on the same line, and travelers are the one thing here that does reset: _travFound is
        client-only and never seeded from the server. Saying it is the difference between a panel that is quiet and one that
        is read as covering both counts. */
