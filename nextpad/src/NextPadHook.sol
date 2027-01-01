@@ -133,7 +133,8 @@ contract NextPadHook {
         uint256 elapsed = atBlock - l.launchBlock;
         if (elapsed < CAP_FULL_BLOCKS) return l.capStart;
         if (elapsed >= CAP_BLOCKS) return type(uint256).max;
-        // Widen every block from the full-strength cap to the whole seed over the rest of the window.
+        // Widen every block from the full-strength cap to twice that cap at the last block of the window
+        // (block 29), then no cap at all from block 30. It does not reach the whole seed: it doubles.
         uint256 steps = CAP_BLOCKS - CAP_FULL_BLOCKS;
         uint256 step = elapsed - CAP_FULL_BLOCKS + 1;
         return (uint256(l.capStart) * (steps + step)) / steps;

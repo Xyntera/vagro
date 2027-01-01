@@ -262,8 +262,19 @@ contract NextPadTest is Test {
         assertEq(hook.accrued(poolId, address(0)), accrued, "and the fees are still there for them");
     }
 
-    function test_swaps_with_no_fee_still_work() public {
-        (address token,) = _launch(SUPPLY, 0, creator);
+    function test_launch_refuses_a_total_that_pays_the_creator_nothing() public {
+        // The 10,000 tier is 1%: a 300 bps total would go entirely to the LPs and pay the creator nothing.
+        NextPad.LaunchParams memory p = _params(SUPPLY, 50, creator);
+        p.fee = 10_000;
+        p.tickSpacing = 200;
+        vm.prank(creator);
+        vm.expectRevert(abi.encodeWithSelector(NextPad.FeeSplitTooSmall.selector, uint16(50), uint16(100)));
+        pad.launch(p);
+    }
+
+    function test_swaps_work_at_the_smallest_legal_total() public {
+        // 6 bps total on the 500 tier: 5 for the pool, 1 for the creator. The boundary that still pays them.
+        (address token,) = _launch(SUPPLY, 6, creator);
         uint256 out = trader.buy{value: 0.03 ether}(_key(token), 0.03 ether, buyer2);
         assertGt(out, 0);
     }

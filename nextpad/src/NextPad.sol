@@ -134,6 +134,7 @@ contract NextPad {
         if (p.seedTokens == 0 || p.seedTokens > p.supply) revert BadSeed();
         if (p.openingFdv == 0) revert BadFdv();
         if (!_knownTier(p.fee, p.tickSpacing)) revert BadFeeTier(p.fee, p.tickSpacing);
+        if (p.creatorFeeBps <= uint16(p.fee / 100)) revert FeeSplitTooSmall(p.creatorFeeBps, uint16(p.fee / 100));
 
         address taxRecipient = p.taxRecipient == address(0) ? msg.sender : p.taxRecipient;
         address feeRecipient = p.feeRecipient == address(0) ? msg.sender : p.feeRecipient;
@@ -324,9 +325,10 @@ contract NextPad {
     /// fee of 500 is 5 bps. The hook takes total - pool, so the buyer pays exactly `creatorFeeBps`.
     function _hookFeeBps(LaunchParams calldata p) private pure returns (uint16) {
         uint16 poolBps = uint16(p.fee / 100);
-        // A creator who asks for nothing, or for less than the pool tier, gets no hook fee: the buyer pays
-        // only the pool's slice. Nothing can be added on top of the number the creator chose.
-        if (p.creatorFeeBps <= poolBps) return 0;
+        // A total at or below the pool tier pays the creator nothing: the whole number goes to the LPs. That
+        // is a launch that looks like a fee and earns the creator none, so it is refused rather than allowed
+        // silently. The creator's number must leave them something after the pool's slice.
+        if (p.creatorFeeBps <= poolBps) revert FeeSplitTooSmall(p.creatorFeeBps, poolBps);
         return p.creatorFeeBps - poolBps;
     }
 

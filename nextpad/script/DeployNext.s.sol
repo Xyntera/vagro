@@ -35,8 +35,13 @@ contract DeployNext is Script {
             predicted = vm.computeCreate2Address(salt, hash, CREATE2);
             if (uint160(predicted) & 0x3FFF == 0xC8) break;
         }
+        // The loop breaks on a mined address whose low bits are 0xC8, but if nothing in its range matched it
+        // would fall through and deploy at the last salt anyway. A hook without beforeSwapReturnsDelta takes
+        // its fee through take() and has the delta ignored, leaving the pool short by every fee it took, so
+        // the flag is asserted on the deployed address rather than trusted from the search.
         NextPadHook hook = new NextPadHook{salt: salt}(IPoolManager(PM));
         require(address(hook) == predicted, "salt mismatch");
+        require(uint160(address(hook)) & 0x3FFF == 0xC8, "hook flags missing");
         // The Ember locker at LOCKER is already bound to the Ember launchpad for good, and setLaunchpad
         // refuses a second binding, so NextPad gets its own locker. It is the same code, permissionless.
         EmberLocker locker = new EmberLocker(IPoolManager(PM));

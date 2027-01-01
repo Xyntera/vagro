@@ -20,6 +20,15 @@ twice for one number. A stranger who provides liquidity later shares the 5 bps, 
 
 The hook's own ceiling is 500 bps, so the highest total is 5.05%, of which the creator keeps 5.00%.
 
+Two things a creator has to be told before they pick a number:
+
+- **A total at or below the pool tier is refused at launch** (`FeeSplitTooSmall(totalBps, poolBps)`). On the
+  10,000 tier (1%) a 300 bps total would send the whole number to the LPs and pay the creator nothing; the
+  launch reverts rather than letting that happen quietly.
+- **Exact-output swaps pay no creator fee.** `beforeSwap` returns early when `amountSpecified >= 0`, so a router
+  or aggregator quoting exact-output collects nothing for the creator. The creator's income depends on which
+  routers reach the pool.
+
 ## Four things a reader will get wrong if they are not written down
 
 1. **The fee is charged on top of the input, not skimmed from it.** A buyer pays `amountIn + hook slice`
@@ -61,8 +70,26 @@ shape only - live addresses come from the broadcast.
 | EmberLocker (NextPad's own) | `0x49A6f81C97A08A026af9368f7D0d285b142592cE` |
 | NextPad | `0xC524A9D5a21506E8B958fd23Fe2d2E04f7279558` |
 
-This is the pair to point at. It carries the currency-order assertion at launch and the `_send` return-value
-check in `claim`.
+Deployed 2 Jan 2027 from `0x44c5048F2e0F548894Ae2c2360F00faA08f20867` at 0.04 gwei, 8,581,638 gas of
+deploy plus the 0.0003 OKB proof buy:
+
+| what | address | tx | block | gas |
+| --- | --- | --- | --- | --- |
+| NextPadHook (CREATE2) | `0xEa650aEB190c4abAac64c55071B05f2b60B200c8` | `0xf629850d06d3a4a345bcf6076e8b796a57751852f7a1be20de955a983e012566` | 80,060,482 | 1,305,374 |
+| EmberLocker | `0x49A6f81C97A08A026af9368f7D0d285b142592cE` | `0x4dd6f26504940aa79ef5dbb597ec962e6ac698a3ca73c409f5556b003202f5a2` | 80,060,483 | 1,339,301 |
+| NextPad | `0xC524A9D5a21506E8B958fd23Fe2d2E04f7279558` | `0x117f048d1db23930fb8479e1301f34d093433a1d6a50fad36afe1bb3586dce1e` | 80,060,483 | 3,337,288 |
+| hook.setLaunchpad | - | `0x458518fdfcbce1facc72c6d187f651ec3d0203603c30ef3aa478c8bc73acd3bf` | 80,060,484 | 44,139 |
+| locker.setLaunchpad | - | `0x0fd83a57f062748d712ddc945a7217680a8dfb56e3c22f7cdf57da65ebd5141c` | 80,060,484 | 45,230 |
+| launch (proof) | token `0x3685bb965e47CCe48efeE1c619435f87849A464F` | `0x4ee78bed9406255050a12489c9ebf79c7c2661e6760235abb91cd34ff4b0c6ac` | 80,060,485 | 1,736,782 |
+| proof buy 0.0003 OKB | trader `0x6Dd35c094459f8668f73eF226d8998380df19150` | `0x1d821c569f0ee8b8be9bbca02491aa2041af77314b617b5c171856362c0877f2` | 80,060,486 | 231,457 |
+
+Forge's broadcast file lists those transactions out of nonce order and attaches `contractAddress` to the wrong
+hash; the rows are mapped from each receipt's nonce and creation address, not from that file.
+
+**The source in this PR is one revision ahead of the bytecode above.** The four fixes below are in `src/` and not
+on chain: the fee-split refusal, the hook-flag assertion after the salt search, the corrected cap docstring and
+the `_send` return-value check. The pad is closed to strangers and nothing points at it, so it will be
+redeployed once rather than patched by a fourth address tonight.
 
 ### Superseded, still on chain, do not point at them
 
