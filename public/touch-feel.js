@@ -28,6 +28,17 @@ export function shapeStick(dxPx, dyPx, radius = JOY_RADIUS_PX, deadPx = JOY_DEAD
   return { x: nx * shaped, y: ny * shaped, mag: shaped };
 }
 
+// THE RESTING PAD COMES BACK WHEN HE STOPS. It retires on the first real walk, which is right while he is walking, and
+// it used to stay retired for the rest of the session: a player who stopped had nothing on screen where the control was,
+// with a card telling him to pick something up. Two seconds of stillness brings it back - shorter than the walk card's six,
+// because the pad is what he needs in his hand rather than what he needs to read, and long enough that the boundary between
+// two strides cannot flicker it.
+export const PAD_BACK_MS = 2000;
+export function padBackAtRest(stoppedAt, now, moving) {
+  if (moving || !stoppedAt) return false;
+  return now - stoppedAt >= PAD_BACK_MS;
+}
+
 // One sample of a Run press. `hold` is the gesture (or null). `inside` is "finger still over the button".
 // Run stays false until the finger has rested inside the button for RUN_ARM_MS without sliding past RUN_SLOP_PX.
 // After it arms, leaving the button or sliding further releases it. A cancelled gesture stays cancelled.
