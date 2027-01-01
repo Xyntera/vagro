@@ -1168,6 +1168,14 @@ function metresToLandmark() {
     return Number.isFinite(d) ? Math.max(0, Math.round(d)) : null;
   } catch (e) { return null; }
 }
+/* #1656 THE WORLD NAMES ITSELF. The ping sent `screen: state.panel || 'none'`, and 'none' is exactly what state.panel holds while a
+   player is in the world with no panel open - which is where a first session is actually spent. So 540 of 735 session rows said
+   "none", the same value a row that recorded nothing would carry, and the column could not answer the one question it exists for:
+   where a first session stops. 'world' is now a value it can hold, and "none" in a row means only that the row predates this.
+   READING THE COLUMN BEFORE THIS FIX: "none" means NOT RECORDED. It does not mean the player was on no screen. */
+function screenName() {
+  try { const p = state && state.panel; return (p && p !== 'none') ? String(p).slice(0, 40) : 'world'; } catch (e) { return 'world'; }
+}
 function moveHintEscalation(name, metres, step) {
   if (!name) return null;
   /* #1639 THE LINE ACKNOWLEDGES PROGRESS, IN THE ONE LINE HE ALREADY APPROVED. The card named the target and then said nothing
@@ -4130,8 +4138,8 @@ async function ping() {
          ping throws on `.x` inside its own catch: the session would never ping and would never say so. The broadcast during a
          journey stays the frozen departure snapshot (#150/170), which is what `state.transit` alone already means. */
       body: JSON.stringify(state.transit
-        ? { x: +state.transit.snap.x.toFixed(1), z: +state.transit.snap.z.toFixed(1), dir: +state.transit.snap.dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: state.panel || 'none', collected: state._collected || 0, colseq, vis: { n: _vis.n, ms: _vis.ms, back: _vis.back || null }, tz: -new Date().getTimezoneOffset() }
-        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, screen: state.panel || 'none', veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, colseq, vis: { n: _vis.n, ms: _vis.ms, back: _vis.back || null }, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
+        ? { x: +state.transit.snap.x.toFixed(1), z: +state.transit.snap.z.toFixed(1), dir: +state.transit.snap.dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: screenName(), collected: state._collected || 0, colseq, vis: { n: _vis.n, ms: _vis.ms, back: _vis.back || null }, tz: -new Date().getTimezoneOffset() }
+        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, screen: screenName(), veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, colseq, vis: { n: _vis.n, ms: _vis.ms, back: _vis.back || null }, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
     });
     /* #492 the drop is handled BEFORE the early return: a ping whose position was rejected still awards the drop server-side in
        the same request, so returning first meant the points arrived on the next resync with nothing announcing them - no toast
