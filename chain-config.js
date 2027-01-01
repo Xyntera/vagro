@@ -53,7 +53,11 @@ const PROFILES = {
   },
 };
 
-/* Unset means X Layer, which is exactly today's behaviour. A value this build does not know is a hard error at boot rather
+/* #1648 UNSET MEANS MAINNET, AND THAT IS A CHANGE FROM THIS MORNING. The default used to be Elysium, the chain the game has since
+   left; the header comment said X Layer while the code returned the dead chain, and production only escaped that because Heroku
+   sets VAGRO_CHAIN=xlayer. A clone with no VAGRO_CHAIN now runs against chain 196, which is where the contracts, the coin and the
+   players are. If you are reading this because a local run pointed at mainnet: that is the default, deliberately.
+   Unset means X Layer, which is exactly today's behaviour. A value this build does not know is a hard error at boot rather
    than a silent fall back to X Layer: a typo in a chain name must not look like a working deploy on the wrong chain. */
 function active() {
   const raw = process.env.VAGRO_CHAIN;

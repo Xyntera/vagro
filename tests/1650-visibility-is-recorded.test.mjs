@@ -34,5 +34,13 @@ test('the server keeps them cumulative, bounded, and cannot be walked back', () 
   assert.match(body, /Math\.max\(0, Math\.min\(cap, Math\.round\(Number\(x\) \|\| 0\)\)\)/, 'bounded like every other counter');
   assert.equal((body.match(/GREATEST\(/g) || []).length, 3, 'all three are GREATEST: a stale ping must never lower them');
   assert.match(server, /if \(body\.vis && typeof body\.vis === 'object'\)/, 'the ping handler writes it');
-  assert.match(server, /catch \{ \/\* a measurement never fails a ping \*\/ \}/, 'and a failed measurement never fails a ping');
+  /* #1652 THE PIN PROTECTED THE COMMENT, NOT THE CODE: move the call out of the try, or delete the catch text, and the old
+     assertion either stayed green or went red for the wrong reason. The property is that a throw from the writer cannot fail the
+     ping - so the call goes through the counted writer, is not awaited on the ping path, and the store is asked whether it has
+     the method before calling it. */
+  assert.match(server, /funnelWrite\(store\.sessionVisibility\(player\.id, sid, body\.vis\), 'sessions\.visibility'\)/,
+    'the write is handed to the counted writer, which turns a rejection into a health number instead of a failed ping');
+  assert.ok(!/await store\.sessionVisibility\(/.test(server), 'and it is not awaited on the ping path');
+  assert.match(server, /if \(typeof store\.sessionVisibility !== 'function'\) console\.log\('\[vis\]/, 'a store without the method says so out loud');
+  assert.match(server, /async sessionVisibility\(\) \{ return \{ rowCount: 0 \}; \}/, 'and the in-memory store has it, so a route test cannot measure nothing and pass');
 });
