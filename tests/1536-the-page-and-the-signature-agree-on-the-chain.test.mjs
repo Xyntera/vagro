@@ -26,7 +26,7 @@ const probe = `
   console.log(JSON.stringify({ id: chain.chainId, moduleId: ba.CHAIN_ID, same: built.toString('hex') === server.toString('hex') }));
 `;
 
-for (const value of ['elysium', 'xlayer', 'xlayer-test', '']) {
+for (const value of ['xlayer', 'xlayer-test', '']) {
   test('the page and the signature agree on the chain: ' + (value || 'unset'), () => {
     const env = Object.assign({}, process.env, value ? { VAGRO_CHAIN: value } : {});
     if (!value) delete env.VAGRO_CHAIN;
@@ -36,6 +36,6 @@ for (const value of ['elysium', 'xlayer', 'xlayer-test', '']) {
     assert.equal(r.moduleId, r.id, 'and the attestor module reads the same id the page does');
     if (value === 'xlayer') assert.equal(r.id, 196);
     if (value === 'xlayer-test') assert.equal(r.id, 1952);
-    if (!value || value === 'elysium') assert.equal(r.id, 99901, 'unset is X Layer, which is today');
+    if (!value) assert.equal(r.id, 196, 'unset is X Layer: the retired Elysium default is gone (#1648)');
   });
 }

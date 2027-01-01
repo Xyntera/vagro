@@ -17,10 +17,14 @@ const RPC_URL = window.LWElysiumRpc || '/ely-rpc'; // same-origin proxy to the c
 const EXPLORER = window.LWElysiumExplorer || CHAIN.explorer;
 const ADD_CHAIN_PARAMS = { chainId: CHAIN_ID_HEX, chainName: CHAIN.chainName, nativeCurrency: CHAIN.currency, rpcUrls: [CHAIN.rpc], blockExplorerUrls: [EXPLORER] };
 
-/* ExplorerPassport on X Layer mainnet. Deployed 2026-12-01 (tx 0x6cf5d2df3ec2b79c95726349d49241bc1e65e93bf5c321bf1f265ce64ef32d41).
+/* THE PASSPORT ADDRESS COMES FROM THE CHAIN PROFILE, never from this file: CHAIN.contracts.passport, injected by the server from
+   chain-config.js, with window.LWElysiumContract as the local-EVM test hook. The comment that used to sit here named a 2026-12-01
+   deployment by a string that was the first 40 characters of a transaction hash - not an address, and eth_getCode on it is empty -
+   and the contracts were redeployed on 1 January 2027 anyway. The current deployment is in contracts/DEPLOY.md, per chain.
    Source: /contracts/ExplorerPassport.sol */
 const PASSPORT_ADDRESS = window.LWElysiumContract || CHAIN.contracts.passport;
-/* ExplorerPassportNFT on X Layer mainnet. Deployed 2026-12-01 (tx 0xa9fa8c3427933598979c3772aff9defd7e01d2e30d7ace35a005fb9d264d7f72).
+/* Same for the NFT: CHAIN.contracts.passportNft from the profile, window.LWElysiumNftContract as the test hook. The retired
+   comment's "address" was a truncated transaction hash, and the deployment it described has been superseded.
    One unique soulbound passport NFT per wallet. Source: /contracts/ExplorerPassportNFT.sol */
 const NFT_ADDRESS = window.LWElysiumNftContract || CHAIN.contracts.passportNft;
 const NFT_ABI = [

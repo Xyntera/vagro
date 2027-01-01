@@ -4,23 +4,12 @@
    and one environment value rather than a hunt through files. Default is X Layer: nothing
    changes in production until VAGRO_CHAIN says so. */
 
+/* THE LITERALS REPEAT ACROSS PROFILES, AND THAT IS THE FIRST THING TO KNOW ABOUT THIS FILE. The same deployer used the same
+   nonces on each chain, so 0xbD54... is the passport on mainnet and the passport on testnet, while 0x035a... is the season on
+   mainnet and the passport NFT on testnet. An address in here is only meaningful together with its chain id: copying one from
+   another profile is how a signature ends up naming a contract on the wrong chain, and how a stale address ends up pointing at
+   somebody else's contract (the retired Elysium season address is EmberLocker on X Layer - see the note where the profile was). */
 const PROFILES = {
-  elysium: {
-    key: 'elysium',
-    chainId: 99901,
-    chainName: 'Elysium',
-    currency: { name: 'HYPE', symbol: 'HYPE', decimals: 18 },
-    rpc: 'https://rpc.elysium.kinetiq.xyz',
-    explorer: 'https://elyscan.live',
-    contracts: {
-      passport: '0x7Ea1B6Ff078F16956Ac5968411Fd173bD87C7752',
-      passportNft: '0xd02f9A54185eAf0706719169077d79649a068Ab4',
-      badges: '0x5dCEAee1aaA2Dd1C72aEC2681B0C0352462de994',
-      season: '0x569e75cb9238dA74Ecc87A1152237C4730b132EF',
-      tokenFactory: '0x4Ee9CC0aF537BABF59A98b6D7b406E5Cd870924a',
-      pqClaims: '',
-    },
-  },
   xlayer: {
     key: 'xlayer',
     chainId: 196,
@@ -68,9 +57,13 @@ const PROFILES = {
    than a silent fall back to X Layer: a typo in a chain name must not look like a working deploy on the wrong chain. */
 function active() {
   const raw = process.env.VAGRO_CHAIN;
-  if (raw == null || String(raw).trim() === '') return PROFILES.elysium;
+  if (raw == null || String(raw).trim() === '') return PROFILES.xlayer;
   const k = String(raw).trim().toLowerCase();
-  if (!PROFILES[k]) throw new Error('VAGRO_CHAIN=' + JSON.stringify(String(raw)) + ' is not a chain this build knows; use one of: ' + Object.keys(PROFILES).join(', ') + ' (or leave it unset for elysium)');
+  /* #1648 THE ELYSIUM PROFILE IS RETIRED, NOT COMMENTED. The game left that chain; keeping a selectable profile meant a hand-set
+     VAGRO_CHAIN could put a live game on a dead chain whose season address now holds somebody else's contract on X Layer
+     (0x569e75cb9238dA74Ecc87A1152237C4730b132EF is EmberLocker there). A retired chain is now an unknown chain, which the boot
+     refuses by name. */
+  if (!PROFILES[k]) throw new Error('VAGRO_CHAIN=' + JSON.stringify(String(raw)) + ' is not a chain this build knows; use one of: ' + Object.keys(PROFILES).join(', ') + ' (or leave it unset for xlayer)');
   return PROFILES[k];
 }
 /* #1537 A BAD NAME MUST FAIL THE BOOT, NOT CYCLE THE DYNO. server.js installs an uncaughtException handler that logs and exits ZERO,
@@ -83,7 +76,7 @@ function active() {
 if (typeof process !== 'undefined' && process.env && String(process.env.VAGRO_CHAIN || '').trim()
   && !PROFILES[String(process.env.VAGRO_CHAIN).trim().toLowerCase()]) {
   console.error('VAGRO_CHAIN=' + JSON.stringify(String(process.env.VAGRO_CHAIN)) + ' is not a chain this build knows; use one of: '
-    + Object.keys(PROFILES).join(', ') + ' (or leave it unset for elysium)');
+    + Object.keys(PROFILES).join(', ') + ' (or leave it unset for xlayer)');
   process.exit(1);
 }
 /* #1591b AN ADDRESS THAT IS NOT 40 HEX CHARACTERS IS REPORTED, NOT SWALLOWED. A trailing newline pasted into BADGES_ADDRESS on
@@ -97,9 +90,10 @@ function resolveAddresses(env, profile, chainKey) {
     const value = original.trim();
     const shaped = /^0x[0-9a-fA-F]{40}$/.test(value);
     const trimmed = value !== original; /* a pasted newline or space: usable, but it is a typo worth saying out loud */
-    if (value && !shaped) return { address: chainKey === 'elysium' ? '' : (prof || ''), rejected: { name, raw: original } };
-    if (chainKey !== 'elysium') return { address: prof || '', trimmed: trimmed ? { name, raw: original } : null };
-    return { address: shaped ? value : '', trimmed: trimmed ? { name, raw: original } : null };
+    /* #1648 every chain this build knows takes its addresses from the profile: with Elysium retired there is no chain left
+       where an env address wins, so a stale SEASON_ADDRESS in the environment cannot name a contract the profile does not. */
+    if (value && !shaped) return { address: prof || '', rejected: { name, raw: original } };
+    return { address: prof || '', trimmed: trimmed ? { name, raw: original } : null };
   };
   const out = { rejected: [], trimmed: [] };
   for (const [key, envKey, profKey] of [['badges', 'BADGES_ADDRESS', 'badges'], ['tokenFactory', 'TOKEN_FACTORY_ADDRESS', 'tokenFactory'], ['season', 'SEASON_ADDRESS', 'season']]) {
