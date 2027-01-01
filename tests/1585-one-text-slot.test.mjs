@@ -23,5 +23,9 @@ const blockStart = lines.findIndex(l => l.includes("const lh = $('landmark-hint'
 assert.ok(blockStart > 0 && blockStart < guard, 'the rule lives inside the landmark chip block, after its writers');
 const between = lines.slice(blockStart, guard).filter(l => /lh\.hidden\s*=\s*false/.test(l));
 assert.ok(between.length > 0, 'and the block it guards really does have branches that show the chip');
+/* AND IT MUST NOT SIT BEHIND A `continue`. The first version of this rule was placed at the end of the pickup loop, after a condition
+   that `continue`s for every pickup, so it never ran - and a live take showed the chip still stacked over the card while this file
+   was green. A rule inside a loop body is a rule that runs only when the loop reaches it. */
+assert.ok(!lines.slice(blockStart, guard).some(l => /^\s*continue;/.test(l)), 'no `continue` sits between the chip writers and the rule');
 
 console.log('1585 one text slot: ok');
