@@ -34,6 +34,13 @@ and `.../196/0x36e17241c9f9e96d513306176a104863e8ec36b9`.
   token through the factory, and still receives its 2% as holders transfer.
 - Rounding: transfers below 50 wei move whole, because the tax floors to 0.
 
+### Not the only token with a tax - and the difference matters
+
+`EmberToken` in `ember-launchpad/` also has an optional transfer tax, but it **exempts the v4 PoolManager and the
+locker**, so a launch pool trades untaxed and the tax applies wallet to wallet only. `VagroTaxToken` exempts
+nothing: its tax is charged on every transfer, including transfers to and from a pool. That is the whole reason
+one can be pooled and the other cannot.
+
 ### The pool constraint (for the launchpad)
 
 A 2% fee-on-transfer token cannot be quoted on nominal amounts in a Uniswap v4 pool. Read from
