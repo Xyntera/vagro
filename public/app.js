@@ -5942,6 +5942,12 @@ function loop(t) {
     if (state._collectRecovery || state._collectPaused || !state._pickupsReady || state._pingAckGen !== state._cityGen || Date.now() < (state._collectHoldUntil || 0)) continue;
     const dx = p.x - (player ? player.x : 1e9), dz = p.z - (player ? player.z : 1e9);
     if (dx * dx + dz * dz < 4.6) onCollect(p);
+    /* #1585 ONE TEXT SLOT, NOT TWO STACKED BARS. #1099 gave the screen a single text slot and the mission card respects it, but the
+       landmark chip did not: on the hub the player saw "Walk to Elysium" in a dark pill and "Next: Stamp a landmark · 2 m · 4 left
+       today" in a dark card, one above the other, saying almost the same thing. Two bars with one message is the thing he asked us to
+       stop doing. While the card is up the chip does not draw - the card carries the instruction, and when it is dismissed the chip
+       comes back on the next frame. The chip's text is still computed, so nothing is left stale for the frame that shows it again. */
+    if (state._nextThingUp) lh.hidden = true;
   }
   const rm133 = reducedMotion(); /* #133: reduced motion stops decorative ambient loops (clouds, butterflies, birds, flapping banners, bobbing markers) */
   if (!rm133) for (const c of worldData.clouds) { c.position.x += dt * .7; if (c.position.x > 220) c.position.x = -220; }
