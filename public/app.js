@@ -978,6 +978,46 @@ let moveHintTimer = null;
 let moveHintWant = false;
 let moveHintTried = false;
 function moveHintEl() { return document.getElementById('move-hint'); }
+
+/* #1628 THE FIRST TEN SECONDS, RECORDED INSTEAD OF INFERRED.
+   Huu joined on a real phone, rendered at 60fps for forty-five seconds, never moved, never took a pickup that sat a few steps
+   away, and was never offered a goal. None of that could be told apart from two other stories: the movement hint never drew on
+   his screen, or he pushed the pad and nothing happened. We record movement and not input, so all three look identical in the
+   rows. This arms once per session, at the first playable frame, and sends one small object ten seconds later:
+     - was the walk card on screen at the playable frame, and again at ten seconds;
+     - how many pointerdowns and pointermoves landed anywhere, and how many pointerdowns landed on the joystick;
+     - which input path the session came up on, so the row says it rather than needing its timestamps read backwards.
+   Counters only, no positions, no text, nothing that identifies a person. It sends once and then stops: a probe that keeps
+   running is a cost on every frame for the life of the page. */
+function armFirstTouchProbe() {
+  if (state._ftpArmed) return;
+  state._ftpArmed = true;
+  const c = state._ftp = { downs: 0, moves: 0, pad: 0, hintAtPlay: null, hintAt10s: null };
+  const hintShown = () => { const el = moveHintEl(); return !!(el && !el.hidden && el.offsetParent !== null); };
+  try { c.hintAtPlay = hintShown(); } catch (e) { c.hintAtPlay = null; }
+  const onDown = () => { c.downs++; };
+  const onMove = () => { c.moves++; };
+  const onPad = () => { c.pad++; };
+  const joy = document.getElementById('joy');
+  try {
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('pointermove', onMove, true);
+    if (joy) joy.addEventListener('pointerdown', onPad, true);
+  } catch (e) { /* a browser without pointer events writes nulls, which is the honest answer */ }
+  setTimeout(() => {
+    try { c.hintAt10s = hintShown(); } catch (e) { c.hintAt10s = null; }
+    try {
+      if (state.account && state.account.token) {
+        api('/players/' + state.account.playerId + '/session-goal', { method: 'POST', body: JSON.stringify({ field: 'first_touch', probe: { hintAtPlay: c.hintAtPlay, hintAt10s: c.hintAt10s, downs: c.downs, moves: c.moves, padTouches: c.pad, tapSource: state._tapSource || null } }) }).catch(() => {});
+      }
+    } catch (e) { /* measurement only */ }
+    try {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('pointermove', onMove, true);
+      if (joy) joy.removeEventListener('pointerdown', onPad, true);
+    } catch (e) { /* already gone */ }
+  }, 10000);
+}
 const leftyOn = () => prefGet('lefty', '0') === '1';
 function syncSideHints() { /* #238 the movement hint and the canvas label both say which side does what, so both follow the Left-handed setting from one place */
   /* #296 the hint is one line now (the look cue was cut): nothing to rewrite per side */
@@ -5718,6 +5758,7 @@ function loop(t) {
       } catch (e) { /* measurement only */ }
     }
     try { touch('_firstPlayMs'); } catch (e) { /* measurement only */ } /* #385 first playable frame of the session */
+    try { armFirstTouchProbe(); } catch (e) { /* measurement only */ } /* #1628 what the screen said and what the finger did, in the first ten seconds */
     state._cityBusy = false;
     state._cityReveal = 0;
   }

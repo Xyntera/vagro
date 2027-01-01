@@ -398,6 +398,14 @@ async function initPostgres(databaseUrl) {
   /* #371 the city-load sample the client measures: the build and the player's own tap-to-playable wait, plus the source
      of the tap so a machine's row can be excluded by construction rather than by guessing from its name. */
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int`);
+  /* #1628 WHAT WAS ON THE SCREEN AND WHAT THE FINGER DID, in the first ten seconds of a first session.
+     Huu joined on a real phone, rendered at 60fps for forty-five seconds, never moved, never collected a pickup that sat a few
+     steps away, and was never offered a goal - and not one of those facts could be told apart from "the hint never drew" or "he
+     pushed the pad and nothing happened", because we record movement and not input. These six columns are the difference:
+     did the move hint draw at the moment the world became playable, did it still show ten seconds later, how many pointer events
+     landed on the canvas and on the pad, and which input path the session came up on, so a row describes itself instead of
+     needing its timestamps read backwards. Additive and nullable: an old client writes none of it and reads as unknown. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS hint_at_play boolean, ADD COLUMN IF NOT EXISTS hint_at_10s boolean, ADD COLUMN IF NOT EXISTS pointer_downs int, ADD COLUMN IF NOT EXISTS pointer_moves int, ADD COLUMN IF NOT EXISTS pad_touches int, ADD COLUMN IF NOT EXISTS tap_source text`);
   /* #1424zg THE VISIT ID'S MIGRATION RAN BEFORE ITS TABLE EXISTED. #773 added these four statements beside the join_views create,
      which is before funnel_sessions is created further down. Production already had the table, so nothing failed there; a fresh
      database failed at boot with 'relation "funnel_sessions" does not exist', which the database test path found on its first real
@@ -948,6 +956,20 @@ async function initPostgres(databaseUrl) {
       if (field === 'reached') return pool.query('UPDATE funnel_sessions SET goal_reached=$3 WHERE session_id=$1 AND player_id=$2', [sk, playerId, String(goal || '').slice(0, 24)]);
       return pool.query(`UPDATE funnel_sessions SET ${col}=now() WHERE session_id=$1 AND player_id=$2`, [sk, playerId]);
     },
+    /* #1628 the first-touch probe: booleans and counters, clamped, first value wins per column so a late or repeated report cannot
+       rewrite what a session looked like at its start. `tap_source` uses the same four-value vocabulary the load sample accepts. */
+    async firstTouchProbe(playerId, sid, p) {
+      const sk = playerId + ':' + String(sid || '').slice(0, 24);
+      const num = (v, cap) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Math.max(0, Math.min(cap, Math.round(Number(v))));
+      const bool = (v) => (v === true || v === false) ? v : null;
+      const src = p && ['input', 'input-late', 'synthetic', 'boot-replay'].includes(p.tapSource) ? p.tapSource : null;
+      return pool.query(`UPDATE funnel_sessions SET
+          hint_at_play = COALESCE(hint_at_play, $3), hint_at_10s = COALESCE(hint_at_10s, $4),
+          pointer_downs = COALESCE(pointer_downs, $5), pointer_moves = COALESCE(pointer_moves, $6),
+          pad_touches = COALESCE(pad_touches, $7), tap_source = COALESCE(tap_source, $8)
+        WHERE session_id=$1 AND player_id=$2`,
+        [sk, playerId, bool(p && p.hintAtPlay), bool(p && p.hintAt10s), num(p && p.downs, 100000), num(p && p.moves, 100000), num(p && p.padTouches, 100000), src]);
+    },
     async loadMark(playerId, sid, city, ms, tapMs, src) {
       const clamp = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Math.max(0, Math.min(600000, Math.round(Number(v))));
       const a = clamp(ms);
@@ -1429,7 +1451,7 @@ function initJson(file) {
       const all = (data.travelers || (data.travelers = {})); const key = city + '@' + day; const seen = (all[id] || (all[id] = {}));
       if (seen[key]) return { first: false, total: Number(p.points) || 0 };
       seen[key] = true; p.points = Math.min(POINT_CAP, (Number(p.points) || 0) + Number(points || 0));
-      save(); return { first: true, total: p.points }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+      save(); return { first: true, total: p.points }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async firstTouchProbe() { return { rowCount: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);
@@ -2734,7 +2756,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       if (!hit(sessionGoalRate, player.id, Date.now(), 60000, 30)) return send(res, 429, { error: 'too many session-goal writes' });
       const body = await readBody(req);
       const field = String(body.field || '');
-      if (!['offered', 'changed', 'reached', 'greeted', 'acked', 'step_firstMoveMs', 'step_firstCollectMs', 'step_firstStampMs', 'step_firstPlayMs', 'next_thing_seen', 'next_thing_tapped', 'next_thing_go_failed'].includes(field)) return send(res, 400, { error: 'unknown field' });
+      if (!['offered', 'changed', 'reached', 'greeted', 'acked', 'step_firstMoveMs', 'step_firstCollectMs', 'step_firstStampMs', 'step_firstPlayMs', 'next_thing_seen', 'next_thing_tapped', 'next_thing_go_failed', 'first_touch'].includes(field)) return send(res, 400, { error: 'unknown field' });
       /* #1434 AN ENUM, NOT A STRING. Slicing to 24 characters stored whatever a request claimed - `<svg onload=alert(1)>` fits
          in 22 - so the column could record a goal the game never offers. The five keys are the whole vocabulary. */
       const goal = body.goal == null ? null : String(body.goal);
@@ -2744,7 +2766,14 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       if (/^step_/.test(field)) { if (goal !== null && !STEPS.includes(goal)) return send(res, 400, { error: 'unknown step' }); }
       else if (goal !== null && !SESSION_GOALS.includes(goal)) return send(res, 400, { error: 'unknown goal' });
       let wrote = 0, failed = false;
-      try { const r = await store.markSessionGoal(player.id, SID_OF(req), field, goal); wrote = (r && Number(r.rowCount)) || 0; } catch { failed = true; /* a measurement never fails a session, but it does have to say so */ }
+      try {
+        /* #1628 the probe carries a small object rather than one goal word, and it goes through its own writer so its six columns
+           are clamped in one place. Everything else on this route is unchanged. */
+        const r = field === 'first_touch'
+          ? await store.firstTouchProbe(player.id, SID_OF(req), (body && typeof body.probe === 'object' && body.probe) || {})
+          : await store.markSessionGoal(player.id, SID_OF(req), field, goal);
+        wrote = (r && Number(r.rowCount)) || 0;
+      } catch { failed = true; /* a measurement never fails a session, but it does have to say so */ }
       /* #1434 ZERO IS NOT SUCCESS. A write that matched no row - a session the funnel never opened, or a stale sid - answered
          `ok: true` and looked identical to one that landed. The first empty column nobody has to explain costs more than this.
          AND A FAILED WRITE IS NOT A MISSING ROW: the catch left `wrote` at 0 and answered 202, so a database error and a row
