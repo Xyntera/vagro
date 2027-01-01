@@ -10,6 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { bodyOf } from './support/read-source.mjs';
 
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
@@ -25,18 +26,20 @@ test('the session row has somewhere to put the six facts', () => {
 });
 
 test('the probe arms at the first playable frame, not at load', () => {
-  const play = app.indexOf("touch('_firstPlayMs')");
-  assert.ok(play > 0, 'the first-playable mark is still in the play path');
-  const window = app.slice(play, play + 400);
-  assert.match(window, /armFirstTouchProbe\(\)/, 'the probe arms in the same breath as the first playable frame, not at page load');
+  /* the line that marks the first playable frame, read as a line: the arm call has to be in that same breath, because a probe
+     armed at load samples a screen that has not drawn its hint yet and reports "no hint" for everyone */
+  const lines = app.split('\n');
+  const plays = lines.filter(l => l.includes("touch('_firstPlayMs')"));
+  assert.equal(plays.length, 1, 'there is one first-playable mark');
+  const at = lines.findIndex(l => l.includes("touch('_firstPlayMs')"));
+  const next = lines[at] + '\n' + (lines[at + 1] || '');
+  assert.match(next, /armFirstTouchProbe\(\)/, 'the probe arms on the first playable frame, not at page load');
   /* and it is not armed anywhere else: one call site, in the play path */
   assert.equal((app.match(/armFirstTouchProbe\(\);/g) || []).length, 1, "there is exactly one arm call");
 });
 
 test('it records the hint twice, counts input, sends once and stops', () => {
-  const at = app.indexOf('function armFirstTouchProbe');
-  assert.ok(at > 0, 'the probe exists');
-  const body = app.slice(at, app.indexOf('\n}', app.indexOf('}, 10000);', at)) + 2);
+  const body = bodyOf(app, 'function armFirstTouchProbe()');
   assert.ok(/hintAtPlay/.test(body) && /hintAt10s/.test(body), 'the hint is sampled at playable and at ten seconds');
   assert.ok(/pointerdown/.test(body) && /pointermove/.test(body), 'pointer events are counted');
   assert.ok(/padTouches: c\.pad/.test(body), 'and the pad has its own count');
