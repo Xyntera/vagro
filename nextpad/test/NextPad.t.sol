@@ -272,6 +272,18 @@ contract NextPadTest is Test {
         pad.launch(p);
     }
 
+    function test_a_zero_fee_launch_is_allowed_and_accrues_nothing() public {
+        // Free to trade on purpose: the pool tier is the whole cost to the buyer and the creator takes nothing.
+        (address token, bytes32 poolId) = _launch(SUPPLY, 0, creator);
+        (,, uint16 hookFeeBps,,,,,) = hook.launchOf(poolId);
+        assertEq(hookFeeBps, 0, "the hook takes nothing");
+
+        uint256 out = trader.buy{value: 0.03 ether}(_key(token), 0.03 ether, buyer2);
+        assertGt(out, 0, "the swap still works");
+        assertEq(hook.accrued(poolId, address(0)), 0, "nothing accrued in the quote asset");
+        assertEq(address(hook).balance, 0, "and the hook holds nothing");
+    }
+
     function test_swaps_work_at_the_smallest_legal_total() public {
         // 6 bps total on the 500 tier: 5 for the pool, 1 for the creator. The boundary that still pays them.
         (address token,) = _launch(SUPPLY, 6, creator);

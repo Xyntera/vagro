@@ -22,9 +22,10 @@ The hook's own ceiling is 500 bps, so the highest total is 5.05%, of which the c
 
 Two things a creator has to be told before they pick a number:
 
-- **A total at or below the pool tier is refused at launch** (`FeeSplitTooSmall(totalBps, poolBps)`). On the
-  10,000 tier (1%) a 300 bps total would send the whole number to the LPs and pay the creator nothing; the
-  launch reverts rather than letting that happen quietly.
+- **Zero is a choice; anything else below the pool tier is a mistake.** `creatorFeeBps == 0` is a
+  free-to-trade coin: the pool tier is the whole cost to the buyer and the creator takes nothing. A non-zero
+  total at or below the pool tier reverts at launch with `FeeSplitTooSmall(totalBps, poolBps)` - on the 10,000
+  tier (1%) a 300 bps total would send the whole number to the LPs and pay the creator nothing.
 - **Exact-output swaps pay no creator fee.** `beforeSwap` returns early when `amountSpecified >= 0`, so a router
   or aggregator quoting exact-output collects nothing for the creator. The creator's income depends on which
   routers reach the pool.

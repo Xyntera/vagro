@@ -134,7 +134,9 @@ contract NextPad {
         if (p.seedTokens == 0 || p.seedTokens > p.supply) revert BadSeed();
         if (p.openingFdv == 0) revert BadFdv();
         if (!_knownTier(p.fee, p.tickSpacing)) revert BadFeeTier(p.fee, p.tickSpacing);
-        if (p.creatorFeeBps <= uint16(p.fee / 100)) revert FeeSplitTooSmall(p.creatorFeeBps, uint16(p.fee / 100));
+        if (p.creatorFeeBps != 0 && p.creatorFeeBps <= uint16(p.fee / 100)) {
+            revert FeeSplitTooSmall(p.creatorFeeBps, uint16(p.fee / 100));
+        }
 
         address taxRecipient = p.taxRecipient == address(0) ? msg.sender : p.taxRecipient;
         address feeRecipient = p.feeRecipient == address(0) ? msg.sender : p.feeRecipient;
@@ -324,10 +326,11 @@ contract NextPad {
     /// @dev The hook's slice of the creator's one number. v4 fee units are hundredths of a bip, so a pool
     /// fee of 500 is 5 bps. The hook takes total - pool, so the buyer pays exactly `creatorFeeBps`.
     function _hookFeeBps(LaunchParams calldata p) private pure returns (uint16) {
+        // Zero is a choice, not an accident: a free-to-trade coin pays the pool tier and nothing to the
+        // creator, and that is legitimate. Anything else at or below the pool tier would be a creator who
+        // typed a number and received nothing, so it is refused with both numbers named.
+        if (p.creatorFeeBps == 0) return 0;
         uint16 poolBps = uint16(p.fee / 100);
-        // A total at or below the pool tier pays the creator nothing: the whole number goes to the LPs. That
-        // is a launch that looks like a fee and earns the creator none, so it is refused rather than allowed
-        // silently. The creator's number must leave them something after the pool's slice.
         if (p.creatorFeeBps <= poolBps) revert FeeSplitTooSmall(p.creatorFeeBps, poolBps);
         return p.creatorFeeBps - poolBps;
     }
