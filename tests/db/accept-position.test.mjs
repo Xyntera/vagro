@@ -122,8 +122,10 @@ test('acceptPosition: a walk is accepted, a teleport refused, and the point the 
       assert.equal(after.last_city, 'mumbai', 'and the refusal does not move the stored city');
       assert.equal(Number(after.last_x), 3, 'nor the stored point'); }
 
-    /* two pings at once: the statement decides on the locked row, so one of a walk and a teleport must lose */
-    const [a, b] = await Promise.all([ping(5, -20), ping(900, -20)]);
+    /* two pings at once: the statement decides on the locked row, so one of a walk and a teleport must lose.
+       Both name the city the player is actually in: the ping's city is part of the gate now (#1507), so a pair sent with the
+       default city would both be refused for the wrong reason and this case would never reach the race it is about. */
+    const [a, b] = await Promise.all([ping(5, -20, 'mumbai'), ping(900, -20, 'mumbai')]);
     const refused = [a, b].filter(r => r.positionAccepted === false).length;
     assert.equal(refused, 1, 'one of two concurrent contradictory steps is refused, got ' + JSON.stringify([a, b]));
     row = await stored();
