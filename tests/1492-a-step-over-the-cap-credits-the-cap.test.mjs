@@ -23,23 +23,21 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServerDetailed } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 8961 + (process.pid % 30);
-const DATA = '/tmp/lk-1492-' + process.pid + '.json';
+const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1492-')), 'world.json'); /* #1616 a temp file per run, not a pid */
 const J = { 'content-type': 'application/json' };
 
-async function boot() {
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '6000' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  process.on('exit', cleanup);
-  const B = 'http://127.0.0.1:' + PORT;
-  let up = false;
-  for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-  if (!up) { cleanup(); throw new Error('server did not start'); }
-  return { B, cleanup };
+/* #1616 no port from a pid: the shared helper starts the server with PORT=0 and reads the port from the boot line the
+   child printed, so the port is the kernel's and the server is provably this test's own. */
+async function boot(t) {
+  delete process.env.DATABASE_URL;
+  const started = await localServerDetailed(t, { env: Object.assign({ DATA_FILE: DATA, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '6000' }) });
+  const B = started.base, child = started.child;
+  return { B, cleanup: () => {} }; /* the helper kills the child through t.after */
 }
 
 async function join(B) {
@@ -54,8 +52,8 @@ function metres(p) {
   return days.length ? Number(perDay[days[0]].metres) || 0 : 0;
 }
 
-test('249 credits 249, 251 credits 250 rather than nothing, and the day is kept by walking', async () => {
-  const { B, cleanup } = await boot();
+test('249 credits 249, 251 credits 250 rather than nothing, and the day is kept by walking', async (t) => {
+  const { B, cleanup } = await boot(t);
   try {
     /* #1510 THE GATE MAKES THE CAP REACHABLE ONLY AFTER A GAP, AND ONLY AT A VEHICLE'S SPEED. The step bound is
        `speed x min(60, gap) + 12`. At the supercar's 24 m/s - the fastest class in movement.js - 251 m needs (251 - 12) / 24 = 9.958 s,
@@ -99,8 +97,8 @@ test('249 credits 249, 251 credits 250 rather than nothing, and the day is kept 
   } finally { cleanup(); }
 });
 
-test('an arrival credits nothing, and the first step after it credits its distance', async () => {
-  const { B, cleanup } = await boot();
+test('an arrival credits nothing, and the first step after it credits its distance', async (t) => {
+  const { B, cleanup } = await boot(t);
   try {
     const cities = (await fetch(B + '/api/cities').then((r) => r.json())).cities.map((c) => c.id);
     const p = await join(B);

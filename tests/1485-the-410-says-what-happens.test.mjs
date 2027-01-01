@@ -12,22 +12,20 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServerDetailed } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 8981 + (process.pid % 90);
-const DATA = '/tmp/lk-1485-' + process.pid + '.json';
+const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1485-')), 'world.json'); /* #1616 a temp file per run, not a pid */
 
-async function boot(extraEnv) {
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' }, extraEnv || {});
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  process.on('exit', cleanup);
-  const B = 'http://127.0.0.1:' + PORT;
-  let up = false;
-  for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-  if (!up) { cleanup(); throw new Error('server did not start'); }
-  return { B, cleanup };
+/* #1616 no port from a pid: the shared helper starts the server with PORT=0 and reads the port from the boot line the
+   child printed, so the port is the kernel's and the server is provably this test's own. */
+async function boot(t, extraEnv) {
+  delete process.env.DATABASE_URL;
+  const started = await localServerDetailed(t, { env: Object.assign({ DATA_FILE: DATA, PGSSL: 'false' }, extraEnv || { }, extraEnv || {}) });
+  const B = started.base, child = started.child;
+  return { B, cleanup: () => {} }; /* the helper kills the child through t.after */
 }
 
 const J = { 'content-type': 'application/json' };
@@ -35,8 +33,8 @@ const J = { 'content-type': 'application/json' };
    no user agent is now a test account and `marked` comes back true. The default in a test should be the ordinary case. */
 const join = async (B) => { const r = await fetch(B + '/api/join', { method: 'POST', headers: Object.assign({ 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1', 'accept-language': 'en-IN' }, J), body: JSON.stringify({ name: 'L' + Math.random().toString(36).slice(2, 7), district: 'none', adult: true }) }); const b = await r.json(); return { id: b.player.id, auth: Object.assign({ authorization: 'Bearer ' + b.token }, J) }; };
 
-test('with legacy off, the 410 tells the truth and leaves a row', async () => {
-  const { B, cleanup } = await boot({ LEGACY_COLLECT: 'off' });
+test('with legacy off, the 410 tells the truth and leaves a row', async (t) => {
+  const { B, cleanup } = await boot(t, { LEGACY_COLLECT: 'off' });
   try {
     const p = await join(B);
     const r = await fetch(B + '/api/players/' + p.id + '/collect', { method: 'POST', headers: p.auth, body: JSON.stringify({ item: 'banana', city: 'kerala' }) });

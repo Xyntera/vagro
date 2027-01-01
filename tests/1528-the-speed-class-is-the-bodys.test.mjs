@@ -18,25 +18,25 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServerDetailed } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 9310 + (process.pid % 20);
-const DATA = '/tmp/lk-1528-' + process.pid + '.json';
+const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1528-')), 'world.json'); /* #1616 a temp file per run, not a pid */
 const J = { 'content-type': 'application/json' };
 
-async function boot() {
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const B = 'http://127.0.0.1:' + PORT;
-  let up = false;
-  for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-  assert.ok(up, 'the dev-store server started');
-  return { srv, B };
+/* #1616 no port from a pid: the shared helper starts the server with PORT=0 and reads the port from the boot line the
+   child printed, so the port is the kernel's and the server is provably this test's own. */
+async function boot(t) {
+  delete process.env.DATABASE_URL;
+  const started = await localServerDetailed(t, { env: Object.assign({ DATA_FILE: DATA, PGSSL: 'false' }) });
+  const B = started.base, child = started.child;
+  return { srv: child, B }; /* the helper kills the child through t.after */
 }
 
-test('#1528 the movement gate takes its speed class from the ping body', async () => {
-  const { srv, B } = await boot();
+test('#1528 the movement gate takes its speed class from the ping body', async (t) => {
+  const { srv, B } = await boot(t);
   const H = { 'content-type': 'application/json' };
   try {
     const j = async (p, o) => { const r = await fetch(B + p, o); return { s: r.status, b: await r.json().catch(() => ({})) }; };

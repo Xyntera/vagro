@@ -15,24 +15,20 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServerDetailed } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 8995 + (process.pid % 40);
-const DATA = '/tmp/lk-1490-' + process.pid + '.json';
+const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1490-')), 'world.json'); /* #1616 a temp file per run, not a pid */
 
-async function boot() {
-  /* #1510 WALKING TO A GEM TAKES DOZENS OF PINGS, which is more than the rate limit allows in a second - the limit is right for a
-   player and wrong for a test that has to cross a city at walking speed. */
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false', PING_RL_PLAYER: '5000', PING_RL_IP: '5000' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  process.on('exit', cleanup);
-  const B = 'http://127.0.0.1:' + PORT;
-  let up = false;
-  for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-  if (!up) { cleanup(); throw new Error('server did not start'); }
-  return { B, cleanup };
+/* #1616 no port from a pid: the shared helper starts the server with PORT=0 and reads the port from the boot line the
+   child printed, so the port is the kernel's and the server is provably this test's own. */
+async function boot(t) {
+  delete process.env.DATABASE_URL;
+  const started = await localServerDetailed(t, { env: Object.assign({ DATA_FILE: DATA, PGSSL: 'false', PING_RL_PLAYER: '5000', PING_RL_IP: '5000' }) });
+  const B = started.base, child = started.child;
+  return { B, cleanup: () => {} }; /* the helper kills the child through t.after */
 }
 
 const J = { 'content-type': 'application/json' };
@@ -59,8 +55,8 @@ async function walkTo(B, p, at, x, z) {
   at.x = x; at.z = z;
 }
 
-test('four awarded collects do not keep the day, the fifth does', async () => {
-  const { B, cleanup } = await boot();
+test('four awarded collects do not keep the day, the fifth does', async (t) => {
+  const { B, cleanup } = await boot(t);
   try {
     const p = await join(B);
     const at = { x: 0, z: 0 };
@@ -89,8 +85,8 @@ test('four awarded collects do not keep the day, the fifth does', async () => {
   } finally { cleanup(); }
 });
 
-test('399 m of accepted movement does not keep the day, the four hundredth metre does', async () => {
-  const { B, cleanup } = await boot();
+test('399 m of accepted movement does not keep the day, the four hundredth metre does', async (t) => {
+  const { B, cleanup } = await boot(t);
   try {
     const p = await join(B);
     /* steps of at most 250 m each, because the route goal counts only distance between two accepted points that are close enough to

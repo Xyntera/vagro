@@ -14,30 +14,28 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServerDetailed } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const J = { 'content-type': 'application/json' };
-let PORT = 9411 + (process.pid % 9);
 
-async function boot(dataFile) {
-  PORT += 1;
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: dataFile, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '6000' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const B = 'http://127.0.0.1:' + PORT;
-  let up = false;
-  for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-  if (!up) { try { srv.kill(); } catch {} throw new Error('server did not start'); }
-  const stop = () => new Promise((res) => { srv.once('exit', res); try { srv.kill(); } catch { res(); } });
-  return { B, stop };
+/* #1616 no port from a pid: the shared helper starts the server with PORT=0 and reads the port from the boot line the
+   child printed, so the port is the kernel's and the server is provably this test's own. */
+async function boot(t, dataFile) {
+  delete process.env.DATABASE_URL;
+  const started = await localServerDetailed(t, { env: Object.assign({ DATA_FILE: dataFile, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '6000' }) });
+  const B = started.base, child = started.child;
+  return { B, stop: () => {} }; /* the helper kills the child through t.after */
 }
 
-test('#1529 a token issued from the city the player has left cannot be spent', async () => {
+test('#1529 a token issued from the city the player has left cannot be spent', async (t) => {
   const DATA = '/tmp/lk-1529-' + process.pid + '.json';
   try { fs.rmSync(DATA, { force: true }); } catch {}
   const post = (B, p, body) => fetch(B + '/api/players/' + p.id + '/ping', { method: 'POST', headers: p.auth, body: JSON.stringify(Object.assign({ tz: 330, x: 0, z: 0 }, body)) }).then((r) => r.json());
   try {
-    const first = await boot(DATA);
+    const first = await boot(t, DATA);
     let p, tok;
     try {
       const b = await fetch(first.B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'Move' + Math.random().toString(36).slice(2, 7), district: 'none', adult: true, tz: 330 }) }).then((r) => r.json());
@@ -54,7 +52,7 @@ test('#1529 a token issued from the city the player has left cannot be spent', a
     saved.players[p.id].city = 'mumbai';
     fs.writeFileSync(DATA, JSON.stringify(saved));
 
-    const second = await boot(DATA);
+    const second = await boot(t, DATA);
     try {
       const spent = await post(second.B, p, { city: 'athens', travel: tok.token });
       assert.equal(spent.positionAccepted, false, 'the token was issued from a city the player has left, so it is refused: ' + JSON.stringify(spent).slice(0, 240));
@@ -73,12 +71,12 @@ test('#1529 a token issued from the city the player has left cannot be spent', a
    new process dropping an in-memory table, a store that re-reads its keys differently. The file's own comment says the `at` field is
    null "because a reboot is exactly when that is empty", which is the same admission. So: the same journey, the same reboot, the
    store UNTOUCHED - and the token must be accepted. Without this, the refusal above is consistent with the feature being broken. */
-test('#1545 a token survives the same reboot when the city has not moved', async () => {
+test('#1545 a token survives the same reboot when the city has not moved', async (t) => {
   const DATA = '/tmp/lk-1529-control-' + process.pid + '.json';
   try { fs.rmSync(DATA, { force: true }); } catch {}
   const post = (B, p, body) => fetch(B + '/api/players/' + p.id + '/ping', { method: 'POST', headers: p.auth, body: JSON.stringify(Object.assign({ tz: 330, x: 0, z: 0 }, body)) }).then((r) => r.json());
   try {
-    const first = await boot(DATA);
+    const first = await boot(t, DATA);
     let p, tok, here;
     try {
       const b = await fetch(first.B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'Stay' + Math.random().toString(36).slice(2, 7), district: 'none', adult: true, tz: 330 }) }).then((r) => r.json());
@@ -90,7 +88,7 @@ test('#1545 a token survives the same reboot when the city has not moved', async
     } finally { await first.stop(); }
 
     /* NO EDIT TO THE STORE: the same file, the same player, the same city. Only the process is new. */
-    const second = await boot(DATA);
+    const second = await boot(t, DATA);
     try {
       const spent = await post(second.B, p, { city: 'athens', travel: tok.token });
       /* the reply only says `positionAccepted` when it REFUSES - an accepted step is silent about it, so the control asserts the
