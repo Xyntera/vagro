@@ -13,22 +13,20 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServer } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 9060 + (process.pid % 30);
-const DATA = '/tmp/lk-1506-' + process.pid + '.json';
+/* #1615 no port from a pid: the shared helper starts the server with PORT=0 and reads the port from the boot line the child printed, so the server is provably this test's own. */
 const J = { 'content-type': 'application/json' };
 
-test('a journey cannot be spent before it arrives, and can be spent after', async () => {
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '60' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + PORT;
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the server started');
+test('a journey cannot be spent before it arrives, and can be spent after', async (t) => {
+  const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1506-')), 'world.json');
+  delete process.env.DATABASE_URL;
+  const B = await localServer(t, { env: { DATA_FILE: DATA, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '60'  } });
+  {
+
 
     const b = await fetch(B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'J' + Math.random().toString(36).slice(2, 6), district: 'none', adult: true, tz: 330 }) }).then((r) => r.json());
     const auth = Object.assign({ authorization: 'Bearer ' + b.token }, J);
@@ -57,5 +55,5 @@ test('a journey cannot be spent before it arrives, and can be spent after', asyn
     const day = ((JSON.parse(fs.readFileSync(DATA, 'utf8')).keptDays || {})[b.player.id] || {});
     const metres = Object.values(day).reduce((n, d) => n + (Number(d.metres) || 0), 0);
     assert.equal(metres, 0, 'an arrival credits no route metres: ' + metres);
-  } finally { cleanup(); }
+  }
 });

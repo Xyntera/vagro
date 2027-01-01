@@ -14,22 +14,20 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServer } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 9090 + (process.pid % 30);
-const DATA = '/tmp/lk-1507-' + process.pid + '.json';
+/* #1615 no port from a pid: the shared helper starts the server with PORT=0 and reads the port from the boot line the child printed, so the server is provably this test's own. */
 const J = { 'content-type': 'application/json' };
 
-test('a session reports its frame times once, and health carries the aggregate', async () => {
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + PORT;
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the server started');
+test('a session reports its frame times once, and health carries the aggregate', async (t) => {
+  const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1507-')), 'world.json');
+  delete process.env.DATABASE_URL;
+  const B = await localServer(t, { env: { DATA_FILE: DATA, PGSSL: 'false'  } });
+  {
+
 
     const before = (await fetch(B + '/api/health').then((r) => r.json())).clientPerf;
     assert.equal(before.sessions, 0, 'no sessions reported yet: ' + JSON.stringify(before));
@@ -73,5 +71,5 @@ test('a session reports its frame times once, and health carries the aggregate',
     assert.equal(summary.sessions, 1, 'health carries the session count: ' + JSON.stringify(summary));
     assert.equal(summary.p50OfMedians, 16.7, 'and the median of the sessions medians: ' + JSON.stringify(summary));
     assert.equal(summary.worstSingleFrame, 120.2, 'and the worst single frame: ' + JSON.stringify(summary));
-  } finally { cleanup(); }
+  }
 });
