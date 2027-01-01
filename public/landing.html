@@ -594,19 +594,32 @@ import { trailBadge } from '/trail-art.js';
          run have holes by design, so `highest` over-states what is taken and the page said 576 left when 864 were free. The server
          sends `left` = cap - held, where held is every row holding a number; this reads it, and falls back to the old reading only
          for a server that predates the field. */
-      var c = d.founders.claimed, cap = d.founders.cap, hi = Math.min(cap, d.founders.highest || c);
-      var left = typeof d.founders.left === 'number' ? d.founders.left : (cap - hi);
-      /* #1593 AN ABSENT NUMBER IS NOT A DASH. The stat used to render '-' until /api/season answered, and forever if it never did -
-       a placeholder in the hero reading as a broken page. It is out of the row until the count is known. */
-      var sf = document.getElementById('st-f'); if (sf) sf.textContent = c;
-      var sfr = document.getElementById('st-f-row'); if (sfr) sfr.style.display = '';
-      document.getElementById('founders-n').textContent = c + ' / ' + cap;
-      document.getElementById('founders-bar').style.width = Math.max(2, Math.round(c * 100 / cap)) + '%';
-      document.getElementById('season-founders').textContent = left + ' numbered founder badges left.';
-      var hrs = Math.max(1, Math.round((d.drop.endsAt - Date.now()) / 3600000));
-      document.getElementById('drop-city').textContent = d.drop.cityName;
-      document.getElementById('season-drop').textContent = d.drop.cityName + ': +' + d.drop.reward + ' points, once per explorer. ' + d.drop.claimed + ' found it so far. Changes in about ' + hrs + 'h.';
-    }).catch(function () {});
+      /* #1598 ONE MISSING FIELD MUST NOT TAKE OUT FOUR SECTIONS, AND A SWALLOWED THROW MUST NOT HIDE IT. This block used to read
+         d.founders.claimed first: a record with no `founders` object threw a TypeError, the catch below swallowed it, and the
+         leaderboard, the founders panel, the drop city and the badge count all silently stopped rendering while the page just
+         looked quiet. A record with cap but no claimed rendered "undefined founders so far" in the hero. Each part is guarded on
+         its own and the hero row is revealed only when the count is a number, so an absent field is absent rather than
+         undefined; and the catch logs instead of swallowing, because a TypeError here means the server's shape changed and
+         silence is the one thing that cannot fix that. */
+      var F = d && d.founders;
+      if (F && typeof F.claimed === 'number' && typeof F.cap === 'number' && F.cap > 0) {
+        /* the guard above is what makes these reads safe; the reads themselves keep their original spelling so the pin in
+           tests/398-founder-badges-left.test.mjs, which matches that line, still means what it says */
+        var c = d.founders.claimed, cap = d.founders.cap, hi = Math.min(cap, d.founders.highest || c);
+        var left = typeof d.founders.left === 'number' ? d.founders.left : (cap - hi);
+        var sf = document.getElementById('st-f'); if (sf) sf.textContent = c;
+        var sfr = document.getElementById('st-f-row'); if (sfr) sfr.style.display = '';
+        document.getElementById('founders-n').textContent = c + ' / ' + cap;
+        document.getElementById('founders-bar').style.width = Math.max(2, Math.round(c * 100 / cap)) + '%';
+        document.getElementById('season-founders').textContent = left + ' numbered founder badges left.';
+      }
+      var D = d && d.drop;
+      if (D && typeof D.endsAt === 'number' && D.cityName) {
+        var hrs = Math.max(1, Math.round((D.endsAt - Date.now()) / 3600000));
+        document.getElementById('drop-city').textContent = D.cityName;
+        document.getElementById('season-drop').textContent = D.cityName + ': +' + D.reward + ' points, once per explorer. ' + D.claimed + ' found it so far. Changes in about ' + hrs + 'h.';
+      }
+    }).catch(function (e) { console.error('landing: the season data could not be read, so the leaderboard, founders, drop and badges are unchanged', e); });
   }
   load(); setInterval(load, 60000);
   var el = document.getElementById('online-now');
