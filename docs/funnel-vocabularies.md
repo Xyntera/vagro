@@ -60,6 +60,11 @@ The numbers that moved, both populations named: clean DAU on 1 Jan was **7 playe
 the egress exclusion is **wrong by roughly a factor of two** for that day, and should be treated as wrong for any day the
 rigs ran.
 
+**The rig that leaked was the browser-driven one**, because its join is the page's own request rather than a fetch the script
+writes. A header added to a script's own `fetch` does nothing for it: the headers have to go on the browser's network stack
+(CDP `Network.setExtraHTTPHeaders` in `boot-replay-test.mjs`) or the page joins as a person. That is the class that will leak
+again the next time someone writes a browser rig, so it is written here and not only in a report.
+
 The rigs now mark themselves at join, so this stops being a cleanup someone has to remember: `/home/sandbox/rig/run.sh`
 exports `VAGRO_RIG_KEY`, every rig's join carries `x-vagro-test: rig-<name>` and `x-vagro-rig-key`, and a browser-driven rig
 puts the same two headers on the page's own network stack through CDP. A marked join is also refused a founder number
