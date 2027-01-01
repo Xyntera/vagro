@@ -528,7 +528,7 @@ function load(){fetch('/api/hub/prices').then(function(r){return r.json()}).then
 function add(cls,txt){var e=document.createElement('div');e.className=cls;e.textContent=txt;c.appendChild(e);return e}
 add('sy','$'+t.sym);add('nm',t.name);add('pr',typeof t.usd==='number'?'$'+p(t.usd):'price unavailable');
 if(typeof t.change24hPct==='number'){add('ch '+(t.change24hPct>=0?'up':'dn'),(t.change24hPct>=0?'\u25B2 +':'\u25BC ')+t.change24hPct+'% 24h')}
-add('mc',m(t.mcUsd)?'MC '+m(t.mcUsd):'mc unavailable');el.appendChild(c)})}).catch(function(){el.textContent='';var c=document.createElement('div');c.className='tk';var e=document.createElement('div');e.className='nm';e.textContent='Live prices are not reachable right now.';c.appendChild(e);el.appendChild(c)})}
+var mm=m(t.mcUsd);if(mm)add('mc','MC '+mm);el.appendChild(c)})}).catch(function(){el.textContent='';var c=document.createElement('div');c.className='tk';var e=document.createElement('div');e.className='nm';e.textContent='Live prices are not reachable right now.';c.appendChild(e);el.appendChild(c)})}
 load();setInterval(load,60000)})();
 </script>
 <script type="module">
