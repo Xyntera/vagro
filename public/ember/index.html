@@ -198,6 +198,13 @@ async function loadLaunches() {
 
     const card = document.createElement('div');
     card.className = 'coin';
+    /* THE CLAIM BUTTON NAMES BOTH SIDES OF THE FEE, NOT ONE. The card above it shows fees waiting in OKB and in tokens, and the
+       button read "Claim 0 OKB for the creator" while the line above said 22,145.32 EMBER: a true number presented as the whole
+       answer, and an enabled button that promised nothing. The label now names whichever sides are non-zero, and the disabled
+       state with "nothing to collect yet" is kept for the case where both are zero. */
+    const claimNothing = feesOkb === 0n && feesToken === 0n;
+    const claimSides = claimNothing ? '0 OKB'
+      : [feesOkb !== 0n ? fmt(Number(feesOkb) / 1e18, 6) + ' OKB' : null, feesToken !== 0n ? fmt(Number(feesToken) / 1e18, 2) + ' ' + sym : null].filter(Boolean).join(' + ');
     card.innerHTML = `
       <div class="top">
         <div>
@@ -219,7 +226,7 @@ async function loadLaunches() {
         in its first block, so the price you see may already be someone else's entry, not the opening.</p>` : ''}
       <div style="display:flex; gap:8px; flex-wrap:wrap">
         <button data-token="${l.token}" data-sym="${sym}" data-fee="${l.fee}" data-pool="${l.poolId}" class="trade">Trade</button>
-        <button data-pool="${l.poolId}" data-sym="${sym}" class="claim" ${feesOkb === 0n && feesToken === 0n ? 'disabled' : ''}>Claim ${fmt(Number(feesOkb) / 1e18, 6)} OKB for the creator${feesOkb === 0n && feesToken === 0n ? ' - nothing to collect yet' : ''}</button>
+        <button data-pool="${l.poolId}" data-sym="${sym}" class="claim" ${claimNothing ? 'disabled' : ''}>Claim ${claimSides} for the creator${claimNothing ? ' - nothing to collect yet' : ''}</button>
         <a class="hint" style="align-self:center" target="_blank" rel="noreferrer"
            href="${C.explorer}/address/${l.token}">explorer</a>
       </div>
