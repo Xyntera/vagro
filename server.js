@@ -506,8 +506,23 @@ async function initPostgres(databaseUrl) {
   await pool.query(`CREATE TABLE IF NOT EXISTS stamps (player_id text not null, city text not null, at timestamptz not null default now(), primary key (player_id, city))`); /* #380 one row per landmark per player: the stamp that pays, and the only thing that decides whether it is the first */
   /* #1604 the population views, after every table they read: a view over a table that does not exist yet is a
      fresh-database boot failure, and the schema above is where those tables are made. */
+  /* #1647 TWO BOOTS AT ONCE IS NOT AN EDGE CASE, IT IS THE TEST SUITE. Every database test boots a server against the same
+     Postgres, in parallel, and each boot drops and rebuilds these five views. Postgres creates a view's row type under the same
+     name in the same namespace, so the second boot to arrive gets `duplicate key value violates unique constraint
+     "pg_type_typname_nsp_index"` and never listens: on 1 Jan that turned acceptPosition's specification red after a
+     hundred and fifty seconds of waiting for a server that had already failed. The retry is narrow on purpose - only the three
+     "somebody else just made this object" codes, only a few times, and anything else still throws. */
   for (const t of ['funnel_sessions', 'arrivals', 'kept_days', 'positions', 'stamps']) {
-    await pool.query(`CREATE OR REPLACE VIEW real_${t} AS SELECT * FROM ${t} WHERE player_id IN (SELECT id FROM players WHERE test_marker IS NULL)`);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await pool.query(`CREATE OR REPLACE VIEW real_${t} AS SELECT * FROM ${t} WHERE player_id IN (SELECT id FROM players WHERE test_marker IS NULL)`);
+        break;
+      } catch (e) {
+        const raced = e && (e.code === '23505' || e.code === '42P07' || e.code === '42710');
+        if (!raced || attempt >= 4) throw e;
+        await new Promise((r) => setTimeout(r, 60 * (attempt + 1)));
+      }
+    }
   }
   await pool.query(`CREATE TABLE IF NOT EXISTS postcards (id bigserial primary key, city text not null, player_id text not null, from_city text, from_country text, text text not null, hidden boolean not null default false, at timestamptz not null default now())`); /* #372 one short line left at a landmark; screened on write, read by anyone who lands there */
   await pool.query(`CREATE INDEX IF NOT EXISTS postcards_city_at ON postcards (city, at DESC)`);
