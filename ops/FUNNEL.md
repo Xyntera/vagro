@@ -42,7 +42,7 @@ older number.**
 `load_ms` and `load_tap_ms` are measured in the browser and ride the next ping; the first sample of a session wins, because
 that is the load the player actually waited for. They are different numbers from `first_move_ms`: `load_tap_ms` is the tap to
 the first frame the player *could* move, `first_move_ms` is the tap to the first movement, so it includes however long the
-player took to press a direction. Read `load_tap_ms` against the bands in `REAL-SESSIONS.md`; read `first_move_ms` as an
+player took to press a direction. Read `load_tap_ms` against the bands measured on the two real sessions of 13 December; read `first_move_ms` as an
 upper bound.
 
 **Read `load_tap_source = 'input'` by default.** `synthetic` is a script's `.click()` and `boot-replay` is the early join the
@@ -227,7 +227,7 @@ believing either explanation.
 Baseline, 2026-12-13 09:00 IST, with this filter applied: **0 sessions, 0 arrivals, in the two hours and in the 24 hours
 to that minute.** Unfiltered, the same windows hold 1 session and 1 arrival in two hours, 80 and 86 in two hours when the
 rig marker is the only exclusion, and 3 unmarked arrivals in 24 hours - and every one of those three is ours (two
-`Explorer####Jason QA` accounts, one `curl/7.81.0` probe called PingT). So the honest headline for that period is that
+`Explorer####<name> QA` accounts, one `curl/7.81.0` probe). So the honest headline for that period is that
 **no human arrived**. Say it plainly when it is true: at n=0 the next fix cannot be chosen from this table, and a rig
 guest is not a player.
 

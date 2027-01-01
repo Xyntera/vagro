@@ -1,6 +1,6 @@
 # The fourth minute: what the game does when a player has finished
 
-Scope written 23 December 2026, from the one real session in `ops/FIRST-SESSION.md`. **This is a plan with insertion points, not a
+Scope written 23 December 2026, from the one real first session (13 December 2026, kept privately with the owner). **This is a plan with insertion points, not a
 design from taste.** It is deliberately small: one player and one exit can tell you the game offered nothing at 3:01, and cannot tell
 you what he would have wanted.
 

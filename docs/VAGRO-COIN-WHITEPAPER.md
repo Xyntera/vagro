@@ -1,9 +1,9 @@
 # VAGRO coin whitepaper (draft v0.1)
 
-Status: draft. Nothing is launched, signed or paid. Ticker, supply and fee tier are proposals.
+Status: the coin exists on X Layer mainnet at the address the site publishes. This paper describes the utility plan around it.
 
 ## Idea
-VAGRO is a proposed meme-with-utility coin for the Vagro world game, launched on X Layer on the X Layer chain (id 99901, gas in OKB). The game works without it. Guests still play.
+VAGRO is a meme-with-utility coin for the Vagro world game, on X Layer (chain id 196, gas in OKB). The game works without it. Guests still play.
 
 ## Utility
 1. Explorer tiers: hold an amount in a connected wallet to unlock a title, cosmetics and a passport badge (balance read only). v1.
@@ -13,23 +13,21 @@ VAGRO is a proposed meme-with-utility coin for the Vagro world game, launched on
 5. Seasons and events: city and country leaderboards, weekly event, holder stage nights.
 
 ## Explorer Seasons
-- One week per season. Wallet plus X Layer passport required to earn.
+- One week per season. A linked wallet is required to earn.
 - Points for verified actions only (new city stamps, landmarks, story stops, daily streak). Repeats earn nothing.
 - Daily and weekly per-wallet point caps.
 - Pool shared by points at season end, with bonus slices for top explorers per city and country.
 - Holder multiplier proposed cap 1.25x.
 - Results published with pool size and wallets paid.
-- Funding: a fixed share of X Layer creator fees (OKB) goes to the rewards treasury, which buys VAGRO on the market and pays it out. No fees, no rewards.
+- Funding: a fixed share of creator fees (OKB) goes to the rewards treasury, which buys VAGRO on the market and pays it out. No fees, no rewards.
 
 ## Not in this plan
 No payouts to earlier holders funded by newer buyers. No referral rewards for bringing in buyers. No promised price, yield or return. No hidden allocation.
 
-## Tokenomics (X Layer, per its docs read 2026-12-01)
-- Supply 1B proposed (allowed 1B to 1 quadrillion). 100% in a locked Uniswap v4 pool at launch. No team or presale allocation.
-- No owner, no mint, no transfer tax, no pause or blacklist. Supply only goes down.
-- Fee tier 1% proposed: X Layer 0.4%, creator side 0.6% below the LP line, 0.5% past it.
-- Optional anti-snipe fee and creator first buy. Name, symbol, image and description are fixed at launch.
-- Sources: https://montramarkets.xyz/docs/launching, https://montramarkets.xyz/docs/fees
+## Tokenomics
+- Name Vagro, symbol VAGRO, 18 decimals, supply 1,000,000,000 - read from the contract on chain 196, not from this paper.
+- Pool, fee tier and launch terms are set by the launch venue and are permanent. Check them there before you trade.
+- No team or presale allocation is promised by this paper.
 
 ## Attention plan
 Launch event on stage, quests from a funded treasury, leaderboard seasons, passport and NFT hooks, content and community posts with honest copy.

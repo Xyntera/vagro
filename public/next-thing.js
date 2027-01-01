@@ -1,6 +1,6 @@
 /* #1462 THE FOURTH MINUTE: WHAT THE GAME SAYS WHEN A PLAYER HAS FINISHED.
 
-   The one real session this game has had (ops/FIRST-SESSION.md) ended with the goal done at 3 min 1 s, a toast that faded, a pill that
+   The one real first session this game has had (13 December 2026) ended with the goal done at 3 min 1 s, a toast that faded, a pill that
    read "done", and seventy-four seconds of a world with no panel open before the tab closed. The game offered nothing at the moment he
    had finished.
 

@@ -1,8 +1,8 @@
 {
-  "name": "little-kerala-recreation",
+  "name": "vagro",
   "version": "1.0.0",
   "private": true,
-  "description": "Independent recreation of the Little Kerala game UI + backend. No code or data from the original site.",
+  "description": "Vagro - a free multiplayer world of 37 cities. Built from scratch.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

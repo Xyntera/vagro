@@ -1,6 +1,6 @@
 /* #1462 WHAT THE GAME OFFERS WHEN A PLAYER HAS FINISHED - the line, decided without a browser.
 
-   The one real session (ops/FIRST-SESSION.md) ended with the goal done at 3 min 1 s and seventy-four seconds of a world with nothing
+   The one real first session (13 December 2026) ended with the goal done at 3 min 1 s and seventy-four seconds of a world with nothing
    open before the tab closed. The game offered nothing at the moment he had finished.
 
    THE FUNCTION IS DRIVEN WITH THE GAME'S OWN GOAL LIST, imported from the module app.js imports - a copy of the list in this file

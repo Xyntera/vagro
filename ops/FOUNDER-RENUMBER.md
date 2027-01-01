@@ -8,9 +8,10 @@ Marked accounts hold no founder number at all. Two rules applied on the owner's 
 
 1. If an old unmarked account cannot be told apart from a person, it keeps its place in unmarked order - that is closer to
    the truth than counting rigs, and there is no field that separates the two.
-2. The owner's own account (`p_5c531565d499c6dfbb`, "Zay7", joined 2026-10-23, the day the owner joined) keeps number 1.
+2. The owner's own account, which joined on the first day, keeps number 1.
 
-`founder-renumber-2026-12-12.csv` is the audit record: every account, its old number, its new number, and its marker.
+The audit record - every account, its old number, its new number, and its marker - is kept privately with the owner and is
+not in this repository: it is a list of real people, and a public repository is not the place for it.
 It is also the rollback: restoring `old_founder_no` for every row puts the previous numbering back exactly.
 
 No announcement was made to players. The badge number changed and nothing else.
