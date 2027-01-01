@@ -6,7 +6,7 @@ set -e
 SHA="$1"; [ -n "$SHA" ] || { echo "usage: deploy-sha.sh <sha>"; exit 1; }
 H="${HEROKU_API_TOKEN:-$(cat "${HEROKU_TOKEN_FILE:-$HOME/.vault/heroku-api-token-little-kerala-glaqz-a00d76/password}" 2>/dev/null)}"
 [ -n "$H" ] || { echo "BLOCKED: no Heroku token in HEROKU_API_TOKEN (or HEROKU_TOKEN_FILE)"; exit 1; }; A=c52e760e-4426-42a2-9efb-780f670dafe5
-cd ${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh}
+cd ${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-clean}
 BG=/tmp/bid-$$; rm -rf "$BG"; mkdir -p "$BG"; git archive "$SHA" | tar -x -C "$BG"; echo "${SHA:0:7}" > "$BG/build-id.txt"
 # #1467 the merge audit is derived at DEPLOY time from the sha that is shipping: at build time the branch does not yet contain the
 # merges that landed after it, so the number would lag the thing it counts.

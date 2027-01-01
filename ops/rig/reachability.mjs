@@ -11,8 +11,8 @@
    here is a vehicle that exists; whether a player can steer it 400 m is the route rig's question, not this one.
 
    HOW TO RUN IT (rigs resolve puppeteer-core from the sandbox rig directory, not from the repo):
-     sed -e "s#from './lib/mark.mjs'#from '/home/sandbox/lw-fresh/ops/rig/lib/mark.mjs'#" \
-         -e "s#from '../../safe-read.js'#from '/home/sandbox/lw-fresh/safe-read.js'#" \
+     sed -e "s#from './lib/mark.mjs'#from '/home/sandbox/lw-clean/ops/rig/lib/mark.mjs'#" \
+         -e "s#from '../../safe-read.js'#from '/home/sandbox/lw-clean/safe-read.js'#" \
          ops/rig/reachability.mjs > /home/sandbox/rig/reach.mjs
      cd /home/sandbox/rig && ONLY=mumbai,london node reach.mjs     # ONLY=<ids> for a chunk, omit for all 41
 

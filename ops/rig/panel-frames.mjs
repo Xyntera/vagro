@@ -1,6 +1,6 @@
 /* Surface 3, the side panels: frames at both widths with a real panel open, so the surface is judged on what a player opens. */
 import puppeteer from 'puppeteer-core';
-import { markHeaders } from '/home/sandbox/lw-fresh/ops/rig/lib/mark.mjs';
+import { markHeaders } from '/home/sandbox/lw-clean/ops/rig/lib/mark.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const URL = process.env.URL || 'http://127.0.0.1:9871/play';
 const TAG = 'pnl' + Date.now().toString(36).slice(-5);

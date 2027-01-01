@@ -3,7 +3,7 @@ const { spawn } = require('child_process');
 const pp = require('puppeteer-core');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
-  const sp = spawn('node', ['server.js'], { cwd: '/home/sandbox/lw-fresh', env: { ...process.env, PORT: '4707', DATA_FILE: '/tmp/j-leakprobe.json' }, stdio: 'ignore' });
+  const sp = spawn('node', ['server.js'], { cwd: '/home/sandbox/lw-clean', env: { ...process.env, PORT: '4707', DATA_FILE: '/tmp/j-leakprobe.json' }, stdio: 'ignore' });
   await sleep(2500);
   const b = await pp.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });

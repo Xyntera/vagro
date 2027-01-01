@@ -1,6 +1,6 @@
 /* #1585 HUD surface frames: 390 phone and 1440 desktop, same city, same pose, so the theme is judged on the HUD and not on the view. */
 import puppeteer from 'puppeteer-core';
-import { markHeaders } from '/home/sandbox/lw-fresh/ops/rig/lib/mark.mjs';
+import { markHeaders } from '/home/sandbox/lw-clean/ops/rig/lib/mark.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const URL = process.env.URL || 'http://127.0.0.1:9771/play';
 const TAG = 'hud' + Date.now().toString(36).slice(-5);
