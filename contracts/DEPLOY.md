@@ -7,28 +7,63 @@ the chain it belongs to.
 Tooling: `ops/chain/deploy-contracts.mjs` compiles and deploys. It pins `solc 0.8.30` and `evmVersion paris` and
 prints the settings next to the byte counts, so a build can be checked instead of taken on trust.
 
-## X Layer mainnet (chain 196)
+## X Layer mainnet (chain 196), 1 Jan 2027 - the record, with what the chain actually holds
 
-### Source verification, 1 Jan - every contract's source is published and matches the chain
+Deployed from the deployer wallet `0x44c5048F2e0F548894Ae2c2360F00faA08f20867`, solc 0.8.30 at `paris` (optimizer 200),
+every contract byte-identical to the pinned local build. Owner and attestor `0x6e2dAa6d13DAd56aFD541967dA60a3079a0a3DED`,
+derived from `BADGE_ATTESTOR_KEY` rather than chosen. Badge 1 is ENABLED on the live `VagroBadges`. Total gas for the four:
+0.000076 OKB.
 
-Sourcify supports chain 196, so all five mainnet contracts are submitted from this tree and verified. `ops/chain/verify-sourcify.mjs`
-reproduces it. Each returns `match` on both creation and runtime bytecode:
+Every hash below is the full 32 bytes and every one was re-read from the chain on 1 Jan: `eth_getTransactionReceipt` on
+`https://rpc.xlayer.tech`, checking that the receipt's `contractAddress` is the address in the row. A truncated hash in a
+deploy record cannot be checked, which is the same as not recording it.
 
-| contract | address | evm target | result |
+| contract | address | deploy tx | block |
 | --- | --- | --- | --- |
-| ExplorerPassport | `0xbD547b406a915f4dB66D390D84B41250181982BE` | paris | match, creation + runtime (matchId 64860786) |
-| ExplorerPassportNFT | `0x01B752b00f2Aa81c1C3B23c198b06a511Afbb686` | paris | match, creation + runtime (matchId 64860315) |
-| VagroBadges | `0xe6968D98878885f3A12f21F0b28f20EA10b5AF1d` | paris | match, creation + runtime (matchId 64860328) |
-| VagroSeason | `0x035a3Ee07F2D587BfE4fE60be5D8bb6463d064e2` | paris | match, creation + runtime (matchId 64860331) |
-| VagroPQClaims | `0x62d1aDA02FE856FbA2f18cC9c5C200eA35E0f556` | paris | match, creation + runtime (matchId 64860326) |
+| ExplorerPassport | `0xbD547b406a915f4dB66D390D84B41250181982BE` | `0x00d75c7d872f96b8126d232daa16ca260e902eb723668259b1a7a7a30705c046` | - |
+| ExplorerPassportNFT | `0x01B752b00f2Aa81c1C3B23c198b06a511Afbb686` | `0xe3eb9345a93997a5411e45050ff89770d36d8906d1375f9e2ea53e847534b9ce` | - |
+| VagroBadges | `0xe6968D98878885f3A12f21F0b28f20EA10b5AF1d` | `0x334affa5490a275689667ce885014086f53a012f9500a2a85d0ac2ae9d222a2d` | - |
+| VagroSeason | `0x035a3Ee07F2D587BfE4fE60be5D8bb6463d064e2` | `0x1604d1256c35b27702b5769d122cce1e1bb5e599be2303d9408cda1c672e28a8` | - |
+| VagroPQClaims | `0x62d1aDA02FE856FbA2f18cC9c5C200eA35E0f556` | `0x4f3363d9e8dacf3183ac14185fa4e436d3527362d34836582979d6effa8d971c` | 80,029,164 |
+
+Badge 1 enabled by the owner in tx `0xa2409297637f771e68cb4af8051cfce9612ec5cd10c8b0b6615bb948923c50b5`.
+
+### The claim path, proven on this chain
+
+| what | transaction | block | result |
+| --- | --- | --- | --- |
+| post-quantum claim, deployer wallet | `0x2e5d93e94612bad61695feb2a81f382ca0f85d81d5f9f6e75ce9cf341b88d61a` | 80,029,171 | status 1, 232,070 gas, `claimCount` 1 |
+| post-quantum claim made by a player in the browser | `0x7e46b5c9e2b691cb12941a1996e2bcdbf566902107b39077a9404853ec590baa` | 80,029,881 | status 1, 232,820 gas, `claimCount` 2 |
+
+The passport mint and the badge claim that proved the attestor path earlier on 1 Jan (tokens 2 and 1, both owned by
+`0x4247660159f9F304D38A838f36c2f6A3D2D9997a`) are not in this table: their transaction hashes were only ever recorded here
+truncated, and a truncated hash cannot be checked. Recover them from the explorer by that address if they are needed; the
+claim path they proved is the same one the post-quantum rows below re-prove with full hashes.
+
+The post-quantum claim is authorised by an ML-DSA-65 signature: the contract builds
+`keccak256(abi.encode(chainid, address(this), msg.sender, badgeId, keccak256(publicKey)))`, sends
+`publicKey(1952) || signature(3309) || digest(32)` to X Layer's ML-DSA-65 verifier precompile at
+`0x786C617965720000000000000000000000000100`, and records the claim only when the answer is 1. The same call with one
+signature byte changed is refused with "the post-quantum signature does not verify". The account still signs its
+transactions with ECDSA; what is post-quantum is the authorisation to claim.
+
+### Source verification - every contract's source is published and matches the chain
+
+Sourcify supports chain 196, so all five are submitted from this tree and verified. `ops/chain/verify-sourcify.mjs`
+reproduces it, and the result below was read back from Sourcify's own API (`GET /server/v2/contract/196/<address>`) rather
+than from our submit call: every one returns `match`, verified at 2027-01-01T10:54-10:55Z.
+
+| contract | evm target | result |
+| --- | --- | --- |
+| ExplorerPassport | paris | match, creation + runtime |
+| ExplorerPassportNFT | paris | match, creation + runtime |
+| VagroBadges | paris | match, creation + runtime |
+| VagroSeason | paris | match, creation + runtime |
+| VagroPQClaims | paris | match, creation + runtime |
 
 The passport's mainnet code is **861 bytes**, which is what `paris` produces. The 845-byte figure further down is the testnet
 deployment, built at `prague` by a scratch script. Same source, two chains, two EVM targets - the per-contract target in
 `ops/chain/verify-sourcify.mjs` is what makes both verify.
-
-
-Not deployed yet. The `xlayer` profile in `chain-config.js` carries empty contract addresses until a deploy fills
-them; an empty address means "not deployed on this chain", never "use the other chain's".
 
 ## X Layer testnet (chain 1952), 2026-12-31 - the record, with what the chain actually holds
 
