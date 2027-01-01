@@ -58,7 +58,7 @@ for (const t of TABLES) assert.deepEqual(empty[t.name], { rig: 0, unmarked: 0, o
 const src = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 assert.match(src, /const operator = Boolean\(OPERATOR_TOKEN\) && str\(req\.headers, 'x-operator-token'\) === OPERATOR_TOKEN;/, 'the split needs a configured, matching token');
 assert.match(src, /rowsExcludedAsRig: operator \? await store\.rigSplit\(\)\.then\(\(r\) => rigSplitView\(r\)\)\.catch\(\(\) => null\) : null,/, 'and a failed query is null, never zeros');
-assert.match(src, /rowsExcludedAsRig: null, note: 'counts unavailable/, 'the outer catch answers null too, not an absent field');
+assert.match(src, /sessionsByArrival: null, note: 'counts unavailable/, 'the outer catch answers null too, not an absent field, for every field the healthy body carries - sessionsByArrival included');
 /* AND EVERY KEY THE HEALTHY BODY CARRIES IS ON THE CATCH BODY, as null: the third time this file had a field that existed on one
    branch and not the other */
 {

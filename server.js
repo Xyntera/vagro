@@ -13,7 +13,8 @@ const { createRequestErrorReporter } = require('./request-error');
 /* #1424zg a failure on /api/health is a code, never the driver's message */
 const { str, describe } = require('./safe-read'); /* every read of an unknown object's message, name or code goes through one guarded reader */
 const { pruneOnce } = require('./prune'); /* #1424zh the retention rule for the instrumentation tables: dry run unless PRUNE=1 */
-const { rigSplitSql, rigSplitView } = require('./rig-split'); /* #1450 the rows the rig exclusion removes, said out loud */
+const { rigSplitSql, rigSplitView } = require('./rig-split');
+const { arrivalStateView } = require('./arrival-state'); /* what a session row is evidence of: played, booted-and-still, unknown */ /* #1450 the rows the rig exclusion removes, said out loud */
 const { probeStorage, healthStatus } = require('./health-db'); /* #1449 a bounded database probe, so health answers when the database does not */
 const { makeQueryAccessor } = require('./query-accessor'); /* #1445 one definition of the accessor, so the test can call the shipped one instead of a copy */
 const { snapshotOnce } = require('./backup'); /* #1443 a restorable copy of the whole database, taken before every sweep and kept in it */
@@ -1176,6 +1177,21 @@ async function initPostgres(databaseUrl) {
        separate unknown bucket that is never summed into it. */
     /* #1450 the rows the rig exclusion removes, per table the cohort is computed from. Counts only, same rule as peopleCounts. */
     async rigSplit() { const r = await pool.query(rigSplitSql()); return r.rows; },
+    /* WHAT A SESSION ROW IS EVIDENCE OF. Counts only, the same rule as peopleCounts, and never summed with it: a session that
+       started through the boot replay and never moved off spawn is not a person who played, and a session that never played on
+       a trusted tap is not one either - but the two are different facts and each keeps its own number. See arrival-state.js
+       for the rule and ops/FUNNEL.md for what each state means when it is quoted. */
+    async arrivalStates(since) {
+      const r = await pool.query(`SELECT
+          count(*) FILTER (WHERE played)::int AS played,
+          count(*) FILTER (WHERE NOT played AND replay)::int AS booted_still,
+          count(*) FILTER (WHERE NOT played AND NOT replay)::int AS unknown
+        FROM (SELECT (COALESCE(s.moved,false) OR COALESCE(s.collected,0) > 0 OR COALESCE(s.stamped,false) OR COALESCE(s.chat,false)) AS played,
+                     (s.load_tap_source IN ('boot-replay','synthetic')) AS replay
+              FROM funnel_sessions s LEFT JOIN players p ON p.id = s.player_id
+              WHERE p.test_marker IS NULL AND s.started_at >= $1) q`, [since]);
+      return r.rows;
+    },
     async peopleCounts(since) {
       /* #438 three people-ish numbers and one rig number, each with its own filter and never summed together:
          peopleSince is certain (unmarked, created after the marker became trustworthy);
@@ -4058,6 +4074,8 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
         peopleBeforeEvidence: { phoneUserAgent: Number(c.ev_ua) || 0, chosenDistrict: Number(c.ev_district) || 0, isolatedJoinTime: Number(c.ev_isolated) || 0 },
         unknownOlder: Number(c.unknown_older) || 0,
         markedRigs: Number(c.marked) || 0,
+        /* the sessions behind those people, by what each one is evidence of - counts only, null when the database did not answer */
+        sessionsByArrival: await store.arrivalStates(PEOPLE_SINCE).then((r) => arrivalStateView(r)).catch(() => null),
         /* #1452 OPERATOR-ONLY, AND "NOT MEASURED" IS null. This is a per-table rig breakdown - a new disclosure that does not belong
            on an unauthenticated endpoint, so it is served only to a caller holding OPERATOR_TOKEN. A failed query answers null, never
            zeros: rigSplitView([]) used to answer 0/0 for all three tables, byte-identical to an empty database, in the one field whose
@@ -4065,7 +4083,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
         rowsExcludedAsRig: operator ? await store.rigSplit().then((r) => rigSplitView(r)).catch(() => null) : null,
         note: 'peopleSince is certain; peopleBeforeCutoff is a floor - accounts that carry evidence recorded when they were classified, so at least that many people; unknownOlder is neither, and nothing in this response adds the buckets together',
       });
-    } catch { return send(res, 200, { since: PEOPLE_SINCE, peopleSince: null, peopleBeforeCutoff: null, peopleBeforeCutoffIsAFloor: null, peopleBeforeEvidence: null, unknownOlder: null, markedRigs: null, rowsExcludedAsRig: null, note: 'counts unavailable: the database did not answer, so every count here is null rather than zero' }); } /* #1454 every key the healthy body carries, as null: the third time this file has had a field that exists on one branch and not the other */
+    } catch { return send(res, 200, { since: PEOPLE_SINCE, peopleSince: null, peopleBeforeCutoff: null, peopleBeforeCutoffIsAFloor: null, peopleBeforeEvidence: null, unknownOlder: null, markedRigs: null, rowsExcludedAsRig: null, sessionsByArrival: null, note: 'counts unavailable: the database did not answer, so every count here is null rather than zero' }); } /* #1454 every key the healthy body carries, as null: the third time this file has had a field that exists on one branch and not the other */
   }
 /* #1519 LAST SUCCESS, LAST ATTEMPT, AND WHICH ONE YOU ARE LOOKING AT. The process counters are the attempt side and they reset with
    the process; the store row is the success side and it does not. `source` names which one answered and `readAt` moves on every read,

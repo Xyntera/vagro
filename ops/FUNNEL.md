@@ -466,3 +466,21 @@ matching is built, keep it minimal and aggregate: one visit id on the view row a
 history, nothing that turns a funnel into a trail.
 
 This rides with #1424l rather than standing alone, on main's instruction, so the release manifest says why the doc moved.
+
+## What a session row is evidence of (1 Jan 2027)
+
+Two sessions were called real arrivals on 1 Jan. superwince reads like a person in every column. Huu's start came through
+the boot replay, `moved` is false, all six position rows are the spawn point to two decimals, and nothing was collected,
+stamped or said in 45 seconds. The count that reached the owner said two people arrived, so a session now carries one of
+three states and each one means exactly one thing when it is quoted:
+
+- **played** - the row carries something a person did: movement, a collect, a stamp, or a chat.
+- **booted-and-still** - none of those, and the start came through the replay path (`load_tap_source` is `boot-replay` or
+  `synthetic`). This is a boot that stood still. It is not "a person who bounced": a bounce leaves a person's own tap and,
+  in practice, some movement.
+- **unknown** - none of those, and the start was not the replay path: a trusted tap with no play, or no tap recorded at
+  all. Nothing in the row says whether a person or a script produced it, and nothing here guesses.
+
+The rule lives in `arrival-state.js` and the same three facts are computed in SQL in `store.arrivalStates`, served as
+`sessionsByArrival` on `GET /api/people` (counts only; `null` when the database did not answer, never zeros). The states
+are exclusive and are never summed into each other or into `peopleSince`.
