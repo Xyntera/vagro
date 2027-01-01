@@ -18,6 +18,7 @@ const URL_ = process.env.TEST_DATABASE_URL;
 const skip = URL_ ? false : 'TEST_DATABASE_URL is not set: no database in this environment';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(import.meta.url);
+const { DEFAULT_MAX_SPEED, SPEEDS } = require('../../movement.js'); /* #1494/#1606 the speed the gate judges a ping at, taken from the table the server reads */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function boot(port, rigKey) {
@@ -99,17 +100,31 @@ test('acceptPosition: the specification', { skip, timeout: 300000 }, async () =>
        last_ts, which mixes the runner's clock with the database's: a runner 0.25 s ahead of the Postgres container ate the 5-unit
        margin and the "inside" step was refused. On the first real run this was the failure. now() - last_ts is the same quantity the
        statement will use, so there is no second clock in the arithmetic at all. */
+    /* #1606 THE CONSTANTS COME FROM THE SERVER, NOT FROM A COPY IN THIS FILE. This block computed the allowance as 24 m/s - the
+       supercar - for a ping that names no vehicle. #1494 changed the default to the walking class, 5 m/s, so a player on foot was no
+       longer judged at a car's speed; the test kept the old number and could not see the change because until the database step ran
+       in CI this file had never executed. The gate was right and the test was stale: 55 m was a legal step only under the default
+       that had been removed. The numbers are now read from movement.js, so the test follows the table, and the vehicle case below is
+       what proves the table is consulted at all. */
     { const p = await fresh(); await p.ping({ x: 0, z: 0 }); await sleep(2000);
       const elapsed = async () => Number((await sql('SELECT EXTRACT(EPOCH FROM (now() - last_ts))::float8 AS dt FROM players WHERE id=$1', [p.id])).rows[0].dt);
       const dt = await elapsed();
-      const inside = Math.max(1, 24 * dt + 12 - 5), outside = 24 * dt + 12 + 60;
+      const inside = Math.max(1, DEFAULT_MAX_SPEED * dt + 12 - 5), outside = DEFAULT_MAX_SPEED * dt + 12 + 60;
       const a = await p.ping({ x: inside, z: 0 });
-      assert.notEqual(a.body.positionAccepted, false, '4. a step inside speed*dt+slack is accepted (dt=' + dt.toFixed(3) + ', step=' + inside.toFixed(1) + ')');
+      assert.notEqual(a.body.positionAccepted, false, '4. a step inside speed*dt+slack is accepted at the walking default (dt=' + dt.toFixed(3) + ', step=' + inside.toFixed(1) + ')');
       await sleep(2000);
       const t1 = await p.row();
       const dt2 = await elapsed();
-      const b = await p.ping({ x: Number(t1.last_x) + 24 * dt2 + 12 + 60, z: 0 });
+      const b = await p.ping({ x: Number(t1.last_x) + DEFAULT_MAX_SPEED * dt2 + 12 + 60, z: 0 });
       assert.equal(b.body.positionAccepted, false, '4. a step outside it is refused'); }
+
+    /* 5. the allowance follows the vehicle class: the same step the walking default refuses is legal in a supercar */
+    { const p = await fresh(); await p.ping({ x: 0, z: 0 }); await sleep(2000);
+      const dt = Number((await sql('SELECT EXTRACT(EPOCH FROM (now() - last_ts))::float8 AS dt FROM players WHERE id=$1', [p.id])).rows[0].dt);
+      const carStep = SPEEDS.supercar * dt + 12 - 5;
+      assert.ok(carStep > DEFAULT_MAX_SPEED * dt + 12, 'the supercar allowance is wider than the walking one, or this case proves nothing');
+      const r = await p.ping({ x: carStep, z: 0, veh: 'supercar' });
+      assert.notEqual(r.body.positionAccepted, false, '5. a step inside the supercar allowance is accepted when the ping names the vehicle (step=' + carStep.toFixed(1) + ')'); }
 
     /* 5. the sixty-second cap: after two minutes a big step is fine, after thirty seconds it is not */
     { const p = await fresh(); await p.ping({ x: 0, z: 0 });
