@@ -16,13 +16,13 @@ const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 
 test('the session row has somewhere to put the six facts', () => {
-  const alter = server.match(/ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS hint_at_play[^`]*/);
+  const alter = server.match(/ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS hint_at_3s[^`]*/);
   assert.ok(alter, 'the columns are added to funnel_sessions');
-  for (const col of ['hint_at_play', 'hint_at_10s', 'pointer_downs', 'pointer_moves', 'pad_touches', 'tap_source']) {
+  for (const col of ['hint_at_3s', 'hint_at_10s', 'pointer_downs', 'pointer_moves', 'pad_touches', 'tap_source']) {
     assert.ok(alter[0].includes(col), 'the migration adds ' + col);
   }
   /* ordering: the columns cannot be added before the table exists, which is the bug that kept the server from booting once */
-  assert.ok(server.indexOf('CREATE TABLE IF NOT EXISTS funnel_sessions') < server.indexOf('ADD COLUMN IF NOT EXISTS hint_at_play'), 'the ALTER comes after the CREATE');
+  assert.ok(server.indexOf('CREATE TABLE IF NOT EXISTS funnel_sessions') < server.indexOf('ADD COLUMN IF NOT EXISTS hint_at_3s'), 'the ALTER comes after the CREATE');
 });
 
 test('the probe arms at the first playable frame, not at load', () => {
@@ -40,7 +40,7 @@ test('the probe arms at the first playable frame, not at load', () => {
 
 test('it records the hint twice, counts input, sends once and stops', () => {
   const body = bodyOf(app, 'function armFirstTouchProbe()');
-  assert.ok(/hintAtPlay/.test(body) && /hintAt10s/.test(body), 'the hint is sampled at playable and at ten seconds');
+  assert.ok(/hintAt3s/.test(body) && /hintAt10s/.test(body), 'the hint is sampled at three seconds and at ten seconds');
   assert.ok(/pointerdown/.test(body) && /pointermove/.test(body), 'pointer events are counted');
   assert.ok(/padTouches: c\.pad/.test(body), 'and the pad has its own count');
   assert.ok(/tapSource/.test(body), 'the input path rides with the sample');
