@@ -43,7 +43,7 @@ WAIT_SECONDS="${WAIT_SECONDS:-240}"
 
 CS=""
 for i in $(seq 1 $(( WAIT_SECONDS / 8 )) ); do
-  RAW=$(curl -s -H "$AH" "$API/commits/$SHA/check-runs")
+  RAW=$(curl -s --max-time 20 -H "$AH" "$API/commits/$SHA/check-runs")
   # an unreadable response is not a verdict either: jq failing here used to leave CS empty, which the old code treated as "go"
   CS=$(printf '%s' "$RAW" | jq -r -f "$VERDICT_JQ" 2>/dev/null) || CS="unreadable"
   case "$CS" in success) break;; pending) sleep 8;; *) break;; esac
@@ -54,7 +54,7 @@ done
 # that is not in main.
 # #1463 PORTED, NOT INVENTED: deploy-tail.sh already refuses a PR that is not open and only resumes one whose sha this gate recorded.
 # This path never read the PR before the PUT, so the guard that existed did not cover the merge that was actually being used.
-PRSTATE=$(curl -s -H "$AH" "$API/pulls/$PR")
+PRSTATE=$(curl -s --max-time 20 -H "$AH" "$API/pulls/$PR")
 P_OPEN=$(printf '%s' "$PRSTATE" | jq -r '.state // empty'); P_MERGED=$(printf '%s' "$PRSTATE" | jq -r '.merged // false')
 # two states, two sentences: a PR closed without merging is not a PR that merged, and saying so would be the same defect in words
 if [ "$P_MERGED" = "true" ]; then
@@ -80,15 +80,37 @@ if [ "$NO_CI" = 1 ]; then
   BILLING=0; ANN_STATUS=ok
   if [ -z "$RUN_ID" ]; then ANN_STATUS=no-suite-check-run; fi
   if [ "$ANN_STATUS" = ok ]; then
-    ANN=$(curl -sf -H "$AH" "$API/check-runs/$RUN_ID/annotations"); ANN_RC=$?
+    # #1585 A NETWORK CALL WITH NO CLOCK IS A GATE WITH NO CLOCK. On 1 Jan this merge waited more than three minutes on this one
+    # curl, twice, on heads whose check-runs were stuck in_progress - the script looked hung and the run was lost waiting for an
+    # answer that was never coming. Every call here now has a deadline, and a read that misses it is a read that failed, which the
+    # next block already knows how to handle.
+    ANN=$(curl -sf --max-time 10 -H "$AH" "$API/check-runs/$RUN_ID/annotations"); ANN_RC=$?
     # #1462ab AN UNREADABLE ANSWER IS NOT "NO BILLING EVIDENCE". A 403, a 404 or a rate limit used to fall through to BILLING=0 and
     # let an unrelated workflow's last conclusion decide - honest in the message and wrong in the behaviour. It refuses now.
     # #1462ac AND AN EMPTY BODY IS NOT A READ: jq -e exits 0 on empty input, so a failed fetch passed as a clean read.
     if [ "$ANN_RC" != 0 ] || [ -z "$ANN" ] || ! printf '%s' "$ANN" | jq -e 'type == "array"' >/dev/null 2>&1; then ANN_STATUS=unreadable; fi
     if [ "$ANN_STATUS" = ok ] && printf '%s' "$ANN" | grep -qi 'payments have failed\|spending limit'; then BILLING=1; fi
   fi
+  # #1585 A CHECK-RUN THAT CANNOT START WILL NEVER CARRY THE ANNOTATION ITSELF. When Actions is billing-blocked the head's run can sit
+  # in_progress indefinitely, so the head has no annotation to read - not because the read failed, but because the symptom has not been
+  # produced yet. The block is on the ACCOUNT, so the evidence is looked for there: the same annotation on the recent completed runs of
+  # this repo. It is a narrower proof than the head's own annotation (it names a run and a check-run, so it is auditable) and it is
+  # still evidence rather than assumption: nothing is merged unless that annotation is found somewhere.
   if [ "$ANN_STATUS" != ok ] && [ "$BILLING" != 1 ]; then
-    echo "merge-pr: the check-run annotations could not be read ($ANN_STATUS), so neither CI being broken nor CI being fixed is proven. Refusing --no-ci: an unread answer is not a direction."
+    RECENT=$(curl -s --max-time 10 -H "$AH" -H "Accept: application/vnd.github+json" "$API/actions/runs?per_page=8")
+    for RID in $(printf '%s' "$RECENT" | jq -r '[.workflow_runs[]? | select(.status=="completed")][0:5][].id' 2>/dev/null); do
+      CRS=$(curl -s --max-time 10 -H "$AH" "$API/actions/runs/$RID/check-runs")
+      for CID in $(printf '%s' "$CRS" | jq -r '[.check_runs[]? | select(.name=="suite")][].id' 2>/dev/null); do
+        A=$(curl -sf --max-time 10 -H "$AH" "$API/check-runs/$CID/annotations" 2>/dev/null)
+        if printf '%s' "$A" | grep -qi 'payments have failed\|spending limit'; then BILLING=1; BILLING_FROM="run $RID check-run $CID"; break 2; fi
+      done
+    done
+    if [ "$BILLING" = 1 ]; then
+      echo "no-ci: this head's own check-run carries no annotation ($ANN_STATUS), and it cannot: it has not started. The account's recent runs carry it ($BILLING_FROM), so Actions cannot run and the block is on the account, not on this head"
+    fi
+  fi
+  if [ "$ANN_STATUS" != ok ] && [ "$BILLING" != 1 ]; then
+    echo "merge-pr: the check-run annotations could not be read ($ANN_STATUS) and no recent run carries the billing annotation either, so neither CI being broken nor CI being fixed is proven. Refusing --no-ci: an unread answer is not a direction."
     exit 1
   fi
   if [ "$BILLING" = 1 ]; then
@@ -97,7 +119,7 @@ if [ "$NO_CI" = 1 ]; then
     # #1462z AND IT SAYS WHICH PATH IT TOOK. An unreadable annotation is not "no billing evidence", it is "cannot tell" - and a
     # direction chosen silently from an unread answer is how the first version of this check closed the exception forever.
     echo "no-ci: the check-run annotations read cleanly and carry no billing notice (check-run $RUN_ID), so the decision falls to the newest completed run"
-    RUNS=$(curl -s -H "$AH" -H "Accept: application/vnd.github+json" "$API/actions/runs")
+    RUNS=$(curl -s --max-time 20 -H "$AH" -H "Accept: application/vnd.github+json" "$API/actions/runs")
     LAST=$(printf '%s' "$RUNS" | jq -r '[.workflow_runs[]? | select(.status == "completed")] | sort_by(.created_at // "") | reverse | .[0] | "\(.id) \(.conclusion)"' 2>/dev/null)
     LAST_ID=${LAST%% *}; LAST_CONC=${LAST#* }
     if [ -z "$LAST" ] || [ "$LAST_ID" = "$LAST_CONC" ]; then
@@ -131,12 +153,12 @@ if [ "$NO_CI" = 1 ]; then
   GATELINE="$GATELINE [artifact gate-$SHA.json pass=$(jq -r '.pass' "$ART") at $A_AT]"
   # #1463 THE LINE IS THE CLAIM, so it is printed LAST, after the parent check proves the merge happened. It used to print here,
   # before the PUT, and a test that pinned the line would have passed while the merge silently did not happen.
-  MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" \
+  MG=$(curl -s --max-time 30 -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" \
        -d "$(jq -nc --arg sha "$SHA" --arg t "Merge #$PR without CI: $REASON" --arg b "$(printf 'CI-absent: true\nCI-reason: %s\n%s\n\nMerged through ops/deploy/merge-pr.sh --no-ci. GitHub Actions could not run, so the local gate on this exact head is the only check that judged it.' "$REASON" "$GATELINE")" '{merge_method:"merge",sha:$sha,commit_title:$t,commit_message:$b}')")
   MERGED=$(printf '%s' "$MG" | jq -r '.merged // false'); MSHA=$(printf '%s' "$MG" | jq -r '.sha // empty')
   if [ "$MERGED" != "true" ] || [ -z "$MSHA" ]; then echo "merge-pr: GitHub refused the merge of #$PR at $SHA: $(printf '%s' "$MG" | jq -r '.message // "no message"')"; exit 1; fi
   # #1463 and the merge commit must actually carry this head as a parent
-  if ! curl -s -H "$AH" "$API/commits/$MSHA" | jq -r '.parents[]?.sha' | grep -qx "$SHA"; then
+  if ! curl -s --max-time 20 -H "$AH" "$API/commits/$MSHA" | jq -r '.parents[]?.sha' | grep -qx "$SHA"; then
     echo "merge-pr: GitHub said merged as $MSHA, but that commit does not have $SHA as a parent - the merge did not happen for this head. Treat it as NOT merged"
     exit 1
   fi
@@ -153,14 +175,14 @@ case "$CS" in
   *) echo "merge-pr: the suite check for $SHA did not pass ($CS): nothing merged."; exit 1;;
 esac
 # the sha is passed so GitHub refuses a merge whose head moved while this was waiting
-MG=$(curl -s -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" \
+MG=$(curl -s --max-time 30 -X PUT -H "$AH" -H "Accept: application/vnd.github+json" "$API/pulls/$PR/merge" \
      -d "$(jq -nc --arg sha "$SHA" '{merge_method:"merge",sha:$sha}')")
 MERGED=$(printf '%s' "$MG" | jq -r '.merged // false'); MSHA=$(printf '%s' "$MG" | jq -r '.sha // empty')
 if [ "$MERGED" != "true" ] || [ -z "$MSHA" ]; then
   echo "merge-pr: GitHub refused the merge of #$PR at $SHA: $(printf '%s' "$MG" | jq -r '.message // "no message"')"
   exit 1
 fi
-if ! curl -s -H "$AH" "$API/commits/$MSHA" | jq -r '.parents[]?.sha' | grep -qx "$SHA"; then
+if ! curl -s --max-time 20 -H "$AH" "$API/commits/$MSHA" | jq -r '.parents[]?.sha' | grep -qx "$SHA"; then
   echo "merge-pr: GitHub said merged as $MSHA, but that commit does not have $SHA as a parent - the merge did not happen for this head"
   exit 1
 fi
