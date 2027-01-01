@@ -5,6 +5,9 @@ import { trailBadge } from '/trail-art.js';
 import { seasonClock } from '/season-clock.js';
 import { founderCard, shareFounderCard } from '/founder-card.js';
 import { cameraFootprintFraction, footprintHolds } from '/camera-footprint.js';
+/* #1660 the beacon's twelve-second timer asks this: the module ran, so the page booted as far as the app is concerned. Set at the
+   top level, before anything that could throw, because the question is "did the bundle run at all" and not "did the world build". */
+try { window.__vagroStarted = true; } catch (e) { /* no window is not a reason to fail the module */ }
 import { setCitySize } from '/cities.js'; /* #357 measurement hook: lets dev/city-size-probe.mjs ask for a bigger square. Nothing in play calls it. */
 import { createClipRecorder, pickClipMime } from '/cliprec.js';
 import { clearVehicleExit } from '/vehicle-exit.js';

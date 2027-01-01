@@ -1,9 +1,45 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script>/* TEMP boot diagnostics (Dec 1): records first page error for remote debugging; remove after mobile-boot fix */
-window.addEventListener('error', function (e) { try { localStorage.setItem('lw.bootError', String(e.message || e.error) + ' @ ' + String(e.filename || '').split('/').pop() + ':' + e.lineno); } catch (_) {} }, true);
-window.addEventListener('unhandledrejection', function (e) { try { localStorage.setItem('lw.bootError', 'rej: ' + String(e.reason)); } catch (_) {} });</script>
+<script>/* #1660 THE BOOT BEACON: A PAGE THAT NEVER STARTS SAYS SO.
+
+   The largest question in this product had no number that could answer it. No real iPhone has ever written a session row, and
+   every iPhone user agent in the table is a rig - so either nobody plays on an iPhone, or iOS Safari fails before the funnel's
+   first write, and if it is the second, every iPhone player is lost silently and no dashboard will ever show it.
+
+   This runs before anything else on the page, in the one place that does not depend on the bundle: a script error, a rejected
+   promise, a WebGL context that cannot be created, a module tag that fails to load or parse, and a boot that has not said it
+   started by twelve seconds. Each sends once, by sendBeacon, to /api/boot-beacon with the failure kind, the user agent and the
+   screen size - no name, no player id, no address. Nothing personal, and nothing that needs the app to have started.
+
+   The Dec 1 version of this wrote to localStorage, which only the person holding the phone could read. A diagnostic that needs
+   the failing device to be handed to you is not a diagnostic. */
+(function () {
+  var sent = {};
+  function send(kind, detail) {
+    try {
+      if (!kind || sent[kind]) return;
+      sent[kind] = 1;
+      var body = JSON.stringify({ kind: kind, ua: navigator.userAgent, detail: String(detail || '').slice(0, 180), screen: (window.screen ? window.screen.width + 'x' + window.screen.height : '') });
+      if (navigator.sendBeacon) { try { if (navigator.sendBeacon('/api/boot-beacon', new Blob([body], { type: 'application/json' }))) return; } catch (e) {} }
+      var x = new XMLHttpRequest(); x.open('POST', '/api/boot-beacon', true); x.setRequestHeader('content-type', 'application/json'); x.send(body);
+    } catch (e) { /* a beacon never breaks the page it is watching */ }
+  }
+  window.__vagroBootBeacon = send;
+  window.addEventListener('error', function (e) {
+    if (!e) return;
+    var t = e.target;
+    if (t && t !== window && t.tagName === 'SCRIPT') { send('bundle-error', String(t.src || '').split('/').pop() || 'inline'); return; }
+    send('script-error', String(e.message || e.error || '') + ' @ ' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { send('promise-rejection', String((e && e.reason && e.reason.message) || (e && e.reason) || '')); });
+  try {
+    var c = document.createElement('canvas');
+    var gl = c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl');
+    if (!gl) send('no-webgl', 'webgl2=' + !!c.getContext('webgl2'));
+  } catch (e) { send('no-webgl', 'threw: ' + (e && e.message)); }
+  setTimeout(function () { if (!window.__vagroStarted) send('no-boot', 'twelve seconds after the page'); }, 12000);
+})();</script>
 <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">

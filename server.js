@@ -75,6 +75,11 @@ const joinRefusalWrites = { ok: 0, failed: 0 };
    and its time, and the health endpoint publishes it, so the next schema mismatch announces itself in minutes rather than waiting
    for someone to think of the right question to ask the database. */
 const funnelWrites = { ok: 0, failed: 0, lastError: null, lastErrorAt: null };
+/* #1660 THE BOOT BEACON. An iPhone that fails before the bundle runs writes no session row, so the largest question in the
+   product - can iOS Safari boot this at all - had no number that could answer it. These count the beacons; the row in
+   boot_beacons is the evidence. */
+const bootBeaconWrites = { ok: 0, failed: 0, lastError: null };
+const bootBeaconBucket = new Map();
 const funnelWrite = (p, what) => p.then(() => { funnelWrites.ok++; }).catch((err) => {
   funnelWrites.failed++; funnelWrites.lastError = what + ': ' + String(describe(err)).slice(0, 160);
   funnelWrites.lastErrorAt = new Date().toISOString();
@@ -361,6 +366,9 @@ async function initPostgres(databaseUrl) {
      own small table, because the number of people our own guard turned away is the one number that would tell us whether a
      launch was blocked by the guard rather than by capacity. */
   await pool.query(`CREATE TABLE IF NOT EXISTS join_refusals (id bigserial primary key, at timestamptz not null default now(), reason text not null, ip_hash text)`);
+  /* #1660 one row per failed boot: what failed, the user agent, and nothing personal. No player id and no address - a page that
+     never started has no player, and the point is to learn which kind of failure iOS hits, not who hit it. */
+  await pool.query(`CREATE TABLE IF NOT EXISTS boot_beacons (id bigserial primary key, at timestamptz not null default now(), kind text not null, ua text, detail text, screen text)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS join_refusals_at ON join_refusals (at)`);
   /* #1424j the pre-Play event. funnel_sessions cannot hold this: player_id is NOT NULL there and a player who never pressed
      Play has no player row. So the one number that describes the largest drop in the funnel - how many people reached the join
@@ -697,6 +705,9 @@ async function initPostgres(databaseUrl) {
          differs by table cannot answer the only question these columns exist for. */
       const h = ipHash(String(ip || '')) || '';
       await pool.query('INSERT INTO join_refusals (reason, ip_hash) VALUES ($1, $2)', [String(reason).slice(0, 24), h]);
+    },
+    async recordBootBeacon(kind, ua, detail, screen) {
+      await pool.query('INSERT INTO boot_beacons (kind, ua, detail, screen) VALUES ($1,$2,$3,$4)', [String(kind).slice(0, 40), String(ua || '').slice(0, 200), String(detail || '').slice(0, 200), String(screen || '').slice(0, 20)]);
     },
     async recordJoinView(ua, referrer, rig, ip, visit) {
       const h = ipHash(String(ip || '')) || ''; /* #1459 the same definition as recordJoinRefusal and players.ip_hash */
@@ -1455,6 +1466,7 @@ function initJson(file) {
     kind: 'json-file (development only - not durable on Heroku)',
     async getPlayer(id) { return data.players[id] || null; },
     async recordJoinRefusal(reason, ip) { (data.joinRefusals = data.joinRefusals || []).push({ at: Date.now(), reason, ip: String(ip || '').slice(0, 40) }); if (data.joinRefusals.length > 5000) data.joinRefusals.shift(); },
+    async recordBootBeacon(kind, ua, detail, screen) { (data.bootBeacons = data.bootBeacons || []).push({ at: Date.now(), kind, ua: String(ua || '').slice(0, 200), detail: String(detail || '').slice(0, 200), screen: String(screen || '').slice(0, 20) }); if (data.bootBeacons.length > 2000) data.bootBeacons.shift(); },
     async recordJoinView() {}, /* #1424j the pre-Play event is a Postgres-only record; the json-file store is development only */
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz(id, off) { const p = data.players[id]; if (p) { p.tzOffset = Number(off) || 0; save(); } } /* #1496 the dev store records the offset, so a route test can see the day move */, /* #304 */
@@ -4131,6 +4143,20 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
 /* #1519 LAST SUCCESS, LAST ATTEMPT, AND WHICH ONE YOU ARE LOOKING AT. The process counters are the attempt side and they reset with
    the process; the store row is the success side and it does not. `source` names which one answered and `readAt` moves on every read,
    so a stale reading is distinguishable from a fresh one - the same shape as the voice cap's sentinel, at a much smaller scale. */
+/* #1660 THE NUMBER THE iOS QUESTION NEEDED. How many boots failed in the last day, by kind, and the newest one with its user
+   agent - so "no iPhone has ever written a session" can be told apart from "iPhones are failing here". An unreadable table says
+   so rather than reading as zero. */
+async function bootBeaconHealth() {
+  let c = null;
+  try {
+    c = await store.sweepClient();
+    const r = await c.query("select kind, count(*)::int n from boot_beacons where at > now() - interval '24 hours' group by 1 order by n desc");
+    const last = await c.query('select at, kind, ua, detail from boot_beacons order by at desc limit 1');
+    return { last24h: r.rows.reduce((a, x) => a + x.n, 0), byKind: Object.fromEntries(r.rows.map((x) => [x.kind, x.n])), newest: last.rows[0] || null, writes: bootBeaconWrites };
+  } catch (e) {
+    return { error: 'unreadable', detail: dbErrorCode(e), writes: bootBeaconWrites };
+  } finally { try { if (c) c.release(); } catch { /* a released client is not an error */ } }
+}
 async function durablePath(name, mem) {
   const out = Object.assign({}, mem);
   let stored = null;
@@ -4142,6 +4168,22 @@ async function durablePath(name, mem) {
   out.readAt = new Date().toISOString();
   return out;
 }
+  /* #1660 THE PATH THAT DOES NOT DEPEND ON THE APP. This is the one endpoint a page can reach when the bundle never parsed, WebGL
+     never existed, or the module threw on the first line: the inline script posts here with sendBeacon, before anything else runs.
+     It answers 200 and records what failed. No auth, because a page that cannot boot has no token, and no player id, because it
+     has no player. Rate-limited per address so a broken loop cannot fill the table. */
+  if (req.method === 'POST' && url.pathname === '/api/boot-beacon') {
+    let b = {};
+    try { b = await readBody(req); } catch { b = {}; }
+    const kind = String((b && b.kind) || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+    if (!kind) return send(res, 400, { error: 'kind is required' });
+    if (!bucket(bootBeaconBucket, clientIp(req), Date.now(), 30, 300)) return send(res, 200, { ok: true, recorded: false });
+    const ua = String((b && b.ua) || req.headers['user-agent'] || '').slice(0, 200);
+    const detail = String((b && b.detail) || '').slice(0, 200);
+    const screen = String((b && b.screen) || '').slice(0, 20);
+    store.recordBootBeacon(kind, ua, detail, screen).then(() => { bootBeaconWrites.ok++; }).catch((err) => { bootBeaconWrites.failed++; bootBeaconWrites.lastError = String(describe(err)).slice(0, 160); });
+    return send(res, 200, { ok: true, recorded: true });
+  }
   if (req.method === 'GET' && url.pathname === '/api/health') {
     legacyCounter.sweep(); /* #243 the same 24 h window, now with a per-player count behind it */
     /* #1449 AN ENDPOINT THAT SAYS WHETHER THE APP IS ALIVE MUST NOT BE THE ONE THAT HANGS. One bounded `SELECT 1` decides the status
@@ -4161,7 +4203,7 @@ async function durablePath(name, mem) {
     /* #1510 asked once per health read: the aggregate is a seven-day query, and a health route that is read every few seconds must not
        pay for it more than once per cache window */
     const clientPerfState = await (async () => { const nowMs = Date.now(); if (perfCache.at && nowMs - perfCache.at < 60000) return perfCache.v; const v = await store.clientPerfSummary().catch(() => null); perfCache.at = nowMs; perfCache.v = v; return v; })();
-    const shared = { build: BUILD_INFO, mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, funnelWrites, db, uptimeSeconds: Math.round(process.uptime()), startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(), presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: await durablePath('prune', pruneState), dbPruneNote: pruneNote(pruneState), dbBackup: await durablePath('backup', backupState), ipHashWrites, shareViewWrites, joinRefusalWrites, dbSweep: await durablePath('sweep', sweepState), /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, voiceUsage: { month: lkUsage.month, seconds: Math.round(lkSeconds()), source: lkUsage.source, readAt: lkUsage.readAt }, /* #1510 the only number about a real phone that exists: the median of the sessions' medians over seven days */ clientPerf: clientPerfState, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
+    const shared = { build: BUILD_INFO, bootBeacons: await bootBeaconHealth(), mergesWithoutGreenSuite: MERGE_AUDIT, rejects, joinRefused, funnelWrites, db, uptimeSeconds: Math.round(process.uptime()), startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(), presence: presence.health(), resAfterSent: RES_AFTER_SENT, storage: store.kind, db_tls: tlsMode(process.env), dbPrune: await durablePath('prune', pruneState), dbPruneNote: pruneNote(pruneState), dbBackup: await durablePath('backup', backupState), ipHashWrites, shareViewWrites, joinRefusalWrites, dbSweep: await durablePath('sweep', sweepState), /* #1441 both scheduled paths, each with its own clock */ /* #1438 the database connection's TLS mode, always present and never ambiguous - the mode only, no host, issuer or certificate */ voice: VOICE_ENABLED, voiceTransport: VOICE_TRANSPORT, voiceMinutes: lkMinutes(), voiceMinuteCap: LK_MINUTE_CAP, voiceUsage: { month: lkUsage.month, seconds: Math.round(lkSeconds()), source: lkUsage.source, readAt: lkUsage.readAt }, /* #1510 the only number about a real phone that exists: the median of the sessions' medians over seven days */ clientPerf: clientPerfState, social: SOCIAL, pairVoice: PAIR_VOICE, dmRetentionDays: SOCIAL || dmPurgeState.active ? DM_RETENTION_DAYS : null, dmPurge: SOCIAL || dmPurgeState.active ? dmPurgeState : null, voiceMax: VOICE_MAX, legacyMode: LEGACY_MODE, legacyCollects, keptDayWriteFailed: dayWriteFailed, ...legacyCounter.report() };
     if (!db.ok) {
       return send(res, healthStatus(db), { ok: false, ...shared, unmarkedQaNamed: null, note: 'the database did not answer inside the budget; every field above is served from memory, and unmarkedQaNamed is the only one that needs the database, so it is null rather than guessed' });
     }
