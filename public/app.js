@@ -1119,6 +1119,16 @@ function metres(n) { return Math.round(n) + '\u00a0m'; }
    is 2 lines / 56 px; at 320 the tallest card clears Run by 8 px and the pad by 38 px (rig tallname320.js, frame
    /downloads/tallname-mumbai-320.png). */
 /* the distance the card counts down, from the player to the landmark of the city they are standing in */
+/* what the current objective is called, for the one line that names it */
+function targetLineName() {
+  try {
+    const step = missionStep();
+    if (step === 'stamp') return state._lmName;
+    if (step === 'collect') return 'the gem';
+    if (step === 'traveler') return 'the traveler';
+    return null;
+  } catch (e) { return null; }
+}
 function metresToLandmark() {
   try {
     if (!player) return null;
@@ -5874,6 +5884,33 @@ function loop(t) {
      step while the card is still on screen. Redrawn only when the step actually changes, so a card that is not up costs one
      hidden check. */
   { const el = $('landmark-arrival'); if (el && !el.hidden) { const st = missionStep(); if (state._cardStep !== st) { state._cardStep = st; try { syncCardNext(); } catch (e) { /* a line must never break a frame */ } } } }
+  /* #1640 THE CARD COMES BACK WHEN THE PLAYER STOPS AGAIN, AND ONLY THEN. The card retires on the first movement, which is right
+     for a player walking fine: the spire getting bigger is the acknowledgement. But the shape of getting stuck is three steps, a
+     look around, and standing still again - and for that player the card used to be gone for good. It returns with the countdown
+     after six seconds of standing still while the target is still more than six metres away, and it leaves again the moment they
+     move. Nothing is on screen for a player who is walking, which is the rule he set when he turned the objective pill off. */
+  if (player && !player.moving && state.stage === 'play' && state._mvSeen) {
+    /* SIX SECONDS OF CLOCK, NOT SIX FRAMES: the first version of this counted frames, so it fired in a tenth of a second at 60fps */
+    if (!state._stopAt) state._stopAt = Date.now();
+    if (Date.now() - state._stopAt >= 6000 && !state._stopShown) {
+      state._stopShown = true;
+      try {
+        const el = moveHintEl();
+        const d = metresToLandmark();
+        if (el && el.hidden && d != null && d > 3) {
+          const bEl = el.querySelector('b');
+          /* THE LINE NAMES WHAT THE PLAYER IS HEADING FOR. Measured with the guards logged: after one short walk the mission step
+             had moved to collect and missionTarget() pointed at a gem 4 m away, so a six-metre threshold never fired and the
+             name would have been the spire anyway. The threshold is three metres and the name comes from the step, with the
+             distance from that same target. */
+          const line = moveHintEscalation(targetLineName(), d);
+          if (bEl && line) bEl.textContent = line;
+          el.hidden = false; syncTextSlot();
+          moveHintWant = true; moveHintTried = false;
+        }
+      } catch (e) { /* a hint never fails a frame */ }
+    }
+  } else { state._stopAt = 0; state._stopShown = false; }
   if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff();
     /* #511 arm the fallback's clock on the MOVEMENT EDGE. It used to be armed inside syncFirstGoal, which is only called
        when a rounded metre of distance changes - so a player who took one step and stopped could cross no boundary, the
