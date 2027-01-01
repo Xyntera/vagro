@@ -17,7 +17,7 @@ const lines = app.split('\n');
 test('the countdown stops for the two states where the number cannot change', () => {
   const tick = lines.findIndex((l) => l.includes('if (!el2 || el2.hidden'));
   assert.ok(tick > -1, 'the tick is still there');
-  assert.match(lines[tick], /player\.moving/, 'and it stops on moving now: ' + lines[tick].trim());
+  assert.match(lines[tick], /!player \|\| player\.moving/, 'and it stops on moving now, with the null guard #1186 added for the same variable: ' + lines[tick].trim());
   assert.ok(!/_mvSeen/.test(lines[tick]), 'not on "has moved ever", which is what killed it at the first step');
 });
 
