@@ -5,55 +5,125 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Ember - launch a coin on X Layer</title>
 <style>
-  :root { --bg:#0d0b0a; --card:#17130f; --line:#2a221c; --text:#f3ece5; --dim:#a08e80; --hot:#ff7a2f; }
+  :root {
+    --bg:#07090b; --ink:#f6f1ea; --dim:#8d8579; --line:#1d1f22; --line-soft:#141619;
+    --hot:#ff7a1f; --gold:#f3d9a4; --mint:#6affd0;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    --sans:ui-sans-serif,-apple-system,"SF Pro Display","Segoe UI",Inter,system-ui,sans-serif;
+  }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 ui-sans-serif,system-ui,sans-serif; }
-  header { display:flex; align-items:center; gap:14px; padding:16px 24px; border-bottom:1px solid var(--line); }
-  header h1 { font-size:18px; margin:0; }
+  html,body { margin:0; background:var(--bg); color:var(--ink); }
+  body { font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; }
+  body::before {
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:radial-gradient(900px 480px at 78% -12%, rgba(255,122,31,.10), transparent 62%),
+               radial-gradient(700px 420px at 8% 4%, rgba(243,217,164,.05), transparent 60%);
+  }
+  .wrap { position:relative; z-index:1; }
+  header { display:flex; align-items:center; gap:14px; padding:20px 32px; }
+  header .mark { font-family:var(--serif); font-size:19px; letter-spacing:-.02em; }
+  header .tag { color:var(--dim); font-size:12.5px; letter-spacing:.02em; }
   header .spacer { flex:1; }
-  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--text);
-           padding:8px 13px; border-radius:8px; cursor:pointer; }
-  button.primary { background:var(--hot); border-color:var(--hot); color:#1a0d05; font-weight:600; }
-  button:disabled { opacity:.45; cursor:not-allowed; }
-  main { max-width:1100px; margin:0 auto; padding:22px; display:grid; gap:22px; }
-  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
-  h2 { font-size:13px; margin:0 0 14px; color:var(--dim); font-weight:600; letter-spacing:.06em; text-transform:uppercase; }
-  .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
-  label { display:grid; gap:6px; font-size:13px; color:var(--dim); }
-  input, select { font:inherit; background:#0f0c0a; color:var(--text); border:1px solid var(--line);
-                  border-radius:8px; padding:9px 10px; width:100%; }
+  button { font:inherit; border:1px solid var(--line); background:transparent; color:var(--ink);
+           padding:10px 16px; border-radius:999px; cursor:pointer; transition:border-color .15s, background .15s, color .15s; }
+  button:hover:not(:disabled) { border-color:#33373c; }
+  button.primary { background:var(--hot); border-color:var(--hot); color:#150a02; font-weight:600; }
+  button.primary:hover:not(:disabled) { background:#ff8a3a; border-color:#ff8a3a; }
+  button:disabled { opacity:.38; cursor:not-allowed; }
+  main { max-width:1140px; margin:0 auto; padding:0 32px 90px; }
+
+  .hero { padding:64px 0 44px; border-bottom:1px solid var(--line); }
+  .hero .eyebrow { color:var(--hot); font-size:11.5px; letter-spacing:.22em; text-transform:uppercase; }
+  .hero h1 { font-family:var(--serif); font-weight:400; font-size:clamp(38px,6vw,68px); line-height:1.02;
+             letter-spacing:-.035em; margin:16px 0 0; max-width:15ch; }
+  .hero p { color:var(--dim); max-width:52ch; margin:18px 0 0; font-size:15.5px; }
+  .hero .actions { display:flex; gap:10px; margin-top:26px; flex-wrap:wrap; }
+  .hero .facts { display:flex; gap:34px; margin-top:40px; flex-wrap:wrap; }
+  .hero .facts div { font-size:12px; color:var(--dim); letter-spacing:.02em; }
+  .hero .facts b { display:block; font-family:var(--serif); font-size:22px; color:var(--ink); letter-spacing:-.02em; }
+
+  .block { padding:44px 0; border-bottom:1px solid var(--line); }
+  .block:last-child { border-bottom:0; }
+  .block h2 { font-size:11.5px; letter-spacing:.2em; text-transform:uppercase; color:var(--dim);
+              font-weight:600; margin:0 0 26px; }
+
+  .fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:22px 26px; }
+  label { display:grid; gap:8px; font-size:11.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); }
+  input, select { font:inherit; font-size:15px; letter-spacing:normal; text-transform:none;
+                  background:transparent; color:var(--ink); border:0; border-bottom:1px solid var(--line);
+                  border-radius:0; padding:8px 0; width:100%; }
+  input:focus, select:focus { outline:none; border-bottom-color:var(--hot); }
+  select option { background:#0b0d10; }
+  .note { color:var(--dim); font-size:13px; max-width:62ch; margin:26px 0 0; }
+  .launch-row { display:flex; gap:14px; align-items:center; margin-top:26px; flex-wrap:wrap; }
   .hint { color:var(--dim); font-size:12.5px; }
-  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; color:var(--dim); }
-  .coin { border:1px solid var(--line); border-radius:10px; padding:14px; display:grid; gap:10px; }
-  .coin .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
-  .coin .sym { font-weight:600; font-size:16px; }
-  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
-  .kv { font-size:13px; } .kv b { display:block; font-weight:600; font-size:14px; }
-  .quote { display:grid; gap:7px; margin-top:14px; padding-top:14px; border-top:1px solid var(--line); }
-  .quote .line { display:flex; justify-content:space-between; gap:12px; }
-  .warn { color:var(--hot); }
-  .pill { border:1px solid var(--line); border-radius:999px; padding:2px 9px; font-size:12px; color:var(--dim); }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; color:var(--dim); letter-spacing:.01em; }
+
+  .coin { border-top:1px solid var(--line); padding:30px 0; display:grid; gap:18px; }
+  .coin .top { display:flex; justify-content:space-between; align-items:flex-start; gap:24px; flex-wrap:wrap; }
+  .coin .sym { font-family:var(--serif); font-size:30px; letter-spacing:-.03em; line-height:1; }
+  .coin .price { text-align:right; }
+  .coin .price b { font-family:var(--serif); font-size:24px; letter-spacing:-.02em; display:block; }
+  .coin .figures { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:20px; }
+  .kv { font-size:11.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); }
+  .kv b { display:block; font-family:var(--serif); font-size:19px; letter-spacing:-.02em; color:var(--ink);
+          text-transform:none; letter-spacing:-.01em; margin-bottom:4px; }
+  .stale { color:var(--hot); font-size:13px; max-width:70ch; margin:0; }
+  .coin .row-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .coin a { color:var(--dim); text-decoration:none; border-bottom:1px solid var(--line); }
+  .coin a:hover { color:var(--ink); border-bottom-color:var(--hot); }
+  .disclaimer { color:var(--dim); font-size:12.5px; max-width:74ch; margin:0; }
+
+  .sheet { border:1px solid var(--line); border-radius:14px; padding:22px; display:grid; gap:18px;
+           background:linear-gradient(180deg, rgba(255,255,255,.02), transparent 60%); }
+  .sheet .fields { gap:18px; }
+  .quote { display:grid; gap:0; }
+  .quote .line { display:flex; justify-content:space-between; gap:16px; padding:11px 0; border-bottom:1px solid var(--line-soft); }
+  .quote .line:last-child { border-bottom:0; }
+  .quote .line span { color:var(--dim); font-size:13px; }
+  .quote .line b { font-variant-numeric:tabular-nums; font-weight:600; }
+  .buy-row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .pill { border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:11px;
+          letter-spacing:.1em; text-transform:uppercase; color:var(--dim); }
+  .pill.fresh { border-color:#3a2a18; color:var(--gold); }
 </style>
 </head>
 <body>
+
+
+<div class="wrap">
 <header>
-  <h1>Ember</h1>
-  <span class="hint">launch a coin on X Layer</span>
-  <div class="spacer"></div>
+  <span class="mark">Ember</span>
+  <span class="tag">launch a coin on X Layer</span>
+  <span class="spacer"></span>
   <span id="wallet" class="hint">not connected</span>
   <button id="connect">Connect wallet</button>
 </header>
 
 <main>
-  <section>
-    <h2>Launch a coin</h2>
-    <div class="row">
+  <section class="hero">
+    <div class="eyebrow">Uniswap v4 &middot; X Layer</div>
+    <h1>A coin, a pool, and liquidity nobody can pull.</h1>
+    <p>One transaction creates the token, opens its market against OKB and locks the seed in a position no
+       one can withdraw, including us. The pool fee is the creator's, and anyone can send them the claim.</p>
+    <div class="actions">
+      <button class="primary" onclick="document.getElementById('launch-block').scrollIntoView({behavior:'smooth'})">Launch a coin</button>
+      <button onclick="document.getElementById('coins-block').scrollIntoView({behavior:'smooth'})">See the launches</button>
+    </div>
+    <div class="facts">
+      <div><b>3%</b>pool fee, the creator's</div>
+      <div><b>0</b>protocol fee</div>
+      <div><b>Locked</b>the seed, for good</div>
+    </div>
+  </section>
+
+  <section class="block" id="launch-block">
+    <h2>Launch</h2>
+    <div class="fields">
       <label>Name <input id="f-name" placeholder="Ember" /></label>
       <label>Symbol <input id="f-symbol" placeholder="EMBER" /></label>
       <label>Supply <input id="f-supply" value="1000000000" /></label>
-    </div>
-    <div class="row" style="margin-top:12px">
       <label>Logo / description link <input id="f-uri" placeholder="https://..." /></label>
       <label>Opening FDV, in OKB <input id="f-fdv" value="10" /></label>
       <label>Fee tier
@@ -65,22 +135,21 @@
       </label>
       <label>Share of supply seeded <input id="f-seedpct" value="100" /></label>
     </div>
-    <p class="hint" style="margin:14px 0 0">
-      One transaction: the coin, its Uniswap v4 pool against OKB, and one locked position holding the seeded
-      supply. The pool fee is what you earn, because your position is the pool's first liquidity. The seed
-      cannot be withdrawn afterwards, by anyone, including us.
-    </p>
-    <div style="margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+    <p class="note">The seeded supply goes into one position that runs from the opening price down, and it is
+      never withdrawable. Whatever you do not seed stays with you. The pool fee is what you earn, because your
+      position is the pool's first liquidity.</p>
+    <div class="launch-row">
       <button class="primary" id="launch">Launch</button>
       <span class="hint" id="launch-status"></span>
     </div>
   </section>
 
-  <section>
+  <section class="block" id="coins-block">
     <h2>Launches</h2>
-    <div id="coins" style="display:grid; gap:12px"><p class="hint">Connect a wallet to read the launches.</p></div>
+    <div id="coins"><p class="hint">Reading the chain...</p></div>
   </section>
 </main>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.2/dist/ethers.umd.min.js"></script>
 <script>
@@ -98,7 +167,7 @@ const C = {
 };
 
 const LAUNCHPAD = [
-  'function launch((string,string,uint256,string,uint24,int24,uint256,uint256,uint16,address,address)) returns (address,bytes32)',
+  'function launch((string name,string symbol,uint256 supply,string contractURI,uint24 fee,int24 tickSpacing,uint256 seedTokens,uint256 openingFdv,uint16 taxBps,address taxRecipient,address feeRecipient)) returns (address,bytes32)',
   'function launchCount() view returns (uint256)',
   'function launchAt(uint256) view returns ((address token,address creator,address feeRecipient,bytes32 poolId,uint24 fee,uint16 taxBps,uint256 supply,uint256 seeded,uint256 openingFdv,int24 tickLower,int24 tickUpper,uint64 launchedAt))',
 ];
@@ -220,40 +289,38 @@ async function loadLaunches() {
           <div class="sym">${sym}</div>
           <div class="mono">${l.token}</div>
         </div>
-        <div style="text-align:right">
-          <div class="kv"><b>${fmt(priceOkb, 10)} OKB</b>per token</div>
-          <div class="hint">${moved >= 0 ? '+' : ''}${fmt(moved, 1)}% from the opening price</div>
+        <div class="price">
+          <b>${fmt(priceOkb, 10)} OKB</b>
+          <span class="hint">per token &middot; ${moved >= 0 ? '+' : ''}${fmt(moved, 1)}% from the opening</span>
         </div>
       </div>
-      <div class="grid2">
+      <div class="figures">
         <div class="kv"><b>${Number(l.fee) / 10000}%</b>pool fee, all of it the creator's</div>
-        <div class="kv"><b>${fmt(Number(feesOkb) / 1e18, 6)} OKB</b>fees waiting to claim</div>
+        <div class="kv"><b>${fmt(Number(feesOkb) / 1e18, 6)} OKB</b>fees waiting</div>
         <div class="kv"><b>${fmt(Number(feesToken) / 1e18, 2)} ${sym}</b>token-side fees waiting</div>
-        <div class="kv"><b>${ageMin}m</b>since launch <span class="pill">${fresh ? 'new pool' : 'open'}</span></div>
+        <div class="kv"><b>${ageMin}m</b>since launch <span class="pill ${fresh ? 'fresh' : ''}">${fresh ? 'new pool' : 'open'}</span></div>
       </div>
-      ${fresh ? `<p class="hint warn" style="margin:0">This pool is ${ageMin} minutes old. A launch can be bought
-        in its first block, so the price you see may already be someone else's entry, not the opening.</p>` : ''}
-      <div style="display:flex; gap:8px; flex-wrap:wrap">
-        <button data-token="${l.token}" data-sym="${sym}" data-fee="${l.fee}" data-pool="${l.poolId}" class="trade">Trade</button>
-        <button data-pool="${l.poolId}" data-sym="${sym}" class="claim" ${claim.disabled ? 'disabled' : ''}>${claim.label}</button>
-        <a class="hint" style="align-self:center" target="_blank" rel="noreferrer"
-           href="${C.explorer}/address/${l.token}">explorer</a>
+      ${fresh ? `<p class="stale">This pool is ${ageMin} minutes old. A launch can be bought in its first block,
+        so the price you see may already be someone else's entry, not the opening.</p>` : ''}
+      <div class="row-actions">
+        <button class="trade" data-token="${l.token}" data-sym="${sym}" data-fee="${l.fee}" data-pool="${l.poolId}">Trade</button>
+        <button class="claim" data-pool="${l.poolId}" data-sym="${sym}" ${claim.disabled ? 'disabled' : ''}>${claim.label}</button>
+        <a target="_blank" rel="noreferrer" href="${C.explorer}/address/${l.token}">explorer</a>
       </div>
-      <p class="hint" style="margin:0">Claiming is public: anyone can send it, and the fees only ever go to
-        the creator's fee address. You do not need to be the creator, and the creator does not need to sign
-        as the fee recipient.</p>
-      <div class="quote" data-panel="${l.token}" hidden>
-        <div class="row">
+      <p class="disclaimer">Claiming is public: anyone can send it, and the fees only ever go to the creator's
+        fee address. You do not need to be the creator, and the creator does not need to sign as the fee recipient.</p>
+      <div class="sheet" data-panel="${l.token}" hidden>
+        <div class="fields">
           <label>You pay, in OKB <input class="amount" value="0.01" /></label>
           <label>Slippage % <input class="slip" value="1" /></label>
         </div>
         <div class="quote">
           <div class="line"><span>You receive</span><b class="q-out">-</b></div>
-          <div class="line"><span>Pool fee (already in the quote)</span><b class="q-fee">-</b></div>
-          <div class="line"><span>Price impact (fee excluded)</span><b class="q-impact">-</b></div>
+          <div class="line"><span>Pool fee, already in the quote</span><b class="q-fee">-</b></div>
+          <div class="line"><span>Price impact, fee excluded</span><b class="q-impact">-</b></div>
           <div class="line"><span>Minimum received</span><b class="q-min">-</b></div>
         </div>
-        <div style="margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+        <div class="buy-row">
           <button class="primary buy">Swap</button>
           <span class="hint buy-status"></span>
         </div>
@@ -267,7 +334,7 @@ async function loadLaunches() {
 
 function toggleTrade(btn) {
   const card = btn.closest('.coin');
-  const panel = card.querySelector('.quote');
+  const panel = card.querySelector('.sheet');
   panel.hidden = !panel.hidden;
   // The launch record does not store the pool's tick spacing; the factory only allows these tiers.
   const fee = Number(btn.dataset.fee);
@@ -338,6 +405,7 @@ async function claim(btn) {
     btn.disabled = true;
     btn.textContent = 'confirm in your wallet...';
     const tx = await locker.claim(btn.dataset.pool);
+    if (!tx) throw new Error('no transaction returned');
     btn.textContent = 'sent ' + tx.hash.slice(0, 10) + '...';
     await tx.wait();
     await loadLaunches();
