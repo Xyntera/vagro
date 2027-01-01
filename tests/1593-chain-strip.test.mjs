@@ -35,7 +35,7 @@ function runStrip(chain) {
 
 const chain = {
   chainId: 1952, chainName: 'X Layer testnet', explorer: 'https://explorer.test',
-  contracts: {}, token: { address: '0x3d94a1ec5a93fe519f14a9c66f9bfa3cf35d675d', symbol: 'VAGRO', chainName: 'X Layer mainnet', launcher: 'https://xeno.cash/token/0x3d94' },
+  contracts: {}, token: { address: '0x5e8c57ab8dcd6aa95201e294853e8b718293e3a1', symbol: 'VAGRO', chainName: 'X Layer mainnet', launcher: 'https://xeno.cash/token/0x5e8c' },
 };
 
 test('the strip scopes the mainnet claim to the token', () => {
