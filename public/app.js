@@ -1119,6 +1119,16 @@ function metres(n) { return Math.round(n) + '\u00a0m'; }
    is 2 lines / 56 px; at 320 the tallest card clears Run by 8 px and the pad by 38 px (rig tallname320.js, frame
    /downloads/tallname-mumbai-320.png). */
 /* the distance the card counts down, from the player to the landmark of the city they are standing in */
+/* what the current objective is called, for the one line that names it */
+function targetLineName() {
+  try {
+    const step = missionStep();
+    if (step === 'stamp') return state._lmName;
+    if (step === 'collect') return 'the gem';
+    if (step === 'traveler') return 'the traveler';
+    return null;
+  } catch (e) { return null; }
+}
 function metresToLandmark() {
   try {
     if (!player) return null;
@@ -5883,14 +5893,17 @@ function loop(t) {
     /* SIX SECONDS OF CLOCK, NOT SIX FRAMES: the first version of this counted frames, so it fired in a tenth of a second at 60fps */
     if (!state._stopAt) state._stopAt = Date.now();
     if (Date.now() - state._stopAt >= 6000 && !state._stopShown) {
-      try { console.log('DBG stop', JSON.stringify({ mv: !!state._mvSeen, mvng: player && player.moving, stage: state.stage, hidden: moveHintEl() && moveHintEl().hidden, d: metresToLandmark(), step: missionStep(), lm: state._lmName })); } catch (e) {}
       state._stopShown = true;
       try {
         const el = moveHintEl();
         const d = metresToLandmark();
-        if (el && el.hidden && d != null && d > 6 && missionStep() === 'stamp') {
+        if (el && el.hidden && d != null && d > 3) {
           const bEl = el.querySelector('b');
-          const line = moveHintEscalation(state._lmName, d);
+          /* THE LINE NAMES WHAT THE PLAYER IS HEADING FOR. Measured with the guards logged: after one short walk the mission step
+             had moved to collect and missionTarget() pointed at a gem 4 m away, so a six-metre threshold never fired and the
+             name would have been the spire anyway. The threshold is three metres and the name comes from the step, with the
+             distance from that same target. */
+          const line = moveHintEscalation(targetLineName(), d);
           if (bEl && line) bEl.textContent = line;
           el.hidden = false; syncTextSlot();
           moveHintWant = true; moveHintTried = false;
