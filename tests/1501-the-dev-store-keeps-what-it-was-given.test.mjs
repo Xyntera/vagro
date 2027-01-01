@@ -15,33 +15,27 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { localServer } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 8941 + (process.pid % 20);
+/* #1616 the port comes from the boot line, not from the pid, and each store file is a temp file in a directory of its own */
 
-test('a store file without districts keeps the players and the voice figure it does have', async () => {
+test('a store file without districts keeps the players and the voice figure it does have', async (t) => {
   const month = new Date().toISOString().slice(0, 7);
-  const DATA = '/tmp/lw-1501-a-' + process.pid + '.json';
+  const DATA = path.join(fs.mkdtempSync(path.join(tmpdir(), 'lw-1501-a-')), 'world.json');
   fs.writeFileSync(DATA, JSON.stringify({ players: {}, voiceUsage: { [month]: 600 } }));
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false', VOICE_TRANSPORT: 'livekit' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + PORT;
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the server started on a file that has no districts key');
+  const env = Object.assign({}, process.env, { DATA_FILE: DATA, PGSSL: 'false', VOICE_TRANSPORT: 'livekit'  });
+  const B = await localServer(t, { env });
     let minutes = null;
     for (let i = 0; i < 40; i++) { const h = await fetch(B + '/api/health').then((r) => r.json()); minutes = h.voiceMinutes; if (Number(minutes) >= 10) break; await new Promise((r) => setTimeout(r, 200)); }
     assert.equal(Number(minutes), 10, 'the voice figure in a file without districts is read, not discarded: ' + minutes);
-  } finally { cleanup(); }
 });
 
-test('a store file that cannot be parsed stops the server and names the file', async () => {
-  const DATA = '/tmp/lw-1501-b-' + process.pid + '.json';
+test('a store file that cannot be parsed stops the server and names the file', async (t) => {
+  const DATA = path.join(fs.mkdtempSync(path.join(tmpdir(), 'lw-1501-b-')), 'world.json');
   fs.writeFileSync(DATA, '{ this is not json');
-  const env = Object.assign({}, process.env, { PORT: String(PORT + 1), DATA_FILE: DATA, PGSSL: 'false' });
+  const env = Object.assign({}, process.env, { PORT: '0', DATA_FILE: DATA, PGSSL: 'false' });
   delete env.DATABASE_URL;
   const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let err = '';

@@ -20,25 +20,21 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { localServerDetailed } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 8991 + (process.pid % 15);
-const DATA = '/tmp/lk-1505-' + process.pid + '.json';
+/* #1616 the server picks its own port and the helper reads it back from the boot line, so two runs of this file cannot collide */
+const DATA = path.join(fs.mkdtempSync(path.join(tmpdir(), 'lk-1505-')), 'world.json');
 const J = { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1', 'accept-language': 'en-IN' };
 
-const boot = async (port) => {
-  const env = Object.assign({}, process.env, { PORT: String(port), DATA_FILE: DATA, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '6000', TRAVEL_TTL_SECONDS: '2' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  srv.on('exit', (c) => { if (c) console.log('[boot] server on ' + port + ' exited ' + c); });
-  const B = 'http://127.0.0.1:' + port;
-  let up = false;
-  for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-  return { B, srv, up };
+const boot = async (t) => {
+  const r = await localServerDetailed(t, { env: { DATA_FILE: DATA, PGSSL: 'false', TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '6000', TRAVEL_TTL_SECONDS: '2' } });
+  return { B: r.base, srv: r.child, up: true };
 };
 
-test('a city change is a journey the server issues, and every condition is enforced', async () => {
-  const first = await boot(PORT);
+test('a city change is a journey the server issues, and every condition is enforced', async (t) => {
+  const first = await boot(t);
   const cleanup = () => { try { first.srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
   try {
     const B = first.B;

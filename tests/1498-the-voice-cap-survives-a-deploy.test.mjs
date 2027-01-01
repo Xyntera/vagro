@@ -26,24 +26,20 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { localServer } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 8921 + (process.pid % 20);
-const DATA = '/tmp/lk-1498-' + process.pid + '.json';
+/* #1616 the servers pick their own ports and the helper reads each one back from its boot line, so two runs of this file cannot
+   collide. The store file is a temp file in a directory of its own rather than a name built from the pid. */
+const DATA = path.join(fs.mkdtempSync(path.join(tmpdir(), 'lk-1498-')), 'world.json');
 
-test('the month\'s voice minutes are read from the store at boot, so a restart keeps them', async () => {
+test('the month\'s voice minutes are read from the store at boot, so a restart keeps them', async (t) => {
   const month = new Date().toISOString().slice(0, 7);
   /* a valid store file: players AND districts, or the loader discards everything else in it */
   fs.writeFileSync(DATA, JSON.stringify({ players: {}, districts: {}, voiceUsage: { [month]: 600 } }));
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false', VOICE_TRANSPORT: 'livekit' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + PORT;
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the server started');
+  const env = Object.assign({}, process.env, { DATA_FILE: DATA, PGSSL: 'false', VOICE_TRANSPORT: 'livekit'  });
+  const B = await localServer(t, { env });
     let minutes = null;
     for (let i = 0; i < 40; i++) { const h = await fetch(B + '/api/health').then((r) => r.json()); minutes = h.voiceMinutes; if (Number(minutes) >= 10) break; await new Promise((r) => setTimeout(r, 200)); }
     assert.equal(Number(minutes), 10, '600 seconds seeded in the store reads as 10 minutes after a restart: ' + minutes);
@@ -51,24 +47,16 @@ test('the month\'s voice minutes are read from the store at boot, so a restart k
     assert.equal(h.voiceUsage && h.voiceUsage.source, 'store', 'the figure names the store as its source, so a durable zero is distinguishable from a memory zero: ' + JSON.stringify(h.voiceUsage));
     assert.equal(Number(h.voiceUsage && h.voiceUsage.seconds), 600, 'the seconds behind the minutes are the stored ones: ' + JSON.stringify(h.voiceUsage));
     assert.equal(h.voiceUsage && h.voiceUsage.month, month, 'the figure names its month: ' + JSON.stringify(h.voiceUsage));
-  } finally { cleanup(); }
 });
 
 /* #1500 AN UNKNOWN SPEND IS THE MAXIMUM. A read that fails must not leave the cap enforcing against zero - that is the deploy hole with a
    different door. The dev store answers a present-but-not-a-number row by throwing, which is the shape of a real read failure, so this
    drives the fail-closed path rather than a hook that pretends to fail. */
-test('a month figure that cannot be read refuses voice at the cap instead of lifting it', async () => {
+test('a month figure that cannot be read refuses voice at the cap instead of lifting it', async (t) => {
   const month = new Date().toISOString().slice(0, 7);
   fs.writeFileSync(DATA, JSON.stringify({ players: {}, districts: {}, voiceUsage: { [month]: 'corrupt' } }));
-  const env = Object.assign({}, process.env, { PORT: String(PORT + 1), DATA_FILE: DATA, PGSSL: 'false', VOICE_TRANSPORT: 'livekit' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + (PORT + 1);
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the server started');
+  const env = Object.assign({}, process.env, { DATA_FILE: DATA, PGSSL: 'false', VOICE_TRANSPORT: 'livekit' });
+  const B = await localServer(t, { env });
     let h = null;
     for (let i = 0; i < 40; i++) {
       h = await fetch(B + '/api/health').then((r) => r.json());
@@ -77,5 +65,4 @@ test('a month figure that cannot be read refuses voice at the cap instead of lif
     }
     assert.equal(h.voiceUsage && h.voiceUsage.source, 'unknown', 'a failed read is recorded as unknown, not as zero: ' + JSON.stringify(h.voiceUsage));
     assert.equal(Number(h.voiceMinutes), Number(h.voiceMinuteCap), 'the cap is in force at its own value while the month figure is unknown: ' + h.voiceMinutes + ' vs ' + h.voiceMinuteCap);
-  } finally { cleanup(); }
 });
