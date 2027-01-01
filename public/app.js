@@ -208,7 +208,7 @@ import { OUTFITS } from '/outfits.js';
 import { eventsStatus, EVENTS_LOAD_ERROR, EVENTS_EMPTY, EVENTS_NO_STAGE, EVENTS_BOARD_EMPTY, EVENTS_BOARD_ERROR } from '/events-states.js';
 import { parseMeetLink, meetLinkUrl, MEET_SPOT } from '/meet-link.js'; // #49 meet at the landmark: deep link + copy button
 import { pruneSmallShadowCasters } from '/shadow-gate.js'; // #130 perf: tiny props stop paying the sun shadow pass
-import { shapeStick, stepRunHold, jumpDecision, jumpFromClick, jumpHopActive, RUN_ARM_MS } from '/touch-feel.js'; // #172 stick curve, Run arming, jump buffer
+import { shapeStick, stepRunHold, jumpDecision, jumpFromClick, jumpHopActive, RUN_ARM_MS, padBackAtRest } from '/touch-feel.js'; // #172 stick curve, Run arming, jump buffer
 import { watchHelpControls, helpUsesTouch } from '/help-controls.js'; // #179 Help copy: pointer coarse / maxTouchPoints, not the user agent
 watchHelpControls(typeof document !== 'undefined' ? document.documentElement : null);
 
@@ -5922,6 +5922,14 @@ function loop(t) {
   if (player && !player.moving && state.stage === 'play' && state._mvSeen) {
     /* SIX SECONDS OF CLOCK, NOT SIX FRAMES: the first version of this counted frames, so it fired in a tenth of a second at 60fps */
     if (!state._stopAt) state._stopAt = Date.now();
+    /* THE PAD COMES BACK WHEN HE STOPS, two seconds in. The cue left for good on the first walk, so a player who stopped
+       had a card saying "You are here. Pick it up." and nothing on screen where the control had been. It is a cue and not
+       the stick (pointer-events: none) - the throw still starts wherever his thumb lands - so bringing it back gives him
+       the place to put his thumb without moving it under his finger. */
+    if (!state._padBack && padBackAtRest(state._stopAt, Date.now(), false)) {
+      state._padBack = true;
+      const _pc = document.getElementById('thumb-cue'); if (_pc) _pc.hidden = false;
+    }
     if (Date.now() - state._stopAt >= 6000 && !state._stopShown) {
       state._stopShown = true;
       try {
@@ -5940,14 +5948,14 @@ function loop(t) {
         }
       } catch (e) { /* a hint never fails a frame */ }
     }
-  } else { state._stopAt = 0; state._stopShown = false; }
+  } else { state._stopAt = 0; state._stopShown = false; state._padBack = false; }
   if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff();
     /* #511 arm the fallback's clock on the MOVEMENT EDGE. It used to be armed inside syncFirstGoal, which is only called
        when a rounded metre of distance changes - so a player who took one step and stopped could cross no boundary, the
        function was never called again, and the clock never started. Measured live in the hub: entry 2, both before the
        player had moved, then nothing, and the nudge that exists for exactly that player never fired. This is the one event
        that is guaranteed to happen once, and it is the event the nudge is about. */
-    if (state._fgT0 == null && !(state._collected || 0) && !state._fgStamp) { state._fgT0 = Date.now(); _fgTickStart(); } /* #512 the arm starts the clock it just armed: the reader used to live only inside syncFirstGoal, which the hub never re-enters while the pill is hidden */ /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; } /* #319 the cue is done for good once they walk */
+    if (state._fgT0 == null && !(state._collected || 0) && !state._fgStamp) { state._fgT0 = Date.now(); _fgTickStart(); } /* #512 the arm starts the clock it just armed: the reader used to live only inside syncFirstGoal, which the hub never re-enters while the pill is hidden */ /* #366 the nudge stops for good on the first move */ const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = true; state._padBack = false; } /* #319 the cue leaves on the walk and returns when he stops (see the stop block) */
   /* #514 the fallback's clock counts only while the player is standing in a city they can walk in. It used to run from the
      first step until it fired, whatever happened in between: a player who armed it and then sat in a menu, a ride, a
      flight or a seat kept a 1 Hz timer calling syncFirstGoal, and because _fgT0 was never reset on travel the nudge could
