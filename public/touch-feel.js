@@ -34,7 +34,11 @@ export function shapeStick(dxPx, dyPx, radius = JOY_RADIUS_PX, deadPx = JOY_DEAD
 // because the pad is what he needs in his hand rather than what he needs to read, and long enough that the boundary between
 // two strides cannot flicker it.
 export const PAD_BACK_MS = 2000;
-export function padBackAtRest(stoppedAt, now, moving) {
+// Visible, or not, from the three facts the frame has: whether he has walked yet, whether he is moving now, and when he
+// last stopped. Before the first walk it is the session's cue and it is up; while he walks it is gone; two seconds of
+// stillness brings it back. One answer per frame, so the corner cannot disagree with itself.
+export function padVisible(stoppedAt, now, moving, seenMove) {
+  if (!seenMove) return true;
   if (moving || !stoppedAt) return false;
   return now - stoppedAt >= PAD_BACK_MS;
 }
