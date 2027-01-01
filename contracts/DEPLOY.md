@@ -7,10 +7,36 @@ the chain it belongs to.
 Tooling: `ops/chain/deploy-contracts.mjs` compiles and deploys. It pins `solc 0.8.30` and `evmVersion paris` and
 prints the settings next to the byte counts, so a build can be checked instead of taken on trust.
 
-## X Layer mainnet (chain 196)
+## X Layer mainnet (chain 196), 2027-01-01 - the record
 
-Not deployed yet. The `xlayer` profile in `chain-config.js` carries empty contract addresses until a deploy fills
-them; an empty address means "not deployed on this chain", never "use the other chain's".
+Deployed from `0x44c5048F2e0F548894Ae2c2360F00faA08f20867` at nonces 0-3, the wallet's first four transactions on this
+chain. `solc 0.8.30`, `evmVersion paris`, optimizer on, runs 200 - the settings `ops/chain/deploy-contracts.mjs` pins.
+Every contract was compared with the chain immediately after its deploy and is byte-identical to the local build.
+
+| contract | address | deploy tx | code on 196 | local build |
+| --- | --- | --- | --- | --- |
+| ExplorerPassport | `0xbD547b406a915f4dB66D390D84B41250181982BE` | `0x00d75c7d872f96b8126d232daa16ca260e902eb723668259b1a7a7a30705c046` | 861 bytes | 861 bytes (`paris`) |
+| ExplorerPassportNFT | `0x01B752b00f2Aa81c1C3B23c198b06a511Afbb686` | `0xe3eb9345a93997a5411e45050ff89770d36d8906d1375f9e2ea53e847534b9ce` | 2863 bytes | 2863 bytes |
+| VagroBadges | `0xe6968D98878885f3A12f21F0b28f20EA10b5AF1d` | `0x334affa5490a275689667ce885014086f53a012f9500a2a85d0ac2ae9d222a2d` | 5727 bytes | 5727 bytes |
+| VagroSeason | `0x035a3Ee07F2D587BfE4fE60be5D8bb6463d064e2` | `0x1604d1256c35b27702b5769d122cce1e1bb5e599be2303d9408cda1c672e28a8` | 3321 bytes | 3321 bytes |
+
+Owner and deployer `0x44c5048F2e0F548894Ae2c2360F00faA08f20867`. Attestor `0x6e2dAa6d13DAd56aFD541967dA60a3079a0a3DED`,
+derived from `BADGE_ATTESTOR_KEY` rather than chosen, so badge and season claims that production signs keep verifying
+against the contracts on this chain. `tokenFactory` stays empty: nothing in the game deploys tokens on X Layer, and an
+empty address means "not deployed on this chain", never "use the other chain's".
+
+**Cost.** 0.000076 OKB for all four at 0.02 gwei, about $0.007 at OKB $91.85. The wallet was funded with 0.01 OKB for
+this deploy; 0.009924 OKB remains.
+
+**What this changed for players.** Passports and badges minted on Elysium, and the testnet records, stay where they are
+and are not migrated - they are records of the chain they were made on. From this deploy on, a passport, a badge claim or
+a season record is written on X Layer mainnet, and a player minting their own NFT pays their own gas in OKB. Nothing that
+was free became paid; the chain holding the record changed.
+
+**Authority, recorded in the words it happened in.** The standing deploy authority of 3 Dec 2026 is scoped to this
+wallet, and whether it carried over to X Layer mainnet was recorded as unconfirmed. What authorised this deploy is the
+owner's instruction to move the game to mainnet and his funding of this wallet with OKB for gas. The old grant is not
+the authority here and should not be cited as if it were.
 
 ## X Layer testnet (chain 1952), 2026-12-31 - the record, with what the chain actually holds
 
