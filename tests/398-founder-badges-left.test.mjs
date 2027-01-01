@@ -24,11 +24,38 @@ assert.ok(/founders: \{ claimed: Math\.min\(FOUNDER_CAP, await store\.founderIss
 
 /* #1495 badges left comes from the server, because the run has holes by design and only the count of rows holding a number knows
    how many are actually available */
-assert.ok(/var left = typeof d\.founders\.left === 'number' \? d\.founders\.left : \(cap - hi\)/.test(landing), 'the page reads the server figure, with the old reading only as a fallback');
-assert.ok(/left \+ ' numbered founder badges left\.'/.test(landing), 'and renders it');
-assert.ok(!/\(cap - hi\) \+ ' numbered founder badges left\.'/.test(landing), 'the highest number issued is no longer what the page shows');
+/* #1602 THE RULE, NOT THE LINE. These assertions used to match the source text of the fallback expression. On 1 Jan a correct
+   guard (#1598) renamed the local that expression mentioned and this file went RED - a pin that fails a correct change is as
+   broken as one that passes a broken one, and worse in practice because it teaches whoever is fixing code to route around the
+   test. The page's own loader is run here against two records instead, and the sentence it renders is what gets asserted. */
+const loaderStart = landing.lastIndexOf('function load()', landing.indexOf("fetch('/api/season')"));
+const loaderAfter = landing.indexOf('load(); setInterval(load, 60000);', loaderStart);
+assert.ok(loaderStart > 0 && loaderAfter > loaderStart, 'the season loader is still in the page');
+const loaderSrc = landing.slice(loaderStart, loaderAfter);
+
+function renderSeason(record) {
+  const els = {};
+  const el = id => (els[id] = els[id] || { id, textContent: '', innerHTML: '', style: {}, hidden: false });
+  const document = { getElementById: el, body: { classList: { add() { }, remove() { }, toggle() { } } } };
+  const fetch = async () => ({ json: async () => record });
+  const clock = { sync() { } };
+  const esc = s => String(s);
+  // eslint-disable-next-line no-new-func
+  const load = new Function('document', 'fetch', 'clock', 'esc', loaderSrc + '; return load;')(document, fetch, clock, esc);
+  load();
+  return new Promise(r => setTimeout(() => r(els), 25));
+}
+
+const base = { top: [], drop: { cityName: 'Moscow', reward: 100, endsAt: Date.now() + 3600e3, claimed: 0 } };
+const withLeft = await renderSeason({ ...base, founders: { claimed: 124, held: 132, left: 868, highest: 424, cap: 1000 } });
+assert.equal(withLeft['season-founders'].textContent, '868 numbered founder badges left.',
+  "the page shows the server's figure, not cap minus highest (which would be 576)");
+assert.equal(withLeft['founders-n'].textContent, '124 / 1000', 'the "so far" figure is still the count of people');
+
+const noLeft = await renderSeason({ ...base, founders: { claimed: 124, held: 132, highest: 424, cap: 1000 } });
+assert.equal(noLeft['season-founders'].textContent, '576 numbered founder badges left.',
+  'without a server figure the page falls back to cap minus highest');
 assert.ok(/async founderHeld\(\) \{ const r = await pool\.query\('SELECT count\(\*\)::int AS n FROM players WHERE founder_no IS NOT NULL'\)/.test(server), 'held counts every row holding a number, marked or not');
-assert.ok(/founders-n'\)\.textContent = c \+ ' \/ ' \+ cap/.test(landing), 'the "so far" figure is still the count of people');
 
 /* #1471 THE SENTENCE, NOT ONLY THE CODE. Both comments in server.js described `highest` as the numbers still available, which is
    the inverse of what it is: highest 416 means 416 taken, so 584 remain. The code and the page were right the whole time, so
