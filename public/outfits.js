@@ -1,4 +1,4 @@
-/* Little World city-style outfits: original box/lathe designs, no third-party assets. Each style adds its own silhouette
+/* Vagro city-style outfits: original box/lathe designs, no third-party assets. Each style adds its own silhouette
    (robes, coats, hats, scarves, bags), not just a colour swap. Styles are free and chosen by the player. */
 import { BoxGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, SphereGeometry } from '/vendor/three.module.js';
 

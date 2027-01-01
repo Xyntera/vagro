@@ -7255,7 +7255,7 @@ function startCrossing(kind, dest, apIdx, label) {
   lkAnnounce((kind === 'air' ? 'Flying to ' : kind === 'road' ? 'Driving to ' : 'Sailing to ') + (label || placeName(dest)) + '. You have the controls. Press Escape to turn back.', 'transit');
 }
 
-/* ---------- travel (Little World) ---------- */
+/* ---------- travel (Vagro) ---------- */
 /* #171: one status line and a thin bar while a city is actually building.
    The bar moves when a real phase finishes. It is hidden on the first frame
    the new city can be played, with no extra hold. */
