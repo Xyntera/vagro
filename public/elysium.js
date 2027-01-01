@@ -307,9 +307,11 @@ function appendPostQuantum(root) {
     return;
   }
   const status = document.createElement('p');
+  /* the chain records a claim per address and badge, not per key, so the line says what the chain actually holds: this
+     wallet has a claim. Whether THIS key made it is not something the contract answers, and the copy must not imply it does. */
   status.innerHTML = state.pqClaimed
-    ? 'On chain: <strong>claimed</strong> with this key · <a href="' + esc(EXPLORER + '/address/' + PQ_ADDRESS) + '" target="_blank" rel="noreferrer noopener">the contract on the explorer</a>'
-    : 'On chain: not claimed yet with this key.';
+    ? 'On chain: this wallet has a <strong>post-quantum claim</strong> for badge ' + PQ_BADGE + ' · <a href="' + esc(EXPLORER + '/address/' + PQ_ADDRESS) + '" target="_blank" rel="noreferrer noopener">the contract on the explorer</a>'
+    : 'On chain: this wallet has no post-quantum claim for badge ' + PQ_BADGE + ' yet.';
   root.append(status);
   if (!state.pqClaimed) {
     const b = document.createElement('button'); b.className = 'lk-btn'; b.type = 'button'; b.disabled = state.pqBusy || state.busy;
