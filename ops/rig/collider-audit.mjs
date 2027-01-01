@@ -10,13 +10,13 @@
    number is how many points were inside a footprint all along. */
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
-import { markHeaders } from '/home/sandbox/lw-fresh/ops/rig/lib/mark.mjs';
+import { markHeaders } from '/home/sandbox/lw-clean/ops/rig/lib/mark.mjs';
 
 const PORT = Number(process.env.PORT || 9570);
 const B = 'http://127.0.0.1:' + PORT;
 const TAG = 'aud' + Date.now().toString(36).slice(-5);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const cities = [...new Set([...fs.readFileSync('/home/sandbox/lw-fresh/public/cities.js', 'utf8').matchAll(/^ {2}([a-z][a-z0-9]*): \{/gm)].map(m => m[1]))];
+const cities = [...new Set([...fs.readFileSync('/home/sandbox/lw-clean/public/cities.js', 'utf8').matchAll(/^ {2}([a-z][a-z0-9]*): \{/gm)].map(m => m[1]))];
 
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true,
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader', '--mute-audio'] });

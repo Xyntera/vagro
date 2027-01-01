@@ -1,5 +1,5 @@
 import puppeteer from 'puppeteer-core';
-import { markHeaders } from '/home/sandbox/lw-fresh/ops/rig/lib/mark.mjs';
+import { markHeaders } from '/home/sandbox/lw-clean/ops/rig/lib/mark.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const URL = process.env.URL || 'http://127.0.0.1:9644/play';
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=swiftshader'] });

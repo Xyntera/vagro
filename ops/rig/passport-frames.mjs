@@ -1,6 +1,6 @@
 /* Surface 4, the passport: frames at both widths, and the travel rows in the same run so the row-edge fix is judged beside it. */
 import puppeteer from 'puppeteer-core';
-import { markHeaders } from '/home/sandbox/lw-fresh/ops/rig/lib/mark.mjs';
+import { markHeaders } from '/home/sandbox/lw-clean/ops/rig/lib/mark.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const URL = process.env.URL || 'http://127.0.0.1:9887/play';
 const TAG = 'pp' + Date.now().toString(36).slice(-5);

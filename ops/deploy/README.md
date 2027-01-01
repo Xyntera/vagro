@@ -31,7 +31,7 @@ No token or key is in the repo. The scripts read `GH_TOKEN` and `HEROKU_API_TOKE
 
 ## Environment
 
-- `VAGRO_REPO` - the working copy (default `/home/sandbox/lw-fresh`)
+- `VAGRO_REPO` - the working copy (default `/home/sandbox/lw-clean`)
 - `VAGRO_HOME` - where the helper scripts and vault live (default `/home/sandbox`)
 - `MAX_RESUME_AGE` - seconds a state file may be resumed after (default 900)
 

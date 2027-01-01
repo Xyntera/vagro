@@ -16,7 +16,7 @@ const B = 'http://127.0.0.1:' + PORT;
 const WRITE = process.argv.includes('--write');
 const TAG = 'fsp' + Date.now().toString(36).slice(-5);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const FILE = '/home/sandbox/lw-fresh/public/spots.json';
+const FILE = '/home/sandbox/lw-clean/public/spots.json';
 const spots = JSON.parse(fs.readFileSync(FILE, 'utf8'));
 
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true,

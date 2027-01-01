@@ -1,6 +1,6 @@
 /* Surface 2, the join screen: frames at both widths, before and after the restyle. */
 import puppeteer from 'puppeteer-core';
-import { markHeaders } from '/home/sandbox/lw-fresh/ops/rig/lib/mark.mjs';
+import { markHeaders } from '/home/sandbox/lw-clean/ops/rig/lib/mark.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const URL = process.env.URL || 'http://127.0.0.1:9855/play';
 const TAG = 'join' + Date.now().toString(36).slice(-5);
