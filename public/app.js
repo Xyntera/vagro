@@ -5874,29 +5874,6 @@ function loop(t) {
      step while the card is still on screen. Redrawn only when the step actually changes, so a card that is not up costs one
      hidden check. */
   { const el = $('landmark-arrival'); if (el && !el.hidden) { const st = missionStep(); if (state._cardStep !== st) { state._cardStep = st; try { syncCardNext(); } catch (e) { /* a line must never break a frame */ } } } }
-  /* #1640 THE CARD COMES BACK WHEN THE PLAYER STOPS AGAIN, AND ONLY THEN. The card retires on the first movement, which is right
-     for a player walking fine: the spire getting bigger is the acknowledgement. But the shape of getting stuck is three steps, a
-     look around, and standing still again - and for that player the card used to be gone for good. It returns with the countdown
-     after six seconds of standing still while the target is still more than six metres away, and it leaves again the moment they
-     move. Nothing is on screen for a player who is walking, which is the rule he set when he turned the objective pill off. */
-  if (player && !player.moving && state.stage === 'play' && state._mvSeen) {
-    /* SIX SECONDS OF CLOCK, NOT SIX FRAMES: the first version of this counted frames, so it fired in a tenth of a second at 60fps */
-    if (!state._stopAt) state._stopAt = Date.now();
-    if (Date.now() - state._stopAt >= 6000 && !state._stopShown) {
-      state._stopShown = true;
-      try {
-        const el = moveHintEl();
-        const d = metresToLandmark();
-        if (el && el.hidden && d != null && d > 6 && missionStep() === 'stamp') {
-          const bEl = el.querySelector('b');
-          const line = moveHintEscalation(state._lmName, d);
-          if (bEl && line) bEl.textContent = line;
-          el.hidden = false; syncTextSlot();
-          moveHintWant = true; moveHintTried = false;
-        }
-      } catch (e) { /* a hint never fails a frame */ }
-    }
-  } else { state._stopAt = 0; state._stopShown = false; }
   if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff();
     /* #511 arm the fallback's clock on the MOVEMENT EDGE. It used to be armed inside syncFirstGoal, which is only called
        when a rounded metre of distance changes - so a player who took one step and stopped could cross no boundary, the
