@@ -8,31 +8,28 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServerDetailed } from './support/local-server.mjs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const LAST_OK = '2026-12-29T17:40:17.000Z';
 
-async function boot(port, dataFile) {
-  const env = Object.assign({}, process.env, { PORT: String(port), DATA_FILE: dataFile, PGSSL: 'false' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const B = 'http://127.0.0.1:' + port;
-  let up = false;
-  for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-  assert.ok(up, 'the dev-store server started');
-  return { srv, B };
+/* #1616 the server picks its own port and the helper reads it back from the boot line, so two runs of this file cannot collide */
+async function boot(t, dataFile) {
+  const r = await localServerDetailed(t, { env: { DATA_FILE: dataFile, PGSSL: 'false' } });
+  return { srv: r.child, B: r.base };
 }
 
-test('#1519 the last success survives a restart, and says where it came from', async () => {
-  const PORT = 9091 + (process.pid % 20);
-  const DATA = '/tmp/lk-1519-' + process.pid + '.json';
+test('#1519 the last success survives a restart, and says where it came from', async (t) => {
+  const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1519-')), 'world.json');
   /* the file the first process would have written when its backup succeeded */
   fs.writeFileSync(DATA, JSON.stringify({ lastSuccess: { backup: { okAt: LAST_OK, bytes: 375730 } } }));
   const cleanup = () => { try { fs.rmSync(DATA, { force: true }); } catch {} };
   try {
     for (const pass of [1, 2]) {
-      const { srv, B } = await boot(PORT, DATA);
+      const { srv, B } = await boot(t, DATA);
       try {
         const h = await fetch(B + '/api/health').then((r) => r.json());
         assert.equal(h.dbBackup.lastOkAt, LAST_OK, 'pass ' + pass + ': the surface names the last successful backup, not this process');
@@ -42,10 +39,10 @@ test('#1519 the last success survives a restart, and says where it came from', a
         assert.ok(h.dbBackup.readAt, 'pass ' + pass + ': readAt moves, so a stale reading is distinguishable from a fresh one');
       } finally { try { srv.kill(); } catch {} await new Promise((r) => setTimeout(r, 200)); }
     }
-  } finally { cleanup(); }
+  } finally { /* the helper stops each child it started and removes its directory */ }
 });
 
-test('#1519 each scheduled success writes the store, not only the counter', async () => {
+test('#1519 each scheduled success writes the store, not only the counter', async (t) => {
   const src = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
   for (const name of ['backup', 'prune', 'sweep']) {
     assert.ok(src.includes("recordLastSuccess('" + name + "'"), name + ' success must be written to the store, or a restart forgets it');

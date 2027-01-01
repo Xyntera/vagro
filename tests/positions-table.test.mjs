@@ -7,6 +7,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServer } from './support/local-server.mjs';
 import { fileURLToPath } from 'node:url';
 
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
@@ -36,19 +39,12 @@ assert.ok(server.includes("DELETE FROM positions WHERE ts < now() - interval '${
    first asserts that the write happened at all, so a store that silently drops it cannot pass by leaving the file untouched. */
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-test('a ping records the position in the dev store, and the store keeps the last 50', async () => {
-  const PORT = 8981 + (process.pid % 60);
-  const DATA = '/tmp/lk-positions-' + process.pid + '.json';
+test('a ping records the position in the dev store, and the store keeps the last 50', async (t) => {
+  /* #1616 the server picks its own port and the helper reads it back from the boot line, so two runs of this file cannot collide */
+  const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-positions-')), 'world.json');
   /* the per-player ping limiter is 45 per 10 s, which would refuse the 61 pings this test needs and leave the cap unproven */
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false', PING_RL_PLAYER: '200', PING_RL_IP: '5000' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + PORT;
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the dev-store server started');
+  const env = Object.assign({}, process.env, { DATA_FILE: DATA, PGSSL: 'false', PING_RL_PLAYER: '200', PING_RL_IP: '5000'  });
+  const B = await localServer(t, { env });
     const J = { 'content-type': 'application/json' };
     const joined = await fetch(B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'Pos' + Math.random().toString(36).slice(2, 6), district: 'none', adult: true, tz: 330 }) }).then((r) => r.json());
     const id = joined.player.id, city = joined.player.city;
@@ -74,6 +70,5 @@ test('a ping records the position in the dev store, and the store keeps the last
     assert.equal(capped.length, 50, 'the store keeps the last 50 points, not an unbounded list: ' + capped.length);
     assert.equal(capped[capped.length - 1].x, 42.5, 'and it is the newest 50 that survive');
     assert.ok(!capped.some((p) => p.x === 12.5), 'the oldest point was evicted, so the cap is a ring and not a cut');
-  } finally { cleanup(); }
 });
 console.log('positions table: ok');

@@ -15,26 +15,23 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServerDetailed } from './support/local-server.mjs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-async function boot(port, dataFile) {
-  const env = Object.assign({}, process.env, { PORT: String(port), DATA_FILE: dataFile, PGSSL: 'false' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const B = 'http://127.0.0.1:' + port;
-  let up = false;
-  for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-  assert.ok(up, 'the dev-store server started');
-  return { srv, B };
+/* #1616 the server picks its own port and the helper reads it back from the boot line, so two runs of this file cannot collide */
+async function boot(t, dataFile) {
+  const r = await localServerDetailed(t, { env: { DATA_FILE: dataFile, PGSSL: 'false' } });
+  return { srv: r.child, B: r.base };
 }
 
-test('#1527 a shared name sends nothing, a unique one reaches its player', async () => {
-  const PORT = 9240 + (process.pid % 20);
-  const DATA = '/tmp/lk-1527-' + process.pid + '.json';
+test('#1527 a shared name sends nothing, a unique one reaches its player', async (t) => {
+  const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1527-')), 'world.json');
   try { fs.rmSync(DATA, { force: true }); } catch {}
-  const { srv, B } = await boot(PORT, DATA);
+  const { srv, B } = await boot(t, DATA);
   const J = { 'content-type': 'application/json' };
   const join = async (name) => {
     const r = await fetch(B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name, district: 'none', adult: true, tz: 330 }) });
