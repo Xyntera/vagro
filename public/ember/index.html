@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ember - launch a coin on X Layer</title>
+<style>
+  :root { --bg:#0d0b0a; --card:#17130f; --line:#2a221c; --text:#f3ece5; --dim:#a08e80; --hot:#ff7a2f; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 ui-sans-serif,system-ui,sans-serif; }
+  header { display:flex; align-items:center; gap:14px; padding:16px 24px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; }
+  header .spacer { flex:1; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--text);
+           padding:8px 13px; border-radius:8px; cursor:pointer; }
+  button.primary { background:var(--hot); border-color:var(--hot); color:#1a0d05; font-weight:600; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  main { max-width:1100px; margin:0 auto; padding:22px; display:grid; gap:22px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  h2 { font-size:13px; margin:0 0 14px; color:var(--dim); font-weight:600; letter-spacing:.06em; text-transform:uppercase; }
+  .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  label { display:grid; gap:6px; font-size:13px; color:var(--dim); }
+  input, select { font:inherit; background:#0f0c0a; color:var(--text); border:1px solid var(--line);
+                  border-radius:8px; padding:9px 10px; width:100%; }
+  .hint { color:var(--dim); font-size:12.5px; }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; color:var(--dim); }
+  .coin { border:1px solid var(--line); border-radius:10px; padding:14px; display:grid; gap:10px; }
+  .coin .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  .coin .sym { font-weight:600; font-size:16px; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .kv { font-size:13px; } .kv b { display:block; font-weight:600; font-size:14px; }
+  .quote { display:grid; gap:7px; margin-top:14px; padding-top:14px; border-top:1px solid var(--line); }
+  .quote .line { display:flex; justify-content:space-between; gap:12px; }
+  .warn { color:var(--hot); }
+  .pill { border:1px solid var(--line); border-radius:999px; padding:2px 9px; font-size:12px; color:var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ember</h1>
+  <span class="hint">launch a coin on X Layer</span>
+  <div class="spacer"></div>
+  <span id="wallet" class="hint">not connected</span>
+  <button id="connect">Connect wallet</button>
+</header>
+
+<main>
+  <section>
+    <h2>Launch a coin</h2>
+    <div class="row">
+      <label>Name <input id="f-name" placeholder="Ember" /></label>
+      <label>Symbol <input id="f-symbol" placeholder="EMBER" /></label>
+      <label>Supply <input id="f-supply" value="1000000000" /></label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label>Logo / description link <input id="f-uri" placeholder="https://..." /></label>
+      <label>Opening FDV, in OKB <input id="f-fdv" value="10" /></label>
+      <label>Fee tier
+        <select id="f-fee">
+          <option value="30000">3%</option>
+          <option value="10000">1%</option>
+          <option value="3000">0.3%</option>
+        </select>
+      </label>
+      <label>Share of supply seeded <input id="f-seedpct" value="100" /></label>
+    </div>
+    <p class="hint" style="margin:14px 0 0">
+      One transaction: the coin, its Uniswap v4 pool against OKB, and one locked position holding the seeded
+      supply. The pool fee is what you earn, because your position is the pool's first liquidity. The seed
+      cannot be withdrawn afterwards, by anyone, including us.
+    </p>
+    <div style="margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+      <button class="primary" id="launch">Launch</button>
+      <span class="hint" id="launch-status"></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Launches</h2>
+    <div id="coins" style="display:grid; gap:12px"><p class="hint">Connect a wallet to read the launches.</p></div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.2/dist/ethers.umd.min.js"></script>
+<script>
+// Everything below reads the chain: the launch list from the launchpad, prices and fee growth from the
+// official v4 StateView, quotes from the official v4 Quoter. Nothing here is our own database.
+const C = {
+  chainId: 196,
+  poolManager: '0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32',
+  stateView: '0x76Fd297e2D437cd7f76d50F01AfE6160f86e9990',
+  quoter: '0x8928074CA1b241D8Ec02815881c1Af11E8bC5219',
+  universalRouter: '0x1cd182C94fcF42277B80DBB9060F88024809E61E',
+  launchpad: '0x343B8C8930c7Bd955fA4B045C690D75e73236076',
+  locker: '0x569e75cb9238dA74Ecc87A1152237C4730b132EF',
+  explorer: 'https://www.oklink.com/xlayer',
+};
+
+const LAUNCHPAD = [
+  'function launch((string,string,uint256,string,uint24,int24,uint256,uint256,uint16,address,address)) returns (address,bytes32)',
+  'function launchCount() view returns (uint256)',
+  'function launchAt(uint256) view returns ((address token,address creator,address feeRecipient,bytes32 poolId,uint24 fee,uint16 taxBps,uint256 supply,uint256 seeded,uint256 openingFdv,int24 tickLower,int24 tickUpper,uint64 launchedAt))',
+];
+const STATEVIEW = [
+  'function getSlot0(bytes32) view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)',
+  'function getFeeGrowthInside(bytes32,int24,int24) view returns (uint256,uint256)',
+  'function getPositionInfo(bytes32,address,int24,int24,bytes32) view returns (uint128,uint256,uint256)',
+];
+const QUOTER = ['function quoteExactInputSingle(((address,address,uint24,int24,address),bool,uint128,bytes)) returns (uint256,uint256)'];
+const ERC20 = ['function symbol() view returns (string)', 'function decimals() view returns (uint8)'];
+const LOCKER = ['function claim(bytes32) returns (uint256,uint256)'];
+
+const Q128 = 1n << 128n;
+const MOD256 = 1n << 256n;
+let provider, signer, account, reader;
+const el = (id) => document.getElementById(id);
+const fmt = (x, d = 4) => Number(x).toLocaleString(undefined, { maximumFractionDigits: d });
+
+// ---------------------------------------------------------------- swap encoding
+// Universal Router V4_SWAP: SWAP_EXACT_IN_SINGLE, SETTLE_ALL, TAKE_ALL. UR 2.1.1+ puts minHopPriceX36
+// between amountOutMinimum and hookData; zero means no extra per-hop floor and slippage protection is
+// amountOutMinimum. These exact bytes were run against the deployed router on a mainnet fork.
+function encodeV4Buy({ token, fee, tickSpacing, amountIn, amountOutMin }) {
+  const coder = ethers.AbiCoder.defaultAbiCoder();
+  const ZERO = ethers.ZeroAddress;
+  const swap = coder.encode(
+    ['((address,address,uint24,int24,address),bool,uint128,uint128,uint256,bytes)'],
+    [[[ZERO, token, fee, tickSpacing, ZERO], true, amountIn, amountOutMin, 0, '0x']]
+  );
+  const settleAll = coder.encode(['address', 'uint256'], [ZERO, amountIn]);
+  const takeAll = coder.encode(['address', 'uint256'], [token, amountOutMin]);
+  const actions = '0x060c0f';
+  return {
+    commands: '0x10',
+    inputs: [coder.encode(['bytes', 'bytes[]'], [actions, [swap, settleAll, takeAll]])],
+    value: amountIn,
+  };
+}
+
+// ---------------------------------------------------------------- wallet
+async function connect() {
+  if (!window.ethereum) throw new Error('no wallet in this browser');
+  provider = new ethers.BrowserProvider(window.ethereum);
+  await provider.send('eth_requestAccounts', []);
+  signer = await provider.getSigner();
+  account = await signer.getAddress();
+  const net = await provider.getNetwork();
+  if (Number(net.chainId) !== C.chainId) {
+    el('wallet').textContent = 'wrong network (' + net.chainId + ') - switch to X Layer';
+    return;
+  }
+  el('wallet').textContent = account.slice(0, 6) + '...' + account.slice(-4);
+  el('connect').textContent = 'Connected';
+  await loadLaunches();
+}
+
+async function readOnly() {
+  provider = provider || new ethers.JsonRpcProvider('https://rpc.xlayer.tech', C.chainId);
+  reader = {
+    pad: new ethers.Contract(C.launchpad, LAUNCHPAD, provider),
+    view: new ethers.Contract(C.stateView, STATEVIEW, provider),
+  };
+}
+
+// ---------------------------------------------------------------- launches
+async function loadLaunches() {
+  await readOnly();
+  const n = Number(await reader.pad.launchCount());
+  const box = el('coins');
+  box.innerHTML = '';
+  if (!n) { box.innerHTML = '<p class="hint">Nothing launched yet.</p>'; return; }
+
+  for (let i = n - 1; i >= 0; i--) {
+    const l = await reader.pad.launchAt(i);
+    const token = new ethers.Contract(l.token, ERC20, provider);
+    const [sym, slot0, growthNow, pos] = await Promise.all([
+      token.symbol(),
+      reader.view.getSlot0(l.poolId),
+      reader.view.getFeeGrowthInside(l.poolId, l.tickLower, l.tickUpper),
+      reader.view.getPositionInfo(l.poolId, C.locker, l.tickLower, l.tickUpper, ethers.ZeroHash),
+    ]);
+
+    const sqrtP = Number(slot0[0]) / 2 ** 96;
+    const tokensPerOkb = sqrtP * sqrtP;
+    const priceOkb = tokensPerOkb > 0 ? 1 / tokensPerOkb : 0;
+    const openingPriceOkb = Number(l.openingFdv) / Number(l.supply);
+    const moved = openingPriceOkb > 0 ? (priceOkb / openingPriceOkb - 1) * 100 : 0;
+
+    // Accrued fees straight from the position's fee growth, the same arithmetic the pool uses on collect.
+    const liquidity = pos[0];
+    const d0 = ((growthNow[0] - pos[1]) % MOD256 + MOD256) % MOD256;
+    const d1 = ((growthNow[1] - pos[2]) % MOD256 + MOD256) % MOD256;
+    const feesOkb = (liquidity * d0) / Q128;
+    const feesToken = (liquidity * d1) / Q128;
+
+    const ageMin = Math.max(0, Math.round((Date.now() / 1000 - Number(l.launchedAt)) / 60));
+    const fresh = ageMin < 60;
+
+    const card = document.createElement('div');
+    card.className = 'coin';
+    card.innerHTML = `
+      <div class="top">
+        <div>
+          <div class="sym">${sym}</div>
+          <div class="mono">${l.token}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="kv"><b>${fmt(priceOkb, 10)} OKB</b>per token</div>
+          <div class="hint">${moved >= 0 ? '+' : ''}${fmt(moved, 1)}% from the opening price</div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="kv"><b>${Number(l.fee) / 10000}%</b>pool fee, all of it the creator's</div>
+        <div class="kv"><b>${fmt(Number(feesOkb) / 1e18, 6)} OKB</b>fees waiting to claim</div>
+        <div class="kv"><b>${fmt(Number(feesToken) / 1e18, 2)} ${sym}</b>token-side fees waiting</div>
+        <div class="kv"><b>${ageMin}m</b>since launch <span class="pill">${fresh ? 'new pool' : 'open'}</span></div>
+      </div>
+      ${fresh ? `<p class="hint warn" style="margin:0">This pool is ${ageMin} minutes old. A launch can be bought
+        in its first block, so the price you see may already be someone else's entry, not the opening.</p>` : ''}
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button data-token="${l.token}" data-sym="${sym}" data-fee="${l.fee}" data-pool="${l.poolId}" class="trade">Trade</button>
+        <button data-pool="${l.poolId}" data-sym="${sym}" class="claim" ${feesOkb === 0n && feesToken === 0n ? 'disabled' : ''}>Claim ${fmt(Number(feesOkb) / 1e18, 6)} OKB for the creator${feesOkb === 0n && feesToken === 0n ? ' - nothing to collect yet' : ''}</button>
+        <a class="hint" style="align-self:center" target="_blank" rel="noreferrer"
+           href="${C.explorer}/address/${l.token}">explorer</a>
+      </div>
+      <p class="hint" style="margin:0">Claiming is public: anyone can send it, and the fees only ever go to
+        the creator's fee address. You do not need to be the creator, and the creator does not need to sign
+        as the fee recipient.</p>
+      <div class="quote" data-panel="${l.token}" hidden>
+        <div class="row">
+          <label>You pay, in OKB <input class="amount" value="0.01" /></label>
+          <label>Slippage % <input class="slip" value="1" /></label>
+        </div>
+        <div class="quote">
+          <div class="line"><span>You receive</span><b class="q-out">-</b></div>
+          <div class="line"><span>Pool fee (already in the quote)</span><b class="q-fee">-</b></div>
+          <div class="line"><span>Price impact (fee excluded)</span><b class="q-impact">-</b></div>
+          <div class="line"><span>Minimum received</span><b class="q-min">-</b></div>
+        </div>
+        <div style="margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+          <button class="primary buy">Swap</button>
+          <span class="hint buy-status"></span>
+        </div>
+      </div>`;
+    box.appendChild(card);
+  }
+
+  box.querySelectorAll('.trade').forEach((b) => b.addEventListener('click', () => toggleTrade(b)));
+  box.querySelectorAll('.claim').forEach((b) => b.addEventListener('click', () => claim(b)));
+}
+
+function toggleTrade(btn) {
+  const card = btn.closest('.coin');
+  const panel = card.querySelector('.quote');
+  panel.hidden = !panel.hidden;
+  // The launch record does not store the pool's tick spacing; the factory only allows these tiers.
+  const fee = Number(btn.dataset.fee);
+  const state = { token: btn.dataset.token, sym: btn.dataset.sym, fee, tickSpacing: fee === 3000 ? 60 : 200, poolId: btn.dataset.pool };
+  panel.querySelector('.amount').addEventListener('input', () => quote(panel, state));
+  panel.querySelector('.slip').addEventListener('input', () => quote(panel, state));
+  panel.querySelector('.buy').addEventListener('click', () => buy(panel, state));
+  quote(panel, state);
+}
+
+async function quote(panel, state) {
+  try {
+    const amountIn = ethers.parseEther(panel.querySelector('.amount').value || '0');
+    if (amountIn === 0n) return;
+    const quoter = new ethers.Contract(C.quoter, QUOTER, provider);
+    const key = [ethers.ZeroAddress, state.token, state.fee, state.tickSpacing, ethers.ZeroAddress];
+    const [out] = await quoter.quoteExactInputSingle.staticCall([key, true, amountIn, '0x']);
+
+    // Price impact is the trade moving the price, not the fee. The quote already has the pool fee taken out
+    // of the input, so compare the average price of what was actually swapped (input net of fee) against the
+    // pool's spot price. The fee gets its own line and the two then add up to what the buyer really loses.
+    const slot0 = await reader.view.getSlot0(state.poolId);
+    const sqrtP = Number(slot0[0]) / 2 ** 96;
+    const spotTokensPerOkb = sqrtP * sqrtP;
+    const feeFraction = state.fee / 1e6;
+    const effectiveIn = (Number(amountIn) / 1e18) * (1 - feeFraction);
+    const avgTokensPerOkb = effectiveIn > 0 ? (Number(out) / 1e18) / effectiveIn : 0;
+    const impact = spotTokensPerOkb > 0 ? (1 - avgTokensPerOkb / spotTokensPerOkb) * 100 : 0;
+    const slip = Number(panel.querySelector('.slip').value || '1');
+    const minOut = (out * BigInt(Math.round((100 - slip) * 100))) / 10000n;
+
+    panel.querySelector('.q-out').textContent = fmt(Number(out) / 1e18, 2) + ' ' + state.sym;
+    panel.querySelector('.q-fee').textContent = (state.fee / 10000) + '%';
+    panel.querySelector('.q-impact').textContent = fmt(impact, 3) + '%';
+    panel.querySelector('.q-min').textContent = fmt(Number(minOut) / 1e18, 2) + ' ' + state.sym;
+    panel.dataset.minOut = minOut.toString();
+    panel.dataset.amountIn = amountIn.toString();
+  } catch (e) {
+    panel.querySelector('.q-out').textContent = 'no quote for that size';
+  }
+}
+
+async function buy(panel, state) {
+  const status = panel.querySelector('.buy-status');
+  try {
+    if (!signer) throw new Error('connect a wallet first');
+    const call = encodeV4Buy({
+      token: state.token, fee: state.fee, tickSpacing: state.tickSpacing,
+      amountIn: BigInt(panel.dataset.amountIn), amountOutMin: BigInt(panel.dataset.minOut),
+    });
+    const router = new ethers.Contract(C.universalRouter, ['function execute(bytes,bytes[],uint256) payable'], signer);
+    const deadline = Math.floor(Date.now() / 1000) + 600;
+    status.textContent = 'confirm in your wallet...';
+    const tx = await router.execute(call.commands, call.inputs, deadline, { value: call.value });
+    status.textContent = 'sent ' + tx.hash;
+    await tx.wait();
+    status.textContent = 'done';
+    await loadLaunches();
+  } catch (e) {
+    status.textContent = (e && (e.shortMessage || e.message)) || 'failed';
+  }
+}
+
+async function claim(btn) {
+  try {
+    if (!signer) throw new Error('connect a wallet first');
+    const locker = new ethers.Contract(C.locker, LOCKER, signer);
+    btn.disabled = true;
+    btn.textContent = 'confirm in your wallet...';
+    const tx = await locker.claim(btn.dataset.pool);
+    btn.textContent = 'sent ' + tx.hash.slice(0, 10) + '...';
+    await tx.wait();
+    await loadLaunches();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = (e && (e.shortMessage || e.message)) || 'failed';
+  }
+}
+
+async function launch() {
+  const status = el('launch-status');
+  try {
+    if (!signer) throw new Error('connect a wallet first');
+    const supply = ethers.parseUnits(el('f-supply').value, 18);
+    const pct = BigInt(el('f-seedpct').value);
+    const fee = Number(el('f-fee').value);
+    const params = {
+      name: el('f-name').value, symbol: el('f-symbol').value, supply,
+      contractURI: el('f-uri').value, fee,
+      tickSpacing: fee === 3000 ? 60 : 200,
+      seedTokens: (supply * pct) / 100n,
+      openingFdv: ethers.parseUnits(el('f-fdv').value, 18),
+      taxBps: 0,
+      taxRecipient: ethers.ZeroAddress,
+      feeRecipient: ethers.ZeroAddress,
+    };
+    status.textContent = 'confirm in your wallet...';
+    const pad = new ethers.Contract(C.launchpad, LAUNCHPAD, signer);
+    const tx = await pad.launch(params);
+    status.textContent = 'sent ' + tx.hash;
+    await tx.wait();
+    status.textContent = 'launched';
+    await loadLaunches();
+  } catch (e) {
+    status.textContent = (e && (e.shortMessage || e.message)) || 'failed';
+  }
+}
+
+el('connect').addEventListener('click', () => connect().catch((e) => alert(e.message)));
+el('launch').addEventListener('click', launch);
+// The list is public: it reads without a wallet.
+readOnly().then(() => loadLaunches()).catch(() => {});
+</script>
+</body>
+</html>

@@ -2260,6 +2260,7 @@ function serveStatic(req, res, pathname) {
     pathname === '/' ? (docsHost ? '/docs-site/index.html' : '/landing.html')
     : (pathname === '/play' || pathname === '/play/') ? '/index.html'
     : (pathname === '/credits' || pathname === '/credits/') ? '/credits.html' /* #402 the credits page a player can actually reach */
+    : (pathname === '/ember' || pathname === '/ember/') ? '/ember/index.html' /* #1649 the Ember launchpad page: a directory is not a file, and stat() answers 404 for it - the route has to name the file */
     : pathname === '/index.html' ? '/index.html' /* direct game link keeps working */
     : docsHost ? '/docs-site/index.html' /* single-page docs: every path on the docs host lands here */
     : (pathname === '/docs' || pathname === '/docs/') ? '/docs-site/index.html'
