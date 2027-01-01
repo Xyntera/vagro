@@ -5883,6 +5883,7 @@ function loop(t) {
     /* SIX SECONDS OF CLOCK, NOT SIX FRAMES: the first version of this counted frames, so it fired in a tenth of a second at 60fps */
     if (!state._stopAt) state._stopAt = Date.now();
     if (Date.now() - state._stopAt >= 6000 && !state._stopShown) {
+      try { console.log('DBG stop', JSON.stringify({ mv: !!state._mvSeen, mvng: player && player.moving, stage: state.stage, hidden: moveHintEl() && moveHintEl().hidden, d: metresToLandmark(), step: missionStep(), lm: state._lmName })); } catch (e) {}
       state._stopShown = true;
       try {
         const el = moveHintEl();
