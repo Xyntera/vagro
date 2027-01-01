@@ -1538,6 +1538,13 @@ html[data-controls="touch"] .lk-help-touch { display: inline; }
    that it is a control, and an animation that runs forever reads as decoration or a status light. The resting state is now a
    socket: a ring, a notch at the top that gives it a direction, and a recessed centre so it reads as a well a thumb sits in.
    Nothing moves on its own. The response to the first touch is the instruction. */
+/* #1642 THE RESTING CONTROL HOLDS AGAINST WHATEVER IS BEHIND IT. A hairline ring over bright sand reads as a smudge, and the
+   same ring over asphalt reads as nothing at all: the control's visibility depended on the ground the player happened to spawn on.
+   A dark translucent disc under the ring gives it a base that is present before any touch, the same way the touch state already
+   has one - which is why the pad read instantly the moment a thumb was on it. Still, small, and nothing moves. */
+#thumb-cue::before { content: ''; position: absolute; left: 0; top: 18px; width: 68px; height: 68px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, rgba(10, 9, 8, .34) 0%, rgba(10, 9, 8, .46) 70%, rgba(10, 9, 8, .30) 100%);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .28); }
 #thumb-cue .lk-tc-ring { position: absolute; left: 7px; top: 25px; width: 54px; height: 54px; border-radius: 50%;
   border: 2px solid rgba(255, 138, 42, .58);
   background: radial-gradient(circle at 50% 42%, rgba(255, 138, 42, .10) 0%, rgba(12, 10, 8, .34) 58%, rgba(255, 138, 42, .16) 100%);
