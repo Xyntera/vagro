@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import { JsonRpcProvider, Wallet, Contract, AbiCoder, keccak256 } from 'ethers';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
+import { str } from '../../safe-read.js'; /* the guarded error reader the whole tree uses - reading e.message directly fails tests/1424zh */
 
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : null; };
 const address = arg('address');
@@ -39,7 +40,7 @@ console.log('digest', digest);
 
 const tampered = Buffer.from(signature); tampered[100] ^= 1;
 try { await contract.claim.staticCall(publicKey, tampered, badgeId); console.log('tampered signature: ACCEPTED (wrong)'); }
-catch (e) { console.log('tampered signature: refused -', (e.shortMessage || e.message || '').slice(0, 100)); }
+catch (e) { console.log('tampered signature: refused -', str(e).slice(0, 100)); }
 
 const tx = await contract.claim(publicKey, signature, badgeId, { gasLimit: 6000000 });
 const rc = await tx.wait();
