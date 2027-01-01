@@ -425,7 +425,7 @@ h2{font-size:clamp(38px,6.2vw,76px)}
   <details class="rv"><summary>Is Vagro free?</summary><p>Yes. Join as a guest in seconds. Nothing to buy, and Season 1 is points only.</p></details>
   <details class="rv"><summary>Do I need a wallet?</summary><p>No. Play as a guest, or continue with email to keep your explorer on any phone. A wallet is optional, for the soulbound passport on X Layer.</p></details>
   <details class="rv"><summary>What are founder numbers?</summary><p>The first 1000 explorers get a numbered founder badge, shown on the leaderboard and in the passport, with a share card you can post.</p></details>
-  <details class="rv"><summary>Is there a VAGRO coin?</summary><p>No. There is no official coin or contract address yet. Anything claiming to be VAGRO today is fake. If one launches, the address will be published here first.</p></details>
+  <details class="rv"><summary>Is there a VAGRO coin?</summary><p>Yes. VAGRO is live on X Layer mainnet at <a id="faq-coin-addr" href="#"><code>the address in the pinned bar above</code></a>. That is the only official address, and any other address claiming to be VAGRO is not it - check the address, not the ticker. The address here is filled from the same record the pinned bar uses, so the two cannot disagree.</p></details>
   <details class="rv"><summary>What can I win in Season 1?</summary><p>Points and badges inside the game. There are no cash prizes or payouts.</p></details>
 </div></section>
 
@@ -495,6 +495,14 @@ h2{font-size:clamp(38px,6.2vw,76px)}
       var done = function () { cb.textContent = 'Copied'; cb.classList.add('is-done'); setTimeout(function () { cb.textContent = 'Copy'; cb.classList.remove('is-done'); }, 1800); };
       try { navigator.clipboard.writeText(a).then(done, function () { cb.textContent = a; }); } catch (e) { cb.textContent = a; }
     });
+  })();
+  /* the FAQ answered "no" long after the coin was live: the same sentence, in a second place. It reads the same record as the
+     pinned bar now, so a redeploy cannot leave one of them saying the coin does not exist. */
+  (function () {
+    var faq = document.getElementById('faq-coin-addr');
+    if (!faq || !C.token || !C.token.address) return;
+    faq.textContent = C.token.address;
+    faq.href = C.token.launcher || (C.explorer ? C.explorer + '/address/' + C.token.address : '#');
   })();
   var tok = document.getElementById('token-row');
   if (tok && C.token && C.token.address) {
