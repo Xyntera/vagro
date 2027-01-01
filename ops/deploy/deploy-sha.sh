@@ -21,7 +21,8 @@ node "$(dirname "$0")/merge-audit.mjs" "$BG/public/dist/merge-audit.json" "$SHA"
 # as a no-op because the rebuilt stylesheet was never committed: the deploy reported success, the site served the old file, and
 # nothing anywhere said so. The hash of the file in this archive is the expectation; the hash of what the site serves is the fact;
 # a deploy that cannot show the two agree fails here rather than in a screenshot three hours later.
-CSS_WANT=$(sha256sum "$BG/public/style.min.css" 2>/dev/null | awk '{print $1}')
+# #1646 the expectation is its own script so its failure case can be tested: an empty expectation is a failure, not a skip.
+CSS_WANT=$(bash "$(dirname "$0")/stylesheet-want.sh" "$BG")
 tar -czf /tmp/src-$$.tgz -C "$BG" .
 R=$(curl -s -X POST https://api.heroku.com/apps/$A/sources -H "Authorization: Bearer $H" -H "Accept: application/vnd.heroku+json; version=3")
 PUT=$(echo "$R"|jq -r .source_blob.put_url); GET=$(echo "$R"|jq -r .source_blob.get_url)
@@ -41,7 +42,7 @@ for i in $(seq 1 20); do
         [ "$CSS_GOT" = "$CSS_WANT" ] && break
         sleep 5
       done
-      if [ -n "$CSS_WANT" ] && [ "$CSS_GOT" != "$CSS_WANT" ]; then
+      if [ "$CSS_GOT" != "$CSS_WANT" ]; then
         echo "STYLESHEET MISMATCH: the site serves a different /style.min.css than this archive carries"
         echo "  archive: $CSS_WANT"
         echo "  served:  $CSS_GOT"
@@ -49,7 +50,7 @@ for i in $(seq 1 20); do
         rm -rf "$BG" /tmp/src-$$.tgz
         exit 1
       fi
-      echo "stylesheet: served hash matches the archive"
+      echo "stylesheet: served hash matches the archive ($CSS_WANT, compared after $j attempt(s))" 
       rm -rf "$BG" /tmp/src-$$.tgz; exit 0;;
     failed) echo "BUILD FAILED"; exit 1;;
   esac

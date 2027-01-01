@@ -50,16 +50,19 @@ test('not measured is null, never zero', () => {
   assert.ok(/booted-and-still = none of those and the start came through the replay path/.test(v.rule), 'the answer carries its own rule');
 });
 
-test('the endpoint carries the field on both branches, and the store classifies on the same three facts', async () => {
+test('the endpoint carries the field on both branches, and the store runs the SQL that lives with the rule', async () => {
   const src = await readFile(new URL('../server.js', import.meta.url), 'utf8');
   const healthy = src.indexOf("sessionsByArrival: await store.arrivalStates(PEOPLE_SINCE)");
   assert.ok(healthy > -1, 'the healthy body carries sessionsByArrival');
   const failing = src.indexOf('sessionsByArrival: null');
   assert.ok(failing > healthy, 'and the failing body carries it as null');
-  const q = src.slice(src.indexOf('async arrivalStates(since)'), src.indexOf('async peopleCounts(since)'));
-  assert.ok(/COALESCE\(s\.moved,false\) OR COALESCE\(s\.collected,0\) > 0 OR COALESCE\(s\.stamped,false\) OR COALESCE\(s\.chat,false\)/.test(q), 'played is the same four facts in SQL');
-  assert.ok(/load_tap_source IN \('boot-replay','synthetic'\)/.test(q), 'the replay path is the same two labels in SQL');
-  assert.ok(/p\.test_marker IS NULL/.test(q), 'and it counts unmarked sessions only');
+  assert.ok(src.includes('pool.query(ARRIVAL_STATE_SQL'), 'the store runs the SQL from the module, so the two cannot drift');
+  /* #1646 the SQL lives beside the rule; NULL is named explicitly, because IN (...) over a NULL column is NULL and those rows
+     used to land in no bucket at all */
+  const { ARRIVAL_STATE_SQL } = require('../arrival-state.js');
+  assert.ok(/COALESCE\(s\.moved,false\) OR COALESCE\(s\.collected,0\) > 0 OR COALESCE\(s\.stamped,false\) OR COALESCE\(s\.chat,false\)/.test(ARRIVAL_STATE_SQL), 'played is the same four facts in SQL');
+  assert.ok(/COALESCE\(s\.load_tap_source IN \('boot-replay','synthetic'\), false\)/.test(ARRIVAL_STATE_SQL), 'and a NULL tap is explicitly not the replay path, so it is unknown rather than nowhere');
+  assert.ok(/p\.test_marker IS NULL/.test(ARRIVAL_STATE_SQL), 'unmarked sessions only');
 });
 
 test('the funnel map says what each state means', async () => {

@@ -14,7 +14,7 @@ const { createRequestErrorReporter } = require('./request-error');
 const { str, describe } = require('./safe-read'); /* every read of an unknown object's message, name or code goes through one guarded reader */
 const { pruneOnce } = require('./prune'); /* #1424zh the retention rule for the instrumentation tables: dry run unless PRUNE=1 */
 const { rigSplitSql, rigSplitView } = require('./rig-split');
-const { arrivalStateView } = require('./arrival-state'); /* what a session row is evidence of: played, booted-and-still, unknown */ /* #1450 the rows the rig exclusion removes, said out loud */
+const { arrivalStateView, ARRIVAL_STATE_SQL } = require('./arrival-state'); /* what a session row is evidence of: played, booted-and-still, unknown */ /* #1450 the rows the rig exclusion removes, said out loud */
 const { probeStorage, healthStatus } = require('./health-db'); /* #1449 a bounded database probe, so health answers when the database does not */
 const { makeQueryAccessor } = require('./query-accessor'); /* #1445 one definition of the accessor, so the test can call the shipped one instead of a copy */
 const { snapshotOnce } = require('./backup'); /* #1443 a restorable copy of the whole database, taken before every sweep and kept in it */
@@ -1182,14 +1182,9 @@ async function initPostgres(databaseUrl) {
        a trusted tap is not one either - but the two are different facts and each keeps its own number. See arrival-state.js
        for the rule and ops/FUNNEL.md for what each state means when it is quoted. */
     async arrivalStates(since) {
-      const r = await pool.query(`SELECT
-          count(*) FILTER (WHERE played)::int AS played,
-          count(*) FILTER (WHERE NOT played AND replay)::int AS booted_still,
-          count(*) FILTER (WHERE NOT played AND NOT replay)::int AS unknown
-        FROM (SELECT (COALESCE(s.moved,false) OR COALESCE(s.collected,0) > 0 OR COALESCE(s.stamped,false) OR COALESCE(s.chat,false)) AS played,
-                     (s.load_tap_source IN ('boot-replay','synthetic')) AS replay
-              FROM funnel_sessions s LEFT JOIN players p ON p.id = s.player_id
-              WHERE p.test_marker IS NULL AND s.started_at >= $1) q`, [since]);
+      /* the rule and its SQL live together in arrival-state.js, so the module and the dashboard cannot drift - they did, on
+         rows written before load_tap_source existed (#1646) */
+      const r = await pool.query(ARRIVAL_STATE_SQL, [since]);
       return r.rows;
     },
     async peopleCounts(since) {
