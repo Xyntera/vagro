@@ -381,12 +381,6 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS goal_done boolean not null default false`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS from_city text`);
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
-  /* #1571b THE FUNNEL COLUMN WAS MISSING FROM PRODUCTION. #1571 put `collected_seq` on the arrivals statement twice and never on
-     funnel_sessions, and nothing noticed: the funnel write is fire-and-forget with a catch, so it threw "column does not exist" on
-     every ping for twelve minutes and the only symptom was a count that stopped moving. Found by asking the live database which
-     tables had the column, not by reading the diff - the test that should have caught it asserted the ALTER's text, which matched
-     the arrivals line and said nothing about the table. */
-  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
   /* #298 first-touch times: additive, nullable, no backfill. Null means the step never happened in that session, and a
      null is the honest value for every row written before this shipped. */
   await pool.query(`ALTER TABLE arrivals ADD COLUMN IF NOT EXISTS first_move_ms int`);
@@ -395,6 +389,12 @@ async function initPostgres(databaseUrl) {
   /* #310 one row per page load, and only for the funnel (see ops/FUNNEL.md). Indexed for the report that is actually run: sessions in a window,
      newest first, grouped by player. Retention is swept on insert (see funnelInsert). */
   await pool.query(`CREATE TABLE IF NOT EXISTS funnel_sessions (session_id text primary key, player_id text not null, city text, started_at timestamptz not null default now(), first_move_ms int, first_collect_ms int, first_stamp_ms int)`);
+  /* #1571b THE FUNNEL COLUMN WAS MISSING FROM PRODUCTION. #1571 put `collected_seq` on the arrivals statement twice and never on
+     funnel_sessions, and nothing noticed: the funnel write is fire-and-forget with a catch, so it threw "column does not exist" on
+     every ping for twelve minutes and the only symptom was a count that stopped moving. Found by asking the live database which
+     tables had the column, not by reading the diff - the test that should have caught it asserted the ALTER's text, which matched
+     the arrivals line and said nothing about the table. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
   /* #371 the city-load sample the client measures: the build and the player's own tap-to-playable wait, plus the source
      of the tap so a machine's row can be excluded by construction rather than by guessing from its name. */
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int`);
