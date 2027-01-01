@@ -1,4 +1,63 @@
-# Token factory on X Layer mainnet (chain 196)
+# Token factories on X Layer mainnet (chain 196)
+
+Two factories, both deployed from the same wallet on 1 Jan 2027. The **taxed** one is the current shape;
+the plain one below it was deployed first and is superseded, kept here because its source is what Sourcify
+verified for the addresses on chain.
+
+## The taxed factory (current shape): 2% on every transfer, all of it to the token's creator
+
+| what | address | tx | block | gas |
+| --- | --- | --- | --- | --- |
+| TaxTokenFactory | `0xbfb2251bbfd5f57dce300629d1a37e926bc1d2d5` | `0x5d966dae4462b16be2e68f01b977377bd8de10c7b57b7c21cb9d110bf6468670` | 80,055,737 | 1,541,087 |
+| VagroTaxToken "Vagro Tax Test" (VGTTAX) created through it | `0x36e17241c9f9e96d513306176a104863e8ec36b9` | `0x82af67e7a55cb6f77bbf8a5c3a04ca4d0676d389313ba74a393035d9102eb4bc` | 80,055,743 | 842,487 |
+
+Both deploys together cost **0.00007150722 OKB** (71,507,220,000,000 wei), which is the wallet's balance change.
+Source: `contracts/VagroTaxToken.sol`, `contracts/TaxTokenFactory.sol`. Verified on Sourcify with an exact
+match on creation and runtime: `GET https://sourcify.dev/server/v2/contract/196/0xbfb2251bbfd5f57dce300629d1a37e926bc1d2d5`
+and `.../196/0x36e17241c9f9e96d513306176a104863e8ec36b9`.
+
+### How the tax works
+
+- `TAX_BPS = 200` (2%), `taxOn(value) = value * 200 / 10_000`, rounded down.
+- **Received is never the amount sent.** A transfer of `value` credits the recipient `value - taxOn(value)`
+  and credits the creator `taxOn(value)`. A caller must read the received amount from `balanceOf` before and
+  after, or from the two `Transfer` events, and must never assume received equals sent. Any integration that
+  credits an internal balance from the nominal amount will over-credit by 2% and eventually fail.
+- The tax is charged on `transfer` and `transferFrom`, in both directions, and on transfers to and from a
+  pool. The mint at construction is exempt: the creator receives the whole supply, one `Transfer` from
+  `address(0)`, no tax event.
+- The creator is recorded at creation and is `immutable`. There is no setter, no owner and no role that can
+  redirect the tax, and the factory holds no power over a token after it is created.
+- A creator that is a contract which reverts on calls and rejects ETH **cannot brick the token**: the tax is
+  an internal balance update inside the token, never a call to the creator. Proven in the tests with
+  `contracts/test/RevertingCreator.sol`, which rejects every incoming call and every ETH transfer, creates a
+  token through the factory, and still receives its 2% as holders transfer.
+- Rounding: transfers below 50 wei move whole, because the tax floors to 0.
+
+### The pool constraint (for the launchpad)
+
+A 2% fee-on-transfer token cannot be quoted on nominal amounts in a Uniswap v4 pool. Read from
+`PoolManager.sync` / `settle` / `take` in v4-core:
+
+- `sync(currency)` snapshots the pool's actual balance (`currency.balanceOfSelf()`), and `settle()` credits
+  `reservesNow - reservesBefore`, i.e. **what actually arrived**. If a swapper sends `amountIn` of a taxed
+  token, the pool is credited `amountIn - tax` while the swap's delta is `amountIn`, so the delta is left
+  partly unsettled and the unlock closes with `CurrencyNotSettled`. Exact-input swaps revert unless the
+  router grosses the input up to `amountIn / 0.98`.
+- `take(currency, to, amount)` debits the pool the nominal `amount` and calls `transfer(to, amount)`, so the
+  recipient receives `amount - tax`. Exact-output swaps under-deliver by 2%, silently.
+- Hooks do not fix this on their own: `beforeSwap` / `afterSwap` see `amountSpecified`, the nominal amount.
+  A hook would have to measure actual balance deltas itself.
+
+So the constraint, in one line: **a taxed token can only be pooled by a component that measures what the
+pool actually received and what the recipient actually got (gross up on input, quote net on output), and
+that says so in its quote.** A pool created with nominal quoting reverts on buys and short-changes on sells.
+If the launchpad does not want to build that, the restriction is that `taxBps` must be 0 for anything that
+gets a pool.
+
+---
+
+# The plain factory (superseded)
 
 A plain fixed-supply ERC-20 launcher, modelled on TORQ (`0x97D950bC936036aF1720729215989bEda344CEb4`, Sourcify
 `src/TorqToken.sol:TorqToken`, solc 0.8.26): OpenZeppelin ERC20 v5, 18 decimals, the whole supply minted once at
