@@ -313,7 +313,7 @@ h2{font-size:clamp(38px,6.2vw,76px)}
       </div>
       <div class="proof">
         <div><b>37</b><span>cities</span></div>
-        <div id="st-f-row" style="display:none"><b id="st-f"></b><span>founders so far</span></div>
+        <div id="st-f-row" style="display:none"><b id="st-f"></b><span id="st-f-lbl">founder places taken</span></div>
         <div><b>$0</b><span>to play</span></div>
       </div>
     </div>
@@ -616,6 +616,11 @@ import { trailBadge } from '/trail-art.js';
         var c = d.founders.claimed, cap = d.founders.cap, hi = Math.min(cap, d.founders.highest || c);
         var left = typeof d.founders.left === 'number' ? d.founders.left : (cap - hi);
         var sf = document.getElementById('st-f'); if (sf) sf.textContent = c;
+        /* THE LINE STATES THE MECHANIC, NOT A MILESTONE. "125 founders so far" read as a milestone and a door at the same time,
+           and a reader who subtracts 125 from the cap finds 875 places still open, so the scarcity the old line implied was
+           never there. This reads the count and the cap from the same record the founder number is issued from, so the line
+           cannot drift from the passport, and it says what the place is: taken out of the total. */
+        var sl = document.getElementById('st-f-lbl'); if (sl) sl.textContent = 'of ' + cap.toLocaleString('en-US') + ' founder places taken';
         var sfr = document.getElementById('st-f-row'); if (sfr) sfr.style.display = '';
         document.getElementById('founders-n').textContent = c + ' / ' + cap;
         document.getElementById('founders-bar').style.width = Math.max(2, Math.round(c * 100 / cap)) + '%';
