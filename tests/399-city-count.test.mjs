@@ -27,8 +27,10 @@ const derive = readFileSync(new URL('../ops/derive-counts.mjs', import.meta.url)
 assert.ok(/<p class="lk-sub">Thirty-seven cities\. No account/.test(index), 'the join card says thirty-seven');
 assert.ok(/No account needed\. This browser remembers you\./.test(index), 'and it still says an account is not needed, in the sentence a person reads first');
 assert.ok(!/Thirty-nine cities/.test(index), 'and no longer says thirty-nine');
-assert.ok(/'\d+ cities, one world'/.test(card), 'the founder card states a number');
-assert.equal(card.match(/'(\d+) cities, one world'/)[1], String(cities.length), 'and it is the derived one');
+/* #1658 the card DRAWS the constant now, so there is no literal here to compare. What has to hold is that it draws CITY_COUNT,
+   and that CITY_COUNT is the list's city count - held by tests/city-count.test.mjs and tests/1658. */
+assert.ok(/CITY_COUNT \+ ' cities, one world'/.test(card), 'the founder card draws the configured count');
+assert.ok(!/'\d+ cities, one world'/.test(card), 'and carries no typed number');
 for (const m of landing.matchAll(/(\d+) cities/g)) {
   assert.equal(m[1], String(cities.length), 'every landing mention of cities is the derived number: ' + m[0]);
 }

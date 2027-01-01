@@ -13,7 +13,7 @@ assert.ok(/rgba\(255,122,26,\.55\)/.test(card), 'the orange glow is the same');
 assert.ok(/VAGRO  \/  EXPLORER PASSPORT/.test(card), 'the eyebrow is the same words');
 assert.ok(/'Founder #' \+ number/.test(card), 'the number is still the card');
 assert.ok(/ctx.fillText\(name,/.test(card), 'the name is still there');
-assert.ok(/'37 cities, one world'/.test(card), 'the derived city line is still there for ops/derive-counts.mjs to keep honest');
+assert.ok(/CITY_COUNT \+ ' cities, one world'/.test(card), 'the city line is still there, and draws the constant rather than a typed 37');
 
 /* the mark: a ringed V, not ring noise */
 assert.ok(/ctx.fillText\('V', cx, cy \+ 3\)/.test(card), 'the seal draws a V');
@@ -24,4 +24,8 @@ assert.ok(!/for \(let r = 60; r < 420; r \+= 44\)/.test(card), 'the concentric r
 assert.ok(/bold 28px sans-serif';\n  ctx\.fillText\('VAGRO/.test(card), 'the eyebrow is 28px for a ~305px panel');
 assert.ok(/bold 74px sans-serif';\n  ctx\.fillText\('Founder #'/.test(card), 'the number is 74px');
 assert.ok(/600 36px sans-serif/.test(card), 'the name is semibold 36px');
-assert.ok(/28px sans-serif';\n  ctx\.fillText\('37 cities/.test(card), 'the small line is 28px, which lands near 12px on screen');
+/* #1658 the small line's SIZE is what this asserts - 28px, which lands near 12px in a ~305px panel - so it reads the font and the
+   draw separately instead of pinning them adjacent. Adjacency made a comment between the two lines a red suite, and the typed 37
+   it also carried is now the constant. */
+assert.ok(/'28px sans-serif'/.test(card), 'the small line is 28px, which lands near 12px on screen');
+assert.ok(/ctx\.fillText\(CITY_COUNT \+ ' cities, one world', 44, 289\)/.test(card), 'and the cities line is drawn at its place on the card');
