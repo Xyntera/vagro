@@ -284,13 +284,17 @@ function render() {
 function appendPostQuantum(root) {
   const h = document.createElement('h3'); h.textContent = 'Post-quantum claim';
   const note = document.createElement('p'); note.className = 'ely-note';
-  note.textContent = 'Claim badge ' + PQ_BADGE + ' with a signature from a key that is generated here in your browser and kept only in this browser. The key is never sent to the server and never leaves this device. Your wallet account itself still signs with a normal ECDSA key - what is post-quantum is the permission to claim, and X Layer\'s own ML-DSA-65 verifier checks it on chain.';
+  /* #1626 THE CLAIM NAMES ITS OWN LIMIT. "Never sent to the server" was true and invited the reader to hear something stronger:
+     the secret key lives in this site's localStorage, so it is exactly as safe as the origin. Anyone who can run script on
+     vagro.xyz can read it. That is the right place to keep it for this feature - there is nowhere better in a browser - but the
+     sentence has to say so, or a security-minded reader is right to call it an overclaim. */
+  note.textContent = 'Claim badge ' + PQ_BADGE + ' with a signature from a key that is generated here in your browser. The key is never sent to the server, and your wallet account still signs with a normal ECDSA key - what is post-quantum is the permission to claim, and X Layer\'s own ML-DSA-65 verifier checks it on chain. It is kept in this site\'s browser storage, so it is only as private as the site itself: if you would not trust vagro.xyz with a key, do not keep one here.';
   root.append(h, note);
   if (!PQ_ADDRESS) return;
   const k = pqStoredKey();
   const keyLine = document.createElement('p'); keyLine.className = 'ely-note';
   keyLine.textContent = k
-    ? 'Your key in this browser: ' + keccak256(hexToBytes(k.pk)).slice(0, 12) + '… (public key hash; the secret half stays here)'
+    ? 'Your key in this browser: ' + keccak256(hexToBytes(k.pk)).slice(0, 12) + '… (public key hash; the secret half is in this site\'s storage)'
     : 'No post-quantum key in this browser yet.';
   root.append(keyLine);
   if (!state.account) {
