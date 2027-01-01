@@ -313,7 +313,7 @@ h2{font-size:clamp(38px,6.2vw,76px)}
       </div>
       <div class="proof">
         <div><b>37</b><span>cities</span></div>
-        <div><b id="st-f">-</b><span>founders so far</span></div>
+        <div id="st-f-row" style="display:none"><b id="st-f"></b><span>founders so far</span></div>
         <div><b>$0</b><span>to play</span></div>
       </div>
     </div>
@@ -479,7 +479,11 @@ h2{font-size:clamp(38px,6.2vw,76px)}
     var bar = document.getElementById('ca-bar'); if (!bar || !C.token || !C.token.address) return;
     var a = C.token.address, m = C.token;
     bar.hidden = false; document.body.classList.add('has-ca');
-    document.getElementById('ca-sym').textContent = (m.symbol || 'CA') + (innerWidth < 480 ? '' : ' on ' + (m.chainName || 'chain'));
+    /* #1593 THE STRIP SAYS WHICH THING IS ON MAINNET. "VAGRO on X Layer mainnet" read as the product being on mainnet, and the
+       game's contracts sit on X Layer testnet (window.__CHAIN chainId 1952) while the token is deployed on mainnet (chainId 196,
+       verified by eth_getCode and name/symbol/decimals on two independent RPCs). The sentence is scoped to the token, which is the
+       thing that is actually there, and the chain name still comes from the server's token record rather than a typed string. */
+    document.getElementById('ca-sym').textContent = (m.symbol || 'CA') + (innerWidth < 480 ? '' : ' token live on ' + (m.chainName || 'chain'));
     var ad = document.getElementById('ca-addr');
     /* phones: middle-truncate the display only - the copy button always writes the full string */
     var narrow = innerWidth < 480;
@@ -592,7 +596,10 @@ import { trailBadge } from '/trail-art.js';
          for a server that predates the field. */
       var c = d.founders.claimed, cap = d.founders.cap, hi = Math.min(cap, d.founders.highest || c);
       var left = typeof d.founders.left === 'number' ? d.founders.left : (cap - hi);
+      /* #1593 AN ABSENT NUMBER IS NOT A DASH. The stat used to render '-' until /api/season answered, and forever if it never did -
+       a placeholder in the hero reading as a broken page. It is out of the row until the count is known. */
       var sf = document.getElementById('st-f'); if (sf) sf.textContent = c;
+      var sfr = document.getElementById('st-f-row'); if (sfr) sfr.style.display = '';
       document.getElementById('founders-n').textContent = c + ' / ' + cap;
       document.getElementById('founders-bar').style.width = Math.max(2, Math.round(c * 100 / cap)) + '%';
       document.getElementById('season-founders').textContent = left + ' numbered founder badges left.';
