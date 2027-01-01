@@ -8,10 +8,10 @@ const PROFILES = {
   elysium: {
     key: 'elysium',
     chainId: 99901,
-    chainName: 'X Layer',
-    currency: { name: 'OKB', symbol: 'OKB', decimals: 18 },
+    chainName: 'Elysium',
+    currency: { name: 'HYPE', symbol: 'HYPE', decimals: 18 },
     rpc: 'https://rpc.elysium.kinetiq.xyz',
-    explorer: 'https://www.okx.com/web3/explorer/xlayer',
+    explorer: 'https://elyscan.live',
     contracts: {
       passport: '0x7Ea1B6Ff078F16956Ac5968411Fd173bD87C7752',
       passportNft: '0xd02f9A54185eAf0706719169077d79649a068Ab4',
@@ -104,7 +104,7 @@ function all() { return Object.values(PROFILES); }
 /* #1583h THE COIN IS NOT A PROPERTY OF THE CHAIN THE GAME IS RUNNING ON. Read from chain 196 on 2026-12-31 with
    eth_getCode and eth_call, no library: code present, name() = "Vagro", symbol() = "VAGRO", decimals() = 18,
    totalSupply() = 1e27 (one billion). Re-read for the address published on 1 Jan: the same four answers from two independent
-   RPCs (rpc.xlayer.tech and xlayerrpc.okx.com), both reporting chainId 196. The earlier deployment at 0x3d94a1ec... is still
+   RPCs (rpc.xlayer.tech and xlayerrpc.okx.com), both reporting chainId 196. The earlier deployment is still
    on chain; this is the one the owner published, and the page states whichever this file holds. The same address has NO code on 1952. It lives here rather than inside a profile
    because production currently runs the game on X Layer testnet while the coin is on X Layer mainnet: put it in the
    profile and the page would either show nothing or label a mainnet token with the testnet's name. */
