@@ -1,4 +1,4 @@
-/* Little Kerala 3D world - original procedural build, low-poly cartoon style.
+/* Vagro world - original procedural build, low-poly cartoon style.
    A miniature Kerala: sea to the west, land strip, eastern hills, 14 district
    zones north->south, each with a signature landmark, signboard and greenery. */
 import { AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Shape, ShapeGeometry, SphereGeometry } from '/vendor/three.module.js';

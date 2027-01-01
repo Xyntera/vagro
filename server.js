@@ -18,7 +18,7 @@ const { probeStorage, healthStatus } = require('./health-db'); /* #1449 a bounde
 const { makeQueryAccessor } = require('./query-accessor'); /* #1445 one definition of the accessor, so the test can call the shipped one instead of a copy */
 const { snapshotOnce } = require('./backup'); /* #1443 a restorable copy of the whole database, taken before every sweep and kept in it */
 /**
- * Little Kerala - independent full-stack recreation (UI + API in one app).
+ * Vagro - a multiplayer world on X Layer (UI + API in one app).
  * Serves the game from ./public and the JSON API under /api.
  * Storage: Heroku Postgres when DATABASE_URL is set (durable), otherwise a
  * local JSON file (development only - Heroku dyno disks are ephemeral).
@@ -4309,7 +4309,7 @@ async function main() {
     }
   });
   server.listen(PORT, () => {
-    console.log(`Vagro (independent recreation) on http://localhost:${server.address().port} - storage: ${store.kind}`);
+    console.log(`Vagro on X Layer - http://localhost:${server.address().port} - storage: ${store.kind}`);
     /* #1498 the month's minutes are read AT BOOT, not on the first tick: the cap that spends money must be in force from the first
        request a deploy serves. A missing row is a fresh month, not a fresh zero. */
     lkUsageLoad();
