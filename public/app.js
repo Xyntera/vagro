@@ -1118,9 +1118,28 @@ function metres(n) { return Math.round(n) + '\u00a0m'; }
    is 2 lines / 56 px except mumbai "Gateway of India" and sydney "Sydney Opera House" at 3 lines / 74 px, and at 390 every name
    is 2 lines / 56 px; at 320 the tallest card clears Run by 8 px and the pad by 38 px (rig tallname320.js, frame
    /downloads/tallname-mumbai-320.png). */
-function moveHintEscalation(name) {
+/* the distance the card counts down, from the player to the landmark of the city they are standing in */
+function metresToLandmark() {
+  try {
+    if (!player) return null;
+    /* the target comes from missionTarget(), the same source the objective pill counts from: two distances on one screen that
+       disagree is worse than one that is missing, and a second source is how that happens. */
+    const t = missionTarget();
+    if (!t) return null;
+    const d = Math.hypot(player.x - t.x, player.z - t.z);
+    return Number.isFinite(d) ? Math.max(0, Math.round(d)) : null;
+  } catch (e) { return null; }
+}
+function moveHintEscalation(name, metres) {
   if (!name) return null;
-  return 'Walk to ' + name + '.';
+  /* #1639 THE LINE ACKNOWLEDGES PROGRESS, IN THE ONE LINE HE ALREADY APPROVED. The card named the target and then said nothing
+     for as long as the player stood there, so a person could not tell playing from waiting. It now carries the live distance and
+     counts down as they walk, and it changes when they arrive - no marker on the object, no arrow, no beam, nothing added to the
+     world, because he asked for exactly that to be removed twice on the 28th (see the note at the objective pill). The line is
+     the whole HUD. */
+  if (metres == null) return 'Walk to ' + name + '.';
+  if (metres <= 6) return 'You are here. Stamp ' + name + '.';
+  return 'Walk to ' + name + ' · ' + metres + ' m.';
 }
 function idleNudgeOn() {
   try {
@@ -1133,8 +1152,17 @@ function idleNudgeOn() {
        card is (it is gated on the first collect, and a collect is a move, which retires the card), so for a player standing
        still this line is the only thing that names the goal. What must not come back is a second sentence: this replaces
        the card's line rather than joining it. */
-    const line = moveHintEscalation(state._lmName);
+    const line = moveHintEscalation(state._lmName, metresToLandmark());
     if (line && b.textContent !== line) b.textContent = line;
+    /* and it keeps counting while the card is up: one timer, one line, cleared the moment the card goes or the player moves */
+    if (!state._lmTick) state._lmTick = setInterval(() => {
+      try {
+        const el2 = moveHintEl(), b2 = el2 && el2.querySelector('b');
+        if (!el2 || el2.hidden || state._mvSeen) { clearInterval(state._lmTick); state._lmTick = 0; return; }
+        const l2 = moveHintEscalation(state._lmName, metresToLandmark());
+        if (l2 && b2 && b2.textContent !== l2) b2.textContent = l2;
+      } catch (e) { clearInterval(state._lmTick); state._lmTick = 0; }
+    }, 1000);
   } catch (e) { /* a hint never fails a frame */ }
 }
 function idleNudgeOff() {
