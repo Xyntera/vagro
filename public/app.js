@@ -1010,16 +1010,22 @@ function armFirstTouchProbe() {
   setTimeout(() => { try { c.hintAt3s = hintShown(); } catch (e) { c.hintAt3s = null; } }, 3000);
   const onDown = () => { c.downs++; };
   const onMove = () => { c.moves++; };
-  const onPad = () => { c.pad++; };
+  /* #1645 THE PAD TOUCH IS COUNTED WHERE THE PAD IS ACTUALLY TAKEN. It used to count pointerdowns on #joy, and #joy is
+     pointer-events: none in style.css because the stick is created by a pointerdown on the canvas and drawn at the thumb -
+     so the counter could never say anything but 0. Measured on the first qualifying arrival (Explorer2965, 1 Jan): ten
+     pointerdowns, 360 pointermoves, pad_touches 0, moved at 1.07 s. A column that cannot say yes teaches the next person to
+     ignore it, which is the same defect as the offsetParent card probe above. The count now happens in the canvas handler at
+     the moment it opens the stick (see the pointerdown block), which is the event a player makes when they take the pad. */
   const joy = document.getElementById('joy');
   try {
     document.addEventListener('pointerdown', onDown, true);
     document.addEventListener('pointermove', onMove, true);
-    if (joy) joy.addEventListener('pointerdown', onPad, true);
+    if (joy && getComputedStyle(joy).pointerEvents !== 'none') joy.addEventListener('pointerdown', () => { c.pad++; }, true); /* kept for any build that makes the pad hittable */
   } catch (e) { /* a browser without pointer events writes nulls, which is the honest answer */ }
   setTimeout(() => {
     try { c.hintAt10s = hintShown(); } catch (e) { c.hintAt10s = null; }
     try { logSessionGoal('first_touch', null, { probe: { hintAt3s: c.hintAt3s, hintAt10s: c.hintAt10s, downs: c.downs, moves: c.moves, padTouches: c.pad, tapSource: state._tapSource || null } }); } catch (e) { /* measurement only */ }
+    state._ftp = null; /* #1645 the count stops with the send: a probe that keeps counting is a cost on every frame for the life of the page */
     try {
       document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('pointermove', onMove, true);
@@ -4512,6 +4518,7 @@ function bindInput() {
     if (e.pointerType === 'touch' && (prefGet('lefty', '0') === '1' ? e.clientX > innerWidth * .55 : e.clientX < innerWidth * .45)) {
       if(joy)return; //273 one movement finger owns the stick until it ends
       joy = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, t0: performance.now(), jumped: false }; /* #1583e t0/jumped: a swipe-up jump needs a moment of contact and fires once per touch */
+      if (state._ftp) state._ftp.pad++; /* #1645 the pad was taken: this is the pointerdown that opens the stick, the one a player makes with a thumb on the left of the screen */
       joyBase.style.left = (e.clientX - 55) + 'px'; joyBase.style.top = (e.clientY - 55) + 'px';
       joyBase.hidden = false;
       joyBase.classList.add('joy-on'); /* #1638 the pad answers the touch that creates it: it grows under the thumb and settles when the thumb lifts */
