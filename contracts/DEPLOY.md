@@ -36,6 +36,10 @@ Contract addresses derive from sender and nonce, not chain id, so the same walle
 address string on two different chains, holding two different contracts. Read an address without its chain and you get
 the wrong contract with the right string. That is why the server serves addresses only from the active profile.
 
+> **The sources in this tree have since been renamed in comments** (the project name and the chain name in the
+> header lines). Solidity embeds a metadata hash of its sources, so rebuilding from today's tree gives the same
+> logic with a different bytecode hash. The matrix below was produced from the sources as they were at deploy time.
+
 ### The compile matrix, so the byte counts can be checked instead of taken on trust
 
 A reader without solc cannot reproduce "845 on 1952 equals a local build at `prague`". This is the actual output, run on

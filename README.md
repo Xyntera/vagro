@@ -6,7 +6,15 @@ A multiplayer 3D world in the browser. Thirty-seven cities, one shared map each,
 - Site: https://www.vagro.xyz
 - Docs: https://www.vagro.xyz/docs
 
-Vagro is on X Layer. The VAGRO coin is on X Layer mainnet at `0x5e8c57ab8dcd6aa95201e294853e8b718293e3a1` ([launch page](https://xeno.cash/token/0x5e8c57ab8dcd6aa95201e294853e8b718293e3a1)); it is a game coin with in-game utility and this repository does not sell it. The passport, badge and season contracts are on X Layer testnet while the mainnet contracts are finished.
+## Contract
+
+```
+0x5e8c57ab8dcd6aa95201e294853e8b718293e3a1
+```
+
+The VAGRO token, on X Layer mainnet. [View it on the launch page](https://xeno.cash/token/0x5e8c57ab8dcd6aa95201e294853e8b718293e3a1).
+
+Vagro is on X Layer. VAGRO is a game coin with in-game utility; this repository does not sell it. The passport, badge and season contracts run on X Layer testnet and are not published here, so the address above is the only one on this page.
 
 ## Run it
 

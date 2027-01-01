@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-/// Little World Explorer Passport on X Layer (chain id 99901, OKB gas).
+/// Vagro Explorer Passport on X Layer (chain id 99901, OKB gas).
 /// Records in-game landmark stamps only - not real-world travel.
 /// Non-financial collectible: no token, no transfers, no fees, no sale, no value promise.
 /// One passport per player address, one stamp per city.
