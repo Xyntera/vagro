@@ -2600,6 +2600,16 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
           if (reads > 0) welcome = { line: reads === 1 ? 'Someone read the line you left at a landmark' : reads + ' people read the line you left at a landmark' };
           else if (w.arrivals > 0) welcome = { line: w.arrivals + (w.arrivals === 1 ? ' person walked into ' : ' people walked into ') + ((CITIES.find(c => c[0] === (player.city || 'elysiumhub')) || [0, 'your city'])[1]) + ' while you were away' };
           else if (w.postcards > 0) welcome = { line: w.postcards === 1 ? 'Someone left a line at a landmark you stamped' : w.postcards + ' new lines at landmarks you stamped' };
+          /* #1623 THE FLOOR UNDER THE THREE ABOVE. Every one of them needs another person to have done something, and in a
+             world with two arrivals a week none of them is ever true, so the line was silent by construction rather than by
+             choice. The fallback says the two things that are always true of a return: how long they were away, and how many
+             explorers are in their city now. The busier variants stay first, so the day the world is loud this stops firing.
+             It is silent today because the world is quiet, not because the feature is unfinished - do not delete it as dead code. */
+          else {
+            const days = Math.max(1, Math.floor((Date.now() - prev) / 86400000));
+            let here = 0; try { const counts = await store.activeCityCounts(new Date(Date.now() - 24 * 3600e3).toISOString()); here = Math.max(0, (Number(counts[player.city || 'elysiumhub']) || 0) - 1); } catch { here = 0; } /* minus themselves: the count includes the reader */
+            welcome = { line: 'You were away ' + (days === 1 ? 'a day' : days + ' days') + (here > 0 ? '. ' + here + (here === 1 ? ' explorer is' : ' explorers are') + ' in ' + ((CITIES.find(c => c[0] === (player.city || 'elysiumhub')) || [0, 'your city'])[1]) + ' now' : '') };
+          }
         }
       } catch { /* a welcome line is never worth a failed load */ }
       if (authed) { try { await store.markOpened(player.id); } catch { /* cosmetic */ } }
