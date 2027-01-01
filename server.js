@@ -410,6 +410,13 @@ async function initPostgres(databaseUrl) {
      ever answered false teaches the next reader to ignore the column, and a figure computed from it means nothing. The
      replacement samples three seconds after the player becomes playable, which can say yes, and the pair with hint_at_10s
      then separates prompt (3s true), late (10s true, 3s false) and missing (both false). */
+  /* #1634 A DROP COLUMN IS A SCHEMA CHANGE, AND SOMETHING ALREADY DEPENDS ON THE COLUMN. The first version of this line took the
+     production app down: `real_funnel_sessions` is a view over this table (created further down, recreated every boot), and
+     Postgres refuses to drop a column a view reads, so the boot threw before the server listened and every request answered
+     503 for four minutes. The view is dropped first and rebuilt by the same boot a few lines later. The lesson is not "views
+     exist": it is that a migration written against a fresh database is not a migration, because a fresh database has nothing
+     depending on anything. */
+  await pool.query(`DROP VIEW IF EXISTS real_funnel_sessions`);
   await pool.query(`ALTER TABLE funnel_sessions DROP COLUMN IF EXISTS hint_at_play`);
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS hint_at_3s boolean, ADD COLUMN IF NOT EXISTS hint_at_10s boolean, ADD COLUMN IF NOT EXISTS pointer_downs int, ADD COLUMN IF NOT EXISTS pointer_moves int, ADD COLUMN IF NOT EXISTS pad_touches int, ADD COLUMN IF NOT EXISTS tap_source text`);
   /* #1424zg THE VISIT ID'S MIGRATION RAN BEFORE ITS TABLE EXISTED. #773 added these four statements beside the join_views create,
