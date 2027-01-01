@@ -7,6 +7,7 @@
 <style>
   :root { --bg:#0d0b0a; --card:#17130f; --line:#2a221c; --text:#f3ece5; --dim:#a08e80; --hot:#ff7a2f; }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 ui-sans-serif,system-ui,sans-serif; }
   header { display:flex; align-items:center; gap:14px; padding:16px 24px; border-bottom:1px solid var(--line); }
   header h1 { font-size:18px; margin:0; }
@@ -116,6 +117,19 @@ let provider, signer, account, reader;
 const el = (id) => document.getElementById(id);
 const fmt = (x, d = 4) => Number(x).toLocaleString(undefined, { maximumFractionDigits: d });
 
+// The claim button's label and its disabled state come from the same two figures printed above it, so the
+// button can never say "nothing to collect" while the card shows fees. Only one side non-zero names that
+// side; both sides non-zero names both.
+function claimLabel(feesOkb, feesToken, sym) {
+  const parts = [];
+  if (feesOkb > 0n) parts.push(fmt(Number(feesOkb) / 1e18, 6) + ' OKB');
+  if (feesToken > 0n) parts.push(fmt(Number(feesToken) / 1e18, 2) + ' ' + sym);
+  if (parts.length === 0) {
+    return { label: 'Claim 0 OKB for the creator - nothing to collect yet', disabled: true };
+  }
+  return { label: 'Claim ' + parts.join(' + ') + ' for the creator', disabled: false };
+}
+
 // ---------------------------------------------------------------- swap encoding
 // Universal Router V4_SWAP: SWAP_EXACT_IN_SINGLE, SETTLE_ALL, TAKE_ALL. UR 2.1.1+ puts minHopPriceX36
 // between amountOutMinimum and hookData; zero means no extra per-hop floor and slippage protection is
@@ -196,15 +210,10 @@ async function loadLaunches() {
     const ageMin = Math.max(0, Math.round((Date.now() / 1000 - Number(l.launchedAt)) / 60));
     const fresh = ageMin < 60;
 
+    const claim = claimLabel(feesOkb, feesToken, sym);
+
     const card = document.createElement('div');
     card.className = 'coin';
-    /* THE CLAIM BUTTON NAMES BOTH SIDES OF THE FEE, NOT ONE. The card above it shows fees waiting in OKB and in tokens, and the
-       button read "Claim 0 OKB for the creator" while the line above said 22,145.32 EMBER: a true number presented as the whole
-       answer, and an enabled button that promised nothing. The label now names whichever sides are non-zero, and the disabled
-       state with "nothing to collect yet" is kept for the case where both are zero. */
-    const claimNothing = feesOkb === 0n && feesToken === 0n;
-    const claimSides = claimNothing ? '0 OKB'
-      : [feesOkb !== 0n ? fmt(Number(feesOkb) / 1e18, 6) + ' OKB' : null, feesToken !== 0n ? fmt(Number(feesToken) / 1e18, 2) + ' ' + sym : null].filter(Boolean).join(' + ');
     card.innerHTML = `
       <div class="top">
         <div>
@@ -226,7 +235,7 @@ async function loadLaunches() {
         in its first block, so the price you see may already be someone else's entry, not the opening.</p>` : ''}
       <div style="display:flex; gap:8px; flex-wrap:wrap">
         <button data-token="${l.token}" data-sym="${sym}" data-fee="${l.fee}" data-pool="${l.poolId}" class="trade">Trade</button>
-        <button data-pool="${l.poolId}" data-sym="${sym}" class="claim" ${claimNothing ? 'disabled' : ''}>Claim ${claimSides} for the creator${claimNothing ? ' - nothing to collect yet' : ''}</button>
+        <button data-pool="${l.poolId}" data-sym="${sym}" class="claim" ${claim.disabled ? 'disabled' : ''}>${claim.label}</button>
         <a class="hint" style="align-self:center" target="_blank" rel="noreferrer"
            href="${C.explorer}/address/${l.token}">explorer</a>
       </div>
