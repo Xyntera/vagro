@@ -1044,8 +1044,30 @@ function maybeShowMoveHint() {
   if (!helpUsesTouch(window.matchMedia.bind(window), navigator.maxTouchPoints)) return true;
   if (!el.hidden) return true; /* #1630 already up: asking twice must not restart the card's clock or re-announce it */
   el._t0 = Date.now();
+  /* #1643 THE CARD OPENS WITH THE OBJECTIVE, NOT WITH A SENTENCE ABOUT THE PAD. The pad now reads as a control and answers the
+     first touch, so "Drag the pad. Push to run, swipe up to jump." was explaining something the player can see and feel; the one
+     line his taste allows is better spent saying where to go. The pad sentence stays as the fallback for a session with no
+     objective to name, because then there is nothing better to say. */
+  try {
+    const b0 = el.querySelector('b');
+    const line0 = moveHintEscalation(targetLineName(), metresToLandmark(), missionStep());
+    if (b0 && line0) b0.textContent = line0;
+  } catch (e) { /* a hint never fails a frame */ }
   el.hidden = false;
   syncTextSlot();
+  /* AND IT BECOMES THE OBJECTIVE AS SOON AS THERE IS ONE TO NAME. At the first paint the mission target does not exist yet - the
+     world is still settling - so the card opens with the fallback sentence and would otherwise keep it until the eight-second
+     nudge. This looks for the objective line for six seconds, half a second at a time, and takes it the moment it appears. */
+  try {
+    let tries = 0;
+    const wantLine = setInterval(() => {
+      tries++;
+      const el2 = moveHintEl(), b2 = el2 && el2.querySelector('b');
+      const l2 = moveHintEscalation(targetLineName(), metresToLandmark(), missionStep());
+      if (l2 && b2 && !el2.hidden) { if (b2.textContent !== l2) b2.textContent = l2; clearInterval(wantLine); return; }
+      if (tries >= 12 || !el2 || el2.hidden) clearInterval(wantLine);
+    }, 500);
+  } catch (e) { /* a hint never fails a frame */ }
   { const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = false; } /* #319 the thumb cue keeps showing after the card retires on a tap: it leaves on the first real walk */
 
   clearTimeout(moveHintTimer);
