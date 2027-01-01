@@ -78,6 +78,19 @@ FOUNDERS SO FAR" is a **count of people who hold a number**, not a door closing.
 `founderIssued` (what the board shows) excludes marked rows, while `founderHeld` (what `left` subtracts from) counts every
 row that holds a number, marked or not, because a marked row holding 430 consumed that number whether or not it is a person.
 
+## In this schema, a column drop is a view change
+
+`funnel_sessions` and the other funnels tables are read through `real_<table>` views (`CREATE OR REPLACE VIEW real_funnel_sessions
+AS SELECT * FROM funnel_sessions ...`), and those views are rebuilt on every boot. Postgres refuses to drop a column that a view
+reads, so a migration that drops a funnel column must drop the view first, in the same boot, before the drop. On 1 Jan a
+`DROP COLUMN IF EXISTS hint_at_play` without that step threw at boot, the server never listened, and every request answered 503
+for four minutes.
+
+Two rules follow, and they are both tested now:
+- a migration is exercised against a database the previous release built, not only against an empty one
+  (`tests/db/upgrade-boot.test.mjs` puts the old column back and boots again);
+- boot is part of the test: a migration that stops the server listening is a failed deploy no matter what the SQL returns.
+
 ## The machine-readable copy
 
 ```json
