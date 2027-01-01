@@ -173,6 +173,7 @@ import { detailVehicle } from '/vehicle-detail.js';
 import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
 import { volGain, VOL_DEFAULT } from '/sound-volume.js'; /* #198 one master level for the world's sound */
 import { moveHintLook, walkTip, canvasLabel } from '/lefty-hints.js';
+import { passportKeepLine as passportKeep } from '/passport-copy.js'; /* #1613 the keep-line decision, importable by a test */
 import { rememberLine } from '/remember-line.js'; /* #299 the one source of the line a first session ends on */ /* #238 every movement hint says the side the controls are really on */
 /* Vagro - Three.js client for the world, wired to this app's own /api. */
 import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry, CustomBlending, MaxEquation, OneFactor} from '/vendor/three.module.js';
@@ -8084,11 +8085,12 @@ function renderTrails() {
 window.addEventListener('vagro-passport-wallet', () => { if (state.panel === 'passport') { renderTrails(); drawPassportCount(); } });
 let elysiumLoad = null; // P2-7: ethers + the X Layer panel load on first passport open, not at join
 function loadElysium() { if (!elysiumLoad) elysiumLoad = loadChunk(import('/elysium.js')).catch(() => { elysiumLoad = null; }); return elysiumLoad; }
-/* the passport's summary line, drawn from the chain module's own state rather than from a constant (#1613) */
+/* the passport's summary line comes from /passport-copy.js (#1613): the decision lives in a module a pin can call, because a pin
+   that greps the source for the words proved only that the words were in the file - the second reader inverted this logic and the
+   pin stayed green. */
 function passportKeepLine() {
   const w = (window.LWElysium && window.LWElysium.collection) ? window.LWElysium.collection() : null;
-  if (!w) return 'Checking this wallet for an on-chain passport...';
-  return w.nftId ? 'Passport NFT #' + w.nftId + ' keeps them across devices.' : 'Mint one on-chain to keep them across devices.';
+  return passportKeep(w);
 }
 function drawPassportCount() {
   const c = state._ppCount; if (!c) return;

@@ -25,14 +25,25 @@ test('the panel says travelers reset, because they are the one thing that does',
   assert.match(app, /Travelers met reset when you refresh\./, 'the traveler count is not left looking persistent');
 });
 
-/* #1613 THE LINE HAS THREE TRUTHS NOW, AND THE PIN ASSERTS ALL THREE RATHER THAN ONE STRING. The old case required the
-   no-passport sentence to appear verbatim, which was true while the sentence was a constant - and a constant is exactly what
-   told a wallet holding passport NFT #3 to "mint one on-chain". The rule is that each state reads differently, so the case
-   checks each state's words: no passport, a passport with its number, and the moment before the chain module has answered. */
-test('the passport says what is true in each state: kept with the explorer, minted, or still checking', () => {
-  assert.match(app, /Stamps are kept with this explorer\. /, 'the count line still says where the stamps live');
-  assert.match(app, /'Mint one on-chain to keep them across devices\.'/, 'the no-passport state still offers the mint');
-  assert.match(app, /'Passport NFT #' \+ w\.nftId \+ ' keeps them across devices\.'/, 'and a wallet that holds one is told its number, not told to mint again');
-  assert.match(app, /'Checking this wallet for an on-chain passport\.\.\.'/, 'and before the module answers it says it is checking rather than inviting a mint');
+/* #1613 THE LINE HAS THREE TRUTHS, AND THE PIN DRIVES THE DECISION RATHER THAN READING THE WORDS.
+
+   The first version of this case asserted that three sentences appeared in public/app.js. The second reader inverted the logic -
+   the minted branch computed its sentence and returned the mint sentence anyway - and the case stayed green: it proved the words
+   were in the file, not that the card would say them. So the decision now lives in public/passport-copy.js and this case calls it
+   with each state the chain module can be in. Inverting the module goes red here; that is the property being pinned. */
+import { passportKeepLine } from '../public/passport-copy.js';
+
+test('the keep-line follows the chain module through all three states', () => {
+  assert.equal(passportKeepLine(null), 'Checking this wallet for an on-chain passport...',
+    'before the module answers, the card says it is checking rather than inviting a mint it cannot know is available');
+  assert.equal(passportKeepLine({ nftId: 3 }), 'Passport NFT #3 keeps them across devices.',
+    'a wallet that holds a passport is told its number, not told to mint again');
+  assert.equal(passportKeepLine({ nftId: 0 }), 'Mint one on-chain to keep them across devices.',
+    'a wallet with no passport is offered the mint');
+  assert.equal(passportKeepLine({}), 'Mint one on-chain to keep them across devices.',
+    'and a collection object with no number is the same case, not a third one');
+  assert.ok(app.includes('Stamps are kept with this explorer. '), 'the count line still says where the stamps live');
   assert.ok(html.includes('Add your email in the menu to get the explorer itself back on another phone.'), 'the email route is still named');
+  assert.match(app, /passportKeep\(w\)/, 'and app.js asks the module rather than computing its own copy of the rule');
 });
+
