@@ -9,6 +9,24 @@ prints the settings next to the byte counts, so a build can be checked instead o
 
 ## X Layer mainnet (chain 196)
 
+### Source verification, 1 Jan - every contract's source is published and matches the chain
+
+Sourcify supports chain 196, so all five mainnet contracts are submitted from this tree and verified. `ops/chain/verify-sourcify.mjs`
+reproduces it. Each returns `match` on both creation and runtime bytecode:
+
+| contract | address | evm target | result |
+| --- | --- | --- | --- |
+| ExplorerPassport | `0xbD547b406a915f4dB66D390D84B41250181982BE` | paris | match, creation + runtime (matchId 64860786) |
+| ExplorerPassportNFT | `0x01B752b00f2Aa81c1C3B23c198b06a511Afbb686` | paris | match, creation + runtime (matchId 64860315) |
+| VagroBadges | `0xe6968D98878885f3A12f21F0b28f20EA10b5AF1d` | paris | match, creation + runtime (matchId 64860328) |
+| VagroSeason | `0x035a3Ee07F2D587BfE4fE60be5D8bb6463d064e2` | paris | match, creation + runtime (matchId 64860331) |
+| VagroPQClaims | `0x62d1aDA02FE856FbA2f18cC9c5C200eA35E0f556` | paris | match, creation + runtime (matchId 64860326) |
+
+The passport's mainnet code is **861 bytes**, which is what `paris` produces. The 845-byte figure further down is the testnet
+deployment, built at `prague` by a scratch script. Same source, two chains, two EVM targets - the per-contract target in
+`ops/chain/verify-sourcify.mjs` is what makes both verify.
+
+
 Not deployed yet. The `xlayer` profile in `chain-config.js` carries empty contract addresses until a deploy fills
 them; an empty address means "not deployed on this chain", never "use the other chain's".
 
