@@ -31,13 +31,18 @@ const moveHintEscalation = new Function(body + '\nreturn moveHintEscalation;')()
    /downloads/padcand-N1-390.png. */
 /* #1424u the sentence prints the landmark's own name, so the property is containment plus invariance and it lives in
    tests/escalation-names-the-landmark.test.mjs, per city. What this file keeps is the shape of the sentence itself. */
-const esc = moveHintEscalation('X Layer Spire');
-assert.ok(!/\d/.test(esc), 'it carries no distance of its own, because the chip prints one: ' + esc);
+/* #1641 THE LINE CARRIES THE DISTANCE NOW, AND THE CHIP DOES NOT. This block used to assert the opposite ("it carries no distance
+   of its own, because the chip prints one"), which was true until #1510 hid the chip on phones and a phone printed no distance at
+   all. The rule is one surface prints the distance at every width, and that surface is this line. */
+const esc = moveHintEscalation('X Layer Spire', 40);
+assert.equal(esc, 'Walk to X Layer Spire · 40 m.', 'the line names the destination and the distance on one line');
 assert.ok(!/drag/i.test(esc), 'and does not repeat the pad instruction the base sentence teaches: ' + esc);
-assert.equal(moveHintEscalation('Big Ben'), 'Walk to Big Ben.', 'the name is used as it comes');
+assert.equal(moveHintEscalation('X Layer Spire', 4), 'You are here. Stamp X Layer Spire.', 'and it changes when the player arrives');
+assert.equal(moveHintEscalation('X Layer Spire', null), 'Walk to X Layer Spire.', 'with no distance yet it still names the place');
+assert.equal(moveHintEscalation('Big Ben', 12), 'Walk to Big Ben · 12 m.', 'the name is used as it comes');
 assert.equal(moveHintEscalation(''), null, 'no landmark known, no claim');
 assert.equal(moveHintEscalation(null), null, 'and a null name does not throw');
-assert.equal(moveHintEscalation.length, 1, 'and takes nothing but the name');
+assert.equal(moveHintEscalation.length, 2, 'and takes the name and the distance');
 
 /* the name comes from where the chip computes it, so the card and the chip cannot name different places */
 assert.ok(app.includes('const nmPlace = landmarkPlaceName(nmShort); state._lmName = nmPlace;'), 'the card reads the chip\'s own name');
