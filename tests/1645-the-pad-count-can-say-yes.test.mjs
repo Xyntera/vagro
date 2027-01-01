@@ -34,6 +34,17 @@ test('the old, dead path cannot be the only one', () => {
     'the element listener is kept only for a build that makes the pad hittable');
 });
 
+test('there is exactly one counter, and it is the touch branch', () => {
+  /* the reviewer's mutation: add a mouse-counting increment alongside the right one and the old pin stayed green, so a later change
+     that counted a canvas click on desktop would make the pad column say yes for a mouse and nothing would notice. */
+  const hits = app.match(/state\._ftp\.pad\+\+/g) || [];
+  assert.equal(hits.length, 1, 'one increment in the whole file, got ' + hits.length);
+  const at = lines.findIndex((l) => l.includes('joy = { id: e.pointerId'));
+  assert.ok(/state\._ftp\.pad\+\+/.test(lines[at + 1] || ''), 'and it is the line after the touch that opens the stick');
+  const touchBranch = lines.findIndex((l) => l.includes("e.pointerType === 'touch'"));
+  assert.ok(touchBranch > -1 && touchBranch < at, 'which sits inside the touch branch, not a pointer-agnostic one');
+});
+
 test('the count stops with the send', () => {
   assert.ok(lines.some((l) => l.includes('state._ftp = null;')),
     'a probe that keeps counting is a cost on every frame for the life of the page');
