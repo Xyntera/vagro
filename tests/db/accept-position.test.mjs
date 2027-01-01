@@ -37,7 +37,12 @@ test('acceptPosition: a walk is accepted, a teleport refused, and the point the 
      DATABASE_URL is stripped by name before the spawn rather than overwritten, so a mistake in this file cannot point the server at
      production. */
   delete process.env.DATABASE_URL;
-  const env = { ...process.env, DATABASE_URL: URL_, PORT: String(port), VAGRO_RIG_KEY: rigKey, NODE_ENV: 'test' };
+  /* #1606 THE TRAVEL KNOBS, TURNED DOWN FOR THIS TEST ONLY. A journey costs 60 s of presence plus the distance-scaled travel time, and
+     a test that waited for both would be slower than the thing it proves. Outside production the server logs a compressed value as
+     "not evidence about the rule" rather than refusing it, which is the seam this uses: presence 0 and a journey scaled to nothing.
+     What the arrival case then proves is the rule that exists - a city change is refused unless the ping spends a token the server
+     issued - not the size of the journey, which is decided on the route and tested there. */
+  const env = { ...process.env, DATABASE_URL: URL_, PORT: String(port), VAGRO_RIG_KEY: rigKey, NODE_ENV: 'test', TRAVEL_PRESENCE_MS: '0', TRAVEL_JOURNEY_SCALE: '100000' };
   const srv = spawn(process.execPath, ['server.js'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   srv.stdout.on('data', d => { out += d; });
@@ -56,7 +61,8 @@ test('acceptPosition: a walk is accepted, a teleport refused, and the point the 
     assert.ok(jr.status === 200 || jr.status === 201, 'join answered ' + jr.status + ': ' + joinText.slice(0, 300));
     const jd = JSON.parse(joinText);
     const id = jd.player.id, auth = { ...headers, authorization: 'Bearer ' + jd.token };
-    const ping = async (x, z, city) => (await fetch(base + '/api/players/' + id + '/ping', { method: 'POST', headers: auth, body: JSON.stringify({ x, z, city: city || 'elysiumhub', tz: 330 }) })).json();
+    /* the fourth argument is the travel token: a ping that changes the city carries one or it is refused (#1508) */
+    const ping = async (x, z, city, travel) => (await fetch(base + '/api/players/' + id + '/ping', { method: 'POST', headers: auth, body: JSON.stringify({ x, z, city: city || 'elysiumhub', tz: 330, travel: travel || undefined }) })).json();
     const { Client } = require('pg');
     const stored = async () => { const c = new Client({ connectionString: URL_ }); await c.connect(); const r = await c.query('SELECT last_x, last_z, last_city, last_ts FROM players WHERE id=$1', [id]); await c.end(); return r.rows[0]; };
 
@@ -81,13 +87,25 @@ test('acceptPosition: a walk is accepted, a teleport refused, and the point the 
     row = await stored();
     assert.equal(Number(row.last_x), 3, 'a refused step writes nothing: the stored point is still the last accepted one');
 
-    /* THE ARRIVAL CASE. This file used to assert that a city change was refused, which was the gate this change deleted: the ping
-       that carries every arrival is the one a gate here refuses, and a player arriving in Tokyo was snapped back to the city they
-       left. A ping into a new city is ACCEPTED and stores it. This is the assertion that would have caught that. */
-    const p4 = await ping(3, -18, 'mumbai');
-    assert.notEqual(p4.positionAccepted, false, 'an arrival ping is accepted');
-    row = await stored();
-    assert.equal(row.last_city, 'mumbai', 'and the new city is stored');
+    /* THE ARRIVAL CASE, AGAINST THE RULE THAT EXISTS NOW. This block asserted that a ping naming a new city was accepted, because a
+       gate that refused it snapped arriving players back to the city they had left. That gate is gone and a different one replaced
+       it: since #1507/#1508 a ping that changes the city is REFUSED unless it spends a single-use token the server issued on
+       POST /api/travel. The old assertion could only pass by removing that rule, so it is rewritten rather than relaxed - the test
+       now drives the real path and asserts both halves of it. */
+    { const p4 = await ping(3, -18, 'mumbai');
+      assert.equal(p4.positionAccepted, false, 'a city-changing ping with no token is refused, not accepted');
+      assert.ok(p4.at && p4.at.city, 'and the refusal says which city the server believes');
+      row = await stored();
+      assert.equal(row.last_city, 'elysiumhub', 'the refused ping leaves the stored city where it was'); }
+
+    { const tr = await fetch(base + '/api/travel', { method: 'POST', headers: auth, body: JSON.stringify({ playerId: id, to: 'mumbai' }) });
+      const tb = await tr.json();
+      assert.equal(tr.status, 200, 'the journey route issued a token: ' + JSON.stringify(tb));
+      assert.ok(tb.token, 'and the token is in the answer');
+      const p5 = await ping(3, -18, 'mumbai', tb.token);
+      assert.notEqual(p5.positionAccepted, false, 'a city-changing ping that spends the token the server issued is accepted');
+      row = await stored();
+      assert.equal(row.last_city, 'mumbai', 'and the new city is stored'); }
 
     /* the city bound lives on the paying path: a collect in a city this player has not been recorded in is refused, and the row
        does not move. The slot is real - it is issued by the pickups view for that city - so the refusal is the city check and not a
