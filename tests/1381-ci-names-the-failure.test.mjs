@@ -141,6 +141,21 @@ const diedOut = run(died);
 assert.match(diedOut, /Cannot find module/, 'a run with no summary prints its reason');
 assert.ok(!/no failing tests/.test(diedOut), 'and does not call an unfinished run green');
 
+/* #1595 A NESTED SUMMARY IS EVIDENCE EVEN WITH NO OUTER ONE. A file that runs the suite itself prints its own TAP summary inside
+   the outer run, and if the outer run dies before printing one the only record of the failure is that nested block. The nested
+   lookup lived inside the branch that required an outer `# fail N` to have counted a failure first, so the one case it exists for
+   - no outer summary at all - could never reach it, and the report said "the run did not complete" about a run whose evidence was
+   right there. */
+const nestedOnly = [
+  '# Subtest: whole suite',
+  'ok 1 - a passing test',
+  '  # pass 5 fail 2',
+].join('\n');
+const nestedOut = run(nestedOnly);
+assert.match(nestedOut, /whole suite/, 'a nested-only failure names the block that counted it');
+assert.match(nestedOut, /pass 5 fail 2|fail 2/, 'and shows the count it printed');
+assert.ok(!/did not complete/.test(nestedOut), 'and does not call it an incomplete run when a summary was printed: ' + nestedOut.slice(0, 200));
+
 /* and the script reports from that branch, which used to exit before the reporter */
 assert.ok(sh.includes('VERDICT=NO-SUMMARY'), 'the no-summary branch reports too');
 assert.match(sh, /print-failures\.sh"? "\$out"/, 'from the same file it read the verdict from');
