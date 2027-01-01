@@ -25,8 +25,14 @@ test('the panel says travelers reset, because they are the one thing that does',
   assert.match(app, /Travelers met reset when you refresh\./, 'the traveler count is not left looking persistent');
 });
 
-test('the passport says what is true: kept with the explorer, mint to keep across devices', () => {
-  const line = 'Stamps are kept with this explorer. Mint one on-chain to keep them across devices. Add your email in the menu to get the explorer itself back on another phone.';
-  assert.ok(app.includes(line), 'the passport count line lost the true sentence');
-  assert.ok(html.includes(line), 'the passport opening line lost the true sentence');
+/* #1613 THE LINE HAS THREE TRUTHS NOW, AND THE PIN ASSERTS ALL THREE RATHER THAN ONE STRING. The old case required the
+   no-passport sentence to appear verbatim, which was true while the sentence was a constant - and a constant is exactly what
+   told a wallet holding passport NFT #3 to "mint one on-chain". The rule is that each state reads differently, so the case
+   checks each state's words: no passport, a passport with its number, and the moment before the chain module has answered. */
+test('the passport says what is true in each state: kept with the explorer, minted, or still checking', () => {
+  assert.match(app, /Stamps are kept with this explorer\. /, 'the count line still says where the stamps live');
+  assert.match(app, /'Mint one on-chain to keep them across devices\.'/, 'the no-passport state still offers the mint');
+  assert.match(app, /'Passport NFT #' \+ w\.nftId \+ ' keeps them across devices\.'/, 'and a wallet that holds one is told its number, not told to mint again');
+  assert.match(app, /'Checking this wallet for an on-chain passport\.\.\.'/, 'and before the module answers it says it is checking rather than inviting a mint');
+  assert.ok(html.includes('Add your email in the menu to get the explorer itself back on another phone.'), 'the email route is still named');
 });
