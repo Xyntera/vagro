@@ -108,11 +108,16 @@ function all() { return Object.values(PROFILES); }
    on chain; this is the one the owner published, and the page states whichever this file holds. The same address has NO code on 1952. It lives here rather than inside a profile
    because production currently runs the game on X Layer testnet while the coin is on X Layer mainnet: put it in the
    profile and the page would either show nothing or label a mainnet token with the testnet's name. */
+/* #1600 THE LAUNCHER IS BUILT FROM THE ADDRESS, NOT TYPED BESIDE IT. Both were literals, so a swap that edited the address and
+   missed the launcher would have shown the new token in the strip while the launch link opened the old one - a stale value next
+   to a fresh one, invisible in a screenshot because the launcher is a link and not text. He has redeployed once in six hours, so
+   this is not a hypothetical. tests/1593 asserts the address appears exactly once in this file, which is what keeps them agreeing. */
+const TOKEN_ADDRESS = '0x5e8c57ab8dcd6aa95201e294853e8b718293e3a1';
 const TOKEN = {
-  address: '0x5e8c57ab8dcd6aa95201e294853e8b718293e3a1',
+  address: TOKEN_ADDRESS,
   name: 'Vagro', symbol: 'VAGRO', decimals: 18, supply: '1000000000',
   chainId: 196, chainName: 'X Layer mainnet',
-  launcher: 'https://xeno.cash/token/0x5e8c57ab8dcd6aa95201e294853e8b718293e3a1',
+  launcher: 'https://xeno.cash/token/' + TOKEN_ADDRESS,
 };
 
 module.exports = { PROFILES, TOKEN, active, byKey, all, resolveAddresses };
