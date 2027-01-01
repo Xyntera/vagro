@@ -18,12 +18,16 @@ Every hash below is the full 32 bytes and every one was re-read from the chain o
 `https://rpc.xlayer.tech`, checking that the receipt's `contractAddress` is the address in the row. A truncated hash in a
 deploy record cannot be checked, which is the same as not recording it.
 
+Every block below was read back from chain 196 with `eth_getTransactionReceipt` on 1 Jan, and each receipt's `contractAddress`
+matches the address in the row: the tx in the row is the tx that deployed that contract, not one that happened near it. A dash in
+this column would be a record that cannot be checked, which is the fault the row exists to prevent.
+
 | contract | address | deploy tx | block |
 | --- | --- | --- | --- |
-| ExplorerPassport | `0xbD547b406a915f4dB66D390D84B41250181982BE` | `0x00d75c7d872f96b8126d232daa16ca260e902eb723668259b1a7a7a30705c046` | - |
-| ExplorerPassportNFT | `0x01B752b00f2Aa81c1C3B23c198b06a511Afbb686` | `0xe3eb9345a93997a5411e45050ff89770d36d8906d1375f9e2ea53e847534b9ce` | - |
-| VagroBadges | `0xe6968D98878885f3A12f21F0b28f20EA10b5AF1d` | `0x334affa5490a275689667ce885014086f53a012f9500a2a85d0ac2ae9d222a2d` | - |
-| VagroSeason | `0x035a3Ee07F2D587BfE4fE60be5D8bb6463d064e2` | `0x1604d1256c35b27702b5769d122cce1e1bb5e599be2303d9408cda1c672e28a8` | - |
+| ExplorerPassport | `0xbD547b406a915f4dB66D390D84B41250181982BE` | `0x00d75c7d872f96b8126d232daa16ca260e902eb723668259b1a7a7a30705c046` | 80,022,981 |
+| ExplorerPassportNFT | `0x01B752b00f2Aa81c1C3B23c198b06a511Afbb686` | `0xe3eb9345a93997a5411e45050ff89770d36d8906d1375f9e2ea53e847534b9ce` | 80,022,989 |
+| VagroBadges | `0xe6968D98878885f3A12f21F0b28f20EA10b5AF1d` | `0x334affa5490a275689667ce885014086f53a012f9500a2a85d0ac2ae9d222a2d` | 80,022,995 |
+| VagroSeason | `0x035a3Ee07F2D587BfE4fE60be5D8bb6463d064e2` | `0x1604d1256c35b27702b5769d122cce1e1bb5e599be2303d9408cda1c672e28a8` | 80,023,004 |
 | VagroPQClaims | `0x62d1aDA02FE856FbA2f18cC9c5C200eA35E0f556` | `0x4f3363d9e8dacf3183ac14185fa4e436d3527362d34836582979d6effa8d971c` | 80,029,164 |
 
 Badge 1 enabled by the owner in tx `0xa2409297637f771e68cb4af8051cfce9612ec5cd10c8b0b6615bb948923c50b5`.
