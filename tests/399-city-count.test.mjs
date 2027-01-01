@@ -34,5 +34,9 @@ assert.ok(/public\/index\.html/.test(derive), 'the derive step writes the join c
 assert.ok(/public\/founder-card\.js/.test(derive), 'the derive step writes the founder card');
 assert.ok(/public\/landing\.html/.test(derive), 'the derive step writes the landing page');
 assert.ok(/public\/manifest\.webmanifest/.test(derive), 'the derive step writes the app manifest');
+/* #1625 the docs page states the number in two places and was never derived or pinned: it is the page a judge opens from the repo */
+const docs = readFileSync(new URL('../public/docs-site/index.html', import.meta.url), 'utf8');
+for (const m of docs.matchAll(/(\d+) cities/g)) assert.equal(m[1], String(cities.length), 'every docs-page mention of cities is the derived number: ' + m[0]);
+assert.ok(/public\/docs-site\/index\.html/.test(derive), 'and the derive step writes the docs page');
 const man = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'));
 assert.ok(man.description.includes(cities.length + ' cities'), 'the installed-app description states the derived number: ' + man.description);

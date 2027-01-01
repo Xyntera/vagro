@@ -51,6 +51,21 @@ if (!cardRe.test(card)) { console.error('counts: the founder card line did not m
 card = card.replace(cardRe, "'" + cities.length + " cities, one world'");
 fs.writeFileSync(cardPath, card);
 
+/* #1625 THE DOCS PAGE STATES THE NUMBER TOO, and nothing was keeping it true. It is the page a judge opens from the repo, and
+   it says the same 37 the landing page says - correctly, but by luck: both were typed by hand at the same time. Add a city and
+   the landing page would follow the list while the docs page kept the old number. It is derived here now, and 399 fails if it
+   drifts. */
+const docsPath = root + 'public/docs-site/index.html';
+let docs = fs.readFileSync(docsPath, 'utf8');
+const docsSwaps = [
+  [/(You explore )\d+( cities)/, '$1' + cities.length + '$2'],
+  [/(<li>)\d+( cities across the world)/, '$1' + cities.length + '$2'],
+];
+let docsHit = 0;
+for (const [re, rep] of docsSwaps) { if (re.test(docs)) { docs = docs.replace(re, rep); docsHit++; } }
+if (docsHit !== docsSwaps.length) { console.error('counts: only ' + docsHit + ' of ' + docsSwaps.length + ' docs spots matched, nothing written'); process.exit(1); }
+fs.writeFileSync(docsPath, docs);
+
 const manPath = root + 'public/manifest.webmanifest';
 let man = fs.readFileSync(manPath, 'utf8');
 const manRe = /("description":\s*"[^"]*?of )\d+( cities)/;
