@@ -15,22 +15,21 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServer } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 8981 + (process.pid % 20);
-const DATA = '/tmp/lk-1504-' + process.pid + '.json';
+/* #1615 NO PORT FROM A PID. This file picked 8981 + pid % 20 and lk-1504-<pid>.json; on #1143 attempt 1 another test's server held
+   that port, the health probe answered from it, the joins went there and this file's data file was never written - ENOENT, a red
+   check on a green tree. The shared helper starts the server with PORT=0 and reads the port from the boot line the child printed. */
 const J = { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1', 'accept-language': 'en-IN' };
 
-test('a ping that names another city is refused, and the player stays where the server has them', async () => {
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + PORT;
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the server started');
+test('a ping that names another city is refused, and the player stays where the server has them', async (t) => {
+  const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1504-')), 'world.json');
+  delete process.env.DATABASE_URL;
+  const B = await localServer(t, { env: { DATA_FILE: DATA, PGSSL: 'false' } });
+  {
 
     const b = await fetch(B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'Trip' + Math.random().toString(36).slice(2, 6), district: 'none', adult: true, tz: 330 }) }).then((r) => r.json());
     const auth = Object.assign({ authorization: 'Bearer ' + b.token }, J);
@@ -53,5 +52,5 @@ test('a ping that names another city is refused, and the player stays where the 
     /* the same city still works afterwards: a refusal must not lock the account out of its own city */
     const again = await ping({ city: b.player.city, x: 1, z: 1 });
     assert.notEqual(again.positionAccepted, false, 'the player can still move inside their own city: ' + JSON.stringify(again.positionAccepted));
-  } finally { cleanup(); }
+  }
 });

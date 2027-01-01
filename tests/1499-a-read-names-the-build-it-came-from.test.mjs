@@ -14,26 +14,24 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServer } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 8911 + (process.pid % 10);
-const DATA = '/tmp/lk-1499-' + process.pid + '.json';
+/* #1615 no port from a pid: the shared helper starts the server with PORT=0 and reads the port from the boot line the child printed, so the server is provably this test's own. */
 
-test('the season payload names the build it came from, and it matches health', async () => {
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + PORT;
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the server started');
+test('the season payload names the build it came from, and it matches health', async (t) => {
+  const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1499-')), 'world.json');
+  delete process.env.DATABASE_URL;
+  const B = await localServer(t, { env: { DATA_FILE: DATA, PGSSL: 'false'  } });
+  {
+
     const health = await fetch(B + '/api/health').then((r) => r.json());
     const season = await fetch(B + '/api/season').then((r) => r.json());
     /* the mutation first: the payload carries a build at all, so an undefined below is a missing field and not a missing route */
     assert.ok(season.build && typeof season.build === 'object', 'the season payload carries a build: ' + JSON.stringify(season.build));
     assert.equal(season.build.builtFrom, health.build.builtFrom, 'and it is the same builtFrom health reports');
     assert.equal(season.build.builtAt, health.build.builtAt, 'and the same builtAt');
-  } finally { cleanup(); }
+  }
 });
