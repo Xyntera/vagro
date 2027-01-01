@@ -27,9 +27,16 @@ const PROFILES = {
     currency: { name: 'OKB', symbol: 'OKB', decimals: 18 },
     rpc: 'https://rpc.xlayer.tech',
     explorer: 'https://www.okx.com/web3/explorer/xlayer',
-    /* addresses are written here by the deploy step; empty means "not deployed on this chain yet" */
+    /* DEPLOYED 2026-01-01, from the deployer wallet 0x44c5048F2e0F548894Ae2c2360F00faA08f20867 at nonces 0-3, solc 0.8.30 at
+       evmVersion paris, every contract byte-identical to the pinned local build (see contracts/DEPLOY.md for the record). The
+       attestor is 0x6e2dAa6d13DAd56aFD541967dA60a3079a0a3DED, derived from BADGE_ATTESTOR_KEY rather than chosen, so badge and
+       season claims keep verifying. tokenFactory stays empty: nothing in the game deploys tokens on X Layer. */
     contracts: {
-      passport: '', passportNft: '', badges: '', season: '', tokenFactory: '',
+      passport: '0xbD547b406a915f4dB66D390D84B41250181982BE',
+      passportNft: '0x01B752b00f2Aa81c1C3B23c198b06a511Afbb686',
+      badges: '0xe6968D98878885f3A12f21F0b28f20EA10b5AF1d',
+      season: '0x035a3Ee07F2D587BfE4fE60be5D8bb6463d064e2',
+      tokenFactory: '',
     },
   },
   'xlayer-test': {
