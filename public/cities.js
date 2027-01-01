@@ -1,4 +1,4 @@
-/* Little World - procedural low-poly cities. Original code, no copied assets. */
+/* Vagro - procedural low-poly cities. Original code, no copied assets. */
 import { AdditiveBlending, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Raycaster, RingGeometry, SRGBColorSpace, Shape, ShapeGeometry, TorusGeometry, Vector3 } from '/vendor/three.module.js';
 import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard, ownMaterial, stampTiles, deferProps, flushProps, tileOf, holdGeometry, seedWorld } from '/world.js';
 import { buildClothingVenue } from '/clothingvenue.js';
