@@ -1198,7 +1198,10 @@ function idleNudgeOn() {
     if (!state._lmTick) state._lmTick = setInterval(() => {
       try {
         const el2 = moveHintEl(), b2 = el2 && el2.querySelector('b');
-        if (!el2 || el2.hidden || state._mvSeen) { clearInterval(state._lmTick); state._lmTick = 0; return; }
+        /* #1653 the tick used to stop on _mvSeen, which means "has moved EVER" - so it died at the player's first step and the
+           card that #1640 brings back could never count down. It stops when the card is gone or the player is moving now, which
+           are the two states where the number cannot change. */
+        if (!el2 || el2.hidden || player.moving) { clearInterval(state._lmTick); state._lmTick = 0; return; }
         const l2 = moveHintEscalation(state._lmName, metresToLandmark(), missionStep());
         if (l2 && b2 && b2.textContent !== l2) b2.textContent = l2;
       } catch (e) { clearInterval(state._lmTick); state._lmTick = 0; }
@@ -5947,11 +5950,13 @@ function loop(t) {
     /* SIX SECONDS OF CLOCK, NOT SIX FRAMES: the first version of this counted frames, so it fired in a tenth of a second at 60fps */
     if (!state._stopAt) state._stopAt = Date.now();
     if (Date.now() - state._stopAt >= 6000 && !state._stopShown) {
-      state._stopShown = true;
       try {
         const el = moveHintEl();
         const d = metresToLandmark();
+        /* #1653 "SHOWN" IS SET WHEN IT IS SHOWN. The flag latched before the test, so a first check that landed with the target
+           inside three metres - or with no element - retired the block for as long as the player kept standing. */
         if (el && el.hidden && d != null && d > 3) {
+          state._stopShown = true;
           const bEl = el.querySelector('b');
           /* THE LINE NAMES WHAT THE PLAYER IS HEADING FOR. Measured with the guards logged: after one short walk the mission step
              had moved to collect and missionTarget() pointed at a gem 4 m away, so a six-metre threshold never fired and the
