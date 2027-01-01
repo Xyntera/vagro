@@ -53,7 +53,10 @@ assert.match(store, /offered: 'goal_offered'/, 'the field map is explicit');
 assert.match(store, /greeted: 'greeted_at'/, 'including the greeting');
 
 /* the client logs all three moments, and only once per session per event */
-assert.match(app, /function logSessionGoal\(field, goal\)/, 'the client has one logging helper');
+/* #1628 the helper took an optional third argument, so the signature assertion reads the two parameters the rule is about
+   (the field and the goal) and allows a trailing optional one. The rule is still one helper, and the call-site pins below still
+   read what it is given; a probe sample riding the same route is the reason the extra exists. */
+assert.match(app, /function logSessionGoal\(field, goal(, extra)?\)/, 'the client has one logging helper');
 assert.match(app, /_sessGoalSent\.has\(k\)/, 'and it refuses a repeat of the same event in the same page load');
 assert.match(app, /logSessionGoal\(state\._sessGoal \? 'changed' : 'offered', pick\[0\]\)/, 'the offered goal is logged where the line is drawn');
 assert.match(app, /logSessionGoal\('reached', key\)/, 'a goal that moved is logged');

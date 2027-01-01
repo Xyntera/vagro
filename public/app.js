@@ -978,6 +978,42 @@ let moveHintTimer = null;
 let moveHintWant = false;
 let moveHintTried = false;
 function moveHintEl() { return document.getElementById('move-hint'); }
+
+/* #1628 THE FIRST TEN SECONDS, RECORDED INSTEAD OF INFERRED.
+   Huu joined on a real phone, rendered at 60fps for forty-five seconds, never moved, never took a pickup that sat a few steps
+   away, and was never offered a goal. None of that could be told apart from two other stories: the movement hint never drew on
+   his screen, or he pushed the pad and nothing happened. We record movement and not input, so all three look identical in the
+   rows. This arms once per session, at the first playable frame, and sends one small object ten seconds later:
+     - was the walk card on screen at the playable frame, and again at ten seconds;
+     - how many pointerdowns and pointermoves landed anywhere, and how many pointerdowns landed on the joystick;
+     - which input path the session came up on, so the row says it rather than needing its timestamps read backwards.
+   Counters only, no positions, no text, nothing that identifies a person. It sends once and then stops: a probe that keeps
+   running is a cost on every frame for the life of the page. */
+function armFirstTouchProbe() {
+  if (state._ftpArmed) return;
+  state._ftpArmed = true;
+  const c = state._ftp = { downs: 0, moves: 0, pad: 0, hintAtPlay: null, hintAt10s: null };
+  const hintShown = () => { const el = moveHintEl(); return !!(el && !el.hidden && el.offsetParent !== null); };
+  try { c.hintAtPlay = hintShown(); } catch (e) { c.hintAtPlay = null; }
+  const onDown = () => { c.downs++; };
+  const onMove = () => { c.moves++; };
+  const onPad = () => { c.pad++; };
+  const joy = document.getElementById('joy');
+  try {
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('pointermove', onMove, true);
+    if (joy) joy.addEventListener('pointerdown', onPad, true);
+  } catch (e) { /* a browser without pointer events writes nulls, which is the honest answer */ }
+  setTimeout(() => {
+    try { c.hintAt10s = hintShown(); } catch (e) { c.hintAt10s = null; }
+    try { logSessionGoal('first_touch', null, { probe: { hintAtPlay: c.hintAtPlay, hintAt10s: c.hintAt10s, downs: c.downs, moves: c.moves, padTouches: c.pad, tapSource: state._tapSource || null } }); } catch (e) { /* measurement only */ }
+    try {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('pointermove', onMove, true);
+      if (joy) joy.removeEventListener('pointerdown', onPad, true);
+    } catch (e) { /* already gone */ }
+  }, 10000);
+}
 const leftyOn = () => prefGet('lefty', '0') === '1';
 function syncSideHints() { /* #238 the movement hint and the canvas label both say which side does what, so both follow the Left-handed setting from one place */
   /* #296 the hint is one line now (the look cue was cut): nothing to rewrite per side */
@@ -1416,13 +1452,16 @@ const _sessGoalSent = new Set();
    helper. It now answers whether the event is recorded (true) or still owed (false), so the caller can hold its state and the
    next draw tries again. A write that LEFT and failed is still not retried: one missing sample beats a session that stutters on
    telemetry, and the distinction is whether the request was ever handed to api(). */
-function logSessionGoal(field, goal) {
+function logSessionGoal(field, goal, extra) {
   try {
     if (!state.account || !state.account.token) return false;
     const k = field + ':' + (goal || '');
     if (_sessGoalSent.has(k)) return true;
     _sessGoalSent.add(k);
-    api('/players/' + state.account.playerId + '/session-goal', { method: 'POST', body: JSON.stringify({ field, goal: goal || null }) }).catch(() => {});
+    /* #1628 an optional third argument, merged into the body: the first-touch probe is a sample rather than a goal, but it is
+       the same route and the same once-per-field guard, and a second hand-written POST would be a second place for the field
+       name to drift out of the server's allow-list. */
+    api('/players/' + state.account.playerId + '/session-goal', { method: 'POST', body: JSON.stringify(Object.assign({ field, goal: goal || null }, extra || {})) }).catch(() => {});
     return true;
   } catch (e) { return false; /* never let telemetry throw into the frame */ }
 }
@@ -5718,6 +5757,7 @@ function loop(t) {
       } catch (e) { /* measurement only */ }
     }
     try { touch('_firstPlayMs'); } catch (e) { /* measurement only */ } /* #385 first playable frame of the session */
+    try { armFirstTouchProbe(); } catch (e) { /* measurement only */ } /* #1628 what the screen said and what the finger did, in the first ten seconds */
     state._cityBusy = false;
     state._cityReveal = 0;
   }
