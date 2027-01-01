@@ -1209,7 +1209,10 @@ function idleNudgeOn() {
         /* #1653 the tick used to stop on _mvSeen, which means "has moved EVER" - so it died at the player's first step and the
            card that #1640 brings back could never count down. It stops when the card is gone or the player is moving now, which
            are the two states where the number cannot change. */
-        if (!el2 || el2.hidden || player.moving) { clearInterval(state._lmTick); state._lmTick = 0; return; }
+        /* #1657 the guard #1186 added for this same variable, in the frame loop three lines from the other use: a tick that runs
+           before the world has a player would throw on every second, and a cleared timer is the right answer when there is no
+           player to ask about. */
+        if (!el2 || el2.hidden || !player || player.moving) { clearInterval(state._lmTick); state._lmTick = 0; return; }
         const l2 = moveHintEscalation(state._lmName, metresToLandmark(), missionStep());
         if (l2 && b2 && b2.textContent !== l2) b2.textContent = l2;
       } catch (e) { clearInterval(state._lmTick); state._lmTick = 0; }
@@ -5007,8 +5010,10 @@ function updateCamera(dt) {
            collider still stops a camera that has to pass THROUGH it; it just cannot pull in for a place the target is in. */
         const _camCols = !fpMode&&worldData.clothingVenue?worldData.clothingVenue.cameraColliders(player,cols):(worldData.camColliders || cols);
         /* #1651 THE FILTER IS BUILT ONLY WHEN SOMETHING HOLDS THE TARGET. Filtering ~400 colliders every frame allocated an array
-           per frame on every phone for the one case that is rare; the scan below costs nothing and allocates nothing, and the
-           filtered list is built only when a footprint actually contains the look target. */
+           per frame on every phone for the one case that is rare. The scan below is not free: it makes the same ~400 footprintHolds
+           calls the filter made, and when nothing holds the target it makes only those. What it saves is the ARRAY - no per-frame
+           allocation on the common path - and the filter pass over the rest of the list. It still costs the scan; saying it costs
+           nothing would tell the next person there is nothing left to measure here. */
         let _camList = _camCols;
         for (let _i = 0; _i < _camCols.length; _i++) { if (footprintHolds(_camCols[_i], tx, tz)) { _camList = _camCols.filter(c => !footprintHolds(c, tx, tz)); break; } }
         if(!vk)f=cameraFootprintFraction(tx,tz,_v.x,_v.z,_camList,.25,cam.target.y,_v.y); // true tops: the line clears benches and ponds overhead, buildings still block
