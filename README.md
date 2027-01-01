@@ -1,6 +1,10 @@
-# Vagro - independent recreation (frontend + backend)
+# Vagro
 
-A small 3D world game. One Node server serves the game from `public/` and the JSON API under `/api`. No code or data is copied from the original site. See `NOTICE.md` and `SOURCES.md` for licences and sources.
+A free multiplayer 3D world that runs in the browser. Thirty-seven cities on one shared map each, people walking around in real time, text and voice chat, mini-games, a passport that records the landmarks you visit, and leaderboards by city and country. One Node server serves the game from `public/` and the JSON API under `/api`; the client is plain ES modules and three.js.
+
+The world, the cities and the client are this repository's own work. Asset sources and licences are in `SOURCES.md` and `NOTICE.md`.
+
+The game is moving to X Layer (chain id 196), and the VAGRO coin is on X Layer mainnet. Which chain the game runs on is one file, `chain-config.js`.
 
 ## Run it locally
 
