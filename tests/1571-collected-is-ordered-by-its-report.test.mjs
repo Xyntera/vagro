@@ -33,7 +33,7 @@ assert.match(arrivals[0], /OR \(\$3 = 0 AND collected_seq = 0\)/, 'on both write
 
 /* 3. THE CLIENT SENDS ONE, and it goes up by one on every ping. */
 assert.match(app, /const colseq = \(state\._colSeq = \(state\._colSeq \|\| 0\) \+ 1\)/, 'the ping numbers itself');
-assert.match(app, /collected: state\._collected \|\| 0, colseq, tz:/, 'and the count travels with that number');
+assert.match(app, /collected: state\._collected \|\| 0, colseq, vis: \{/, 'and the count travels with that number (the visibility facts ride between them, so the assertion follows the sequence rather than the whole tail)');
 assert.match(server, /mark\('collected', Number\(body\.collected\) \|\| 0, Number\(body\.colseq\) \|\| 0\)/, 'the route hands the sequence to both writers');
 assert.match(server, /const mark = \(k, v, sq\) =>/, 'and the helper threads it');
 
