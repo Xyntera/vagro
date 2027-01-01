@@ -268,9 +268,11 @@ build_css || exit 1
 # #419 the credits page is generated from the manifest, and nothing in the build used to regenerate it, so a deploy that
 # changed the manifest could ship a page built from the old one (the suite catches it, but only if the suite runs the file).
 node ops/build-assets.mjs || { echo "BLOCKED: the credits page did not regenerate from the manifest"; exit 1; }
-# #360 the landing copy's place count is derived from the server's CITIES list, so it cannot drift from the travel
-# panel's live count. Non-fatal: if the derivation cannot run, the landing keeps the number it already has.
-node ops/derive-counts.mjs || echo "WARN: place counts not derived, landing left as-is"
+# #360 the copy's city count is derived from public/city-count.js, which cross-checks it against the server's CITIES list, so it
+# cannot drift from the travel panel's live count. #1658: THIS STOPS THE DEPLOY. It used to be `|| echo "WARN: place counts not
+# derived"`, and it had been exiting 1 on every run since a copy change while the deploy carried on, so nothing reconciled the
+# surfaces for weeks. A reconciler whose failure is a warning is not a reconciler.
+node ops/derive-counts.mjs || { echo "BLOCKED: the city count did not reconcile across the surfaces"; exit 1; }
 # #1424y COMMIT THE SOURCE BEFORE BUILDING THE BUNDLE, in two commits rather than one. The manifest records the commit the build
 # ran from, and a bundle built on a dirty tree records the commit BEFORE the change - that is exactly how the live manifest came
 # to name c4d70944 while serving a later bundle. So: the source half first (everything except public/dist), then the build, then

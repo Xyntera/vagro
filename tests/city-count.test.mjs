@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CITY_COUNT } from '../public/city-count.js';
+import { CITY_COUNT, NOT_A_CITY } from '../public/city-count.js';
 
 /* Counts the keys of the CITY_DEFS object literal in public/cities.js without importing it (that
    module pulls in three.js through absolute browser paths). Skips comments and strings so braces
@@ -50,5 +50,9 @@ test('the landing share count matches CITY_DEFS', () => {
     ...literalKeys(src, 'Object.assign(CITY_DEFS, {'),
   ];
   assert.ok(keys.length > 30, 'expected the full city list, got ' + keys.length);
-  assert.equal(CITY_COUNT, keys.length, 'CITY_COUNT in public/city-count.js is stale: CITY_DEFS has ' + keys.length + ' keys');
+  /* #1658 CITY_COUNT IS THE CITIES, NOT EVERY PLACE. It used to equal keys.length, which counts the hub and the two anchored
+     districts (bogotadowntown is La Candelaria in bogota, lagosisland is Lagos Island in lagos) as cities. The excluded names
+     live in city-count.js so there is one place that says what a city is not; this holds the constant to that list. */
+  for (const name of NOT_A_CITY) assert.ok(keys.includes(name), 'NOT_A_CITY names a key CITY_DEFS has: ' + name);
+  assert.equal(CITY_COUNT, keys.length - NOT_A_CITY.length, 'CITY_COUNT in public/city-count.js is stale: CITY_DEFS has ' + keys.length + ' keys, ' + NOT_A_CITY.length + ' of them not cities');
 });
