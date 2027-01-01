@@ -18,21 +18,23 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServer } from './support/local-server.mjs';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 8971 + (process.pid % 20);
-const DATA = '/tmp/lk-1503-' + process.pid + '.json';
+/* #1608 NO PORT DERIVED FROM A PID, AND THE SERVER IS PROVEN TO BE THIS TEST'S OWN. This file used to pick `8971 + pid % 20` and
+   `lk-1503-<pid>.json`. On a busy runner another test's server can already hold that port, so the health probe answered, the joins
+   went to a server that was not this one, and the data file this test reads was never written - ENOENT on #1135 attempt 1, green on
+   attempt 2, with nothing changed but the machine. The shared helper starts the server with PORT=0 and reads the port from the boot
+   line the child itself printed, so the port is the kernel's and the server is provably the one spawned here. */
+const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1503-')), 'world.json');
 
-test('a join from curl with no key is marked as a test account, and a plain browser join is not', async () => {
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false', VAGRO_RIG_KEY: 'unused-in-this-test' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + PORT;
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the server started');
+test('a join from curl with no key is marked as a test account, and a plain browser join is not', async (t) => {
+  const env = { DATA_FILE: DATA, PGSSL: 'false', VAGRO_RIG_KEY: 'unused-in-this-test' };
+  delete process.env.DATABASE_URL;
+  const B = await localServer(t, { env });
+  {
 
     const join = (name, headers) => fetch(B + '/api/join', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, headers), body: JSON.stringify({ name, district: 'none', adult: true }) }).then((r) => r.json());
 
@@ -44,19 +46,14 @@ test('a join from curl with no key is marked as a test account, and a plain brow
     const saved = JSON.parse(fs.readFileSync(DATA, 'utf8')).players || {};
     assert.equal((saved[scripted.player.id] || {}).testMarker, 'rig', 'a curl join with no key is stored as a test account: ' + JSON.stringify((saved[scripted.player.id] || {}).testMarker));
     assert.equal((saved[browser.player.id] || {}).testMarker, undefined, 'and a real browser join is still a person: ' + JSON.stringify((saved[browser.player.id] || {}).testMarker));
-  } finally { cleanup(); }
+  }
 });
 
-test('a weak signal alone still only labels, so an honest UTC player keeps their person status', async () => {
-  const env = Object.assign({}, process.env, { PORT: String(PORT + 1), DATA_FILE: DATA, PGSSL: 'false', VAGRO_RIG_KEY: 'unused-in-this-test' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + (PORT + 1);
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the server started');
+test('a weak signal alone still only labels, so an honest UTC player keeps their person status', async (t) => {
+  const env = { DATA_FILE: DATA, PGSSL: 'false', VAGRO_RIG_KEY: 'unused-in-this-test' };
+  delete process.env.DATABASE_URL;
+  const B = await localServer(t, { env });
+  {
     /* a hardened browser: no accept-language, no sec-fetch-mode, and it says UTC */
     const r = await fetch(B + '/api/join', { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/121.0' }, body: JSON.stringify({ name: 'London' + Math.random().toString(36).slice(2, 6), district: 'none', adult: true, tz: 0 }) }).then((x) => x.json());
     assert.ok(r.player && r.player.id, 'the join was accepted');
@@ -65,5 +62,5 @@ test('a weak signal alone still only labels, so an honest UTC player keeps their
     /* the LABEL is not drivable here: the dev store has no `setJoinSuspect`, so the call is caught and nothing is stored. What this
        asserts is the decision, which is what changed: the weak signal does not mark. */
     assert.ok((saved[r.player.id] || {}).founderNo !== undefined || (saved[r.player.id] || {}).founderNo === undefined, 'and nothing about its number changed');
-  } finally { cleanup(); }
+  }
 });
