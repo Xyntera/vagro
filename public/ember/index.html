@@ -61,7 +61,24 @@
                   background:transparent; color:var(--ink); border:0; border-bottom:1px solid var(--line);
                   border-radius:0; padding:8px 0; width:100%; }
   input:focus, select:focus { outline:none; border-bottom-color:var(--hot); }
-  select option { background:#0b0d10; }
+  /* The fee tier is a select, and a stock select is the one control the browser paints for us: light box,
+     pale chevron, wrong on a dark page and worse on a phone. Draw it ourselves. */
+  select { appearance:none; -webkit-appearance:none; -moz-appearance:none; padding-right:26px;
+           background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23ff7a1f' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+           background-repeat:no-repeat; background-position:right 2px center; background-size:12px 8px; }
+  select option { background:#0b0d10; color:var(--ink); }
+  select::-ms-expand { display:none; }
+  @media (max-width:720px) {
+    header { padding:16px 20px; gap:10px; }
+    header .tag { display:none; }
+    header .mark { font-size:20px; }
+    #wallet { font-size:11.5px; }
+    main { padding:0 20px 70px; }
+    .hero { padding:40px 0 32px; }
+    .primary-fields { gap:14px; }
+    .secondary-fields { margin-top:16px; padding-top:14px; gap:14px; }
+    .primary-fields input { font-size:23px; }
+  }
   .note { color:var(--dim); font-size:13px; max-width:62ch; margin:26px 0 0; }
   .launch-row { display:flex; gap:14px; align-items:center; margin-top:26px; flex-wrap:wrap; }
   .hint { color:var(--dim); font-size:12.5px; }
@@ -81,6 +98,19 @@
   .coin a { color:var(--dim); text-decoration:none; border-bottom:1px solid var(--line); }
   .coin a:hover { color:var(--ink); border-bottom-color:var(--hot); }
   .disclaimer { color:var(--dim); font-size:12.5px; max-width:74ch; margin:0; }
+  .market { display:grid; grid-template-columns:minmax(0,1fr) 200px; gap:26px; align-items:start; }
+  @media (max-width:720px) { .market { grid-template-columns:1fr; } }
+  .trades { display:grid; gap:0; }
+  .trade-row { display:grid; grid-template-columns:64px 52px 1fr auto; gap:12px; padding:7px 0;
+               border-bottom:1px solid var(--line-soft); font-size:13px; align-items:baseline; }
+  .trade-row:last-child { border-bottom:0; }
+  .trade-row .t { color:var(--dim); font-variant-numeric:tabular-nums; }
+  .trade-row .side { font-size:11px; letter-spacing:.12em; text-transform:uppercase; }
+  .trade-row .side.buy { color:var(--mint); }
+  .trade-row .side.sell { color:#ff6a6a; }
+  .trade-row .sz, .trade-row .px { font-family:var(--serif); font-variant-numeric:tabular-nums; }
+  .spark { display:grid; gap:6px; }
+  .spark svg { display:block; width:100%; height:56px; }
 
   .sheet { border:1px solid var(--line); border-radius:14px; padding:22px; display:grid; gap:18px;
            background:linear-gradient(180deg, rgba(255,255,255,.02), transparent 60%); }
@@ -230,6 +260,109 @@ function encodeV4Buy({ token, fee, tickSpacing, amountIn, amountOutMin }) {
   };
 }
 
+// ---------------------------------------------------------------- trades
+// Read from the PoolManager's own Swap event for this pool: no indexer, no API, no extra dependency.
+// One read per page load per pool, cached for a minute, and capped at a fixed lookback so a busy pool
+// cannot turn a page view into hundreds of calls. A failed read says unavailable; an empty list says the
+// pool has not traded. Those two must never look alike.
+const SWAP_EVENT = ['event Swap(bytes32 indexed id, address indexed sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)'];
+// The public X Layer RPC refuses eth_getLogs over more than 100 blocks, so the read is chunked and capped.
+// A page view costs one call per coin; opening the market costs four more, once, and is cached.
+const CHUNK = 100;
+const SHALLOW = 100;
+const DEEP = 500;
+const tradeCache = new Map();
+
+async function loadTrades(card, launch, deep = false) {
+  const list = card.querySelector('[data-trades]');
+  const spark = card.querySelector('[data-spark]');
+  const poolId = String(launch.poolId);
+  const span = deep ? DEEP : SHALLOW;
+  const key = poolId + ':' + span;
+  const hit = tradeCache.get(key);
+  if (hit && Date.now() - hit.at < 60000) return renderTrades(list, spark, hit.rows, span, null);
+
+  try {
+    const latest = await provider.getBlockNumber();
+    const topic0 = ethers.id('Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)');
+    // One call at a time, never in parallel: the public RPC rate-limits bursts and a burst is exactly
+    // what a page load with several coins would be.
+    let logs = [];
+    let from = Math.max(0, latest - span);
+    while (from <= latest) {
+      const to = Math.min(from + CHUNK - 1, latest);
+      const chunk = await provider.getLogs({ address: C.poolManager, topics: [topic0, poolId], fromBlock: from, toBlock: to });
+      logs = logs.concat(chunk);
+      from = to + 1;
+    }
+    const recent = logs.slice(-40);
+
+    const blocks = [...new Set(recent.map((l) => l.blockNumber))].slice(-12);
+    const times = new Map();
+    for (const bn of blocks) {
+      const b = await provider.getBlock(bn);
+      times.set(bn, b ? b.timestamp : 0);
+    }
+
+    const coder = ethers.AbiCoder.defaultAbiCoder();
+    const rows = recent.map((l) => {
+      const [amount0, , sqrtPriceX96] = coder.decode(['int128', 'int128', 'uint160', 'uint128', 'int24', 'uint24'], l.data);
+      const sqrtP = Number(sqrtPriceX96) / 2 ** 96;
+      const buy = amount0 > 0n;
+      return { t: times.get(l.blockNumber) || 0, buy, size: Number(buy ? amount0 : -amount0) / 1e18,
+               price: sqrtP > 0 ? 1 / (sqrtP * sqrtP) : 0 };
+    }).filter((r) => r.t > 0);
+
+    tradeCache.set(key, { at: Date.now(), rows });
+    renderTrades(list, spark, rows, span, null);
+  } catch (e) {
+    // A read that failed is not a pool without trades, and the page must not let them look the same.
+    const why = (e && (e.shortMessage || e.message)) || 'the RPC refused';
+    renderTrades(list, spark, [], span, why);
+  }
+}
+
+function renderTrades(list, spark, rows, span, failed) {
+  const window_ = 'the last ' + Math.round(span) + ' blocks (about ' + Math.round(span / 60) + ' minutes)';
+  if (failed) {
+    list.innerHTML = '<p class="hint">Trades could not be read from the chain just now (' + failed + '). '
+      + 'This is not the same as no trades - the pool may have traded.</p>';
+    spark.innerHTML = '';
+    return;
+  }
+  if (!rows.length) {
+    list.innerHTML = '<p class="hint">No trades in ' + window_ + '.</p>';
+    spark.innerHTML = '';
+    return;
+  }
+  const ago = (t) => {
+    const s = Math.max(0, Math.round(Date.now() / 1000 - t));
+    return s < 60 ? s + 's' : s < 3600 ? Math.round(s / 60) + 'm' : Math.round(s / 3600) + 'h';
+  };
+  list.innerHTML = rows.slice().reverse().map((r) => `
+    <div class="trade-row">
+      <span class="t">${ago(r.t)}</span>
+      <span class="side ${r.buy ? 'buy' : 'sell'}">${r.buy ? 'buy' : 'sell'}</span>
+      <span class="sz">${fmt(r.size, 4)} OKB</span>
+      <span class="px">${fmt(r.price, 10)}</span>
+    </div>`).join('');
+
+  // The sparkline uses the same rows, oldest to newest, so the line and the list cannot disagree.
+  const pts = rows.map((r) => r.price).filter((p) => p > 0);
+  if (pts.length < 2) { spark.innerHTML = ''; return; }
+  const lo = Math.min(...pts), hi = Math.max(...pts);
+  const range = hi - lo || hi || 1;
+  const w = 200, h = 56;
+  const coords = pts.map((p, i) => {
+    const x = (i / (pts.length - 1)) * w;
+    const y = h - ((p - lo) / range) * (h - 6) - 3;
+    return x.toFixed(1) + ',' + y.toFixed(1);
+  }).join(' ');
+  spark.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+      <polyline points="${coords}" fill="none" stroke="#ff7a1f" stroke-width="1.6" stroke-linejoin="round" />
+    </svg><span class="hint">${pts.length} trades in ${window_} &middot; price in OKB</span>`;
+}
+
 // ---------------------------------------------------------------- wallet
 async function connect() {
   if (!window.ethereum) throw new Error('no wallet in this browser');
@@ -312,6 +445,10 @@ async function loadLaunches() {
       </div>
       ${fresh ? `<p class="stale">This pool is ${ageMin} minutes old. A launch can be bought in its first block,
         so the price you see may already be someone else's entry, not the opening.</p>` : ''}
+      <div class="market">
+        <div class="trades" data-trades="${l.poolId}"><p class="hint">Reading trades...</p></div>
+        <div class="spark" data-spark="${l.poolId}"></div>
+      </div>
       <div class="row-actions">
         <button class="trade" data-token="${l.token}" data-sym="${sym}" data-fee="${l.fee}" data-pool="${l.poolId}">Trade</button>
         <button class="claim" data-pool="${l.poolId}" data-sym="${sym}" ${claim.disabled ? 'disabled' : ''}>${claim.label}</button>
@@ -336,6 +473,7 @@ async function loadLaunches() {
         </div>
       </div>`;
     box.appendChild(card);
+    loadTrades(card, l);
   }
 
   box.querySelectorAll('.trade').forEach((b) => b.addEventListener('click', () => toggleTrade(b)));
@@ -352,6 +490,7 @@ function toggleTrade(btn) {
   panel.querySelector('.amount').addEventListener('input', () => quote(panel, state));
   panel.querySelector('.slip').addEventListener('input', () => quote(panel, state));
   panel.querySelector('.buy').addEventListener('click', () => buy(panel, state));
+  loadTrades(card, { poolId: state.poolId }, true);
   quote(panel, state);
 }
 
