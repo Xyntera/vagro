@@ -1,4 +1,4 @@
-/* Little World - Update 150 S150a: piloted inter-city transit scene (LABELLED SCHEMATIC open sea/sky -
+/* Vagro - Update 150 S150a: piloted inter-city transit scene (LABELLED SCHEMATIC open sea/sky -
    NOT real route geography; see dev/TRAVEL-DESIGN.md). buildTransit returns the worldData-shaped object
    app.js already consumes, so updatePlayer/updateCamera/updateBalls keep working unchanged. */
 import { BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, TorusGeometry } from '/vendor/three.module.js';
