@@ -1,0 +1,38 @@
+/* A SESSION THAT WENT QUIET HAS THREE POSSIBLE REASONS AND THE ROWS COULD NOT TELL THEM APART.
+   superwince's session has 73 seconds with no position rows and then reappears 104 m away; Explorer2965 stops dead at the end of
+   a long walk. A backgrounded tab, a ride and a bounce all look identical without page visibility, which is why every
+   session-length number carried that doubt.
+
+   WHAT THIS PINS: the three facts are cumulative and can only go up (GREATEST, so a late ping cannot walk them back), they are
+   bounded like every other counter, both ping branches carry them (a player in transit is still a player who can background the
+   tab), and the client only counts a return that followed a hide - a visible event with no hide before it adds nothing. The
+   end-to-end proof is a rig run against the deployed build whose session row is read back from the database. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const app = await readFile(new URL('../public/app.js', import.meta.url), 'utf8');
+const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
+
+test('the client counts a return only after a hide', () => {
+  assert.match(app, /if \(document\.visibilityState === 'hidden'\) \{ if \(!_vis\.since\) _vis\.since = now; \}/, 'a hide starts the clock once');
+  assert.match(app, /else if \(_vis\.since\) \{ _vis\.ms \+= Math\.max\(0, now - _vis\.since\); _vis\.n\+\+; _vis\.since = 0; _vis\.back = now; \}/,
+    'a return adds the elapsed time, counts once, and records when - and only when a hide came first');
+});
+
+test('both ping branches carry the three facts', () => {
+  assert.equal((app.match(/vis: \{ n: _vis\.n, ms: _vis\.ms, back: _vis\.back \|\| null \}/g) || []).length, 2,
+    'the transit branch and the walking branch both send it: a player in transit can background the tab too');
+});
+
+test('the server keeps them cumulative, bounded, and cannot be walked back', () => {
+  assert.match(server, /hidden_count int not null default 0, ADD COLUMN IF NOT EXISTS hidden_ms int not null default 0, ADD COLUMN IF NOT EXISTS hidden_back_at timestamptz/,
+    'the three columns exist with defaults, so every session already has an answer');
+  assert.match(server, /async sessionVisibility\(playerId, sid, v\)/, 'and there is one writer for them');
+  const i = server.indexOf('async sessionVisibility(playerId, sid, v)');
+  const body = server.slice(i, server.indexOf('async markSessionGoal(', i));
+  assert.match(body, /Math\.max\(0, Math\.min\(cap, Math\.round\(Number\(x\) \|\| 0\)\)\)/, 'bounded like every other counter');
+  assert.equal((body.match(/GREATEST\(/g) || []).length, 3, 'all three are GREATEST: a stale ping must never lower them');
+  assert.match(server, /if \(body\.vis && typeof body\.vis === 'object'\)/, 'the ping handler writes it');
+  assert.match(server, /catch \{ \/\* a measurement never fails a ping \*\/ \}/, 'and a failed measurement never fails a ping');
+});

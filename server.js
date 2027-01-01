@@ -420,6 +420,11 @@ async function initPostgres(databaseUrl) {
   await pool.query(`DROP VIEW IF EXISTS real_funnel_sessions`);
   await pool.query(`ALTER TABLE funnel_sessions DROP COLUMN IF EXISTS hint_at_play`);
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS hint_at_3s boolean, ADD COLUMN IF NOT EXISTS hint_at_10s boolean, ADD COLUMN IF NOT EXISTS pointer_downs int, ADD COLUMN IF NOT EXISTS pointer_moves int, ADD COLUMN IF NOT EXISTS pad_touches int, ADD COLUMN IF NOT EXISTS tap_source text`);
+  /* #1650 PAGE VISIBILITY, BECAUSE A SESSION THAT WENT QUIET HAS THREE POSSIBLE REASONS AND THE ROWS COULD NOT TELL THEM APART.
+     superwince's session has 73 seconds with no position rows and then reappears 104 m away; Explorer2965 stops dead at the end of
+     a long walk. A backgrounded tab, a ride and a bounce all look identical without this. Three facts, all cumulative so a ping
+     cannot lower them: how many times the tab was hidden, how long in total, and when it last came back. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS hidden_count int not null default 0, ADD COLUMN IF NOT EXISTS hidden_ms int not null default 0, ADD COLUMN IF NOT EXISTS hidden_back_at timestamptz`);
   /* #1424zg THE VISIT ID'S MIGRATION RAN BEFORE ITS TABLE EXISTED. #773 added these four statements beside the join_views create,
      which is before funnel_sessions is created further down. Production already had the table, so nothing failed there; a fresh
      database failed at boot with 'relation "funnel_sessions" does not exist', which the database test path found on its first real
@@ -969,6 +974,18 @@ async function initPostgres(databaseUrl) {
     async notePingRefused(playerId, sid) {
       const sk = playerId + ':' + String(sid || '').slice(0, 24);
       return pool.query('UPDATE funnel_sessions SET ping_refused = ping_refused + 1 WHERE session_id=$1 AND player_id=$2', [sk, playerId]);
+    },
+    /* #1650 the three visibility facts, written from the ping the client already sends. GREATEST because they are cumulative and
+       pings can arrive out of order: a stale one must never walk the count back. Bounded like every other counter here. */
+    async sessionVisibility(playerId, sid, v) {
+      const num = (x, cap) => Math.max(0, Math.min(cap, Math.round(Number(x) || 0)));
+      const n = num(v && v.n, 1000), ms = num(v && v.ms, 86400000);
+      const backMs = Number(v && v.back);
+      const back = Number.isFinite(backMs) && backMs > 0 ? new Date(backMs) : null;
+      if (!n && !ms && !back) return { rowCount: 0 };
+      const sk = playerId + ':' + String(sid || '').slice(0, 24);
+      return pool.query(`UPDATE funnel_sessions SET hidden_count = GREATEST(hidden_count, $3), hidden_ms = GREATEST(hidden_ms, $4),
+          hidden_back_at = GREATEST(hidden_back_at, $5) WHERE session_id=$1 AND player_id=$2`, [sk, playerId, n, ms, back]);
     },
     async markSessionGoal(playerId, sid, field, goal) {
       const sk = playerId + ':' + String(sid || '').slice(0, 24);
@@ -3337,6 +3354,8 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
       let streakNow, keptDayNow, todayNow; /* #1477 set only when this ping changed the streak, so the pill hears about it in the same reply */
       player.lastSeen = Date.now();
       store.touchSession(player.id, sid).catch(() => {}); /* #598 the session's end is its last ping */
+      /* #1650 the tab's own visibility, from the ping the client already sends: never worth failing a ping. */
+      if (body.vis && typeof body.vis === 'object') { try { await store.sessionVisibility(player.id, sid, body.vis); } catch { /* a measurement never fails a ping */ } }
       // While another tab owns this account's live vehicle claim, it also owns
       // the advertised driver position/city. A background tab cannot move that driver.
       const pingTab580 = typeof body?.tab === 'string' && /^[a-z0-9]{4,16}$/.test(body.tab) ? body.tab : 'x';
