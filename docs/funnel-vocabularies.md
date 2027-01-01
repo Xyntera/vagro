@@ -44,6 +44,35 @@ So `collected_seq` is a clock, not a tally. A player who never collects anything
 number says nothing about pickups. Read `collected` for pickups, `first_collect_ms` for when the first one happened, and
 `collected_seq` only when the question is which of two reports is newer.
 
+## Counting people, not machines: the rig rule
+
+Every number read off this funnel is a number about people only if `players.test_marker IS NULL` **and** the rig egress is
+excluded. On 1 Jan the two rules gave different answers and the second one was the one that mattered:
+
+- the **name rule** (mark anything called `BR*`, `Probe*`, `rig*`) missed every rig that joined under a name the game
+  generated for it. Four of them sat unmarked for most of a day: three boot-replay runs and one passport check, all on
+  `ip_hash ed072f4b42b7842f`, the sandbox's own egress.
+- the **egress rule** is the one that holds: every player on the rig egress is a rig, whatever they are called. Twelve
+  players shared that hash; eight were marked by name and four were not.
+
+The numbers that moved, both populations named: clean DAU on 1 Jan was **7 players** before the egress rule was applied and
+**3** after. Clean joins were **6** and are **2** (superwince and Huu). Any DAU or join count read from this table without
+the egress exclusion is **wrong by roughly a factor of two** for that day, and should be treated as wrong for any day the
+rigs ran.
+
+The rigs now mark themselves at join, so this stops being a cleanup someone has to remember: `/home/sandbox/rig/run.sh`
+exports `VAGRO_RIG_KEY`, every rig's join carries `x-vagro-test: rig-<name>` and `x-vagro-rig-key`, and a browser-driven rig
+puts the same two headers on the page's own network stack through CDP. A marked join is also refused a founder number
+(`issueFounderNo` is skipped for it), so a rig can never take a number a person could have had.
+
+## Founders: the cap is 1000, and the count is not the cap
+
+`FOUNDER_CAP` is **1000** (`server.js`), and numbers are issued as the lowest free number in 1..1000. On 1 Jan, 142 rows hold
+a number, 125 of them clean, and the highest number issued is 424. So `left = 1000 - held = 858`, and the hero's "125
+FOUNDERS SO FAR" is a **count of people who hold a number**, not a door closing. The one place the two are easy to confuse:
+`founderIssued` (what the board shows) excludes marked rows, while `founderHeld` (what `left` subtracts from) counts every
+row that holds a number, marked or not, because a marked row holding 430 consumed that number whether or not it is a person.
+
 ## The machine-readable copy
 
 ```json
