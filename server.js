@@ -4309,7 +4309,11 @@ async function main() {
     }
   });
   server.listen(PORT, () => {
-    console.log(`Vagro on X Layer - http://localhost:${server.address().port} - storage: ${store.kind}`);
+    /* #1606 THE PORT LINE IS A CONTRACT, NOT JUST A BANNER. Two test helpers read the boot line to learn the port - they wait for
+       "on http://localhost:<port> - storage:" - and the copy change that named the project and its chain dropped the "on", so both
+       helpers waited forever and the suite hung instead of failing. A message a program parses is an interface: it can gain words,
+       it cannot lose the ones being matched. */
+    console.log(`Vagro on X Layer - listening on http://localhost:${server.address().port} - storage: ${store.kind}`);
     /* #1498 the month's minutes are read AT BOOT, not on the first tick: the cap that spends money must be in force from the first
        request a deploy serves. A missing row is a fresh month, not a fresh zero. */
     lkUsageLoad();
