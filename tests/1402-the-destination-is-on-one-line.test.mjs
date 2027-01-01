@@ -24,7 +24,7 @@ const code = app.replace(/\/\*[\s\S]*?\*\//g, '');
 const nudge = bodyOf(code, 'function idleNudgeOn()');
 
 /* the card names the goal, always, because nothing else on screen does before the first move */
-assert.match(nudge, /const line = moveHintEscalation\(state\._lmName, metresToLandmark\(\)\);/, 'the card takes the goal line whenever it escalates, and it takes the distance with it');
+assert.match(nudge, /const line = moveHintEscalation\(state\._lmName, metresToLandmark\(\), missionStep\(\)\);/, 'the card takes the goal line whenever it escalates, and it takes the distance with it');
 assert.ok(!/getBoundingClientRect/.test(nudge), 'and no longer asks the screen whether another surface already named the place');
 assert.ok(!/walkTip\(\)/.test(nudge), 'so it does not fall back to the action-only line for that reason');
 
@@ -44,6 +44,6 @@ const hints = readFileSync(new URL('../public/lefty-hints.js', import.meta.url),
 const tip = hints.match(/export function walkTip\(\) \{ return '([^']+)'; \}/);
 assert.ok(tip, 'walkTip is where the action-only line comes from');
 assert.ok(!/Spire|\u00b7/.test(tip[1]), 'the action-only line names no destination: ' + tip[1]);
-assert.match(code, /function moveHintEscalation\(name, metres\) \{/, 'the destination line takes the name and the distance, and nothing else');
+assert.match(code, /function moveHintEscalation\(name, metres, step\) \{/, 'the destination line takes the name, the distance and the step, and nothing else');
 
 console.log('1402 the destination is on one line: the card names it, the chip carries the distance');
