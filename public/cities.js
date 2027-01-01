@@ -3202,7 +3202,7 @@ const PLAZA_NOTCH = {
     if (sq) { const [x, z] = sq, face = Math.atan2(0 - x, -26 - z);
       const wall = new Group(); wall.position.set(x, 0, z); wall.rotation.y = face; world.add(wall);
       put(wall, box(9, 7, .8, '#12151e'), 0, 5.1, 0);
-      for (const [ox, t1, t2, col] of [[-2.2, 'ELYSIUM', 'HUB', '#ff8a2a'], [2.2, 'FLY', 'SAIL', '#6affd0']]) put(wall, textBoard([t1, t2], 4.1, 3.2, col, '#0a0c12', '#0a0c12'), ox, 5.1, .5);
+      for (const [ox, t1, t2, col] of [[-2.2, 'X LAYER', 'HUB', '#ff8a2a'], [2.2, 'FLY', 'SAIL', '#6affd0']]) put(wall, textBoard([t1, t2], 4.1, 3.2, col, '#0a0c12', '#0a0c12'), ox, 5.1, .5);
       put(wall, box(9.6, .4, 1.2, '#ff8a2a', { emissive: '#ff8a2a', emissiveIntensity: .9 }), 0, 9.8, 0).castShadow = false;
       colliders.push({ x, z, hw: 7, hd: 7, h: 10 }); // billboard wall top ~10 u
       places.push({ name: 'X Layer Square billboards (X Layer Hub)', x: x + Math.sin(face) * 5, z: z + Math.cos(face) * 5, r: 7 }); }
