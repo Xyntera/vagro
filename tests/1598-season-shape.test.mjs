@@ -27,6 +27,10 @@ function node(id) {
 function run(record) {
   const els = {};
   const document = { getElementById: id => (els[id] = els[id] || node(id)) };
+  /* the markup ships the row hidden; the loader reveals it. Seeding it here is what makes "was it revealed" a question the
+     stub can answer at all - the first version of this pin only read the count's text and never looked at the row, so moving
+     the reveal above the guard left a record with no founders showing "founders so far" and an empty number, suite green. */
+  els['st-f-row'] = node('st-f-row'); els['st-f-row'].style.display = 'none';
   const clock = { sync() { } };
   const esc = s => String(s);
   const errors = [];
@@ -47,6 +51,7 @@ const full = {
 test('a full record fills everything', async () => {
   const { els, errors } = await run(full).promise;
   assert.equal(els['st-f'].textContent, 124, 'the hero count is the number, not undefined');
+  assert.equal(els['st-f-row'].style.display, '', 'and the row carrying it is revealed');
   assert.equal(els['founders-n'].textContent, '124 / 1000');
   assert.equal(els['drop-city'].textContent, 'Moscow');
   assert.match(els['season-top'].innerHTML, /Gg/, 'the leaderboard renders');
@@ -57,6 +62,7 @@ test('a record with no founders renders the rest and leaves the count absent', a
   const rec = JSON.parse(JSON.stringify(full)); delete rec.founders;
   const { els, errors } = await run(rec).promise;
   assert.equal((els['st-f'] || {}).textContent || '', '', 'no number is invented for the hero');
+  assert.equal(els['st-f-row'].style.display, 'none', 'and the row is NOT revealed: an empty "founders so far" is the same defect as a dash');
   assert.equal((els['founders-n'] || {}).textContent || '', '', 'and none in the panel');
   assert.match(els['season-top'].innerHTML, /Gg/, 'the leaderboard still renders without a founders object');
   assert.equal(els['drop-city'].textContent, 'Moscow', 'and so does the drop city');
@@ -67,6 +73,7 @@ test('a founders object with cap but no claimed does not print undefined', async
   const rec = JSON.parse(JSON.stringify(full)); delete rec.founders.claimed;
   const { els } = await run(rec).promise;
   assert.ok(!/undefined/.test((els['st-f'] || {}).textContent || ''), 'the hero never prints undefined');
+  assert.equal(els['st-f-row'].style.display, 'none', 'and the row stays hidden when the count is not a number');
   assert.ok(!/undefined/.test((els['founders-n'] || {}).textContent || ''), 'nor does the panel');
 });
 
