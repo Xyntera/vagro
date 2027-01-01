@@ -16,24 +16,25 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServer } from './support/local-server.mjs';
 import { dayOf } from '../streak.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 8961 + (process.pid % 20);
-const DATA = '/tmp/lk-1502-' + process.pid + '.json';
+/* #1612 NO PORT FROM A PID. This file picked 8961 + pid % 20 and lk-1502-<pid>.json, and it is the file that flaked twice in one
+   day: when another test's server already held that port, the health probe answered, the join went to a stranger's server and the
+   data file this test reads was never written (ENOENT, twice, on two different runs of the same commit). The shared helper starts
+   the server with PORT=0 and reads the port from the boot line the child printed, so the port is the kernel's and the server is
+   provably the one spawned here. */
 const J = { 'content-type': 'application/json' };
 const DEFAULT_CITY_OFFSET = 330; /* kerala, CITIES[0]; the number the server falls back to */
 
-test('a join that sends no offset takes the default city\'s day, not UTC', async () => {
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + PORT;
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the server started');
+test('a join that sends no offset takes the default city\'s day, not UTC', async (t) => {
+  const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1502-')), 'world.json');
+  delete process.env.DATABASE_URL;
+  const B = await localServer(t, { env: { DATA_FILE: DATA, PGSSL: 'false' } });
+  {
 
     /* no tz field at all: the shape almost every real join has */
     const b = await fetch(B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'Def' + Math.random().toString(36).slice(2, 6), district: 'none', adult: true }) }).then((r) => r.json());
@@ -46,5 +47,5 @@ test('a join that sends no offset takes the default city\'s day, not UTC', async
     assert.equal(Number(row.tzOffset), DEFAULT_CITY_OFFSET, 'and the stored offset is the default city\'s, not the column\'s zero: ' + JSON.stringify(row.tzOffset));
     assert.equal((row.facts || {}).tzSource, 'default-city', 'with the source recorded, so an account on the default is never silently on it');
     assert.equal((row.facts || {}).tzSet, true, 'and the marker is set either way, so the fallback is not invisible');
-  } finally { cleanup(); }
+  }
 });
