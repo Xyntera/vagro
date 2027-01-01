@@ -174,7 +174,7 @@ import { chooseTaxiApproach, taxiApproachClear } from '/taxi-approach.js';
 import { volGain, VOL_DEFAULT } from '/sound-volume.js'; /* #198 one master level for the world's sound */
 import { moveHintLook, walkTip, canvasLabel } from '/lefty-hints.js';
 import { rememberLine } from '/remember-line.js'; /* #299 the one source of the line a first session ends on */ /* #238 every movement hint says the side the controls are really on */
-/* Little World - independent 3D game inspired by Little Kerala. Three.js client wired to this app's own /api. */
+/* Vagro - Three.js client for the world, wired to this app's own /api. */
 import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry, CustomBlending, MaxEquation, OneFactor} from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE, dedupeMaterials } from '/world.js';
 import { createRecoveryNotice } from '/graphics-recovery.js';
@@ -1055,7 +1055,7 @@ function landmarkPlaceName(name) {
    can only ever fall before the whole measurement. One helper, so every line that prints a distance prints it the same way. */
 function metres(n) { return Math.round(n) + '\u00a0m'; }
 /* #1424m the escalation has one job: name the destination. #1424k moved the name out of the chip and into the card, and the
-   card's sentence had grown to "Drag the pad to walk to Elysium Spire" - 34 characters carrying the pad instruction the base
+   card's sentence had grown to "Drag the pad to walk to X Layer Spire" - 34 characters carrying the pad instruction the base
    sentence already taught, plus a qualifier for a landmark the player is standing nine metres from. Main's correction, measured
    on the deployed card at 320 and 390: the base sentence teaches the pad ("Drag the pad to walk."), this one says where to go
    ("Walk to the spire."), one job each. At 320 the card is 2 lines / 36 px of text / 56 px tall, identical to the base
@@ -1642,7 +1642,7 @@ function landmarkOnScreen() {
 function firstCollected() { return (state._collected || 0) >= 1 || !!state._mvSeen; }
 /* #349 the spires this player has already stamped, seeded into the session passport from the login payload. Without it a returning
    player's mission asked them to walk to a spire they stamped yesterday, which pays nothing (#380): measured on the live domain, a
-   second session resumed with the chip reading "Stamp · Elysium Spire · 9 m" for a city already in the stamps table. Never
+   second session resumed with the chip reading "Stamp · X Layer Spire · 9 m" for a city already in the stamps table. Never
    overwrites a city the session already has, and a payload without the list leaves the mission exactly as it was. */
 function seedPassport(p) { try { if (p && Array.isArray(p.stamped)) { state._passport = state._passport || {}; for (const c of p.stamped) if (c && !state._passport[c]) state._passport[c] = 1; } } catch (e) { /* the mission still works without it */ } }
 /* #298 first-touch times, measured on the client and sent as numbers: the server stores them once per session and never
@@ -1907,7 +1907,7 @@ function syncFirstGoal(dist) {
 }
 /* #256 the HUD always carries one unfinished daily goal, and it moves on the moment that goal completes. */
 /* #581 the count without the direction is the bug, not the count. Measured on a fresh player at 393x873: from 37 s to the
-   end of a six-minute session the only thing on screen was "Collect Elysium shard 2/5", while the player walked 85 m in a
+   end of a six-minute session the only thing on screen was "Collect X Layer shard 2/5", while the player walked 85 m in a
    straight line to the map edge and the points froze. The mission pill retires after the first session (#209) and this line
    takes over, so a returning player got less direction than a first-timer. The nearest live item's distance goes in the
    count slot, from the same pickups array the world beam and the collect chip read, so the two cannot disagree. */
@@ -2112,13 +2112,13 @@ function syncDailyLine() {
       /* #1552 THE FIRST GOAL A PLAYER EVER SEES WAS THE ONE THAT WAS NEVER LOGGED. This branch draws the collect step and returns
          before the pick-and-log section below, and `missionStep()` answers 'collect' for a fresh player, so the offer for the
          first goal went unwritten on every session that had one - which is why `goal_offered` sat at 2 rows against 89 that
-         recorded reaching a goal. Driven on the live domain: the line reads "Collect Elysium shard 0/5" for 38 s and not one
+         recorded reaching a goal. Driven on the live domain: the line reads "Collect X Layer shard 0/5" for 38 s and not one
          session-goal POST leaves the page, while the stamp it finished still posted 'reached'. The hold is the same as the other
          site: only move it when the log landed, so an event the helper could not send yet is tried again in 3 s. */
       if (state._sessGoal !== 'collect') { if (logSessionGoal(state._sessGoal ? 'changed' : 'offered', 'collect')) state._sessGoal = 'collect'; }
       const dl = $('daily-label'), dc = $('daily-count');
       /* #571 say WHAT to collect, not only how many: a first-timer with nothing collected did not know what to look for.
-         #1407 that noun is only true at zero. The fraction counts every pickup whatever its type, so "Collect Elysium shard
+         #1407 that noun is only true at zero. The fraction counts every pickup whatever its type, so "Collect X Layer shard
          2/5" told a player they had two shards when the two could be a shard and a flower - a true-looking number beside a
          noun that does not own it. The type is named while the count is 0, where the number cannot disagree with it and
          knowing what to look for is the whole problem; from the first item on the noun is what the fraction actually counts.
@@ -2174,7 +2174,7 @@ function syncDailyLine() {
   const lab = $('daily-label'), cnt = $('daily-count');
   if (lab && lab.textContent !== pick[1]) lab.textContent = pick[1];
   /* #581 the count without the direction is the bug, not the count. Measured on a fresh player: from 37 s to the end of a
-     six-minute session the only thing on screen was "Collect Elysium shard 2/5", while the player walked 85 m in a straight
+     six-minute session the only thing on screen was "Collect X Layer shard 2/5", while the player walked 85 m in a straight
      line to the map edge and stopped collecting. The mission pill retires after the first session (#209) and this line takes
      over, so a player who comes back gets less direction than a first-timer - the wrong way round. The nearest item's
      distance goes in the same slot the count uses, so the two cannot disagree, and it is deliberately not gated on the
@@ -2718,7 +2718,7 @@ function seedPickups(cx, cz, n, radius) {
 }
 /* #1424y THE CHIP COUNTS TO THE RING, NOT TO THE CENTRE. The arrival that pays a stamp fires within 1.5 m of the landmark's base
    (gapToBase <= STAMP_RING), while the chip measured the distance to a point at the plaza centre - about six metres from that base
-   in Elysium Hub. Measured with the stamp rig on a cold load: the card opened and paid 10 points while the chip still read 6 m, so
+   in X Layer Hub. Measured with the stamp rig on a cold load: the card opened and paid 10 points while the chip still read 6 m, so
    the one number a new player is given never reached zero and the reward arrived with no visible cause. The chip now measures what
    the arrival tests, minus the ring, so it reads 0 exactly when the player can act. */
 const STAMP_RING = 1.5;
@@ -4252,7 +4252,7 @@ async function onCollect(p) {
          real reason. The server's own sentence wins; the race sentence is only the fallback for a 409 that carries none. */
       const words = (e && e.data && typeof e.data.error === 'string' && e.data.error.trim()) ? e.data.error : 'Someone got there first';
       /* #1583q THE PRAISE FOR A REFUSED COLLECT IS A LIE AND IT STAYS ON SCREEN. Measured with ops/rig/refusal-probe.mjs: a 409
-         arriving 1.2s after the collect left the previous collect's line - "+5 points - Elysium shard" - sitting there while the
+         arriving 1.2s after the collect left the previous collect's line - "+5 points - X Layer shard" - sitting there while the
          points for THIS pickup were reversed. A player reading that reports "no points for that coin", and they are right: the
          screen said it paid. So the false line always goes. The sentence explaining why is still only spoken when this pickup's
          own praise is the newest line, which keeps the original judgment that interrupting a player who has moved on is worse than
@@ -5886,7 +5886,7 @@ function loop(t) {
         else { const t = discovery.hudHint || (hintsOn ? hintsLine : plainLine); setChip(t, !!discovery.hudHint || hintsOn); }
       }
       /* #1585 ONE TEXT SLOT, NOT TWO STACKED BARS. #1099 gave the screen a single text slot and the mission card respects it, but the
-         landmark chip did not: on the hub the player saw "Walk to Elysium" in a dark pill and "Next: Stamp a landmark - 2 m - 4 left
+         landmark chip did not: on the hub the player saw "Walk to X Layer" in a dark pill and "Next: Stamp a landmark - 2 m - 4 left
          today" in a dark card, one above the other, saying almost the same thing. The first version of this rule was placed at the end
          of the WRONG block - inside the pickup loop, after a `continue` that skipped it for every pickup, so it never ran and the
          chip stayed on screen in a live take. It belongs here, after every branch that writes the chip's hidden state and before the
@@ -5950,7 +5950,7 @@ function loop(t) {
     const dx = p.x - (player ? player.x : 1e9), dz = p.z - (player ? player.z : 1e9);
     if (dx * dx + dz * dz < 4.6) onCollect(p);
     /* #1585 ONE TEXT SLOT, NOT TWO STACKED BARS. #1099 gave the screen a single text slot and the mission card respects it, but the
-       landmark chip did not: on the hub the player saw "Walk to Elysium" in a dark pill and "Next: Stamp a landmark · 2 m · 4 left
+       landmark chip did not: on the hub the player saw "Walk to X Layer" in a dark pill and "Next: Stamp a landmark · 2 m · 4 left
        today" in a dark card, one above the other, saying almost the same thing. Two bars with one message is the thing he asked us to
        stop doing. While the card is up the chip does not draw - the card carries the instruction, and when it is dismissed the chip
        comes back on the next frame. The chip's text is still computed, so nothing is left stale for the frame that shows it again. */
@@ -6799,7 +6799,7 @@ async function saveLook() {
 }
 
 /* ---------- join ---------- */
-/* ---------- Wallet: Elysium connect + verified sign-in (Dec 1). Elysium = Kinetiq's Hyperliquid L2, chain id 99901, HYPE gas. Verified sign-in = EIP-191 personal_sign, no gas, no on-chain write. ---------- */
+/* ---------- Wallet: X Layer connect + verified sign-in (Dec 1). X Layer = Kinetiq's Hyperliquid L2, chain id 99901, OKB gas. Verified sign-in = EIP-191 personal_sign, no gas, no on-chain write. ---------- */
 const ELY_CHAIN = { chainId: '0x' + CHAIN.chainId.toString(16), chainName: CHAIN.chainName, nativeCurrency: CHAIN.currency, rpcUrls: [CHAIN.rpc], blockExplorerUrls: [CHAIN.explorer] };
 async function walletEnsureChain() {
   const current = await window.ethereum.request({ method: 'eth_chainId' });
@@ -6830,8 +6830,8 @@ async function walletConnect() {
 async function walletSignIn() { /* one signature proves wallet ownership; no gas, no transaction */
   if (!state.wallet || !state.account || !state.account.playerId || !window.ethereum) return false;
   /* #1535 THE LINK CLAIM NAMES THE CHAIN THE PAGE IS ON, NOT THE ONE IT WAS WRITTEN ON. This string is inside the message the player
-     signs, so on X Layer it certified a sign-in that said Elysium (99901) - a green suite and a wrong claim. Built from the same
-     config the rest of the page reads; on Elysium the text is byte-identical to what it replaced, so existing claims still verify.
+     signs, so on X Layer it certified a sign-in that said X Layer (99901) - a green suite and a wrong claim. Built from the same
+     config the rest of the page reads; on X Layer the text is byte-identical to what it replaced, so existing claims still verify.
      The server checks the prefix, the ts field and the signature over the exact message, and never matches this line. */
   const message = 'Vagro wallet link\nplayer:' + state.account.playerId + '\nts:' + Date.now() + '\nchain: ' + CHAIN.chainName + ' (' + CHAIN.chainId + ')';
   try {
@@ -6931,7 +6931,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   /* #218 a returning player resumes the last city they were in; a first visit, or a city that no longer exists, starts at the hub */
   let startCity = 'elysiumhub';
   try { const rc = JSON.parse(localStorage.getItem('vagro.pref.recent') || '[]'); const cand = rc.find(x => x && x !== 'elysiumhub' && CITY_DEFS[x]); if (cand) startCity = cand; } catch { /* no recent list: hub */ }
-  state.panel = 'none'; setPanel('none'); await revealPrebuild(startCity); inviteJoin(); meetJoin(); inviteFromUrl(); // new players start at the Elysium Hub, the map is one tap away in the menu
+  state.panel = 'none'; setPanel('none'); await revealPrebuild(startCity); inviteJoin(); meetJoin(); inviteFromUrl(); // new players start at the X Layer Hub, the map is one tap away in the menu
   chime([392, 523, 659], .4);
 }
 
@@ -7491,7 +7491,7 @@ async function loadCityBody(id, gen, opts) {
   state.city = id; state.districtIdx = -1; state._round = undefined;
   /* #523 the brand pill is set here, with the city id, and not at the end of the load. It used to be written in the tail, so
      for the whole city build the pill still named the city the player had left - measured on a throttled arrival into
-     Auckland, it read "Elysium Hub" for about a second after the world was Auckland. Same phase boundary as the rest of
+     Auckland, it read "X Layer Hub" for about a second after the world was Auckland. Same phase boundary as the rest of
      tonight: a consumer reading a value from before the thing it belongs to was ready. */
   { const _b = $('brand-city'); if (_b) _b.textContent = brandCityName(id); if (_b) syncDistrictTag(); /* #525 the tag is re-synced in the same step: it hides only when its words equal the brand's, so a brand naming the new city beside a tag holding the old one left the duplicate up */ }
   if (id !== 'kerala') { cam.pitch = restingPitch(); /* #1583j one definition, so a load and a centre cannot disagree */ cam.dist = restingDistance(baseFov()); window.__camRest = restingDistanceInfo(baseFov()); /* #481 the resting distance is solved for the field of view the camera will actually use: 55 on a desktop, 72 on a narrow phone. It was solved at a fixed 55 and the report was published for camera.fov, so on a phone the avatar sat at 0.14 of frame height against a target of 0.19 while __camRest said 0.19 */ /* #462 every city takes the same solve now: the framing table's 18 to 24 m was a distance a street cannot deliver, and the clamp was pulling it to 3.41 in Lima */ /* #445 the hub's first frame is the shop window: the resting distance is solved from the viewport so the avatar covers about 30% of the frame height on a phone and 19% on a desktop, instead of a constant that read as a bust on both */ /* #301 first-frame framing: the hub spawn showed mostly bare plaza (bottom 40% of the phone frame) with the avatar high and small; closer and less downward puts the plaza and the city ahead in that space */ /* #181 lower, farther spawn camera: less asphalt, whole landmark in frame (hub unchanged) */ const SF = SPAWN_FRAMING[id]; if (SF !== undefined) cam.pitch = SF; /* #462 the pitch stays per city; the distance is solved, not tabled */ /* #23: tall landmarks 36 m ahead were cropped at the top of the 390x844 spawn view; a lower, farther camera fits them. Spawn only, wheel/drag unchanged. */ } //614 mobile starts closer too; wheel/drag remain available
@@ -8082,7 +8082,7 @@ function renderTrails() {
   }
 }
 window.addEventListener('vagro-passport-wallet', () => { if (state.panel === 'passport') renderTrails(); });
-let elysiumLoad = null; // P2-7: ethers + the Elysium panel load on first passport open, not at join
+let elysiumLoad = null; // P2-7: ethers + the X Layer panel load on first passport open, not at join
 function loadElysium() { if (!elysiumLoad) elysiumLoad = loadChunk(import('/elysium.js')).catch(() => { elysiumLoad = null; }); return elysiumLoad; }
 function renderPassport() {
   loadElysium();
@@ -8163,7 +8163,7 @@ function renderPassport() {
 async function enterWorld() {
   let last = null; try { last = localStorage.getItem('lk.lastCity'); } catch {}
   if (last && last !== 'kerala' && CITY_DEFS[last]) { await revealPrebuild(last); }
-  else { if (state.city === 'kerala') await revealPrebuild('elysiumhub'); else if (!state._cityReveal) await revealPrebuild(state.city); state.panel = 'none'; } // first visit: everyone starts at the Elysium Hub
+  else { if (state.city === 'kerala') await revealPrebuild('elysiumhub'); else if (!state._cityReveal) await revealPrebuild(state.city); state.panel = 'none'; } // first visit: everyone starts at the X Layer Hub
 }
 let myEmote = null, myEmoteAt = 0, emoteRequestSeq=0;
 function syncLocalEmoteTag(){
@@ -8406,7 +8406,7 @@ function boot() {
   { const pj = $('passport-jump'); if (pj) pj.onclick = e => { const b = e.target.closest('[data-jump]'); if (!b) return; const t = $(b.dataset.jump); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }; } /* Jason S-2: jump straight to Trails, Badges or Stamps instead of scrolling the whole sheet */
   $('btn-settings').onclick = () => setPanel('settings');
   $('btn-goals').onclick = () => setPanel('goals');
-  { // Elysium Hub stations: a one-tap button appears next to a station (Launchpad, Badges, Travel)
+  { // X Layer Hub stations: a one-tap button appears next to a station (Launchpad, Badges, Travel)
     const BOARD_FACE_DOT = 0.5; /* #589 how far off dead ahead a token board may be and still count as being read */
     const b = document.createElement('button'); b.id = 'hub-act'; b.type = 'button'; b.hidden = true; document.body.appendChild(b);
     /* #582 the label lives in its own span: text-overflow does not apply to a flex container's anonymous text item, so the
@@ -10112,7 +10112,7 @@ async function renderBadges() {
     const s = document.createElement('strong'); s.textContent = 'Season 1 record';
     const r = document.createElement('span'); r.className = 'lk-mintcard-rule'; r.textContent = 'Publish your points and achievements on ' + CHAIN.chainName + '. Stats only, it only ever moves forward.';
     txt.append(s, r);
-    if (done) { if (pub && pub.hash && (pub.points || 0) >= (chain && chain.season ? chain.season.points : 0)) { const link = document.createElement('a'); link.className = 'lk-mintcard-tx'; link.href = CHAIN.explorer + '/tx/' + pub.hash; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Published at ' + pubPts + ' points · View on Elysium'; txt.append(link); } else { const note = document.createElement('span'); note.className = 'lk-mintcard-rule'; note.textContent = 'Published at ' + pubPts + ' points.'; txt.append(note); } }
+    if (done) { if (pub && pub.hash && (pub.points || 0) >= (chain && chain.season ? chain.season.points : 0)) { const link = document.createElement('a'); link.className = 'lk-mintcard-tx'; link.href = CHAIN.explorer + '/tx/' + pub.hash; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Published at ' + pubPts + ' points · View on X Layer'; txt.append(link); } else { const note = document.createElement('span'); note.className = 'lk-mintcard-rule'; note.textContent = 'Published at ' + pubPts + ' points.'; txt.append(note); } }
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'lk-btn lk-mintcard-mintbtn';
     if (done) { btn.textContent = 'Published \u2713'; btn.disabled = true; }

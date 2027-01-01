@@ -1,4 +1,4 @@
-/* Little Kerala 3D avatar - articulated stylized figure, customizable, procedural walk and run cycles. */
+/* Vagro avatar - articulated stylized figure, customizable, procedural walk and run cycles. */
 import { BoxGeometry, BufferGeometry, ConeGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, Shape, SphereGeometry, Vector3 } from '/vendor/three.module.js';
 import { dressAvatar, setRidePose } from '/outfits.js';
 

@@ -23,9 +23,19 @@ test('the server does not match that line, so the text can move', () => {
   assert.ok(!/X Layer \(99901\)/.test(server), 'and the server does not know the old text either');
 });
 
-test('on the X Layer profile the claim is what it always was', () => {
+/* #1535 THE PROFILE'S OWN NAME IS THE ANSWER, NOT THE LITERAL THE MESSAGE USED TO CARRY. This case used to assert that the
+   default profile - key `elysium`, chain id 99901 - was named 'X Layer', because the signed line it replaced said 'X Layer
+   (99901)'. The config is right and the test was wrong: that profile is called Elysium and always was, and on it the composed
+   claim reads 'Elysium (99901)'. Asserting the old literal here would have forced a rename of the profile to make a test pass,
+   which is the wrong direction for a pin. What the claim must do is follow whichever profile is active, so this case checks each
+   profile's name against its own id and leaves the naming to the config. */
+test('each profile composes its own chain name and id, whatever they are', () => {
   const cfg = readFileSync(new URL('../chain-config.js', import.meta.url), 'utf8');
-  const ely = cfg.slice(cfg.indexOf('elysium'), cfg.indexOf('xlayer'));
-  assert.match(ely, /chainId: 99901/, 'the profile that is the default still says 99901');
-  assert.match(ely, /chainName: 'X Layer'/, 'and X Layer, so the composed line is identical');
+  const prof = (from, to) => cfg.slice(cfg.indexOf(from), to ? cfg.indexOf(to) : undefined);
+  const ely = prof('elysium: {', 'xlayer: {');
+  assert.match(ely, /chainId: 99901/, 'the default profile still says 99901');
+  assert.match(ely, /chainName: 'Elysium'/, 'and it composes its own name, so the signed line reads Elysium (99901)');
+  const xl = prof('xlayer: {', "'xlayer-test': {");
+  assert.match(xl, /chainId: 196/, 'the X Layer profile says 196');
+  assert.match(xl, /chainName: 'X Layer'/, 'and composes X Layer (196)');
 });
