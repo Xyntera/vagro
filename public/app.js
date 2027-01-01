@@ -1140,7 +1140,7 @@ function metresToLandmark() {
     return Number.isFinite(d) ? Math.max(0, Math.round(d)) : null;
   } catch (e) { return null; }
 }
-function moveHintEscalation(name, metres) {
+function moveHintEscalation(name, metres, step) {
   if (!name) return null;
   /* #1639 THE LINE ACKNOWLEDGES PROGRESS, IN THE ONE LINE HE ALREADY APPROVED. The card named the target and then said nothing
      for as long as the player stood there, so a person could not tell playing from waiting. It now carries the live distance and
@@ -1148,7 +1148,9 @@ function moveHintEscalation(name, metres) {
      world, because he asked for exactly that to be removed twice on the 28th (see the note at the objective pill). The line is
      the whole HUD. */
   if (metres == null) return 'Walk to ' + name + '.';
-  if (metres <= 6) return 'You are here. Stamp ' + name + '.';
+  /* the arrival line says what to DO with the thing, and the verb depends on what it is: "Stamp the gem" was the first
+     version's output, measured on the live build, and it tells a player to stamp something that is picked up */
+  if (metres <= 6) return step === 'collect' ? 'You are here. Pick it up.' : (step === 'traveler' ? 'You are here. Say hello.' : 'You are here. Stamp ' + name + '.');
   return 'Walk to ' + name + ' · ' + metres + ' m.';
 }
 function idleNudgeOn() {
@@ -1162,14 +1164,14 @@ function idleNudgeOn() {
        card is (it is gated on the first collect, and a collect is a move, which retires the card), so for a player standing
        still this line is the only thing that names the goal. What must not come back is a second sentence: this replaces
        the card's line rather than joining it. */
-    const line = moveHintEscalation(state._lmName, metresToLandmark());
+    const line = moveHintEscalation(state._lmName, metresToLandmark(), missionStep());
     if (line && b.textContent !== line) b.textContent = line;
     /* and it keeps counting while the card is up: one timer, one line, cleared the moment the card goes or the player moves */
     if (!state._lmTick) state._lmTick = setInterval(() => {
       try {
         const el2 = moveHintEl(), b2 = el2 && el2.querySelector('b');
         if (!el2 || el2.hidden || state._mvSeen) { clearInterval(state._lmTick); state._lmTick = 0; return; }
-        const l2 = moveHintEscalation(state._lmName, metresToLandmark());
+        const l2 = moveHintEscalation(state._lmName, metresToLandmark(), missionStep());
         if (l2 && b2 && b2.textContent !== l2) b2.textContent = l2;
       } catch (e) { clearInterval(state._lmTick); state._lmTick = 0; }
     }, 1000);
@@ -5903,7 +5905,7 @@ function loop(t) {
              had moved to collect and missionTarget() pointed at a gem 4 m away, so a six-metre threshold never fired and the
              name would have been the spire anyway. The threshold is three metres and the name comes from the step, with the
              distance from that same target. */
-          const line = moveHintEscalation(targetLineName(), d);
+          const line = moveHintEscalation(targetLineName(), d, missionStep());
           if (bEl && line) bEl.textContent = line;
           el.hidden = false; syncTextSlot();
           moveHintWant = true; moveHintTried = false;
