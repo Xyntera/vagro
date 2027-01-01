@@ -16,10 +16,12 @@ const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
 const lines = app.split('\n');
 
 test('the playable frame asks for the walk card', () => {
-  const at = lines.findIndex(l => l.includes("touch('_firstPlayMs')"));
-  assert.ok(at > 0, 'the first-playable mark is still in the play path');
-  const near = lines.slice(at, at + 12).join('\n');
-  assert.match(near, /moveHintWant = true/, 'the playable frame asks for the card, so the replay path is not left without one');
+  /* read by position, not by a window: the ask sits after the first-playable mark, and there is exactly one of it (#1400) */
+  const mark = app.indexOf("touch('_firstPlayMs')");
+  const ask = app.indexOf('moveHintTried = false; moveHintWant = true');
+  assert.ok(mark > 0, 'the first-playable mark is still in the play path');
+  assert.ok(ask > mark, 'the playable frame resets the attempt and asks for the card, so a stage bounce on the way in cannot spend the once-per-session attempt');
+  assert.equal(app.split('moveHintTried = false; moveHintWant = true').length - 1, 1, 'and there is exactly one such ask');
 });
 
 test('asking twice does not draw twice', () => {

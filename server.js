@@ -405,7 +405,13 @@ async function initPostgres(databaseUrl) {
      did the move hint draw at the moment the world became playable, did it still show ten seconds later, how many pointer events
      landed on the canvas and on the pad, and which input path the session came up on, so a row describes itself instead of
      needing its timestamps read backwards. Additive and nullable: an old client writes none of it and reads as unknown. */
-  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS hint_at_play boolean, ADD COLUMN IF NOT EXISTS hint_at_10s boolean, ADD COLUMN IF NOT EXISTS pointer_downs int, ADD COLUMN IF NOT EXISTS pointer_moves int, ADD COLUMN IF NOT EXISTS pad_touches int, ADD COLUMN IF NOT EXISTS tap_source text`);
+  /* #1632 hint_at_play IS DEAD, AND IT IS DROPPED RATHER THAN KEPT BESIDE ITS REPLACEMENT. It sampled the card on the playable
+     frame itself, and the card is drawn on a frame after that, so it could not read true on any path: a column that has only
+     ever answered false teaches the next reader to ignore the column, and a figure computed from it means nothing. The
+     replacement samples three seconds after the player becomes playable, which can say yes, and the pair with hint_at_10s
+     then separates prompt (3s true), late (10s true, 3s false) and missing (both false). */
+  await pool.query(`ALTER TABLE funnel_sessions DROP COLUMN IF EXISTS hint_at_play`);
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS hint_at_3s boolean, ADD COLUMN IF NOT EXISTS hint_at_10s boolean, ADD COLUMN IF NOT EXISTS pointer_downs int, ADD COLUMN IF NOT EXISTS pointer_moves int, ADD COLUMN IF NOT EXISTS pad_touches int, ADD COLUMN IF NOT EXISTS tap_source text`);
   /* #1424zg THE VISIT ID'S MIGRATION RAN BEFORE ITS TABLE EXISTED. #773 added these four statements beside the join_views create,
      which is before funnel_sessions is created further down. Production already had the table, so nothing failed there; a fresh
      database failed at boot with 'relation "funnel_sessions" does not exist', which the database test path found on its first real
@@ -964,11 +970,11 @@ async function initPostgres(databaseUrl) {
       const bool = (v) => (v === true || v === false) ? v : null;
       const src = p && ['input', 'input-late', 'synthetic', 'boot-replay'].includes(p.tapSource) ? p.tapSource : null;
       return pool.query(`UPDATE funnel_sessions SET
-          hint_at_play = COALESCE(hint_at_play, $3), hint_at_10s = COALESCE(hint_at_10s, $4),
+          hint_at_3s = COALESCE(hint_at_3s, $3), hint_at_10s = COALESCE(hint_at_10s, $4),
           pointer_downs = COALESCE(pointer_downs, $5), pointer_moves = COALESCE(pointer_moves, $6),
           pad_touches = COALESCE(pad_touches, $7), tap_source = COALESCE(tap_source, $8)
         WHERE session_id=$1 AND player_id=$2`,
-        [sk, playerId, bool(p && p.hintAtPlay), bool(p && p.hintAt10s), num(p && p.downs, 100000), num(p && p.moves, 100000), num(p && p.padTouches, 100000), src]);
+        [sk, playerId, bool(p && p.hintAt3s), bool(p && p.hintAt10s), num(p && p.downs, 100000), num(p && p.moves, 100000), num(p && p.padTouches, 100000), src]);
     },
     async loadMark(playerId, sid, city, ms, tapMs, src) {
       const clamp = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Math.max(0, Math.min(600000, Math.round(Number(v))));

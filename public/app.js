@@ -992,7 +992,7 @@ function moveHintEl() { return document.getElementById('move-hint'); }
 function armFirstTouchProbe() {
   if (state._ftpArmed) return;
   state._ftpArmed = true;
-  const c = state._ftp = { downs: 0, moves: 0, pad: 0, hintAtPlay: null, hintAt10s: null };
+  const c = state._ftp = { downs: 0, moves: 0, pad: 0, hintAt3s: null, hintAt10s: null };
   /* #1631 offsetParent IS NULL FOR A FIXED ELEMENT, VISIBLE OR NOT. `#move-hint` is position: fixed, so the first version of this
      test answered false for every player on every path: it reported "the card was not on screen" for a card drawn across the
      middle of the screen. A measurement that cannot say yes is worse than no measurement, because it looks like a finding.
@@ -1004,7 +1004,10 @@ function armFirstTouchProbe() {
     try { if (getComputedStyle(el).visibility === 'hidden') return false; } catch (e) { /* no style engine: fall through to the box */ }
     try { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; } catch (e) { return false; }
   };
-  try { c.hintAtPlay = hintShown(); } catch (e) { c.hintAtPlay = null; }
+  /* #1632 THREE SECONDS, NOT THE FRAME ITSELF. The card is drawn on a frame after the player becomes playable, so a sample taken
+     on that frame could not read true on any path - it read false for every player, including one who saw the card a moment
+     later. Three seconds is long enough to see a prompt card and short enough that a late one is still a finding. */
+  setTimeout(() => { try { c.hintAt3s = hintShown(); } catch (e) { c.hintAt3s = null; } }, 3000);
   const onDown = () => { c.downs++; };
   const onMove = () => { c.moves++; };
   const onPad = () => { c.pad++; };
@@ -1016,7 +1019,7 @@ function armFirstTouchProbe() {
   } catch (e) { /* a browser without pointer events writes nulls, which is the honest answer */ }
   setTimeout(() => {
     try { c.hintAt10s = hintShown(); } catch (e) { c.hintAt10s = null; }
-    try { logSessionGoal('first_touch', null, { probe: { hintAtPlay: c.hintAtPlay, hintAt10s: c.hintAt10s, downs: c.downs, moves: c.moves, padTouches: c.pad, tapSource: state._tapSource || null } }); } catch (e) { /* measurement only */ }
+    try { logSessionGoal('first_touch', null, { probe: { hintAt3s: c.hintAt3s, hintAt10s: c.hintAt10s, downs: c.downs, moves: c.moves, padTouches: c.pad, tapSource: state._tapSource || null } }); } catch (e) { /* measurement only */ }
     try {
       document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('pointermove', onMove, true);
@@ -5775,7 +5778,14 @@ function loop(t) {
        instruction and no way to know the pad exists, which is the straightest explanation for a session that renders for
        forty-five seconds and never moves. Asking again here is safe on every path: the frame loop only shows it once
        (`moveHintTried`), `maybeShowMoveHint` honours the dismissed flag, and it refuses while a panel owns the screen. */
-    try { moveHintWant = true; } catch (e) { /* the hint is never worth breaking a frame */ }
+    /* #1633 THE BOUNCE EATS THE CARD. `setStage('play')` already asks for the card, and `hideMoveHint` takes it away again on any
+       stage that is not play - but hiding it does not reset `moveHintTried`, the once-per-attempt flag. A player who comes up
+       through the replay path passes through the onboarding gate on the way, so the card is asked for, drawn, hidden by the
+       bounce, and the attempt is spent: it never comes back until something else resets the flag. That is the six-to-twelve
+       seconds, and it is the wait a person feels as "nobody told me how to walk". Arriving in a world to play is a new
+       attempt, so the counter is reset here and the ask is made again; a dismissed card is still honoured, because the show
+       path checks the dismissed flag before it draws anything. */
+    try { moveHintTried = false; moveHintWant = true; } catch (e) { /* the hint is never worth breaking a frame */ }
     state._cityBusy = false;
     state._cityReveal = 0;
   }
