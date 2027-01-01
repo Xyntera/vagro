@@ -58,3 +58,24 @@ test('the hero stat is out of the row until the number arrives', () => {
   assert.ok(!/<b id="st-f">-<\/b>/.test(html), 'no dash placeholder is rendered in the hero');
   assert.match(html, /var sfr = document\.getElementById\('st-f-row'\); if \(sfr\) sfr\.style\.display = '';/, 'the stat is revealed only when the count is known');
 });
+
+/* #1600 THE LAUNCHER CANNOT DISAGREE WITH THE ADDRESS. Both were typed literals in chain-config.js, so a redeploy that edited
+   the address and missed the launcher would show the new token in the strip while the launch link opened the old one - stale
+   beside fresh, and invisible in a screenshot because the launcher is a link. The launcher is built from the address now, and
+   this pin holds both halves of that: the module's own values agree, and the address appears exactly once in the file so there
+   is no second copy to drift. */
+import { createRequire } from 'node:module';
+const require_ = createRequire(import.meta.url);
+const cfg = require_('../chain-config.js');
+const cfgSrc = fs.readFileSync(new URL('../chain-config.js', import.meta.url), 'utf8');
+
+test('the launcher is built from the token address', () => {
+  const a = cfg.TOKEN.address;
+  assert.ok(/^0x[0-9a-fA-F]{40}$/.test(a), 'the token address is a 20-byte hex address, got: ' + a);
+  assert.equal(cfg.TOKEN.launcher, 'https://xeno.cash/token/' + a, 'the launcher opens the token this file publishes');
+});
+
+test('the address appears once in the config, so there is no second copy to drift', () => {
+  const hits = cfgSrc.split(cfg.TOKEN.address).length - 1;
+  assert.equal(hits, 1, 'the address is typed once in chain-config.js, got ' + hits + ' occurrences');
+});
