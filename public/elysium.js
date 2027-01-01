@@ -355,10 +355,18 @@ function appendExtras(root, canMint) {
   });
   root.append(rh, rl);
 
-  /* VAGRO coin CA slot: placeholder until launch, never a fake address */
+  /* VAGRO coin: the address comes from the served config, never typed here. It said "there is no VAGRO coin" long after the
+     coin was live, which is the worst sentence a game can print about the token it is configured with - the warning about fakes
+     was right, the claim that there was no coin was not, and the real address is what makes the warning useful. */
   const ch = document.createElement('h3'); ch.textContent = 'VAGRO coin';
   const cp = document.createElement('p'); cp.className = 'ely-note';
-  cp.textContent = 'There is no VAGRO coin. Any address claiming to be the coin is fake.';
+  const tok = CHAIN.token || null;
+  if (tok && tok.address) {
+    const where = (tok.chainName || 'X Layer') + ' (chain ' + (tok.chainId || CHAIN_ID) + ')';
+    cp.innerHTML = 'VAGRO is on ' + esc(where) + ' at <a href="' + esc(EXPLORER + '/address/' + tok.address) + '" target="_blank" rel="noreferrer noopener"><code>' + esc(tok.address) + '</code></a>. Any other address claiming to be VAGRO is not it - check the address, not the ticker.';
+  } else {
+    cp.textContent = 'The coin address is not configured for this page, so treat any address you see elsewhere as unconfirmed.';
+  }
   root.append(ch, cp);
   appendPostQuantum(root);
 }
