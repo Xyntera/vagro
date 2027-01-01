@@ -42,6 +42,8 @@ assert.ok(blocked > 0 && blocked < 1, 'a building the line passes through still 
 
 /* the served code applies the rule where the camera is placed */
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-assert.match(app, /_camCols\.filter\(c=>!footprintHolds\(c,tx,tz\)\)/,
+assert.match(app, /_camList = _camCols\.filter\(c => !footprintHolds\(c, tx, tz\)\)/,
   'the camera ground test skips the colliders the look target stands in');
+assert.match(app, /for \(let _i = 0; _i < _camCols\.length; _i\+\+\) \{ if \(footprintHolds\(_camCols\[_i\], tx, tz\)\)/,
+  'and the filtered list is built only when a footprint actually holds the target, so an ordinary frame allocates nothing');
 console.log('camera footprint holding the player: ok');

@@ -4995,7 +4995,12 @@ function updateCamera(dt) {
            inside the monument, screen filled with its own wall, card still saying "You are here. Pick it up.". The
            collider still stops a camera that has to pass THROUGH it; it just cannot pull in for a place the target is in. */
         const _camCols = !fpMode&&worldData.clothingVenue?worldData.clothingVenue.cameraColliders(player,cols):(worldData.camColliders || cols);
-        if(!vk)f=cameraFootprintFraction(tx,tz,_v.x,_v.z,_camCols.filter(c=>!footprintHolds(c,tx,tz)),.25,cam.target.y,_v.y); // true tops: the line clears benches and ponds overhead, buildings still block
+        /* #1651 THE FILTER IS BUILT ONLY WHEN SOMETHING HOLDS THE TARGET. Filtering ~400 colliders every frame allocated an array
+           per frame on every phone for the one case that is rare; the scan below costs nothing and allocates nothing, and the
+           filtered list is built only when a footprint actually contains the look target. */
+        let _camList = _camCols;
+        for (let _i = 0; _i < _camCols.length; _i++) { if (footprintHolds(_camCols[_i], tx, tz)) { _camList = _camCols.filter(c => !footprintHolds(c, tx, tz)); break; } }
+        if(!vk)f=cameraFootprintFraction(tx,tz,_v.x,_v.z,_camList,.25,cam.target.y,_v.y); // true tops: the line clears benches and ponds overhead, buildings still block
         { const oc = worldData.occluders; if (oc && oc.length) { const seg = occSegment(cam.target, _cd.set(_v.x - tx, _v.y - cam.target.y, _v.z - tz).normalize(), dd, oc);
           if (seg && seg.fwd) rf = Math.max(MIN_CAM_D, seg.d - .6) / dd; // 153: pull-in only on a true forward crossing - with the target inside the occluder it would drag the camera inside too; #1583f the floor is a real distance, not 1.1u
           if (vk && seg && seg.d < dd - .3) { occXrayOn(player.veh); if (player.group.visible) occXrayOn(player.group); cam._occX = .35; } // 149+153: blocked while driving (either ray direction) -> x-ray the local vehicle + rider
@@ -5970,8 +5975,11 @@ function loop(t) {
          card's own branch - a city load, a transit, a panel - so a player who came back and stood still could sit with the pad
          hidden until he moved and stopped again. This clock is set on any frame where he is standing in play and cleared when
          he moves, so it cannot be reset by something that has nothing to do with the pad. */
-      if (!player.moving && state.stage === 'play') { if (!state._padAt) state._padAt = Date.now(); } else state._padAt = 0;
-      const _pv = padVisible(state._padAt, Date.now(), !!player.moving, !!state._mvSeen);
+      /* #1651 player CAN BE NULL HERE - the card block directly above guards every read of it, and this one did not. Before the
+         first spawn, and during a crossing, `player.moving` throws a TypeError inside the frame loop, which is the loop that
+         schedules the next frame. Guarded like its neighbours. */
+      if (player && !player.moving && state.stage === 'play') { if (!state._padAt) state._padAt = Date.now(); } else state._padAt = 0;
+      const _pv = padVisible(state._padAt, Date.now(), !!(player && player.moving), !!state._mvSeen);
       if (_tc.hidden !== !_pv) _tc.hidden = !_pv;
     } }
   if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff();
