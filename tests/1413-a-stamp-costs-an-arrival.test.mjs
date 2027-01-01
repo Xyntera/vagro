@@ -9,6 +9,9 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServer } from './support/local-server.mjs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -42,18 +45,11 @@ test('the store answers it from the arrivals row the ping writes', () => {
    bug written down as a requirement: every route test above ran against a store that told the stamp the player was always in the
    city, so the check could not refuse and no test could tell. The assertion is now on the effect - a stamp for a city the player
    was never in is refused, a stamp for the city they are in pays - driven through the routes, in the file that owns the arrival. */
-test('the dev store answers the city check from what it recorded, so a stamp elsewhere is refused', async () => {
-  const PORT = 8971 + (process.pid % 20);
-  const DATA = '/tmp/lk-1413-' + process.pid + '.json';
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + PORT;
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the dev-store server started');
+test('the dev store answers the city check from what it recorded, so a stamp elsewhere is refused', async (t) => {
+  /* #1616 the server picks its own port and the helper reads it back from the boot line, so two runs of this file cannot collide */
+  const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1413-')), 'world.json');
+  const env = Object.assign({}, process.env, { DATA_FILE: DATA, PGSSL: 'false'  });
+  const B = await localServer(t, { env });
     const J = { 'content-type': 'application/json' };
     const b = await fetch(B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'A' + Math.random().toString(36).slice(2, 7), district: 'none', adult: true, tz: 330 }) }).then((r) => r.json());
     const id = b.player.id, city = b.player.city;
@@ -71,5 +67,4 @@ test('the dev store answers the city check from what it recorded, so a stamp els
     assert.equal(far.status, 409, 'a stamp for ' + elsewhere + ', where the player has never been, is refused');
     const here = await fetch(B + '/api/players/' + id + '/stamp', { method: 'POST', headers: auth, body: JSON.stringify({ city }) }).then((r) => r.json());
     assert.equal(here.awarded, 120, 'and the stamp in the city they are in pays: ' + JSON.stringify(here));
-  } finally { cleanup(); }
 });

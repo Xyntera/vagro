@@ -8,22 +8,18 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { localServer } from './support/local-server.mjs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-test('#1512 a perf report belongs to the token holder, and to nobody without one', async () => {
-  const PORT = 9011 + (process.pid % 20);
-  const DATA = '/tmp/lk-1512-' + process.pid + '.json';
-  const env = Object.assign({}, process.env, { PORT: String(PORT), DATA_FILE: DATA, PGSSL: 'false' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  const cleanup = () => { try { srv.kill(); } catch {} try { fs.rmSync(DATA, { force: true }); } catch {} };
-  try {
-    const B = 'http://127.0.0.1:' + PORT;
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise((r) => setTimeout(r, 100)); up = await fetch(B + '/api/health').then((r) => r.ok).catch(() => false); }
-    assert.ok(up, 'the dev-store server started');
+test('#1512 a perf report belongs to the token holder, and to nobody without one', async (t) => {
+  /* #1616 the server picks its own port and the helper reads it back from the boot line, so two runs of this file cannot collide */
+  const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-1512-')), 'world.json');
+  const env = Object.assign({}, process.env, { DATA_FILE: DATA, PGSSL: 'false'  });
+  const B = await localServer(t, { env });
     const J = { 'content-type': 'application/json' };
     const join = async () => fetch(B + '/api/join', { method: 'POST', headers: J, body: JSON.stringify({ name: 'P' + Math.random().toString(36).slice(2, 8), district: 'none', adult: true, tz: 330 }) }).then((r) => r.json());
     const a = await join(), b = await join();
@@ -49,5 +45,4 @@ test('#1512 a perf report belongs to the token holder, and to nobody without one
     assert.equal(bySession['sess-a1'].player, a.player.id, 'the row landed on the token holder, not on the id the body named');
     assert.notEqual(bySession['sess-a1'].player, b.player.id, 'the body id must never decide the owner');
     assert.equal(bySession['sess-b1'].player, null, 'a report with no token is recorded with no player rather than the name it typed');
-  } finally { cleanup(); }
 });

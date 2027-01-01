@@ -9,6 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { localServer } from './support/local-server.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,24 +30,16 @@ test('1. both mark writes are counted, not swallowed', () => {
   assert.match(server, /funnelWrites\.lastError = what \+/, 'and keeps the error, so the counter is actionable');
 });
 
-test('2. the health endpoint publishes it, and a fresh process reports zero', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'funnelwrites-'));
-  const data = path.join(dir, 'data.json');
-  const port = 8971 + (process.pid % 9);
-  const env = Object.assign({}, process.env, { PORT: String(port), DATA_FILE: data, PGSSL: 'false' });
-  delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  try {
-    let up = false;
-    for (let i = 0; i < 200 && !up; i++) { await new Promise(r => setTimeout(r, 100)); up = await fetch('http://127.0.0.1:' + port + '/api/health').then(r => r.ok).catch(() => false); }
-    assert.ok(up, 'the server started');
-    const body = await fetch('http://127.0.0.1:' + port + '/api/health').then(r => r.json());
+test('2. the health endpoint publishes it, and a fresh process reports zero', async (t) => {
+  /* #1616 the server picks its own port and the helper reads it back from the boot line, so two runs of this file cannot collide */
+  const data = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'funnelwrites-')), 'data.json');
+  const env = Object.assign({}, process.env, { DATA_FILE: data, PGSSL: 'false' });
+  const B = await localServer(t, { env });
+  {
+    const body = await fetch(B + '/api/health').then(r => r.json());
     assert.ok(body.funnelWrites, 'health carries the counter');
     assert.equal(body.funnelWrites.failed, 0, 'a process that has swallowed nothing says so');
     assert.equal(body.funnelWrites.lastError, null, 'and has no error to report');
-  } finally {
-    try { srv.kill(); } catch {}
-    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
   }
 });
 
