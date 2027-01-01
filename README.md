@@ -20,7 +20,19 @@ node server.js
 
 Open http://localhost:8787/play. The landing page is `/`. With no database configured the server keeps everything in a local `data.json` (git-ignored) and says so at boot; that store is for development only and is not durable.
 
-`npm ci` installs `pg`, which is only needed when you point the server at Postgres. `DATABASE_URL` switches storage to Postgres; the server creates its schema at startup. `PGSSL=false` turns SSL off for a local Postgres.
+`npm ci` installs `pg`, which is only needed when you point the server at Postgres.
+
+### With Postgres
+
+Create an empty database and point the server at it. The schema is created on first boot, from nothing - there is no migration step to run:
+
+```
+psql -c 'CREATE DATABASE vagro'
+export DATABASE_URL=postgres://localhost/vagro
+node server.js
+```
+
+`PGSSL=false` turns SSL off for a local Postgres. The test that proves a fresh database comes up is `tests/db/fresh-boot.test.mjs`: it creates an empty database, boots the server against it and asserts that it starts. Run it with `TEST_DATABASE_URL` set to a database you can create databases in; `npm run check` skips it when that is unset. CI uses Postgres 16.
 
 | Variable | What it does | Default |
 | --- | --- | --- |
