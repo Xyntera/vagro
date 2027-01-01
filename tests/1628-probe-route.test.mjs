@@ -1,4 +1,4 @@
-import { localServer } from '/home/sandbox/lw-clean/tests/support/local-server.mjs';
+import { localServer } from './support/local-server.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os';
