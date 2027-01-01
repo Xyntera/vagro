@@ -40,4 +40,19 @@ function arrivalStateView(rows) {
   return { played, bootedAndStill: booted, unknown, rule: 'played = moved, collected, stamped or chatted; booted-and-still = none of those and the start came through the replay path; unknown = none of those and no replay path' };
 }
 
-module.exports = { arrivalState, arrivalStateView, ARRIVAL_STATES, REPLAY_TAPS };
+
+/* THE SAME RULE IN SQL, IN THIS FILE, SO THE TWO CANNOT DRIFT. #1646: the first version of the SQL computed replay as
+   `load_tap_source IN (...)`, which is NULL when the column is NULL - so `NOT played AND NOT replay` was NULL too, and every
+   session written before the column existed landed in no bucket at all. The module called those rows unknown. A number quoted
+   off one and a dashboard showing the other would differ by exactly those rows. Both now say unknown for a NULL tap, and
+   tests/db/arrival-state.test.mjs runs this string and the module over the same rows and asserts they agree. */
+const ARRIVAL_STATE_SQL = `SELECT
+    count(*) FILTER (WHERE played)::int AS played,
+    count(*) FILTER (WHERE NOT played AND replay)::int AS booted_still,
+    count(*) FILTER (WHERE NOT played AND NOT replay)::int AS unknown
+  FROM (SELECT (COALESCE(s.moved,false) OR COALESCE(s.collected,0) > 0 OR COALESCE(s.stamped,false) OR COALESCE(s.chat,false)) AS played,
+               COALESCE(s.load_tap_source IN ('boot-replay','synthetic'), false) AS replay
+        FROM funnel_sessions s LEFT JOIN players p ON p.id = s.player_id
+        WHERE p.test_marker IS NULL AND s.started_at >= $1) q`;
+
+module.exports = { arrivalState, arrivalStateView, ARRIVAL_STATES, REPLAY_TAPS, ARRIVAL_STATE_SQL };

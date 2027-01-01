@@ -14,7 +14,7 @@ const { createRequestErrorReporter } = require('./request-error');
 const { str, describe } = require('./safe-read'); /* every read of an unknown object's message, name or code goes through one guarded reader */
 const { pruneOnce } = require('./prune'); /* #1424zh the retention rule for the instrumentation tables: dry run unless PRUNE=1 */
 const { rigSplitSql, rigSplitView } = require('./rig-split');
-const { arrivalStateView } = require('./arrival-state'); /* what a session row is evidence of: played, booted-and-still, unknown */ /* #1450 the rows the rig exclusion removes, said out loud */
+const { arrivalStateView, ARRIVAL_STATE_SQL } = require('./arrival-state'); /* what a session row is evidence of: played, booted-and-still, unknown */ /* #1450 the rows the rig exclusion removes, said out loud */
 const { probeStorage, healthStatus } = require('./health-db'); /* #1449 a bounded database probe, so health answers when the database does not */
 const { makeQueryAccessor } = require('./query-accessor'); /* #1445 one definition of the accessor, so the test can call the shipped one instead of a copy */
 const { snapshotOnce } = require('./backup'); /* #1443 a restorable copy of the whole database, taken before every sweep and kept in it */
@@ -506,8 +506,24 @@ async function initPostgres(databaseUrl) {
   await pool.query(`CREATE TABLE IF NOT EXISTS stamps (player_id text not null, city text not null, at timestamptz not null default now(), primary key (player_id, city))`); /* #380 one row per landmark per player: the stamp that pays, and the only thing that decides whether it is the first */
   /* #1604 the population views, after every table they read: a view over a table that does not exist yet is a
      fresh-database boot failure, and the schema above is where those tables are made. */
-  for (const t of ['funnel_sessions', 'arrivals', 'kept_days', 'positions', 'stamps']) {
-    await pool.query(`CREATE OR REPLACE VIEW real_${t} AS SELECT * FROM ${t} WHERE player_id IN (SELECT id FROM players WHERE test_marker IS NULL)`);
+  /* #1647 TWO BOOTS AT ONCE IS NOT AN EDGE CASE, IT IS THE TEST SUITE. Every database test boots a server against the same
+     Postgres, in parallel, and each boot drops and rebuilds these five views. Postgres creates a view's row type under the same
+     name in the same namespace, so the second boot to arrive gets `duplicate key value violates unique constraint
+     "pg_type_typname_nsp_index"` and never listens: on 1 Jan that turned acceptPosition's specification red after a hundred and
+     fifty seconds of waiting for a server that had already failed. The retry is narrow on purpose - only the codes that mean
+     somebody else just made this object, only four times, and anything else still throws. The error's code is read through the
+     guarded reader, because reading a property off an unknown error must not throw inside an error path. */
+  for (let attempt = 0; ; attempt++) {
+    try {
+      for (const t of ['funnel_sessions', 'arrivals', 'kept_days', 'positions', 'stamps']) {
+        await pool.query(`CREATE OR REPLACE VIEW real_${t} AS SELECT * FROM ${t} WHERE player_id IN (SELECT id FROM players WHERE test_marker IS NULL)`);
+      }
+      break;
+    } catch (e) {
+      const code = str(e, 'code');
+      if (!['23505', '42P07', '42710'].includes(code) || attempt >= 4) throw e;
+      await new Promise((r) => setTimeout(r, 60 * (attempt + 1)));
+    }
   }
   await pool.query(`CREATE TABLE IF NOT EXISTS postcards (id bigserial primary key, city text not null, player_id text not null, from_city text, from_country text, text text not null, hidden boolean not null default false, at timestamptz not null default now())`); /* #372 one short line left at a landmark; screened on write, read by anyone who lands there */
   await pool.query(`CREATE INDEX IF NOT EXISTS postcards_city_at ON postcards (city, at DESC)`);
@@ -1182,14 +1198,9 @@ async function initPostgres(databaseUrl) {
        a trusted tap is not one either - but the two are different facts and each keeps its own number. See arrival-state.js
        for the rule and ops/FUNNEL.md for what each state means when it is quoted. */
     async arrivalStates(since) {
-      const r = await pool.query(`SELECT
-          count(*) FILTER (WHERE played)::int AS played,
-          count(*) FILTER (WHERE NOT played AND replay)::int AS booted_still,
-          count(*) FILTER (WHERE NOT played AND NOT replay)::int AS unknown
-        FROM (SELECT (COALESCE(s.moved,false) OR COALESCE(s.collected,0) > 0 OR COALESCE(s.stamped,false) OR COALESCE(s.chat,false)) AS played,
-                     (s.load_tap_source IN ('boot-replay','synthetic')) AS replay
-              FROM funnel_sessions s LEFT JOIN players p ON p.id = s.player_id
-              WHERE p.test_marker IS NULL AND s.started_at >= $1) q`, [since]);
+      /* the rule and its SQL live together in arrival-state.js, so the module and the dashboard cannot drift - they did, on
+         rows written before load_tap_source existed (#1646) */
+      const r = await pool.query(ARRIVAL_STATE_SQL, [since]);
       return r.rows;
     },
     async peopleCounts(since) {

@@ -5953,7 +5953,15 @@ function loop(t) {
      he walks is the other half of the same mistake. It is the cue and not the stick (pointer-events: none), so the throw
      still starts wherever his thumb lands and nothing moves under his finger. One writer per frame, from one rule. */
   { const _tc = document.getElementById('thumb-cue');
-    if (_tc) { const _pv = padVisible(state._stopAt, Date.now(), !!player.moving, !!state._mvSeen); if (_tc.hidden !== !_pv) _tc.hidden = !_pv; } }
+    if (_tc) {
+      /* #1646 THE PAD HAS ITS OWN CLOCK. It borrowed the card's (_stopAt), and _stopAt is cleared by anything that leaves the
+         card's own branch - a city load, a transit, a panel - so a player who came back and stood still could sit with the pad
+         hidden until he moved and stopped again. This clock is set on any frame where he is standing in play and cleared when
+         he moves, so it cannot be reset by something that has nothing to do with the pad. */
+      if (!player.moving && state.stage === 'play') { if (!state._padAt) state._padAt = Date.now(); } else state._padAt = 0;
+      const _pv = padVisible(state._padAt, Date.now(), !!player.moving, !!state._mvSeen);
+      if (_tc.hidden !== !_pv) _tc.hidden = !_pv;
+    } }
   if (player && player.moving && !state._mvSeen) { state._mvSeen = true; prefSet('seenmove', '1'); hideMoveHint(false); idleNudgeOff();
     /* #511 arm the fallback's clock on the MOVEMENT EDGE. It used to be armed inside syncFirstGoal, which is only called
        when a rounded metre of distance changes - so a player who took one step and stopped could cross no boundary, the
