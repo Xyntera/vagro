@@ -993,7 +993,17 @@ function armFirstTouchProbe() {
   if (state._ftpArmed) return;
   state._ftpArmed = true;
   const c = state._ftp = { downs: 0, moves: 0, pad: 0, hintAtPlay: null, hintAt10s: null };
-  const hintShown = () => { const el = moveHintEl(); return !!(el && !el.hidden && el.offsetParent !== null); };
+  /* #1631 offsetParent IS NULL FOR A FIXED ELEMENT, VISIBLE OR NOT. `#move-hint` is position: fixed, so the first version of this
+     test answered false for every player on every path: it reported "the card was not on screen" for a card drawn across the
+     middle of the screen. A measurement that cannot say yes is worse than no measurement, because it looks like a finding.
+     What is true of a visible card, fixed or not: the hidden attribute is off, computed visibility is not hidden, and the box
+     has real width. */
+  const hintShown = () => {
+    const el = moveHintEl();
+    if (!el || el.hidden) return false;
+    try { if (getComputedStyle(el).visibility === 'hidden') return false; } catch (e) { /* no style engine: fall through to the box */ }
+    try { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; } catch (e) { return false; }
+  };
   try { c.hintAtPlay = hintShown(); } catch (e) { c.hintAtPlay = null; }
   const onDown = () => { c.downs++; };
   const onMove = () => { c.moves++; };
