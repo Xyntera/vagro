@@ -1006,11 +1006,7 @@ function armFirstTouchProbe() {
   } catch (e) { /* a browser without pointer events writes nulls, which is the honest answer */ }
   setTimeout(() => {
     try { c.hintAt10s = hintShown(); } catch (e) { c.hintAt10s = null; }
-    try {
-      if (state.account && state.account.token) {
-        api('/players/' + state.account.playerId + '/session-goal', { method: 'POST', body: JSON.stringify({ field: 'first_touch', probe: { hintAtPlay: c.hintAtPlay, hintAt10s: c.hintAt10s, downs: c.downs, moves: c.moves, padTouches: c.pad, tapSource: state._tapSource || null } }) }).catch(() => {});
-      }
-    } catch (e) { /* measurement only */ }
+    try { logSessionGoal('first_touch', null, { probe: { hintAtPlay: c.hintAtPlay, hintAt10s: c.hintAt10s, downs: c.downs, moves: c.moves, padTouches: c.pad, tapSource: state._tapSource || null } }); } catch (e) { /* measurement only */ }
     try {
       document.removeEventListener('pointerdown', onDown, true);
       document.removeEventListener('pointermove', onMove, true);
@@ -1456,13 +1452,16 @@ const _sessGoalSent = new Set();
    helper. It now answers whether the event is recorded (true) or still owed (false), so the caller can hold its state and the
    next draw tries again. A write that LEFT and failed is still not retried: one missing sample beats a session that stutters on
    telemetry, and the distinction is whether the request was ever handed to api(). */
-function logSessionGoal(field, goal) {
+function logSessionGoal(field, goal, extra) {
   try {
     if (!state.account || !state.account.token) return false;
     const k = field + ':' + (goal || '');
     if (_sessGoalSent.has(k)) return true;
     _sessGoalSent.add(k);
-    api('/players/' + state.account.playerId + '/session-goal', { method: 'POST', body: JSON.stringify({ field, goal: goal || null }) }).catch(() => {});
+    /* #1628 an optional third argument, merged into the body: the first-touch probe is a sample rather than a goal, but it is
+       the same route and the same once-per-field guard, and a second hand-written POST would be a second place for the field
+       name to drift out of the server's allow-list. */
+    api('/players/' + state.account.playerId + '/session-goal', { method: 'POST', body: JSON.stringify(Object.assign({ field, goal: goal || null }, extra || {})) }).catch(() => {});
     return true;
   } catch (e) { return false; /* never let telemetry throw into the frame */ }
 }
