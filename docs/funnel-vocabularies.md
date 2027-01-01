@@ -28,6 +28,22 @@ lists in `server.js`, so changing a list without changing the map is red.
 - `chat` is in FUNNEL_STEPS and in both goal lists but not in STEPS: a chat is not a mission step.
 - `route` is in both goal lists and in neither step list: it is a goal, not a step.
 
+## Two columns that look alike and are not
+
+`funnel_sessions` and `arrivals` both carry `collected` and `collected_seq`, and they are different things with almost the same
+name. This cost an hour on 1 Jan: `collected_seq` was read as a pickup count in a report to the parent, who then reasoned about
+a player "collecting eleven pickups in forty-five seconds" that never happened. The player had collected nothing; eleven was his
+ping count.
+
+| column | what it is | written from |
+|---|---|---|
+| `collected` | how many pickups the player had taken **in that session** | the client's own `state._collected` |
+| `collected_seq` | the client's **report sequence number**, incremented on every ping, used only to order last-write-wins updates | `state._colSeq`, `+1` per report |
+
+So `collected_seq` is a clock, not a tally. A player who never collects anything still runs it up by standing there, and the
+number says nothing about pickups. Read `collected` for pickups, `first_collect_ms` for when the first one happened, and
+`collected_seq` only when the question is which of two reports is newer.
+
 ## The machine-readable copy
 
 ```json
