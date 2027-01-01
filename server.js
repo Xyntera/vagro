@@ -509,19 +509,20 @@ async function initPostgres(databaseUrl) {
   /* #1647 TWO BOOTS AT ONCE IS NOT AN EDGE CASE, IT IS THE TEST SUITE. Every database test boots a server against the same
      Postgres, in parallel, and each boot drops and rebuilds these five views. Postgres creates a view's row type under the same
      name in the same namespace, so the second boot to arrive gets `duplicate key value violates unique constraint
-     "pg_type_typname_nsp_index"` and never listens: on 1 Jan that turned acceptPosition's specification red after a
-     hundred and fifty seconds of waiting for a server that had already failed. The retry is narrow on purpose - only the three
-     "somebody else just made this object" codes, only a few times, and anything else still throws. */
-  for (const t of ['funnel_sessions', 'arrivals', 'kept_days', 'positions', 'stamps']) {
-    for (let attempt = 0; ; attempt++) {
-      try {
+     "pg_type_typname_nsp_index"` and never listens: on 1 Jan that turned acceptPosition's specification red after a hundred and
+     fifty seconds of waiting for a server that had already failed. The retry is narrow on purpose - only the codes that mean
+     somebody else just made this object, only four times, and anything else still throws. The error's code is read through the
+     guarded reader, because reading a property off an unknown error must not throw inside an error path. */
+  for (let attempt = 0; ; attempt++) {
+    try {
+      for (const t of ['funnel_sessions', 'arrivals', 'kept_days', 'positions', 'stamps']) {
         await pool.query(`CREATE OR REPLACE VIEW real_${t} AS SELECT * FROM ${t} WHERE player_id IN (SELECT id FROM players WHERE test_marker IS NULL)`);
-        break;
-      } catch (e) {
-        const raced = e && (e.code === '23505' || e.code === '42P07' || e.code === '42710');
-        if (!raced || attempt >= 4) throw e;
-        await new Promise((r) => setTimeout(r, 60 * (attempt + 1)));
       }
+      break;
+    } catch (e) {
+      const code = str(e, 'code');
+      if (!['23505', '42P07', '42710'].includes(code) || attempt >= 4) throw e;
+      await new Promise((r) => setTimeout(r, 60 * (attempt + 1)));
     }
   }
   await pool.query(`CREATE TABLE IF NOT EXISTS postcards (id bigserial primary key, city text not null, player_id text not null, from_city text, from_country text, text text not null, hidden boolean not null default false, at timestamptz not null default now())`); /* #372 one short line left at a landmark; screened on write, read by anyone who lands there */
