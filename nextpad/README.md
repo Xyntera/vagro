@@ -53,13 +53,25 @@ every launch. Pass `SALT_SEED` to move the salt search: after a real deploy, sal
 already on chain and the CREATE2 collides. The addresses it prints are nonce-dependent, so a fork run is
 shape only - live addresses come from the broadcast.
 
-## Deployed (X Layer mainnet, 196)
+## Deployed (X Layer mainnet, 196) - CURRENT
 
 | what | address |
 | --- | --- |
-| NextPadHook | `0x4665E018bFa4C963478e73e4B95E83EFB62bc0C8` |
-| EmberLocker (NextPad's own) | `0x595393F7083c6766390B69d5b6d37394973B7979` |
-| NextPad | `0xd9bA091575995076F6427b8ea96757AF42Cb8158` |
+| NextPadHook | `0xEa650aEB190c4abAac64c55071B05f2b60B200c8` |
+| EmberLocker (NextPad's own) | `0x49A6f81C97A08A026af9368f7D0d285b142592cE` |
+| NextPad | `0xC524A9D5a21506E8B958fd23Fe2d2E04f7279558` |
+
+This is the pair to point at. It carries the currency-order assertion at launch and the `_send` return-value
+check in `claim`.
+
+### Superseded, still on chain, do not point at them
+
+| what | address | why it is superseded |
+| --- | --- | --- |
+| NextPad (first) | `0x6bc33EE9c8fa19110d500Eae15120A6EFe2c3Fdb` | its fee stacked: a 3% pool tier plus a 1% hook slice charged the buyer 4% |
+| NextPad (second) | `0xd9bA091575995076F6427b8ea96757AF42Cb8158` | the split was right, but it predates the currency-order assertion and the `_send` fix |
+| hooks | `0x573655882d7996F729A6B13E60fd5809034dc0c8`, `0x4665E018bFa4C963478e73e4B95E83EFB62bc0C8` | bound once to their own pad; a hook cannot be rebound |
+| lockers | `0x8fB7f6C93Eb70727eaEf4dCBc1628FcB17eF3a17`, `0x595393F7083c6766390B69d5b6d37394973B7979` | each bound to its own pad |
 
 The pad gets its own locker: `EmberLocker.setLaunchpad` binds once and reverts on a second call, so a pad
 pointed at Ember's locker would deploy and then fail every launch. All three verified on Sourcify

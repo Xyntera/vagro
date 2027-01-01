@@ -116,6 +116,7 @@ contract NextPad {
     error CapTooSmall(uint256 capPerBlock, uint256 minimum);
     error BadHookAddress(address hook);
     error LockerNotBound();
+    error BadCurrencyOrder(address currency0, address currency1);
     error FeeSplitTooSmall(uint16 totalBps, uint16 poolBps);
 
     constructor(IPoolManager poolManager_, EmberLocker locker_, NextPadHook hook_) {
@@ -143,9 +144,15 @@ contract NextPad {
             )
         );
 
+        // The hook's cap counts tokens leaving the pool as amount1, which is only the buy side if the token
+        // is currency1 and the quote is currency0. Assert it here rather than leave it implicit in a hook
+        // that would silently count sells on a differently ordered pool.
         PoolKey memory key = PoolKey(
             Currency.wrap(address(0)), Currency.wrap(token), p.fee, p.tickSpacing, IHooks(address(hook))
         );
+        if (!key.currency0.isAddressZero() || Currency.unwrap(key.currency1) != token) {
+            revert BadCurrencyOrder(Currency.unwrap(key.currency0), Currency.unwrap(key.currency1));
+        }
 
         (uint160 sqrtPriceX96, int24 tickLower, int24 tickUpper, uint128 liquidity) =
             _plan(p.supply, p.seedTokens, p.openingFdv, p.tickSpacing);

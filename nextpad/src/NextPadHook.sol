@@ -276,13 +276,16 @@ contract NextPadHook {
         emit Claimed(poolId, l.feeRecipient, Currency.unwrap(key.currency0), amount0, Currency.unwrap(key.currency1), amount1);
     }
 
+    /// @dev A token that returns false instead of reverting must count as a failure, or a fee would be
+    /// recorded as paid when nothing moved. The accrual is restored by the caller.
     function _send(Currency currency, address to, uint256 amount) private returns (bool ok) {
         if (currency.isAddressZero()) {
             (ok,) = to.call{value: amount}("");
         } else {
-            (ok,) = Currency.unwrap(currency).call(
+            (bool called, bytes memory ret) = Currency.unwrap(currency).call(
                 abi.encodeWithSelector(IERC20.transfer.selector, to, amount)
             );
+            ok = called && (ret.length == 0 || (ret.length == 32 && abi.decode(ret, (bool))));
         }
     }
 
