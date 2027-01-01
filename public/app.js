@@ -5940,7 +5940,12 @@ function loop(t) {
         else if (stepNow) {
           lh.hidden = false; lh.classList.remove('is-share');
           const d = tgt ? Math.round(Math.hypot(tgt.x - player.x, tgt.z - player.z)) : null;
-          setChip(d == null ? (STEP_FULL[stepNow] || 'Next') : ((STEP_SHORT[stepNow] || 'Next') + ' · ' + d + ' m'), true);
+          /* #1641 ONE SURFACE PRINTS THE DISTANCE, AT EVERY WIDTH. The chip used to own it and the card owned the name, which held
+             until #1510 hid the chip on phones - after that a phone printed no distance anywhere, and a width condition would have
+             made "who says how far" depend on the viewport, which nobody can hold in their head or test without enumerating
+             widths. The mission line says the name and the distance; the chip says the step and nothing else. One sentence, true
+             everywhere, and no second number beside it. */
+          setChip(STEP_FULL[stepNow] || 'Next', true);
         }
         else { lh.hidden = false; lh.classList.add('is-share'); setChip(landmarkPlaceName(nm.replace(/ \([^)]*\)\s*$/, '')) + ' ★ · Share this card', true); } /* #602 the share state was the one caller still on the parenthetical strip alone: one stamp earlier the chip said "Big Ben" and the very next state said "Big Ben, Elizabeth Tower ★ · Share this card" - the same element, the same long name, one state later. Every line that names the landmark now goes through landmarkPlaceName. */
       } else {
