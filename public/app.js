@@ -5885,6 +5885,13 @@ function loop(t) {
         if (phoneInstr) { const lh0 = $('landmark-hint'); if (lh0) lh0.hidden = true; }
         else { const t = discovery.hudHint || (hintsOn ? hintsLine : plainLine); setChip(t, !!discovery.hudHint || hintsOn); }
       }
+      /* #1585 ONE TEXT SLOT, NOT TWO STACKED BARS. #1099 gave the screen a single text slot and the mission card respects it, but the
+         landmark chip did not: on the hub the player saw "Walk to Elysium" in a dark pill and "Next: Stamp a landmark - 2 m - 4 left
+         today" in a dark card, one above the other, saying almost the same thing. The first version of this rule was placed at the end
+         of the WRONG block - inside the pickup loop, after a `continue` that skipped it for every pickup, so it never ran and the
+         chip stayed on screen in a live take. It belongs here, after every branch that writes the chip's hidden state and before the
+         arrival logic, and it is the last word on the chip for this frame. */
+      if (state._nextThingUp) lh.hidden = true;
       // landmark arrival moment: first entry into the landmark disc per city visit - client-side only, session state only
       if (state._lmCity !== state.city) { state._lmCity = state.city; state._lmArrived = false; hideArrival(); if (state._trailCity !== state.city) { state._trailLine = null; state._trailCity = null; } /* #441 a trail line belongs to the city it was stamped in */ }
       /* #476 state._lmR is gone: the trigger reads the landmark's footprint now, and the ring radius was written twice and read
@@ -5947,7 +5954,6 @@ function loop(t) {
        today" in a dark card, one above the other, saying almost the same thing. Two bars with one message is the thing he asked us to
        stop doing. While the card is up the chip does not draw - the card carries the instruction, and when it is dismissed the chip
        comes back on the next frame. The chip's text is still computed, so nothing is left stale for the frame that shows it again. */
-    if (state._nextThingUp) lh.hidden = true;
   }
   const rm133 = reducedMotion(); /* #133: reduced motion stops decorative ambient loops (clouds, butterflies, birds, flapping banners, bobbing markers) */
   if (!rm133) for (const c of worldData.clouds) { c.position.x += dt * .7; if (c.position.x > 220) c.position.x = -220; }
