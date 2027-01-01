@@ -21,3 +21,15 @@ export function cameraFootprintFraction(x0,z0,x1,z1,colliders,pad=.25,y0,y1){
   }
  }return first;
 }
+
+/* IS THIS POINT INSIDE THE COLLIDER'S GROUND FOOTPRINT? The pull-in above answers one question: where does the camera
+   line first ENTER a footprint. A footprint the look target is already standing in is not an entry - the player is in it -
+   and pulling in for it drags the camera into the geometry instead of out of it. Measured on the live build: a player who
+   walks to the X Layer Spire's base stands inside a 5.6u cylinder collider, the fraction came back 0 for it, and the camera
+   ended 0.39u from the head with the spire's own wall filling the screen. The occluder ray below already refuses this case
+   ("with the target inside the occluder it would drag the camera inside too"); this is the same rule for the ground test. */
+export function footprintHolds(c,x,z){
+ if(!c)return false;
+ if(c.hw!==undefined)return Math.abs(x-c.x)<=c.hw&&Math.abs(z-c.z)<=c.hd;
+ return Number.isFinite(c.r)&&(x-c.x)*(x-c.x)+(z-c.z)*(z-c.z)<=c.r*c.r;
+}

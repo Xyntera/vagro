@@ -4,7 +4,7 @@ import { trails, recordVisit, savedVisit, anyVisit, trailProgress } from '/passp
 import { trailBadge } from '/trail-art.js';
 import { seasonClock } from '/season-clock.js';
 import { founderCard, shareFounderCard } from '/founder-card.js';
-import { cameraFootprintFraction } from '/camera-footprint.js';
+import { cameraFootprintFraction, footprintHolds } from '/camera-footprint.js';
 import { setCitySize } from '/cities.js'; /* #357 measurement hook: lets dev/city-size-probe.mjs ask for a bigger square. Nothing in play calls it. */
 import { createClipRecorder, pickClipMime } from '/cliprec.js';
 import { clearVehicleExit } from '/vehicle-exit.js';
@@ -4970,7 +4970,13 @@ function updateCamera(dt) {
         const tx = cam.target.x, tz = cam.target.z; let f = 1, rf = 1;
         // Footprint sampling is ground-only; riding uses the actual 3D occluder ray below.
         // This avoids pulling an airborne camera toward a building footprint far below it.
-        if(!vk)f=cameraFootprintFraction(tx,tz,_v.x,_v.z,!fpMode&&worldData.clothingVenue?worldData.clothingVenue.cameraColliders(player,cols):(worldData.camColliders || cols),.25,cam.target.y,_v.y); // true tops: the line clears benches and ponds overhead, buildings still block
+        /* THE FOOTPRINT THE PLAYER IS STANDING IN IS NOT AN ENTRY. He walks to a landmark to stamp it, and a landmark's
+           collider is wide enough to stand inside (the X Layer Spire's is a 5.6u cylinder). Asking the pull-in about that
+           footprint returned 0 - blocked at the near end of the line - so the camera was pulled onto the avatar and left
+           inside the monument, screen filled with its own wall, card still saying "You are here. Pick it up.". The
+           collider still stops a camera that has to pass THROUGH it; it just cannot pull in for a place the target is in. */
+        const _camCols = !fpMode&&worldData.clothingVenue?worldData.clothingVenue.cameraColliders(player,cols):(worldData.camColliders || cols);
+        if(!vk)f=cameraFootprintFraction(tx,tz,_v.x,_v.z,_camCols.filter(c=>!footprintHolds(c,tx,tz)),.25,cam.target.y,_v.y); // true tops: the line clears benches and ponds overhead, buildings still block
         { const oc = worldData.occluders; if (oc && oc.length) { const seg = occSegment(cam.target, _cd.set(_v.x - tx, _v.y - cam.target.y, _v.z - tz).normalize(), dd, oc);
           if (seg && seg.fwd) rf = Math.max(MIN_CAM_D, seg.d - .6) / dd; // 153: pull-in only on a true forward crossing - with the target inside the occluder it would drag the camera inside too; #1583f the floor is a real distance, not 1.1u
           if (vk && seg && seg.d < dd - .3) { occXrayOn(player.veh); if (player.group.visible) occXrayOn(player.group); cam._occX = .35; } // 149+153: blocked while driving (either ray direction) -> x-ray the local vehicle + rider
