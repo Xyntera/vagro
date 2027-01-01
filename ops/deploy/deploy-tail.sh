@@ -17,7 +17,7 @@ RID=$(sed -n '4p' "$S"); CREATED=$(sed -n '5p' "$S"); MGATE=$(sed -n '6p' "$S") 
 GT="${GH_TOKEN:-$(cat "${GH_TOKEN_FILE:-$HOME/.vault/github-little-world-sui-push-token-dfd70d/password}" 2>/dev/null)}"
 [ -n "$GT" ] || { echo "BLOCKED: no GitHub token in GH_TOKEN (or GH_TOKEN_FILE)"; exit 1; }
 AH="authorization: Bearer $GT"; API=https://api.github.com/repos/Xyntera/vagro
-cd ${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh} || exit 1
+cd ${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-clean} || exit 1
 AUTH_GIT=(-c http.extraHeader="Authorization: Basic $(printf 'x-access-token:%s' "$GT" | base64 -w0)")
 fail() { echo "DEPLOY FAILED: $1"; rm -f /tmp/deploy-manifest; exit 1; }  # #1424q the manifest belongs to this run and dies with it, on failure as well as success
 # #1424p the running script is the committed script. A guard written tonight went into deploy/deploy-tail.sh while the gate ran

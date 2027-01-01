@@ -63,11 +63,11 @@ const deadPid = () => {
 
 /* 1. ps answers and the pid is the tail */
 writeFileSync(pidfile, String(process.pid));
-stub('echo "bash /home/sandbox/lw-fresh/ops/deploy/deploy-tail.sh"; exit 0');
+stub('echo "bash /home/sandbox/lw-clean/ops/deploy/deploy-tail.sh"; exit 0');
 assert.equal(run(stubDir + ':/usr/bin:/bin'), 'RC=0', 'a pid that is the tail is alive');
 
 /* 2. ps answers and the pid is some other process: reused, so the tail is gone */
-stub('echo "bash /home/sandbox/lw-fresh/ops/deploy/deploy-pr.sh"; exit 0');
+stub('echo "bash /home/sandbox/lw-clean/ops/deploy/deploy-pr.sh"; exit 0');
 assert.equal(run(stubDir + ':/usr/bin:/bin'), 'RC=1', 'a pid that answers and is not the tail is a reused pid, so dead');
 
 /* 3. ps cannot answer at all, and the pid answers to kill -0. This is the reported defect: it used to read as dead and

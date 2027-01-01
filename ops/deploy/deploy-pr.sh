@@ -27,7 +27,7 @@ DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)  # #416 the gate calls 
 # 1) commit locally  2) export that commit to a clean dir and run all tests there
 # 3) any failure (or no tests) blocks; a failed test file may be retried ALONE once, must then pass
 # 4) only then push that sha and deploy an archive of that same sha.
-REPO=${REPO:-${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh}}; cd "$REPO" || exit 1
+REPO=${REPO:-${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-clean}}; cd "$REPO" || exit 1
 # #1466 ONE GATE AT A TIME, ENFORCED RATHER THAN REMEMBERED. Two gate runs in the same tree write the same dist and the same commit,
 # and on 23 Dec that happened: the only thing that noticed was the dirty-tree check, which blocked for a reason it was not built for.
 # A rule that depends on remembering is not a rule, so the second run refuses in its own words instead of racing.

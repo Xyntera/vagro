@@ -10,8 +10,8 @@ DEPLOY_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)  # #416 the gate calls 
 ST=/tmp/deploy-state
 MODE=fresh
 if [ "$1" = "--resume" ]; then MODE=resume; shift; fi
-DIRTY=$(cd ${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh} && git status --porcelain | wc -l | tr -d ' ')
-HEAD=$(cd ${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-fresh} && git log --oneline -1)
+DIRTY=$(cd ${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-clean} && git status --porcelain | wc -l | tr -d ' ')
+HEAD=$(cd ${VAGRO_REPO:-${VAGRO_HOME:-/home/sandbox}/lw-clean} && git log --oneline -1)
 if [ "$MODE" = resume ]; then
   [ -s "$ST" ] || { echo "REFUSING to resume: $ST does not exist, so there is no run to finish. Nothing merged, nothing deployed."; exit 1; }
   PR=$(sed -n '3p' "$ST"); SHA=$(sed -n '1p' "$ST"); BR=$(sed -n '2p' "$ST")

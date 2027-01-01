@@ -1,7 +1,7 @@
 /* THE PHONE'S MOVEMENT CONTROL IS A PAD THAT EXISTS ONLY UNDER A FINGER (#joy is hidden until pointerdown). A still frame with no
    finger down therefore shows no pad, which is not the same as a missing pad. This holds a touch at the bottom-left and shoots. */
 import puppeteer from 'puppeteer-core';
-import { markHeaders } from '/home/sandbox/lw-fresh/ops/rig/lib/mark.mjs';
+import { markHeaders } from '/home/sandbox/lw-clean/ops/rig/lib/mark.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const URL = process.env.URL || 'http://127.0.0.1:9807/play';
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=swiftshader'] });

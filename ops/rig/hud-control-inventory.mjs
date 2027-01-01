@@ -1,7 +1,7 @@
 /* WHAT IS ON THE PHONE HUD, and what is only there on a desktop. Lists every visible control with its box, so a claim about a
    control appearing or disappearing is a measurement rather than a memory of a frame. */
 import puppeteer from 'puppeteer-core';
-import { markHeaders } from '/home/sandbox/lw-fresh/ops/rig/lib/mark.mjs';
+import { markHeaders } from '/home/sandbox/lw-clean/ops/rig/lib/mark.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const URL = process.env.URL || 'http://127.0.0.1:9787/play';
 const TAG = 'inv' + Date.now().toString(36).slice(-5);
