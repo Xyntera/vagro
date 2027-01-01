@@ -8,18 +8,18 @@
 import { BrowserProvider, Contract, JsonRpcProvider, getAddress } from 'https://esm.sh/ethers@6.13.5';
 import { CHAIN } from './chain-config.js';
 
-const CHAIN_ID = window.LWX LayerChainId || CHAIN.chainId; // test hook override for local EVM testing; otherwise the chain the server configured
+const CHAIN_ID = window.LWElysiumChainId || CHAIN.chainId; // test hook override for local EVM testing; otherwise the chain the server configured
 const CHAIN_ID_HEX = '0x' + CHAIN_ID.toString(16);
-const RPC_URL = window.LWX LayerRpc || '/ely-rpc'; // same-origin proxy to the configured upstream RPC (browser CORS blocks direct calls)
-const EXPLORER = window.LWX LayerExplorer || CHAIN.explorer;
+const RPC_URL = window.LWElysiumRpc || '/ely-rpc'; // same-origin proxy to the configured upstream RPC (browser CORS blocks direct calls)
+const EXPLORER = window.LWElysiumExplorer || CHAIN.explorer;
 const ADD_CHAIN_PARAMS = { chainId: CHAIN_ID_HEX, chainName: CHAIN.chainName, nativeCurrency: CHAIN.currency, rpcUrls: [CHAIN.rpc], blockExplorerUrls: [EXPLORER] };
 
 /* ExplorerPassport on X Layer mainnet. Deployed 2026-12-01 (tx 0x6cf5d2df3ec2b79c95726349d49241bc1e65e93bf5c321bf1f265ce64ef32d41).
    Source: /contracts/ExplorerPassport.sol */
-const PASSPORT_ADDRESS = window.LWX LayerContract || CHAIN.contracts.passport;
+const PASSPORT_ADDRESS = window.LWElysiumContract || CHAIN.contracts.passport;
 /* ExplorerPassportNFT on X Layer mainnet. Deployed 2026-12-01 (tx 0xa9fa8c3427933598979c3772aff9defd7e01d2e30d7ace35a005fb9d264d7f72).
    One unique soulbound passport NFT per wallet. Source: /contracts/ExplorerPassportNFT.sol */
-const NFT_ADDRESS = window.LWX LayerNftContract || CHAIN.contracts.passportNft;
+const NFT_ADDRESS = window.LWElysiumNftContract || CHAIN.contracts.passportNft;
 const NFT_ABI = [
   'function mint() external returns (uint256)',
   'function passportIdOf(address player) external view returns (uint256)',
@@ -256,7 +256,7 @@ function appendExtras(root, canMint) {
 }
 
 window.addEventListener('lw-session-stamp', () => { try { render(); } catch { /* display only */ } }); /* refresh the roadmap labels after a walk-in stamp */
-window.LWX Layer = {
+window.LWElysium = {
   collection() {
     return { cities: CITY_IDS.filter(city => state.stamps.has(CITY_ID_MAP[city])), nftId: state.nftId };
   },
@@ -274,4 +274,4 @@ window.LWX Layer = {
 };
 
 // boot
-try { window.LWX Layer.init(); } catch (e) { console.error('elysium init failed', e); }
+try { window.LWElysium.init(); } catch (e) { console.error('elysium init failed', e); }

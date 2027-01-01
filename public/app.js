@@ -6250,7 +6250,7 @@ function showArrival(nm) {
   try { recordVisit(localStorage, state.account?.playerId, state.city); } catch { /* Session stamps work without storage. */ }
   try { // trail progress toast: tell the player how far each trail has come when this city is a stop on it
     const vis = c => { try { return savedVisit(localStorage, state.account?.playerId, c); } catch { return false; } };
-    const wc = window.LWX Layer?.collection?.()?.cities || [];
+    const wc = window.LWElysium?.collection?.()?.cities || [];
     /* #441 the trail line belongs on the card, not in a toast that vanishes: it is the only sentence in that moment about
        what to do next, so it stays where the player is already reading and the pill takes it over when the card closes. */
     state._trailLine = null; state._trailCity = null;
@@ -6279,7 +6279,7 @@ function showArrival(nm) {
     } }
     syncCardNext(); /* #596 the same line the frame loop redraws when the step changes */
   } catch { /* toast is cosmetic */ }
-  window.LW_SESSION_PASSPORT = state._passport; window.LW_PLAYER_NAME = (state.account && state.account.name) || window.LW_PLAYER_NAME; if (window.LWX Layer && window.LWX Layer.sessionStamp) window.LWX Layer.sessionStamp(state.city);
+  window.LW_SESSION_PASSPORT = state._passport; window.LW_PLAYER_NAME = (state.account && state.account.name) || window.LW_PLAYER_NAME; if (window.LWElysium && window.LWElysium.sessionStamp) window.LWElysium.sessionStamp(state.city);
   if (Object.keys(state._passport).length >= Object.keys(LANDMARK_NAMES).length && !state._passportDone) { state._passportDone = true; for (let i = 1; i <= 3; i++) setTimeout(() => { if (player) fireSparkles(player.x, 1.1 + i * .5, player.z); }, i * 450); } // full passport: one extra sparkle salute, session flag only
   /* #393 the city is already in the brand bar at the top of the screen, so the card does not say it again: the title keeps the
      name of the place and the description keeps the sentence about it. A landmark with no fact gets no description line. */
@@ -6880,7 +6880,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
     /* #1510 the join reply names the city the server has; a stored one that disagrees is stale, not a place the player is in */
     if (adoptServerCity(r.player.city)) { try { await loadCity(state.city, { silent: true }); } catch { /* the next ping still carries the server's city */ } }
     setPoints(r.player.points);
-    window.LW_PLAYER_NAME = r.player.name; if (window.LWX Layer && window.LWX Layer.sessionStamp) window.LWX Layer.sessionStamp(state.city);
+    window.LW_PLAYER_NAME = r.player.name; if (window.LWElysium && window.LWElysium.sessionStamp) window.LWElysium.sessionStamp(state.city);
     try { resyncPoints(); } catch { /* #377 seed the streak pill on the very first session: nothing called showVisit until a later resync, so a day-one player never saw "1 day streak" */ }
     if (state.wallet) walletLink().then(() => walletSignIn()).catch(() => {});
     if (state.emailTicket) { const tk = state.emailTicket; state.emailTicket = null; api('/privy/verify', { method: 'POST', body: JSON.stringify({ mode: 'link', ticket: tk, playerId: r.player.id }) }).then(() => pushToast('Explorer saved to your email', 'invite', true)).catch((e) => refuse(refusalText(e, 'Could not save the email, try the Email button in the menu'), 'email')); }
@@ -8052,7 +8052,7 @@ async function renderTravel() {
 function renderTrails() {
   const list = $('trail-list');
   list.replaceChildren();
-  const wallet = window.LWX Layer?.collection?.();
+  const wallet = window.LWElysium?.collection?.();
   const visited = city => {
     try { return savedVisit(localStorage, state.account?.playerId, city); } catch { return false; }
   };
@@ -8083,13 +8083,13 @@ function renderTrails() {
 }
 window.addEventListener('vagro-passport-wallet', () => { if (state.panel === 'passport') renderTrails(); });
 let elysiumLoad = null; // P2-7: ethers + the X Layer panel load on first passport open, not at join
-function loadX Layer() { if (!elysiumLoad) elysiumLoad = loadChunk(import('/elysium.js')).catch(() => { elysiumLoad = null; }); return elysiumLoad; }
+function loadElysium() { if (!elysiumLoad) elysiumLoad = loadChunk(import('/elysium.js')).catch(() => { elysiumLoad = null; }); return elysiumLoad; }
 function renderPassport() {
-  loadX Layer();
+  loadElysium();
   renderBadges();
   renderTrails();
   const got = state._passport || {}, ids = Object.keys(LANDMARK_NAMES);
-  window.LW_SESSION_PASSPORT = got; if (window.LWX Layer && window.LWX Layer.sessionStamp) window.LWX Layer.sessionStamp(state.city);
+  window.LW_SESSION_PASSPORT = got; if (window.LWElysium && window.LWElysium.sessionStamp) window.LWElysium.sessionStamp(state.city);
   const account = state.account, card = $('passport-founder'), button = $('share-founder');
   if (state._founderFor !== account?.playerId) {
     state._founderFor = account?.playerId;
@@ -9782,7 +9782,7 @@ function beenToCity() {
   if (state.city && state.city !== 'elysiumhub') { if (prefGet('city', '') !== state.city) prefSet('city', state.city); return true; }
   if (prefGet('city', '') !== '') return true;
   try { if (anyVisit(localStorage, state.account && state.account.playerId)) return true; } catch { /* storage blocked */ }
-  try { const w = window.LWX Layer && window.LWX Layer.collection && window.LWX Layer.collection(); if (w && w.cities && w.cities.length) return true; } catch { /* no wallet */ }
+  try { const w = window.LWElysium && window.LWElysium.collection && window.LWElysium.collection(); if (w && w.cities && w.cities.length) return true; } catch { /* no wallet */ }
   return false;
 }
 function dropChip() {
