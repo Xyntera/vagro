@@ -20,11 +20,11 @@ assert.equal(padVisible(1000, 1000 + PAD_BACK_MS, false, true), true, 'a couple 
 assert.ok(PAD_BACK_MS >= 1000 && PAD_BACK_MS < 6000, 'a couple of seconds: past a stride boundary, sooner than the card');
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-assert.match(app, /padVisible\(state\._padAt, Date\.now\(\), !!player\.moving, !!state\._mvSeen\)/,
+assert.match(app, /padVisible\(state\._padAt, Date\.now\(\), !!\(player && player\.moving\), !!state\._mvSeen\)/,
   'the pad is written every frame from the one rule, not toggled on an edge');
 /* #1646 the pad's clock is the pad's own: borrowing the card's meant anything that cleared the card's clock also hid the pad */
 const lines = app.split('\n');
-assert.ok(lines.some((l) => l.includes("if (!player.moving && state.stage === 'play') { if (!state._padAt) state._padAt = Date.now(); } else state._padAt = 0;")),
+assert.ok(lines.some((l) => l.includes("if (player && !player.moving && state.stage === 'play') { if (!state._padAt) state._padAt = Date.now(); } else state._padAt = 0;")),
   'and its clock is set by standing still in play, cleared by moving, and by nothing else');
 assert.ok(!/padBackAtRest/.test(app), 'the edge-only version is gone');
 console.log('pad returns when he stops: ok');

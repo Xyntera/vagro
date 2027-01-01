@@ -34,8 +34,13 @@ test('both zero is the only disabled case, and it says so', () => {
   assert.match(r.label, /nothing to collect yet/);
 });
 
-test('the quote panel is hidden by a rule that can win', () => {
+test('the trade sheet starts hidden by a rule that can win', () => {
   assert.match(page, /\[hidden\] \{ display:none !important; \}/, 'the page states that hidden beats a layout rule');
-  assert.match(page, /\.quote \{ display:grid;/, 'and the panel it hides is a grid, which is why the rule is needed');
-  assert.match(page, /<div class="quote" data-panel="\$\{l\.token\}" hidden>/, 'the panel starts hidden by the attribute, which is the thing the rule makes win');
+  assert.match(page, /<div class="sheet" data-panel="\$\{l\.token\}" hidden>/, 'the sheet starts hidden by the attribute, which is the thing the rule makes win');
+});
+
+test('the claim button carries the pool it claims from', () => {
+  /* the design pass dropped this attribute and the button called claim(undefined); the label tests could not see it because the
+     label was right. Pressing it is what catches that, and this is the shape that keeps it attached. */
+  assert.match(page, /<button class="claim" data-pool="\$\{l\.poolId\}" data-sym="\$\{sym\}"/, 'the claim button names its pool');
 });
