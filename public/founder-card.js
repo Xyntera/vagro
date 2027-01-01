@@ -1,3 +1,5 @@
+import { CITY_COUNT } from '/city-count.js';
+
 export function founderCard(canvas, name, number) {
   const ctx = canvas.getContext('2d');
   const { width, height } = canvas;
@@ -37,7 +39,9 @@ export function founderCard(canvas, name, number) {
   rule.addColorStop(0, '#ff9a45'); rule.addColorStop(1, 'rgba(255,154,69,0)');
   ctx.fillStyle = rule; ctx.fillRect(44, 254, 296, 3);
   ctx.fillStyle = 'rgba(255,210,173,.95)'; ctx.font = '28px sans-serif';
-  ctx.fillText('37 cities, one world', 44, 289);
+  /* #1624 the number comes from city-count.js, the same constant the landing share line and the tests use. It was a literal 37 and
+     the world has 40 cities: a share card that undercounts the world is the first thing a stranger reads about it. */
+  ctx.fillText(CITY_COUNT + ' cities, one world', 44, 289);
   ctx.fillStyle = '#ff9a45'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'right';
   ctx.fillText('vagro.xyz', width - 44, 289); ctx.textAlign = 'left';
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
