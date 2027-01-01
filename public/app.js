@@ -1055,6 +1055,19 @@ function maybeShowMoveHint() {
   } catch (e) { /* a hint never fails a frame */ }
   el.hidden = false;
   syncTextSlot();
+  /* AND IT BECOMES THE OBJECTIVE AS SOON AS THERE IS ONE TO NAME. At the first paint the mission target does not exist yet - the
+     world is still settling - so the card opens with the fallback sentence and would otherwise keep it until the eight-second
+     nudge. This looks for the objective line for six seconds, half a second at a time, and takes it the moment it appears. */
+  try {
+    let tries = 0;
+    const wantLine = setInterval(() => {
+      tries++;
+      const el2 = moveHintEl(), b2 = el2 && el2.querySelector('b');
+      const l2 = moveHintEscalation(targetLineName(), metresToLandmark(), missionStep());
+      if (l2 && b2 && !el2.hidden) { if (b2.textContent !== l2) b2.textContent = l2; clearInterval(wantLine); return; }
+      if (tries >= 12 || !el2 || el2.hidden) clearInterval(wantLine);
+    }, 500);
+  } catch (e) { /* a hint never fails a frame */ }
   { const tc = document.getElementById('thumb-cue'); if (tc) tc.hidden = false; } /* #319 the thumb cue keeps showing after the card retires on a tap: it leaves on the first real walk */
 
   clearTimeout(moveHintTimer);
