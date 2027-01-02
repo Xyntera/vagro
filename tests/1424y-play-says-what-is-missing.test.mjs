@@ -13,6 +13,7 @@
    contents. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { bodyOf } from './support/read-source.mjs';
 import { bodyAt } from './support/read-source.mjs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
@@ -37,6 +38,15 @@ assert.match(app, /const refreshJoinBtn = \(\) => \{ \$\('ob-join'\)\.disabled =
   'the button is disabled only while joining - the card contents no longer disable it');
 assert.ok(!/disabled = joining \|\| !\(\$\('ob-adult'\)/.test(app), 'and the old contents-based disable is gone');
 assert.match(app, /pushToast\(what === 'adult' \? 'Tick the box to play' : 'Give your explorer a name'/, 'the refusal names the thing in the game\'s own toast');
+/* #1700 THE MUTATION THIS PIN MISSED: putting a `return;` at the top of pointAtBlocker leaves the quoted line in the file and the tap
+   says nothing at all. The property is that the toast is reachable - nothing in that function returns before it. */
+{
+  const pb = bodyOf(app, 'const pointAtBlocker = (what) => {');
+  const toastAt = pb.indexOf('pushToast(');
+  const firstReturn = pb.indexOf('return');
+  assert.ok(toastAt > 0, 'pointAtBlocker still says something');
+  assert.ok(firstReturn === -1 || firstReturn > toastAt, 'and nothing in it returns before the toast: the words are reachable');
+}
 assert.match(css, /\.lk-need \{/, 'and the control it names pulses, so the eye can find it');
 
 /* #1424y and the box it names must not already look ticked: measured on the live card, the platform's unchecked box renders as a solid
