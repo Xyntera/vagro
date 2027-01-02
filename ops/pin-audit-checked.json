@@ -1,6 +1,6 @@
 {
   "what": "Mutations actually run against copy-shaped pins, so the next reader can see which findings are proven and which are only suspected. Keyed by file:line as of the commit that wrote it; line drift makes a key stale, not the record.",
-  "ran_at": "2026-01-02",
+  "ran_at": "2026-01-03",
   "how": "each entry was run by applying the mutation to the target file, running the named test, and restoring the file",
   "entries": {
     "tests/1696-a-join-carries-the-tick.test.mjs:35": {
@@ -65,6 +65,13 @@
       "before": "RED",
       "after": "RED",
       "note": "already a property pin: it asserts the order of the transition, not only the lines"
+    },
+    "tests/1711-the-gap-teaches-the-jump.test.mjs:30": {
+      "test": "tests/1711-the-gap-teaches-the-jump.test.mjs",
+      "mutation": "five, one per property: GAP1 12.4 -> 14.2 (walk can no longer cross); GAP2 24.1 -> 22.5 (a ground run now reaches it); LEDGE top 0.8 -> 1.4 (taller than one jump); PILLAR top 1.5 -> 1.1 (reachable from the ground); SIGHT_MAX 18 -> 8 (a collectible no longer visible from the one before)",
+      "before": "GREEN in all five: the pins named the constants they read, which is a pin on the strings",
+      "after": "RED in all five, one at a time, with the file restored between runs",
+      "note": "the gap's numbers are the lesson, so each pin asserts both halves of the pair the player feels - crossable by the intended move and not by the unintended one - and computes them from the arc rather than restating it"
     }
   },
   "debt": {
