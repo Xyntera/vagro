@@ -1,0 +1,58 @@
+{
+  "what": "Mutations actually run against copy-shaped pins, so the next reader can see which findings are proven and which are only suspected. Keyed by file:line as of the commit that wrote it; line drift makes a key stale, not the record.",
+  "ran_at": "2026-01-02",
+  "how": "each entry was run by applying the mutation to the target file, running the named test, and restoring the file",
+  "entries": {
+    "tests/1696-a-join-carries-the-tick.test.mjs:35": {
+      "test": "tests/1696-a-join-carries-the-tick.test.mjs",
+      "mutation": "insert `body.adult = true;` immediately before the server's consent gate",
+      "before": "GREEN: the gate could not fire and the pin did not notice",
+      "after": "RED",
+      "note": "the pin quoted the gate line; it now also asserts nothing forces the value before the gate reads it"
+    },
+    "tests/1697-a-join-carries-its-visit.test.mjs:28": {
+      "test": "tests/1697-a-join-carries-its-visit.test.mjs",
+      "mutation": "build the visit id as `('' && sessionStorage.getItem('lk.visit')) || ''`",
+      "before": "GREEN: both quoted fragments present, the id always empty",
+      "after": "RED",
+      "note": "a value built through a short-circuit can be zeroed without touching the text a quote-shaped pin reads"
+    },
+    "tests/1695-the-card-asks-once-in-the-order-it-asks.test.mjs:55": {
+      "test": "tests/1695-the-card-asks-once-in-the-order-it-asks.test.mjs",
+      "mutation": "append `if (activity) activity.hidden = false;` after the line that hides it",
+      "before": "GREEN: the returning card showed the pitch again",
+      "after": "RED",
+      "note": "what matters is the last write in the branch, not that the line exists"
+    },
+    "tests/1424y-play-says-what-is-missing.test.mjs": {
+      "test": "tests/1424y-play-says-what-is-missing.test.mjs",
+      "mutation": "make joinBlocker return null for every input (the call site the pin quotes is untouched)",
+      "before": "RED",
+      "after": "RED",
+      "note": "already a property pin: it asserts the function, not only the call site"
+    },
+    "tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs": {
+      "test": "tests/1424y-visit-id-ties-a-view-to-its-join.test.mjs",
+      "mutation": "the one that started this: the pin asserted `(req.body && req.body.visit) || null`, which was the bug",
+      "before": "GREEN for three weeks",
+      "after": "fixed in #1237",
+      "note": "the worst case found: a pin that certifies a defect"
+    }
+  },
+  "debt": {
+    "copy_shaped_assertions": 1810,
+    "property_shaped_assertions": 789,
+    "checked_so_far": 5,
+    "rank_by": "node ops/pin-audit.mjs --top 25",
+    "domains_in_order_of_cost": [
+      "consent",
+      "money",
+      "identity",
+      "visibility",
+      "exclusion",
+      "measurement",
+      "other",
+      "css"
+    ]
+  }
+}
