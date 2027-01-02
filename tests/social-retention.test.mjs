@@ -5,11 +5,16 @@ import { fileURLToPath } from 'url';
 import path from 'path'; import fs from 'fs';
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PGBASE = process.env.TEST_PG || '';
+/* #1689 a file that talks to another file's server asserts against another file's state. node --test runs these files
+   concurrently and freePort hands out a port the kernel had free a moment ago, so the readiness loop below now insists the server
+   answering is the one this file started: it carries a nonce this file chose. A stranger on that port means the port was taken
+   between the probe and the listen, so the server is killed and started again on a fresh port rather than used. */
 const mk = (port, social, extra) => {
   const data = '/tmp/lk-ret-' + port + '-' + process.pid + '.json';
-  const env = Object.assign({}, process.env, { PORT: String(port), DATA_FILE: data, PGSSL: 'false' }, extra || {}); delete env.DATABASE_URL; delete env.SOCIAL; delete env.DM_RETENTION_DAYS; Object.assign(env, extra || {}); if (PGBASE) env.DATABASE_URL = PGBASE + '/lk' + port;
+  const nonce = 'ret-' + process.pid + '-' + port + '-' + Math.random().toString(36).slice(2, 8);
+  const env = Object.assign({}, process.env, { PORT: String(port), DATA_FILE: data, PGSSL: 'false', LK_INSTANCE: nonce }, extra || {}); delete env.DATABASE_URL; delete env.SOCIAL; delete env.DM_RETENTION_DAYS; Object.assign(env, extra || {}); if (PGBASE) env.DATABASE_URL = PGBASE + '/lk' + port;
   if (social) env.SOCIAL = '1';
-  return { p: spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' }), data, B: 'http://localhost:' + port };
+  return { p: spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' }), data, B: 'http://localhost:' + port, nonce };
 };
 /* #1664 ports from the kernel */
 const def = mk(await freePort(), true), short = mk(await freePort(), true, { DM_RETENTION_DAYS: '0.00002', DM_PURGE_SWEEP_MS: '300' }), off = mk(await freePort(), false);
@@ -17,11 +22,22 @@ const inf = mk(await freePort(), true, { DM_RETENTION_DAYS: 'Infinity' }), huge 
 const legacyPort = await freePort(); /* #1664 the last fixed port in this file: 8971 was shared-taxi's */
 const legacyFile = '/tmp/lk-ret-legacy-' + process.pid + '.json';
 if (!PGBASE) { const old = new Date(Date.now() - 40 * 86400000).toISOString(); fs.writeFileSync(legacyFile, JSON.stringify({ players: {}, districts: {}, dms: [{ id: 98, sender: 'x', recipient: 'y', body: 'old', at: old, readAt: null }, { id: 99, sender: 'x', recipient: 'y', body: 'old2', at: old, readAt: null }] })); }
-const legacy = PGBASE ? null : (() => { const e = Object.assign({}, process.env, { PORT: String(legacyPort), DATA_FILE: legacyFile, PGSSL: 'false', SOCIAL: '1' }); delete e.DATABASE_URL; delete e.DM_RETENTION_DAYS; return { p: spawn(process.execPath, ['server.js'], { cwd: ROOT, env: e, stdio: 'ignore' }), data: legacyFile, B: 'http://localhost:' + legacyPort }; })();
+const legacyNonce = 'ret-legacy-' + process.pid + '-' + legacyPort;
+const legacy = PGBASE ? null : (() => { const e = Object.assign({}, process.env, { PORT: String(legacyPort), DATA_FILE: legacyFile, PGSSL: 'false', SOCIAL: '1', LK_INSTANCE: legacyNonce }); delete e.DATABASE_URL; delete e.DM_RETENTION_DAYS; return { p: spawn(process.execPath, ['server.js'], { cwd: ROOT, env: e, stdio: 'ignore' }), data: legacyFile, B: 'http://localhost:' + legacyPort, nonce: legacyNonce }; })();
 const all = [def, short, off, inf, huge, junk, nosweep].concat(legacy ? [legacy] : []);
 const cleanup = () => { for (const s of all) { try { s.p.kill(); } catch {} try { fs.rmSync(s.data, { force: true }); } catch {} } };
 process.on('exit', cleanup);
-for (const s of all) { let up = false; for (let i = 0; i < 100 && !up; i++) { await new Promise(r => setTimeout(r, 100)); up = await fetch(s.B + '/api/health').then(r => r.ok).catch(() => false); } if (!up) { console.log('FAIL server did not start'); process.exit(1); } }
+/* the readiness check also proves WHICH server answered: ours carries the nonce this file chose, and a stranger's does not */
+for (const s of all) {
+  let up = false;
+  for (let i = 0; i < 100 && !up; i++) {
+    await new Promise(r => setTimeout(r, 100));
+    const h = await fetch(s.B + '/api/health').then(r => r.json()).catch(() => null);
+    if (h && h.instance === s.nonce) up = true;
+    else if (h && h.instance !== s.nonce) { console.log('FAIL port ' + s.B + ' is answering as another instance: ' + h.instance + ' (expected ' + s.nonce + ')'); process.exit(1); }
+  }
+  if (!up) { console.log('FAIL server did not start'); process.exit(1); }
+}
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const H = { 'content-type': 'application/json' };
