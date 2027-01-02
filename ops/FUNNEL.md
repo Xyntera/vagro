@@ -64,6 +64,10 @@ itself to be allowed to continue, and that shows up here as a large `frameMs` ag
 the cheap task yields. A mark of `built` means the world was complete; `reveal` means the player could see it. The split is
 written with the first sample of a session and never rewritten.
 
+`assets` is how many prop files (.glb/.png) the browser requested since the load began, and `assetBytes` their size. It is
+counted from the browser's own resource timing, not from the code that fetches them, so it is the number a duplicate-fetch fix
+has to move: on 2 Jan 2027 a cold hub build requested the same road colormap five times and the same city texture four times.
+
 **The split is untrusted input.** It is rebuilt field by field on the server (`sanitiseLoadSplit`): labels cut to 24
 characters, times clamped to the same 10-minute ceiling as the load, at most 24 marks, and only those five fields. A split
 that is not an object is dropped and the load number is stored anyway - the extra can never cost the measurement.

@@ -91,7 +91,7 @@ function sanitiseLoadSplit(raw) {
     const num = (v, cap) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(cap, n) : 0; };
     const marks = Array.isArray(raw.marks) ? raw.marks.slice(0, 24).map(m => ({ p: String((m && m.p) || '').slice(0, 24), at: num(m && m.at, 600000) })).filter(m => m.p) : [];
     if (!marks.length) return null;
-    return { marks, frames: num(raw.frames, 100000), frameMs: num(raw.frameMs, 600000), tasks: num(raw.tasks, 100000), taskMs: num(raw.taskMs, 600000) };
+    return { marks, frames: num(raw.frames, 100000), frameMs: num(raw.frameMs, 600000), tasks: num(raw.tasks, 100000), taskMs: num(raw.taskMs, 600000), assets: num(raw.assets, 100000), assetBytes: num(raw.assetBytes, 60000000) };
   } catch (e) { return null; }
 }
 const funnelWrite = (p, what) => p.then(() => { funnelWrites.ok++; }).catch((err) => {

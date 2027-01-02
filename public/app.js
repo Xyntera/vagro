@@ -181,7 +181,7 @@ import { moveHintLook, walkTip, canvasLabel } from '/lefty-hints.js';
 import { passportKeepLine as passportKeep } from '/passport-copy.js'; /* #1613 the keep-line decision, importable by a test */
 import { rememberLine } from '/remember-line.js'; /* #299 the one source of the line a first session ends on */ /* #238 every movement hint says the side the controls are really on */
 /* Vagro - Three.js client for the world, wired to this app's own /api. */
-import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry, CustomBlending, MaxEquation, OneFactor} from '/vendor/three.module.js';
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry, CustomBlending, MaxEquation, OneFactor, Cache} from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE, dedupeMaterials } from '/world.js';
 import { createRecoveryNotice } from '/graphics-recovery.js';
 import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES, cityAmbienceKind, loadCities, prefetchCities, SPAWN_FRAMING } from '/cities-lazy.js'; /* #205: the city data now arrives after the join card paints - await loadCities() before reading any of it */
@@ -5723,9 +5723,25 @@ async function mountLibraryArt(world, city) {
     const manifest = await fetchManifest();
     const plan = forCity(planLibrary(manifest), city);
     const { GLTFLoader } = await loadChunk(import('/vendor/GLTFLoader.js')); /* #252 a stale chunk says the world updated */
+    /* #1669 THE SAME TEXTURE IS NOT FETCHED ONCE PER PROP. Measured on a cold load of the hub: city-kit-roads__colormap.png was
+       requested five times and the city-builder texture four times inside one build, because every prop is its own glTF and each
+       one names the shared atlas again. The bytes come from the HTTP cache in 2 ms, but each repeat is a decode and a GPU upload
+       for a texture the previous prop already has, and it happens inside the window the player is waiting in. three's Cache is
+       off by default; on, ImageLoader returns the image the earlier prop already loaded. It is cleared after the batch rather
+       than left on for the session, because what this needs is sharing inside one build, not a second copy of every buffer the
+       player has ever seen held in memory. */
+    const _cacheWas = Cache.enabled;
+    Cache.enabled = true;
     const gl = new GLTFLoader();
     const loadModel = url => new Promise((res, rej) => gl.load(url, g => res(g.scene), undefined, rej));
-    const { models, failed } = await loadRecords(plan.slice, loadModel);
+    let _models = null, _failed = null;
+    try {
+      const r = await loadRecords(plan.slice, loadModel);
+      _models = r.models; _failed = r.failed;
+    } finally {
+      Cache.clear(); Cache.enabled = _cacheWas;
+    }
+    const models = _models || [], failed = _failed || [];
     if (gen !== _libGen) return; /* the player left this city while the slice was in flight */
     /* the object that comes back from the dusk grade is not the world the builder made, and it has no .add: place into the
        scene, which is where a world lives anyway, and take the ground from whichever of the two still answers */
@@ -5861,8 +5877,19 @@ function loadSplit() {
     if (!tl || !Array.isArray(tl.marks) || !tl.marks.length) return null;
     const t0 = Number(tl.t0) || 0;
     const marks = tl.marks.slice(0, 24).map(m => ({ p: String(m.p || '').slice(0, 24), at: Math.max(0, Math.min(600000, Math.round(Number(m.at) - t0))) }));
+    /* #1669 how many prop assets this load actually asked for, counted by the browser rather than by the code that fetches
+       them: the duplicate-texture fix is only proved by this number falling on a real load, so it belongs in the split. */
+    let assets = 0, assetBytes = 0;
+    try {
+      for (const r of performance.getEntriesByType('resource')) {
+        if (!/\.(glb|gltf|png|jpg|jpeg|webp|ktx2)$/i.test(r.name)) continue;
+        if (r.startTime < (Number(tl.t0) || 0)) continue;
+        assets++; assetBytes += r.encodedBodySize || 0;
+      }
+    } catch (e) { /* measurement only */ }
     return { marks, frames: Math.min(100000, tl.frames || 0), frameMs: Math.min(600000, Math.round(tl.frameMs || 0)),
-             tasks: Math.min(100000, tl.tasks || 0), taskMs: Math.min(600000, Math.round(tl.taskMs || 0)) };
+             tasks: Math.min(100000, tl.tasks || 0), taskMs: Math.min(600000, Math.round(tl.taskMs || 0)),
+             assets: Math.min(100000, assets), assetBytes: Math.min(60000000, assetBytes) };
   } catch (e) { return null; }
 }
 function loop(t) {

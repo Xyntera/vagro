@@ -55,7 +55,7 @@ test('the sanitiser rebuilds the split instead of storing what arrived', () => {
      through, it constructs a new one from the four numbers and the capped marks. Pinned as the property rather than as a size
      check, because a length check on an object that can never exceed the length would be a check that cannot fail. */
   const padded = fn({ marks: [{ p: 'data', at: 1 }], pad: 'y'.repeat(5000) });
-  assert.deepEqual(Object.keys(padded).sort(), ['frameMs', 'frames', 'marks', 'taskMs', 'tasks'], 'nothing but the five known fields reaches the row');
+  assert.deepEqual(Object.keys(padded).sort(), ['assetBytes', 'assets', 'frameMs', 'frames', 'marks', 'taskMs', 'tasks'], 'nothing but the known fields reaches the row');
   assert.ok(JSON.stringify(padded).length < 200, 'and the row cannot be grown from the browser');
 });
 
@@ -114,4 +114,26 @@ test('a real ping stores its split, sanitised, and a later sample cannot overwri
   assert.equal(saved.split.marks.length, 24, 'the split is stored capped');
   assert.equal(saved.split.marks[1].p.length, 24, 'and with its labels cut, because the browser is not the authority on the row');
   assert.equal(saved.split.frameMs, 900, 'the frame waits are stored, which is what the phone needs to report');
+});
+
+/* #1669 THE DUPLICATE TEXTURE FETCHES.
+   Measured on a cold load of the hub: city-kit-roads__colormap.png requested five times and the city-builder texture four times
+   inside one build, because every prop is its own glTF naming the same atlas. three's Cache is off by default, so each prop
+   re-fetched, re-decoded and re-uploaded a texture the previous one already had, inside the window the player waits in.
+
+   THIS IS A SOURCE PIN AND IT KNOWS IT. three.js cannot run here, so what is asserted is the order that makes the cache apply:
+   it is switched on before the loader that reads it is constructed, and cleared after the batch rather than left on for the
+   session. The behaviour is proved by load_split.assets on a real load - the count of .glb/.png requests the browser made since
+   the load started - which is why that number is in the split at all. */
+test('the prop loader shares one texture cache inside a build, and gives it back afterwards', () => {
+  const app = read('public/app.js');
+  const mount = app.slice(app.indexOf('async function mountLibraryArt('), app.indexOf('async function mountLibraryArt(') + 4000);
+  const enable = mount.indexOf('Cache.enabled = true;');
+  const loader = mount.indexOf('new GLTFLoader()');
+  const clear = mount.indexOf('Cache.clear();');
+  assert.ok(enable > -1, 'the cache is switched on');
+  assert.ok(loader > enable, 'before the loader that reads it exists, or the first prop is fetched without it');
+  assert.ok(clear > loader, 'and it is cleared after the batch, not left on for the life of the page');
+  assert.ok(/Cache\.enabled = _cacheWas;/.test(mount), 'the previous setting is restored rather than assumed to be false');
+  assert.ok(/OneFactor, Cache\}/.test(app), 'the module is imported, so the line above is not a no-op on an undefined name');
 });
