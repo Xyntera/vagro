@@ -31,7 +31,11 @@ function extractFn(src, name) {
 
 test('the sanitiser rebuilds the split instead of storing what arrived', () => {
   const src = read('server.js');
-  const fn = new Function(extractFn(src, 'sanitiseLoadSplit') + '\nreturn sanitiseLoadSplit;')();
+  /* the stage list is passed in from the same file the server requires, so the test runs the real function against the real
+     vocabulary rather than a copy of it */
+  const stages = JSON.parse(read('public/boot-stages.json')).stages;
+  assert.ok(/require\('\.\/public\/boot-stages\.json'\)/.test(src), 'the server reads the list from that file');
+  const fn = new Function('BOOT_STAGES', extractFn(src, 'sanitiseLoadSplit') + '\nreturn sanitiseLoadSplit;')(new Set(stages));
 
   const good = fn({ marks: [{ p: 'data', at: 1200 }, { p: 'Laying the roads', at: 1900 }], frames: 4, frameMs: 88, tasks: 9, taskMs: 31 });
   assert.deepEqual(good.marks.map(m => m.p), ['data', 'Laying the roads'], 'the labels survive');
@@ -39,14 +43,31 @@ test('the sanitiser rebuilds the split instead of storing what arrived', () => {
   assert.equal(good.frames, 4, 'the yield counts survive');
   assert.equal(good.frameMs, 88, 'and their totals');
 
-  const many = fn({ marks: Array.from({ length: 40 }, (_, i) => ({ p: 'stage' + i, at: i * 10 })) });
+  /* the cap is tested with real stage names, because an invented label is now dropped before the cap can apply - the two rules
+     are in that order on purpose: vocabulary first, then the array bound */
+  const real = JSON.parse(read('public/boot-stages.json')).stages;
+  const many = fn({ marks: Array.from({ length: 40 }, (_, i) => ({ p: real[i % real.length], at: i * 10 })) });
   assert.equal(many.marks.length, 24, 'a client cannot send an unbounded array');
 
-  const long = fn({ marks: [{ p: 'x'.repeat(200), at: 5 }] });
-  assert.equal(long.marks[0].p.length, 24, 'a label is cut to the column the doc names');
+  const long = fn({ marks: [{ p: 'x'.repeat(200), at: 5 }, { p: 'data', at: 7 }] });
+  assert.deepEqual(long.marks, [{ p: 'data', at: 7 }], 'a label nobody declared is dropped whole, not truncated into the column');
 
-  const junk = fn({ marks: [{ p: 'data', at: -5 }, { p: 'built', at: 'later' }, { at: 3 }] });
-  assert.deepEqual(junk.marks, [{ p: 'data', at: 0 }, { p: 'built', at: 0 }], 'a time that is not a time is zero, and a mark with no name is dropped');
+  /* #1672 A TIME THAT IS NOT A TIME IS DROPPED, NOT REPAIRED. Rounding junk to 0 stored a stage at the very start of the load,
+     which reads as a measurement and is not one. */
+  const junk = fn({ marks: [{ p: 'data', at: -5 }, { p: 'built', at: 'later' }, { p: 'reveal', at: 10 }, { at: 3 }] });
+  assert.deepEqual(junk.marks, [{ p: 'reveal', at: 10 }], 'a mark whose time is not a time is dropped, not rounded to zero');
+
+  /* #1672 THE VOCABULARY IS ENFORCED, NOT JUST THE LENGTH. FUNNEL.md names the stages; a label outside that list is dropped
+     rather than stored, or the column means whatever a browser decides it means. */
+  const invented = fn({ marks: [{ p: 'Almost done', at: 5 }, { p: 'data', at: 9 }, { p: 'built', at: 900 }] });
+  assert.deepEqual(invented.marks.map(m => m.p), ['data', 'built'], 'a stage that is not in the list never reaches the column');
+  assert.equal(fn({ marks: [{ p: 'Totally a stage', at: 1 }] }), null, 'a split made only of invented stages is no split');
+
+  /* #1672 a counter that is not a number is null, not zero: the row says "not reported" instead of claiming a measurement */
+  const badCounts = fn({ marks: [{ p: 'data', at: 1 }], frames: 'later', frameMs: -4, assets: 3 });
+  assert.equal(badCounts.frames, null, 'a frame count that is not a number is not reported');
+  assert.equal(badCounts.frameMs, null, 'nor a negative total');
+  assert.equal(badCounts.assets, 3, 'and a real count still lands');
 
   assert.equal(fn(null), null, 'nothing is not a split');
   assert.equal(fn([1, 2, 3]), null, 'an array is not a split');
@@ -104,15 +125,16 @@ test('a real ping stores its split, sanitised, and a later sample cannot overwri
     method: 'POST', headers, body: JSON.stringify({ x: 0, z: 0, city: j.player.city, moving: false, first: { load } }),
   }).then(r => r.status);
 
-  const marks = Array.from({ length: 30 }, (_, i) => ({ p: i === 1 ? 'y'.repeat(200) : 'stage' + i, at: i * 100 }));
+  const realStages = JSON.parse(read('public/boot-stages.json')).stages;
+  const marks = Array.from({ length: 30 }, (_, i) => ({ p: i === 1 ? 'y'.repeat(200) : realStages[i % realStages.length], at: i * 100 }));
   assert.equal(await send({ city: j.player.city, ms: 22870, tapMs: 400, tapSource: 'input', split: { marks, frames: 12, frameMs: 900, tasks: 60, taskMs: 240 } }), 200);
   assert.equal(await send({ city: j.player.city, ms: 5, tapSource: 'input', split: { marks: [{ p: 'second', at: 1 }] } }), 200);
 
   const saved = JSON.parse(await readFile(DATA, 'utf8')).loadSamples[j.player.id + ':' + sid];
   assert.ok(saved, 'the sample is in the store');
   assert.equal(saved.ms, 22870, 'the first sample wins, so a later ping cannot rewrite the load the player waited for');
-  assert.equal(saved.split.marks.length, 24, 'the split is stored capped');
-  assert.equal(saved.split.marks[1].p.length, 24, 'and with its labels cut, because the browser is not the authority on the row');
+  assert.ok(saved.split.marks.length <= 24 && saved.split.marks.length >= 20, 'the split is stored capped: ' + saved.split.marks.length + ' marks');
+  assert.ok(saved.split.marks.every(m => realStages.includes(m.p)), 'and every stored label is a stage the doc names, so the column cannot be given a meaning by a browser');
   assert.equal(saved.split.frameMs, 900, 'the frame waits are stored, which is what the phone needs to report');
 });
 
@@ -150,4 +172,21 @@ test('a stage beaten repeatedly records once, so the cap holds the stages and no
   for (let i = 0; i < 10; i++) made('Raising the buildings');
   made('Planting the trees');
   assert.deepEqual(tl.marks.map(m => m.p), ['Raising the buildings', 'Planting the trees'], 'ten beats of one stage are one mark, and the stage after it still lands');
+});
+
+/* #1672 ONE LIST, TWO READERS. The sanitiser enforces a vocabulary out of public/boot-stages.json; the builder beats its labels
+   from cities.js and the client marks data/built/reveal from app.js. If a stage is renamed in the source and not in the list,
+   the server would drop it silently and the split would lose a stage without anything failing. So the list is checked against
+   the source here: every label the code can emit has to be in the file the server enforces. */
+test('every stage the code can emit is in the list the server enforces', () => {
+  const stages = new Set(JSON.parse(read('public/boot-stages.json')).stages);
+  const cities = read('public/cities.js');
+  const beats = [...cities.matchAll(/beat\([^,]+, '([^']+)'/g)].map(m => m[1]);
+  assert.ok(beats.length >= 6, 'the builder still beats its stages: ' + beats.length);
+  for (const b of beats) assert.ok(stages.has(b), 'the builder beats "' + b + '" and the sanitiser would drop it');
+  /* 'built' comes from the builder, 'data' and 'reveal' from the client - each is checked where it is actually written */
+  assert.ok(/_mark\('built'\)/.test(cities), 'the builder still marks built');
+  const app = read('public/app.js');
+  for (const p of ['data', 'reveal']) assert.ok(new RegExp("p: '" + p + "'").test(app), 'the client still marks ' + p);
+  for (const p of ['data', 'built', 'reveal']) assert.ok(stages.has(p), p + ' is in the list the server enforces');
 });

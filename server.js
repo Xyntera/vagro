@@ -85,13 +85,30 @@ const bootBeaconBucket = new Map();
    exceed. Anything that does not fit is dropped rather than repaired into a lie, and a split that is not an object at all comes
    back null, which stores the sample with the split empty and the load number intact. The whole thing is also capped by its
    serialised length, because the one thing this column must never do is make the funnel write fail. */
+const BOOT_STAGES = new Set((() => { try { return require('./public/boot-stages.json').stages || []; } catch (e) { return []; } })());
 function sanitiseLoadSplit(raw) {
   try {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    const num = (v, cap) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(cap, n) : 0; };
-    const marks = Array.isArray(raw.marks) ? raw.marks.slice(0, 24).map(m => ({ p: String((m && m.p) || '').slice(0, 24), at: num(m && m.at, 600000) })).filter(m => m.p) : [];
+    /* #1672 A LABEL'S LENGTH WAS BOUNDED AND ITS VOCABULARY WAS NOT, so a browser could write any string into the stage column
+       and a reader would read it as a stage. FUNNEL.md names the stages, so the thing that builds the column enforces them: a
+       label that is not in public/boot-stages.json is dropped, and the doc and the code share the one list.
+       A TIME THAT IS NOT A TIME IS DROPPED, NOT REPAIRED: the old code rounded junk to 0, which reads as "this stage happened at
+       the very start" - a value the player's device never measured, stored as if it had. The split is only dropped whole when it
+       is not an object at all or carries no valid mark, which is what FUNNEL.md says. A counter that is not a number is null, so
+       a row says "not reported" instead of claiming zero. */
+    const count = (v, cap) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(cap, n) : null; };
+    const marks = [];
+    if (Array.isArray(raw.marks)) {
+      for (const m of raw.marks.slice(0, 24)) {
+        const p = String((m && m.p) || '').slice(0, 24);
+        if (!BOOT_STAGES.has(p)) continue;
+        const at = Math.round(Number(m && m.at));
+        if (!Number.isFinite(at) || at < 0 || at > 600000) continue;
+        marks.push({ p, at });
+      }
+    }
     if (!marks.length) return null;
-    return { marks, frames: num(raw.frames, 100000), frameMs: num(raw.frameMs, 600000), tasks: num(raw.tasks, 100000), taskMs: num(raw.taskMs, 600000), assets: num(raw.assets, 100000), assetBytes: num(raw.assetBytes, 60000000) };
+    return { marks, frames: count(raw.frames, 100000), frameMs: count(raw.frameMs, 600000), tasks: count(raw.tasks, 100000), taskMs: count(raw.taskMs, 600000), assets: count(raw.assets, 100000), assetBytes: count(raw.assetBytes, 60000000) };
   } catch (e) { return null; }
 }
 const funnelWrite = (p, what) => p.then(() => { funnelWrites.ok++; }).catch((err) => {
