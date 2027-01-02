@@ -166,6 +166,9 @@ contract NextPadTest is Test {
         vm.expectRevert(abi.encodeWithSelector(NextPad.BadLockerAddress.selector, address(0xBEEF)));
         new NextPad(IPoolManager(address(pm)), EmberLocker(payable(address(0xBEEF))), hook);
 
+        vm.expectRevert(abi.encodeWithSelector(NextPad.BadPoolManagerAddress.selector, address(0xBEEF)));
+        new NextPad(IPoolManager(address(0xBEEF)), locker, hook);
+
         // The real ones still construct.
         NextPad fresh = new NextPad(IPoolManager(address(pm)), locker, hook);
         assertEq(address(fresh.hook()), address(hook));

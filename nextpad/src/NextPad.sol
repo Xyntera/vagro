@@ -116,6 +116,7 @@ contract NextPad {
     error CapTooSmall(uint256 capPerBlock, uint256 minimum);
     error BadHookAddress(address hook);
     error BadLockerAddress(address locker);
+    error BadPoolManagerAddress(address poolManager);
     error LockerNotBound();
     error BadCurrencyOrder(address currency0, address currency1);
     error FeeSplitTooSmall(uint16 totalBps, uint16 poolBps);
@@ -128,6 +129,7 @@ contract NextPad {
         // failure: no error name, no number, nothing a creator can act on, and no way to fix it afterwards
         // because the pad is immutable. The deploy script cannot hit this, a manual deploy or a mistyped
         // address can. One check at construction, nothing at launch.
+        if (address(poolManager_).code.length == 0) revert BadPoolManagerAddress(address(poolManager_));
         if (address(hook_).code.length == 0) revert BadHookAddress(address(hook_));
         if (address(locker_).code.length == 0) revert BadLockerAddress(address(locker_));
         poolManager = poolManager_;
