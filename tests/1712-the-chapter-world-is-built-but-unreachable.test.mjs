@@ -55,8 +55,10 @@ test('and nothing in the client can reach it yet', () => {
      already says it is the chapter, and nothing can put such a world in front of them. What has to stay true is that nothing
      LOADS the chapter: no import, no city id, no URL, no menu entry. */
   assert.ok(!/from '[^']*chapter-world\.js'/.test(app), 'the app does not import the chapter world');
-  assert.ok(!/loadCity\(\s*'chapter'/.test(app), 'and never loads it as a city');
-  assert.ok(!/['"]chapter['"]\s*\)?\s*;?\s*\/\/.*(spawn|enter)/i.test(app), 'and has no entry path to it');
+  /* a city id is a quoted string, so the property is "no quoted chapter id anywhere", not "no call shaped like the one I
+     imagined": my first version of this line missed `loadCity(0 ? 'chapter' : r.city)`, which is exactly the kind of entry path
+     it was written to catch. */
+  assert.equal((app.match(/['"]chapter['"]/g) || []).length, 0, 'no quoted chapter id anywhere in the app');
   assert.ok(!/chapter/i.test(html), 'the page does not mention it at all, so there is no menu entry and no link');
   /* the one reference the app is allowed: the guarded floor read, which cannot run unless a chapter world is already loaded */
   const refs = (app.match(/worldData\.chapter/g) || []).length;
