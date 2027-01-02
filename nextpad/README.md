@@ -78,19 +78,19 @@ summed from the receipts of the eight transactions it sent:
 | --- | --- |
 | NextPadHook (CREATE2, mined salt) | 1,304,862 |
 | EmberLocker | 1,339,301 |
-| NextPad | 3,394,177 |
+| NextPad | 3,452,531 |
 | hook.setLaunchpad | 44,139 |
 | locker.setLaunchpad | 45,230 |
-| launch (token, pool, seed) | 1,737,462 |
-| Trader (proof helper contract) | 583,690 |
+| launch (token, pool, seed) | 1,738,575 |
+| Trader (proof helper contract) | 583,678 |
 | proof buy 0.0003 OKB | 231,981 |
-| **total** | **8,680,842** |
+| **total** | **8,740,297** |
 
-8,680,842 gas at 0.02 gwei is **0.00017361684 OKB**. The proof buy puts 0.0003 OKB of the wallet into the
-pool as seed and is not gas, so a full run needs **0.00047361684 OKB** in the deploy wallet - 0.0005 OKB
-with room to spare. The bytecode on chain used 8,623,261 gas for the same eight transactions, so this tree is
-57,581 gas heavier: the fee-split refusal and the hook-flag assertion, which the deployed revision does not
-have.
+8,740,297 gas at 0.02 gwei is **0.00017480594 OKB**. The proof buy puts 0.0003 OKB of the wallet into the
+pool as seed and is not gas, so a full run needs **0.00047480594 OKB** in the deploy wallet - 0.0005 OKB
+with room to spare. The bytecode on chain used 8,623,261 gas for the same eight transactions. The fee-cap
+refusal is what this tree adds on top of the four fixes: 58,354 gas in the pad's own deployment and 1,113 in
+the launch, which is the call that reads the hook's cap before anything is created.
 
 ## Deployed (X Layer mainnet, 196) - CURRENT
 
