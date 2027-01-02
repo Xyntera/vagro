@@ -968,7 +968,7 @@ function setStage(s) {
   /* #400 the tap-to-playable instrument needs a mark on the normal path too. `__earlyPlayAt` is only written when the city
      hands back a core early, so a slow device that never takes that path recorded nothing and a rig read "never playable"
      while the page was playing. This mark is written on every transition into play, whichever path got there. */
-  if (s === 'play' && state.stage !== 'play') { try { window.__playAt = Math.round(performance.now()); } catch (e) {} }
+  if (s === 'play' && state.stage !== 'play') { try { window.__playAt = Math.round(performance.now()); } catch (e) {} honourCityParam(); }
   if (s === 'intro') s = 'onboard'; /* #XXX the intro card is gone: one card, and the stage behind it is the world */
   state.stage = s;
   $('play').hidden = false; /* the card sits on the world, never on a dark screen */
@@ -7774,6 +7774,30 @@ function adoptServerCity(city) {
   try { localStorage.setItem('lk.lastCity', id); } catch {}
   return changed;
 }
+/* #1688 ?city= WAS A PARAMETER THAT DID NOTHING. A share link can carry a city, and a player who follows one landed wherever the
+   server had them, with nothing said - a URL parameter that is silently ignored is the same defect as a column named for one thing
+   and measuring another. It cannot be honoured by building that world directly: #1510 settled that the server owns the city, and a
+   client that renders a city the server does not hold gets every ping refused. So the parameter is a REQUEST, and the page says so:
+   the travel panel opens on the city that was asked for, which is the action that actually moves a player, and it says why.
+   This function is the decision on its own so it can be tested without a page: which city the URL asks for, if any, given what the
+   server says the player is in. */
+function cityParamRequest(search, currentCity, defs) {
+  let want = '';
+  try { want = new URLSearchParams(search || '').get('city') || ''; } catch (e) { return ''; }
+  if (!want || !defs || !defs[want]) return '';
+  if (want === currentCity) return '';
+  return want;
+}
+function honourCityParam() {
+  if (_cityParamDone) return false;
+  _cityParamDone = true;
+  const want = cityParamRequest(typeof location !== 'undefined' ? location.search : '', state.city, CITY_DEFS);
+  if (!want) return false;
+  openTravelAt(want);
+  pushToast('Tap Travel to go to ' + ((CITY_DEFS[want] || {}).name || want), 'travel', true);
+  return true;
+}
+let _cityParamDone = false;
 function landingCity() {
   try { const last = localStorage.getItem('lk.lastCity'); if (last && last !== 'kerala' && CITY_DEFS[last]) return last; } catch (e) { /* no saved city: the Hub */ }
   return 'elysiumhub';
