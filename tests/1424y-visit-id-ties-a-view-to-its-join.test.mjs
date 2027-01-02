@@ -22,7 +22,9 @@ assert.match(app, /visit: \(\(\) => \{ try \{ return sessionStorage\.getItem\('l
 /* the server stores it on both rows and reads it from both requests */
 assert.match(server, /ALTER TABLE join_views ADD COLUMN IF NOT EXISTS visit_id text/, 'join_views has a visit id');
 assert.match(server, /ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS visit_id text/, 'and so does the session row');
-assert.match(server, /INSERT INTO join_views \(ua, referrer, rig, ip_hash, visit_id\)/, 'the card view writes it');
+/* #1693 the property, not the column list: the view writes the visit id wherever else it writes. A pin on the exact list broke
+   when a column was added, which is a pin that fails an honest change. */
+assert.match(server, /INSERT INTO join_views \([^)]*visit_id[^)]*\)/, 'the card view writes it');
 assert.match(server, /INSERT INTO funnel_sessions \(session_id, player_id, city, previous_session_exists, visit_id\)/, 'and so does the join');
 assert.match(server, /url\.searchParams\.get\('v'\)/, 'the card-view route reads it from the query string');
 assert.match(server, /\(req\.body && req\.body\.visit\) \|\| null/, 'and the join reads it from its body');
