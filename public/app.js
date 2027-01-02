@@ -7381,7 +7381,13 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
      (a 400 on anything but true) could never fire, so the consent line was decoration on both sides of the wire. The value is
      now the box the player ticked. If a blocker bug ever lets a tap through without it, the server refuses with its own
      sentence on the card instead of writing a confirmation nobody gave. */
-  const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: !!(document.getElementById('ob-adult') || {}).checked, look, tz: -new Date().getTimezoneOffset(), ref: ((typeof document !== 'undefined' ? document.referrer : '') || _inviteRef || ''), invite: _inviteLinkCode || '', card: _cardRef || '' }) }); /* #375 */ /* #446 */ /* #516 the invite code travels in its own field so the server can rank a deliberate act above an accidental Referer */
+  /* #1698 THE CARD VIEW AND THE JOIN HAD NOTHING BETWEEN THEM, WHICH IS THE ONE THING #1424y EXISTS TO FIX. The card view writes
+     ?v=<visit> and stores the id in sessionStorage; the recovery join below sends it back; this join did not, so the server wrote
+     funnel_sessions.visit_id = null on every card-path join. Measured on production before this change: 176 distinct card views
+     since 1 Jan, 183 funnel rows, and 0 rows carrying a visit id - the drop from "saw the card" to "pressed Play" could not be
+     computed at all, and the instrument looked like it was working. */
+  const visitId = (() => { try { return sessionStorage.getItem('lk.visit') || ''; } catch (e) { return ''; } })();
+  const r = await api('/join', { method: 'POST', body: JSON.stringify({ visit: visitId, name, district, adult: !!(document.getElementById('ob-adult') || {}).checked, look, tz: -new Date().getTimezoneOffset(), ref: ((typeof document !== 'undefined' ? document.referrer : '') || _inviteRef || ''), invite: _inviteLinkCode || '', card: _cardRef || '' }) }); /* #375 */ /* #446 */ /* #516 the invite code travels in its own field so the server can rank a deliberate act above an accidental Referer */
     state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district, look: r.player.look };
     state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */
     saveAccount();
