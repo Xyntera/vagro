@@ -4878,6 +4878,21 @@ function updatePlayer(dt) {
   if (!FLYK.has(player.vkind) && !player.vkind && !state._swim && !state.transit && !state.journey) {
     if (player.vy == null) player.vy = 0;
     if (player.grounded == null) player.grounded = true;
+    /* #1711 THE SURFACE UNDER THE PLAYER CHANGES, AND ONLY THE CHAPTER HAS ONE THAT DOES. Every city's ground is flat at zero, so
+       this block is inert there - it is guarded on the world saying it is the chapter, and the chapter is not reachable yet. What
+       it does when it is: `alt` is height above the surface under the player (the contract chapter-gap.js pins), so stepping off
+       an edge converts the drop into height above the NEW surface and the player falls it, and landing puts alt at zero on the
+       floor they landed on. A rise of more than a step is not climbed: it is left to the collider that is already blocking, so a
+       ledge is a wall from below and a floor from above, which is the whole lesson. */
+    if (worldData && worldData.chapter && worldData.floorAt) {
+      const f = worldData.floorAt(player.x, player.z);
+      if (f != null) {
+        const was = player.floor == null ? f : player.floor;
+        if (player.grounded && f < was - 0.02) { player.alt = (player.alt || 0) + (was - f); player.grounded = false; }
+        else if (player.grounded && f > was + 0.02 && f - was <= 0.25) { player.alt = 0; player.vy = 0; }
+        player.floor = f;
+      }
+    }
     const air = stepAir({ alt: player.alt || 0, vy: player.vy }, dt);
     player.alt = air.alt; player.vy = air.vy; player.grounded = air.grounded;
   } else {
