@@ -42,3 +42,13 @@ test('the reading is written down, because a beacon nobody can read in pairs is 
   assert.match(doc, /`no-boot`\s*\n?\s*with a later `booted`/, 'the page says no-boot plus booted is a slow page');
   assert.match(doc, /`booted` with no `funnel_sessions` row is a bundle that ran and a world that never got going/, 'and names the shape an iPhone failure would take');
 });
+
+test('the visit id exists before anything can fail, so the rows can be read in pairs', () => {
+  /* #1708 the id used to be minted when the card appeared - after the module runs - so a booted row carried a null visit id and
+     could not be tied to the card view it belongs to. The beacon mints it first; the card reuses what is stored. */
+  const src = beaconSource();
+  assert.match(src, /sessionStorage\.setItem\('lk\.visit'/, 'the beacon mints the visit id');
+  assert.ok(src.indexOf("sessionStorage.setItem('lk.visit'") < src.indexOf('window.__vagroBootBeacon = send'),
+    'before the sender is published, so every beacon can carry it');
+  assert.match(html, /sessionStorage\.getItem\('lk\.visit'\) \|\| ''/, 'and the card reads the stored id rather than minting a second');
+});
