@@ -14,7 +14,7 @@
    Fails on 6552e06e, where the server read the directory and preloaded everything. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bodyAt } from './support/read-source.mjs';
+import { bodyAt, bodyOf } from './support/read-source.mjs';
 
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const build = readFileSync(new URL('../ops/deploy/deploy-pr.sh', import.meta.url), 'utf8');
@@ -62,7 +62,8 @@ assert.match(writer, /preload\.json/, 'the writer names the manifest it writes')
 assert.match(writer, /kind !== 'import-statement'/, 'only static imports are followed - a dynamic import is not a chunk that will be fetched');
 
 /* and the page only gets them when it is the game page */
-const svc = server.slice(server.indexOf('function serveStatic('), server.indexOf('function serveStatic(') + 3000);
+/* #1682 the 3,000-character window was a guessed length and the apex redirect pushed the html branch past it: read the function. */
+const svc = bodyOf(server, 'function serveStatic(');
 /* #1537 the chain injection split this condition in two: the html branch now injects the chain tag and then the preload links,
    as two statements rather than one &&. The property this line guards is unchanged - both injections happen only for html - so the
    assertion moves with the code instead of being dropped. */
