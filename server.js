@@ -1,6 +1,7 @@
 const { sslFor, describeSsl, tlsMode } = require('./pg-ssl.js'); /* #1435 the database connection's TLS settings, in one place */
 const { isReturn } = require('./return-gap.js'); /* #1431 the return rule, in one place so it cannot drift from its test */
 const { suspectReason, automationReason } = require('./join-suspect.js');
+const { flagForView } = require('./join-view-flag.js'); /* #1693 a card view is not a person */
 const { referrerOf } = require('./join-referrer.js');
 const { isLocalHost, dbHostsOf } = require('./db-host.js'); /* #601 one definition of this machine, shared with the suite's socket guard */
 /* #1424zh THESE TWO LOAD BEFORE THE PROCESS HANDLERS BELOW, and that is the point of their position: with the handlers installed
@@ -434,6 +435,10 @@ async function initPostgres(databaseUrl) {
      One row per page load that displayed the card. rig marks a row that came from a rig or QA client, so the filter is in the
      data rather than in a query someone has to remember. */
   await pool.query(`CREATE TABLE IF NOT EXISTS join_views (id bigserial primary key, at timestamptz not null default now(), ua text, referrer text, rig boolean not null default false, ip_hash text)`);
+  /* #1693 the flag has a reason, so a row that was excluded can say why and a threshold that turns out to be wrong can be re-read
+     against the same rows. Rows are flagged, never deleted. */
+  await pool.query(`ALTER TABLE join_views ADD COLUMN IF NOT EXISTS flag_reason text`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS join_views_ip_at ON join_views (ip_hash, at)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS join_views_at ON join_views (at)`);
   /* #1424y THE VISIT ID: one id per page load, written on the card view and on the join it produces, so the fraction of arrivals
      who press Play can be counted at all. Until now a card view was a row in join_views and a join was a row in funnel_sessions,
@@ -772,7 +777,14 @@ async function initPostgres(databaseUrl) {
     },
     async recordJoinView(ua, referrer, rig, ip, visit) {
       const h = ipHash(String(ip || '')) || ''; /* #1459 the same definition as recordJoinRefusal and players.ip_hash */
-      await pool.query('INSERT INTO join_views (ua, referrer, rig, ip_hash, visit_id) VALUES ($1,$2,$3,$4,$5)', [String(ua || '').slice(0, 200), String(referrer || '').slice(0, 200), !!rig, h, visit ? String(visit).slice(0, 40) : null]);
+      /* #1693 THE FLAG IS DECIDED ON BEHAVIOUR, NOT ON THE USER AGENT. A person opens the card once, or a few times while deciding;
+         an address producing view after view in an hour is a machine whatever string it sends. Measured on 1 Jan: 185 of 259
+         unflagged rows came from seven Linux addresses, one of them 167 views in six hours. The count is taken before the insert so
+         the row being written is not in it, and a row is flagged rather than refused or deleted, so the filter can be re-read. */
+      let recent = 0;
+      if (h) { try { const r = await pool.query(`SELECT count(*)::int AS n FROM join_views WHERE ip_hash=$1 AND at > now() - interval '1 hour'`, [h]); recent = (r.rows[0] && r.rows[0].n) || 0; } catch (e) { recent = 0; } }
+      const flag = flagForView({ marked: !!rig, recentFromAddress: recent });
+      await pool.query('INSERT INTO join_views (ua, referrer, rig, ip_hash, visit_id, flag_reason) VALUES ($1,$2,$3,$4,$5,$6)', [String(ua || '').slice(0, 200), String(referrer || '').slice(0, 200), flag.rig, h, visit ? String(visit).slice(0, 40) : null, flag.reason]);
     },
     async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2, founder_no = CASE WHEN $2::text IS NULL THEN founder_no ELSE NULL END WHERE id=$1', [id, marker || null]); },
     async setStreak(id, streak, day) { await pool.query('UPDATE players SET streak=$2, last_day=$3 WHERE id=$1', [id, streak, day]); },
