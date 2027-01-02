@@ -137,3 +137,17 @@ test('the prop loader shares one texture cache inside a build, and gives it back
   assert.ok(/Cache\.enabled = _cacheWas;/.test(mount), 'the previous setting is restored rather than assumed to be false');
   assert.ok(/OneFactor, Cache\}/.test(app), 'the module is imported, so the line above is not a no-op on an undefined name');
 });
+
+/* #1670 THE BUDGET IS FOR STAGES, NOT FOR REPEATS.
+   Measured on the first live load with the split in it: the buildings stage is beaten once per batch, so it wrote ten
+   'Raising the buildings' marks into a cap of twenty-four. A bigger city would have pushed the last stages off the end and the
+   split would have looked complete while missing the part that was slow. */
+test('a stage beaten repeatedly records once, so the cap holds the stages and not the repeats', () => {
+  const src = read('public/cities.js');
+  const markLine = src.match(/const _mark = \(label\) => \{[\s\S]*?\};\n/);
+  const tl = { t0: 0, marks: [] };
+  const made = new Function('window', 'performance', '_tl', markLine[0] + '\nreturn _mark;')({ __loadTimeline: tl }, { now: () => 1000 }, tl);
+  for (let i = 0; i < 10; i++) made('Raising the buildings');
+  made('Planting the trees');
+  assert.deepEqual(tl.marks.map(m => m.p), ['Raising the buildings', 'Planting the trees'], 'ten beats of one stage are one mark, and the stage after it still lands');
+});

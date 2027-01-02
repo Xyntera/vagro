@@ -1767,7 +1767,11 @@ async function buildCityInner(scene, id, pace, onEarly) {
      cannot be aimed with. The marks are absolute (performance.now), so the load that owns them subtracts its own start; this
      file only says when. Costs one push per beat and two counters per yield; nothing here changes what is built or when. */
   const _tl = (typeof window !== 'undefined') ? (window.__loadTimeline = window.__loadTimeline || { t0: _tBuild0, marks: [] }) : null;
-  const _mark = (label) => { try { if (_tl && _tl.marks.length < 24) _tl.marks.push({ p: label, at: Math.round(performance.now()) }); } catch (e) { /* measurement only */ } };
+  /* one mark per stage, not one per call: the buildings stage is beaten once per batch, and measured on a live load it wrote ten
+     'Raising the buildings' marks into a budget of twenty-four - enough to push the last stages off the end of a bigger city's
+     split and leave a measurement that looks complete and is not. A repeat is the same stage continuing, and its length is the
+     gap to the next mark, so the first occurrence is the whole fact. */
+  const _mark = (label) => { try { if (_tl && _tl.marks.length < 24 && !_tl.marks.some(m => m.p === label)) _tl.marks.push({ p: label, at: Math.round(performance.now()) }); } catch (e) { /* measurement only */ } };
   /* #295 scaffolding so the failure path can be proved end to end: ?failbuild=1 throws here on purpose */
   /* #295 only a browser carrying the local test flag can trigger it, so a shared link cannot make the game look broken */
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('failbuild') === '1' && (() => { try { return localStorage.getItem('lk.testhook') === '1'; } catch (_) { return false; } })()) throw new Error('test build failure'); /* this build's own clock: __cityLoadMark is overwritten by later loads */
