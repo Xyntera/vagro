@@ -443,7 +443,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
   /* #371 the city-load sample the client measures: the build and the player's own tap-to-playable wait, plus the source
      of the tap so a machine's row can be excluded by construction rather than by guessing from its name. */
-  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int, ADD COLUMN IF NOT EXISTS load_split jsonb`);
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int, ADD COLUMN IF NOT EXISTS load_split jsonb, ADD COLUMN IF NOT EXISTS frame_p50 int, ADD COLUMN IF NOT EXISTS frame_p95 int, ADD COLUMN IF NOT EXISTS frame_n int`);
   /* #1628 WHAT WAS ON THE SCREEN AND WHAT THE FINGER DID, in the first ten seconds of a first session.
      Huu joined on a real phone, rendered at 60fps for forty-five seconds, never moved, never collected a pickup that sat a few
      steps away, and was never offered a goal - and not one of those facts could be told apart from "the hint never drew" or "he
@@ -1068,12 +1068,17 @@ async function initPostgres(databaseUrl) {
       const num = (v, cap) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Math.max(0, Math.min(cap, Math.round(Number(v))));
       const bool = (v) => (v === true || v === false) ? v : null;
       const src = p && ['input', 'input-late', 'synthetic', 'boot-replay'].includes(p.tapSource) ? p.tapSource : null;
+      /* #1673 the frame sample: whole milliseconds, clamped to a second, and null when the device reported nothing - a session
+         that never drew a frame has no frame time, and a zero would read as a perfect one. `frame_n` is what makes the two
+         percentiles readable: a p50 from four frames is not a claim about a session. */
+      const ms = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(1000, n) : null; };
       return pool.query(`UPDATE funnel_sessions SET
           hint_at_3s = COALESCE(hint_at_3s, $3), hint_at_10s = COALESCE(hint_at_10s, $4),
           pointer_downs = COALESCE(pointer_downs, $5), pointer_moves = COALESCE(pointer_moves, $6),
-          pad_touches = COALESCE(pad_touches, $7), tap_source = COALESCE(tap_source, $8)
+          pad_touches = COALESCE(pad_touches, $7), tap_source = COALESCE(tap_source, $8),
+          frame_p50 = COALESCE(frame_p50, $9), frame_p95 = COALESCE(frame_p95, $10), frame_n = COALESCE(frame_n, $11)
         WHERE session_id=$1 AND player_id=$2`,
-        [sk, playerId, bool(p && p.hintAt3s), bool(p && p.hintAt10s), num(p && p.downs, 100000), num(p && p.moves, 100000), num(p && p.padTouches, 100000), src]);
+        [sk, playerId, bool(p && p.hintAt3s), bool(p && p.hintAt10s), num(p && p.downs, 100000), num(p && p.moves, 100000), num(p && p.padTouches, 100000), src, ms(p && p.frameP50), ms(p && p.frameP95), num(p && p.frameN, 100000)]);
     },
     async loadMark(playerId, sid, city, ms, tapMs, src, split) {
       const clamp = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Math.max(0, Math.min(600000, Math.round(Number(v))));
@@ -1614,7 +1619,22 @@ function initJson(file) {
       const all = (data.travelers || (data.travelers = {})); const key = city + '@' + day; const seen = (all[id] || (all[id] = {}));
       if (seen[key]) return { first: false, total: Number(p.points) || 0 };
       seen[key] = true; p.points = Math.min(POINT_CAP, (Number(p.points) || 0) + Number(points || 0));
-      save(); return { first: true, total: p.points }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, async firstTouchProbe() { return { rowCount: 0 }; }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
+      save(); return { first: true, total: p.points }; }, async recentArrival() { return null; }, async recordReads() {}, async readsSince() { return 0; }, async cityPostcardCount() { return 0; }, async welcomeSince() { return { arrivals: 0, postcards: 0 }; }, /* #1673 THE DEV STORE KEEPS THE FIRST-TOUCH PROBE INSTEAD OF ANSWERING rowCount 0. That constant was the same shape #1663
+       found in sessionVisibility: a store that reports success and records nothing, so no route test could ever see a probe land -
+       including the frame sample, which is the one number a phone can give us about how the game feels. First value wins, like the
+       SQL. */
+    async firstTouchProbe(playerId, sid, p) {
+      const sk = playerId + ':' + String(sid || '').slice(0, 24);
+      const all = (data.firstTouch || (data.firstTouch = {}));
+      if (all[sk]) return { rowCount: 0 };
+      const bool = (v) => (v === true || v === false) ? v : null;
+      const n = (v, cap) => { const x = Math.round(Number(v)); return Number.isFinite(x) && x >= 0 ? Math.min(cap, x) : null; };
+      all[sk] = { hintAt3s: bool(p && p.hintAt3s), hintAt10s: bool(p && p.hintAt10s), downs: n(p && p.downs, 100000), moves: n(p && p.moves, 100000),
+        padTouches: n(p && p.padTouches, 100000), tapSource: p && p.tapSource ? String(p.tapSource).slice(0, 16) : null,
+        frameP50: n(p && p.frameP50, 1000), frameP95: n(p && p.frameP95, 1000), frameN: n(p && p.frameN, 100000) };
+      save();
+      return { rowCount: 1 };
+    }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */
     async putPlayer(p) {
       const old = data.players[p.id];
       if (!old) recordSeasonScore(p);

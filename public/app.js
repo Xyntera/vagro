@@ -994,10 +994,21 @@ function moveHintEl() { return document.getElementById('move-hint'); }
      - which input path the session came up on, so the row says it rather than needing its timestamps read backwards.
    Counters only, no positions, no text, nothing that identifies a person. It sends once and then stops: a probe that keeps
    running is a cost on every frame for the life of the page. */
+/* #1673 the frame sample's arithmetic, in one place so a test can run it: nearest-rank on the sorted intervals, in whole
+   milliseconds. A session with no frames reports nulls rather than zeros - a device that never drew a frame has no frame time,
+   and a zero would read as a perfect one. */
+function frameStats(list) {
+  try {
+    const a = (list || []).filter(d => Number.isFinite(d) && d > 0).sort((x, y) => x - y);
+    if (!a.length) return { p50: null, p95: null, n: 0 };
+    const at = p => Math.round(a[Math.min(a.length - 1, Math.max(0, Math.round(p * (a.length - 1))))]);
+    return { p50: at(0.5), p95: at(0.95), n: a.length };
+  } catch (e) { return { p50: null, p95: null, n: 0 }; }
+}
 function armFirstTouchProbe() {
   if (state._ftpArmed) return;
   state._ftpArmed = true;
-  const c = state._ftp = { downs: 0, moves: 0, pad: 0, hintAt3s: null, hintAt10s: null };
+  const c = state._ftp = { downs: 0, moves: 0, pad: 0, hintAt3s: null, hintAt10s: null, frames: [], last: 0 };
   /* #1631 offsetParent IS NULL FOR A FIXED ELEMENT, VISIBLE OR NOT. `#move-hint` is position: fixed, so the first version of this
      test answered false for every player on every path: it reported "the card was not on screen" for a card drawn across the
      middle of the screen. A measurement that cannot say yes is worse than no measurement, because it looks like a finding.
@@ -1029,7 +1040,9 @@ function armFirstTouchProbe() {
   } catch (e) { /* a browser without pointer events writes nulls, which is the honest answer */ }
   setTimeout(() => {
     try { c.hintAt10s = hintShown(); } catch (e) { c.hintAt10s = null; }
-    try { logSessionGoal('first_touch', null, { probe: { hintAt3s: c.hintAt3s, hintAt10s: c.hintAt10s, downs: c.downs, moves: c.moves, padTouches: c.pad, tapSource: state._tapSource || null } }); } catch (e) { /* measurement only */ }
+    /* #1673 the frame sample rides the probe that already exists: no new door, no new table, and it is sent once */
+    const fr = frameStats(c.frames);
+    try { logSessionGoal('first_touch', null, { probe: { hintAt3s: c.hintAt3s, hintAt10s: c.hintAt10s, downs: c.downs, moves: c.moves, padTouches: c.pad, tapSource: state._tapSource || null, frameP50: fr.p50, frameP95: fr.p95, frameN: fr.n } }); } catch (e) { /* measurement only */ }
     state._ftp = null; /* #1645 the count stops with the send: a probe that keeps counting is a cost on every frame for the life of the page */
     try {
       document.removeEventListener('pointerdown', onDown, true);
@@ -5894,6 +5907,14 @@ function loadSplit() {
 }
 function loop(t) {
   requestAnimationFrame(loop);
+  /* #1673 THE FRAME TIME A PLAYER ACTUALLY GETS, MEASURED ON THEIR DEVICE. Every fix aimed at how the game feels has been aimed
+     with desktop numbers, and the only figure we have for a phone is a load time. This is the cheapest honest sample there is:
+     while the first-touch probe is armed (the first ten seconds of play) the loop records the interval between frames. Ten
+     seconds of frames, then the probe sends the median and the 95th with the rest of its payload.
+     It records the interval the browser actually delivered, not the work the loop did, because the wait a player feels is the
+     frame they did not get. A gap longer than two seconds is a tab that was backgrounded or a page that stalled, and it is
+     dropped rather than allowed to define the p95 of a session that was fine. */
+  if (state._ftp) { try { if (state._ftp.last) { const d = t - state._ftp.last; if (d > 0 && d < 2000 && state._ftp.frames.length < 1200) state._ftp.frames.push(d); } state._ftp.last = t; } catch (e) { /* measurement only */ } }
   if (state._cityReveal && state._cityReveal === cityLoadGen) {
     hideCityLoad();
     const mark = state._cityLoadMark;
