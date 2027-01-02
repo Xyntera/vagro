@@ -30,6 +30,9 @@ test('the card join sends what the player ticked', () => {
 test('the server still refuses a join that carries no confirmation', () => {
   assert.match(server, /if \(body\.adult !== true\) return send\(res, 400, \{ error: 'adult confirmation required' \}\);/,
     'the gate is real, which is what makes sending the box worth anything');
+  /* #1700 THE MUTATION THIS PIN MISSED. Quoting the gate proves the line exists, not that it can fire: inserting
+     `body.adult = true;` before it left the pin green and the gate dead. Found by mutating, not by reading. */
+  assert.ok(!/body\.adult\s*=\s*true/.test(server), 'nothing forces the consent value before the gate reads it');
 });
 
 test('the recovery join says true for its own reason, not by copying the card path', () => {

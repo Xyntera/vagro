@@ -50,4 +50,7 @@ test('the card asks for a tick it can honour, and says what the game is', () => 
   /* a returning player gets the one line about their own world, not the pitch */
   assert.match(app, /const activity = \$\('ob-activity'\); if \(activity\) activity\.hidden = true;/,
     'the returning branch hides the activity line, the same way it hides the promise under the button');
+  /* #1700 THE MUTATION THIS PIN MISSED. Appending `activity.hidden = false;` after the line left the quote intact and put the
+     pitch back on a returning player's card. What matters is the last write in that branch, not that the line exists. */
+  assert.ok(!/ob-activity'\)[^\n]*hidden = false/.test(app), 'and nothing in that branch puts it back');
 });

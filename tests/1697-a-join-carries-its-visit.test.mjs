@@ -22,6 +22,10 @@ test('the card join posts the visit id the card view wrote', () => {
   assert.ok(join.length > 200, 'the join function is still where this reads it');
   assert.match(join, /sessionStorage\.getItem\('lk\.visit'\)/, 'the join reads the id the card view stored');
   assert.match(join, /JSON\.stringify\(\{ visit: visitId,/, 'and it is in the body the join posts, not only in a variable');
+  /* #1700 THE MUTATION THIS PIN MISSED. `return ('' && sessionStorage.getItem('lk.visit')) || ''` keeps both quoted fragments
+     and sends nothing: the pin was green with the id neutralised. A value built through a short-circuit can be zeroed without
+     touching the text a quote-shaped pin looks at. */
+  assert.ok(!/(['"]{2}|0|false)\s*&&/.test(join), 'the visit id is not built with a short-circuit that can zero it');
 });
 
 test('the id the card view writes is the id the join reads', () => {
