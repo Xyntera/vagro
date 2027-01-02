@@ -21,7 +21,7 @@ const files = readdirSync(dir).filter((f) => f.endsWith('.test.mjs'));
 
 /* THE TWO FILES STILL ON A TYPED PORT. They are named here rather than quietly skipped, so the list can only shrink: a NEW file
    that types a port fails this test, and so does either of these the moment it is converted (delete its line). */
-const KNOWN = new Set(['ping-rate.test.mjs', 'presence-counts.test.mjs', 'season.test.mjs']);
+const KNOWN = new Set(); /* #1664 empty: every file that started a server on a typed port now asks the kernel */
 
 const offences = [];
 for (const f of files) {

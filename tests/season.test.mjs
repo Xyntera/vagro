@@ -1,3 +1,4 @@
+import { freePort } from './support/port.mjs'; /* #1664 a port from the kernel */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -12,7 +13,8 @@ test('Season 1 ranks persist across cutoff, later awards and restarts', async t 
   const dir = await mkdtemp(join(tmpdir(), 'vagro-season-'));
   const data = join(dir, 'world.json'), clock = join(dir, 'clock.cjs');
   const cutoff = Date.parse('2027-01-01T00:00:00Z');
-  const base = 'http://127.0.0.1:8964';
+  const P = await freePort(); /* #1664 a port from the kernel: 8964 was social-retention's */
+  const base = 'http://127.0.0.1:' + P;
   const token = randomBytes(24).toString('hex');
   const joinedAt = '2026-12-01T00:00:00Z';
   /* #1581 the fixture names the city its player is in: kerala is not a city the client can build and the server no longer
@@ -42,7 +44,7 @@ test('Season 1 ranks persist across cutoff, later awards and restarts', async t 
       };`);
     child = spawn(process.execPath, ['--require', clock, 'server.js'], {
       cwd: new URL('../', import.meta.url), stdio: 'ignore',
-      env: { ...process.env, PORT: '8964', DATA_FILE: data, DATABASE_URL: '' }
+      env: { ...process.env, PORT: String(P), DATA_FILE: data, DATABASE_URL: '' }
     });
     for (let i = 0; i < 100; i++) {
       if (child.exitCode !== null) throw new Error('Season test server exited');
