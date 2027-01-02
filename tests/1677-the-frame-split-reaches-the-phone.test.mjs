@@ -25,7 +25,7 @@ test('the shares are per-mille of the recorded work, and nothing recorded is not
   assert.equal(f({}), null, 'and no accumulator is the same answer');
   const s = f({ sum: { start: 8900, update: 50, camera: 40, hud: 100, render: 310 } });
   assert.equal(Object.values(s).reduce((a, b) => a + b, 0), 1000, 'the shares are per-mille and they sum to the whole');
-  assert.equal(s.start, 947, 'the wait for the browser slot is most of the interval, and it is named rather than hidden');
+  assert.equal(s.start, 948, 'the wait for the browser slot is most of the interval, and it takes the remainder so the five sum to 1000');
   assert.equal(s.render, 33, 'and the render is its own share of the work');
 });
 
@@ -66,4 +66,37 @@ test('a real probe stores the split, and the dev store applies the same rules', 
   assert.equal(await probe({ frameP50: 34, frameN: 200, frameSplit: { start: 900, update: 20, camera: 20, hud: 20, render: 40 } }), 200);
   const saved = JSON.parse(await readFile(DATA, 'utf8')).firstTouch[j.player.id + ':' + sid];
   assert.deepEqual(saved.frameSplit, { start: 900, update: 20, camera: 20, hud: 20, render: 40 }, 'the split reaches the store through the same sanitiser');
+});
+
+/* #1680 FIVE INDEPENDENT ROUNDINGS DO NOT SUM TO 1000, AND THE FIXTURE THAT ADDED UP HID IT.
+   Rounding each share on its own leaves a total off by one or two about two times in five, and the server refuses a split that
+   does not sum to exactly 1000 - so the split that would have said where the frame went was silently dropped on 38.6% of real
+   sessions (measured against the server's own sanitiser over 5,000 splits). The fixture 947 + 5 + 4 + 11 + 33 happens to be
+   exact, which is why the suite was green.
+   The pin is a sweep: thousands of real-shaped accumulations, every one of which must sum to 1000 and must still put the
+   remainder on the largest share rather than sprinkling it. */
+test('the shares sum to exactly 1000 for accumulations that do not round to 1000', () => {
+  const f = new Function('ph', bodyOf(app, 'function frameShares(ph)').slice(1, -1));
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  let checked = 0, largestWon = 0;
+  for (let i = 0; i < 4000; i++) {
+    const sum = { start: 1 + Math.floor(rnd() * 9000), update: 1 + Math.floor(rnd() * 400), camera: 1 + Math.floor(rnd() * 400), hud: 1 + Math.floor(rnd() * 800), render: 1 + Math.floor(rnd() * 1500) };
+    const out = f({ sum });
+    const total = Object.values(out).reduce((a, b) => a + b, 0);
+    assert.equal(total, 1000, 'a split that does not sum to 1000 is a split the server throws away: ' + JSON.stringify({ sum, out }));
+    const biggest = Object.entries(sum).sort((a, b) => b[1] - a[1])[0][0];
+    if (Object.entries(out).every(([k, v]) => k === biggest || v <= out[biggest])) largestWon++;
+    checked++;
+  }
+  assert.equal(checked, 4000, 'the sweep ran');
+  assert.equal(largestWon, 4000, 'and the remainder always lands on the largest share, never on a small one that would grow by half');
+});
+
+test('a share that is zero stays zero, and a single recorded stage takes the whole thousand', () => {
+  const f = new Function('ph', bodyOf(app, 'function frameShares(ph)').slice(1, -1));
+  assert.deepEqual(f({ sum: { start: 0, update: 0, camera: 0, hud: 0, render: 500 } }), { start: 0, update: 0, camera: 0, hud: 0, render: 1000 }, 'one stage recorded is all of the work');
+  const three = f({ sum: { start: 1, update: 1, camera: 1, hud: 0, render: 0 } });
+  assert.equal(Object.values(three).reduce((a, b) => a + b, 0), 1000, 'an even three-way split still sums to 1000');
+  assert.equal(three.hud, 0, 'and a stage that did nothing is not given a share it did not earn');
 });

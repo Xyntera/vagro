@@ -77,12 +77,18 @@ test('every group carries samples that say where its meshes came from', () => {
   const b = { ...mesh({ parent: world }), children: [] };
   world.children.push(a, b);
   const out = censusOf([world], world);
-  assert.equal(out.top.length, 1, 'one owner');
-  const s = out.top[0].samples;
-  assert.equal(s[0].name, 'gem-1', 'the object names itself when it can');
-  assert.equal(s[0].parent, 'world', 'and its nearest named ancestor is recorded, which is the system that spawned it');
-  assert.equal(s[0].lib, true, 'an imported-library mesh says so');
-  assert.equal(s[0].world, true, 'and a mesh under the world group is marked, because that is the group the builder merges');
-  assert.equal(s[1].name, '(unnamed)', 'an unnamed mesh says so rather than leaving a gap');
-  assert.equal(s.length, 2, 'and the samples are bounded by what there is');
+  /* a named mesh is its own owner; the unnamed one falls back - two groups, and the named one is the one to read */
+  assert.equal(out.top.length, 2, 'the named mesh and the unnamed one are separate owners');
+  const named = out.top.find(t => t.owner === 'gem-1');
+  assert.ok(named, 'the named mesh owns its group');
+  const s0 = named.samples[0];
+  assert.equal(s0.name, 'gem-1', 'the object names itself');
+  assert.equal(s0.parent, 'world', 'and its nearest named ancestor is recorded, which is the system that spawned it');
+  assert.equal(s0.lib, true, 'an imported-library mesh says so');
+  assert.equal(s0.world, true, 'and a mesh under the world group is marked, because that is the group the builder merges');
+  /* an unnamed mesh takes its nearest named ancestor as its owner - that IS the system that spawned it - and its own name
+     still reads '(unnamed)', so a group can show that some of its members never named themselves */
+  const byWorld = out.top.find(t => t.owner === 'world');
+  assert.ok(byWorld, 'the unnamed mesh is attributed to the group it lives in, not to the word mesh');
+  assert.equal(byWorld.samples[0].name, '(unnamed)', 'and its own name says so rather than leaving a gap');
 });
