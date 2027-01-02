@@ -85,6 +85,8 @@ test('no funnel mark is started without being held', () => {
   const loose = sites.filter(s => !held(s.line)).map(s => s.n + ': ' + s.line.trim().slice(0, 100));
   assert.deepEqual(loose, [], 'a mark is started and not held, so a rejected write escapes any try/catch around it: ' + loose.join(' | '));
   assert.match(server, /const funnelWrites = \{ ok: 0, failed: 0, lastError: null, lastErrorAt: null \}/, 'the counter exists, and it keeps the error');
-  assert.match(server, /const shared = \{ build: BUILD_INFO[^\n]*funnelWrites/, 'and it is on the health body, both statuses');
+  /* #1689 the property, not the field order: this pinned 'build: BUILD_INFO' as the FIRST field of the shared body and broke when
+     an honest change put one in front of it. What matters is that the counter is inside the object both statuses are built from. */
+  assert.match(server, /const shared = \{[^;]*?funnelWrites/, 'and it is on the health body, both statuses');
   assert.ok(!/progressWrites/.test(server), 'and there is only one counter: a second one is a second place to forget to read');
 });

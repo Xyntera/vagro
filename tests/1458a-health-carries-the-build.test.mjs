@@ -69,7 +69,10 @@ const KEYS = ['builtFrom', 'builtAt', 'chunks', 'source', 'note'];
 /* the wiring: the field is in the object both statuses are built from, so a 503 carries it too */
 {
   const server = readFileSync(join(root, 'server.js'), 'utf8');
-  assert.match(server, /const shared = \{ build: BUILD_INFO,/, 'the build is in the shared body');
+  /* #1689 THE PROPERTY, NOT THE FIELD ORDER. This pinned the literal `{ build: BUILD_INFO,` and broke the moment an honest change
+     put a field in front of it - a pin on a string that says nothing about the property it was written for. What matters is that
+     the build is inside the shared object, wherever it sits in it. */
+  assert.match(server, /const shared = \{[^;]*?build: BUILD_INFO/, 'the build is in the shared body');
   assert.match(server, /const BUILD_INFO = require\('\.\/build-info\.js'\)\.readBuild\(\)/, 'read once at boot, from the shipped reader');
   const failing = server.slice(server.indexOf('if (!db.ok) {'), server.indexOf('if (!db.ok) {') + 400);
   assert.match(failing, /\.\.\.shared/, 'and the failing body spreads it rather than listing fields by hand');
