@@ -16,6 +16,21 @@
 | `load_tap_ms` | the player's own wait, tap to the first frame they could move, null if there was no trustworthy tap |
 | `load_tap_source` | who tapped: `input`, `input-late`, `boot-replay` or `synthetic`. `input-late` means the tap came after the card had already revealed, so the load is known and tap-to-playable is not (`load_tap_ms` null) |
 | `load_split` | jsonb: where that load's time went - `marks` (name, ms from the load's start) for `data`, the six loader stages and `built`, plus `frames`/`frameMs` and `tasks`/`taskMs` for the yields the build handed back. Null when the client sent none |
+| `hint_at_3s` | boolean: whether the game was showing the player **any guidance** three seconds into the session - the walk card on a phone, or the mission line, which every player gets on every device. `false` means nothing guidance-shaped was on screen at three seconds, which includes a player still on the join card; `null` means the client never reported it (an old bundle, or a session that ended before the three-second sample could be sent). **Its meaning changed on 2 Jan 2027**: see "`hint_at_3s` changed what it asks" below - before that date it sampled `#move-hint`, which is touch-gated, so on a desktop it read `false` for every session whatever the player saw |
+| `hint_at_10s` | boolean: the same question asked ten seconds into the session. `false` is a session on screen at ten seconds with no guidance; `null` is never reported, which is every session shorter than ten seconds |
+| `pointer_downs` | count of `pointerdown` events the page saw during the first ten seconds, capped at 100,000. `null` means never reported; `0` means reported and the pointer never went down, which is what a machine that only scrolls or only runs a script looks like |
+| `pointer_moves` | count of `pointermove` events over the same ten seconds, capped at 100,000, `null`/`0` as above. Read with `pointer_downs`: a view with neither is not a person looking at the card |
+| `pad_touches` | count of the times the player took the on-screen stick - the `pointerdown` on the canvas that opens it, counted where the stick is actually taken. `null` is never reported; `0` is a reported zero. A phone player who moved without ever touching the pad is normal (the stick opens where the thumb lands), so a `0` here is not evidence of no input; `pointer_downs` is the input count |
+| `tap_source` | text: who tapped Play - `input`, `input-late`, `boot-replay` or `synthetic`, the same four values as `load_tap_source` and read the same way. `null` means the probe ran before the tap source was known, not that there was no tap |
+| `first_collect_m` | whole metres from the session's **spawn point** to where the player stood when they picked up their first item, capped at 100,000. It is a distance from the spawn, not from the item, so a player who wandered and came back reads a small number. `null` means the session never collected anything or the spawn was not recorded - a `0` would claim they collected on the spot, which is a real reading and must not be confused with never collecting |
+| `hidden_count` | count of times the page went hidden (`visibilitychange` to hidden) during the session, cumulative, capped at 1,000. Written with `GREATEST`, so out-of-order pings never walk it back. `0` is a session that stayed in front; `null` is never reported. Read beside `hidden_ms` (time hidden, milliseconds, capped at 86,400,000) and `hidden_back_at` (when it last came back, `null` if it never did) |
+| `hidden_ms` | milliseconds the page spent hidden during the session, cumulative and `GREATEST`-written like `hidden_count`, capped at 86,400,000 (24 h). `0`/`null` as above. A session with a large `hidden_ms` is not a short session: its timing columns are wall-clock and include the time it was away |
+| `hidden_back_at` | timestamptz: when the page last came back from hidden. `null` means it never came back, which is the ordinary case for a session that ended in the background |
+| `last_screen` | text, cut to 40 characters: the last screen the client reported - the open panel's name, or `world` when no panel is open. It is a label the client sends, so an unknown label is a client's word, not a schema error. `null` means no ping carried one |
+| `frame_p50` | whole milliseconds: the median interval the browser actually delivered during the first ten seconds of play, capped at 2,000 (the same bound the loop drops at). `null` is a session that never drew a frame - never a `0`, which would read as a perfect one. Read it with `frame_n` |
+| `frame_p95` | whole milliseconds: the 95th-percentile interval over the same ten seconds, same cap and same `null` meaning |
+| `frame_n` | count of intervals in the frame sample, capped at 100,000. It is part of the reading, not a footnote: a p50 from four frames is not a claim about a session. `null` means no sample |
+| `frame_split` | jsonb: the share each stage of a frame took, in per-mille of the interval - `start`, `update`, `camera`, `hud`, `render`. The five must sum to 1,000 or it is not stored. `null` means no sample; a stage the game does not have is absent rather than `0` |
 
 Index: `(player_id, started_at)`. Retention: rows older than **30 days** are deleted, swept at most once an hour on insert.
 The funnel only needs recent sessions, so it does not keep history.
@@ -525,6 +540,27 @@ matching is built, keep it minimal and aggregate: one visit id on the view row a
 history, nothing that turns a funnel into a trail.
 
 This rides with #1424l rather than standing alone, on main's instruction, so the release manifest says why the doc moved.
+
+## `hint_at_3s` changed what it asks, 2 Jan 2027
+
+The column was added to answer one question - did the player see the prompt at three seconds - and it sampled `#move-hint`.
+That element is gated on touch, so on a desktop it was hidden by design and the column could only ever read `false`,
+whatever the player saw; ten of eleven real sessions had no reading at all and the only one that did was a desktop `false`.
+It was measuring a card that browser was never going to draw, which is the same defect as a counter that can only say zero.
+
+**From 2 Jan 2027 (`#1230`) it asks whether the game was showing the player any guidance**: the walk card on a phone, or the
+mission line, which every player gets on every device. Proven both ways on the same desktop twenty minutes apart - a session
+at 11:57:29Z read `false` with the mission line visibly on screen, and one at 12:07:50Z read `true` after the change.
+
+**What a reader must know before comparing dates.** Rows written before 2 Jan 2027 answer "was the touch-gated card on
+screen", and on any non-touch device that answer is `false` by construction. Rows from that date answer "was any guidance on
+screen", which is `true` for almost anyone at three seconds and `false` for anyone still on the join card. The two
+populations are not comparable, and neither is a claim about whether a player read anything: the mission line is on screen
+whether or not anyone looked at it.
+
+**The same rule, stated once**: a boolean on this table that can only ever take one value on a whole class of device is not a
+measurement. `pad_touches` was the other one - it counted pointerdowns on an element that is `pointer-events: none`, so it
+read `0` on every session until it was moved to where the stick is actually taken (`#1645`).
 
 ## What a session row is evidence of (1 Jan 2027)
 
