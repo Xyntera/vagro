@@ -80,8 +80,14 @@ const ranked = copy
   .map(a => ({ ...a, score: a.weight * 10 + Math.min(9, Math.floor(a.pat.length / 20)) }))
   .sort((x, y) => y.score - x.score);
 
+/* #1705 THE TOOL COUNTED ITS OWN ENVELOPE. Object.keys(checked).length read the record's five top-level keys - what, ran_at,
+   how, entries, debt - and printed "5 checked" against a file holding nine mutations, and the per-row lookup could never resolve,
+   so no row could ever show RED or GREEN. The same defect this tool exists to find, one level up. */
 let checked = {};
-try { checked = JSON.parse(readFileSync(join(root, 'ops/pin-audit-checked.json'), 'utf8')); } catch { checked = {}; }
+try {
+  const record = JSON.parse(readFileSync(join(root, 'ops/pin-audit-checked.json'), 'utf8'));
+  checked = (record && record.entries) || {};
+} catch { checked = {}; }
 
 if (json) {
   console.log(JSON.stringify({

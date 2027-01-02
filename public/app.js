@@ -324,7 +324,7 @@ async function recoverStaleSession() {
   sessionRecovery = (async () => {
     try {
       const district = COUNTRIES.some(c => c.id === acc.district) ? acc.district : 'none';
-      const r = await api('/join', { method: 'POST', body: JSON.stringify({ visit: (() => { try { return sessionStorage.getItem('lk.visit') || ''; } catch (e) { return ''; } })(), name: acc.name || 'Guest', district, adult: true, look: acc.look || {}, tz: -new Date().getTimezoneOffset(), ref: ((typeof document !== 'undefined' ? document.referrer : '') || _inviteRef || ''), invite: _inviteLinkCode || '', card: _cardRef || '' }) }); /* #516 the recovery join carries the code too, so an invite is not lost to a host that forgot the account */ /* #375 the player's own clock */ /* #446 where they came from, when the header did not carry it */
+      const r = await api('/join', { method: 'POST', body: JSON.stringify({ visit: (() => { try { return sessionStorage.getItem('lk.visit') || ''; } catch (e) { return ''; } })(), name: acc.name || 'Guest', district, adult: true, adultSource: 'recovery', look: acc.look || {}, tz: -new Date().getTimezoneOffset(), ref: ((typeof document !== 'undefined' ? document.referrer : '') || _inviteRef || ''), invite: _inviteLinkCode || '', card: _cardRef || '' }) }); /* #516 the recovery join carries the code too, so an invite is not lost to a host that forgot the account */ /* #375 the player's own clock */ /* #446 where they came from, when the header did not carry it */
       if (acc !== state.account) return false; // account changed while rejoining; leave the newer one alone
       state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district: r.player.district, look: r.player.look };
       state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */ /* #304 lifetime stamps, from the login payload */
@@ -7387,7 +7387,7 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
      since 1 Jan, 183 funnel rows, and 0 rows carrying a visit id - the drop from "saw the card" to "pressed Play" could not be
      computed at all, and the instrument looked like it was working. */
   const visitId = (() => { try { return sessionStorage.getItem('lk.visit') || ''; } catch (e) { return ''; } })();
-  const r = await api('/join', { method: 'POST', body: JSON.stringify({ visit: visitId, name, district, adult: !!(document.getElementById('ob-adult') || {}).checked, look, tz: -new Date().getTimezoneOffset(), ref: ((typeof document !== 'undefined' ? document.referrer : '') || _inviteRef || ''), invite: _inviteLinkCode || '', card: _cardRef || '' }) }); /* #375 */ /* #446 */ /* #516 the invite code travels in its own field so the server can rank a deliberate act above an accidental Referer */
+  const r = await api('/join', { method: 'POST', body: JSON.stringify({ visit: visitId, name, district, adult: !!(document.getElementById('ob-adult') || {}).checked, adultSource: 'card', look, tz: -new Date().getTimezoneOffset(), ref: ((typeof document !== 'undefined' ? document.referrer : '') || _inviteRef || ''), invite: _inviteLinkCode || '', card: _cardRef || '' }) }); /* #375 */ /* #446 */ /* #516 the invite code travels in its own field so the server can rank a deliberate act above an accidental Referer */
     state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district, look: r.player.look };
     state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */
     saveAccount();
