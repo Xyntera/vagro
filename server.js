@@ -767,7 +767,7 @@ async function initPostgres(databaseUrl) {
       const h = ipHash(String(ip || '')) || '';
       await pool.query('INSERT INTO join_refusals (reason, ip_hash) VALUES ($1, $2)', [String(reason).slice(0, 24), h]);
     },
-    async recordBootBeacon(kind, ua, detail, screen) {
+    async recordBootBeacon(kind, ua, detail, screen, sessionId, visitId) {
       await pool.query('INSERT INTO boot_beacons (kind, ua, detail, screen, session_id, visit_id) VALUES ($1,$2,$3,$4,$5,$6)', [String(kind).slice(0, 40), String(ua || '').slice(0, 200), String(detail || '').slice(0, 200), String(screen || '').slice(0, 20), String(sessionId || '').slice(0, 40) || null, String(visitId || '').slice(0, 40) || null]);
     },
     async recordJoinView(ua, referrer, rig, ip, visit) {
