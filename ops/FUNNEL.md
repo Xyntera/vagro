@@ -71,6 +71,14 @@ rather than flattened to a second; and a value the loop can send always fits. Be
 loop dropped only at 2,000, so the sessions this measures - the ones that stutter - were the ones the column could not express.
 A test reads both constants and fails if they ever disagree.
 
+**`frame_split` is the share each stage of a frame took, in per-mille, over the same ten seconds.** The five stages are `start`
+(the wait for the browser's next frame slot), `update` (the player step), `camera`, `hud` (the rest of the world and the HUD),
+and `render` (the draw submission). Shares rather than milliseconds, because absolute frame times are a property of the machine
+and the share is a property of the game: the only device that answers the question is the one that plays, so the sampler runs
+for every player during the probe window. The five must sum to 1000 or the split is not stored, and a phase the game does not
+have is dropped. Read `start` first - on a fast machine it is most of the interval, and it is the part the game is not
+responsible for; the shares of the remaining four are the game's own work.
+
 **`frame_n` is the size of the sample, and it belongs beside the percentiles**: a p50 from four frames is a device that had just
 started drawing, and a p50 from 900 is a device that ran the whole ten seconds. Read them together or the percentile is a claim
 about nothing. It is capped at 100,000 frames, which no ten-second window can reach.
