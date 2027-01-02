@@ -1047,12 +1047,18 @@ function armFirstTouchProbe() {
      middle of the screen. A measurement that cannot say yes is worse than no measurement, because it looks like a finding.
      What is true of a visible card, fixed or not: the hidden attribute is off, computed visibility is not hidden, and the box
      has real width. */
-  const hintShown = () => {
-    const el = moveHintEl();
+  /* #1692 WHAT THE COLUMN MEANS, NOW THAT THERE IS MORE THAN ONE PLACE GUIDANCE CAN BE.
+     hint_at_3s sampled #move-hint, and #move-hint is gated on touch - so on a desktop the element was hidden by design and the
+     column could only ever read false, whatever the player saw. Ten of eleven real sessions had no reading at all and the one that
+     did was a desktop false; the column was measuring a card that browser was never going to draw. It now asks whether the game
+     was SHOWING GUIDANCE: the walk card on a phone, or the mission line, which is the one piece of guidance every player gets on
+     every device. Same column, same question a reader would assume it asks. */
+  const visibleBox = (el) => {
     if (!el || el.hidden) return false;
     try { if (getComputedStyle(el).visibility === 'hidden') return false; } catch (e) { /* no style engine: fall through to the box */ }
     try { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; } catch (e) { return false; }
   };
+  const hintShown = () => visibleBox(moveHintEl()) || visibleBox(document.getElementById('mission-line'));
   /* #1632 THREE SECONDS, NOT THE FRAME ITSELF. The card is drawn on a frame after the player becomes playable, so a sample taken
      on that frame could not read true on any path - it read false for every player, including one who saw the card a moment
      later. Three seconds is long enough to see a prompt card and short enough that a late one is still a finding. */
@@ -1909,6 +1915,11 @@ function _fgTickStart() {
    it is not gated on touch, because a stranger on a laptop is as lost as a stranger on a phone.
    The words are the mission's own step, not a second description of it: the same missionStep() the pill and the cards read, so
    the line cannot drift from what the game actually wants. One job per step, and nothing at all when the step is done. */
+/* #1692 the line is read once, so it does not carry a parenthetical: "Stamp Gateway of India (Mumbai)" names the city in brackets
+   in a sentence that already appears inside the city. landmarkPlaceName cuts at the first comma; this cuts a trailing bracket. */
+function landmarkPlainName(name) {
+  return String(name == null ? '' : name).replace(/\s*\([^)]*\)\s*$/, '').trim();
+}
 function missionLineText(step, city, landmark) {
   if (step === 'stamp') {
     if (city === 'elysiumhub') return 'Stamp the spire';
@@ -1928,7 +1939,7 @@ function syncMissionLine() {
     if (state.stage !== 'play' || state.transit || state.panel !== 'none') { el.hidden = true; return; }
     if (state._nextThingUp) { el.hidden = true; return; } /* #1462 one line at a time: a card that is up owns the screen */
     const step = missionStep();
-    const text = missionLineText(step, state.city, landmarkPlaceName(LANDMARK_NAMES[state.city] || ''));
+    const text = missionLineText(step, state.city, landmarkPlainName(landmarkPlaceName(LANDMARK_NAMES[state.city] || '')));
     if (!text) { el.hidden = true; el.textContent = ''; return; }
     if (el.textContent !== text) el.textContent = text;
     el.hidden = false;
