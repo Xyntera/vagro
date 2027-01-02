@@ -17,6 +17,7 @@ try { window.__vagroStarted = true; } catch (e) { /* no window is not a reason t
    a slow page, no-boot with no booted is a bundle that never ran, and booted with no session row is a bundle that ran and a world
    that did not - which is the iOS case worth separating from the other two. */
 try { if (window.__vagroBootBeacon) window.__vagroBootBeacon('booted', 'module ran ' + Math.round((window.performance && performance.now ? performance.now() : 0)) + ' ms after navigation'); } catch (e) { /* a beacon never costs a boot */ }
+import { stepAir, jumpFrom, JUMP } from '/jump.js'; /* #1710 on-foot vertical traversal: the half of the jump that never existed */
 import { setCitySize } from '/cities.js'; /* #357 measurement hook: lets dev/city-size-probe.mjs ask for a bigger square. Nothing in play calls it. */
 import { createClipRecorder, pickClipMime } from '/cliprec.js';
 import { clearVehicleExit } from '/vehicle-exit.js';
@@ -4870,6 +4871,18 @@ function updatePlayer(dt) {
       if (player.gas < .2 && !state.gasLowToast) { state.gasLowToast = true; pushToast('Thrust gas low. Land soon, thrust is fading.', 'fly'); }
     } else { player.gas = Math.min(1, player.gas + FLY.refill * dt); if (player.gas > .5) state.gasLowToast = false; }
   }
+  /* #1710 THE PLAYER'S OWN FEET. Flight owns its vertical axis and keeps it, and a vehicle, a swim or a city crossing is not this
+     mechanic. On foot the height above the ground is integrated here: an impulse lifts the player, gravity brings them back, and
+     landing snaps to the ground rather than leaving the body below it. On flat ground with no jump this returns exactly what the
+     shipped step had - alt 0, vy 0, grounded - which is the property R1 rests on. */
+  if (!FLYK.has(player.vkind) && !player.vkind && !state._swim && !state.transit && !state.journey) {
+    if (player.vy == null) player.vy = 0;
+    if (player.grounded == null) player.grounded = true;
+    const air = stepAir({ alt: player.alt || 0, vy: player.vy }, dt);
+    player.alt = air.alt; player.vy = air.vy; player.grounded = air.grounded;
+  } else {
+    player.grounded = !(player.alt > .05);
+  }
   const flying = FLYK.has(player.vkind) && (player.alt || 0) > 1.5;
   // Dec 4 air-blockage rebuild: every collider has a blocking TOP (c.h, metres). Aircraft clear a
   // collider only by flying above its top - no more global 26 m fiction. Colliders whose builders
@@ -9210,7 +9223,20 @@ gamesWire();
   const wheelie = () => { if (!player || player.vkind !== 'bike' || !player.moving) return false; const t = performance.now(); if (t - (player._wheelAt || -9e3) < 1500) return true; player._wheelAt = t; chime([262, 392], .2, 'square'); return true; };
   const jb = $('btn-jump'); if (jb) { // #172 jump on press, and keep the press briefly if the player is still moving
     let pointerJump = false;
-    const requestJump = () => { if (worldInputOwned()) return; if (wheelie()) { state._jumpAt = 0; return; } state._jumpAt = performance.now(); flushJump(state._jumpAt); };
+    const requestJump = () => {
+      if (worldInputOwned()) return;
+      if (wheelie()) { state._jumpAt = 0; return; }
+      /* #1710 THE GESTURE NOW LIFTS THE PLAYER. The emote below is the animation that already shipped; this is the traversal it
+         never had. Only from the ground, only on foot, and never mid-air - jumpFrom refuses all three, so a double tap in the air
+         cannot stack height. */
+      try {
+        if (player && !player.vkind && !state._swim && !state.transit && !state.journey && player.grounded !== false) {
+          const vy = jumpFrom(player.grounded !== false);
+          if (vy) { player.vy = vy; player.alt = Math.max(player.alt || 0, 0); player.grounded = false; }
+        }
+      } catch (e) { /* the animation below must still play if the physics cannot */ }
+      state._jumpAt = performance.now(); flushJump(state._jumpAt);
+    };
     state._jump = requestJump; /* #1583e the menu entry and the pad swipe call the same action as this button, so a player who cannot make the gesture still jumps */
     jb.addEventListener('pointerdown', ev => { ev.preventDefault(); if ((ev.pointerType === 'mouse' && ev.button !== 0)) return; pointerJump = true; requestJump(); });
     const endPointerJump = () => { if (!pointerJump) return; setTimeout(() => { pointerJump = false; }, 0); }; // click follows pointerup in this task; the flag must still be set then
