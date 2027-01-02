@@ -1,5 +1,14 @@
 // Exact presence counting past the old 200-row cap: 250 recently-active players must be counted exactly.
-const B = 'http://localhost:8960'; let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
+import { freePort } from './support/port.mjs';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+/* #1664 a port from the kernel, and a store in its own temp directory: the data file is written below and read by the server, so the
+   two must be the same path - the first version of this changed one and not the other. */
+const P = await freePort();
+const DATA = path.join(mkdtempSync(path.join(tmpdir(), 'lk-pcount-')), 'world.json');
+process.on('exit', () => { try { rmSync(path.dirname(DATA), { recursive: true, force: true }); } catch {} });
+const B = 'http://localhost:' + P; let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 import { spawn } from 'child_process';
 import fs from 'fs';
 delete process.env.DATABASE_URL; /* #601 before any spawn in this file: a strip that runs after boot() is a strip that runs too late */
@@ -9,8 +18,8 @@ for (let i = 0; i < 150; i++) players['pc_k' + i] = { token: i === 0 ? 'tk-pcoun
 for (let i = 0; i < 80; i++) players['pc_t' + i] = { id: 'pc_t' + i, name: 'T' + i, district: 'none', city: 'tokyo', points: 0, look: {}, pos: null, lastSeen: now - 1000, createdAt: now };
 for (let i = 0; i < 20; i++) players['pc_n' + i] = { id: 'pc_n' + i, name: 'N' + i, district: 'none', points: 0, look: {}, pos: null, lastSeen: now - 1000, createdAt: now }; // no city -> kerala
 for (let i = 0; i < 5; i++) players['pc_s' + i] = { id: 'pc_s' + i, name: 'S' + i, district: 'none', city: 'tokyo', points: 0, look: {}, pos: null, lastSeen: now - 3600000, createdAt: now }; // stale
-fs.writeFileSync('/tmp/lk-pcount.json', JSON.stringify({ players, districts: {}, cities: {} }));
-const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: '8960', DATA_FILE: '/tmp/lk-pcount.json' }, stdio: 'ignore' });
+fs.writeFileSync(DATA, JSON.stringify({ players, districts: {}, cities: {} }));
+const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: String(P), DATA_FILE: DATA }, stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 
