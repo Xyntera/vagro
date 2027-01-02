@@ -5,8 +5,10 @@ import { trailBadge } from '/trail-art.js';
 import { seasonClock } from '/season-clock.js';
 import { founderCard, shareFounderCard } from '/founder-card.js';
 import { cameraFootprintFraction, footprintHolds } from '/camera-footprint.js';
-/* #1660 the beacon's twelve-second timer asks this: the module ran, so the page booted as far as the app is concerned. Set at the
-   top level, before anything that could throw, because the question is "did the bundle run at all" and not "did the world build". */
+/* #1660 the beacon's twelve-second timer asks this: the module ran, so the page booted as far as the app is concerned. It is set
+   immediately after the imports, which is as early as a module can run - an import that fails to load stops the module before this
+   line, and that case is the page's bundle-error, not a missing boot. The question is "did the bundle run at all", not "did the
+   world build". */
 try { window.__vagroStarted = true; } catch (e) { /* no window is not a reason to fail the module */ }
 import { setCitySize } from '/cities.js'; /* #357 measurement hook: lets dev/city-size-probe.mjs ask for a bigger square. Nothing in play calls it. */
 import { createClipRecorder, pickClipMime } from '/cliprec.js';
@@ -8211,6 +8213,11 @@ async function renderTravel() {
   } catch { liveStats=false;rows = Object.keys(CITY_DEFS).map(id => ({ id, name: CITY_DEFS[id].name, country: '', online: 0, points: 0 })); }
   if(seq!==travelSeq||state.panel!=='travel')return;
   rows = rows.filter(c => c.id !== 'kerala').sort((a, b) => a.name.localeCompare(b.name));
+  /* #1661 THE PANEL AND THE LANDING PAGE COUNT THE SAME WORLD IN TWO WORDS, AND BOTH ARE RIGHT. The panel lists every place you can
+     travel to - 40 of them, including the hub and the two anchored districts - and the landing page says how many of those are cities:
+     37. Someone can count the rows in this list, so the two numbers are stated here from their own sources instead of leaving a
+     contradiction for a player to find. */
+  { const sub = $('travel-sub'); if (sub) { const n = rows.length; sub.textContent = n + (n === 1 ? ' place' : ' places') + ' you can visit' + (n > CITY_COUNT ? ', ' + CITY_COUNT + ' of them cities.' : '.') + ' Pins mark every one.'; } }
   // map: land outlines only, pins only for places that are actually built
   const NS = 'http://www.w3.org/2000/svg', svg = $('world-map'); svg.innerHTML = '';
   const mk = (t, a, par) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); (par || svg).appendChild(e); return e; };
