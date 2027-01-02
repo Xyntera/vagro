@@ -64,7 +64,7 @@ its own locker and hook, and why a pad pointed at another pad's locker would dep
 
 | name | address | state | tx | block | notes |
 | --- | --- | --- | --- | --- | --- |
-| Vagro (VAGRO) | `0x5e8c57ab8dcd6aa95201e294853e8b718293e3a1` | LIVE | the owner's own deployment | - | the coin the strip and the launch link use; `chain-config.js` holds it once, in TOKEN_ADDRESS, and the launcher is built from it |
+| Vagro (VAGRO) | `0x5e8c57ab8dcd6aa95201e294853e8b718293e3a1` | LIVE | created inside a launcher call; no top-level transaction in its block names it | 80008676 | the coin the strip and the launch link use; `chain-config.js` holds it once, in TOKEN_ADDRESS, and the launcher is built from it. All 84 receipts in block 80,008,676 were fetched and none has this address as its `contractAddress`, so it was created by a call the launcher made, not by a transaction sent to it |
 
 ## Not ours - Uniswap v4 infrastructure on chain 196 that our pads point at
 
@@ -74,6 +74,15 @@ its own locker and hook, and why a pad pointed at another pad's locker would dep
 | StateView | `0x76Fd297e2D437cd7f76d50F01AfE6160f86e9990` | LIVE | third-party deployment | 46106407 | reads pool state |
 | Quoter | `0x8928074CA1b241D8Ec02815881c1Af11E8bC5219` | LIVE | third-party deployment | 46106405 | the /ember page's quotes |
 | Universal Router | `0x1cd182C94fcF42277B80DBB9060F88024809E61E` | LIVE | `0x61103ae5b7e3e5c5c6843e8bd98e839c0af4277640233107fb75925df6069d33` | 70914540 | swaps |
+
+## How the chain reads in this page were checked
+
+Every block in the tables above was found by binary-searching chain 196 for the first block where `eth_getCode` answers for the
+address, then matching that block's receipts for one whose `contractAddress` is the address - not copied from a broadcast file.
+
+The node has to be answering about the past for that to mean anything, so the search was controlled on a contract whose creation
+block the page already names: `TokenFactory` has no code at block 80,055,293 and 6,310 bytes at 80,055,294, which is the block in its
+row. A node answering about the present would return code at both, or at neither.
 
 ## What the game's own config names
 
