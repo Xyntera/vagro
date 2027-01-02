@@ -5567,7 +5567,19 @@ if (typeof location !== 'undefined' && /[?&]perf=1/.test(location.search)) {
   perfEl = document.createElement('div');
   perfEl.style.cssText = 'position:absolute;top:44px;left:8px;z-index:40;background:rgba(11,51,44,.9);color:#f4eed6;font:12px/1.5 monospace;padding:6px 10px;border-radius:8px;pointer-events:none;white-space:pre';
   document.body.appendChild(perfEl);
+  _ph.on = true; /* #1675 the phase split rides the same flag as the overlay: a measurement nobody asked for costs nothing */
 }
+/* #1675 WHERE A FRAME'S TIME GOES, AS SHARES RATHER THAN MILLISECONDS. A frame's absolute cost on any one machine says nothing
+   about a phone, but the SHARE each stage takes survives a slow or throttled box, so the split is what a fix can be aimed with.
+   Off unless the page is opened with ?perf=1, where the overlay already lives: in play it costs one boolean read per stage.
+   'idle' is the gap between the end of one frame's render and the start of the next frame's work, which is the part of the
+   interval the game is not responsible for - without it the shares of the work would not add up to the frame. */
+const _ph = { on: false, last: 0, n: 0, sum: {} };
+function phMark(k) {
+  if (!_ph.on) return;
+  try { const now = performance.now(); if (_ph.last) _ph.sum[k] = (_ph.sum[k] || 0) + (now - _ph.last); _ph.last = now; } catch (e) { /* measurement only */ }
+}
+try { if (typeof window !== 'undefined') window.__framePhases = _ph; } catch (e) { /* measurement only */ }
 let aqAcc = 0, aqN = 0, aqLast = 0, aqSlow = 0;
 function autoQuality(t) { /* auto quality: if 3 straight 2s windows run under 30fps, lower the render scale one step (never below 1, never raised again this session, so it cannot flip-flop). Only on the 'auto' setting. */
   if (document.hidden || state.transit) { aqLast = 0; return; }
@@ -5963,8 +5975,10 @@ function loop(t) {
      that eases on another clock looks like a shake. */
   const dtRaw = Math.min(.25, (t - lastT) / 1000 || .016), dt = Math.min(.05, dtRaw); lastT = t;
   if(state._cityBusy||state.graphicsDown||renderer.getContext().isContextLost())return;
+  phMark('start');
   perfTick(t);
-  { const n = Math.min(3, Math.ceil(dt / .02)), h = dt / n; for (let i = 0; i < n; i++) updatePlayer(h); } /* slow frames (under 50fps) are split into equal sub-steps of at most 20ms, so a hitch cannot make a vehicle tunnel or turn differently than at full speed; 60fps+ frames stay a single step (no judder) */
+  { const n = Math.min(3, Math.ceil(dt / .02)), h = dt / n; for (let i = 0; i < n; i++) updatePlayer(h); }
+  phMark('update'); /* slow frames (under 50fps) are split into equal sub-steps of at most 20ms, so a hitch cannot make a vehicle tunnel or turn differently than at full speed; 60fps+ frames stay a single step (no judder) */
   /* #392 the card must show the place the player will actually stand in. Before this the pre-reveal player sat at a
      placeholder (-18, -105) while play starts them at the city's spawn (0, -17 in the hub) - twenty-odd metres away, in a
      spot where the camera sees a wall and a slab of sky, so the card previewed a place nobody ever occupies. The moment the
@@ -5984,7 +5998,7 @@ function loop(t) {
       player.x = sp[0]; player.z = sp[1]; if (player.group) player.group.position.set(sp[0], worldData.groundY(sp[0], sp[1]), sp[1]);
       cam.target.set(sp[0], worldData.groundY(sp[0], sp[1]) + 1.55, sp[1]); } catch (e) { /* the card still works without it */ }
   }
-  updateCamera(dt); /* #1510 ONE CLOCK. See the note beside dt above: the camera used the raw frame time while the player used a value capped at 0.05 s, so on a hitching phone the two advanced by different amounts every frame and the relative motion between them is what a player describes as shaking. */
+  updateCamera(dt); phMark('camera'); /* #1510 ONE CLOCK. See the note beside dt above: the camera used the raw frame time while the player used a value capped at 0.05 s, so on a hitching phone the two advanced by different amounts every frame and the relative motion between them is what a player describes as shaking. */
     updateBalls(dt); // 118v
     updateWaves(dt); // 118x
     updateBoatWake(dt); // #16
@@ -6313,7 +6327,10 @@ function camGuard() {
   }
   camera.position.set(t.x + (p.x - t.x) * .15, t.y + (p.y - t.y) * .15, t.z + (p.z - t.z) * .15);
 }
+  phMark('hud');
   renderer.render(scene, camera);
+  phMark('render');
+  if (_ph.on) _ph.n++;
   if (state._snapCb) { const cb = state._snapCb; state._snapCb = null; try { renderer.domElement.toBlob(cb, 'image/png'); } catch { cb(null); } } /* photo mode: read the canvas in the same task as the render, no preserveDrawingBuffer needed */
 }
 
