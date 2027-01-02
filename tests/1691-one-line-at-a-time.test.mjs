@@ -40,6 +40,6 @@ test('the collect chip appears only when a target is close', () => {
   assert.equal(rule(120), false);
   assert.equal(rule(NaN), false, 'a distance that cannot be read is not a reason to show it');
   assert.equal(rule(12, 10), false, 'the limit is an argument, not a constant buried in the rule');
-  assert.match(app, /if \(nearM !== null && !chipWithin\(nearM\)\) \{ el\.hidden = true; return; \}/, 'the collect step hides a far chip rather than showing a distance nobody needs');
+  assert.match(app, /if \(nearM === null \|\| !chipWithin\(nearM\)\) \{ el\.hidden = true; return; \}/, 'the collect step hides the chip when the target is far AND when there is no target at all - a count with no distance is the second voice the mission line already covers');
   assert.match(app, /const nearM = \(near && player\) \? Math\.hypot\(player\.x - near\.x, player\.z - near\.z\) : null/, 'and the distance is the one to the target the step names, not to some other pickup');
 });

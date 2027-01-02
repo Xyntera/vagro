@@ -2360,7 +2360,9 @@ function syncDailyLine() {
          actually close - the chip names the thing and the distance, which is exactly what a player needs once there is something
          to hunt and noise before that. 25 m is roughly where the thing is visible on screen. */
       const nearM = (near && player) ? Math.hypot(player.x - near.x, player.z - near.z) : null;
-      if (nearM !== null && !chipWithin(nearM)) { el.hidden = true; return; }
+      /* no target at all is the same answer as a target that is far: the mission line is already saying "collect what is nearby",
+         and a chip with a count and no distance is the second voice. */
+      if (nearM === null || !chipWithin(nearM)) { el.hidden = true; return; }
       const collectLabel = (have === 0 && near && near.type) ? 'Collect ' + itemLabel(near.type) : 'Collect items';
       if (dl && dl.textContent !== collectLabel) dl.textContent = collectLabel;
       const cntTxt = collectCountText(have, cg ? cg[2] : 5);
