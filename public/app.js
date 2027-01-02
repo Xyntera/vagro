@@ -5703,7 +5703,27 @@ function drawCensus() {
       groups.set(k, (groups.get(k) || 0) + 1);
     });
   } catch (e) { return { error: String((e && e.message) || e).slice(0, 120) }; }
-  const top = [...groups.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([owner, count]) => ({ owner, count }));
+  /* #1679 A COUNT DOES NOT SAY WHETHER A GROUP CAN BE MERGED. The next question per group is whether its meshes are static, and
+     that is not visible from a number: a merged geometry loses its per-object transform and its own frustum test, so a group of
+     moving props that gets merged either stops moving or is drawn in every frame. Each group therefore carries up to three
+     samples - the object's name, its nearest named ancestor, whether it came from the imported library, and whether it lives
+     under the world group (the one the builder merges) - so the answer is read rather than assumed. */
+  const inWorld = (o) => { try { const w = worldData && worldData.group; for (let n = o; n; n = n.parent) if (n === w) return true; } catch (e) { /* no world: not under it */ } return false; };
+  const samples = new Map();
+  try {
+    scene.traverse((o) => {
+      if (!o || !o.isMesh) return;
+      const k = ownerOf(o);
+      const list = samples.get(k) || [];
+      if (list.length < 3) {
+        let parentName = '';
+        for (let n = o.parent, hops = 0; n && hops < 6; n = n.parent, hops++) if (n.name) { parentName = n.name; break; }
+        list.push({ name: o.name || '(unnamed)', parent: parentName || '(none)', lib: !!(o.userData && o.userData.asset), world: inWorld(o) });
+        samples.set(k, list);
+      }
+    });
+  } catch (e) { /* the samples are a bonus: the counts above are the measurement */ }
+  const top = [...groups.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([owner, count]) => ({ owner, count, samples: samples.get(owner) || [] }));
   return { meshes, distinctOwners: groups.size, hidden, noCull, instanced, offLayer: layers, top };
 }
 try { if (typeof window !== 'undefined' && perfEl) window.__drawCensus = drawCensus; } catch (e) { /* measurement only */ }

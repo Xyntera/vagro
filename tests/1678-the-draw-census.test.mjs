@@ -65,3 +65,23 @@ test('the census exists only where the overlay does', () => {
   assert.ok(/if \(typeof window !== 'undefined' && perfEl\) window\.__drawCensus = drawCensus;/.test(app),
     'it is exposed only when the perf overlay is on, because it walks the whole scene');
 });
+
+/* #1679 A COUNT DOES NOT SAY WHETHER A GROUP CAN BE MERGED.
+   A merged geometry loses its per-object transform and its own frustum test, so the next question per group is whether its
+   meshes are static - and that has to be read, not assumed. Each group carries samples: the object's name, its nearest named
+   ancestor, whether it came from the imported library, and whether it lives under the world group the builder merges. */
+test('every group carries samples that say where its meshes came from', () => {
+  const world = { name: 'world', parent: null, children: [] };
+  const a = { ...mesh({ name: 'gem-1' }), parent: world, children: [], userData: { asset: { id: 'x' } } };
+  const b = { ...mesh({ parent: world }), children: [] };
+  world.children.push(a, b);
+  const out = censusOf([world]);
+  assert.equal(out.top.length, 1, 'one owner');
+  const s = out.top[0].samples;
+  assert.equal(s[0].name, 'gem-1', 'the object names itself when it can');
+  assert.equal(s[0].parent, 'world', 'and its nearest named ancestor is recorded, which is the system that spawned it');
+  assert.equal(s[0].lib, true, 'an imported-library mesh says so');
+  assert.equal(s[0].world, true, 'and a mesh under the world group is marked, because that is the group the builder merges');
+  assert.equal(s[1].name, '(unnamed)', 'an unnamed mesh says so rather than leaving a gap');
+  assert.equal(s.length, 2, 'and the samples are bounded by what there is');
+});
