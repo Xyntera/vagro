@@ -181,7 +181,7 @@ import { moveHintLook, walkTip, canvasLabel } from '/lefty-hints.js';
 import { passportKeepLine as passportKeep } from '/passport-copy.js'; /* #1613 the keep-line decision, importable by a test */
 import { rememberLine } from '/remember-line.js'; /* #299 the one source of the line a first session ends on */ /* #238 every movement hint says the side the controls are really on */
 /* Vagro - Three.js client for the world, wired to this app's own /api. */
-import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry, CustomBlending, MaxEquation, OneFactor} from '/vendor/three.module.js';
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry, CustomBlending, MaxEquation, OneFactor, Cache} from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE, dedupeMaterials } from '/world.js';
 import { createRecoveryNotice } from '/graphics-recovery.js';
 import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES, cityAmbienceKind, loadCities, prefetchCities, SPAWN_FRAMING } from '/cities-lazy.js'; /* #205: the city data now arrives after the join card paints - await loadCities() before reading any of it */
@@ -5723,9 +5723,25 @@ async function mountLibraryArt(world, city) {
     const manifest = await fetchManifest();
     const plan = forCity(planLibrary(manifest), city);
     const { GLTFLoader } = await loadChunk(import('/vendor/GLTFLoader.js')); /* #252 a stale chunk says the world updated */
+    /* #1669 THE SAME TEXTURE IS NOT FETCHED ONCE PER PROP. Measured on a cold load of the hub: city-kit-roads__colormap.png was
+       requested five times and the city-builder texture four times inside one build, because every prop is its own glTF and each
+       one names the shared atlas again. The bytes come from the HTTP cache in 2 ms, but each repeat is a decode and a GPU upload
+       for a texture the previous prop already has, and it happens inside the window the player is waiting in. three's Cache is
+       off by default; on, ImageLoader returns the image the earlier prop already loaded. It is cleared after the batch rather
+       than left on for the session, because what this needs is sharing inside one build, not a second copy of every buffer the
+       player has ever seen held in memory. */
+    const _cacheWas = Cache.enabled;
+    Cache.enabled = true;
     const gl = new GLTFLoader();
     const loadModel = url => new Promise((res, rej) => gl.load(url, g => res(g.scene), undefined, rej));
-    const { models, failed } = await loadRecords(plan.slice, loadModel);
+    let _models = null, _failed = null;
+    try {
+      const r = await loadRecords(plan.slice, loadModel);
+      _models = r.models; _failed = r.failed;
+    } finally {
+      Cache.clear(); Cache.enabled = _cacheWas;
+    }
+    const models = _models || [], failed = _failed || [];
     if (gen !== _libGen) return; /* the player left this city while the slice was in flight */
     /* the object that comes back from the dusk grade is not the world the builder made, and it has no .add: place into the
        scene, which is where a world lives anyway, and take the ground from whichever of the two still answers */
@@ -5851,6 +5867,31 @@ function fadeSelf(dt) {
   for (const [o, n] of fadeState.nodes) { n.position.copy(o.position); n.quaternion.copy(o.quaternion); n.scale.copy(o.scale); if (n.visible !== o.visible) n.visible = o.visible; }
 }
 
+/* #1668 THE SPLIT AS THE SAMPLE CARRIES IT: the marks as offsets from the load's own start, plus the yield totals, capped so a
+   payload that rides a funnel write can never grow into the write. A load with no timeline (a build that failed before the
+   builder, or a page that predates this) returns null and the sample is exactly what it was - the split is an addition, never a
+   precondition, because a measurement that can stop the measurement is worse than none. */
+function loadSplit() {
+  try {
+    const tl = window.__loadTimeline;
+    if (!tl || !Array.isArray(tl.marks) || !tl.marks.length) return null;
+    const t0 = Number(tl.t0) || 0;
+    const marks = tl.marks.slice(0, 24).map(m => ({ p: String(m.p || '').slice(0, 24), at: Math.max(0, Math.min(600000, Math.round(Number(m.at) - t0))) }));
+    /* #1669 how many prop assets this load actually asked for, counted by the browser rather than by the code that fetches
+       them: the duplicate-texture fix is only proved by this number falling on a real load, so it belongs in the split. */
+    let assets = 0, assetBytes = 0;
+    try {
+      for (const r of performance.getEntriesByType('resource')) {
+        if (!/\.(glb|gltf|png|jpg|jpeg|webp|ktx2)$/i.test(r.name)) continue;
+        if (r.startTime < (Number(tl.t0) || 0)) continue;
+        assets++; assetBytes += r.encodedBodySize || 0;
+      }
+    } catch (e) { /* measurement only */ }
+    return { marks, frames: Math.min(100000, tl.frames || 0), frameMs: Math.min(600000, Math.round(tl.frameMs || 0)),
+             tasks: Math.min(100000, tl.tasks || 0), taskMs: Math.min(600000, Math.round(tl.taskMs || 0)),
+             assets: Math.min(100000, assets), assetBytes: Math.min(60000000, assetBytes) };
+  } catch (e) { return null; }
+}
 function loop(t) {
   requestAnimationFrame(loop);
   if (state._cityReveal && state._cityReveal === cityLoadGen) {
@@ -5864,8 +5905,9 @@ function loop(t) {
          instead of dying with the tab. First sample of the session wins, which is the load the player actually waited for. */
       /* #373 keep the first USABLE sample, never replace it: a travel-triggered city load has no tap, so its sample has no
          source and the server can never store it - letting that one overwrite a good sample would lose the session's number. */
+      try { if (window.__loadTimeline && window.__loadTimeline.marks.length < 24) window.__loadTimeline.marks.push({ p: 'reveal', at: Math.round(performance.now()) }); } catch (e) { /* measurement only */ }
       try {
-        const next = { city: mark.id, ms: Math.round(mark.tPlay - mark.t0), tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null };
+        const next = { city: mark.id, ms: Math.round(mark.tPlay - mark.t0), tapMs: mark.tTap ? Math.round(mark.tPlay - mark.tTap) : null, tapSource: mark.tapSource || null, split: loadSplit() };
         const usable = next.tapSource === 'input' || next.tapSource === 'input-late' || next.tapSource === 'synthetic' || next.tapSource === 'boot-replay';
         if (!state._loadSample || (usable && !state._loadSampleUsable)) { state._loadSample = next; state._loadSampleUsable = usable; }
       } catch (e) { /* measurement only */ }
@@ -7624,7 +7666,7 @@ function noteTap(ev) {
       const m = state._cityLoadMark;
       if (m && m.gen === cityLoadGen && m.tPlay && !m.tapSource) { m.tapSource = 'input-late'; m.tTap = null; }
       if (state._loadSample && !state._loadSampleUsable && m && state._loadSample.city === m.id) {
-        state._loadSample = { city: state._loadSample.city, ms: state._loadSample.ms, tapMs: null, tapSource: 'input-late' };
+        state._loadSample = { city: state._loadSample.city, ms: state._loadSample.ms, tapMs: null, tapSource: 'input-late', split: state._loadSample.split || loadSplit() };
         state._loadSampleUsable = true;
         /* the unusable sample may already have been answered 'rejected' before this tap arrived, and a conclusive answer sets the
            same handled flag a stored sample sets; the upgraded sample has never been sent, so the flag goes with it */
@@ -7651,6 +7693,10 @@ function loadCity(id, opts) {
   const gen = ++cityLoadGen;
   state._cityBusy = true;
   state._cityLoadMark = { id, t0: performance.now(), tPlay: 0, gen, tTap: state._tapT || null, tapSource: state._tapSource || null };
+  /* #1668 the load's timeline starts here and not inside the builder: the city-data fetch and the paint before it are part of
+     what the player waits for, and a split that began at the builder would hide exactly the network phase on a phone. The
+     builder appends its beats to this same object, so every mark shares one clock and one origin. */
+  try { window.__loadTimeline = { t0: Math.round(performance.now()), marks: [] }; } catch (e) { /* measurement only */ }
   state._tapT = null; state._tapSource = null; /* the tap belongs to one load */
   window.__cityLoadMark = state._cityLoadMark;
   const job = cityLoadTail.then(() => (gen === cityLoadGen ? loadCityBody(id, gen, opts) : false));
@@ -7688,6 +7734,9 @@ async function loadCityBody(id, gen, opts) {
   try {
     await cityLoadPaint(true);
     await loadCities(); /* #205: the loading bar is already on screen, so the city data finishes arriving behind it rather than stalling the join with no feedback */
+    /* #1668 the first boundary after the load's own start: everything before it is the data arriving, everything after it is
+       the builder. Without this mark the split cannot tell a slow network from a slow build. */
+    try { if (window.__loadTimeline && window.__loadTimeline.marks.length < 24) window.__loadTimeline.marks.push({ p: 'data', at: Math.round(performance.now()) }); } catch (e) { /* measurement only */ }
   } catch (err) {
     recordBuildFailure(err, id, 'loadCityData');
     state._cityBusy = false; state._cityReveal = 0;
