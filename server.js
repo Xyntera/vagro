@@ -419,6 +419,11 @@ async function initPostgres(databaseUrl) {
   /* #1660 one row per failed boot: what failed, the user agent, and nothing personal. No player id and no address - a page that
      never started has no player, and the point is to learn which kind of failure iOS hits, not who hit it. */
   await pool.query(`CREATE TABLE IF NOT EXISTS boot_beacons (id bigserial primary key, at timestamptz not null default now(), kind text not null, ua text, detail text, screen text)`);
+  /* #1714 A BEACON COULD NOT SAY WHETHER IT WAS OURS. On 3 Jan twenty boot beacons arrived from a Linux desktop Chrome that booted
+     cleanly and never joined, and nothing in the row could tell a person from a probe - the same gap that let rigs count as people
+     in the join table until #1424y. The marker the rigs already send on every join is read here too, so a check that looks at the
+     real page can say so itself. */
+  await pool.query(`ALTER TABLE boot_beacons ADD COLUMN IF NOT EXISTS marked boolean`);
   /* #1661 THE ONLY TABLE A STRANGER CAN WRITE TO IS THE ONLY ONE THAT WOULD GROW FOR EVER. The rate limit bounds the RATE (30 posts
      per address per 5 minutes) and says nothing about the total, so without a sweep the table's size is the number of addresses that
      ever visited times what each one could post times every day since - unbounded in the direction that ends in a disk alarm. It
@@ -782,8 +787,8 @@ async function initPostgres(databaseUrl) {
       const h = ipHash(String(ip || '')) || '';
       await pool.query('INSERT INTO join_refusals (reason, ip_hash) VALUES ($1, $2)', [String(reason).slice(0, 24), h]);
     },
-    async recordBootBeacon(kind, ua, detail, screen, sessionId, visitId) {
-      await pool.query('INSERT INTO boot_beacons (kind, ua, detail, screen, session_id, visit_id) VALUES ($1,$2,$3,$4,$5,$6)', [String(kind).slice(0, 40), String(ua || '').slice(0, 200), String(detail || '').slice(0, 200), String(screen || '').slice(0, 20), String(sessionId || '').slice(0, 40) || null, String(visitId || '').slice(0, 40) || null]);
+    async recordBootBeacon(kind, ua, detail, screen, sessionId, visitId, marked) {
+      await pool.query('INSERT INTO boot_beacons (kind, ua, detail, screen, session_id, visit_id, marked) VALUES ($1,$2,$3,$4,$5,$6,$7)', [String(kind).slice(0, 40), String(ua || '').slice(0, 200), String(detail || '').slice(0, 200), String(screen || '').slice(0, 20), String(sessionId || '').slice(0, 40) || null, String(visitId || '').slice(0, 40) || null, !!marked]);
     },
     async recordJoinView(ua, referrer, rig, ip, visit) {
       const h = ipHash(String(ip || '')) || ''; /* #1459 the same definition as recordJoinRefusal and players.ip_hash */
@@ -1600,7 +1605,7 @@ function initJson(file) {
     kind: 'json-file (development only - not durable on Heroku)',
     async getPlayer(id) { return data.players[id] || null; },
     async recordJoinRefusal(reason, ip) { (data.joinRefusals = data.joinRefusals || []).push({ at: Date.now(), reason, ip: String(ip || '').slice(0, 40) }); if (data.joinRefusals.length > 5000) data.joinRefusals.shift(); },
-    async recordBootBeacon(kind, ua, detail, screen, sessionId, visitId) { (data.bootBeacons = data.bootBeacons || []).push({ at: Date.now(), kind, ua: String(ua || '').slice(0, 200), detail: String(detail || '').slice(0, 200), screen: String(screen || '').slice(0, 20), session: String(sessionId || '').slice(0, 40) || null, visit: String(visitId || '').slice(0, 40) || null }); if (data.bootBeacons.length > 2000) data.bootBeacons.shift(); },
+    async recordBootBeacon(kind, ua, detail, screen, sessionId, visitId, marked) { (data.bootBeacons = data.bootBeacons || []).push({ marked: !!marked, at: Date.now(), kind, ua: String(ua || '').slice(0, 200), detail: String(detail || '').slice(0, 200), screen: String(screen || '').slice(0, 20), session: String(sessionId || '').slice(0, 40) || null, visit: String(visitId || '').slice(0, 40) || null }); if (data.bootBeacons.length > 2000) data.bootBeacons.shift(); },
     async recordJoinView() {}, /* #1424j the pre-Play event is a Postgres-only record; the json-file store is development only */
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz(id, off) { const p = data.players[id]; if (p) { p.tzOffset = Number(off) || 0; save(); } } /* #1496 the dev store records the offset, so a route test can see the day move */, /* #304 */
@@ -4369,8 +4374,11 @@ async function bootBeaconHealth() {
   try {
     c = await store.sweepClient();
     const r = await c.query("select kind, count(*)::int n from boot_beacons where at > now() - interval '24 hours' group by 1 order by n desc");
-    const last = await c.query('select at, kind, ua, detail, session_id, visit_id from boot_beacons order by at desc limit 1');
-    return { last24h: r.rows.reduce((a, x) => a + x.n, 0), byKind: Object.fromEntries(r.rows.map((x) => [x.kind, x.n])), newest: last.rows[0] || null, writes: bootBeaconWrites };
+    /* #1714 how many of them were ours: a beacon that cannot say so makes a probe look like a person, which is the question that
+       cost a night of guessing on 3 Jan. */
+    const m = await c.query("select count(*)::int as marked, count(*) filter (where marked is not true)::int as unmarked from boot_beacons where at > now() - interval '24 hours'");
+    const last = await c.query('select at, kind, ua, detail, session_id, visit_id, marked from boot_beacons order by at desc limit 1');
+    return { last24h: r.rows.reduce((a, x) => a + x.n, 0), byKind: Object.fromEntries(r.rows.map((x) => [x.kind, x.n])), marked24h: (m.rows[0] && m.rows[0].marked) || 0, unmarked24h: (m.rows[0] && m.rows[0].unmarked) || 0, newest: last.rows[0] || null, writes: bootBeaconWrites };
   } catch (e) {
     return { error: 'unreadable', detail: dbErrorCode(e), writes: bootBeaconWrites };
   } finally { try { if (c) c.release(); } catch { /* a released client is not an error */ } }
@@ -4401,7 +4409,8 @@ async function durablePath(name, mem) {
     const screen = String((b && b.screen) || '').slice(0, 20);
     const sessionId = String((b && b.session) || '').replace(/[^a-z0-9]/gi, '').slice(0, 40);
     const visitId = String((b && b.visit) || '').replace(/[^a-z0-9.\-]/gi, '').slice(0, 40);
-    store.recordBootBeacon(kind, ua, detail, screen, sessionId, visitId).then(() => { bootBeaconWrites.ok++; }).catch((err) => { bootBeaconWrites.failed++; bootBeaconWrites.lastError = String(describe(err)).slice(0, 160); });
+    const beaconMarked = markerFor(req.headers['x-vagro-test'], ua, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest;
+    store.recordBootBeacon(kind, ua, detail, screen, sessionId, visitId, beaconMarked).then(() => { bootBeaconWrites.ok++; }).catch((err) => { bootBeaconWrites.failed++; bootBeaconWrites.lastError = String(describe(err)).slice(0, 160); });
     return send(res, 200, { ok: true, recorded: true });
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
