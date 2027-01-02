@@ -30,6 +30,8 @@ function airTimeFrom(fromAlt) {
   return t;
 }
 function peakFrom(fromAlt) {
+  /* `alt` is height above the surface under the player, which is what stepAir integrates - NOT absolute height. So the peak is
+     always relative to the floor the player left, and the hole's depth is compared against it rather than folded into it. */
   let s = { alt: Number(fromAlt) || 0, vy: jumpFrom(true) }, p = 0;
   for (let i = 0; i < 4000; i++) { s = stepAir(s, SUBSTEP); p = Math.max(p, s.alt); if (s.grounded) break; }
   return p;
@@ -148,7 +150,34 @@ function buildChapterArea() {
   };
 }
 
+
+/* THE FLOOR UNDER A POINT: what the player step needs to know to stand, fall and land in this area.
+
+   The open world's ground is flat at y = 0 everywhere, so its player step has no need for this. The chapter is the first place
+   where the surface under the player changes, and it changes three ways: a hole (below zero), a ramp inside the hole (a slope back
+   up), and the two platforms (above zero). Returning null outside the strip keeps the answer honest: there is no chapter floor out
+   there, and a caller that gets null must not treat it as ground level. */
+function floorAt(x, z) {
+  const px = Number(x), pz = Number(z);
+  if (!Number.isFinite(px) || !Number.isFinite(pz)) return null;
+  if (px < 0 || px > AREA.length || Math.abs(pz) > HALF) return null;
+  /* the platforms are tested FIRST, because the pillar stands inside the wide hole: a point on the pillar is 1.5 m up, not the
+     hole floor 4 m below it, and asking the hole first would put a player standing on the pillar inside the ground. */
+  for (const p of platforms()) if (px >= p.x0 && px <= p.x1 && pz >= p.z0 && pz <= p.z1) return p.top;
+  for (const h of holes()) {
+    if (px >= h.x0 && px <= h.x1) {
+      const r = ramps().find(q => q.hole === h.id);
+      if (r && pz >= r.zFrom && pz <= r.zTo) {
+        const t = (pz - r.zFrom) / (r.zTo - r.zFrom);
+        return +(-h.depth + t * (AREA.ground + h.depth)).toFixed(4);
+      }
+      return -h.depth;
+    }
+  }
+  return AREA.ground;
+}
+
 module.exports = {
   SPEED, SUBSTEP, AREA, HOLE_DEPTH, RAMP_RUN, LEDGE, GAP1, GAP2, PILLAR, BODY, SIGHT_MAX,
-  airTimeFrom, peakFrom, reach, crosses, collectibles, holes, gap1Width, gap2Width, chainVisible, dropVisible, sight, buildChapterArea, groundQuads, ramps, platforms, placements
+  airTimeFrom, peakFrom, reach, crosses, collectibles, holes, gap1Width, gap2Width, chainVisible, dropVisible, sight, floorAt, buildChapterArea, groundQuads, ramps, platforms, placements
 };
