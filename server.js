@@ -423,6 +423,9 @@ async function initPostgres(databaseUrl) {
      ever visited times what each one could post times every day since - unbounded in the direction that ends in a disk alarm. It
      gets the same 30-day retention as the funnel, in the same sweep, and an index on the column the health read groups by: that read
      was a group-by over an unindexed table that grows with every failed boot. */
+  /* #1687 the beacon carries the same keys the funnel and the pre-Play counter use, so the three can be joined on a key rather than
+     compared by timestamp and user agent - which is how four unexplained rows had to be investigated today. */
+  await pool.query(`ALTER TABLE boot_beacons ADD COLUMN IF NOT EXISTS session_id text, ADD COLUMN IF NOT EXISTS visit_id text`);
   await pool.query(`CREATE INDEX IF NOT EXISTS boot_beacons_at ON boot_beacons (at)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS join_refusals_at ON join_refusals (at)`);
   /* #1424j the pre-Play event. funnel_sessions cannot hold this: player_id is NOT NULL there and a player who never pressed
@@ -765,7 +768,7 @@ async function initPostgres(databaseUrl) {
       await pool.query('INSERT INTO join_refusals (reason, ip_hash) VALUES ($1, $2)', [String(reason).slice(0, 24), h]);
     },
     async recordBootBeacon(kind, ua, detail, screen) {
-      await pool.query('INSERT INTO boot_beacons (kind, ua, detail, screen) VALUES ($1,$2,$3,$4)', [String(kind).slice(0, 40), String(ua || '').slice(0, 200), String(detail || '').slice(0, 200), String(screen || '').slice(0, 20)]);
+      await pool.query('INSERT INTO boot_beacons (kind, ua, detail, screen, session_id, visit_id) VALUES ($1,$2,$3,$4,$5,$6)', [String(kind).slice(0, 40), String(ua || '').slice(0, 200), String(detail || '').slice(0, 200), String(screen || '').slice(0, 20), String(sessionId || '').slice(0, 40) || null, String(visitId || '').slice(0, 40) || null]);
     },
     async recordJoinView(ua, referrer, rig, ip, visit) {
       const h = ipHash(String(ip || '')) || ''; /* #1459 the same definition as recordJoinRefusal and players.ip_hash */
@@ -1548,7 +1551,7 @@ function initJson(file) {
     kind: 'json-file (development only - not durable on Heroku)',
     async getPlayer(id) { return data.players[id] || null; },
     async recordJoinRefusal(reason, ip) { (data.joinRefusals = data.joinRefusals || []).push({ at: Date.now(), reason, ip: String(ip || '').slice(0, 40) }); if (data.joinRefusals.length > 5000) data.joinRefusals.shift(); },
-    async recordBootBeacon(kind, ua, detail, screen) { (data.bootBeacons = data.bootBeacons || []).push({ at: Date.now(), kind, ua: String(ua || '').slice(0, 200), detail: String(detail || '').slice(0, 200), screen: String(screen || '').slice(0, 20) }); if (data.bootBeacons.length > 2000) data.bootBeacons.shift(); },
+    async recordBootBeacon(kind, ua, detail, screen, sessionId, visitId) { (data.bootBeacons = data.bootBeacons || []).push({ at: Date.now(), kind, ua: String(ua || '').slice(0, 200), detail: String(detail || '').slice(0, 200), screen: String(screen || '').slice(0, 20), session: String(sessionId || '').slice(0, 40) || null, visit: String(visitId || '').slice(0, 40) || null }); if (data.bootBeacons.length > 2000) data.bootBeacons.shift(); },
     async recordJoinView() {}, /* #1424j the pre-Play event is a Postgres-only record; the json-file store is development only */
     async setTestMarker(id, marker) { const p = data.players[id]; if (!p) return; if (marker) { p.testMarker = marker; p.founderNo = null; } else delete p.testMarker; save(); }, /* #450 the marker and the number move together */
     async setStreak(id, streak, day) { const p = data.players[id]; if (p) { p.streak = streak; p.lastDay = day; save(); } }, async setTz(id, off) { const p = data.players[id]; if (p) { p.tzOffset = Number(off) || 0; save(); } } /* #1496 the dev store records the offset, so a route test can see the day move */, /* #304 */
@@ -4305,7 +4308,7 @@ async function bootBeaconHealth() {
   try {
     c = await store.sweepClient();
     const r = await c.query("select kind, count(*)::int n from boot_beacons where at > now() - interval '24 hours' group by 1 order by n desc");
-    const last = await c.query('select at, kind, ua, detail from boot_beacons order by at desc limit 1');
+    const last = await c.query('select at, kind, ua, detail, session_id, visit_id from boot_beacons order by at desc limit 1');
     return { last24h: r.rows.reduce((a, x) => a + x.n, 0), byKind: Object.fromEntries(r.rows.map((x) => [x.kind, x.n])), newest: last.rows[0] || null, writes: bootBeaconWrites };
   } catch (e) {
     return { error: 'unreadable', detail: dbErrorCode(e), writes: bootBeaconWrites };
@@ -4335,7 +4338,9 @@ async function durablePath(name, mem) {
     const ua = String((b && b.ua) || req.headers['user-agent'] || '').slice(0, 200);
     const detail = String((b && b.detail) || '').slice(0, 200);
     const screen = String((b && b.screen) || '').slice(0, 20);
-    store.recordBootBeacon(kind, ua, detail, screen).then(() => { bootBeaconWrites.ok++; }).catch((err) => { bootBeaconWrites.failed++; bootBeaconWrites.lastError = String(describe(err)).slice(0, 160); });
+    const sessionId = String((b && b.session) || '').replace(/[^a-z0-9]/gi, '').slice(0, 40);
+    const visitId = String((b && b.visit) || '').replace(/[^a-z0-9.\-]/gi, '').slice(0, 40);
+    store.recordBootBeacon(kind, ua, detail, screen, sessionId, visitId).then(() => { bootBeaconWrites.ok++; }).catch((err) => { bootBeaconWrites.failed++; bootBeaconWrites.lastError = String(describe(err)).slice(0, 160); });
     return send(res, 200, { ok: true, recorded: true });
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {

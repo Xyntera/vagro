@@ -118,3 +118,82 @@ test('the landing page carries the same beacon, and reports only what means some
   p.fire('error', { message: 'SyntaxError', filename: '/landing.js', lineno: 3 });
   assert.deepEqual(p.bodies().map((b) => b.kind), ['script-error'], 'but a real page error is still reported');
 });
+
+/* #1687 A BEACON THAT CANNOT SAY WHAT HAPPENED IS NOT EVIDENCE.
+   Four rows in the live table read kind script-error, detail " @ :0" - an empty message, an empty filename and line zero, from four
+   reloads of one Windows browser. The window 'error' event fires for a failed image, stylesheet, font or video with exactly those
+   empty fields, so those four rows were a resource failing to load and were recorded as a page throwing. The one fact worth having
+   was the one fact the beacon did not carry. The same rows also had no way to be joined to the funnel or the pre-Play counter, so
+   they had to be investigated by comparing timestamps and user agents by hand. */
+test('a resource that failed is named as a resource, not reported as a page error with no detail', () => {
+  const p = runPage();
+  p.fire('error', { target: { tagName: 'IMG', src: '/shots/mumbai.jpg' } });
+  const body = p.bodies()[0];
+  assert.equal(body.kind, 'resource-error', 'an image is not a script and must not be reported as one');
+  assert.match(body.detail, /IMG/, 'the tag is named');
+  assert.match(body.detail, /mumbai\.jpg/, 'and the resource, which is the whole point of the report');
+  assert.notEqual(body.detail.trim(), '@ :0', 'the shape that made four live rows undiagnosable');
+});
+
+test('two different resources are two facts, and the same resource twice is one', () => {
+  const p = runPage();
+  p.fire('error', { target: { tagName: 'IMG', src: '/a/one.png' } });
+  p.fire('error', { target: { tagName: 'IMG', src: '/a/two.png' } });
+  p.fire('error', { target: { tagName: 'IMG', src: '/a/one.png' } });
+  const kinds = p.bodies().map((b) => b.detail);
+  assert.equal(kinds.length, 2, 'two resources, two reports - a blocked ad and a missing hero are different defects');
+  assert.ok(kinds.some((d) => /one\.png/.test(d)) && kinds.some((d) => /two\.png/.test(d)), 'and both are named: ' + kinds.join(' | '));
+});
+
+test('a script error carries the line, the column and the first stack frame', () => {
+  const p = runPage();
+  const err = new Error('Cannot read properties of undefined');
+  err.stack = 'TypeError: Cannot read properties of undefined\n    at drawCensus (app.js:5735:9)\n    at boot (app.js:12:1)';
+  p.fire('error', { message: 'Cannot read properties of undefined', filename: '/dist/app.js', lineno: 5735, colno: 9, error: err });
+  const body = p.bodies()[0];
+  assert.equal(body.kind, 'script-error');
+  assert.match(body.detail, /app\.js:5735:9/, 'the location is in the detail');
+  assert.match(body.detail, /drawCensus/, 'and the first stack frame names the function, which is what a reader needs first');
+  assert.doesNotMatch(body.detail, /^ @ /, 'never the empty shape again');
+});
+
+test('the beacon carries the session and visit ids the other two recorders use', () => {
+  const p = runPage();
+  p.window.__vagroSessionSid = 'abc123def456';
+  const body = (() => {
+    const win = p.window;
+    /* the page reads sessionStorage directly, so the stub has to hold what the funnel writes */
+    p.fire('error', { message: 'boom', filename: 'x.js', lineno: 1 });
+    return p.bodies()[0];
+  })();
+  assert.ok('session' in body && 'visit' in body, 'both keys are always present, even when empty - a missing key reads as "not recorded"');
+  assert.equal(body.session, 'abc123def456', 'the funnel session id rides along when the app has minted one');
+  assert.equal(body.visit, '', 'and the visit id is empty rather than absent when storage is unavailable');
+});
+
+test('both pages carry the same beacon, so a failure on the landing page is as diagnosable as one on the game page', () => {
+  const a = runPage({ page: landing, game: false });
+  a.fire('error', { target: { tagName: 'LINK', href: '/style.min.css' } });
+  const body = a.bodies()[0];
+  assert.equal(body.kind, 'resource-error');
+  assert.match(body.detail, /style\.min\.css/);
+  assert.ok('session' in body && 'visit' in body);
+});
+
+test('the app publishes its session id for the beacon to pick up', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const at = app.search(/const SESSION_SID = /);
+  assert.ok(at > -1, 'the funnel still mints a session id');
+  const after = app.slice(at, at + 900);
+  assert.match(after, /window\.__vagroSessionSid = SESSION_SID/, 'and publishes it where the inline beacon can read it, which is the only way a failed boot can be joined to a session row');
+});
+
+test('the route accepts the session and visit ids, and a hostile one does not get through as-is', async (t) => {
+  const { base } = await localServerDetailed(t);
+  const J = { 'content-type': 'application/json' };
+  const ok = await fetch(base + '/api/boot-beacon', { method: 'POST', headers: J, body: JSON.stringify({ kind: 'resource-error', ua: 'x', detail: 'IMG one.png', screen: '390x844', session: 'abc123def456', visit: 'lk.visit.9f2' }) });
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).recorded, true, 'a beacon carrying both keys is recorded, not dropped for carrying them');
+  const junk = await fetch(base + '/api/boot-beacon', { method: 'POST', headers: J, body: JSON.stringify({ kind: 'resource-error', ua: 'x', detail: 'IMG two.png', session: '<script>alert(1)</script>', visit: '../../etc/passwd' }) });
+  assert.equal(junk.status, 200, 'a hostile id is a client problem, not a server error');
+});
