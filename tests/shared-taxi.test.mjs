@@ -1,6 +1,7 @@
 // #5 shared taxi: default OFF (404) and SHARED_TAXI=1 request, accept, done flow. JSON store, in memory requests.
 // #157: same server under a controllable fake clock (tests/support/fake-clock.mjs): open requests expire at
 // TAXI_OPEN_MS (180000), accepted rides at TAXI_LIVE_MS (600000), cancel/done clear both sides.
+import { freePort } from './support/port.mjs';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import path from 'path'; import fs from 'fs';
@@ -10,14 +11,16 @@ const mk = (port, on) => {
   const env = Object.assign({}, process.env, { PORT: String(port), DATA_FILE: data, PGSSL: 'false' }); delete env.DATABASE_URL; delete env.SHARED_TAXI; if (on) env.SHARED_TAXI = '1';
   return { p: spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' }), data, B: 'http://localhost:' + port };
 };
-const off = mk(8971, false), on = mk(8972, true);
+/* #1664 ports from the kernel, not from a list two files were sharing */
+const off = mk(await freePort(), false), on = mk(await freePort(), true);
 // Fake-clock server: FAKE_CLOCK_FILE holds the offset (ms) the preloaded hook adds to Date.now()/new Date().
+const clockPort = await freePort();
 const CLOCK_FILE = '/tmp/lk-st-clock-' + process.pid + '.txt';
 fs.writeFileSync(CLOCK_FILE, '0');
 const clk = (() => {
-  const data = '/tmp/lk-st-8973-' + process.pid + '.json';
-  const env = Object.assign({}, process.env, { PORT: '8973', DATA_FILE: data, PGSSL: 'false', SHARED_TAXI: '1', FAKE_CLOCK_FILE: CLOCK_FILE }); delete env.DATABASE_URL;
-  return { p: spawn(process.execPath, ['--import', path.join(ROOT, 'tests', 'support', 'fake-clock.mjs'), 'server.js'], { cwd: ROOT, env, stdio: 'ignore' }), data, B: 'http://localhost:8973' };
+  const data = '/tmp/lk-st-clock-' + process.pid + '.json';
+  const env = Object.assign({}, process.env, { PORT: String(clockPort), DATA_FILE: data, PGSSL: 'false', SHARED_TAXI: '1', FAKE_CLOCK_FILE: CLOCK_FILE }); delete env.DATABASE_URL;
+  return { p: spawn(process.execPath, ['--import', path.join(ROOT, 'tests', 'support', 'fake-clock.mjs'), 'server.js'], { cwd: ROOT, env, stdio: 'ignore' }), data, B: 'http://localhost:' + clockPort };
 })();
 const cleanup = () => { for (const s of [off, on, clk]) { try { s.p.kill(); } catch {} try { fs.rmSync(s.data, { force: true }); } catch {} } try { fs.rmSync(CLOCK_FILE, { force: true }); } catch {} };
 process.on('exit', cleanup);

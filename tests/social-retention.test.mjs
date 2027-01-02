@@ -1,4 +1,5 @@
 // DM retention + sender delete (SOCIAL=1). Retention default 14 days is the builder's delegated choice; short-retention server proves the sweep deletes by age and keeps newer messages.
+import { freePort } from './support/port.mjs';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import path from 'path'; import fs from 'fs';
@@ -10,11 +11,13 @@ const mk = (port, social, extra) => {
   if (social) env.SOCIAL = '1';
   return { p: spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' }), data, B: 'http://localhost:' + port };
 };
-const def = mk(8964, true), short = mk(8965, true, { DM_RETENTION_DAYS: '0.00002', DM_PURGE_SWEEP_MS: '300' }), off = mk(8966, false);
-const inf = mk(8967, true, { DM_RETENTION_DAYS: 'Infinity' }), huge = mk(8969, true, { DM_RETENTION_DAYS: '99999' }), junk = mk(8970, true, { DM_RETENTION_DAYS: 'abc' }), nosweep = mk(8968, true, { DM_RETENTION_DAYS: '0.00002', DM_PURGE_SWEEP_MS: '3600000' });
-const legacyFile = '/tmp/lk-ret-8971-' + process.pid + '.json';
+/* #1664 ports from the kernel */
+const def = mk(await freePort(), true), short = mk(await freePort(), true, { DM_RETENTION_DAYS: '0.00002', DM_PURGE_SWEEP_MS: '300' }), off = mk(await freePort(), false);
+const inf = mk(await freePort(), true, { DM_RETENTION_DAYS: 'Infinity' }), huge = mk(await freePort(), true, { DM_RETENTION_DAYS: '99999' }), junk = mk(await freePort(), true, { DM_RETENTION_DAYS: 'abc' }), nosweep = mk(await freePort(), true, { DM_RETENTION_DAYS: '0.00002', DM_PURGE_SWEEP_MS: '3600000' });
+const legacyPort = await freePort(); /* #1664 the last fixed port in this file: 8971 was shared-taxi's */
+const legacyFile = '/tmp/lk-ret-legacy-' + process.pid + '.json';
 if (!PGBASE) { const old = new Date(Date.now() - 40 * 86400000).toISOString(); fs.writeFileSync(legacyFile, JSON.stringify({ players: {}, districts: {}, dms: [{ id: 98, sender: 'x', recipient: 'y', body: 'old', at: old, readAt: null }, { id: 99, sender: 'x', recipient: 'y', body: 'old2', at: old, readAt: null }] })); }
-const legacy = PGBASE ? null : (() => { const e = Object.assign({}, process.env, { PORT: '8971', DATA_FILE: legacyFile, PGSSL: 'false', SOCIAL: '1' }); delete e.DATABASE_URL; delete e.DM_RETENTION_DAYS; return { p: spawn(process.execPath, ['server.js'], { cwd: ROOT, env: e, stdio: 'ignore' }), data: legacyFile, B: 'http://localhost:8971' }; })();
+const legacy = PGBASE ? null : (() => { const e = Object.assign({}, process.env, { PORT: String(legacyPort), DATA_FILE: legacyFile, PGSSL: 'false', SOCIAL: '1' }); delete e.DATABASE_URL; delete e.DM_RETENTION_DAYS; return { p: spawn(process.execPath, ['server.js'], { cwd: ROOT, env: e, stdio: 'ignore' }), data: legacyFile, B: 'http://localhost:' + legacyPort }; })();
 const all = [def, short, off, inf, huge, junk, nosweep].concat(legacy ? [legacy] : []);
 const cleanup = () => { for (const s of all) { try { s.p.kill(); } catch {} try { fs.rmSync(s.data, { force: true }); } catch {} } };
 process.on('exit', cleanup);

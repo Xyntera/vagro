@@ -1,4 +1,5 @@
 // social port P2: block enforcement in world voice room + 1:1 DM voice room. SOCIAL=1 + VOICE_ENABLED=1; and OFF check.
+import { freePort } from './support/port.mjs';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import path from 'path'; import fs from 'fs';
@@ -6,7 +7,8 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const mk = (port, social) => { const data = '/tmp/lk-sv-' + port + '-' + process.pid + '.json';
   const env = Object.assign({}, process.env, { PORT: String(port), DATA_FILE: data, PGSSL: 'false', VOICE_ENABLED: '1' }); delete env.DATABASE_URL; delete env.SOCIAL; delete env.SOCIAL_PAIR_VOICE; if (process.env.TEST_PG) env.DATABASE_URL = process.env.TEST_PG + '/lk' + port; if (social) env.SOCIAL = '1'; if (social === 'pair') env.SOCIAL_PAIR_VOICE = '1';
   return { p: spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' }), data, B: 'http://localhost:' + port }; };
-const off = mk(8961, false), on = mk(8962, 'pair'), nopair = mk(8963, true);
+/* #1664 ports from the kernel: this file used 8963, which social-api also used, and the two run concurrently */
+const off = mk(await freePort(), false), on = mk(await freePort(), 'pair'), nopair = mk(await freePort(), true);
 const cleanup = () => { for (const s of [off, on, nopair]) { try { s.p.kill(); } catch {} try { fs.rmSync(s.data, { force: true }); } catch {} } };
 process.on('exit', cleanup);
 for (const s of [off, on, nopair]) { let up = false; for (let i = 0; i < 100 && !up; i++) { await new Promise(r => setTimeout(r, 100)); up = await fetch(s.B + '/api/health').then(r => r.ok).catch(() => false); } if (!up) { console.log('FAIL server did not start'); process.exit(1); } }

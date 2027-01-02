@@ -10,6 +10,7 @@
 
    Three routes are covered here, all of them the ones the second read named: the server refuses without any flag, the committed
    entry point strips the variable itself, and no test file may strip it after it has already spawned a server. */
+import { freePort } from './support/port.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -20,7 +21,9 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 /* boot the server with a given environment and return {code, err} as soon as it exits, or throw if it stays up */
 async function boot(env) {
-  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, PGSSL: 'false', PORT: '8988', ...env } });
+  /* #1664 a port from the kernel: this file only needs the server to REFUSE or exit, so the number never mattered and 8988 was one
+     more typed port for two concurrent runs to collide on */
+  const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, PGSSL: 'false', PORT: String(await freePort()), ...env } });
   let err = '';
   srv.stderr.on('data', d => { err += String(d); });
   const code = await new Promise((res, rej) => {
