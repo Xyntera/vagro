@@ -975,6 +975,10 @@ export function buildWorld(scene) {
     b.userData = { w1, w2, t: rnd(0, 9) }; world.add(b); butterflies.push(b);
   }
 
+  /* #1686 48 here, 32 in the city, and only the city's number has been measured. The city's three-point read on 2 Jan 2027
+     (32/64/96 -> 316/290/281 meshes, 143/137/137 in view) found 8% of the mesh count for quadrupling the cell, which does not buy
+     back the culling it costs. The hub's 48 was here before that read and has NOT been measured either way, so it is left alone
+     rather than given a reason it has not earned - ?cell= measures it in one load whenever someone wants to know. */
   if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) mergeStatic(world, [...clouds, ...butterflies, ...(stage.beams || [])], cellFromSearch(typeof location !== 'undefined' ? location.search : '', 48));
   places.push({ name: 'Kerala stage', x: stage.x, z: stage.z, r: 18 });
   { /* Dec 1 user request: X Layer-ecosystem venues in the world. Launchpad (pylon + capsule) and
