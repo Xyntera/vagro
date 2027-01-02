@@ -16,6 +16,17 @@
    The Dec 1 version of this wrote to localStorage, which only the person holding the phone could read. A diagnostic that needs
    the failing device to be handed to you is not a diagnostic. */
 (function () {
+  /* #1708 THE VISIT ID IS MINTED HERE, BEFORE ANYTHING CAN FAIL. It was minted when the card appeared, which is after the module
+     runs - so a `booted` row, and a `no-boot` row, carried a null visit id and could not be tied to the card view they belong to.
+     The pairing the boot rows are read by (no-boot plus booted from one page load) was impossible with the id missing. The card
+     reuses what is already stored, so this moves the mint earlier and does not create a second id. */
+  try {
+    var vid0 = sessionStorage.getItem('lk.visit');
+    if (!vid0) {
+      vid0 = (self.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)).replace(/-/g, '').slice(0, 24);
+      sessionStorage.setItem('lk.visit', vid0);
+    }
+  } catch (e) { /* a browser with no storage still reports its failures, without an id */ }
   var sent = {};
   function send(kind, detail) {
     try {
