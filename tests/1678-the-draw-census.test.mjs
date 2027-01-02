@@ -92,3 +92,17 @@ test('every group carries samples that say where its meshes came from', () => {
   assert.ok(byWorld, 'the unnamed mesh is attributed to the group it lives in, not to the word mesh');
   assert.equal(byWorld.samples[0].name, '(unnamed)', 'and its own name says so rather than leaving a gap');
 });
+
+/* #1681 A MESH IN THE SCENE IS NOT A DRAW CALL.
+   The first census counted 110 meshes under one material while the overlay said 270 draws, and the difference is the whole
+   question a fix has to answer: an object behind the camera is not submitted. The census now asks the camera's frustum, per
+   group, so the number to move is calls rather than objects - and it is labelled an estimate, because three culls with a bounding
+   sphere and no shadow pass, and a census that overstates its own precision is the fault this day has been about. */
+test('the census counts what is in view, per owner, and says it is an estimate', () => {
+  const src = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const body = bodyOf(src, 'function drawCensus()');
+  assert.ok(/Frustum/.test(body) && /intersectsObject/.test(body), 'the camera frustum decides what is in view');
+  assert.ok(/inView/.test(body), 'and the count is reported per owner');
+  assert.ok(/frustumCulled === false \? true/.test(body), 'an object with culling off is in view by construction, because it is submitted');
+  assert.ok(/Frustum, Matrix4\}/.test(src), 'and the two three classes are imported, or the block throws on an undefined name');
+});

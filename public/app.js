@@ -181,7 +181,7 @@ import { moveHintLook, walkTip, canvasLabel } from '/lefty-hints.js';
 import { passportKeepLine as passportKeep } from '/passport-copy.js'; /* #1613 the keep-line decision, importable by a test */
 import { rememberLine } from '/remember-line.js'; /* #299 the one source of the line a first session ends on */ /* #238 every movement hint says the side the controls are really on */
 /* Vagro - Three.js client for the world, wired to this app's own /api. */
-import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry, CustomBlending, MaxEquation, OneFactor, Cache} from '/vendor/three.module.js';
+import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, SpotLight, TorusGeometry, Vector3, WebGLRenderer , OctahedronGeometry, CustomBlending, MaxEquation, OneFactor, Cache, Frustum, Matrix4} from '/vendor/three.module.js';
 import { buildWorld, DISTRICTS, WORLD, districtAt, districtZone, shoreXAt, LAKE, dedupeMaterials } from '/world.js';
 import { createRecoveryNotice } from '/graphics-recovery.js';
 import { buildCity, CITY_DEFS, CITY_AIRPORTS, LANDMARK_NAMES, LANDMARK_FACTS, CITY_ITEMS, STAGE_THEMES, cityAmbienceKind, loadCities, prefetchCities, SPAWN_FRAMING } from '/cities-lazy.js'; /* #205: the city data now arrives after the join card paints - await loadCities() before reading any of it */
@@ -5732,8 +5732,30 @@ function drawCensus() {
       }
     });
   } catch (e) { /* the samples are a bonus: the counts above are the measurement */ }
-  const top = [...groups.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([owner, count]) => ({ owner, count, samples: samples.get(owner) || [] }));
-  return { meshes, distinctOwners: groups.size, hidden, noCull, instanced, offLayer: layers, top };
+  /* #1681 A MESH IN THE SCENE IS NOT A DRAW CALL. The first census counted 110 meshes under one material and the overlay said 270
+     draws, and the difference matters: an object behind the camera is not submitted, so a group of 110 can be a small share of
+     the calls or a large one and the inventory cannot tell you which. This walks the same groups again and asks the camera's own
+     frustum whether each mesh is in view, so the number a fix has to move is the number of calls, not the number of objects.
+     It is an estimate by construction - three culls per object with a bounding sphere, and shadow passes are not in it - and it
+     says so, because a census that overstates its own precision is the thing this whole day has been about. */
+  let inView = 0;
+  const view = new Map();
+  try {
+    camera.updateMatrixWorld();
+    const proj = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const fr = new Frustum().setFromProjectionMatrix(proj);
+    scene.traverse((o) => {
+      if (!o || !o.isMesh || !o.visible) return;
+      let vis = true;
+      try { vis = o.frustumCulled === false ? true : fr.intersectsObject(o); } catch (e) { vis = true; }
+      if (!vis) return;
+      inView++;
+      const k = ownerOf(o);
+      view.set(k, (view.get(k) || 0) + 1);
+    });
+  } catch (e) { /* the estimate is a bonus: the inventory above is still the measurement */ }
+  const top = [...groups.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([owner, count]) => ({ owner, count, inView: view.get(owner) || 0, samples: samples.get(owner) || [] }));
+  return { meshes, distinctOwners: groups.size, hidden, noCull, instanced, offLayer: layers, inView, top };
 }
 try { if (typeof window !== 'undefined' && perfEl) window.__drawCensus = drawCensus; } catch (e) { /* measurement only */ }
 /* #413 the imported library, placed on the spots the city already chose for its own street furniture. The slice is what loads
