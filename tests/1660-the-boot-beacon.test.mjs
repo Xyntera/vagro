@@ -182,10 +182,11 @@ test('both pages carry the same beacon, so a failure on the landing page is as d
 
 test('the app publishes its session id for the beacon to pick up', () => {
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-  const at = app.search(/const SESSION_SID = /);
-  assert.ok(at > -1, 'the funnel still mints a session id');
-  const after = app.slice(at, at + 900);
-  assert.match(after, /window\.__vagroSessionSid = SESSION_SID/, 'and publishes it where the inline beacon can read it, which is the only way a failed boot can be joined to a session row');
+  assert.match(app, /const SESSION_SID = /, 'the funnel still mints a session id');
+  /* existence, not proximity: the property is that the id is published where the inline script can read it, and a distance check
+     would be the guessed-window defect this suite ratchets against wearing a different hat */
+  assert.equal(app.split('window.__vagroSessionSid = SESSION_SID').length - 1, 1, 'the id is published exactly once, for the inline beacon to read - the only way a failed boot can be joined to a session row');
+  assert.match(app, /try \{ if \(typeof window !== 'undefined'\) window\.__vagroSessionSid = SESSION_SID; \} catch/, 'and the publication cannot throw on a page where there is no window');
 });
 
 test('the route accepts the session and visit ids, and a hostile one does not get through as-is', async (t) => {
