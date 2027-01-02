@@ -63,3 +63,12 @@ test('the server writes it onto the row the view already made, and only ever upg
   assert.ok(dwell.length > 100 && dwell.length < 4000, 'the function body is what this reads');
   assert.doesNotMatch(dwell, /DELETE/i, 'and nothing is deleted');
 });
+
+test('dwell is time on screen, so a background tab is a person and not a machine', () => {
+  /* #1709 a card opened in a background tab, or a phone that switched apps and came back, is a person. Counting wall-clock time
+     would call that a view that stayed with no hand on it - the same false positive the reviewer found, in a different shape. */
+  assert.match(html, /document\.visibilityState === 'hidden'/, 'the beacon asks whether the page is on screen');
+  assert.match(html, /ivSeen \+= t - ivShown/, 'and sums only the stretches it was visible for');
+  assert.match(html, /var now = Date\.now\(\), seen = ivSeen \+ \(ivShown \? now - ivShown : 0\)/, 'including the stretch in progress when the beacon goes');
+  assert.match(html, /var d = Math\.max\(0, Math\.min\(now - ivT0, seen\)\)/, 'so a hidden page reports nothing rather than reporting a machine');
+});
