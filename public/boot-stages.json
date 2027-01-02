@@ -1,0 +1,15 @@
+{
+  "_comment": "The only labels a load split may carry, and the reason this file exists: FUNNEL.md names these stages, the client writes them, and the server drops anything else. One list, read by both the sanitiser and a test that walks the source for the labels the builder actually beats - a stage renamed in cities.js and not here fails the suite instead of disappearing from the data.",
+  "stages": [
+    "data",
+    "Laying the roads",
+    "Raising the landmark",
+    "Setting the streetscape",
+    "Planning the blocks",
+    "Raising the buildings",
+    "Planting the trees",
+    "Warming up the city",
+    "built",
+    "reveal"
+  ]
+}

@@ -68,9 +68,13 @@ written with the first sample of a session and never rewritten.
 counted from the browser's own resource timing, not from the code that fetches them, so it is the number a duplicate-fetch fix
 has to move: on 2 Jan 2027 a cold hub build requested the same road colormap five times and the same city texture four times.
 
-**The split is untrusted input.** It is rebuilt field by field on the server (`sanitiseLoadSplit`): labels cut to 24
-characters, times clamped to the same 10-minute ceiling as the load, at most 24 marks, and only those five fields. A split
-that is not an object is dropped and the load number is stored anyway - the extra can never cost the measurement.
+**The split is untrusted input.** It is rebuilt field by field on the server (`sanitiseLoadSplit`): a label must be one of
+the stages listed in `public/boot-stages.json` (the same list this page names) and is cut to 24 characters; a time must be a
+number between 0 and the same 10-minute ceiling as the load, and a mark that fails either test is **dropped, not repaired** -
+a junk time stored as 0 would read as "this stage happened at the start", which no device measured. At most 24 marks, and only
+the known fields. A counter that is not a number is stored as null, so the row says "not reported" rather than claiming zero.
+The split is dropped whole only when it is not an object or carries no valid mark, and the load number is stored anyway - the
+extra can never cost the measurement.
 
 **Read `load_tap_source = 'input'` by default.** `synthetic` is a script's `.click()` and `boot-replay` is the early join the
 inline script replays after the bundle arrives, which carries the player's real tap but not a real first paint of the world.

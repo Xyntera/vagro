@@ -90,7 +90,11 @@ async function main() {
 
   /* THE CLAIM IS WHAT WAS MEASURED: pages scanned and addresses found, beside the rows and the config addresses */
   const pagesScanned = new Set(pageAddrs.map((p) => p.file)).size;
-  console.log('mainnet-doc-check: ' + rows.length + ' rows, ' + new Set(configAddrs.map((a) => a.toLowerCase())).size + ' config addresses, ' + pageAddrs.length + ' page addresses across ' + pagesScanned + ' page(s)');
+  /* #1672 THE CLAIM WAS ONE WORD WIDER THAN THE MEASUREMENT: it said "8 page addresses" and counted OCCURRENCES - docs-site
+     states one address twice, so that was 7 addresses in 8 places. In a checker whose subject is a claim wider than its scan,
+     the same fault at a smaller size. Both numbers now, each named for what it counts. */
+  console.log('mainnet-doc-check: ' + rows.length + ' rows, ' + new Set(configAddrs.map((a) => a.toLowerCase())).size + ' config addresses, '
+    + new Set(pageAddrs.map((p) => p.address.toLowerCase())).size + ' distinct page addresses in ' + pageAddrs.length + ' places across ' + pagesScanned + ' page(s)');
   if (problems.length) {
     for (const p of problems) console.error('  ' + p);
     console.error('mainnet-doc-check: ' + problems.length + ' problem(s)');
