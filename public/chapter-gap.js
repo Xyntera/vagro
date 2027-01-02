@@ -91,7 +91,64 @@ function dropVisible() {
   return HOLE_DEPTH >= 2 && width(GAP1) <= SIGHT_MAX && width(GAP2) <= SIGHT_MAX;
 }
 
+
+/* THE AREA, AS THE PIECES A MESH BUILDER AND A COLLISION TEST NEED.
+
+   The strip runs along +x from 0 to AREA.length and is AREA.width wide in z, centred on z = 0. The two holes cross the strip
+   from edge to edge, so the only way past them is over: that is what makes the gap a gap rather than a pit you can walk around.
+
+   The ground is returned as the quads that are left when the holes are cut out of it. A builder that draws those quads has drawn
+   a hole, not a texture of one - the drop is geometry the player falls into, which is the brief's "a hole with a drop you can see".
+   Nothing here is a wall: there is no vertical blocker in the list, and a player who falls in walks out up a ramp that lies inside
+   the hole's own footprint, along z, so it cannot make the strip wider or block the far edge. */
+const HALF = AREA.width / 2;
+function groundQuads() {
+  const cuts = [0, GAP1.x0, GAP1.x1, GAP2.x0, GAP2.x1, AREA.length];
+  const out = [];
+  for (let i = 0; i < cuts.length; i += 2) {
+    const x0 = cuts[i], x1 = cuts[i + 1];
+    if (x1 > x0) out.push({ x0, x1, z0: -HALF, z1: HALF, y: AREA.ground });
+  }
+  return out;
+}
+
+/* one ramp per hole, rising along z from the floor to the ground at the hole's edge, so the slope is inside the footprint and a
+   player who misses the jump is never trapped */
+function ramps() {
+  return holes().map(h => ({
+    hole: h.id,
+    x0: h.x0, x1: h.x1,
+    zFrom: -HALF, zTo: -HALF + RAMP_RUN,
+    yFrom: -h.depth, yTo: AREA.ground,
+    riseOverRun: +(h.depth / RAMP_RUN).toFixed(2)
+  }));
+}
+
+/* the two surfaces the chapter's height lessons stand on */
+function platforms() {
+  return [
+    { id: 'ledge', x0: LEDGE.x0, x1: LEDGE.x1, z0: -3, z1: 3, top: LEDGE.top },
+    { id: 'pillar', x0: PILLAR.x - 0.6, x1: PILLAR.x + 0.6, z0: -0.6, z1: 0.6, top: PILLAR.top }
+  ];
+}
+
+/* the five as real placements: where the pickup sits, how close a player has to come, and what they are standing on */
+function placements() {
+  const COLLECT_RADIUS = 1.6;
+  return collectibles().map(c => {
+    const p = platforms().find(p => c.on === p.id);
+    return { n: c.n, x: c.x, y: c.y, z: 0, on: c.on, radius: COLLECT_RADIUS, top: p ? p.top : AREA.ground, teaches: c.teaches };
+  });
+}
+
+function buildChapterArea() {
+  return {
+    id: 'chapter', length: AREA.length, width: AREA.width, ground: groundQuads(),
+    holes: holes(), ramps: ramps(), platforms: platforms(), pickups: placements(), walls: []
+  };
+}
+
 module.exports = {
   SPEED, SUBSTEP, AREA, HOLE_DEPTH, RAMP_RUN, LEDGE, GAP1, GAP2, PILLAR, BODY, SIGHT_MAX,
-  airTimeFrom, peakFrom, reach, crosses, collectibles, holes, gap1Width, gap2Width, chainVisible, dropVisible, sight
+  airTimeFrom, peakFrom, reach, crosses, collectibles, holes, gap1Width, gap2Width, chainVisible, dropVisible, sight, buildChapterArea, groundQuads, ramps, platforms, placements
 };

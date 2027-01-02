@@ -72,6 +72,13 @@
       "before": "GREEN in all five: the pins named the constants they read, which is a pin on the strings",
       "after": "RED in all five, one at a time, with the file restored between runs",
       "note": "the gap's numbers are the lesson, so each pin asserts both halves of the pair the player feels - crossable by the intended move and not by the unintended one - and computes them from the arc rather than restating it"
+    },
+    "tests/1711-the-gap-teaches-the-jump.test.mjs:95": {
+      "test": "tests/1711-the-gap-teaches-the-jump.test.mjs",
+      "mutation": "four on the area builder: a ground quad drawn over the first hole (cuts list), a ramp two metres outside the strip, a wall added to the layout, and the fourth collectible moved to the near side of the wide gap",
+      "before": "GREEN in all four: the pins checked that an area existed, not what it meant",
+      "after": "RED in all four, one at a time, with the file restored between runs",
+      "note": "the ground quads plus the holes must equal the strip exactly, so a builder that draws the quads draws a hole rather than a hole-shaped texture"
     }
   },
   "debt": {

@@ -88,3 +88,49 @@ test('the geometry is derived from the jump module rather than restating its num
   assert.ok(!/gravity\s*[:=]\s*18|impulse\s*[:=]\s*6\.2/.test(src), 'no second copy of gravity or impulse');
   assert.equal(typeof jump.stepAir, 'function', 'and the jump module is still the one being integrated');
 });
+
+test('the area the geometry needs is a strip with two holes cut out of it, and nothing to walk around', () => {
+  const a = gap.buildChapterArea();
+  /* the ground quads plus the holes must be exactly the strip: no overlap, no missing metre, so a builder that draws the quads
+     draws a hole rather than a hole-shaped texture */
+  const spans = [...a.ground.map(q => [q.x0, q.x1]), ...a.holes.map(h => [h.x0, h.x1])].sort((p, q) => p[0] - q[0]);
+  assert.equal(spans[0][0], 0, 'the strip starts at the spawn end');
+  assert.equal(spans[spans.length - 1][1], gap.AREA.length, 'and ends at the far end');
+  for (let i = 1; i < spans.length; i++) assert.equal(spans[i][0], spans[i - 1][1], 'the spans meet with no gap and no overlap at ' + spans[i][0]);
+  for (const h of a.holes) {
+    for (const q of a.ground) assert.ok(q.x1 <= h.x0 || q.x0 >= h.x1, 'no ground quad is drawn over the hole at ' + h.id);
+  }
+  assert.equal(a.width, gap.AREA.width, 'the holes span the whole width, which is what makes going around impossible');
+});
+
+test('the way out of a hole is inside the hole and walkable', () => {
+  const a = gap.buildChapterArea();
+  assert.equal(a.ramps.length, a.holes.length, 'one ramp per hole');
+  for (const r of a.ramps) {
+    const h = a.holes.find(x => x.id === r.hole);
+    assert.ok(r.x0 >= h.x0 && r.x1 <= h.x1, r.hole + ': the ramp stays inside the hole, so it cannot widen the strip or block the far edge');
+    assert.ok(r.zFrom >= -gap.AREA.width / 2 && r.zTo <= gap.AREA.width / 2, r.hole + ': and inside the strip in z');
+    assert.equal(r.yFrom, -h.depth, r.hole + ': it starts on the hole floor');
+    assert.equal(r.yTo, gap.AREA.ground, r.hole + ': and ends at ground level');
+    assert.ok(r.riseOverRun <= 0.6, r.hole + ': the slope is walkable at ' + r.riseOverRun + ' rise over run');
+  }
+});
+
+test('every collectible is placed on the surface that teaches it, and nothing is a wall', () => {
+  const a = gap.buildChapterArea();
+  assert.equal(a.walls.length, 0, 'the chapter has no blockers: a hole teaches, a wall blocks');
+  const p = a.pickups;
+  assert.equal(p.length, 5, 'five placements');
+  assert.equal(p[0].on, 'ground', 'the first is on the walking line');
+  assert.ok(p[0].x < gap.GAP1.x0, 'before the first gap, so it teaches walking before it teaches jumping');
+  assert.equal(p[1].on, 'ground', 'the second is on the far side of the first gap');
+  assert.ok(p[1].x > gap.GAP1.x1, 'past the gap, so reaching it means crossing');
+  assert.equal(p[2].on, 'ledge');
+  assert.equal(p[2].top, gap.LEDGE.top, 'the third stands on the ledge, at the ledge height');
+  assert.ok(p[3].x > gap.GAP2.x1, 'the fourth is past the wide gap');
+  assert.equal(p[4].on, 'pillar');
+  assert.ok(p[4].x > gap.GAP2.x0 && p[4].x < gap.GAP2.x1, 'the last one is over the wide gap, on the pillar');
+  assert.equal(p[4].top, gap.PILLAR.top);
+  /* and it is above a jump from the ground: the property that makes it the last one rather than the easiest */
+  assert.ok(p[4].top > gap.peakFrom(0), 'standing on the ground cannot reach it');
+});
