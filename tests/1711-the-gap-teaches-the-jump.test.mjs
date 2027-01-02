@@ -134,3 +134,28 @@ test('every collectible is placed on the surface that teaches it, and nothing is
   /* and it is above a jump from the ground: the property that makes it the last one rather than the easiest */
   assert.ok(p[4].top > gap.peakFrom(0), 'standing on the ground cannot reach it');
 });
+
+test('the floor under a point is the surface the player would stand on, everywhere in the area', () => {
+  assert.equal(gap.floorAt(6, 0), 0, 'the walking line is ground level');
+  assert.equal(gap.floorAt(11, 0), -gap.HOLE_DEPTH, 'the middle of the first hole is the hole floor, a drop you can see');
+  assert.equal(gap.floorAt(17, 0), gap.LEDGE.top, 'the ledge is its own height');
+  assert.equal(gap.floorAt(21, 0), gap.PILLAR.top, 'the pillar stands inside the wide hole and is its own height, not the hole floor');
+  assert.equal(gap.floorAt(21, 4), -gap.HOLE_DEPTH, 'and the hole beside the pillar is still the hole');
+  assert.equal(gap.floorAt(31, 0), null, 'outside the strip there is no chapter floor, and null is not ground level');
+  /* the ramp is the way out, and it has to be continuous: a step in it would be a wall for a player walking up */
+  let prev = null;
+  for (let z = -7; z <= -2; z += 0.1) {
+    const f = gap.floorAt(11, +z.toFixed(2));
+    assert.ok(f >= -gap.HOLE_DEPTH - 0.001 && f <= 0.001, 'the ramp stays between the hole floor and the ground at z=' + z.toFixed(1));
+    if (prev !== null) assert.ok(f - prev <= 0.1, 'and rises without a step at z=' + z.toFixed(1));
+    prev = f;
+  }
+  assert.equal(gap.floorAt(11, -2), 0, 'the ramp reaches ground level at its top end');
+});
+
+test('a player in a hole cannot jump out of it, which is why the ramp exists', () => {
+  /* alt is height above the surface under the player, so a jump out of a hole has to beat the hole's depth: the same 1.006 m that
+     clears the ledge is nowhere near the 2.5 m to the top of a hole. */
+  const rise = gap.peakFrom(0);
+  assert.ok(rise < gap.HOLE_DEPTH, 'a jump gains ' + rise.toFixed(2) + ' m, short of the ' + gap.HOLE_DEPTH + ' m from a hole floor to the ground, so the ramp is the only way out');
+});
