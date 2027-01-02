@@ -25,8 +25,8 @@ test('the shares are per-mille of the recorded work, and nothing recorded is not
   assert.equal(f({}), null, 'and no accumulator is the same answer');
   const s = f({ sum: { start: 8900, update: 50, camera: 40, hud: 100, render: 310 } });
   assert.equal(Object.values(s).reduce((a, b) => a + b, 0), 1000, 'the shares are per-mille and they sum to the whole');
-  assert.equal(s.start, 948, 'the wait for the browser slot is most of the interval, and it takes the remainder so the five sum to 1000');
-  assert.equal(s.render, 33, 'and the render is its own share of the work');
+  assert.equal(s.start, 949, 'the wait for the browser slot is most of the interval, and it takes the remainder so the five sum to 1000');
+  assert.equal(s.render, 32, 'and the render is its own share of the work, floored rather than rounded');
 });
 
 test('a split that does not add up, or names a phase the game does not have, is not stored', () => {
