@@ -85,6 +85,9 @@ const bootBeaconBucket = new Map();
    exceed. Anything that does not fit is dropped rather than repaired into a lie, and a split that is not an object at all comes
    back null, which stores the sample with the split empty and the load number intact. The whole thing is also capped by its
    serialised length, because the one thing this column must never do is make the funnel write fail. */
+/* #1674 the one bound the frame sample has, named here so a test can read it beside the loop's own drop instead of trusting a
+   comment. The loop records only intervals under 2000 ms; this is that number, and the two must not drift apart again. */
+const FRAME_MS_CAP = 2000;
 const BOOT_STAGES = new Set((() => { try { return require('./public/boot-stages.json').stages || []; } catch (e) { return []; } })());
 function sanitiseLoadSplit(raw) {
   try {
@@ -1071,7 +1074,11 @@ async function initPostgres(databaseUrl) {
       /* #1673 the frame sample: whole milliseconds, clamped to a second, and null when the device reported nothing - a session
          that never drew a frame has no frame time, and a zero would read as a perfect one. `frame_n` is what makes the two
          percentiles readable: a p50 from four frames is not a claim about a session. */
-      const ms = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(1000, n) : null; };
+      /* #1674 THE CLAMP WAS BELOW THE CLIENT'S OWN BOUND, so the number the column exists for was the one it could not hold: the
+         loop drops an interval of 2000 ms or more, so a stutter at 1,400 ms arrives here - and 1,000 was stored, which reads as a
+         session that never went above a second. A device that stutters at 1,400 ms is exactly the device this measures. The cap
+         is now the client's own bound: anything the loop can send fits, and a value above it cannot come from the client at all. */
+      const ms = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(FRAME_MS_CAP, n) : null; };
       return pool.query(`UPDATE funnel_sessions SET
           hint_at_3s = COALESCE(hint_at_3s, $3), hint_at_10s = COALESCE(hint_at_10s, $4),
           pointer_downs = COALESCE(pointer_downs, $5), pointer_moves = COALESCE(pointer_moves, $6),

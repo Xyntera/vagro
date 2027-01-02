@@ -65,6 +65,16 @@ number stops meaning anything. **`frame_n` is part of the reading** - a p50 from
 A session with no frames has nulls, not zeros: a device that never drew a frame has no frame time, and a zero would read as a
 perfect one. First sample wins, like the rest of the probe.
 
+**The bound is one number in three places and it is 2000 ms.** The loop records an interval only if it is under 2000 ms; the
+server's cap for `frame_p50` and `frame_p95` is the same 2000 (`FRAME_MS_CAP`), so a stutter at 1,400 ms is stored as 1,400
+rather than flattened to a second; and a value the loop can send always fits. Before #1674 the server capped at 1,000 while the
+loop dropped only at 2,000, so the sessions this measures - the ones that stutter - were the ones the column could not express.
+A test reads both constants and fails if they ever disagree.
+
+**`frame_n` is the size of the sample, and it belongs beside the percentiles**: a p50 from four frames is a device that had just
+started drawing, and a p50 from 900 is a device that ran the whole ten seconds. Read them together or the percentile is a claim
+about nothing. It is capped at 100,000 frames, which no ten-second window can reach.
+
 ### Reading the split
 
 `load_split.marks` are offsets from the moment the load started, so the first mark (`data`) is how long the city's own data
