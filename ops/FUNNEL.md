@@ -55,6 +55,16 @@ the first frame the player *could* move, `first_move_ms` is the tap to the first
 player took to press a direction. Read `load_tap_ms` against the bands measured on the two real sessions of 13 December; read `first_move_ms` as an
 upper bound.
 
+### Frame time: how the game feels on the device that played it
+
+`frame_p50`, `frame_p95` and `frame_n` are the intervals the browser actually delivered during the first ten seconds of play,
+in whole milliseconds, sampled while the first-touch probe is armed and sent once with it. They are the interval the player
+waited for, not the work the loop did, because the frame a player did not get is what they feel. A gap over two seconds is
+dropped: that is a backgrounded tab or a stall, and letting it define the p95 of a session that was otherwise fine is how a
+number stops meaning anything. **`frame_n` is part of the reading** - a p50 from four frames is not a claim about a session.
+A session with no frames has nulls, not zeros: a device that never drew a frame has no frame time, and a zero would read as a
+perfect one. First sample wins, like the rest of the probe.
+
 ### Reading the split
 
 `load_split.marks` are offsets from the moment the load started, so the first mark (`data`) is how long the city's own data
