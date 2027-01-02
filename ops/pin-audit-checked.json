@@ -79,6 +79,13 @@
       "before": "GREEN in all four: the pins checked that an area existed, not what it meant",
       "after": "RED in all four, one at a time, with the file restored between runs",
       "note": "the ground quads plus the holes must equal the strip exactly, so a builder that draws the quads draws a hole rather than a hole-shaped texture"
+    },
+    "tests/1712-the-chapter-world-is-built-but-unreachable.test.mjs:40": {
+      "test": "tests/1712-the-chapter-world-is-built-but-unreachable.test.mjs",
+      "mutation": "two: drop `h: p.top` from the platform colliders, and import the chapter world at the top of app.js",
+      "before": "GREEN in both: one pin read the file, not what the file was allowed to touch",
+      "after": "RED in both, with the files restored between runs",
+      "note": "the second is the guard that keeps a half-built chapter out of the live game, so it must fail the moment something can reach it"
     }
   },
   "debt": {
