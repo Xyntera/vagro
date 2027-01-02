@@ -1,4 +1,5 @@
 // social port P1: blocks / reports / DMs. Default OFF (404, no state) and SOCIAL=1 behaviour, JSON store.
+import { freePort } from './support/port.mjs';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
 import path from 'path'; import fs from 'fs';
@@ -11,7 +12,9 @@ const mk = (port, social, extra) => {
   const p = spawn(process.execPath, ['server.js'], { cwd: ROOT, env, stdio: 'ignore' });
   return { p, data, B: 'http://localhost:' + port };
 };
-const off = mk(8957, false), on = mk(8958, true), big = mk(8963, true, { DM_RATE_MAX: '500' });
+/* #1664 ports from the kernel: this file used 8963, which social-voice also used, and the two run concurrently */
+const offPort = await freePort(), onPort = await freePort();
+const off = mk(offPort, false), on = mk(onPort, true), big = mk(await freePort(), true, { DM_RATE_MAX: '500' });
 const cleanup = () => { for (const s of [off, on, big]) { try { s.p.kill(); } catch {} try { fs.rmSync(s.data, { force: true }); } catch {} } };
 process.on('exit', cleanup);
 for (const s of [off, on, big]) { let up = false; for (let i = 0; i < 100 && !up; i++) { await new Promise(r => setTimeout(r, 100)); up = await fetch(s.B + '/api/health').then(r => r.ok).catch(() => false); } if (!up) { console.log('FAIL server did not start'); process.exit(1); } }
@@ -26,7 +29,7 @@ const join = (j, n) => j('/api/join', { method: 'POST', headers: H, body: JSON.s
 { const j = mkj(off.B); const a = await join(j, 'OffA'), b = await join(j, 'OffB'); const u = '/api/players/' + a.player.id;
   for (const [p, o] of [['/block', A(a.token, { target: b.player.id })], ['/unblock', A(a.token, { target: b.player.id })], ['/blocks', G(a.token)], ['/report', A(a.token, { target: b.player.id })], ['/dm', A(a.token, { to: b.player.id, body: 'hi' })], ['/dm?with=' + b.player.id, G(a.token)], ['/dm/unread', G(a.token)]]) {
     const r = await j(u + p, o); ok(r.s === 404, 'OFF ' + p + ' is 404, got ' + r.s); }
-  if (PGBASE) { const { default: pg } = await import('pg'); const c = new pg.Client({ connectionString: PGBASE + '/lk8957' }); await c.connect(); const r = await c.query("select to_regclass('blocks') b, to_regclass('dm_messages') d, to_regclass('reports') r"); await c.end(); ok(r.rows[0].b === null && r.rows[0].d === null && r.rows[0].r === null, 'PG OFF: blocks/dm_messages/reports tables do not exist after boot and use: ' + JSON.stringify(r.rows[0])); }
+  if (PGBASE) { const { default: pg } = await import('pg'); const c = new pg.Client({ connectionString: PGBASE + '/lk' + offPort }); await c.connect(); const r = await c.query("select to_regclass('blocks') b, to_regclass('dm_messages') d, to_regclass('reports') r"); await c.end(); ok(r.rows[0].b === null && r.rows[0].d === null && r.rows[0].r === null, 'PG OFF: blocks/dm_messages/reports tables do not exist after boot and use: ' + JSON.stringify(r.rows[0])); }
   else { const d = fs.existsSync(off.data) ? JSON.parse(fs.readFileSync(off.data, 'utf8')) : {}; ok(!d.dms && !d.blocks && !d.socialReports, 'OFF writes no social state'); }
 }
 // ON
@@ -75,7 +78,7 @@ const join = (j, n) => j('/api/join', { method: 'POST', headers: H, body: JSON.s
   r = await j(ub + '/report', A(b.token, { target: 'p_nope' })); ok(r.s === 404, 'report unknown 404');
   await new Promise(r => setTimeout(r, 400));
   let reps;
-  if (PGBASE) { const { default: pg } = await import('pg'); const c = new pg.Client({ connectionString: PGBASE + '/lk8958' }); await c.connect(); reps = (await c.query('select category, length(reason) len from reports order by id')).rows.map(x => ({ category: x.category, reason: { length: x.len } })); await c.end(); }
+  if (PGBASE) { const { default: pg } = await import('pg'); const c = new pg.Client({ connectionString: PGBASE + '/lk' + onPort }); await c.connect(); reps = (await c.query('select category, length(reason) len from reports order by id')).rows.map(x => ({ category: x.category, reason: { length: x.len } })); await c.end(); }
   else reps = JSON.parse(fs.readFileSync(on.data, 'utf8')).socialReports;
   ok(reps.length === 2 && reps[0].category === 'spam' && reps[0].reason.length === 200 && reps[1].category === 'other', 'reports stored capped/normalised');
   // rate limit: 20 dm/min per sender
