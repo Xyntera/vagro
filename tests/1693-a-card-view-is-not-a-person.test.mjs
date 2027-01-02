@@ -20,8 +20,10 @@ const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 test('a person deciding is not a machine looping', () => {
   assert.deepEqual(flagForView({ marked: false, recentFromAddress: 0 }), { rig: false, reason: null }, 'a first view is a view');
   assert.deepEqual(flagForView({ marked: false, recentFromAddress: ADDRESS_VIEWS_PER_HOUR - 1 }), { rig: false, reason: null }, 'a few reloads while deciding is still a person');
-  assert.deepEqual(flagForView({ marked: false, recentFromAddress: ADDRESS_VIEWS_PER_HOUR }), { rig: true, reason: 'address-rate' }, 'the sixth view in an hour from one address is a loop');
-  assert.deepEqual(flagForView({ marked: false, recentFromAddress: 167 }), { rig: true, reason: 'address-rate' }, 'and the address that produced 167 views is exactly what this is for');
+  /* #1712 a busy address LABELS a view and does not exclude it: an address can be a household, a school or a carrier NAT, and the
+     verdict that a view was a machine now rests on behaviour. */
+  assert.deepEqual(flagForView({ marked: false, recentFromAddress: ADDRESS_VIEWS_PER_HOUR }), { rig: false, reason: 'address-rate' }, 'the sixth view in an hour from one address is labelled, and still counted as a person');
+  assert.deepEqual(flagForView({ marked: false, recentFromAddress: 167 }), { rig: false, reason: 'address-rate' }, 'and even the address that produced 167 views is labelled rather than thrown away on the address alone');
 });
 
 test('a marked rig keeps its own reason, and a missing count is not evidence of anything', () => {

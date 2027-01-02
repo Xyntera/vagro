@@ -438,7 +438,7 @@ async function initPostgres(databaseUrl) {
   /* #1704 WHERE THE CONSENT CAME FROM. The card posts the box the player ticked; the recovery join has no box on its card, so it
      sends 'recovery' and the row says so rather than asserting a tick that did not happen in that session. First write wins. */
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS adult_source text`);
-  /* #1702 the second signal, written by a beacon fifteen seconds after the card appeared: how long the page stayed, and whether a
+  /* #1702 the second signal, written by a beacon after twenty seconds of visible time on the card: how long the page stayed, and whether a
      hand was ever on it. Columns rather than a second table, because it describes the same view. */
   await pool.query(`ALTER TABLE join_views ADD COLUMN IF NOT EXISTS dwell_ms int, ADD COLUMN IF NOT EXISTS pointer_downs int, ADD COLUMN IF NOT EXISTS scrolled boolean`);
   /* #1693 the flag has a reason, so a row that was excluded can say why and a threshold that turns out to be wrong can be re-read
@@ -816,8 +816,11 @@ async function initPostgres(databaseUrl) {
         priorIdle = (r.rows[0] && r.rows[0].n) || 0;
       } catch (e) { priorIdle = 0; }
       const flag = flagForDwell({ dwellMs: d, hands: n, scrolled: sc, priorIdleFromAddress: priorIdle });
+      /* #1712 the behaviour signal is the only thing that can move a view out of the human count, so when it fires it also takes
+         the reason - a row labelled address-rate that was then excluded for having no hand on it should say which one excluded it.
+         A marked row keeps its own reason: it was already out of the count before any of this. */
       await pool.query(`UPDATE join_views SET dwell_ms=$3, pointer_downs=$4, scrolled=$5,
-          rig = rig OR $6, flag_reason = CASE WHEN flag_reason IS NULL AND $6 THEN $7 ELSE flag_reason END
+          rig = rig OR $6, flag_reason = CASE WHEN $6 THEN $7 WHEN flag_reason IS NULL THEN NULL ELSE flag_reason END
         WHERE id = (SELECT id FROM join_views WHERE visit_id=$1 AND ip_hash=$2 ORDER BY at DESC LIMIT 1)`, [v, h, d, n, sc, flag.rig, flag.reason]);
     },
     async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2, founder_no = CASE WHEN $2::text IS NULL THEN founder_no ELSE NULL END WHERE id=$1', [id, marker || null]); },
