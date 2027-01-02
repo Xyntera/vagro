@@ -1761,6 +1761,13 @@ export async function buildCity(scene, id, pace, onEarly) {
 }
 async function buildCityInner(scene, id, pace, onEarly) {
   const _tBuild0 = performance.now();
+  /* #1668 WHERE THE BOOT GOES. The loader's six beats already name the build's stages, so recording when each one is reached
+     turns the copy the player reads into the measurement the funnel has been missing: the total (load_ms) cannot say whether
+     the wait went into the roads, the blocks, the trees, or the frame yields between them, and a total is the one thing a fix
+     cannot be aimed with. The marks are absolute (performance.now), so the load that owns them subtracts its own start; this
+     file only says when. Costs one push per beat and two counters per yield; nothing here changes what is built or when. */
+  const _tl = (typeof window !== 'undefined') ? (window.__loadTimeline = window.__loadTimeline || { t0: _tBuild0, marks: [] }) : null;
+  const _mark = (label) => { try { if (_tl && _tl.marks.length < 24) _tl.marks.push({ p: label, at: Math.round(performance.now()) }); } catch (e) { /* measurement only */ } };
   /* #295 scaffolding so the failure path can be proved end to end: ?failbuild=1 throws here on purpose */
   /* #295 only a browser carrying the local test flag can trigger it, so a shared link cannot make the game look broken */
   if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('failbuild') === '1' && (() => { try { return localStorage.getItem('lk.testhook') === '1'; } catch (_) { return false; } })()) throw new Error('test build failure'); /* this build's own clock: __cityLoadMark is overwritten by later loads */
@@ -1769,7 +1776,8 @@ async function buildCityInner(scene, id, pace, onEarly) {
   try { const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null; const dq = q && q.get('defer');
     if (dq) { const N = Math.max(0, Number(dq) || 0); holdGeometry(Number(q.get('hold') || 0) ? 1 : 0); deferProps(t => { const [tx, tz] = t.split(':').map(Number); const [sx, sz] = tileOf(0, 0).split(':').map(Number); return Math.max(Math.abs(tx - sx), Math.abs(tz - sz)) <= N; }); }
   } catch (e) {}
-  const beat = (done, text) => (typeof pace === 'function' ? pace(done, text) : null);
+  /* #1668 the beat is the stage boundary the loader already had; marking it here is what makes the six labels a measurement */
+  const beat = (done, text) => { _mark(text); return (typeof pace === 'function' ? pace(done, text) : null); };
   /* #374 the build hands control back between slices, so the browser can paint and a tap can be acknowledged while it
      runs. Before this the only yield was whatever `pace` returned, and pace returns an already-resolved promise once the
      early handoff has happened - so after the card was up the build ran to completion with the main thread held, which is
@@ -1780,12 +1788,18 @@ async function buildCityInner(scene, id, pace, onEarly) {
   let sliceFrameAt = performance.now(), sliceTaskAt = performance.now();
   const slice = async () => {
     const now = performance.now();
+    /* #1668 the yields are counted and timed, because they are the one part of the build that is pure waiting: if the boot is
+       slow because the build hands back a frame every 120 ms on a phone that takes 200 ms a frame, the split has to show it */
     if (now - sliceFrameAt >= FRAME_EVERY) {
       sliceFrameAt = now; sliceTaskAt = now;
+      const _y0 = performance.now();
       await new Promise(r => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0)));
+      if (_tl) { _tl.frames = (_tl.frames || 0) + 1; _tl.frameMs = Math.round((_tl.frameMs || 0) + (performance.now() - _y0)); }
     } else if (now - sliceTaskAt >= 8) {
       sliceTaskAt = now;
+      const _y0 = performance.now();
       await (typeof scheduler !== 'undefined' && scheduler.yield ? scheduler.yield() : new Promise(r => setTimeout(r, 0)));
+      if (_tl) { _tl.tasks = (_tl.tasks || 0) + 1; _tl.taskMs = Math.round((_tl.taskMs || 0) + (performance.now() - _y0)); }
     }
   };
   const def = CITY_DEFS[id];
@@ -3657,6 +3671,7 @@ const PLAZA_NOTCH = {
      around (+6.4, 10), spawned at (-6.4, 10). So the clearance is re-applied around the point the probe actually chose. */
   { const sp = spawnProbe.spawn, keep = _librarySpots.filter(k => Math.hypot(k.x - sp.x, k.z - sp.z) >= 12);
     if (keep.length !== _librarySpots.length) { _librarySpots.length = 0; for (const k of keep) _librarySpots.push(k); } }
+  _mark('built');
   const full = coreDescriptor();
   full.spawn = spawnProbe.spawn;
   full.spawnProbe = spawnProbe;

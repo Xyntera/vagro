@@ -31,7 +31,10 @@ assert.ok(/const usable = next\.tapSource === 'input'/.test(app), 'the client kn
 assert.ok(/if \(!state\._loadSample \|\| \(usable && !state\._loadSampleUsable\)\)/.test(app), 'and never replaces a usable sample with an unusable one');
 assert.ok(/const st = await store\.loadMark\(/.test(server), 'the ping awaits the write before echoing it, like the other first-touch keys');
 assert.ok(/body\.first\.load/.test(server), 'the server reads it from the first-touch payload the client sends, not from the top level');
-assert.ok(/async loadMark\(\) \{ return 'rejected'; \}/.test(server), 'the development store answers too, so a ping cannot throw');
+/* #1668 the development store no longer refuses every sample: it records it, with the same first-wins rule and the same
+   sanitiser. The behaviour is proved by tests/1668-the-boot-timeline.test.mjs, which drives a real ping and reads the sample
+   back out of the data file; this line only keeps the store from losing that write path. */
+assert.ok(/async loadMark\(playerId, sid, city, ms, tapMs, src, split\)/.test(server), 'the development store answers too, and records the sample instead of refusing it');
 
 /* the reading rule is written where the query is described */
 assert.ok(/Read `load_tap_source = 'input'` by default/.test(doc), 'the funnel says which taps count');

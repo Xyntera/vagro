@@ -15,6 +15,7 @@
 | `load_ms` | the city build the client measured for the load this session started in, null if never reported |
 | `load_tap_ms` | the player's own wait, tap to the first frame they could move, null if there was no trustworthy tap |
 | `load_tap_source` | who tapped: `input`, `input-late`, `boot-replay` or `synthetic`. `input-late` means the tap came after the card had already revealed, so the load is known and tap-to-playable is not (`load_tap_ms` null) |
+| `load_split` | jsonb: where that load's time went - `marks` (name, ms from the load's start) for `data`, the six loader stages and `built`, plus `frames`/`frameMs` and `tasks`/`taskMs` for the yields the build handed back. Null when the client sent none |
 
 Index: `(player_id, started_at)`. Retention: rows older than **30 days** are deleted, swept at most once an hour on insert.
 The funnel only needs recent sessions, so it does not keep history.
@@ -40,10 +41,32 @@ older number.**
 ## The load sample, and which taps count
 
 `load_ms` and `load_tap_ms` are measured in the browser and ride the next ping; the first sample of a session wins, because
-that is the load the player actually waited for. They are different numbers from `first_move_ms`: `load_tap_ms` is the tap to
+that is the load the player actually waited for.
+
+**`load_ms` MEANS TWO DIFFERENT THINGS AND THE COLUMN DOES NOT SAY WHICH.** On a cold arrival the landing city is built
+*silently, behind the card* (`startPrebuild`). A player who taps Play before that build finishes waits for the build itself,
+and `load_ms` is the whole thing; a player who taps after it finishes waits only for the reveal, and `load_ms` is the reveal.
+Measured 2 Jan 2027, both in the same column: **22,870 ms** (a first arrival on a realme RMX5120 who tapped at 488 ms, so the
+build was still running) and **559 ms** (a returning player whose prebuild had finished before the tap). Neither number is
+wrong and they are not comparable. Read `load_split`'s `built` mark for the build itself, and treat a small `load_ms` as "the
+world was already there", not as a fast boot. Until the split is populated for a session, a `load_ms` under about 1,500 ms is
+a reveal and not a build. They are different numbers from `first_move_ms`: `load_tap_ms` is the tap to
 the first frame the player *could* move, `first_move_ms` is the tap to the first movement, so it includes however long the
 player took to press a direction. Read `load_tap_ms` against the bands measured on the two real sessions of 13 December; read `first_move_ms` as an
 upper bound.
+
+### Reading the split
+
+`load_split.marks` are offsets from the moment the load started, so the first mark (`data`) is how long the city's own data
+took to arrive and the gap between two stage marks is that stage's build. `frames`/`frameMs` are the frame yields the builder
+took - on a phone a frame is expensive, so a build that hands one back every 120 ms can spend most of its time waiting for
+itself to be allowed to continue, and that shows up here as a large `frameMs` against a small number of frames. `tasks` are
+the cheap task yields. A mark of `built` means the world was complete; `reveal` means the player could see it. The split is
+written with the first sample of a session and never rewritten.
+
+**The split is untrusted input.** It is rebuilt field by field on the server (`sanitiseLoadSplit`): labels cut to 24
+characters, times clamped to the same 10-minute ceiling as the load, at most 24 marks, and only those five fields. A split
+that is not an object is dropped and the load number is stored anyway - the extra can never cost the measurement.
 
 **Read `load_tap_source = 'input'` by default.** `synthetic` is a script's `.click()` and `boot-replay` is the early join the
 inline script replays after the bundle arrives, which carries the player's real tap but not a real first paint of the world.

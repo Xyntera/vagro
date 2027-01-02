@@ -80,6 +80,20 @@ const funnelWrites = { ok: 0, failed: 0, lastError: null, lastErrorAt: null };
    boot_beacons is the evidence. */
 const bootBeaconWrites = { ok: 0, failed: 0, lastError: null };
 const bootBeaconBucket = new Map();
+/* #1668 THE LOAD SPLIT, REBUILT RATHER THAN STORED. It arrives from a browser, so every field is checked and clamped here: a
+   label cut to 24 characters, a time to the same 10-minute ceiling the load itself uses, a count to a number a build cannot
+   exceed. Anything that does not fit is dropped rather than repaired into a lie, and a split that is not an object at all comes
+   back null, which stores the sample with the split empty and the load number intact. The whole thing is also capped by its
+   serialised length, because the one thing this column must never do is make the funnel write fail. */
+function sanitiseLoadSplit(raw) {
+  try {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const num = (v, cap) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(cap, n) : 0; };
+    const marks = Array.isArray(raw.marks) ? raw.marks.slice(0, 24).map(m => ({ p: String((m && m.p) || '').slice(0, 24), at: num(m && m.at, 600000) })).filter(m => m.p) : [];
+    if (!marks.length) return null;
+    return { marks, frames: num(raw.frames, 100000), frameMs: num(raw.frameMs, 600000), tasks: num(raw.tasks, 100000), taskMs: num(raw.taskMs, 600000) };
+  } catch (e) { return null; }
+}
 const funnelWrite = (p, what) => p.then(() => { funnelWrites.ok++; }).catch((err) => {
   funnelWrites.failed++; funnelWrites.lastError = what + ': ' + String(describe(err)).slice(0, 160);
   funnelWrites.lastErrorAt = new Date().toISOString();
@@ -412,7 +426,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
   /* #371 the city-load sample the client measures: the build and the player's own tap-to-playable wait, plus the source
      of the tap so a machine's row can be excluded by construction rather than by guessing from its name. */
-  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int`);
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int, ADD COLUMN IF NOT EXISTS load_split jsonb`);
   /* #1628 WHAT WAS ON THE SCREEN AND WHAT THE FINGER DID, in the first ten seconds of a first session.
      Huu joined on a real phone, rendered at 60fps for forty-five seconds, never moved, never collected a pickup that sat a few
      steps away, and was never offered a goal - and not one of those facts could be told apart from "the hint never drew" or "he
@@ -1044,7 +1058,7 @@ async function initPostgres(databaseUrl) {
         WHERE session_id=$1 AND player_id=$2`,
         [sk, playerId, bool(p && p.hintAt3s), bool(p && p.hintAt10s), num(p && p.downs, 100000), num(p && p.moves, 100000), num(p && p.padTouches, 100000), src]);
     },
-    async loadMark(playerId, sid, city, ms, tapMs, src) {
+    async loadMark(playerId, sid, city, ms, tapMs, src, split) {
       const clamp = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Math.max(0, Math.min(600000, Math.round(Number(v))));
       const a = clamp(ms);
       /* #373 an outcome, not a boolean. 'stored' and 'already' both mean the session has its sample and the client must stop
@@ -1054,12 +1068,18 @@ async function initPostgres(databaseUrl) {
       if (a === null) return 'rejected';
       if (!['input', 'input-late', 'synthetic', 'boot-replay'].includes(src)) return 'rejected'; /* #474 input-late: the tap landed after the card had already revealed, so tap-to-playable is the player's pause, not the load */
       const sk = playerId + ':' + String(sid || '').slice(0, 24);
-      const r = await pool.query(`INSERT INTO funnel_sessions (session_id, player_id, city, load_ms, load_tap_ms, load_tap_source) VALUES ($1,$2,$3,$4,$5,$6)
+      /* #1668 THE SPLIT IS UNTRUSTED SHAPED JSON AND IS TREATED AS SUCH. It rides a funnel write, so it is rebuilt field by field
+         with every value clamped and every label cut, rather than stored as sent: a client is not a source of truth about the
+         size of a row. A split that does not fit the shape is dropped and the sample is stored without it - the load number is
+         the thing that matters and it must never be lost because the extra was malformed. */
+      const splitRow = sanitiseLoadSplit(split);
+      const r = await pool.query(`INSERT INTO funnel_sessions (session_id, player_id, city, load_ms, load_tap_ms, load_tap_source, load_split) VALUES ($1,$2,$3,$4,$5,$6,$7)
         ON CONFLICT (session_id) DO UPDATE SET city = COALESCE(funnel_sessions.city, EXCLUDED.city),
           load_ms = COALESCE(funnel_sessions.load_ms, EXCLUDED.load_ms),
           load_tap_ms = COALESCE(funnel_sessions.load_tap_ms, EXCLUDED.load_tap_ms),
-          load_tap_source = COALESCE(funnel_sessions.load_tap_source, EXCLUDED.load_tap_source)
-        WHERE funnel_sessions.load_ms IS NULL`, [sk, playerId, city || null, a, clamp(tapMs), src]);
+          load_tap_source = COALESCE(funnel_sessions.load_tap_source, EXCLUDED.load_tap_source),
+          load_split = COALESCE(funnel_sessions.load_split, EXCLUDED.load_split)
+        WHERE funnel_sessions.load_ms IS NULL`, [sk, playerId, city || null, a, clamp(tapMs), src, splitRow]);
       /* rowCount 0 here means the row already holds a load_ms: the first sample won and there is nothing left to do */
       return r.rowCount > 0 ? 'stored' : 'already';
     },
@@ -1550,7 +1570,20 @@ function initJson(file) {
       data.lastPos[id] = { x: nx, z: nz, city: city || null, ts: now };
       save();
       return { ok: true, reason: 'ok', at: { x: nx, z: nz, city: city || null, ts: now } };
-    }, async loadMark() { return 'rejected'; }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async countShareView() { /* #1464 the dev store has no share cards to count */ }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount(id) { const all = data.stamps || {}; return (all[id] || []).length; } /* #1491 the dev store counts what it recorded, instead of a constant a test cannot tell from a real answer */, async stampedCities() { return []; }, /* #1489 THE DEV STORE PAYS A STAMP THE SAME WAY THE DATABASE DOES, because a route test has to be able to drive the mechanic
+    }, /* #1668 THE DEV STORE KEEPS THE LOAD SAMPLE INSTEAD OF REFUSING IT. It answered 'rejected' for every sample, which meant
+       no route test could ever see a load land - the one store a test can measure was saying no to the measurement. It now applies
+       the same two rules the SQL does: the first sample of a session wins, and the split goes through the same sanitiser. */
+    async loadMark(playerId, sid, city, ms, tapMs, src, split) {
+      const a = Math.round(Number(ms));
+      if (!Number.isFinite(a) || a < 0 || a > 600000) return 'rejected';
+      if (!['input', 'input-late', 'synthetic', 'boot-replay'].includes(src)) return 'rejected';
+      const sk = playerId + ':' + String(sid || '').slice(0, 24);
+      const all = (data.loadSamples || (data.loadSamples = {}));
+      if (all[sk]) return 'already';
+      all[sk] = { city: city || null, ms: a, tapMs: tapMs === null || tapMs === undefined ? null : Math.round(Number(tapMs)), src, split: sanitiseLoadSplit(split) };
+      save();
+      return 'stored';
+    }, /* #344 positions are a Postgres-only record */ /* #310 the dev store must answer these too, or a ping throws and skips the arrivals marks after it */ async addPostcard() { return null; }, async countShareView() { /* #1464 the dev store has no share cards to count */ }, async cityPostcards() { return []; }, async reportPostcard() { return { reports: 0, hidden: false }; }, async claimStamp() { return false; }, async stampsCount(id) { const all = data.stamps || {}; return (all[id] || []).length; } /* #1491 the dev store counts what it recorded, instead of a constant a test cannot tell from a real answer */, async stampedCities() { return []; }, /* #1489 THE DEV STORE PAYS A STAMP THE SAME WAY THE DATABASE DOES, because a route test has to be able to drive the mechanic
        without a database. Before this it always answered first:false, so no test could ever see a stamp award - which is how a day
        row that landed in the wrong transaction survived a green suite. */
     async claimStampPaid(id, city, points, day) { const p = data.players[id]; if (!p) return { first: false, total: null };
@@ -3497,7 +3530,7 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
           const L = body.first.load;
           /* #373 ack stored, already and rejected alike: all three mean there is nothing left for the client to send. Only a
              thrown write stays unacked, because only that is worth retrying. */
-          try { const st = await store.loadMark(player.id, sid, L.city, Number(L.ms), L.tapMs === null || L.tapMs === undefined ? null : Number(L.tapMs), String(L.tapSource || '')); if (st) firstGot.push('load'); } catch { /* the client keeps sending it */ }
+          try { const st = await store.loadMark(player.id, sid, L.city, Number(L.ms), L.tapMs === null || L.tapMs === undefined ? null : Number(L.tapMs), String(L.tapSource || ''), L.split); if (st) firstGot.push('load'); } catch { /* the client keeps sending it */ }
         }
         /* #1424ze the positions row is written beside the accept, from the accepted point, not here from the request. */
         if (body && (body.moving === true || body.movedEver === true)) { funnelWrite(store.markProgress(player.id, 'moved'), 'progress.moved'); mark('moved'); } /* #368 same signal, second record: the per-arrival row */

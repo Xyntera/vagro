@@ -30,8 +30,12 @@ assert.match(noteTap, /if \(state\._tapSource === 'input-late'\) \{/,
    be negative and clamped to 0 - a number that reads as "instant" for a player who waited */
 assert.match(noteTap, /m\.tapSource = 'input-late'; m\.tTap = null;/,
   'the mark carries the source and no tap figure');
-assert.match(noteTap, /state\._loadSample = \{ city: state\._loadSample\.city, ms: state\._loadSample\.ms, tapMs: null, tapSource: 'input-late' \};/,
+assert.match(noteTap, /state\._loadSample = \{ city: state\._loadSample\.city, ms: state\._loadSample\.ms, tapMs: null, tapSource: 'input-late'(, split: state\._loadSample\.split \|\| loadSplit\(\))? \};/,
   'the sample already stored at the reveal is upgraded in place, keeping its measured load');
+/* #1668 the upgrade rebuilds the object, so it is the one place the split can be silently lost: the cold arrival whose tap lands
+   after the reveal is exactly the session the split exists for */
+assert.match(noteTap, /split: state\._loadSample\.split \|\| loadSplit\(\)/,
+  'and the upgrade carries the split through instead of dropping the one measurement the rebuild could lose');
 assert.match(noteTap, /state\._loadSampleUsable = true;/,
   'and it is marked usable, which is what lets it be sent');
 assert.match(noteTap, /if \(state\._firstGot\) state\._firstGot\.load = 0;/,
