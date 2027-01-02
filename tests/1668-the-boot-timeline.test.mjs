@@ -157,7 +157,10 @@ test('the prop loader shares one texture cache inside a build, and gives it back
   assert.ok(loader > enable, 'before the loader that reads it exists, or the first prop is fetched without it');
   assert.ok(clear > loader, 'and it is cleared after the batch, not left on for the life of the page');
   assert.ok(/Cache\.enabled = _cacheWas;/.test(mount), 'the previous setting is restored rather than assumed to be false');
-  assert.ok(/OneFactor, Cache\}/.test(app), 'the module is imported, so the line above is not a no-op on an undefined name');
+  /* the property is that Cache is in the import list, not that it is the last name in it: #1681 appended two more classes and the
+     old pin went red while the import was still there */
+  const three = app.match(/import \{[^}]*\} from '\/vendor\/three\.module\.js';/);
+  assert.ok(three && /\bCache\b/.test(three[0]), 'the module is imported, so the line above is not a no-op on an undefined name');
 });
 
 /* #1670 THE BUDGET IS FOR STAGES, NOT FOR REPEATS.
