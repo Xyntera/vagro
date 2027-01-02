@@ -61,7 +61,7 @@ test('what should not be drawn is counted separately, because deleting it is che
 });
 
 test('the census exists only where the overlay does', () => {
-  const at = app.indexOf('window.__drawCensus = drawCensus');
-  assert.ok(at > -1, 'it is exposed');
-  assert.ok(/perfEl\) window\.__drawCensus/.test(app.slice(at - 60, at + 20)), 'and only when the perf overlay is on, because it walks the scene');
+  /* the whole line, not a window around it: the guard and the assignment are one statement and both matter */
+  assert.ok(/if \(typeof window !== 'undefined' && perfEl\) window\.__drawCensus = drawCensus;/.test(app),
+    'it is exposed only when the perf overlay is on, because it walks the whole scene');
 });
