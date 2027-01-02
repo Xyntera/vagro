@@ -32,8 +32,11 @@ test('the id the card view writes is the id the join reads', () => {
 });
 
 test('the server writes the visit id it is given, and null when it is given none', () => {
-  assert.match(server, /funnelInsert\(player\.id, SID_OF\(req\), player\.city \|\| null, \(req\.body && req\.body\.visit\) \|\| null\)/,
-    'a join carries the body visit id into the row, and a missing one is null rather than a made-up id');
+  /* #1699 the join handler parses its own body into `body` and never sets req.body, so reading req.body here returned null on
+     every join ever made - the second half of the same broken tie. The property is that the row gets the id the request carried. */
+  assert.match(server, /funnelInsert\(player\.id, SID_OF\(req\), player\.city \|\| null, \(body && body\.visit\) \|\| null\)/,
+    'a join carries the parsed body visit id into the row, and a missing one is null rather than a made-up id');
+  assert.ok(!/req\.body && req\.body\.visit/.test(server), 'and nothing reads the visit id off req.body, which this handler never sets');
   const ins = bodyOf(server, 'async funnelInsert(playerId, sid, city, visit) {');
   assert.match(ins, /visit_id/, 'the insert names the column');
   assert.match(ins, /\$4|visit \|\| null/, 'and it writes the value it was given');
