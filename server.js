@@ -2423,6 +2423,20 @@ function chainScriptTag() {
 
 function serveStatic(req, res, pathname) {
   const host = String((req.headers && req.headers.host) || '').toLowerCase();
+  /* #1682 THE APEX LOSES THE PATH. https://vagro.xyz/play answers 301 Location: https://www.vagro.xyz - the path and the query
+     are dropped - so a shared or typed /play link lands on the landing page instead of the game, and the person who sent it never
+     sees the Play button where they expect the game. Today that hop is a Heroku URL redirect in front of the app (the response
+     carries z-urlredirect-redirected-for and the apex does not resolve to this app's domain), and that redirect cannot preserve a
+     path. So the app answers for the apex itself: if a request ever arrives here with the apex host, it is a 301 to the same path
+     and query on www. That makes the fix one DNS change away instead of a behaviour that has to be written on the day someone
+     remembers, and it is inert until the apex points at the app. */
+  if (host === 'vagro.xyz' || host === 'vagro.xyz:443' || host === 'vagro.xyz:80') {
+    const q = String(req.url || '').indexOf('?');
+    const search = q >= 0 ? String(req.url).slice(q) : '';
+    res.writeHead(301, { Location: 'https://www.vagro.xyz' + (pathname || '/') + search, 'Cache-Control': 'no-cache' });
+    res.end();
+    return;
+  }
   const docsHost = host.startsWith('docs.'); /* docs.vagro.xyz serves the docs site */
   let rel = decodeURIComponent(
     pathname === '/' ? (docsHost ? '/docs-site/index.html' : '/landing.html')
