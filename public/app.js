@@ -5560,15 +5560,6 @@ const localMap = createLocalMap({getVehicles:()=>parked.filter(p=>player?.pk!==p
 const outing=createOuting({canHandoff:()=>!worldInputOwned()&&!DANCES.includes(myEmote),getCity:()=>state.city,getWorld:()=>worldData,isReady:()=>!!player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!player.vkind&&(player.alt||0)<.3&&!worldData?.inPool?.(player.x,player.z)&&!worldData?.inWater?.(player.x,player.z),onNavigate:q=>q?localMap.chooseTarget(state.city,q):localMap.chooseStage(state.city),onDiscovery:()=>{if(discovery.start())setPanel('none');},onMessage:t=>{if(state.panel==='none')pushToast(t,'outing',true);},hasStory:()=>discovery.collection.some(q=>q.city==='sydney'&&q.seen.length>0)});
 const footballVisit=createFootballVisit({getPractice:f=>({near:!!f&&!!football?.canStart(f),active:!!football?.isPractice(f)}),onPractice:f=>{if(!football?.canStart(f))return;if(football.isPractice(f)||football.startPractice(f))setPanel('none');},getCity:()=>state.city,getWorld:()=>worldData,getPlayer:()=>player,isReady:()=>!!player&&state.stage==='play'&&!state.transit&&!state.journey&&!state.taxi&&!player.vkind&&(player.alt||0)<.3&&!worldData?.inPool?.(player.x,player.z)&&!worldData?.inWater?.(player.x,player.z),onNavigate:q=>localMap.chooseTarget(state.city,q)});
 let localMapLast = 0;
-/* 151b: perf qualification overlay - open any city with ?perf=1 and it shows live fps + renderer load,
-   so an actual-phone visit produces numbers for the 79a/runtime qualification hold (no test campaign needed). */
-let perfEl = null, perfAcc = 0, perfN = 0, perfLast = 0;
-if (typeof location !== 'undefined' && /[?&]perf=1/.test(location.search)) {
-  perfEl = document.createElement('div');
-  perfEl.style.cssText = 'position:absolute;top:44px;left:8px;z-index:40;background:rgba(11,51,44,.9);color:#f4eed6;font:12px/1.5 monospace;padding:6px 10px;border-radius:8px;pointer-events:none;white-space:pre';
-  document.body.appendChild(perfEl);
-  _ph.on = true; /* #1675 the phase split rides the same flag as the overlay: a measurement nobody asked for costs nothing */
-}
 /* #1675 WHERE A FRAME'S TIME GOES, AS SHARES RATHER THAN MILLISECONDS. A frame's absolute cost on any one machine says nothing
    about a phone, but the SHARE each stage takes survives a slow or throttled box, so the split is what a fix can be aimed with.
    Off unless the page is opened with ?perf=1, where the overlay already lives: in play it costs one boolean read per stage.
@@ -5580,6 +5571,15 @@ function phMark(k) {
   try { const now = performance.now(); if (_ph.last) _ph.sum[k] = (_ph.sum[k] || 0) + (now - _ph.last); _ph.last = now; } catch (e) { /* measurement only */ }
 }
 try { if (typeof window !== 'undefined') window.__framePhases = _ph; } catch (e) { /* measurement only */ }
+/* 151b: perf qualification overlay - open any city with ?perf=1 and it shows live fps + renderer load,
+   so an actual-phone visit produces numbers for the 79a/runtime qualification hold (no test campaign needed). */
+let perfEl = null, perfAcc = 0, perfN = 0, perfLast = 0;
+if (typeof location !== 'undefined' && /[?&]perf=1/.test(location.search)) {
+  perfEl = document.createElement('div');
+  perfEl.style.cssText = 'position:absolute;top:44px;left:8px;z-index:40;background:rgba(11,51,44,.9);color:#f4eed6;font:12px/1.5 monospace;padding:6px 10px;border-radius:8px;pointer-events:none;white-space:pre';
+  document.body.appendChild(perfEl);
+  _ph.on = true; /* #1675 the phase split rides the same flag as the overlay: a measurement nobody asked for costs nothing */
+}
 let aqAcc = 0, aqN = 0, aqLast = 0, aqSlow = 0;
 function autoQuality(t) { /* auto quality: if 3 straight 2s windows run under 30fps, lower the render scale one step (never below 1, never raised again this session, so it cannot flip-flop). Only on the 'auto' setting. */
   if (document.hidden || state.transit) { aqLast = 0; return; }

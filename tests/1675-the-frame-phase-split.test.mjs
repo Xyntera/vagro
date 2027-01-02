@@ -52,3 +52,16 @@ test('the split is off unless the page asked for it', () => {
   const flag = app.lastIndexOf('/[?&]perf=1/', on);
   assert.ok(flag > -1 && on - flag < 400, 'and only inside the ?perf=1 block');
 });
+
+/* #1676 THE FLAG THAT SWITCHES THE SPLIT ON RAN BEFORE THE THING IT SWITCHED ON EXISTED.
+   `_ph.on = true` sat in the ?perf=1 block, which runs at module init, and `const _ph` was declared further down - a temporal
+   dead zone, so the whole module threw on the one URL the overlay lives on and the page never booted. The order is the property:
+   the declaration must come before the flag that writes to it. */
+test('the accumulator is declared before the block that switches it on', () => {
+  const decl = app.indexOf('const _ph = {');
+  const on = app.indexOf('_ph.on = true;');
+  assert.ok(decl > -1 && on > -1, 'both are in the app');
+  assert.ok(decl < on, 'the accumulator is declared (' + decl + ') before it is switched on (' + on + ')');
+  const perfBlock = app.lastIndexOf('/[?&]perf=1/', on);
+  assert.ok(on - perfBlock < 400, 'and the switch is still inside the ?perf=1 block');
+});
