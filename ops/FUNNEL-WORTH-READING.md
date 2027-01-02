@@ -28,10 +28,29 @@ are at least 100 rows and the interval is narrower than the gap the decision tur
 
 ## What the tables can and cannot say
 
-- **`join_views`** - one row per card view, i.e. per page load. Columns: `at`, `ua`, `referrer`, `rig`, `ip_hash`,
-  `visit_id` (from #773). No cookie, no device id. Two loads from one browser are two rows and cannot be told from two
-  people. De-duplication is by address and user agent, and **neither is a person**: one address can be a household, a
-  school, or a carrier NAT covering thousands of phones.
+- **`join_views`** - one row per card view, i.e. per page load. No cookie, no device id. Two loads from one browser are
+  two rows and cannot be told from two people. De-duplication is by address and user agent, and **neither is a person**:
+  one address can be a household, a school, or a carrier NAT covering thousands of phones.
+
+  Every column, what it measures and what its absence means (#1706: this list is the dictionary, and a column the table
+  writes that is missing from it is a column nobody can read later):
+
+  | column | meaning, and null versus false |
+  | --- | --- |
+  | `id`, `at` | the row and when the card appeared. `at` is the view's time, not the join's, and neither is ever `null`: the id is generated and the time defaults to now |
+  | `ua` | the user agent, cut to 200 characters. `null` means the client sent none |
+  | `referrer` | the page that sent them, cut to 200 characters. `null` is a direct open, not a missing reading |
+  | `ip_hash` | the address, hashed with the same function as `players.ip_hash`. `null` only when the address could not be read; a missing hash cannot be de-duplicated or rate-counted, so it is worth knowing |
+  | `visit_id` | one id per page load, minted in the card and carried to the join. `null` means the row was written by a client too old to send one, so it cannot be tied to a session |
+  | `rig` | `true` when the row is excluded from the people count. Three reasons write it: a client that said so (`marked`), an address past its hourly rate (`address-rate`), and a view that stayed with no hand on it, repeated (`no-interaction`). `false` is not a promise that it is a person - it means no rule fired - and it is never `null`: the column defaults to `false` at insert |
+  | `flag_reason` | which rule fired, one of `marked`, `address-rate`, `no-interaction`, or `null` when none did. **The reasons answer different questions and the first one to fire is the one kept**, so `address-rate` on a row does not mean the dwell rule found it innocent - it means the rate got there first |
+  | `dwell_ms` | milliseconds the page stayed after the card appeared, measured by a beacon sent 20 s after the card is drawn. `null` means the beacon never arrived (the tab closed, the bundle failed, an old client), which is not a zero and must never be read as "left immediately" |
+  | `pointer_downs` | how many hands the page saw in that window - pointerdown, pointermove, mousemove, touchstart, touchmove and keydown all count. `null` means not reported; `0` means reported and nothing touched it, which is a reading, not an absence |
+  | `scrolled` | `true` if anything scrolled or the wheel turned in that window. `null` means not reported, and `false` with a `null` `dwell_ms` is not evidence of a still page |
+
+  **Read the flags, not the absence of them.** Rows are flagged and never deleted, so a threshold that turns out wrong
+  can be re-read against the same rows - and a rule that is later removed leaves its reason in the data, which is the
+  point.
 - **`funnel_sessions`** - one row per page load that became a join, keyed to a player. `visit_id` ties it to the view
   that produced it, so "views that produced no session" is a query from #773 onward and is unrecoverable before it.
 - **`players.joined_at` with `test_marker is null`** - the only real-account count. Every other number in these tables
