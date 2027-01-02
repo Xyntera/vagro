@@ -106,3 +106,42 @@ test('the census counts what is in view, per owner, and says it is an estimate',
   assert.ok(/frustumCulled === false \? true/.test(body), 'an object with culling off is in view by construction, because it is submitted');
   assert.ok(/Frustum, Matrix4\}/.test(src), 'and the two three classes are imported, or the block throws on an undefined name');
 });
+
+/* #1682 A NAME IS NOT A DESCRIPTION.
+   The white group in the live census split into a standard material outside the world and a basic transparent ribbon inside it,
+   and the sample could not tell them apart: it carried the name, the nearest named ancestor, and two flags. Those cannot say
+   whether a group is static geometry that may be merged, a parenting mistake that should be fixed instead, or a dynamic prop
+   that must not be touched - so a group was being described from an impression. The sample now carries the geometry type, the
+   material type and the three material flags that decide mergeability, the merge-blocking flags on the object, and the position. */
+test('a sample describes the mesh, not just its name', () => {
+  const solid = { ...mesh({ material: { type: 'MeshStandardMaterial', map: null, transparent: false, vertexColors: false, color: { getHexString: () => 'ffffff' } } }),
+    geometry: { type: 'BoxGeometry' }, position: { x: 1.24, y: 2, z: -3.06 }, userData: { baked: 1 } };
+  const s = censusOf([solid]).top[0].samples[0];
+  assert.equal(s.geo, 'BoxGeometry', 'the geometry type is what says whether this is a wall or a ribbon');
+  assert.equal(s.mat, 'MeshStandardMaterial');
+  assert.equal(s.map, false, 'no texture');
+  assert.equal(s.tr, false, 'not transparent');
+  assert.equal(s.vc, false, 'no vertex colours');
+  assert.equal(s.noMerge, true, 'and an object mergeStatic would refuse says so, rather than leaving the reader to guess why the count did not move');
+  assert.deepEqual(s.pos, [1.2, 2, -3.1], 'the position is rounded to a decimetre, which is enough to find the thing and short enough to read');
+});
+
+test('the flags are read from the material, so a textured transparent ribbon reads differently from a wall', () => {
+  const ribbon = { ...mesh({ material: { type: 'MeshBasicMaterial', map: { name: 'grain' }, transparent: true, vertexColors: true, color: { getHexString: () => 'ffffff' } } }),
+    geometry: { type: 'PlaneGeometry' }, position: { x: 0, y: 0, z: 0 } };
+  const s = censusOf([ribbon]).top[0].samples[0];
+  assert.equal(s.geo, 'PlaneGeometry');
+  assert.equal(s.mat, 'MeshBasicMaterial');
+  assert.equal(s.map, true, 'a texture is the reason mergeStatic skips it, so the sample has to say so');
+  assert.equal(s.tr, true);
+  assert.equal(s.vc, true);
+  assert.equal(s.noMerge, false);
+});
+
+test('a mesh with no geometry or material still yields a sample instead of throwing', () => {
+  const bare = { ...mesh({ material: null }), position: { x: 0, y: 0, z: 0 } };
+  const s = censusOf([bare]).top[0].samples[0];
+  assert.equal(s.geo, '(none)');
+  assert.equal(s.mat, '(none)');
+  assert.equal(s.map, false);
+});

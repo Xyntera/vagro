@@ -5727,7 +5727,20 @@ function drawCensus() {
       if (list.length < 3) {
         let parentName = '';
         for (let n = o.parent, hops = 0; n && hops < 6; n = n.parent, hops++) if (n.name) { parentName = n.name; break; }
-        list.push({ name: o.name || '(unnamed)', parent: parentName || '(none)', lib: !!(o.userData && o.userData.asset), world: inWorld(o) });
+        /* #1682 A NAME IS NOT A DESCRIPTION. The white group split into a standard material outside the world and a basic
+           transparent ribbon inside it, and the sample could not tell them apart: it carried no geometry type, no material
+           flags and no position. Those three are what decide whether a group is static geometry that can be merged, a
+           parenting mistake that should be fixed instead, or a dynamic prop that must not be touched at all. */
+        let m = null; try { m = Array.isArray(o.material) ? o.material[0] : o.material; } catch (e) { m = null; }
+        const round = (v) => Math.round(v * 10) / 10;
+        const p3 = o.position || { x: 0, y: 0, z: 0 };
+        list.push({
+          name: o.name || '(unnamed)', parent: parentName || '(none)', lib: !!(o.userData && o.userData.asset), world: inWorld(o),
+          geo: (o.geometry && o.geometry.type) || '(none)', mat: (m && m.type) || '(none)',
+          map: !!(m && m.map), tr: !!(m && m.transparent), vc: !!(m && m.vertexColors),
+          noMerge: !!(o.userData && (o.userData.noMerge || o.userData.baked)),
+          pos: [round(p3.x), round(p3.y), round(p3.z)]
+        });
         samples.set(k, list);
       }
     });
