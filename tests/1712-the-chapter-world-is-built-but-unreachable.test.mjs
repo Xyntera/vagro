@@ -50,8 +50,19 @@ test('and nothing in the client can reach it yet', () => {
   /* the guard that keeps a half-built chapter out of the live game. It is not a style rule: the chapter is the first world whose
      floor changes under the player, and until the player step reads that floor, walking into it would put a player inside the
      ground. This test changes in the same commit that wires the spawn, on purpose. */
-  assert.ok(!/chapter/i.test(app), 'the app does not reference the chapter at all');
-  assert.ok(!/chapter/i.test(html), 'and neither does the page');
+  /* #1253 THE PIN WAS ON THE WORD, NOT THE PROPERTY. It said the app never mentions the chapter, which passed until the player
+     step learned to read a chapter floor - and that guard is not a way in: it runs only when the world in front of the player
+     already says it is the chapter, and nothing can put such a world in front of them. What has to stay true is that nothing
+     LOADS the chapter: no import, no city id, no URL, no menu entry. */
+  assert.ok(!/from '[^']*chapter-world\.js'/.test(app), 'the app does not import the chapter world');
+  /* a city id is a quoted string, so the property is "no quoted chapter id anywhere", not "no call shaped like the one I
+     imagined": my first version of this line missed `loadCity(0 ? 'chapter' : r.city)`, which is exactly the kind of entry path
+     it was written to catch. */
+  assert.equal((app.match(/['"]chapter['"]/g) || []).length, 0, 'no quoted chapter id anywhere in the app');
+  assert.ok(!/chapter/i.test(html), 'the page does not mention it at all, so there is no menu entry and no link');
+  /* the one reference the app is allowed: the guarded floor read, which cannot run unless a chapter world is already loaded */
+  const refs = (app.match(/worldData\.chapter/g) || []).length;
+  assert.equal(refs, 1, 'exactly one reference, the floor guard, and no other');
   /* and nothing imports the module: a file nobody imports is a file nobody can reach, which is the property, not the absence of
      the word */
   const files = readdirSync(new URL('../public/', import.meta.url)).filter(f => f.endsWith('.js') && f !== 'chapter-world.js');

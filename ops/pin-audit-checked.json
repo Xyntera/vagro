@@ -86,6 +86,13 @@
       "before": "GREEN in both: one pin read the file, not what the file was allowed to touch",
       "after": "RED in both, with the files restored between runs",
       "note": "the second is the guard that keeps a half-built chapter out of the live game, so it must fail the moment something can reach it"
+    },
+    "tests/1713-the-chapter-floor-reaches-the-player.test.mjs:16": {
+      "test": "tests/1713-the-chapter-floor-reaches-the-player.test.mjs",
+      "mutation": "three: the step-up threshold 0.25 -> 1.2 (the ledge becomes a stair), remove `player.grounded = false` (the drop is noticed and then ignored), and drop `worldData.chapter` from the guard (every city gets a floor lookup)",
+      "before": "GREEN in all three: the block was described, not measured",
+      "after": "RED in all three, restored between runs",
+      "note": "the threshold pin reads the number out of the source instead of matching the literal, so a quiet change from 0.25 to 0.3 fails on what it means"
     }
   },
   "debt": {
