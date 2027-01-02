@@ -2223,6 +2223,11 @@ body:is(.lk-panel-open,.lk-menu-open,.lk-gate-open) :is(#spec-chip,#ride-chip,#s
 .lk-invite-row input { text-transform: uppercase; letter-spacing: .15em; min-width: 0; }
 .lk-invite-in { width: calc(100vw - 92px); max-width: 290px; box-sizing: border-box; }
 
+/* #1691 the controls legend is a legend, not furniture: it fades once the player has both moved and looked, which is the moment
+   it has taught what it was there to teach. Opacity rather than display, so nothing reflows mid-walk. */
+body.lk-moved.lk-looked .lk-hints{opacity:0;transition:opacity .6s ease .4s}
+@media (prefers-reduced-motion: reduce){body.lk-moved.lk-looked .lk-hints{transition:none}}
+
 /* #1690 one line, top of the HUD: plain text over the world, no card, no pill, no arrow, and nothing to dismiss. The shadow is
    what makes it readable over bright ground without a background box - a box is the card he asked us not to put there. */
 #mission-line{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);z-index:34;

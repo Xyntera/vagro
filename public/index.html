@@ -197,7 +197,10 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     <div id="daily-line" class="lk-daily" role="status" hidden><span id="daily-label"></span><b id="daily-count"></b></div>
     <div class="lk-district-tag" id="district-tag" hidden><strong id="dt-en"></strong> <span class="lk-ml" id="dt-ml"></span></div>
 
-    <div class="lk-hints"><span>Walk over things to collect</span><span class="lk-dot">·</span><span>WASD to move</span><span class="lk-dot">·</span><span>Shift to run</span><span class="lk-dot">·</span><span>Drag to look</span></div>
+    <!-- #1691 the legend is controls only. "Walk over things to collect" was the mission line's sentence in different words, and a
+         screen that says the same thing twice is the clutter he keeps asking us to remove. What is left is the one thing a desktop
+         stranger cannot guess, and it fades once they have moved and looked. -->
+    <div class="lk-hints"><span>WASD to move</span><span class="lk-dot">·</span><span>Shift to run</span><span class="lk-dot">·</span><span>Drag to look</span></div>
 
     <div id="toasts"></div>
     <div id="gas" role="img" aria-label="Thrust gas" style="display:none"><i></i><span>Thrust gas</span></div>
