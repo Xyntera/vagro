@@ -18,17 +18,18 @@ const mesh = (opts = {}) => ({ isMesh: true, visible: opts.visible !== false, fr
   layers: { mask: opts.mask === undefined ? 1 : opts.mask }, isInstancedMesh: !!opts.instanced,
   name: opts.name || '', parent: opts.parent || null, material: opts.material });
 
-function censusOf(children) {
+function censusOf(children, world) {
   const scene = { traverse: (fn) => { const walk = (o) => { fn(o); (o.children || []).forEach(walk); }; children.forEach(walk); } };
-  const fn = new Function('scene', bodyOf(app, 'function drawCensus()').replace(/^\{/, '').replace(/\}$/, ''));
-  return fn(scene);
+  /* worldData is the module variable the census reads to know whether a mesh lives under the world group */
+  const fn = new Function('scene', 'worldData', bodyOf(app, 'function drawCensus()').replace(/^\{/, '').replace(/\}$/, ''));
+  return fn(scene, world === undefined ? null : { group: world });
 }
 
 test('the owner is the named system, not the mesh', () => {
   const lamp = { name: 'streetlights', parent: null, children: [] };
   const out = censusOf([{ ...mesh({ parent: lamp }), children: [] }, { ...mesh({ parent: lamp }), children: [] }]);
   assert.equal(out.meshes, 2, 'both meshes are counted');
-  assert.deepEqual(out.top, [{ owner: 'streetlights', count: 2 }], 'and both are attributed to the system that spawned them');
+  assert.deepEqual(out.top.map(t => [t.owner, t.count]), [['streetlights', 2]], 'and both are attributed to the system that spawned them');
 });
 
 test('an unnamed mesh falls back to its texture, then to its material - never to "mesh"', () => {
@@ -75,7 +76,7 @@ test('every group carries samples that say where its meshes came from', () => {
   const a = { ...mesh({ name: 'gem-1' }), parent: world, children: [], userData: { asset: { id: 'x' } } };
   const b = { ...mesh({ parent: world }), children: [] };
   world.children.push(a, b);
-  const out = censusOf([world]);
+  const out = censusOf([world], world);
   assert.equal(out.top.length, 1, 'one owner');
   const s = out.top[0].samples;
   assert.equal(s[0].name, 'gem-1', 'the object names itself when it can');
