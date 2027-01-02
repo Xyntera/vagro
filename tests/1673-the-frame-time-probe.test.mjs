@@ -71,3 +71,24 @@ test('a real ping stores the frame sample, and a second probe cannot rewrite it'
   assert.equal(s.frameP95, 120);
   assert.equal(s.frameN, 240, 'and the count travels with them, because a p50 from four frames is not a claim');
 });
+
+/* #1674 THE BOUND IS ONE NUMBER IN THREE PLACES, AND IT WAS TWO DIFFERENT ONES.
+   The loop drops an interval of 2000 ms or more; the server capped at 1000. So a session whose p95 was 1,400 ms - the sessions
+   this instrument exists for - was stored as 1,000 and FUNNEL.md described a column that could not hold what it was measuring.
+   This reads BOTH constants out of the source and fails if they disagree again, which a comment cannot do. */
+test('the server cap and the loop drop are the same bound', () => {
+  const server = read('server.js');
+  const app = read('public/app.js');
+  const cap = server.match(/const FRAME_MS_CAP = (\d+);/);
+  assert.ok(cap, 'the server names its cap');
+  const loop = bodyOf(app, 'function loop(t) {');
+  const drop = loop.match(/d < (\d+)/);
+  assert.ok(drop, 'the loop names the interval it refuses');
+  assert.equal(Number(cap[1]), Number(drop[1]),
+    'the server cap (' + cap[1] + ') must equal the loop drop (' + drop[1] + '), or a value the loop can send is flattened on the way in');
+  /* and the cap is actually the one the writer uses, not a constant beside it */
+  assert.ok(/Math\.min\(FRAME_MS_CAP, n\)/.test(server), 'the first-touch writer clamps with that constant');
+  /* the case that was wrong: 1,400 ms survives */
+  const ms = new Function('FRAME_MS_CAP', 'const n = Math.round(Number(1400)); return Number.isFinite(n) && n >= 0 ? Math.min(FRAME_MS_CAP, n) : null;');
+  assert.equal(ms(Number(cap[1])), 1400, 'a 1,400 ms p95 is stored as 1,400, which is the whole point');
+});
