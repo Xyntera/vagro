@@ -282,6 +282,14 @@ body { overflow: hidden; background: #04181c; --lk-rail: 77px; /* #604 the right
 #joy.joy-on { transform: scale(1.09); border-color: rgba(255, 138, 42, .85); background: rgba(24, 20, 16, .42); }
 @media (prefers-reduced-motion: reduce) { #joy, #joy-knob { transition: none; } #joy.joy-on { transform: none; border-color: rgba(255, 138, 42, .9); } }
 .lk-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+/* #1701 A THUMB HELD ON THE WORLD IS A LONG PRESS, AND iOS ANSWERS A LONG PRESS WITH ITS OWN HAPTIC. Reported on 29 Dec as the game
+   "vibrating". The client has exactly one vibration call and iOS Safari has no navigator.vibrate, so it cannot be ours: what is left
+   is the system, and this is the system's trigger. The canvas has touch-action: none, which stops scrolling, but nothing stopped
+   selection or the callout - there was no user-select or -webkit-touch-callout rule anywhere in this stylesheet - so a thumb that
+   rests or drags for half a second during play can raise the selection callout, and each raise and dismissal is a haptic tick.
+   Scoped to the surfaces a player presses, so text in panels, inputs and addresses stays selectable. */
+#root canvas, .lk-stage canvas, .lk-canvas, .lk-hud, .lk-ride, .lk-hints { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
 #btn-monsoon.is-on { background: #2f5f8f; color: #cfe6f2; }
 #btn-view.is-on { background: #6fcde8; color: #04181c; font-weight: 700; }
 
