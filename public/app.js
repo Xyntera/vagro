@@ -10,6 +10,13 @@ import { cameraFootprintFraction, footprintHolds } from '/camera-footprint.js';
    line, and that case is the page's bundle-error, not a missing boot. The question is "did the bundle run at all", not "did the
    world build". */
 try { window.__vagroStarted = true; } catch (e) { /* no window is not a reason to fail the module */ }
+/* #1707 A BOOT THAT HAPPENED HAS TO SAY SO, or the twelve-second timer's silence cannot be told from a slow phone. The timer only
+   fires when nothing started, so today a page that executed at fourteen seconds is recorded as a page that failed to boot - the
+   instrument says the opposite of what happened, in the one column the iPhone question depends on. This sends the same beacon on
+   the other side of the line, with how long after navigation it happened, so the two rows read together: no-boot plus booted is
+   a slow page, no-boot with no booted is a bundle that never ran, and booted with no session row is a bundle that ran and a world
+   that did not - which is the iOS case worth separating from the other two. */
+try { if (window.__vagroBootBeacon) window.__vagroBootBeacon('booted', 'module ran ' + Math.round((window.performance && performance.now ? performance.now() : 0)) + ' ms after navigation'); } catch (e) { /* a beacon never costs a boot */ }
 import { setCitySize } from '/cities.js'; /* #357 measurement hook: lets dev/city-size-probe.mjs ask for a bigger square. Nothing in play calls it. */
 import { createClipRecorder, pickClipMime } from '/cliprec.js';
 import { clearVehicleExit } from '/vehicle-exit.js';
