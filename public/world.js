@@ -2,7 +2,7 @@
    A miniature Kerala: sea to the west, land strip, eastern hills, 14 district
    zones north->south, each with a signature landmark, signboard and greenery. */
 import { AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Shape, ShapeGeometry, SphereGeometry } from '/vendor/three.module.js';
-import { mergeStatic } from '/merge.js';
+import { mergeStatic, cellFromSearch } from '/merge.js';
 import { buildAirport, buildFerry, buildFerryDock, AIRPORT_HALF, AIRPORT_COLLIDERS } from '/transport.js';
 
 export const DISTRICTS = [ // Dec 1: Malayalam names dropped (no Malayalam in the UI); third slot kept for shape
@@ -975,7 +975,7 @@ export function buildWorld(scene) {
     b.userData = { w1, w2, t: rnd(0, 9) }; world.add(b); butterflies.push(b);
   }
 
-  if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) mergeStatic(world, [...clouds, ...butterflies, ...(stage.beams || [])], 48);
+  if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) mergeStatic(world, [...clouds, ...butterflies, ...(stage.beams || [])], cellFromSearch(typeof location !== 'undefined' ? location.search : '', 48));
   places.push({ name: 'Kerala stage', x: stage.x, z: stage.z, r: 18 });
   { /* Dec 1 user request: X Layer-ecosystem venues in the world. Launchpad (pylon + capsule) and
        Kinetiq Lounge on the open ground east of the main road by the stage, cyan on dark like the brand. */
