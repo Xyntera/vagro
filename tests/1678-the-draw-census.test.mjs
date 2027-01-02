@@ -25,6 +25,19 @@ function censusOf(children, world) {
   return fn(scene, world === undefined ? null : { group: world });
 }
 
+/* #1684 the in-view pass needs the camera and the three classes the module already imports, so a test that wants to exercise it
+   has to hand them over rather than let the pass throw into its own catch and leave the numbers empty. Real three objects here:
+   the city box is a real Box3 over a real group, and a bounding box is the thing under test. */
+const THREE = await import(new URL('../public/vendor/three.module.js', import.meta.url).href);
+function realCensus(nodes, world, camera) {
+  const scene = new THREE.Scene();
+  for (const n of nodes) scene.add(n);
+  const body = bodyOf(app, 'function drawCensus()').replace(/^\{/, '').replace(/\}$/, '');
+  const fn = new Function('scene', 'worldData', 'camera', 'Box3', 'Vector3', 'Frustum', 'Matrix4', body);
+  const cam = camera || { updateMatrixWorld() {}, projectionMatrix: new THREE.Matrix4(), matrixWorldInverse: new THREE.Matrix4() };
+  return fn(scene, { group: world || null }, cam, THREE.Box3, THREE.Vector3, THREE.Frustum, THREE.Matrix4);
+}
+
 test('the owner is the named system, not the mesh', () => {
   const lamp = { name: 'streetlights', parent: null, children: [] };
   const out = censusOf([{ ...mesh({ parent: lamp }), children: [] }, { ...mesh({ parent: lamp }), children: [] }]);
@@ -144,4 +157,32 @@ test('a mesh with no geometry or material still yields a sample instead of throw
   assert.equal(s.geo, '(none)');
   assert.equal(s.mat, '(none)');
   assert.equal(s.map, false);
+});
+
+/* #1684 ZERO IN VIEW FROM HERE IS NOT ZERO IN THE CITY.
+   #e8fbff and birds both read 18 meshes and 0 in view from one camera, and that number alone cannot say whether they are behind
+   that camera or outside the world altogether - the first is worth nothing to merge and the second is worth deleting. The census
+   now tests each mesh against the world group's own bounding box: inside it, some camera in the city can see the thing. It is a
+   proxy, not a line of sight, and the comment says so. */
+test('a group is counted against the city, not only against this camera', () => {
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const near = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+  const far = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+  far.position.set(1000, 0, 0);
+  const world = new THREE.Group();
+  world.add(near);
+  const out = realCensus([world, far], world);
+  const g = out.top.find(t => t.owner === 'mat:MeshBasicMaterial:#ffffff');
+  assert.ok(g, 'both meshes share one owner');
+  assert.equal(g.count, 2, 'the population is both of them');
+  assert.equal(g.inCity, 1, 'only the one inside the world box counts as reachable from somewhere in this city');
+  assert.ok(g.inCity < g.count, 'so a group can be large and still be out of the city entirely');
+});
+
+test('with no world group the city test does not silently zero a group', () => {
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const a = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+  const out = realCensus([a], null);
+  const g = out.top.find(t => t.owner === 'mat:MeshBasicMaterial:#ffffff');
+  assert.equal(g.inCity, 1, 'no box means no evidence against it, so it counts as in the city rather than disappearing');
 });
