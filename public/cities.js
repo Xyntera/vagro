@@ -2,7 +2,7 @@
 import { AdditiveBlending, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Raycaster, RingGeometry, SRGBColorSpace, Shape, ShapeGeometry, TorusGeometry, Vector3 } from '/vendor/three.module.js';
 import { put, box, cyl, sph, cone, leafyTree, palm, M, textBoard, ownMaterial, stampTiles, deferProps, flushProps, tileOf, holdGeometry, seedWorld } from '/world.js';
 import { buildClothingVenue } from '/clothingvenue.js';
-import { mergeStatic } from '/merge.js';
+import { mergeStatic, cellFromSearch } from '/merge.js';
 import { restingDistance, cameraColliders } from '/assets/framing.js'; /* #462 the same solve the camera uses; #470 the same collider list it clips against */
 import { cameraFootprintFraction } from '/camera-footprint.js'; /* #470 the camera's own ground-footprint test */
 import { standingPoint } from '/spawn-ring.js'; /* #475 one projection, shared with the client's firstRunSpawn */
@@ -3497,7 +3497,7 @@ const PLAZA_NOTCH = {
      this is a no-op, and with it on the result is identical because the order is preserved. */
   try { (window.__buildTotalMs = window.__buildTotalMs || []).push({ id, ms: Math.round(performance.now() - _tBuild0) }); } catch (e) {}
   stampTiles(world); /* #286 world-space tile stamp, metadata only: the merge below is unchanged */
-  if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies], 32); }
+  if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies], cellFromSearch(typeof location !== 'undefined' ? location.search : '', 32)); }
   /* #454 the spawn is chosen by probing the camera's own space against the merged scene.
 
      Main, 5:49pm: do not publish a list of lamp positions - the next thing a pavement spawn steps into will be a tree, a bench

@@ -7,6 +7,19 @@ function blocked(o) {
   return false;
 }
 
+/* #1685 THE CELL SIZE IS A TRADE, SO IT HAS TO BE MEASURABLE. The city merges with a 32-unit cell and the hub with 48, and nothing
+   recorded why - so the only way to find out what the trade is worth was to edit the source and deploy twice. This reads an override
+   from the query string instead: ?cell=64 merges at 64 without touching the default. It is clamped to a sane range and falls back on
+   anything that is not a number, because a typo in a URL must not be able to leave the world unmerged or merge it into one draw. */
+export function cellFromSearch(search, fallback) {
+  try {
+    const v = new URLSearchParams(search || '').get('cell');
+    if (v === null) return fallback;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 8 && n <= 512 ? n : fallback;
+  } catch (e) { return fallback; }
+}
+
 export function mergeStatic(root, skip, cell, indexed = false) {
   root.updateMatrixWorld(true);
   const inv = new Matrix4().copy(root.matrixWorld).invert();
