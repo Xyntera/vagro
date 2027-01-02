@@ -997,6 +997,21 @@ function moveHintEl() { return document.getElementById('move-hint'); }
 /* #1673 the frame sample's arithmetic, in one place so a test can run it: nearest-rank on the sorted intervals, in whole
    milliseconds. A session with no frames reports nulls rather than zeros - a device that never drew a frame has no frame time,
    and a zero would read as a perfect one. */
+/* #1677 the shares of one frame, in per-mille, from the accumulator the loop fills. A share is what a fix can be aimed with:
+   absolute milliseconds are a property of the machine, the proportion is a property of the game. Returns null when nothing was
+   recorded, so a row says "not measured" instead of claiming a split of zeroes. */
+function frameShares(ph) {
+  try {
+    const sum = (ph && ph.sum) || {};
+    const keys = ['start', 'update', 'camera', 'hud', 'render'];
+    let total = 0;
+    for (const k of keys) { const v = Number(sum[k]); if (Number.isFinite(v) && v > 0) total += v; }
+    if (!(total > 0)) return null;
+    const out = {};
+    for (const k of keys) { const v = Number(sum[k]); out[k] = Number.isFinite(v) && v > 0 ? Math.round(v / total * 1000) : 0; }
+    return out;
+  } catch (e) { return null; }
+}
 function frameStats(list) {
   try {
     const a = (list || []).filter(d => Number.isFinite(d) && d > 0).sort((x, y) => x - y);
@@ -1009,6 +1024,11 @@ function armFirstTouchProbe() {
   if (state._ftpArmed) return;
   state._ftpArmed = true;
   const c = state._ftp = { downs: 0, moves: 0, pad: 0, hintAt3s: null, hintAt10s: null, frames: [], last: 0 };
+  /* #1677 THE PHASE SPLIT GOES TO THE PHONE TOO. Measured on a desktop it said the loop's own work is 5% of the interval, which
+     answers nothing about a phone: the shares are what survive a slow machine, and the only machine that matters is the one that
+     plays. Five clock reads per frame for the same ten seconds the frame sample already covers is the whole cost, and it stops
+     with the probe. */
+  try { _ph.on = true; _ph.sum = {}; _ph.n = 0; _ph.last = 0; } catch (e) { /* measurement only */ }
   /* #1631 offsetParent IS NULL FOR A FIXED ELEMENT, VISIBLE OR NOT. `#move-hint` is position: fixed, so the first version of this
      test answered false for every player on every path: it reported "the card was not on screen" for a card drawn across the
      middle of the screen. A measurement that cannot say yes is worse than no measurement, because it looks like a finding.
@@ -1042,7 +1062,10 @@ function armFirstTouchProbe() {
     try { c.hintAt10s = hintShown(); } catch (e) { c.hintAt10s = null; }
     /* #1673 the frame sample rides the probe that already exists: no new door, no new table, and it is sent once */
     const fr = frameStats(c.frames);
-    try { logSessionGoal('first_touch', null, { probe: { hintAt3s: c.hintAt3s, hintAt10s: c.hintAt10s, downs: c.downs, moves: c.moves, padTouches: c.pad, tapSource: state._tapSource || null, frameP50: fr.p50, frameP95: fr.p95, frameN: fr.n } }); } catch (e) { /* measurement only */ }
+    /* #1677 shares in per-mille, so a phone's split and a desktop's can be compared without either machine's milliseconds */
+    const fs2 = frameShares(_ph);
+    try { logSessionGoal('first_touch', null, { probe: { hintAt3s: c.hintAt3s, hintAt10s: c.hintAt10s, downs: c.downs, moves: c.moves, padTouches: c.pad, tapSource: state._tapSource || null, frameP50: fr.p50, frameP95: fr.p95, frameN: fr.n, frameSplit: fs2 } }); } catch (e) { /* measurement only */ }
+    try { _ph.on = false; _ph.sum = {}; } catch (e) { /* measurement only */ } /* #1677 the split stops with the sample, like the pointer counts */
     state._ftp = null; /* #1645 the count stops with the send: a probe that keeps counting is a cost on every frame for the life of the page */
     try {
       document.removeEventListener('pointerdown', onDown, true);

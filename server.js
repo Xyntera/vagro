@@ -88,6 +88,21 @@ const bootBeaconBucket = new Map();
 /* #1674 the one bound the frame sample has, named here so a test can read it beside the loop's own drop instead of trusting a
    comment. The loop records only intervals under 2000 ms; this is that number, and the two must not drift apart again. */
 const FRAME_MS_CAP = 2000;
+/* #1677 the phases a frame split may name, and the reason this list exists: a share column whose keys come from the browser means
+   whatever the browser decides. Unknown keys are dropped; the five that remain always sum to 1000 per-mille or are not stored. */
+const FRAME_PHASES = ['start', 'update', 'camera', 'hud', 'render'];
+function sanitiseFrameSplit(raw) {
+  try {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const out = {}; let total = 0;
+    for (const k of FRAME_PHASES) {
+      const v = Math.round(Number(raw[k]));
+      if (!Number.isFinite(v) || v < 0 || v > 1000) return null; /* a split that does not fit is not repaired into one that does */
+      out[k] = v; total += v;
+    }
+    return total === 1000 ? out : null;
+  } catch (e) { return null; }
+}
 const BOOT_STAGES = new Set((() => { try { return require('./public/boot-stages.json').stages || []; } catch (e) { return []; } })());
 function sanitiseLoadSplit(raw) {
   try {
@@ -446,7 +461,7 @@ async function initPostgres(databaseUrl) {
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS collected_seq int not null default 0`);
   /* #371 the city-load sample the client measures: the build and the player's own tap-to-playable wait, plus the source
      of the tap so a machine's row can be excluded by construction rather than by guessing from its name. */
-  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int, ADD COLUMN IF NOT EXISTS load_split jsonb, ADD COLUMN IF NOT EXISTS frame_p50 int, ADD COLUMN IF NOT EXISTS frame_p95 int, ADD COLUMN IF NOT EXISTS frame_n int`);
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS load_ms int, ADD COLUMN IF NOT EXISTS load_tap_ms int, ADD COLUMN IF NOT EXISTS load_tap_source text, ADD COLUMN IF NOT EXISTS first_play_ms int, ADD COLUMN IF NOT EXISTS load_split jsonb, ADD COLUMN IF NOT EXISTS frame_p50 int, ADD COLUMN IF NOT EXISTS frame_p95 int, ADD COLUMN IF NOT EXISTS frame_n int, ADD COLUMN IF NOT EXISTS frame_split jsonb`);
   /* #1628 WHAT WAS ON THE SCREEN AND WHAT THE FINGER DID, in the first ten seconds of a first session.
      Huu joined on a real phone, rendered at 60fps for forty-five seconds, never moved, never collected a pickup that sat a few
      steps away, and was never offered a goal - and not one of those facts could be told apart from "the hint never drew" or "he
@@ -1079,13 +1094,15 @@ async function initPostgres(databaseUrl) {
          session that never went above a second. A device that stutters at 1,400 ms is exactly the device this measures. The cap
          is now the client's own bound: anything the loop can send fits, and a value above it cannot come from the client at all. */
       const ms = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 ? Math.min(FRAME_MS_CAP, n) : null; };
+      const split = sanitiseFrameSplit(p && p.frameSplit);
       return pool.query(`UPDATE funnel_sessions SET
           hint_at_3s = COALESCE(hint_at_3s, $3), hint_at_10s = COALESCE(hint_at_10s, $4),
           pointer_downs = COALESCE(pointer_downs, $5), pointer_moves = COALESCE(pointer_moves, $6),
           pad_touches = COALESCE(pad_touches, $7), tap_source = COALESCE(tap_source, $8),
-          frame_p50 = COALESCE(frame_p50, $9), frame_p95 = COALESCE(frame_p95, $10), frame_n = COALESCE(frame_n, $11)
+          frame_p50 = COALESCE(frame_p50, $9), frame_p95 = COALESCE(frame_p95, $10), frame_n = COALESCE(frame_n, $11),
+          frame_split = COALESCE(frame_split, $12)
         WHERE session_id=$1 AND player_id=$2`,
-        [sk, playerId, bool(p && p.hintAt3s), bool(p && p.hintAt10s), num(p && p.downs, 100000), num(p && p.moves, 100000), num(p && p.padTouches, 100000), src, ms(p && p.frameP50), ms(p && p.frameP95), num(p && p.frameN, 100000)]);
+        [sk, playerId, bool(p && p.hintAt3s), bool(p && p.hintAt10s), num(p && p.downs, 100000), num(p && p.moves, 100000), num(p && p.padTouches, 100000), src, ms(p && p.frameP50), ms(p && p.frameP95), num(p && p.frameN, 100000), split]);
     },
     async loadMark(playerId, sid, city, ms, tapMs, src, split) {
       const clamp = v => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Math.max(0, Math.min(600000, Math.round(Number(v))));
@@ -1638,7 +1655,8 @@ function initJson(file) {
       const n = (v, cap) => { const x = Math.round(Number(v)); return Number.isFinite(x) && x >= 0 ? Math.min(cap, x) : null; };
       all[sk] = { hintAt3s: bool(p && p.hintAt3s), hintAt10s: bool(p && p.hintAt10s), downs: n(p && p.downs, 100000), moves: n(p && p.moves, 100000),
         padTouches: n(p && p.padTouches, 100000), tapSource: p && p.tapSource ? String(p.tapSource).slice(0, 16) : null,
-        frameP50: n(p && p.frameP50, 1000), frameP95: n(p && p.frameP95, 1000), frameN: n(p && p.frameN, 100000) };
+        frameP50: n(p && p.frameP50, 1000), frameP95: n(p && p.frameP95, 1000), frameN: n(p && p.frameN, 100000),
+        frameSplit: sanitiseFrameSplit(p && p.frameSplit) };
       save();
       return { rowCount: 1 };
     }, async markOpened() {}, /* #368 arrivals are a Postgres-only record; the json-file store is development only */

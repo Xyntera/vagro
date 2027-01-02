@@ -46,22 +46,24 @@ test('the loop marks its stages in the order a frame runs them', () => {
   assert.ok(/if \(_ph\.on\) _ph\.n\+\+;/.test(loop), 'and a completed frame is counted, so a share is a share of something');
 });
 
-test('the split is off unless the page asked for it', () => {
-  assert.ok(/_ph\.on = true;/.test(app), 'it is switched on by the overlay');
-  const on = app.indexOf('_ph.on = true;');
-  const flag = app.lastIndexOf('/[?&]perf=1/', on);
-  assert.ok(flag > -1 && on - flag < 400, 'and only inside the ?perf=1 block');
+test('the split runs for the probe window, and is off otherwise', () => {
+  /* #1677 changed this on purpose: the split now runs for every player for the ten seconds the first-touch probe covers, because
+     the shares from the device that plays are the only ones that answer the question. The property is the window, not the flag. */
+  const probe = bodyOf(app, 'function armFirstTouchProbe()');
+  assert.ok(/_ph\.on = true;/.test(probe), 'the probe switches the sampler on');
+  assert.ok(/_ph\.on = false;/.test(app), 'and the send switches it off, so it does not run for the life of the page');
+  const on = app.indexOf('_ph.on = false;');
+  const send = app.indexOf('logSessionGoal(\'first_touch\'');
+  assert.ok(on > send, 'the sampler stops after the sample is sent, not before');
 });
 
-/* #1676 THE FLAG THAT SWITCHES THE SPLIT ON RAN BEFORE THE THING IT SWITCHED ON EXISTED.
-   `_ph.on = true` sat in the ?perf=1 block, which runs at module init, and `const _ph` was declared further down - a temporal
-   dead zone, so the whole module threw on the one URL the overlay lives on and the page never booted. The order is the property:
-   the declaration must come before the flag that writes to it. */
-test('the accumulator is declared before the block that switches it on', () => {
+test('the accumulator is declared before any module-level switch writes to it', () => {
+  /* the TDZ that shipped in #1211: a write in the ?perf=1 block, which runs at module init, before `const _ph` was evaluated.
+     The write inside armFirstTouchProbe is a function body and cannot run at init, so only the init-time one is the hazard. */
   const decl = app.indexOf('const _ph = {');
-  const on = app.indexOf('_ph.on = true;');
-  assert.ok(decl > -1 && on > -1, 'both are in the app');
-  assert.ok(decl < on, 'the accumulator is declared (' + decl + ') before it is switched on (' + on + ')');
-  const perfBlock = app.lastIndexOf('/[?&]perf=1/', on);
-  assert.ok(on - perfBlock < 400, 'and the switch is still inside the ?perf=1 block');
+  const perfFlag = app.indexOf('/[?&]perf=1/');
+  const initWrite = app.indexOf('_ph.on = true;', perfFlag);
+  assert.ok(decl > -1 && perfFlag > -1 && initWrite > -1, 'the declaration, the flag and the init-time write are all there');
+  assert.ok(decl < initWrite, 'the accumulator is declared (' + decl + ') before the init-time write (' + initWrite + ')');
+  assert.ok(initWrite - perfFlag < 400, 'and that write is inside the ?perf=1 block');
 });
