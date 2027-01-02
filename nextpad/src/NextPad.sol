@@ -118,6 +118,9 @@ contract NextPad {
     error LockerNotBound();
     error BadCurrencyOrder(address currency0, address currency1);
     error FeeSplitTooSmall(uint16 totalBps, uint16 poolBps);
+    /// @notice The creator's number is above the ceiling the hook will charge, so the record would say one
+    /// thing and the buyer would pay another.
+    error FeeAboveCap(uint16 chosen, uint16 cap);
 
     constructor(IPoolManager poolManager_, EmberLocker locker_, NextPadHook hook_) {
         poolManager = poolManager_;
@@ -134,6 +137,8 @@ contract NextPad {
         if (p.seedTokens == 0 || p.seedTokens > p.supply) revert BadSeed();
         if (p.openingFdv == 0) revert BadFdv();
         if (!_knownTier(p.fee, p.tickSpacing)) revert BadFeeTier(p.fee, p.tickSpacing);
+        // Before anything is deployed: the number the creator typed has to be a number the hook can charge.
+        _checkFeeCap(p);
         if (p.creatorFeeBps != 0 && p.creatorFeeBps <= uint16(p.fee / 100)) {
             revert FeeSplitTooSmall(p.creatorFeeBps, uint16(p.fee / 100));
         }
@@ -321,6 +326,16 @@ contract NextPad {
         int24 compressed = tick / spacing;
         if (tick < 0 && tick % spacing != 0) compressed--;
         return compressed * spacing;
+    }
+
+    /// @dev The hook clamps what it stores to MAX_FEE_BPS, so a larger creatorFeeBps would be charged as the
+    /// cap while launchOf(poolId).creatorFeeBps and the Launched event kept the number that was typed - a
+    /// permanent overstatement on an immutable struct, in the one figure a creator reads back. Refusing here
+    /// names both numbers instead of quietly charging one and recording the other. The cap is read from the
+    /// hook's own constant so the two cannot drift apart.
+    function _checkFeeCap(LaunchParams calldata p) private view {
+        uint16 cap = hook.MAX_FEE_BPS();
+        if (p.creatorFeeBps > cap) revert FeeAboveCap(p.creatorFeeBps, cap);
     }
 
     /// @dev The hook's slice of the creator's one number. v4 fee units are hundredths of a bip, so a pool

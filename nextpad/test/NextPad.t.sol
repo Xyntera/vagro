@@ -277,6 +277,32 @@ contract NextPadTest is Test {
         pad.launch(p);
     }
 
+    function test_launch_refuses_a_fee_above_the_hooks_cap() public {
+        // The hook clamps what it stores to MAX_FEE_BPS, so a larger number would be charged as the cap while
+        // launchOf and the Launched event kept the number that was typed: a permanent overstatement on an
+        // immutable record, in the one figure a creator reads back. The launch is refused with both numbers.
+        NextPad.LaunchParams memory p = _params(SUPPLY, 2000, creator);
+        vm.prank(creator);
+        vm.expectRevert(abi.encodeWithSelector(NextPad.FeeAboveCap.selector, uint16(2000), hook.MAX_FEE_BPS()));
+        pad.launch(p);
+
+        // One over the cap is refused too, so the boundary is the hook's constant and not a round number.
+        p = _params(SUPPLY, 501, creator);
+        vm.prank(creator);
+        vm.expectRevert(abi.encodeWithSelector(NextPad.FeeAboveCap.selector, uint16(501), hook.MAX_FEE_BPS()));
+        pad.launch(p);
+    }
+
+    function test_the_cap_itself_is_accepted_and_charged_in_full() public {
+        (address token, bytes32 poolId) = _launch(SUPPLY, 500, creator);
+        (,, uint16 hookFeeBps,,,,,) = hook.launchOf(poolId);
+        assertEq(hookFeeBps, 495, "500 total less the 5 bps pool tier, stored in full");
+        assertEq(pad.launchOf(poolId).creatorFeeBps, 500, "the record says the number that was charged");
+
+        trader.buy{value: 0.03 ether}(_key(token), 0.03 ether, buyer2);
+        assertEq(hook.accrued(poolId, address(0)), (0.03 ether * 495) / 10_000, "the hook took its whole slice");
+    }
+
     function test_a_zero_fee_launch_is_allowed_and_accrues_nothing() public {
         // Free to trade on purpose: the pool tier is the whole cost to the buyer and the creator takes nothing.
         (address token, bytes32 poolId) = _launch(SUPPLY, 0, creator);
