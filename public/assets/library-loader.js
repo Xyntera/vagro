@@ -24,19 +24,39 @@ export async function fetchManifest(fetchImpl = fetch) {
 
 /* Load a set of records. `loadModel(url)` returns a three.js Object3D; it is injected so this file can be tested without a
    WebGL context. A model that fails is recorded and skipped: one bad file must not cost the city. */
-export async function loadRecords(records, loadModel) {
+export async function loadRecords(records, loadModel, opts) {
+  /* #1671 ONE AT A TIME WAS COSTING SECONDS, AND NOT ON THE NETWORK. Measured on a live load of the hub: twelve props, each file
+     fetched in 9-22 ms, and 227-465 ms between one fetch starting and the next - 3,760 ms to mount a slice whose bytes total
+     136 KB. The gap is not the fetch and not the parse: it is the await coming back through a main thread that is already
+     rendering the world behind the loader, so every prop waited for a frame before it could even ask. Twelve requests in flight
+     at once collapses that waiting, because they all queue for the same frames instead of one per frame.
+
+     The pool is bounded on purpose. Unbounded would put every model of a big slice in flight together, and on a phone that is
+     a memory spike and a parse burst that freezes the tab for longer than the waits it saved - the fix must not buy a faster
+     mount with a worse one. Four keeps the order of the slice (the placements read `models.find` by id, but the ordering is
+     also what the tests and the slice budget assume), and a failure is still recorded and skipped rather than costing the city. */
+  const limit = Math.max(1, Math.min(8, (opts && opts.concurrency) || 4));
   const models = [], failed = [];
-  for (const rec of records) {
-    try {
-      const object = await loadModel('/' + rec.file);
-      if (!object) { failed.push({ id: rec.id, why: 'empty' }); continue; }
-      object.name = rec.id;
-      object.userData.asset = { id: rec.id, pack: rec.pack, categories: rec.categories || [], height_m: rec.height_m, triangles: rec.triangles };
-      models.push({ record: rec, object });
-    } catch (e) {
-      failed.push({ id: rec.id, why: String((e && e.message) || e).slice(0, 120) });
+  const out = new Array(records.length);
+  let next = 0;
+  const worker = async () => {
+    while (true) {
+      const i = next++;
+      if (i >= records.length) return;
+      const rec = records[i];
+      try {
+        const object = await loadModel('/' + rec.file);
+        if (!object) { failed.push({ id: rec.id, why: 'empty' }); continue; }
+        object.name = rec.id;
+        object.userData.asset = { id: rec.id, pack: rec.pack, categories: rec.categories || [], height_m: rec.height_m, triangles: rec.triangles };
+        out[i] = { record: rec, object };
+      } catch (e) {
+        failed.push({ id: rec.id, why: String((e && e.message) || e).slice(0, 120) });
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, records.length) }, worker));
+  for (const m of out) if (m) models.push(m);
   return { models, failed };
 }
 
