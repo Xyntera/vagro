@@ -27,7 +27,13 @@ assert.match(server, /ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS visit
 assert.match(server, /INSERT INTO join_views \([^)]*visit_id[^)]*\)/, 'the card view writes it');
 assert.match(server, /INSERT INTO funnel_sessions \(session_id, player_id, city, previous_session_exists, visit_id\)/, 'and so does the join');
 assert.match(server, /url\.searchParams\.get\('v'\)/, 'the card-view route reads it from the query string');
-assert.match(server, /\(req\.body && req\.body\.visit\) \|\| null/, 'and the join reads it from its body');
+/* #1699 THE PIN THAT LOCKED THE BUG IN. This line used to match `(req.body && req.body.visit) || null` - the expression as it
+   was written, which was the defect: the join handler parses its own body and never sets req.body, so that read null on every
+   join ever made. A pin on the expression someone wrote fails an honest fix and passes a broken one. It now asks the property:
+   the id the request carried reaches the row, and nothing reads it off a body the handler does not set. */
+assert.match(server, /funnelInsert\(player\.id, SID_OF\(req\), player\.city \|\| null, \(body && body\.visit\) \|\| null\)/,
+  'the join passes the visit id it parsed from the request body');
+assert.ok(!/req\.body && req\.body\.visit/.test(server), 'and nothing reads the visit id off req.body, which this handler never sets');
 assert.match(server, /CREATE INDEX IF NOT EXISTS funnel_sessions_visit ON funnel_sessions \(visit_id\)/, 'indexed, because the join-rate query is the whole point');
 
 console.log('visit id: one per page load, on the card view and on its join');
