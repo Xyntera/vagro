@@ -53,6 +53,13 @@ are at least 100 rows and the interval is narrower than the gap the decision tur
   point.
 - **`funnel_sessions`** - one row per page load that became a join, keyed to a player. `visit_id` ties it to the view
   that produced it, so "views that produced no session" is a query from #773 onward and is unrecoverable before it.
+- **`boot_beacons`** - one row per failure the page reported about itself before the app existed, plus one for a boot that
+  happened (#1707). Kinds: `script-error` (the message, file, line and the first stack frame), `bundle-error` and
+  `resource-error` (a tag that failed to load, named), `promise-rejection`, `no-webgl`, `no-boot` (nothing had started twelve
+  seconds in) and `booted` (the module ran, with how long after navigation). **Read them in pairs, never alone**: `no-boot`
+  with a later `booted` from the same visit is a slow page, `no-boot` with no `booted` is a bundle that never executed, and
+  `booted` with no `funnel_sessions` row is a bundle that ran and a world that never got going - which is the shape an iPhone
+  failure would take. A `null` session or visit id means the page had not minted one yet, not that none exists.
 - **`players.joined_at` with `test_marker is null`** - the only real-account count. Every other number in these tables
   includes rigs unless it filters on that column or on `join_views.rig`.
 - **Return** - `funnel_sessions.previous_session_exists` answers "had this account been here before this load". It is a
