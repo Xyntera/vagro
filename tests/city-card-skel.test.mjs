@@ -19,8 +19,13 @@ test('World panel paints city-card skeletons before the places request', () => {
 });
 
 test('shimmer stays inside the World list and stops under reduced motion', () => {
-  const block = css.slice(css.lastIndexOf('/* #91 World panel'));
-  assert.ok(block.length > 40, 'skeleton override is at the end of style.css');
+  /* #1690 THE BLOCK IS BETWEEN ITS OWN MARKER AND THE NEXT ONE. This sliced from the #91 comment to the END of the file, so every
+     later section of style.css became part of "the skeleton block" - and an unrelated rule that legitimately uses position:fixed
+     failed an assertion about the World list. The region is the section, not the tail of the file. */
+  const start = css.lastIndexOf('/* #91 World panel');
+  const next = css.indexOf('/* #', start + 10);
+  const block = css.slice(start, next > -1 ? next : css.length);
+  assert.ok(block.length > 40, 'the skeleton override is a section of style.css');
   assert.match(block, /#panel-travel #travel-list > li\.lk-city-skel/);
   assert.match(block, /@keyframes lk-city-shimmer/);
   assert.match(block, /rgba\(255, 166, 92/);

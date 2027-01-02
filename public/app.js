@@ -978,6 +978,7 @@ function setStage(s) {
   $('district-tag').hidden = !(s === 'play');
   try { if (s === 'play' && sessionStorage.getItem('vagro.resetdone') === '1') { sessionStorage.removeItem('vagro.resetdone'); pushToast('Settings reset', 'reset'); } } catch { /* storage blocked: skip the toast */ } /* #61 follow-up: one short confirmation after the reload that Reset local settings triggers */
   const fg = $('first-goal'); if (fg) { if (s === 'play') syncFirstGoal(); else fg.hidden = true; } /* #163 */
+  if (s === 'play') syncMissionLine(); else { const ml = $('mission-line'); if (ml) ml.hidden = true; } /* #1690 */
   if (s === 'play') moveHintWant = true; else hideMoveHint(false); /* #208 first-run drag cue, phones only, once per browser */
 }
 /* #208: a brand-new player on a phone gets no on-screen signal that dragging walks them, so they
@@ -1055,7 +1056,14 @@ function armFirstTouchProbe() {
   /* #1632 THREE SECONDS, NOT THE FRAME ITSELF. The card is drawn on a frame after the player becomes playable, so a sample taken
      on that frame could not read true on any path - it read false for every player, including one who saw the card a moment
      later. Three seconds is long enough to see a prompt card and short enough that a late one is still a finding. */
-  setTimeout(() => { try { c.hintAt3s = hintShown(); } catch (e) { c.hintAt3s = null; } }, 3000);
+  setTimeout(() => {
+    try { c.hintAt3s = hintShown(); } catch (e) { c.hintAt3s = null; }
+    /* #1690 THE SAMPLE NOBODY WAS SENDING. The three-second reading was taken and then held until the ten-second write, so every
+       session shorter than ten seconds had no reading at all - and those are the sessions this instrument exists to explain.
+       It goes on its own now, with nothing else in the payload: the pointer counts and the frame sample are cumulative, and
+       the server's COALESCE would freeze them at their three-second values if they were sent twice. */
+    try { logSessionGoal('first_touch', null, { probe: { hintAt3s: c.hintAt3s } }); } catch (e) { /* measurement only */ }
+  }, 3000);
   const onDown = () => { c.downs++; };
   const onMove = () => { c.moves++; };
   /* #1645 THE PAD TOUCH IS COUNTED WHERE THE PAD IS ACTUALLY TAKEN. It used to count pointerdowns on #joy, and #joy is
@@ -1893,6 +1901,34 @@ function _fgTickStart() {
     state._fgTick = setInterval(() => { try { syncFirstGoal(); } catch (e) {} }, 1000);
   } catch (e) {}
 }
+/* #1690 THE MISSION LINE: ONE SENTENCE, TOP OF THE HUD, VISIBLE WHILE MOVING.
+   The walk card is gated on touch and the first movement hides it, so a player who moves immediately - which is most of them -
+   has never been told what the game is for. The objective pill that would have said it is off by default because Glaqz asked
+   for it to be (#1465). What he asked for instead, on 9 Dec: "hide most on-screen text, no small floating text - make it like
+   mission, one line at the top". So this is one plain line, not a card: no background, no arrow, no dismissal, no setting, and
+   it is not gated on touch, because a stranger on a laptop is as lost as a stranger on a phone.
+   The words are the mission's own step, not a second description of it: the same missionStep() the pill and the cards read, so
+   the line cannot drift from what the game actually wants. One job per step, and nothing at all when the step is done. */
+function missionLineText(step, city, landmark) {
+  if (step === 'stamp') {
+    if (city === 'elysiumhub') return 'Stamp the spire';
+    return landmark ? 'Stamp ' + landmark : 'Stamp the landmark';
+  }
+  if (step === 'collect') return 'Collect what is nearby';
+  return '';
+}
+function syncMissionLine() {
+  try {
+    const el = $('mission-line'); if (!el) return;
+    if (state.stage !== 'play' || state.transit || state.panel !== 'none') { el.hidden = true; return; }
+    if (state._nextThingUp) { el.hidden = true; return; } /* #1462 one line at a time: a card that is up owns the screen */
+    const step = missionStep();
+    const text = missionLineText(step, state.city, landmarkPlaceName(LANDMARK_NAMES[state.city] || ''));
+    if (!text) { el.hidden = true; el.textContent = ''; return; }
+    if (el.textContent !== text) el.textContent = text;
+    el.hidden = false;
+  } catch (e) { /* a line of text is never worth breaking a frame */ }
+}
 function syncFirstGoal(dist) {
   const el = $('first-goal'); if (!el) return;
   /* #1465 GLAQZ, 8:30am 28 Dec: "Remove the arrow mark shit visit another city etc all shit make it like a setting turn off
@@ -2426,7 +2462,7 @@ setInterval(() => {
     if (sub && sub.textContent !== (t.sub || '')) sub.textContent = t.sub || '';
   } catch (e) { /* never let a distance break a frame */ }
 }, 1000);
-setInterval(() => { try { const fg = $('first-goal'); if (fg) syncFirstGoal(); } catch (e) {} }, 700); /* #1424zh the !fg.hidden guard meant a pill that stood down for the collect step could never come back: the mission moved on and the pill stayed hidden. Visibility is syncFirstGoal's to decide, so ask it every tick. */ /* #281 the pill only repainted when the landmark distance changed, so a stale count (a spawn showing 191 m instead of 9 m) could sit there indefinitely */
+setInterval(() => { try { const fg = $('first-goal'); if (fg) syncFirstGoal(); syncMissionLine(); } catch (e) {} }, 700); /* #1424zh the !fg.hidden guard meant a pill that stood down for the collect step could never come back: the mission moved on and the pill stayed hidden. Visibility is syncFirstGoal's to decide, so ask it every tick. */ /* #281 the pill only repainted when the landmark distance changed, so a stale count (a spawn showing 191 m instead of 9 m) could sit there indefinitely */
 function renderGoals() {
   const ul = $('goal-list');
   /* #1522 ONE SOURCE: the rows the server counted, when it has answered. The client's own list is the fallback only for the window
