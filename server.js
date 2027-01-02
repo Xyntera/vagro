@@ -369,6 +369,12 @@ async function initPostgres(databaseUrl) {
   /* #1660 one row per failed boot: what failed, the user agent, and nothing personal. No player id and no address - a page that
      never started has no player, and the point is to learn which kind of failure iOS hits, not who hit it. */
   await pool.query(`CREATE TABLE IF NOT EXISTS boot_beacons (id bigserial primary key, at timestamptz not null default now(), kind text not null, ua text, detail text, screen text)`);
+  /* #1661 THE ONLY TABLE A STRANGER CAN WRITE TO IS THE ONLY ONE THAT WOULD GROW FOR EVER. The rate limit bounds the RATE (30 posts
+     per address per 5 minutes) and says nothing about the total, so without a sweep the table's size is the number of addresses that
+     ever visited times what each one could post times every day since - unbounded in the direction that ends in a disk alarm. It
+     gets the same 30-day retention as the funnel, in the same sweep, and an index on the column the health read groups by: that read
+     was a group-by over an unindexed table that grows with every failed boot. */
+  await pool.query(`CREATE INDEX IF NOT EXISTS boot_beacons_at ON boot_beacons (at)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS join_refusals_at ON join_refusals (at)`);
   /* #1424j the pre-Play event. funnel_sessions cannot hold this: player_id is NOT NULL there and a player who never pressed
      Play has no player row. So the one number that describes the largest drop in the funnel - how many people reached the join
@@ -4259,6 +4265,7 @@ async function funnelSweep() {
       await c.query('SET LOCAL statement_timeout = 5000');
       await c.query(`DELETE FROM funnel_sessions WHERE started_at < now() - interval '${FUNNEL_RETENTION_DAYS} days'`);
       await c.query(`DELETE FROM positions WHERE ts < now() - interval '${FUNNEL_RETENTION_DAYS} days'`); /* #344 same retention, same sweep */
+      await c.query(`DELETE FROM boot_beacons WHERE at < now() - interval '${FUNNEL_RETENTION_DAYS} days'`); /* #1661 same retention, same sweep: a failed boot is worth knowing about for a month, not for ever */
       /* #598 a session that never got an end - a closed tab whose next open never came - ends at its last ping once it has been
          quiet for half an hour. Same statement as the one funnelInsert runs, so both routes give the same answer. */
       await c.query(`UPDATE funnel_sessions SET ended_at = COALESCE(last_ping_at, started_at) WHERE ended_at IS NULL AND COALESCE(last_ping_at, started_at) < now() - interval '30 minutes'`);
