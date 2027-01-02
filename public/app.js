@@ -289,6 +289,9 @@ const state = {
    denominator, and a reload (exactly what a slow first load produces) has to be its own row rather than reuse the last
    one's write-once times. Anything per-player is a GROUP BY player_id at report time, never a row count. */
 const SESSION_SID = Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 6);
+/* #1687 the beacon lives in the page's own inline script, before this module exists, so the funnel's session id is published here for
+   it to pick up: a failed boot that cannot be joined to a session row is the thing that made four live rows unattributable. */
+try { if (typeof window !== 'undefined') window.__vagroSessionSid = SESSION_SID; } catch (e) { /* no window: a test, not a page */ }
 async function api(path, opts) {
   const account = state.account;
   const res = await fetch('/api' + path, Object.assign({

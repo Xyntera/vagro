@@ -19,9 +19,16 @@
   var sent = {};
   function send(kind, detail) {
     try {
-      if (!kind || sent[kind]) return;
-      sent[kind] = 1;
-      var body = JSON.stringify({ kind: kind, ua: navigator.userAgent, detail: String(detail || '').slice(0, 180), screen: (window.screen ? window.screen.width + 'x' + window.screen.height : '') });
+      if (!kind) return;
+      /* one send per kind, not one per frame - except a failed resource, where WHICH one failed is the whole report, so two
+         different resources are two facts and the same resource twice is still one */
+      var key = (kind === 'resource-error' || kind === 'bundle-error') ? kind + '|' + String(detail || '').slice(0, 80) : kind;
+      if (sent[key]) return;
+      sent[key] = 1;
+      var sid = '', vid = '';
+      try { sid = String(window.__vagroSessionSid || '').slice(0, 40); } catch (e) { sid = ''; }
+      try { vid = String(sessionStorage.getItem('lk.visit') || '').slice(0, 40); } catch (e) { vid = ''; }
+      var body = JSON.stringify({ kind: kind, ua: navigator.userAgent, detail: String(detail || '').slice(0, 180), screen: (window.screen ? window.screen.width + 'x' + window.screen.height : ''), session: sid, visit: vid });
       if (navigator.sendBeacon) { try { if (navigator.sendBeacon('/api/boot-beacon', new Blob([body], { type: 'application/json' }))) return; } catch (e) {} }
       var x = new XMLHttpRequest(); x.open('POST', '/api/boot-beacon', true); x.setRequestHeader('content-type', 'application/json'); x.send(body);
     } catch (e) { /* a beacon never breaks the page it is watching */ }
@@ -30,8 +37,23 @@
   window.addEventListener('error', function (e) {
     if (!e) return;
     var t = e.target;
-    if (t && t !== window && t.tagName === 'SCRIPT') { send('bundle-error', String(t.src || '').split('/').pop() || 'inline'); return; }
-    send('script-error', String(e.message || e.error || '') + ' @ ' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0));
+    /* #1687 A RESOURCE THAT FAILED IS NOT A SCRIPT THAT THREW. The window 'error' event also fires for a failed script, image,
+       stylesheet, font or video, and those carry no message, no filename and no line - so this handler used to record " @ :0" and
+       nothing else. Four such rows sat in the live table saying a page had thrown when nothing had, and the one fact worth having -
+       which resource failed - was the one fact it did not record. The element is named now, and a real script error carries the
+       line, the column and the first frame of the stack, because "a script threw" without a location is the same defect in a
+       different column. */
+    if (t && t !== window && t.tagName) {
+      var u = String(t.src || t.href || t.currentSrc || t.data || '');
+      send(t.tagName === 'SCRIPT' ? 'bundle-error' : 'resource-error', t.tagName + ' ' + (u ? u.split('/').slice(-2).join('/') : '(no url)'));
+      return;
+    }
+    var frame = '';
+    try {
+      var st = e.error && e.error.stack;
+      if (st) { var lines = String(st).split('\n'); frame = ' | ' + String(lines.length > 1 ? lines[1] : lines[0]).trim(); }
+    } catch (err) { frame = ''; }
+    send('script-error', String(e.message || (e.error && e.error.message) || '(no message)') + ' @ ' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0) + ':' + (e.colno || 0) + frame);
   }, true);
   window.addEventListener('unhandledrejection', function (e) { send('promise-rejection', String((e && e.reason && e.reason.message) || (e && e.reason) || '')); });
   /* THE TWO CHECKS THAT ONLY MEAN SOMETHING ON THE GAME PAGE. A browser without WebGL can read the landing page perfectly well, and a
