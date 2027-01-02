@@ -42,5 +42,11 @@ test('the server keeps them cumulative, bounded, and cannot be walked back', () 
     'the write is handed to the counted writer, which turns a rejection into a health number instead of a failed ping');
   assert.ok(!/await store\.sessionVisibility\(/.test(server), 'and it is not awaited on the ping path');
   assert.match(server, /if \(typeof store\.sessionVisibility !== 'function'\) console\.log\('\[vis\]/, 'a store without the method says so out loud');
-  assert.match(server, /async sessionVisibility\(\) \{ return \{ rowCount: 0 \}; \}/, 'and the in-memory store has it, so a route test cannot measure nothing and pass');
+  /* #1663 THE STUB WAS THE LIE. #1188 added `async sessionVisibility() { return { rowCount: 0 }; }` to the dev store - a plausible
+     constant that writes nothing, in the one store a route test can measure, and against this harness's own rule that an
+     unimplemented method throws rather than answering. The dev store records the facts now, and tests/1663 proves the write and the
+     read meet in both stores. What this asserts is only that the constant is gone: a method that returns a fixed rowCount without
+     touching the data cannot come back. */
+  assert.ok(!/async sessionVisibility\(\) \{ return \{ rowCount: 0 \}; \}/.test(server), 'and the in-memory store records the facts instead of answering with a constant');
+  assert.match(server, /const all = \(data\.visibility \|\| \(data\.visibility = \{\}\)\);/, 'it keeps them in memory, keyed like the row');
 });
