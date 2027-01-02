@@ -2850,13 +2850,11 @@ function spawnPickup(spot, forcedType, slot, nonce) {
   pickups.push(p);
   return p;
 }
-function seedPickups(cx, cz, n, radius) {
-  for (let i = 0; i < n; i++) {
-    const spot = worldData.itemSpots[Math.floor(Math.random() * worldData.itemSpots.length)];
-    if (cx === null) spawnPickup({ x: spot.x + rand(-1, 1) * (state.city === 'kerala' ? 4 : 1), z: spot.z + rand(-1, 1) * (state.city === 'kerala' ? 4 : 1) });
-    else { const zz = clamp(cz + rand(-radius, radius), WORLD.north + 5, WORLD.south - 5); spawnPickup({ x: clamp(cx + rand(-radius, radius), shoreXAt(zz) + 8, 60), z: zz }); }
-  }
-}
+/* #1666 TWO CLIENT FUNCTIONS THAT DESCRIBED A FEATURE THE PRODUCT DOES NOT HAVE, deleted rather than wired up. seedPickups and
+   seedNearSpawn placed items around the spawn on the client; pickups became server-owned (#291, #1412 - the server sends the slots,
+   their coordinates and a nonce the collect route will not pay without), and nothing has called either function since. They are gone
+   because two owners of one fact is how the client and the server come to disagree about where an item is, and the server's answer is
+   the one the collect route pays for. If you are here because the client used to seed pickups: it does not, and it must not. */
 /* #1424y THE CHIP COUNTS TO THE RING, NOT TO THE CENTRE. The arrival that pays a stamp fires within 1.5 m of the landmark's base
    (gapToBase <= STAMP_RING), while the chip measured the distance to a point at the plaza centre - about six metres from that base
    in X Layer Hub. Measured with the stamp rig on a cold load: the card opened and paid 10 points while the chip still read 6 m, so
@@ -2877,23 +2875,6 @@ function joinBlocker(adult, name) {
   return String(name == null ? '' : name).trim() ? null : 'name';
 }
 
-function seedNearSpawn(x, z) {
-  /* outward from the plaza centre, so the items sit where the player is standing rather than inside the spire ring */
-  let ux = x, uz = z + 26; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
-  const lx = -uz, lz = ux;
-  const free = (px, pz) => !(worldData.colliders || []).some(c => !c.off && (c.hw !== undefined ? (Math.abs(px - c.x) < c.hw + .7 && Math.abs(pz - c.z) < c.hd + .7) : (typeof c.r === 'number' && Math.hypot(px - c.x, pz - c.z) < c.r + .7)));
-  /* #329 the first item sits on the guided path 4 m ahead and 2 m to the right: inside the spawn camera's cone, off the
-     avatar's silhouette, and carrying a pale glow so it reads on the orange landmark disc instead of vanishing into it. The rest stay outward, where they were. Before this every near-spawn item was seeded outward,
-     behind the player, while the only objective with a distance pointed the other way. */
-  const spots = [[-4.0, -2.0], [-4.2, 0], [2.2, 0], [3.6, 1.6], [3.0, -1.8], [5.0, 0.4]];
-  let made = 0;
-  for (const [ahead, side] of spots) {
-    const px = x + ux * ahead + lx * side, pz = z + uz * ahead + lz * side;
-    if (!free(px, pz)) continue;
-    spawnPickup({ x: px, z: pz }); made++; /* #340 the guided-item treatment that lived here never ran: pickups are re-synced from the server after the build, which replaces every seeded item, so a flag set at seed time is gone before the player sees it. The marker and the chevron do that job now. */
-  }
-  return made;
-}
 // Avatars own resources across separate builds; clones share only within one avatar.
 function disposeModel(m) { disposeVehicleModel(m); }
 function removePickup(p) { scene.remove(p.model); disposeVehicleModel(p.model); if (p.label && p.label.el) p.label.el.remove(); const i = pickups.indexOf(p); if (i >= 0) pickups.splice(i, 1); }
@@ -4146,8 +4127,8 @@ async function ping() {
          ping throws on `.x` inside its own catch: the session would never ping and would never say so. The broadcast during a
          journey stays the frozen departure snapshot (#150/170), which is what `state.transit` alone already means. */
       body: JSON.stringify(state.transit
-        ? { x: +state.transit.snap.x.toFixed(1), z: +state.transit.snap.z.toFixed(1), dir: +state.transit.snap.dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: screenName(), collected: state._collected || 0, colseq, vis: { n: _vis.n, ms: _vis.ms, back: _vis.back || null }, tz: -new Date().getTimezoneOffset() }
-        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, screen: screenName(), veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, colseq, vis: { n: _vis.n, ms: _vis.ms, back: _vis.back || null }, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
+        ? { x: +state.transit.snap.x.toFixed(1), z: +state.transit.snap.z.toFixed(1), dir: +state.transit.snap.dir.toFixed(2), moving: false, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, veh: null, pv: null, tab: TAB_ID, y: 0, screen: screenName(), collected: state._collected || 0, colseq, fcm: state._firstCollectM == null ? undefined : state._firstCollectM, vis: { n: _vis.n, ms: _vis.ms, back: _vis.back || null }, tz: -new Date().getTimezoneOffset() }
+        : { x: +player.x.toFixed(1), z: +player.z.toFixed(1), dir: +player.dir.toFixed(2), moving: player.moving, movedEver: !!state._moved, first: firstTouches(), founderCue: !!state._founderCuePending, city: state.city, screen: screenName(), veh: player.vkind || null, pv: player.pk&&!player.pk.localDrop ? player.pk.id : null, tab: TAB_ID, y: +(player.alt || 0).toFixed(1), bb: !worldSnapshotStale&&balls.length ? balls.filter(b => b.owner === 'me').map(b => [b.id, +b.x.toFixed(1), +b.z.toFixed(1), +b.vx.toFixed(1), +b.vz.toFixed(1)]) : undefined, steps: (state._steps && state._steps.size) ? [...state._steps] : undefined, collected: state._collected || 0, colseq, fcm: state._firstCollectM == null ? undefined : state._firstCollectM, vis: { n: _vis.n, ms: _vis.ms, back: _vis.back || null }, tz: -new Date().getTimezoneOffset() }), // 118v / #312 funnel steps ride the existing ping
     });
     /* #492 the drop is handled BEFORE the early return: a ping whose position was rejected still awards the drop server-side in
        the same request, so returning first meant the points arrived on the next resync with nothing announcing them - no toast
@@ -4331,6 +4312,11 @@ async function onCollect(p) {
          over; the city goal and the streak were held back on the first screen and come back with it. */
       if (state._collected === 1) {
         try { touch('_firstCollectMs'); } catch (e) {}
+        /* #1666 HOW FAR THE FIRST PICKUP WAS FROM WHERE THE PLAYER STARTED. The hub's slot 0 sits 2.4 m ahead of the spawn, so a
+           player who walks forward meets an item in about a second - but "three of four movers collected something" does not say
+           whether the ones who collected nothing stopped short of the first item or never aimed at it. One number answers it, and it
+           is cheaper than a feature: metres from the spawn point to the pickup, sent once, on the first collect. */
+        try { const s0 = state._spawnFrom; if (s0 && Number.isFinite(p.x) && Number.isFinite(p.z)) state._firstCollectM = Math.max(0, Math.round(Math.hypot(p.x - s0.x, p.z - s0.z))); } catch (e) {}
         try { hideMoveHint(true); } catch (e) {}
         const tc0 = document.getElementById('thumb-cue'); if (tc0) tc0.hidden = true;
         const gl0 = document.querySelector('.lk-goal'); if (gl0) gl0.style.display = ''; /* the class rule beats [hidden], so the inline display is what holds it back */
