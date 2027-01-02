@@ -93,6 +93,13 @@
       "before": "GREEN in all three: the block was described, not measured",
       "after": "RED in all three, restored between runs",
       "note": "the threshold pin reads the number out of the source instead of matching the literal, so a quiet change from 0.25 to 0.3 fails on what it means"
+    },
+    "tests/1714-a-beacon-says-whether-it-is-ours.test.mjs:18": {
+      "test": "tests/1714-a-beacon-says-whether-it-is-ours.test.mjs",
+      "mutation": "two: replace the marker read with `const beaconMarked = false;`, and drop `!!marked` from the insert's parameters",
+      "before": "GREEN in both: the pins named the header and the column without asking whether either reached the row",
+      "after": "RED in both, restored between runs",
+      "note": "a route that forgets the marker writes false for everything and looks healthy; a store that drops it writes a row that cannot answer the question the column exists for"
     }
   },
   "debt": {
