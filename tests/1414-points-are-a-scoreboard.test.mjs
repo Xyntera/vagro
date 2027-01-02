@@ -14,6 +14,10 @@ test('the checkpoint route still signs the points', () => {
   const route = bodyOf(server, "action === 'season' && parts[4] === 'checkpoint'");
   canary(route.length, 200, 'checkpoint route body');
   assert.match(route, /seasonSigner\.signCheckpoint\(player\.wallet, 1, pts, mask, deadline\)/, 'the checkpoint no longer signs the points');
+  /* #1700 THE MUTATION THIS PIN MISSED: `player.points = 0;` inserted before the total is computed leaves the signature call exactly as
+     quoted and signs a zero, so the on-chain record would disagree with the scoreboard it is supposed to attest. The property is that
+     the number signed is the player's own, read and not written by this route. */
+  assert.ok(!/player\.points\s*=[^=]/.test(route), 'the route reads the point total, it does not set it');
 });
 
 test('the sentence about what those points are sits at the signing site', () => {

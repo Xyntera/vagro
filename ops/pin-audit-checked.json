@@ -37,12 +37,40 @@
       "before": "GREEN for three weeks",
       "after": "fixed in #1237",
       "note": "the worst case found: a pin that certifies a defect"
+    },
+    "tests/1424y-play-says-what-is-missing.test.mjs#toast": {
+      "test": "tests/1424y-play-says-what-is-missing.test.mjs",
+      "mutation": "`return;` at the top of pointAtBlocker, leaving the toast line in the file and unreachable",
+      "before": "GREEN: a tap with something missing said nothing",
+      "after": "RED",
+      "note": "consent: the tap must say which thing is missing"
+    },
+    "tests/1414-points-are-a-scoreboard.test.mjs#signs": {
+      "test": "tests/1414-points-are-a-scoreboard.test.mjs",
+      "mutation": "`player.points = 0;` inserted before the total is computed, so the signature is intact and signs a zero",
+      "before": "GREEN: the on-chain record would disagree with the scoreboard",
+      "after": "RED",
+      "note": "money: the number signed is the player's own, read and not written by the route"
+    },
+    "tests/1463b-collect-credit-does-not-survive.test.mjs#credit": {
+      "test": "tests/1463b-collect-credit-does-not-survive.test.mjs",
+      "mutation": "`state._collectCredit = null;` inserted before the correction block, so there is nothing to take back",
+      "before": "GREEN: a refused collect kept its optimistic credit",
+      "after": "RED",
+      "note": "money: the credit survives from the moment it is made to the moment it is taken back"
+    },
+    "tests/1393-the-credit-comes-back-off.test.mjs#ack": {
+      "test": "tests/1393-the-credit-comes-back-off.test.mjs",
+      "mutation": "clear state.apiDown before reading it, so the recovery transition never fires",
+      "before": "RED",
+      "after": "RED",
+      "note": "already a property pin: it asserts the order of the transition, not only the lines"
     }
   },
   "debt": {
     "copy_shaped_assertions": 1810,
     "property_shaped_assertions": 789,
-    "checked_so_far": 5,
+    "checked_so_far": 9,
     "rank_by": "node ops/pin-audit.mjs --top 25",
     "domains_in_order_of_cost": [
       "consent",
@@ -53,6 +81,9 @@
       "measurement",
       "other",
       "css"
-    ]
+    ],
+    "money_still_copy_shaped": 19,
+    "consent_still_copy_shaped": 4,
+    "note": "the counts are of assertions whose pattern quotes the code; strengthening one adds a property assertion beside the quote, so the count does not fall until a quote is deleted, and none was deleted because the quoted words are the user-facing copy"
   }
 }

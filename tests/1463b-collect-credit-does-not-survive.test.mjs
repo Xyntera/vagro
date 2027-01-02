@@ -31,6 +31,15 @@ const fixAt = body.indexOf('state._collectCredit;', okAt);
 assert.ok(fixAt > okAt, 'the correction runs after that resync');
 const fix = body.slice(fixAt);
 assert.match(fix, /if \(!okSync && account === state\.account && c && c\.seq === collectSeq/, 'only when the read really failed, for this account, for this collect');
+/* #1700 THE MUTATION THIS PIN MISSED: clearing `state._collectCredit` before the correction block leaves every quoted line in place and
+   nothing to take back. The property is that the first time this code touches the credit, it reads it. */
+{
+  const rec = body.indexOf('state._collectCredit = {');
+  const read = body.indexOf('const c = state._collectCredit');
+  assert.ok(rec > 0 && read > rec, 'the credit is recorded before the correction reads it');
+  assert.ok(!/state\._collectCredit\s*=\s*null/.test(body.slice(rec, read)),
+    'and nothing clears it between the credit and the correction: the correction has something to take back');
+}
 assert.match(fix, /setPoints\(Math\.max\(0, state\.points - c\.points\)\)/, 'it takes back exactly what this collect credited, and cannot go below zero');
 assert.match(fix, /!\(collectSeq < \(state\._collectApplied \|\| 0\)\)/, 'and never over a number a newer collect has applied from the server');
 assert.ok(fix.indexOf('!okSync') < fix.indexOf('setPoints('), 'the guard is what reaches the subtraction');
