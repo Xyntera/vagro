@@ -702,6 +702,28 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
     var visit = '';
     try { visit = sessionStorage.getItem('lk.visit') || ''; if (!visit) { visit = (self.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)).replace(/-/g, '').slice(0, 24); sessionStorage.setItem('lk.visit', visit); } } catch (e) {}
     try { fetch('/api/join-view' + (visit ? '?v=' + encodeURIComponent(visit) : ''), { method: 'POST', keepalive: true }).catch(function(){}); } catch (e) {}
+    /* #1702 THE SECOND SIGNAL. The view above says the card was drawn; it cannot say whether anything was ever done with it, and a
+       loop that reloads slowly slips past the address rate. Fifteen seconds later this sends how long the page stayed and whether a
+       hand was on it - one pointer down or one scroll is enough for the server to leave the row alone. Listeners are passive and
+       removed when the beacon goes, so this costs nothing for the life of the page. */
+    try {
+      var ivDown = 0, ivScrolled = false, ivT0 = Date.now();
+      var onIvDown = function(){ ivDown++; }, onIvScroll = function(){ ivScrolled = true; };
+      addEventListener('pointerdown', onIvDown, { passive: true });
+      addEventListener('touchstart', onIvDown, { passive: true });
+      addEventListener('wheel', onIvScroll, { passive: true });
+      addEventListener('scroll', onIvScroll, { passive: true, capture: true });
+      setTimeout(function(){
+        try {
+          removeEventListener('pointerdown', onIvDown, { passive: true });
+          removeEventListener('touchstart', onIvDown, { passive: true });
+          removeEventListener('wheel', onIvScroll, { passive: true });
+          removeEventListener('scroll', onIvScroll, { passive: true, capture: true });
+          var d = Math.max(0, Date.now() - ivT0);
+          fetch('/api/join-view?v=' + encodeURIComponent(visit) + '&d=' + d + '&dn=' + ivDown + '&sc=' + (ivScrolled ? 1 : 0), { method: 'POST', keepalive: true }).catch(function(){});
+        } catch (e) {}
+      }, 15000);
+    } catch (e) { /* a measurement never costs the card */ }
     playEl.hidden=false; obEl.hidden=false;
     rootEl.classList.add('boot-early'); /* the dark loading backdrop stays behind the card: this only raises the card over it */
     var sync=function(){ if (!pendingJoin) joinBtn.disabled = !(adultBox.checked && nameBox.value.trim()); };

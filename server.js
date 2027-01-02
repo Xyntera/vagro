@@ -1,7 +1,7 @@
 const { sslFor, describeSsl, tlsMode } = require('./pg-ssl.js'); /* #1435 the database connection's TLS settings, in one place */
 const { isReturn } = require('./return-gap.js'); /* #1431 the return rule, in one place so it cannot drift from its test */
 const { suspectReason, automationReason } = require('./join-suspect.js');
-const { flagForView } = require('./join-view-flag.js'); /* #1693 a card view is not a person */
+const { flagForView, flagForDwell } = require('./join-view-flag.js'); /* #1693 a card view is not a person */
 const { referrerOf } = require('./join-referrer.js');
 const { isLocalHost, dbHostsOf } = require('./db-host.js'); /* #601 one definition of this machine, shared with the suite's socket guard */
 /* #1424zh THESE TWO LOAD BEFORE THE PROCESS HANDLERS BELOW, and that is the point of their position: with the handlers installed
@@ -435,6 +435,9 @@ async function initPostgres(databaseUrl) {
      One row per page load that displayed the card. rig marks a row that came from a rig or QA client, so the filter is in the
      data rather than in a query someone has to remember. */
   await pool.query(`CREATE TABLE IF NOT EXISTS join_views (id bigserial primary key, at timestamptz not null default now(), ua text, referrer text, rig boolean not null default false, ip_hash text)`);
+  /* #1702 the second signal, written by a beacon fifteen seconds after the card appeared: how long the page stayed, and whether a
+     hand was ever on it. Columns rather than a second table, because it describes the same view. */
+  await pool.query(`ALTER TABLE join_views ADD COLUMN IF NOT EXISTS dwell_ms int, ADD COLUMN IF NOT EXISTS pointer_downs int, ADD COLUMN IF NOT EXISTS scrolled boolean`);
   /* #1693 the flag has a reason, so a row that was excluded can say why and a threshold that turns out to be wrong can be re-read
      against the same rows. Rows are flagged, never deleted. */
   await pool.query(`ALTER TABLE join_views ADD COLUMN IF NOT EXISTS flag_reason text`);
@@ -785,6 +788,22 @@ async function initPostgres(databaseUrl) {
       if (h) { try { const r = await pool.query(`SELECT count(*)::int AS n FROM join_views WHERE ip_hash=$1 AND at > now() - interval '1 hour'`, [h]); recent = (r.rows[0] && r.rows[0].n) || 0; } catch (e) { recent = 0; } }
       const flag = flagForView({ marked: !!rig, recentFromAddress: recent });
       await pool.query('INSERT INTO join_views (ua, referrer, rig, ip_hash, visit_id, flag_reason) VALUES ($1,$2,$3,$4,$5,$6)', [String(ua || '').slice(0, 200), String(referrer || '').slice(0, 200), flag.rig, h, visit ? String(visit).slice(0, 40) : null, flag.reason]);
+    },
+    /* #1702 THE SECOND SIGNAL LANDS ON THE ROW THE FIRST ONE WROTE. One row per view: the update targets the newest row for this
+       visit id and address, so a reloaded card gets its own row and a late beacon cannot attach itself to somebody else's view.
+       The flag only ever upgrades - a row already flagged keeps its own reason - because the reasons are answers to different
+       questions and the first one to say "machine" is the one a reader should see. */
+    async recordJoinViewDwell(ip, visit, dwellMs, downs, scrolled) {
+      const h = ipHash(String(ip || '')) || '';
+      const v = String(visit || '').slice(0, 40);
+      if (!h || !v) return;
+      const d = Math.max(0, Math.min(600000, Math.round(Number(dwellMs) || 0)));
+      const n = Math.max(0, Math.min(100000, Math.round(Number(downs) || 0)));
+      const sc = !!scrolled;
+      const flag = flagForDwell({ dwellMs: d, pointerDowns: n, scrolled: sc });
+      await pool.query(`UPDATE join_views SET dwell_ms=$3, pointer_downs=$4, scrolled=$5,
+          rig = rig OR $6, flag_reason = CASE WHEN flag_reason IS NULL AND $6 THEN $7 ELSE flag_reason END
+        WHERE id = (SELECT id FROM join_views WHERE visit_id=$1 AND ip_hash=$2 ORDER BY at DESC LIMIT 1)`, [v, h, d, n, sc, flag.rig, flag.reason]);
     },
     async setTestMarker(id, marker) { await pool.query('UPDATE players SET test_marker=$2, founder_no = CASE WHEN $2::text IS NULL THEN founder_no ELSE NULL END WHERE id=$1', [id, marker || null]); },
     async setStreak(id, streak, day) { await pool.query('UPDATE players SET streak=$2, last_day=$3 WHERE id=$1', [id, streak, day]); },
@@ -2535,6 +2554,12 @@ async function handleApi(req, res, url, parts) {
     if (!bucket(joinViewMap, clientIp(req), Date.now(), 20, 120)) return send(res, 429, { error: 'too many' });
     const vUa = String(req.headers['user-agent'] || '');
     const vMarked = markerFor(req.headers['x-vagro-test'], vUa, req.headers['x-vagro-rig-key'], process.env.VAGRO_RIG_KEY).isTest;
+    /* #1702 the same route carries the second signal: `d` is the dwell in milliseconds, `dn` the pointer downs and `sc` whether
+       anything scrolled. A beacon without `d` is the view itself, exactly as before. */
+    if (url.searchParams.has('d')) {
+      store.recordJoinViewDwell(clientIp(req), url.searchParams.get('v'), url.searchParams.get('d'), url.searchParams.get('dn'), url.searchParams.get('sc') === '1').catch(() => {});
+      return send(res, 200, { ok: true, dwell: true });
+    }
     store.recordJoinView(vUa, req.headers.referer || '', vMarked, clientIp(req), url.searchParams.get('v')).catch(() => {});
     return send(res, 200, { ok: true });
   }

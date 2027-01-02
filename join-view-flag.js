@@ -12,6 +12,12 @@
 
 /* how many views from one address in an hour is more than a person deciding */
 const ADDRESS_VIEWS_PER_HOUR = 6;
+/* #1702 THE OTHER HALF OF THE RULE, and the one the address rate cannot see: a loop that reloads slowly. A view that stays on the
+   card this long without one pointer down and without one scroll is not somebody reading - a person touches the screen, or the
+   card scrolls under them, within a few seconds of arriving. Measured on 1 Jan: the Linux loop produced 167 views in six hours,
+   which is under the address rate's six an hour only if it were spread out, and the same rows had no input of any kind.
+   Fifteen seconds is longer than a person needs to decide and shorter than the shortest useful reload loop. */
+const NO_INTERACTION_MS = 15000;
 
 function flagForView(opts) {
   const marked = !!(opts && opts.marked);
@@ -21,4 +27,14 @@ function flagForView(opts) {
   return { rig: false, reason: null };
 }
 
-module.exports = { flagForView, ADDRESS_VIEWS_PER_HOUR };
+/* the dwell rule, kept separate from the rate rule so each reason stays its own answer */
+function flagForDwell(opts) {
+  const o = opts || {};
+  if (o.marked) return { rig: false, reason: null }; /* a marked row is already rig, for its own reason */
+  const dwell = Number(o.dwellMs), downs = Number(o.pointerDowns), scrolled = !!o.scrolled;
+  if (!Number.isFinite(dwell) || dwell < NO_INTERACTION_MS) return { rig: false, reason: null }; /* not reported, or not long enough to say anything */
+  if (downs > 0 || scrolled) return { rig: false, reason: null }; /* a hand was on it */
+  return { rig: true, reason: 'no-interaction' };
+}
+
+module.exports = { flagForView, flagForDwell, ADDRESS_VIEWS_PER_HOUR, NO_INTERACTION_MS };
