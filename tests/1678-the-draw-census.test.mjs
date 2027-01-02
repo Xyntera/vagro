@@ -175,8 +175,8 @@ test('a group is counted against the city, not only against this camera', () => 
   const g = out.top.find(t => t.owner === 'mat:MeshBasicMaterial:#ffffff');
   assert.ok(g, 'both meshes share one owner');
   assert.equal(g.count, 2, 'the population is both of them');
-  assert.equal(g.inCity, 1, 'only the one inside the world box counts as reachable from somewhere in this city');
-  assert.ok(g.inCity < g.count, 'so a group can be large and still be out of the city entirely');
+  assert.equal(g.insideWorldBox, 1, 'only the one inside the world box counts as reachable from somewhere in this city');
+  assert.ok(g.insideWorldBox < g.count, 'so a group can be large and still be out of the city entirely');
 });
 
 test('with no world group the city test does not silently zero a group', () => {
@@ -184,5 +184,5 @@ test('with no world group the city test does not silently zero a group', () => {
   const a = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
   const out = realCensus([a], null);
   const g = out.top.find(t => t.owner === 'mat:MeshBasicMaterial:#ffffff');
-  assert.equal(g.inCity, 1, 'no box means no evidence against it, so it counts as in the city rather than disappearing');
+  assert.equal(g.insideWorldBox, 1, 'no box means no evidence against it, so it counts as in the city rather than disappearing');
 });
