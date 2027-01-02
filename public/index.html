@@ -210,13 +210,18 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
         <p class="lk-eyebrow">SEASON 1 &middot; FREE TO PLAY</p>
         <h1 class="lk-h1">Walk into the world.</h1>
         <p class="lk-sub">Thirty-seven cities. No account needed. This browser remembers you.</p>
+        <!-- #1696 THE CARD SOLD AN ATMOSPHERE AND NAMED NO ACTIVITY. Read on 2 Jan: three promises about walking, and the only
+             concrete nouns on the whole card were "Art credits", "Wallet" and "Email". A stranger could not tell what happens
+             after the button. One line, the game's own words, no hype. It sits outside #ob-form, so the returning-player branch
+             hides it explicitly (the same branch that hides the promise line) rather than losing it. -->
+        <p class="lk-sub" id="ob-activity">Stamp landmarks, pick things up, and travel between cities.</p>
         <!-- #1695 THE TWO THINGS PLAY NEEDS, IN THE ORDER PLAY NEEDS THEM, AND THE OPTIONAL ONE LAST.
              The country picker sat above the consent line: a bordered control that opens a settings panel was the second thing a
              stranger met on the card, ahead of the two controls the button is actually waiting for. It is still one tap away and
              still inside #ob-form, so the returning-player branch (form.hidden) still hides it. -->
         <div id="ob-form">
           <input class="lk-input" id="ob-name" placeholder="Your name" maxlength="24" aria-label="Your name" />
-          <label class="lk-check"><input type="checkbox" id="ob-adult" /><span>I confirm I am 18 or older, and agree to the terms of this demo.</span></label>
+          <label class="lk-check"><input type="checkbox" id="ob-adult" /><span>I confirm I am 18 or older.</span></label>
           <details class="lk-regional-choice"><summary>Optional country leaderboard</summary><p class="lk-note">Pick your home country. Your points count for it on the leaderboard.</p><label class="lk-label" for="ob-district">Home country (optional)</label><select class="lk-select" id="ob-district"><option value="none">No country</option></select></details>
         </div>
         <p class="lk-join-note" id="ob-note" role="status" aria-live="polite" hidden></p>

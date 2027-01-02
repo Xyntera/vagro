@@ -8921,6 +8921,9 @@ function boot() {
            a claim about this player's own world), and the hint is not lost: the goal slot carries the collect step for
            whoever has not done it today, which is the surface that knows what this player has already done (#217, #1405). */
         const promise = $('ob-promise'); if (promise) promise.hidden = true;
+        /* #1696 the activity line is the new-player pitch, so it goes with the pitch it belongs to: a returning player gets the
+           one line about their own world, not a description of what the game is. */
+        const activity = $('ob-activity'); if (activity) activity.hidden = true;
         $('ob-join').textContent = 'Continue adventure';
         $('ob-join').disabled = false;
       } catch (e) { /* the card is cosmetic: the load never depends on this */ }
