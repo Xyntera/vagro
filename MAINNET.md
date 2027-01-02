@@ -46,19 +46,19 @@ its own locker and hook, and why a pad pointed at another pad's locker would dep
 | name | address | state | tx | block | notes |
 | --- | --- | --- | --- | --- | --- |
 | TokenFactory | `0x4d10adb784c66abcaf28bf495196c093b2dae535` | LIVE | `0x40842109a6a5c094a44c6194514dece72d5f93bd19a7e7ba5836b739b1243c92` | 80055294 | no owner, no fee |
-| Vagro Test (VGTEST) | `0xb8caaa5ea2e19b608aba413b8a374622587d5385` | TEST ARTEFACT | created by TokenFactory | 80055295 | proof the factory works; no pool, no liquidity, not a coin |
+| Vagro Test (VGTEST) | `0xb8caaa5ea2e19b608aba413b8a374622587d5385` | TEST ARTEFACT | created by TokenFactory (its receipt does not name the token; the factory's deploy tx is above) | 80055295 | proof the factory works; no pool, no liquidity, not a coin |
 | NextPad proof token | `0x3685bb965e47CCe48efeE1c619435f87849A464F` | TEST ARTEFACT | `0x4ee78bed9406255050a12489c9ebf79c7c2661e6760235abb91cd34ff4b0c6ac` | 80060485 | the NextPad's own proof launch, bought with 0.0003 OKB |
 
 ## SUPERSEDED - on chain, do not point at them
 
 | name | address | state | tx | block | notes |
 | --- | --- | --- | --- | --- | --- |
-| NextPad (first) | `0x6bc33EE9c8fa19110d500Eae15120A6EFe2c3Fdb` | SUPERSEDED | not recorded here | - | its fee stacked: a 3% pool tier plus a 1% hook slice charged the buyer 4% on a coin it called 3% |
-| NextPad (second) | `0xd9bA091575995076F6427b8ea96757AF42Cb8158` | SUPERSEDED | not recorded here | - | the split was right, but it predates the currency-order assertion and the `_send` fix |
-| hook (first) | `0x573655882d7996F729A6B13E60fd5809034dc0c8` | SUPERSEDED | not recorded here | - | bound once to the first pad; a hook cannot be rebound |
-| hook (second) | `0x4665E018bFa4C963478e73e4B95E83EFB62bc0C8` | SUPERSEDED | not recorded here | - | bound once to the second pad |
-| locker (first) | `0x8fB7f6C93Eb70727eaEf4dCBc1628FcB17eF3a17` | SUPERSEDED | not recorded here | - | bound to the first pad |
-| locker (second) | `0x595393F7083c6766390B69d5b6d37394973B7979` | SUPERSEDED | not recorded here | - | bound to the second pad |
+| NextPad (first) | `0x6bc33EE9c8fa19110d500Eae15120A6EFe2c3Fdb` | SUPERSEDED | `0x81e805f70356c6ed4aa9714e4c604e226dc76cdecbfe8aca23d93086b7b338be` | 80060151 | its fee stacked: a 3% pool tier plus a 1% hook slice charged the buyer 4% on a coin it called 3% |
+| NextPad (second) | `0xd9bA091575995076F6427b8ea96757AF42Cb8158` | SUPERSEDED | `0x766d16a99917154dab1dadc2b850c51874c1e879aa30f2275e00764618618f4d` | 80060394 | the split was right, but it predates the currency-order assertion and the `_send` fix |
+| hook (first) | `0x573655882d7996F729A6B13E60fd5809034dc0c8` | SUPERSEDED | CREATE2 in a deploy tx in block 80060150; no receipt names it | 80060150 | bound once to the first pad; a hook cannot be rebound |
+| hook (second) | `0x4665E018bFa4C963478e73e4B95E83EFB62bc0C8` | SUPERSEDED | CREATE2 in a deploy tx in block 80060392; no receipt names it | 80060392 | bound once to the second pad |
+| locker (first) | `0x8fB7f6C93Eb70727eaEf4dCBc1628FcB17eF3a17` | SUPERSEDED | `0x1ee96e0fb34f3c092050d6aadccda52026d8fb2b76afa666c8b43fd5e94f5d7c` | 80060151 | bound to the first pad |
+| locker (second) | `0x595393F7083c6766390B69d5b6d37394973B7979` | SUPERSEDED | `0xaf3e81a9c0615ddb960847ae7746c602180f44fc994d272aecb00d7e40957889` | 80060393 | bound to the second pad |
 
 ## The coin - LIVE, and not ours to change
 
