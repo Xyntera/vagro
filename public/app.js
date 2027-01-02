@@ -5673,6 +5673,40 @@ function perfTick(t) {
     perfEl.textContent = fps + ' fps · ' + ri.calls + ' draws · ' + (ri.triangles / 1000).toFixed(0) + 'k tris · ' + (state.transit ? 'transit' : state.city || '-');
     perfAcc = 0; perfN = 0; }
 }
+/* #1678 WHO OWNS THE DRAW CALLS. The overlay says how many; this says which. A count of 256 draws for 66k triangles is not a
+   geometry problem, it is a submission problem, and a phone pays driver overhead on every call - so the fix has to name the
+   owners. The owner is chosen to be something a fix can act on: a named object or its nearest named ancestor (the system that
+   spawned it), else the material's texture, else the material's colour and type. "mesh" is not an owner.
+   It also counts what should not be drawn at all: hidden objects, objects with frustum culling switched off (those are submitted
+   even when they are behind the camera), and instanced meshes (one call each, however many copies). Only built under ?perf=1,
+   because it walks the whole scene and that is not work to do in play. */
+function drawCensus() {
+  const groups = new Map();
+  let meshes = 0, hidden = 0, noCull = 0, instanced = 0, layers = 0;
+  const ownerOf = (o) => {
+    for (let n = o, hops = 0; n && hops < 6; n = n.parent, hops++) if (n.name) return n.name;
+    try {
+      const m = o.material;
+      if (m) { const t = m.map || m.normalMap || m.emissiveMap; if (t && t.name) return 'tex:' + t.name; return 'mat:' + (m.type || 'Material') + ':' + (m.color ? '#' + m.color.getHexString() : '-'); }
+    } catch (e) { /* an unnamed material is still an owner */ }
+    return 'unnamed';
+  };
+  try {
+    scene.traverse((o) => {
+      if (!o || !o.isMesh) return;
+      meshes++;
+      if (o.isInstancedMesh) instanced++;
+      if (!o.visible) hidden++;
+      if (o.frustumCulled === false) noCull++;
+      if (o.layers && o.layers.mask !== 1) layers++;
+      const k = ownerOf(o);
+      groups.set(k, (groups.get(k) || 0) + 1);
+    });
+  } catch (e) { return { error: String((e && e.message) || e).slice(0, 120) }; }
+  const top = [...groups.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([owner, count]) => ({ owner, count }));
+  return { meshes, distinctOwners: groups.size, hidden, noCull, instanced, offLayer: layers, top };
+}
+try { if (typeof window !== 'undefined' && perfEl) window.__drawCensus = drawCensus; } catch (e) { /* measurement only */ }
 /* #413 the imported library, placed on the spots the city already chose for its own street furniture. The slice is what loads
    here - buildings, street furniture and one vehicle - and everything that can go wrong stays silent: art is optional and a
    player must never see an error about it. A stale load (the player travelled while it was in flight) is dropped, not placed

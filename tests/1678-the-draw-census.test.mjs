@@ -1,0 +1,67 @@
+/* #1678 WHO OWNS THE 256 DRAW CALLS.
+
+   66k triangles and 256 draw calls is not a geometry problem: it is 258 triangles per call, and a phone pays driver overhead on
+   every one. The overlay says how many, so the census has to say which, and the owner has to be something a fix can act on - a
+   named object or the system that spawned it, a texture, a material - never "mesh".
+
+   Run against a fake scene, because the arithmetic and the naming are the whole point and a real scene cannot be built here:
+   named ancestors win, an unnamed mesh falls back to its texture then its material, hidden and unculled objects are counted
+   separately, and instanced meshes are counted once each. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { bodyOf } from './support/read-source.mjs';
+
+const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+
+const mesh = (opts = {}) => ({ isMesh: true, visible: opts.visible !== false, frustumCulled: opts.culled !== false,
+  layers: { mask: opts.mask === undefined ? 1 : opts.mask }, isInstancedMesh: !!opts.instanced,
+  name: opts.name || '', parent: opts.parent || null, material: opts.material });
+
+function censusOf(children) {
+  const scene = { traverse: (fn) => { const walk = (o) => { fn(o); (o.children || []).forEach(walk); }; children.forEach(walk); } };
+  const fn = new Function('scene', bodyOf(app, 'function drawCensus()').replace(/^\{/, '').replace(/\}$/, ''));
+  return fn(scene);
+}
+
+test('the owner is the named system, not the mesh', () => {
+  const lamp = { name: 'streetlights', parent: null, children: [] };
+  const out = censusOf([{ ...mesh({ parent: lamp }), children: [] }, { ...mesh({ parent: lamp }), children: [] }]);
+  assert.equal(out.meshes, 2, 'both meshes are counted');
+  assert.deepEqual(out.top, [{ owner: 'streetlights', count: 2 }], 'and both are attributed to the system that spawned them');
+});
+
+test('an unnamed mesh falls back to its texture, then to its material - never to "mesh"', () => {
+  const out = censusOf([
+    { ...mesh({ material: { type: 'MeshStandardMaterial', map: { name: 'citybits' }, color: { getHexString: () => 'ffffff' } } }) },
+    { ...mesh({ material: { type: 'MeshBasicMaterial', map: null, color: { getHexString: () => 'ff8800' } } }) },
+    { ...mesh({ material: null }) },
+  ]);
+  const owners = out.top.map(t => t.owner);
+  assert.ok(owners.includes('tex:citybits'), 'a texture is an owner a fix can batch on');
+  assert.ok(owners.includes('mat:MeshBasicMaterial:#ff8800'), 'and so is a material');
+  assert.ok(owners.includes('unnamed'), 'and a mesh with nothing at all says so, rather than pretending');
+  assert.ok(!owners.includes('mesh'), 'never the word mesh');
+});
+
+test('what should not be drawn is counted separately, because deleting it is cheaper than batching it', () => {
+  const out = censusOf([
+    { ...mesh({ visible: false }) },
+    { ...mesh({ culled: false }) },
+    { ...mesh({ instanced: true }) },
+    { ...mesh({ mask: 4 }) },
+    { ...mesh() },
+  ]);
+  assert.equal(out.hidden, 1, 'a hidden mesh is counted');
+  assert.equal(out.noCull, 1, 'and one that is submitted even behind the camera');
+  assert.equal(out.instanced, 1, 'an instanced mesh is one call, however many copies');
+  assert.equal(out.offLayer, 1, 'and a mesh off the default layer is called out');
+  assert.equal(out.meshes, 5, 'the population is the whole scene');
+  assert.equal(out.distinctOwners, 1, 'and the groups are distinct owners');
+});
+
+test('the census exists only where the overlay does', () => {
+  const at = app.indexOf('window.__drawCensus = drawCensus');
+  assert.ok(at > -1, 'it is exposed');
+  assert.ok(/perfEl\) window\.__drawCensus/.test(app.slice(at - 60, at + 20)), 'and only when the perf overlay is on, because it walks the scene');
+});
