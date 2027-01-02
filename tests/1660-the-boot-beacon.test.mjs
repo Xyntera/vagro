@@ -14,24 +14,28 @@ import { readFileSync } from 'node:fs';
 import { localServerDetailed } from './support/local-server.mjs';
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const landing = readFileSync(new URL('../public/landing.html', import.meta.url), 'utf8');
 
 /* the inline beacon, taken out of the page exactly as the browser would run it */
-function beaconSource() {
-  const start = html.indexOf('/* #1660 THE BOOT BEACON');
+function beaconSource(page = html) {
+  const start = page.indexOf('/* #1660 THE BOOT BEACON');
   assert.ok(start > -1, 'the beacon is in the page');
-  const open = html.lastIndexOf('<script>', start) + '<script>'.length;
-  const close = html.indexOf('</script>', start);
-  return html.slice(open, close);
+  const open = page.lastIndexOf('<script>', start) + '<script>'.length;
+  const close = page.indexOf('</script>', start);
+  return page.slice(open, close);
 }
 
 /* a page environment small enough to be honest: the listeners it registers, the canvas it asks for, the timers it sets */
 function runPage(opts = {}) {
+  const page = opts.page || html;
+  const isGame = opts.game !== false;
   const calls = [];
   const listeners = {};
   const timers = [];
   const window = { screen: { width: 390, height: 844 }, addEventListener: (n, f) => { (listeners[n] = listeners[n] || []).push(f); } };
   window.window = window;
   const document = {
+    documentElement: { hasAttribute: (a) => a === 'data-game' && isGame },
     createElement: () => ({ getContext: () => (opts.webgl === false ? null : {}) }),
     addEventListener: (n, f) => { (listeners[n] = listeners[n] || []).push(f); },
   };
@@ -41,7 +45,7 @@ function runPage(opts = {}) {
   const xhr = [];
   class XHR { open(m, u) { this.m = m; this.u = u; } setRequestHeader() {} send(b) { xhr.push({ u: this.u, b }); } }
   const setTimeout_ = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
-  const fn = new Function('window', 'document', 'navigator', 'Blob', 'XMLHttpRequest', 'setTimeout', beaconSource());
+  const fn = new Function('window', 'document', 'navigator', 'Blob', 'XMLHttpRequest', 'setTimeout', beaconSource(page));
   fn(window, document, navigator, class Blob { constructor(parts) { this.parts = parts; } }, XHR, setTimeout_);
   const fire = (name, ev) => (listeners[name] || []).forEach((f) => f(ev));
   const bodies = () => beaconed.map((b) => JSON.parse(b.blob.parts[0]));
@@ -104,4 +108,13 @@ test('the route records a beacon, and refuses one with no kind', async (t) => {
   assert.equal((await ok.json()).recorded, true, 'and says it recorded it');
   const bad = await fetch(base + '/api/boot-beacon', { method: 'POST', headers: J, body: JSON.stringify({ ua: 'x' }) });
   assert.equal(bad.status, 400, 'a beacon with no kind is a client error, not a silent drop');
+});
+
+test('the landing page carries the same beacon, and reports only what means something there', () => {
+  assert.equal(beaconSource(landing), beaconSource(html), 'one instrument, the same bytes on both pages');
+  /* a browser without WebGL can read the landing page fine, and a page with no bundle never boots: neither is a failure there */
+  const p = runPage({ page: landing, game: false, webgl: false });
+  assert.equal(p.bodies().length, 0, 'no webgl and no boot timer on the landing page');
+  p.fire('error', { message: 'SyntaxError', filename: '/landing.js', lineno: 3 });
+  assert.deepEqual(p.bodies().map((b) => b.kind), ['script-error'], 'but a real page error is still reported');
 });
