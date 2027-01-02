@@ -5753,6 +5753,14 @@ function drawCensus() {
      says so, because a census that overstates its own precision is the thing this whole day has been about. */
   let inView = 0;
   const view = new Map();
+  /* #1684 ZERO IN VIEW FROM HERE IS NOT ZERO IN THE CITY. A group at 0 in view may be behind this camera or outside the world
+     altogether, and merging it buys nothing here while buying plenty from another spot. So each mesh is also tested against the
+     world group's own bounding box: inside it, some camera in this city can see the thing; outside it, no camera in this city
+     can. It is a proxy and it says so - a box is not a line of sight - but it separates "not from here" from "not from anywhere",
+     which is the difference between a group worth merging and a group worth deleting. */
+  const city = new Map();
+  let cityBox = null;
+  try { const w = worldData && worldData.group; if (w) { const b = new Box3().setFromObject(w); if (!b.isEmpty()) cityBox = b; } } catch (e) { cityBox = null; }
   try {
     camera.updateMatrixWorld();
     const proj = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -5765,9 +5773,12 @@ function drawCensus() {
       inView++;
       const k = ownerOf(o);
       view.set(k, (view.get(k) || 0) + 1);
+      let inCity = true;
+      try { if (cityBox) { const p = new Vector3(); o.getWorldPosition(p); inCity = cityBox.containsPoint(p); } } catch (e) { inCity = true; }
+      if (inCity) city.set(k, (city.get(k) || 0) + 1);
     });
   } catch (e) { /* the estimate is a bonus: the inventory above is still the measurement */ }
-  const top = [...groups.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([owner, count]) => ({ owner, count, inView: view.get(owner) || 0, samples: samples.get(owner) || [] }));
+  const top = [...groups.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([owner, count]) => ({ owner, count, inView: view.get(owner) || 0, inCity: city.get(owner) || 0, samples: samples.get(owner) || [] }));
   return { meshes, distinctOwners: groups.size, hidden, noCull, instanced, offLayer: layers, inView, top };
 }
 try { if (typeof window !== 'undefined' && perfEl) window.__drawCensus = drawCensus; } catch (e) { /* measurement only */ }
