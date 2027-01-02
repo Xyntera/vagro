@@ -18,17 +18,18 @@ const mesh = (opts = {}) => ({ isMesh: true, visible: opts.visible !== false, fr
   layers: { mask: opts.mask === undefined ? 1 : opts.mask }, isInstancedMesh: !!opts.instanced,
   name: opts.name || '', parent: opts.parent || null, material: opts.material });
 
-function censusOf(children) {
+function censusOf(children, world) {
   const scene = { traverse: (fn) => { const walk = (o) => { fn(o); (o.children || []).forEach(walk); }; children.forEach(walk); } };
-  const fn = new Function('scene', bodyOf(app, 'function drawCensus()').replace(/^\{/, '').replace(/\}$/, ''));
-  return fn(scene);
+  /* worldData is the module variable the census reads to know whether a mesh lives under the world group */
+  const fn = new Function('scene', 'worldData', bodyOf(app, 'function drawCensus()').replace(/^\{/, '').replace(/\}$/, ''));
+  return fn(scene, world === undefined ? null : { group: world });
 }
 
 test('the owner is the named system, not the mesh', () => {
   const lamp = { name: 'streetlights', parent: null, children: [] };
   const out = censusOf([{ ...mesh({ parent: lamp }), children: [] }, { ...mesh({ parent: lamp }), children: [] }]);
   assert.equal(out.meshes, 2, 'both meshes are counted');
-  assert.deepEqual(out.top, [{ owner: 'streetlights', count: 2 }], 'and both are attributed to the system that spawned them');
+  assert.deepEqual(out.top.map(t => [t.owner, t.count]), [['streetlights', 2]], 'and both are attributed to the system that spawned them');
 });
 
 test('an unnamed mesh falls back to its texture, then to its material - never to "mesh"', () => {
@@ -64,4 +65,30 @@ test('the census exists only where the overlay does', () => {
   /* the whole line, not a window around it: the guard and the assignment are one statement and both matter */
   assert.ok(/if \(typeof window !== 'undefined' && perfEl\) window\.__drawCensus = drawCensus;/.test(app),
     'it is exposed only when the perf overlay is on, because it walks the whole scene');
+});
+
+/* #1679 A COUNT DOES NOT SAY WHETHER A GROUP CAN BE MERGED.
+   A merged geometry loses its per-object transform and its own frustum test, so the next question per group is whether its
+   meshes are static - and that has to be read, not assumed. Each group carries samples: the object's name, its nearest named
+   ancestor, whether it came from the imported library, and whether it lives under the world group the builder merges. */
+test('every group carries samples that say where its meshes came from', () => {
+  const world = { name: 'world', parent: null, children: [] };
+  const a = { ...mesh({ name: 'gem-1' }), parent: world, children: [], userData: { asset: { id: 'x' } } };
+  const b = { ...mesh({ parent: world }), children: [] };
+  world.children.push(a, b);
+  const out = censusOf([world], world);
+  /* a named mesh is its own owner; the unnamed one falls back - two groups, and the named one is the one to read */
+  assert.equal(out.top.length, 2, 'the named mesh and the unnamed one are separate owners');
+  const named = out.top.find(t => t.owner === 'gem-1');
+  assert.ok(named, 'the named mesh owns its group');
+  const s0 = named.samples[0];
+  assert.equal(s0.name, 'gem-1', 'the object names itself');
+  assert.equal(s0.parent, 'world', 'and its nearest named ancestor is recorded, which is the system that spawned it');
+  assert.equal(s0.lib, true, 'an imported-library mesh says so');
+  assert.equal(s0.world, true, 'and a mesh under the world group is marked, because that is the group the builder merges');
+  /* an unnamed mesh takes its nearest named ancestor as its owner - that IS the system that spawned it - and its own name
+     still reads '(unnamed)', so a group can show that some of its members never named themselves */
+  const byWorld = out.top.find(t => t.owner === 'world');
+  assert.ok(byWorld, 'the unnamed mesh is attributed to the group it lives in, not to the word mesh');
+  assert.equal(byWorld.samples[0].name, '(unnamed)', 'and its own name says so rather than leaving a gap');
 });
