@@ -3497,6 +3497,13 @@ const PLAZA_NOTCH = {
      this is a no-op, and with it on the result is identical because the order is preserved. */
   try { (window.__buildTotalMs = window.__buildTotalMs || []).push({ id, ms: Math.round(performance.now() - _tBuild0) }); } catch (e) {}
   stampTiles(world); /* #286 world-space tile stamp, metadata only: the merge below is unchanged */
+  if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); /* #1686 THE CELL SIZE WAS MEASURED ON 2 JAN 2027 AND 32 STAYS. Three loads, same browser, same city, same camera:
+     cell 32 - 316 meshes, 143 in view;  cell 64 - 290 meshes, 137 in view;  cell 96 - 281 meshes, 137 in view.
+     Quadrupling the cell removes 8% of the mesh count and 4% of the in-view meshes, and the count is not even monotonic (a merged
+     mesh is one per material per occupied cell, and the occupied-cell count does not fall in step with the cell). 8% does not buy
+     back the culling a coarser cell costs, and the frame numbers on the measuring browser cannot separate the three because its
+     rAF cadence is 40 ms - so this was decided on the counts, not on a frame. If it is ever revisited, ?cell= does the measurement
+     without a deploy. */
   if (typeof location === 'undefined' || !new URLSearchParams(location.search).has('nomerge')) { pruneSmallShadowCasters(world); mergeStatic(world, [...clouds, ...butterflies], cellFromSearch(typeof location !== 'undefined' ? location.search : '', 32)); }
   /* #454 the spawn is chosen by probing the camera's own space against the merged scene.
 
