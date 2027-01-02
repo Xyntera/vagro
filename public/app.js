@@ -7377,7 +7377,11 @@ async function join(name, districtId) { // Dec 1: districtId is a country id str
   const rnd = n => Math.floor(Math.random() * n); // new explorers get a random look from the existing options; they can change it any time in Look
   const look = { preset: rnd(8), skin: rnd(8), hair: rnd(8), hairColor: rnd(4) };
   try {
-    const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: true, look, tz: -new Date().getTimezoneOffset(), ref: ((typeof document !== 'undefined' ? document.referrer : '') || _inviteRef || ''), invite: _inviteLinkCode || '', card: _cardRef || '' }) }); /* #375 */ /* #446 */ /* #516 the invite code travels in its own field so the server can rank a deliberate act above an accidental Referer */
+  /* #1697 THE CARD SENDS THE BOX, NOT A CONSTANT. `adult: true` was the client deciding the player's answer: the server's gate
+     (a 400 on anything but true) could never fire, so the consent line was decoration on both sides of the wire. The value is
+     now the box the player ticked. If a blocker bug ever lets a tap through without it, the server refuses with its own
+     sentence on the card instead of writing a confirmation nobody gave. */
+  const r = await api('/join', { method: 'POST', body: JSON.stringify({ name, district, adult: !!(document.getElementById('ob-adult') || {}).checked, look, tz: -new Date().getTimezoneOffset(), ref: ((typeof document !== 'undefined' ? document.referrer : '') || _inviteRef || ''), invite: _inviteLinkCode || '', card: _cardRef || '' }) }); /* #375 */ /* #446 */ /* #516 the invite code travels in its own field so the server can rank a deliberate act above an accidental Referer */
     state.account = { playerId: r.player.id, token: r.token, name: r.player.name, district, look: r.player.look };
     state._stampsEver = Number(r.player.stampsEver) || 0; seedPassport(r.player); /* #349 */
     saveAccount();
