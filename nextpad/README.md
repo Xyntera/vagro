@@ -63,6 +63,30 @@ every launch. Pass `SALT_SEED` to move the salt search: after a real deploy, sal
 already on chain and the CREATE2 collides. The addresses it prints are nonce-dependent, so a fork run is
 shape only - live addresses come from the broadcast.
 
+## What the next deploy costs, at 0.02 gwei
+
+Measured, not estimated. The script below was run with `--broadcast` against an anvil fork of X Layer
+mainnet at `--with-gas-price 20000000` (0.02 gwei), from this tree, `SALT_SEED=3000000`, and the gas is
+summed from the receipts of the eight transactions it sent:
+
+| tx | gas |
+| --- | --- |
+| NextPadHook (CREATE2, mined salt) | 1,304,862 |
+| EmberLocker | 1,339,301 |
+| NextPad | 3,394,177 |
+| hook.setLaunchpad | 44,139 |
+| locker.setLaunchpad | 45,230 |
+| launch (token, pool, seed) | 1,737,462 |
+| Trader (proof helper contract) | 583,690 |
+| proof buy 0.0003 OKB | 231,981 |
+| **total** | **8,680,842** |
+
+8,680,842 gas at 0.02 gwei is **0.00017361684 OKB**. The proof buy puts 0.0003 OKB of the wallet into the
+pool as seed and is not gas, so a full run needs **0.00047361684 OKB** in the deploy wallet - 0.0005 OKB
+with room to spare. The bytecode on chain used 8,623,261 gas for the same eight transactions, so this tree is
+57,581 gas heavier: the fee-split refusal and the hook-flag assertion, which the deployed revision does not
+have.
+
 ## Deployed (X Layer mainnet, 196) - CURRENT
 
 | what | address |
