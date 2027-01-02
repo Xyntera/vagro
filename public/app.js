@@ -1917,6 +1917,11 @@ function missionLineText(step, city, landmark) {
   if (step === 'collect') return 'Collect what is nearby';
   return '';
 }
+/* #1691 the distance at which the collect chip earns its place: close enough that the thing it names is on screen. */
+function chipWithin(metres, limit) {
+  const m = Number(metres), l = limit === undefined ? 25 : Number(limit);
+  return Number.isFinite(m) && m <= l;
+}
 function syncMissionLine() {
   try {
     const el = $('mission-line'); if (!el) return;
@@ -2350,6 +2355,12 @@ function syncDailyLine() {
          Not fixed by counting only the named type: that would change what the goal is and tie it to how many of one type the
          world happens to spawn. */
       const near = (() => { const t = missionTarget(); if (!t || t.kind !== 'collect') return null; return pickups.find(q => q.alive && q.x === t.x && q.z === t.z) || null; })();
+      /* #1691 THE CHIP IS AN INSTRUMENT ONCE YOU ARE HUNTING, NOT BEFORE. With the mission line at the top, the chip on the left
+         made the first ten seconds say "collect" twice, plus a third time in the legend. It now appears only when a target is
+         actually close - the chip names the thing and the distance, which is exactly what a player needs once there is something
+         to hunt and noise before that. 25 m is roughly where the thing is visible on screen. */
+      const nearM = (near && player) ? Math.hypot(player.x - near.x, player.z - near.z) : null;
+      if (nearM !== null && !chipWithin(nearM)) { el.hidden = true; return; }
       const collectLabel = (have === 0 && near && near.type) ? 'Collect ' + itemLabel(near.type) : 'Collect items';
       if (dl && dl.textContent !== collectLabel) dl.textContent = collectLabel;
       const cntTxt = collectCountText(have, cg ? cg[2] : 5);
@@ -4658,6 +4669,12 @@ function bindInput() {
       if(pinch.gap>=18&&gap>=8)cam.dist=clamp(pinch.dist*pinch.gap/gap,4.5,15);
     }else if (drag && e.pointerId === drag.id) {
       const dsp = Number(prefGet('dragspeed', '1')) || 1; /* list item 56: camera drag speed setting */
+      /* #1691 the controls legend fades once the player has both moved and looked - the moment it has taught what it was there to
+         teach. Looked means a real drag, not a tap: two pixels of movement, because a click on the canvas also lands here. */
+      if (!state._looked && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) >= 2) {
+        state._looked = true;
+        try { document.body.classList.add('lk-looked'); } catch (err) { /* a class is never worth breaking a frame */ }
+      }
       cam.yaw -= (e.clientX - drag.x) * .0052 * dsp;
       cam.pitch = cam.fp && !(player && player.vkind) ? clamp(cam.pitch + (e.clientY - drag.y) * .003 * dsp, -1.25, 1.25) : clamp(cam.pitch + (e.clientY - drag.y) * .003 * dsp, .12, 1.1);
       drag.x = e.clientX; drag.y = e.clientY;
