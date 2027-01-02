@@ -707,22 +707,32 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
        hand was on it - one pointer down or one scroll is enough for the server to leave the row alone. Listeners are passive and
        removed when the beacon goes, so this costs nothing for the life of the page. */
     try {
+      /* #1703 A HAND IS ANY OF THESE, not only a tap: a pointer that moves, a key, a wheel and a scroll all mean somebody is
+         there, and counting only pointerdown wrote a person who read the card for fifteen seconds as a machine. */
       var ivDown = 0, ivScrolled = false, ivT0 = Date.now();
-      var onIvDown = function(){ ivDown++; }, onIvScroll = function(){ ivScrolled = true; };
-      addEventListener('pointerdown', onIvDown, { passive: true });
-      addEventListener('touchstart', onIvDown, { passive: true });
+      var onIvHand = function(){ ivDown++; }, onIvScroll = function(){ ivScrolled = true; };
+      addEventListener('pointerdown', onIvHand, { passive: true });
+      addEventListener('pointermove', onIvHand, { passive: true });
+      addEventListener('mousemove', onIvHand, { passive: true });
+      addEventListener('touchstart', onIvHand, { passive: true });
+      addEventListener('touchmove', onIvHand, { passive: true });
+      addEventListener('keydown', onIvHand, { passive: true });
       addEventListener('wheel', onIvScroll, { passive: true });
       addEventListener('scroll', onIvScroll, { passive: true, capture: true });
       setTimeout(function(){
         try {
-          removeEventListener('pointerdown', onIvDown, { passive: true });
-          removeEventListener('touchstart', onIvDown, { passive: true });
+          removeEventListener('pointerdown', onIvHand, { passive: true });
+          removeEventListener('pointermove', onIvHand, { passive: true });
+          removeEventListener('mousemove', onIvHand, { passive: true });
+          removeEventListener('touchstart', onIvHand, { passive: true });
+          removeEventListener('touchmove', onIvHand, { passive: true });
+          removeEventListener('keydown', onIvHand, { passive: true });
           removeEventListener('wheel', onIvScroll, { passive: true });
           removeEventListener('scroll', onIvScroll, { passive: true, capture: true });
           var d = Math.max(0, Date.now() - ivT0);
           fetch('/api/join-view?v=' + encodeURIComponent(visit) + '&d=' + d + '&dn=' + ivDown + '&sc=' + (ivScrolled ? 1 : 0), { method: 'POST', keepalive: true }).catch(function(){});
         } catch (e) {}
-      }, 15000);
+      }, 20000);
     } catch (e) { /* a measurement never costs the card */ }
     playEl.hidden=false; obEl.hidden=false;
     rootEl.classList.add('boot-early'); /* the dark loading backdrop stays behind the card: this only raises the card over it */

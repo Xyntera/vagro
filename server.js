@@ -1,7 +1,7 @@
 const { sslFor, describeSsl, tlsMode } = require('./pg-ssl.js'); /* #1435 the database connection's TLS settings, in one place */
 const { isReturn } = require('./return-gap.js'); /* #1431 the return rule, in one place so it cannot drift from its test */
 const { suspectReason, automationReason } = require('./join-suspect.js');
-const { flagForView, flagForDwell } = require('./join-view-flag.js'); /* #1693 a card view is not a person */
+const { flagForView, flagForDwell, NO_INTERACTION_MS } = require('./join-view-flag.js'); /* #1693 a card view is not a person */
 const { referrerOf } = require('./join-referrer.js');
 const { isLocalHost, dbHostsOf } = require('./db-host.js'); /* #601 one definition of this machine, shared with the suite's socket guard */
 /* #1424zh THESE TWO LOAD BEFORE THE PROCESS HANDLERS BELOW, and that is the point of their position: with the handlers installed
@@ -435,6 +435,9 @@ async function initPostgres(databaseUrl) {
      One row per page load that displayed the card. rig marks a row that came from a rig or QA client, so the filter is in the
      data rather than in a query someone has to remember. */
   await pool.query(`CREATE TABLE IF NOT EXISTS join_views (id bigserial primary key, at timestamptz not null default now(), ua text, referrer text, rig boolean not null default false, ip_hash text)`);
+  /* #1704 WHERE THE CONSENT CAME FROM. The card posts the box the player ticked; the recovery join has no box on its card, so it
+     sends 'recovery' and the row says so rather than asserting a tick that did not happen in that session. First write wins. */
+  await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS adult_source text`);
   /* #1702 the second signal, written by a beacon fifteen seconds after the card appeared: how long the page stayed, and whether a
      hand was ever on it. Columns rather than a second table, because it describes the same view. */
   await pool.query(`ALTER TABLE join_views ADD COLUMN IF NOT EXISTS dwell_ms int, ADD COLUMN IF NOT EXISTS pointer_downs int, ADD COLUMN IF NOT EXISTS scrolled boolean`);
@@ -731,6 +734,10 @@ async function initPostgres(databaseUrl) {
     /* #1459 FIRST WRITE WINS: the network a player joined from is recorded once and never rewritten by a later session from
        somewhere else, because "where did this account first appear" is the question this column answers. `AND ip_hash IS NULL`
        makes that a property of the statement rather than of the caller remembering to check. */
+    async setAdultSource(id, source) {
+      const src = source === 'recovery' ? 'recovery' : 'card';
+      await pool.query('UPDATE players SET adult_source=$2 WHERE id=$1 AND adult_source IS NULL', [id, src]);
+    },
     async setJoinIpHash(id, hash) {
       if (!hash) return;
       await pool.query('UPDATE players SET ip_hash=$2 WHERE id=$1 AND ip_hash IS NULL', [id, hash]);
@@ -793,14 +800,22 @@ async function initPostgres(databaseUrl) {
        visit id and address, so a reloaded card gets its own row and a late beacon cannot attach itself to somebody else's view.
        The flag only ever upgrades - a row already flagged keeps its own reason - because the reasons are answers to different
        questions and the first one to say "machine" is the one a reader should see. */
-    async recordJoinViewDwell(ip, visit, dwellMs, downs, scrolled) {
+    async recordJoinViewDwell(ip, visit, dwellMs, hands, scrolled) {
       const h = ipHash(String(ip || '')) || '';
       const v = String(visit || '').slice(0, 40);
       if (!h || !v) return;
       const d = Math.max(0, Math.min(600000, Math.round(Number(dwellMs) || 0)));
-      const n = Math.max(0, Math.min(100000, Math.round(Number(downs) || 0)));
+      const n = Math.max(0, Math.min(100000, Math.round(Number(hands) || 0)));
       const sc = !!scrolled;
-      const flag = flagForDwell({ dwellMs: d, pointerDowns: n, scrolled: sc });
+      /* #1703 the quiet views this address has already made, counted before this row is written: one quiet view is a reader, and
+         a slow loop is the same view over and over. */
+      let priorIdle = 0;
+      try {
+        const r = await pool.query(`SELECT count(*)::int AS n FROM join_views WHERE ip_hash=$1 AND at > now() - interval '1 hour'
+          AND dwell_ms >= $2 AND COALESCE(pointer_downs,0) = 0 AND scrolled IS NOT TRUE`, [h, NO_INTERACTION_MS]);
+        priorIdle = (r.rows[0] && r.rows[0].n) || 0;
+      } catch (e) { priorIdle = 0; }
+      const flag = flagForDwell({ dwellMs: d, hands: n, scrolled: sc, priorIdleFromAddress: priorIdle });
       await pool.query(`UPDATE join_views SET dwell_ms=$3, pointer_downs=$4, scrolled=$5,
           rig = rig OR $6, flag_reason = CASE WHEN flag_reason IS NULL AND $6 THEN $7 ELSE flag_reason END
         WHERE id = (SELECT id FROM join_views WHERE visit_id=$1 AND ip_hash=$2 ORDER BY at DESC LIMIT 1)`, [v, h, d, n, sc, flag.rig, flag.reason]);
@@ -2733,7 +2748,7 @@ async function handleApi(req, res, url, parts) {
     let suspect = null;
     try { suspect = joinIsMarked ? null : automationReason(req.headers, { ua, tz: player.tzOffset, name: player.name }); await store.setJoinSuspect(player.id, suspect); } catch { /* a label must never fail a join */ } /* #461 #598 */
     const strongSuspect = !!(suspect && /(^|\+)(ua:|name:auto)/.test(suspect));
-    try { await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); await store.funnelInsert(player.id, SID_OF(req), player.city || null, (body && body.visit) || null); /* #1699 THE JOIN HANDLER PARSES ITS OWN BODY into `body` and never sets req.body, so this read null on every join that has ever been made - including the recovery join, which does send the id. Both halves of #1424y's tie were broken: the client did not send it and the server did not look where it reads. */ /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
+    try { try { await store.setAdultSource(player.id, (body && body.adultSource) || 'card'); } catch { /* a provenance note must never fail a join */ } await store.setArrivalInfo(player.id, ua, referrer); await store.recordArrival(player.id, ua, referrer, player.city || null); await store.funnelInsert(player.id, SID_OF(req), player.city || null, (body && body.visit) || null); /* #1699 THE JOIN HANDLER PARSES ITS OWN BODY into `body` and never sets req.body, so this read null on every join that has ever been made - including the recovery join, which does send the id. Both halves of #1424y's tie were broken: the client did not send it and the server did not look where it reads. */ /* #369 the row names the city the player actually spawned in: it was inserted null and nothing ever filled it */ } catch { /* measurement must never fail a join */ } /* #368 */
     /* #449 the header carries a name, not just a yes: x-vagro-test: qa-vesper marks the row qa-vesper at creation, so a
        collaborator's QA account is labelled without a later UPDATE. The bare 1 still means rig, and anything that does not
        match the pattern is stored as rig rather than echoed into the column. markerFor holds that rule and is tested. */

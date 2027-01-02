@@ -16,25 +16,39 @@ import { readFileSync } from 'node:fs';
 import { bodyOf } from './support/read-source.mjs';
 
 const require = createRequire(import.meta.url);
-const { flagForDwell, NO_INTERACTION_MS } = require('../join-view-flag.js');
+const { flagForDwell, NO_INTERACTION_MS, IDLE_VIEWS_BEFORE_FLAG } = require('../join-view-flag.js');
 const server = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
-test('a hand on the card is a person, and the absence of one for long enough is not', () => {
-  assert.deepEqual(flagForDwell({ dwellMs: NO_INTERACTION_MS, pointerDowns: 0, scrolled: false }), { rig: true, reason: 'no-interaction' }, 'long enough with nothing done to it is a machine');
-  assert.deepEqual(flagForDwell({ dwellMs: NO_INTERACTION_MS, pointerDowns: 1 }), { rig: false, reason: null }, 'one pointer down is a person');
-  assert.deepEqual(flagForDwell({ dwellMs: NO_INTERACTION_MS, scrolled: true }), { rig: false, reason: null }, 'and so is a scroll');
-  assert.deepEqual(flagForDwell({ dwellMs: NO_INTERACTION_MS - 1 }), { rig: false, reason: null }, 'under the threshold says nothing either way');
-  assert.deepEqual(flagForDwell({}), { rig: false, reason: null }, 'and so does a missing payload');
-  assert.deepEqual(flagForDwell({ marked: true, dwellMs: NO_INTERACTION_MS }), { rig: false, reason: null }, 'a marked row keeps its own reason rather than taking this one');
+/* #1703 ONE QUIET VIEW IS A READER. The first version flagged a single view that stayed the window with no input, which writes a
+   person who read the card before touching it as a rig - and the direction of that error is the bad one, because the funnel then
+   undercounts arrivals and the card looks like it converts better than it does. A slow loop repeats; a reader does not. */
+test('a reader who reads before touching is never flagged, and a slow loop still is', () => {
+  assert.deepEqual(flagForDwell({ dwellMs: NO_INTERACTION_MS, hands: 0, scrolled: false, priorIdleFromAddress: 0 }),
+    { rig: false, reason: null }, 'one quiet view is a reader: the false positive the reviewer found');
+  assert.deepEqual(flagForDwell({ dwellMs: NO_INTERACTION_MS, hands: 0, scrolled: false, priorIdleFromAddress: IDLE_VIEWS_BEFORE_FLAG }),
+    { rig: true, reason: 'no-interaction' }, 'the same quiet view, repeated from one address, is a loop');
+  assert.deepEqual(flagForDwell({ dwellMs: NO_INTERACTION_MS, hands: 1, scrolled: false, priorIdleFromAddress: 9 }),
+    { rig: false, reason: null }, 'a hand of any kind is a person whatever the count says');
+  assert.deepEqual(flagForDwell({ dwellMs: NO_INTERACTION_MS, hands: 0, scrolled: true, priorIdleFromAddress: 9 }),
+    { rig: false, reason: null }, 'and so is a scroll');
+  assert.deepEqual(flagForDwell({ dwellMs: NO_INTERACTION_MS - 1, hands: 0, priorIdleFromAddress: 9 }),
+    { rig: false, reason: null }, 'under the window says nothing either way');
+  assert.deepEqual(flagForDwell({}), { rig: false, reason: null }, 'a missing payload says nothing');
+  assert.deepEqual(flagForDwell({ marked: true, dwellMs: NO_INTERACTION_MS, priorIdleFromAddress: 9 }),
+    { rig: false, reason: null }, 'a marked row keeps its own reason rather than taking this one');
 });
 
 test('the client sends the second signal, and it can only describe this view', () => {
   assert.match(html, /'\/api\/join-view\?v=' \+ encodeURIComponent\(visit\) \+ '&d=' \+ d/, 'the beacon carries the visit id it is about');
-  assert.match(html, /'&dn=' \+ ivDown \+ '&sc=' \+ \(ivScrolled \? 1 : 0\)/, 'with the pointer count and the scroll flag');
-  assert.match(html, /removeEventListener\('pointerdown', onIvDown/, 'and the listeners come off when it is sent, so the cost is bounded');
+  assert.match(html, /'&dn=' \+ ivDown \+ '&sc=' \+ \(ivScrolled \? 1 : 0\)/, 'with the hand count and the scroll flag');
+  /* #1703 a hand is not only a tap: a pointer that moves, a key, a touch that moves and a wheel all mean somebody is there */
+  for (const ev of ['pointerdown', 'pointermove', 'mousemove', 'touchstart', 'touchmove', 'keydown']) {
+    assert.ok(html.includes("addEventListener('" + ev + "', onIvHand"), 'the beacon counts ' + ev);
+  }
+  assert.match(html, /removeEventListener\('pointerdown', onIvHand/, 'and the listeners come off when it is sent, so the cost is bounded');
   const send = html.indexOf("'&d=' + d");
-  assert.ok(html.indexOf('}, 15000);', send) > 0, 'it waits long enough for a person to have touched the card');
+  assert.ok(html.indexOf('}, 20000);', send) > 0, 'it waits long enough for a person to have touched the card');
 });
 
 test('the server writes it onto the row the view already made, and only ever upgrades the flag', () => {
@@ -42,9 +56,10 @@ test('the server writes it onto the row the view already made, and only ever upg
   assert.match(server, /UPDATE join_views SET dwell_ms=\$3, pointer_downs=\$4, scrolled=\$5/, 'the update writes all three');
   assert.match(server, /WHERE id = \(SELECT id FROM join_views WHERE visit_id=\$1 AND ip_hash=\$2 ORDER BY at DESC LIMIT 1\)/, 'and targets the newest row for this visit and address, so a late beacon cannot land on someone else');
   assert.match(server, /rig = rig OR \$6, flag_reason = CASE WHEN flag_reason IS NULL AND \$6 THEN \$7 ELSE flag_reason END/, 'a row already flagged keeps its own reason');
+  assert.match(server, /SELECT count\(\*\)::int AS n FROM join_views WHERE ip_hash=\$1 AND at > now\(\) - interval '1 hour'\s+AND dwell_ms >= \$2/, 'and the repetition the rule needs is counted from the same table');
   /* the slice has to be the function, not everything after it: a slice to the end of the file reads other people's DELETE
      statements and fails an honest change, which is the defect this sweep exists for. */
-  const dwell = bodyOf(server, 'async recordJoinViewDwell(ip, visit, dwellMs, downs, scrolled) {');
+  const dwell = bodyOf(server, 'async recordJoinViewDwell(ip, visit, dwellMs, hands, scrolled) {');
   assert.ok(dwell.length > 100 && dwell.length < 4000, 'the function body is what this reads');
   assert.doesNotMatch(dwell, /DELETE/i, 'and nothing is deleted');
 });
