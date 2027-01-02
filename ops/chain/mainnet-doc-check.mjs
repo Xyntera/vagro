@@ -51,27 +51,54 @@ if (configAddrs.length < 3) {
 const tokenAddr = (cfg.match(/const TOKEN_ADDRESS = '(0x[0-9a-fA-F]{40})'/) || [])[1];
 if (tokenAddr) configAddrs.push(tokenAddr);
 
-/* 3. what the pages carry */
-const publicDir = path.join(ROOT, 'public');
-const pageAddrs = [];
-for (const f of readdirSync(publicDir)) {
-  if (!/\.(js|html)$/.test(f) || f.startsWith('dist')) continue;
-  const src = readFileSync(path.join(publicDir, f), 'utf8');
-  for (const m of src.matchAll(/0x[0-9a-fA-F]{40}/g)) pageAddrs.push({ file: f, address: m[0] });
+/* 3. what the pages carry - EVERY page, at any depth. The first version of this read the top level of public/ only, so
+   public/ember/index.html and public/docs-site/index.html were never scanned while the check printed "every address the pages
+   carry is in the doc". All eight of theirs happened to be in the doc, which is the state a guard must never be in: right by luck
+   and unable to say so. It walks the tree now and prints what it scanned. */
+export function scanPages(root = path.join(ROOT, 'public')) {
+  const out = [];
+  const walk = (dir, depth) => {
+    if (depth > 4) return;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === 'dist' || e.name === 'node_modules' || e.name.startsWith('.')) continue;
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) { walk(full, depth + 1); continue; }
+      if (!/\.(js|html)$/.test(e.name)) continue;
+      const src = readFileSync(full, 'utf8');
+      for (const m of src.matchAll(/0x[0-9a-fA-F]{40}/g)) out.push({ file: path.relative(root, full), address: m[0] });
+    }
+  };
+  walk(root, 0);
+  return out;
 }
 
-const problems = [];
-for (const r of rows) {
-  const code = await rpc('eth_getCode', [r.address, 'latest']);
-  if (!code || code === '0x') problems.push('no code on chain 196: ' + r.name + ' ' + r.address + ' (' + r.state + ')');
+/* the coverage rule as a function, so a test can feed it a fixture instead of trusting that the branch has ever run */
+export function pageProblems(docAddresses, pageAddresses) {
+  return pageAddresses.filter((p) => !docAddresses.has(p.address.toLowerCase())).map((p) => 'public/' + p.file + ' carries ' + p.address + ' and MAINNET.md does not');
 }
-for (const a of configAddrs) if (!inDoc.has(a.toLowerCase())) problems.push('chain-config.js names ' + a + ' for chain 196 and MAINNET.md does not');
-for (const p of pageAddrs) if (!inDoc.has(p.address.toLowerCase())) problems.push('public/' + p.file + ' carries ' + p.address + ' and MAINNET.md does not');
+/* the run itself, so importing this file for its two functions does not hit the network or exit the importing process */
+async function main() {
+  const pageAddrs = scanPages();
 
-console.log('mainnet-doc-check: ' + rows.length + ' rows, ' + new Set(configAddrs.map((a) => a.toLowerCase())).size + ' config addresses, ' + new Set(pageAddrs.map((p) => p.address.toLowerCase())).size + ' page addresses');
-if (problems.length) {
-  for (const p of problems) console.error('  ' + p);
-  console.error('mainnet-doc-check: ' + problems.length + ' problem(s)');
-  process.exit(1);
+  const problems = [];
+  for (const r of rows) {
+    const code = await rpc('eth_getCode', [r.address, 'latest']);
+    if (!code || code === '0x') problems.push('no code on chain 196: ' + r.name + ' ' + r.address + ' (' + r.state + ')');
+  }
+  for (const a of configAddrs) if (!inDoc.has(a.toLowerCase())) problems.push('chain-config.js names ' + a + ' for chain 196 and MAINNET.md does not');
+  problems.push(...pageProblems(inDoc, pageAddrs));
+
+  /* THE CLAIM IS WHAT WAS MEASURED: pages scanned and addresses found, beside the rows and the config addresses */
+  const pagesScanned = new Set(pageAddrs.map((p) => p.file)).size;
+  console.log('mainnet-doc-check: ' + rows.length + ' rows, ' + new Set(configAddrs.map((a) => a.toLowerCase())).size + ' config addresses, ' + pageAddrs.length + ' page addresses across ' + pagesScanned + ' page(s)');
+  if (problems.length) {
+    for (const p of problems) console.error('  ' + p);
+    console.error('mainnet-doc-check: ' + problems.length + ' problem(s)');
+    process.exit(1);
+  }
+  console.log('mainnet-doc-check: every row has code, and every address the config and the pages carry is in the doc');
+
 }
-console.log('mainnet-doc-check: every row has code, and every address the config and the pages carry is in the doc');
+
+const runDirectly = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (runDirectly) await main();
