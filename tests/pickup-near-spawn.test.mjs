@@ -34,10 +34,11 @@ test('the client never creates an item without a server slot', () => {
   const src = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
   const spawn = src.slice(src.indexOf('function spawnPickup('), src.indexOf('function spawnPickup(') + 700);
   assert.match(spawn, /if \(slot === undefined \|\| slot === null\)/, 'spawnPickup refuses a missing slot');
-  const seeds = (src.match(/seedPickups\(/g) || []).length;
-  assert.equal(seeds, 1, 'seedPickups is only its own definition; nothing calls it any more');
-  const near = (src.match(/seedNearSpawn\(/g) || []).length;
-  assert.equal(near, 1, 'seedNearSpawn is only its own definition; nothing calls it any more');
+  /* #1666 the two functions that used to place items around the spawn on the client are DELETED, not merely uncalled: pickups are
+     server-owned, and a client that could still place one would be a second owner of where an item is. */
+  assert.ok(!/function seedPickups\(/.test(src), 'seedPickups is gone');
+  assert.ok(!/function seedNearSpawn\(/.test(src), 'seedNearSpawn is gone');
+  assert.equal((src.match(/seedPickups\(|seedNearSpawn\(/g) || []).length, 0, 'and nothing mentions them by call any more');
 });
 
 test('the server has a spawn point for the hub and a default for every other city', () => {

@@ -472,6 +472,9 @@ async function initPostgres(databaseUrl) {
      single `touch()` that already writes the mark, so the two cannot drift apart. */
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS step_at_move text, ADD COLUMN IF NOT EXISTS step_at_collect text, ADD COLUMN IF NOT EXISTS step_at_stamp text, ADD COLUMN IF NOT EXISTS step_at_play text`);
   await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS last_screen text, ADD COLUMN IF NOT EXISTS last_ping_at timestamptz, ADD COLUMN IF NOT EXISTS ended_at timestamptz, ADD COLUMN IF NOT EXISTS previous_session_exists boolean not null default false`);
+  /* #1666 how far the first pickup was from the spawn point, in metres. Nullable on purpose: a session that collected nothing has no
+     answer, and a zero would read as "collected at the spawn", which is a different fact. */
+  await pool.query(`ALTER TABLE funnel_sessions ADD COLUMN IF NOT EXISTS first_collect_m int`);
   /* #1462s THE CARD'S OWN MARKS. The client has sent next_thing_seen / next_thing_tapped / next_thing_go_failed since #1462 and
      the route accepted only offered/changed/reached/greeted, so every one of them answered 400 `unknown field` and the client
      swallowed it: the card's measurement existed in the client, in the route and in the neighbourhood of these columns, and the
@@ -1004,6 +1007,13 @@ async function initPostgres(databaseUrl) {
       return pool.query(`UPDATE funnel_sessions SET hidden_count = GREATEST(hidden_count, $3), hidden_ms = GREATEST(hidden_ms, $4),
           hidden_back_at = GREATEST(hidden_back_at, $5) WHERE session_id=$1 AND player_id=$2`, [sk, playerId, n, ms, back]);
     },
+    /* #1666 the first collect's distance, written once: COALESCE keeps the first answer, because a later collect is not the first */
+    async sessionFirstCollectM(playerId, sid, m) {
+      const n = Math.round(Number(m));
+      if (!Number.isFinite(n) || n < 0) return { rowCount: 0 };
+      const sk = playerId + ':' + String(sid || '').slice(0, 24);
+      return pool.query('UPDATE funnel_sessions SET first_collect_m = COALESCE(first_collect_m, $3) WHERE session_id=$1 AND player_id=$2', [sk, playerId, Math.min(n, 100000)]);
+    },
     async markSessionGoal(playerId, sid, field, goal) {
       const sk = playerId + ':' + String(sid || '').slice(0, 24);
       const col = { offered: 'goal_offered', changed: 'goal_changed_at', reached: 'goal_reached', greeted: 'greeted_at', acked: 'ping_acked_at', step_firstMoveMs: 'step_at_move', step_firstCollectMs: 'step_at_collect', step_firstStampMs: 'step_at_stamp', step_firstPlayMs: 'step_at_play' }[field];
@@ -1494,6 +1504,15 @@ function initJson(file) {
        cannot happen, and it contradicted this store's own banner: a method the dev store does not implement throws instead of
        answering. #1663 it records the three facts in memory, keyed the same way the Postgres store keys the row, so a route test
        measures a real write and can read it back out of the data file. */
+    async sessionFirstCollectM(playerId, sid, m) {
+      const n = Math.round(Number(m));
+      if (!Number.isFinite(n) || n < 0) return { rowCount: 0 };
+      const all = (data.firstCollect || (data.firstCollect = {}));
+      const key = playerId + ':' + String(sid || '').slice(0, 24);
+      if (all[key] != null) return { rowCount: 0 };
+      all[key] = Math.min(n, 100000); save();
+      return { rowCount: 1 };
+    },
     async sessionVisibility(playerId, sid, v) {
       const num = (x, cap) => Math.max(0, Math.min(cap, Math.round(Number(x) || 0)));
       const n = num(v && v.n, 1000), ms = num(v && v.ms, 86400000);
@@ -3395,6 +3414,9 @@ const streakReply = (player) => ({ streak: Number(player.streak) || 0, keptDay: 
          line above, because awaiting a second UPDATE put every ping behind it before the position write and the pv early return.
          The counted writer is what makes a failure visible without failing the ping: a rejected promise lands in funnelWrites.failed
          and on the health body, where a silent catch used to swallow a store that had no such method at all. */
+      /* #1666 the first collect's distance rides the same ping, once: the client sends it only on the first pickup, and the writer
+         keeps the first answer even if two arrive. */
+      if (body.fcm !== undefined && body.fcm !== null && typeof store.sessionFirstCollectM === 'function') funnelWrite(store.sessionFirstCollectM(player.id, sid, body.fcm), 'sessions.firstCollectM');
       if (body.vis && typeof body.vis === 'object') {
         if (typeof store.sessionVisibility !== 'function') console.log('[vis] the store has no sessionVisibility: the visibility counters are not being written');
         else funnelWrite(store.sessionVisibility(player.id, sid, body.vis), 'sessions.visibility');

@@ -16,7 +16,9 @@ assert.ok(!/if \(!state\._fgStamp && \(\(state\._collected \|\| 0\) < 1 \|\| !la
 assert.ok(/\(d == null \|\| !landmarkOnScreen\(\)\) \? '' :/.test(app), 'the stamp branch drops the distance when the spire is off frame');
 assert.ok(/\(dist == null \|\| !landmarkOnScreen\(\)\) \? '' :/.test(app), 'the default branch does the same');
 /* and the handover still retires the walk card on the first collect */
-assert.ok(/if \(state\._collected === 1\) \{\s*try \{ touch\('_firstCollectMs'\); \} catch \(e\) \{\}\s*try \{ hideMoveHint\(true\); \} catch \(e\) \{\}/.test(app), 'the walk card still retires at the first collect');
+/* #1666 the first-collect branch now also measures the distance from the spawn, so the assertion allows statements between the
+   timestamp and the handover instead of pinning them adjacent - the property is that the card still retires here */
+assert.ok(/if \(state\._collected === 1\) \{[\s\S]{0,1200}?hideMoveHint\(true\)/.test(app), 'the walk card still retires at the first collect');
 /* and on the narrow screens where CSS hides the pill (#187), the landmark chip carries the instruction once the first
    collect has happened, instead of being hidden in an unstamped city */
 assert.ok(app.includes("const phoneHud = window.matchMedia('(max-width: 520px)').matches;"), 'the chip follows the same breakpoint the CSS uses to hide the pill');
