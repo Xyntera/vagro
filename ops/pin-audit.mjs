@@ -89,6 +89,12 @@ try {
   checked = (record && record.entries) || {};
 } catch { checked = {}; }
 
+/* a test file can carry several proven mutations; the row shows the best of them */
+function provenFor(file) {
+  const hits = Object.values(checked).filter(e => e && e.test === file);
+  return hits.length ? hits : null;
+}
+
 if (json) {
   console.log(JSON.stringify({
     files: files.length,
@@ -97,7 +103,7 @@ if (json) {
     property_shaped: all.length - copy.length,
     by_domain: copy.reduce((a, x) => (a[x.domain] = (a[x.domain] || 0) + 1, a), {}),
     checked: Object.keys(checked).length,
-    top: ranked.slice(0, top).map(x => ({ file: x.file, line: x.line, kind: x.kind, domain: x.domain, score: x.score, checked: Boolean(checked[x.file + ':' + x.line]), pat: x.pat.slice(0, 160) })),
+    top: ranked.slice(0, top).map(x => ({ file: x.file, line: x.line, kind: x.kind, domain: x.domain, score: x.score, checked: Boolean(provenFor(x.file)), pat: x.pat.slice(0, 160) })),
   }, null, 2));
 } else {
   console.log(`pin audit: ${all.length} assertions in ${files.length} test files`);
@@ -107,7 +113,12 @@ if (json) {
   console.log(`  mutation-checked so far: ${Object.keys(checked).length} of ${copy.length}`);
   console.log(`\n  top ${Math.min(top, ranked.length)} by what they protect:`);
   for (const x of ranked.slice(0, top)) {
-    const mark = checked[x.file + ':' + x.line] ? (checked[x.file + ':' + x.line].red ? ' RED ' : ' GREEN!') : '     ';
+    /* #1711 THE MARK WAS INVERTED AND COULD NOT RESOLVE. It read `checked[file:line].red`, and no entry in the record has a `red`
+   field - the record stores `after: 'RED'` - so a row that matched would have printed "GREEN!" for a mutation that went red. Six
+   of the nine keys carry no line number at all, so the join only ever worked for three and only until those lines moved. The
+   record is keyed by what it proves: the test file, and the mutation. */
+const proven = provenFor(x.file);
+const mark = proven ? (proven.some(e => String(e.after || '').toUpperCase().startsWith('RED')) ? ' RED ' : ' GREEN!') : '     ';
     console.log(`  ${mark}${String(x.score).padStart(3)} ${x.domain.padEnd(11)} ${x.file}:${x.line}  ${x.kind.padEnd(8)} ${x.pat.slice(0, 110)}`);
   }
 }

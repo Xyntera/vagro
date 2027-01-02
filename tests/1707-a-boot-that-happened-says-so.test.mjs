@@ -24,6 +24,14 @@ function beaconSource() {
   return html.slice(open, html.indexOf('</script>', start));
 }
 
+test('the beacon it claims to run is a script that parses', () => {
+  /* #1711 THE REVIEWER WRAPPED THE VISIT MINT IN `if (0) {` AND THIS FILE STAYED GREEN. Every assertion here was a regex over source
+     text, so a beacon that does not parse - which is a page that reports nothing, ever - read as a working instrument. Parsing it
+     costs nothing and needs no DOM. */
+  const src = beaconSource();
+  assert.doesNotThrow(() => new Function(src), 'the inline beacon is valid JavaScript');
+});
+
 test('the module reports that it ran, with the time it took to get there', () => {
   const call = app.split('\n').find(l => l.includes("__vagroBootBeacon('booted'"));
   assert.ok(call, 'the module sends a booted beacon');

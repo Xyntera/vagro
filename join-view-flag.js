@@ -13,10 +13,11 @@
 /* how many views from one address in an hour is more than a person deciding */
 const ADDRESS_VIEWS_PER_HOUR = 6;
 /* #1702 THE OTHER HALF OF THE RULE, and the one the address rate cannot see: a loop that reloads slowly. A view that stays on the
-   card this long without one pointer down and without one scroll is not somebody reading - a person touches the screen, or the
+   card this long with no input of any kind is not somebody reading - a person touches the screen, or the
    card scrolls under them, within a few seconds of arriving. Measured on 1 Jan: the Linux loop produced 167 views in six hours,
    which is under the address rate's six an hour only if it were spread out, and the same rows had no input of any kind.
-   Fifteen seconds is longer than a person needs to decide and shorter than the shortest useful reload loop. */
+   Twenty seconds is longer than a person needs to decide and shorter than the shortest useful reload loop, and it is twenty of
+   VISIBLE time: a card in a background tab reports nothing rather than reporting a machine. */
 const NO_INTERACTION_MS = 20000;
 /* #1703 ONE QUIET VIEW IS A READER. The reviewer's finding, and the direction of the error is what made it urgent: flagging a
    single view with no input writes a person who read the card before touching it as a rig, so the funnel UNDERCOUNTS arrivals
@@ -25,11 +26,17 @@ const NO_INTERACTION_MS = 20000;
    IDLE_VIEWS_BEFORE_FLAG idle views in the hour. One reader is never flagged; the third quiet view from one address is a loop. */
 const IDLE_VIEWS_BEFORE_FLAG = 2;
 
+/* #1712 AN ADDRESS IS NOT A PERSON, SO IT CANNOT DECIDE THAT A VIEW IS NOT ONE.
+   The rate rule used to exclude a view on the address alone. An address can be a household, a school, or a carrier NAT covering
+   thousands of phones - this repo's own FUNNEL-WORTH-READING.md says so - and on a product with 82 accounts and nobody new since
+   17 December, throwing away a real person to catch a script is the worse error. So the rate still LABELS the row - the reason is
+   written and stays visible, so a loop can be found by reading - but the verdict that a view was a machine now rests on behaviour:
+   a client that says it is a test, or a view with no input of any kind, repeated. */
 function flagForView(opts) {
   const marked = !!(opts && opts.marked);
   const recent = Number(opts && opts.recentFromAddress);
   if (marked) return { rig: true, reason: 'marked' };
-  if (Number.isFinite(recent) && recent >= ADDRESS_VIEWS_PER_HOUR) return { rig: true, reason: 'address-rate' };
+  if (Number.isFinite(recent) && recent >= ADDRESS_VIEWS_PER_HOUR) return { rig: false, reason: 'address-rate' };
   return { rig: false, reason: null };
 }
 
