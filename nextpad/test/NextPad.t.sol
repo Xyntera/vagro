@@ -229,6 +229,11 @@ contract NextPadTest is Test {
         uint256 at30 = hook.capAt(poolId, block.number + 30);
         assertEq(at9, at0, "full strength for the first ten blocks");
         assertGt(at20, at0, "widening after that");
+        // The window widens by a twentieth of the starting cap every block and stops at twice that cap on
+        // the last capped block - it does not run out to the whole seed. Pinned so the arithmetic and the
+        // docstring above it cannot drift apart again.
+        assertEq(hook.capAt(poolId, block.number + 10), (at0 * 21) / 20, "a twentieth wider on the first decaying block");
+        assertEq(hook.capAt(poolId, block.number + 29), at0 * 2, "exactly twice the starting cap on block 29");
         assertEq(at30, type(uint256).max, "gone at thirty");
     }
 
