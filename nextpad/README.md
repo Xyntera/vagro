@@ -18,7 +18,9 @@ creator. The pool tier is deliberately small because at open the creator's locke
 liquidity - a high pool tier would pay a position the creator already owns, and would charge the buyer
 twice for one number. A stranger who provides liquidity later shares the 5 bps, never the 295.
 
-The hook's own ceiling is 500 bps, so the highest total is 5.05%, of which the creator keeps 5.00%.
+The ceiling is on the **total**, not on the hook's slice: `MAX_FEE_BPS` is 500, so the highest total is
+**5.00%**, of which the creator keeps **4.95%** - the pool tier takes 5 bps and the hook the other 495.
+Anything above 500 is refused at launch rather than clamped.
 
 Three things a creator has to be told before they pick a number:
 
@@ -78,19 +80,20 @@ summed from the receipts of the eight transactions it sent:
 | --- | --- |
 | NextPadHook (CREATE2, mined salt) | 1,304,862 |
 | EmberLocker | 1,339,301 |
-| NextPad | 3,452,531 |
+| NextPad | 3,459,595 |
 | hook.setLaunchpad | 44,139 |
 | locker.setLaunchpad | 45,230 |
 | launch (token, pool, seed) | 1,738,575 |
-| Trader (proof helper contract) | 583,678 |
+| Trader (proof helper contract) | 583,690 |
 | proof buy 0.0003 OKB | 231,981 |
-| **total** | **8,740,297** |
+| **total** | **8,747,373** |
 
-8,740,297 gas at 0.02 gwei is **0.00017480594 OKB**. The proof buy puts 0.0003 OKB of the wallet into the
-pool as seed and is not gas, so a full run needs **0.00047480594 OKB** in the deploy wallet - 0.0005 OKB
-with room to spare. The bytecode on chain used 8,623,261 gas for the same eight transactions. The fee-cap
-refusal is what this tree adds on top of the four fixes: 58,354 gas in the pad's own deployment and 1,113 in
-the launch, which is the call that reads the hook's cap before anything is created.
+8,747,373 gas at 0.02 gwei is **0.00017494746 OKB**. The proof buy puts 0.0003 OKB of the wallet into the
+pool as seed and is not gas, so a full run needs **0.00047494746 OKB** in the deploy wallet - 0.0005 OKB
+with room to spare. The bytecode on chain used 8,623,261 gas for the same eight transactions. What this tree
+adds is the fee-cap refusal and the constructor guard: the pad's own deployment grows by 122,307 gas
+(3,337,288 -> 3,459,595) and the launch by 1,793 (1,736,782 -> 1,738,575), which is the call that reads the
+hook's cap before anything is created. The constructor guard itself costs nothing at launch.
 
 ## Deployed (X Layer mainnet, 196) - CURRENT
 

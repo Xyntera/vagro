@@ -115,6 +115,7 @@ contract NextPad {
     error BadFeeTier(uint24 fee, int24 tickSpacing);
     error CapTooSmall(uint256 capPerBlock, uint256 minimum);
     error BadHookAddress(address hook);
+    error BadLockerAddress(address locker);
     error LockerNotBound();
     error BadCurrencyOrder(address currency0, address currency1);
     error FeeSplitTooSmall(uint16 totalBps, uint16 poolBps);
@@ -123,6 +124,12 @@ contract NextPad {
     error FeeAboveCap(uint16 chosen, uint16 cap);
 
     constructor(IPoolManager poolManager_, EmberLocker locker_, NextPadHook hook_) {
+        // A pad built against an address with no code reverts on every launch with a bare ABI decode
+        // failure: no error name, no number, nothing a creator can act on, and no way to fix it afterwards
+        // because the pad is immutable. The deploy script cannot hit this, a manual deploy or a mistyped
+        // address can. One check at construction, nothing at launch.
+        if (address(hook_).code.length == 0) revert BadHookAddress(address(hook_));
+        if (address(locker_).code.length == 0) revert BadLockerAddress(address(locker_));
         poolManager = poolManager_;
         locker = locker_;
         hook = hook_;

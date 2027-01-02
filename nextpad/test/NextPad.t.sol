@@ -157,6 +157,21 @@ contract NextPadTest is Test {
 
     // ------------------------------------------------------------- launch
 
+    function test_constructing_against_an_address_with_no_code_reverts() public {
+        // A pad built against a codeless hook or locker reverts on every launch with a bare decode failure
+        // and can never be fixed, so the constructor is the only place that can name the problem.
+        vm.expectRevert(abi.encodeWithSelector(NextPad.BadHookAddress.selector, address(0xBEEF)));
+        new NextPad(IPoolManager(address(pm)), locker, NextPadHook(payable(address(0xBEEF))));
+
+        vm.expectRevert(abi.encodeWithSelector(NextPad.BadLockerAddress.selector, address(0xBEEF)));
+        new NextPad(IPoolManager(address(pm)), EmberLocker(payable(address(0xBEEF))), hook);
+
+        // The real ones still construct.
+        NextPad fresh = new NextPad(IPoolManager(address(pm)), locker, hook);
+        assertEq(address(fresh.hook()), address(hook));
+        assertEq(address(fresh.locker()), address(locker));
+    }
+
     function test_launch_records_the_game_fields() public {
         (address token, bytes32 poolId) = _launch(SUPPLY, 300, creator);
         NextPad.Launch memory l = pad.launchOf(poolId);
