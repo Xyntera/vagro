@@ -4376,9 +4376,12 @@ async function bootBeaconHealth() {
     const r = await c.query("select kind, count(*)::int n from boot_beacons where at > now() - interval '24 hours' group by 1 order by n desc");
     /* #1714 how many of them were ours: a beacon that cannot say so makes a probe look like a person, which is the question that
        cost a night of guessing on 3 Jan. */
-    const m = await c.query("select count(*)::int as marked, count(*) filter (where marked is not true)::int as unmarked from boot_beacons where at > now() - interval '24 hours'");
+    /* #1714 THE ALIAS ATE THE COLUMN. `count(*)::int as marked` next to `filter (where marked is not true)` made Postgres resolve
+       `marked` in the FILTER to the output column, so it asked "is 25 not true" - true for every row - and the live summary
+       reported 25 marked and 25 unmarked out of 25. Both counts are qualified and the aliases are named so they cannot collide. */
+    const m = await c.query("select count(*) filter (where boot_beacons.marked)::int as marked_n, count(*) filter (where boot_beacons.marked is not true)::int as unmarked_n from boot_beacons where at > now() - interval '24 hours'");
     const last = await c.query('select at, kind, ua, detail, session_id, visit_id, marked from boot_beacons order by at desc limit 1');
-    return { last24h: r.rows.reduce((a, x) => a + x.n, 0), byKind: Object.fromEntries(r.rows.map((x) => [x.kind, x.n])), marked24h: (m.rows[0] && m.rows[0].marked) || 0, unmarked24h: (m.rows[0] && m.rows[0].unmarked) || 0, newest: last.rows[0] || null, writes: bootBeaconWrites };
+    return { last24h: r.rows.reduce((a, x) => a + x.n, 0), byKind: Object.fromEntries(r.rows.map((x) => [x.kind, x.n])), marked24h: (m.rows[0] && m.rows[0].marked_n) || 0, unmarked24h: (m.rows[0] && m.rows[0].unmarked_n) || 0, newest: last.rows[0] || null, writes: bootBeaconWrites };
   } catch (e) {
     return { error: 'unreadable', detail: dbErrorCode(e), writes: bootBeaconWrites };
   } finally { try { if (c) c.release(); } catch { /* a released client is not an error */ } }

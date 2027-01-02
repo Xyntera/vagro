@@ -26,8 +26,13 @@ test('the column is written and the summary can answer it', () => {
   /* both halves in ONE query, which is the property: a summary that counted only kinds would look fine and answer nothing, and a
      second query could disagree with the first. "not true" so a null from a row written before the column existed counts as
      unmarked rather than disappearing from both sides of the split. */
-  assert.match(server, /select count\(\*\)::int as marked, count\(\*\) filter \(where marked is not true\)::int as unmarked from boot_beacons/, 'one query returns both halves of the split');
-  assert.match(server, /marked24h: \(m\.rows\[0\] && m\.rows\[0\]\.marked\) \|\| 0, unmarked24h: \(m\.rows\[0\] && m\.rows\[0\]\.unmarked\) \|\| 0/, 'and the summary reports both');
+  /* THE COLUMN IS QUALIFIED, and that is not style: shipped once as `count(*)::int as marked, count(*) filter (where marked is not
+     true)`, which made the FILTER read the output alias - "is 25 not true" - and production reported 25 marked and 25 unmarked out
+     of 25 rows. A pin on the query's shape passed it, so the pin now asserts the qualification that makes the two counts differ. */
+  assert.match(server, /filter \(where boot_beacons\.marked\)::int as marked_n/, 'the marked half counts the column');
+  assert.match(server, /filter \(where boot_beacons\.marked is not true\)::int as unmarked_n/, 'and the unmarked half asks the column, not an alias');
+  assert.ok(!/as marked,/.test(server), 'no alias named marked, so the collision cannot come back');
+  assert.match(server, /marked24h: \(m\.rows\[0\] && m\.rows\[0\]\.marked_n\) \|\| 0, unmarked24h: \(m\.rows\[0\] && m\.rows\[0\]\.unmarked_n\) \|\| 0/, 'and the summary reports both');
 });
 
 test('an unmarked beacon is the default, not a claim', () => {
