@@ -13,14 +13,15 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { localServerDetailed } from './support/local-server.mjs';
+import { bodyOf } from './support/read-source.mjs';
 
 const read = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
 
 function frameStats() {
   const app = read('public/app.js');
-  const at = app.indexOf('function frameStats(');
-  const end = app.indexOf('\n}\n', at);
-  return new Function(app.slice(at, end + 3) + '\nreturn frameStats;')();
+  /* bodyOf hands back the block, so the parameter comes from the signature the test is reading and the body from the file */
+  const body = bodyOf(app, 'function frameStats(');
+  return new Function('list', body.slice(1, -1));
 }
 
 test('the percentiles are nearest-rank and a session with no frames reports nothing', () => {
@@ -37,7 +38,7 @@ test('the percentiles are nearest-rank and a session with no frames reports noth
 
 test('the loop samples only while the probe is armed, and drops a stalled gap', () => {
   const app = read('public/app.js');
-  const loop = app.slice(app.indexOf('function loop(t) {'), app.indexOf('function loop(t) {') + 1200);
+  const loop = bodyOf(app, 'function loop(t) {');
   assert.ok(/if \(state\._ftp\)/.test(loop), 'the sampler is gated on the probe, so it costs nothing after the first ten seconds');
   assert.ok(/d > 0 && d < 2000/.test(loop), 'a backgrounded tab or a stall does not become the p95');
   assert.ok(/frames\.length < 1200/.test(loop), 'and the sample is bounded, so ten seconds cannot grow without limit');

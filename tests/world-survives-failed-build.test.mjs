@@ -3,6 +3,7 @@
    rendering stopped, leaving the player on the failure screen with a Retry button that had no live loop behind it.
    The previous world is already off the scene when a build starts, so keeping it readable costs nothing and the loop lives. */
 import assert from 'node:assert/strict';
+import { bodyOf } from './support/read-source.mjs';
 import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
@@ -25,8 +26,6 @@ assert.ok(/recordBuildFailure\(err, id, 'loadCityBody'\)/.test(body), 'and still
    the re-arm, so adding a sampler between them - work that is not the loop's own guard - went red while the property still held.
    Read the first statement of the loop instead: whatever gets added after it, the frame is still requested before anything else. */
 {
-  const at = app.indexOf('function loop(t) {');
-  assert.ok(at > -1, 'the loop is in the app');
-  const firstStmt = app.slice(at, at + 600).split('\n').slice(1).map(l => l.trim()).find(l => l && !l.startsWith('/*') && !l.startsWith('*') && !l.startsWith('//'));
+  const firstStmt = bodyOf(app, 'function loop(t) {').split('\n').slice(1).map(l => l.trim()).find(l => l && !l.startsWith('/*') && !l.startsWith('*') && !l.startsWith('//'));
   assert.ok(/^requestAnimationFrame\(loop\);$/.test(firstStmt), 'the loop re-arms itself before it does any work: ' + firstStmt);
 }
