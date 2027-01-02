@@ -721,6 +721,16 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
       /* #1703 A HAND IS ANY OF THESE, not only a tap: a pointer that moves, a key, a wheel and a scroll all mean somebody is
          there, and counting only pointerdown wrote a person who read the card for fifteen seconds as a machine. */
       var ivDown = 0, ivScrolled = false, ivT0 = Date.now();
+      /* #1709 DWELL IS TIME ON SCREEN, NOT TIME SINCE THE PAGE OPENED. A card opened in a background tab, or a phone that switched
+         apps and came back, is a person - and the wall clock would call it a view that stayed with no hand on it. The window is
+         counted only while the page is visible, so a tab nobody looked at reports nothing rather than reporting a machine. */
+      var ivShown = (document.visibilityState === 'hidden') ? 0 : Date.now(); /* when the current visible stretch began */
+      var ivSeen = 0;                                                          /* visible milliseconds from stretches that have ended */
+      var onIvVis = function(){
+        var t = Date.now();
+        if (document.visibilityState === 'hidden') { if (ivShown) { ivSeen += t - ivShown; ivShown = 0; } }
+        else if (!ivShown) { ivShown = t; }
+      };
       var onIvHand = function(){ ivDown++; }, onIvScroll = function(){ ivScrolled = true; };
       addEventListener('pointerdown', onIvHand, { passive: true });
       addEventListener('pointermove', onIvHand, { passive: true });
@@ -728,6 +738,7 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
       addEventListener('touchstart', onIvHand, { passive: true });
       addEventListener('touchmove', onIvHand, { passive: true });
       addEventListener('keydown', onIvHand, { passive: true });
+      addEventListener('visibilitychange', onIvVis);
       addEventListener('wheel', onIvScroll, { passive: true });
       addEventListener('scroll', onIvScroll, { passive: true, capture: true });
       setTimeout(function(){
@@ -738,9 +749,13 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
           removeEventListener('touchstart', onIvHand, { passive: true });
           removeEventListener('touchmove', onIvHand, { passive: true });
           removeEventListener('keydown', onIvHand, { passive: true });
+          removeEventListener('visibilitychange', onIvVis);
           removeEventListener('wheel', onIvScroll, { passive: true });
           removeEventListener('scroll', onIvScroll, { passive: true, capture: true });
-          var d = Math.max(0, Date.now() - ivT0);
+          /* visible time: the stretches the page was on screen, summed. A page hidden for the whole window sends 0, which the
+             server reads as no reading rather than as a machine. */
+          var now = Date.now(), seen = ivSeen + (ivShown ? now - ivShown : 0);
+          var d = Math.max(0, Math.min(now - ivT0, seen));
           fetch('/api/join-view?v=' + encodeURIComponent(visit) + '&d=' + d + '&dn=' + ivDown + '&sc=' + (ivScrolled ? 1 : 0), { method: 'POST', keepalive: true }).catch(function(){});
         } catch (e) {}
       }, 20000);
