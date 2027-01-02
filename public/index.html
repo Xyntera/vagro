@@ -210,10 +210,14 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
         <p class="lk-eyebrow">SEASON 1 &middot; FREE TO PLAY</p>
         <h1 class="lk-h1">Walk into the world.</h1>
         <p class="lk-sub">Thirty-seven cities. No account needed. This browser remembers you.</p>
+        <!-- #1695 THE TWO THINGS PLAY NEEDS, IN THE ORDER PLAY NEEDS THEM, AND THE OPTIONAL ONE LAST.
+             The country picker sat above the consent line: a bordered control that opens a settings panel was the second thing a
+             stranger met on the card, ahead of the two controls the button is actually waiting for. It is still one tap away and
+             still inside #ob-form, so the returning-player branch (form.hidden) still hides it. -->
         <div id="ob-form">
-          <details class="lk-regional-choice"><summary>Optional country leaderboard</summary><p class="lk-note">Pick your home country. Your points count for it on the leaderboard.</p><label class="lk-label" for="ob-district">Home country (optional)</label><select class="lk-select" id="ob-district"><option value="none">No country</option></select></details>
-          <label class="lk-check"><input type="checkbox" id="ob-adult" /><span>I confirm I am 18 or older, and agree to the terms of this demo.</span></label>
           <input class="lk-input" id="ob-name" placeholder="Your name" maxlength="24" aria-label="Your name" />
+          <label class="lk-check"><input type="checkbox" id="ob-adult" /><span>I confirm I am 18 or older, and agree to the terms of this demo.</span></label>
+          <details class="lk-regional-choice"><summary>Optional country leaderboard</summary><p class="lk-note">Pick your home country. Your points count for it on the leaderboard.</p><label class="lk-label" for="ob-district">Home country (optional)</label><select class="lk-select" id="ob-district"><option value="none">No country</option></select></details>
         </div>
         <p class="lk-join-note" id="ob-note" role="status" aria-live="polite" hidden></p>
         <button class="lk-btn lk-btn-primary" id="ob-join" disabled>Play</button>
@@ -233,7 +237,10 @@ if ("serviceWorker" in navigator) addEventListener("load", function () { navigat
             <button class="lk-btn lk-btn-gold" type="submit" id="ob-email-go">Send code</button>
             <p class="lk-note" id="ob-email-status" role="status" aria-live="polite"></p>
           </form>
-          <p class="lk-note">Play without signing in, above, with Play. Signing in is only for carrying your explorer to another phone. Voice, when available, is optional and starts with your microphone off.</p>
+          <!-- #1695 the card said "no sign-in needed" three times: the sub line, the divider above these two buttons, and this
+               note. The first two stay (one is the promise, one labels the buttons); this line keeps the only fact it alone
+               carried, which is what voice does with the microphone. -->
+          <p class="lk-note">Voice, when available, is optional and starts with your microphone off.</p>
         </div>
         <p class="lk-error" id="ob-error" hidden></p>
       </div>
